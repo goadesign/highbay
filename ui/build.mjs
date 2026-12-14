@@ -65,6 +65,7 @@ const PAGE_OPERATIONS = [
   "highbay#rebuild_from_scratch",
   "highbay#run_checks_again",
   "highbay#verify_build_target",
+  "highbay#approve_service_startup",
   "highbay#list_target_verifications",
   "highbay#get_verification",
   "highbay#review_verification",
@@ -145,6 +146,7 @@ const IGNORED_KEYS = new Set([
   "maxLength",
   "minItems",
   "maxItems",
+  "minProperties",
   "pattern",
 ]);
 

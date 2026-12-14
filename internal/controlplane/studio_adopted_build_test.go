@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/verify/suite"
 )
 
 const shopInventoryFixture = `{"shop":{"service_package":"gen/shop","composition":"highbay",
@@ -81,7 +83,7 @@ func TestCommittedServicePackagesKeepThePublishedBytes(t *testing.T) {
 
 // adoptedStudioBuildProject commits a C4 design and its existing application
 // before the Architect proposes a change. Verification already has a suite.
-func adoptedStudioBuildProject(t *testing.T) (
+func adoptedStudioBuildProject(t *testing.T, configure ...func(*Options)) (
 	string, *ControlPlane, map[string]string, map[string]string, string,
 ) {
 	t.Helper()
@@ -91,6 +93,9 @@ func adoptedStudioBuildProject(t *testing.T) (
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.BuildCacheDir = testmodule.CompilerCache(t)
 		opts.Verification = &VerificationConfig{RunsDir: t.TempDir()}
+		for _, set := range configure {
+			set(opts)
+		}
 	})
 	cp.studioGenerate = nil
 	files, _, _, module := studioTwoServiceDesign(t)
@@ -153,6 +158,158 @@ type Service = beta.Service
 	productionBuildGit(t, repo, "commit", "-m", "Adopt the running service")
 	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	return repo, cp, files, manifests, project
+}
+
+// TestAdoptionSeedsTestModuleBeforeFirstBuild follows the saved browser brief
+// through the Architect's draft, Agreement, the first Build and Tester delivery.
+func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	repo, cp, files, _, _ := adoptedStudioBuildProject(t, func(opts *Options) {
+		opts.Verification = nil
+		opts.ObserveWorkspace = ObserveLocalWorkspace
+		opts.HighbayVersion = testmodule.UXPreviewHighbayVersion
+	})
+	productionBuildGit(t, repo, "rm", "-r", "--", "eval")
+	productionBuildGit(t, repo, "commit", "-m", "Adopt the system before adding a test module")
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	user := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	tester := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
+
+	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "7d6baf82-52cf-433c-afe4-3ccc7c0562e5",
+		Brief:         "Describe where the service reports accepted pings.",
+		Attachments:   []*genhighbay.TeamMessageAttachment{},
+		Commit:        genhighbay.RepositoryCommit(base),
+	})
+	require.NoError(t, err)
+	require.EventuallyWithT(t, func(probe *assert.CollectT) {
+		workspace, err := cp.GetWorkspace(user)
+		if assert.NoError(probe, err) && assert.NotNil(probe, workspace.Adoption) {
+			assert.Equal(probe, "send_request", string(workspace.Adoption.NextAction))
+		}
+	}, 60*time.Second, 100*time.Millisecond)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+
+	const occupied = "eval/README.md"
+	writeWorkspaceFiles(t, repo, map[string]string{occupied: "This package belongs to the project."})
+	_, err = cp.UpdateDraft(guide)
+	assertRefusalSays(t, err, "unprocessable", "Move that path aside and commit the change")
+	preserved, err := os.ReadFile(filepath.Join(repo, occupied))
+	require.NoError(t, err)
+	assert.Equal(t, "This package belongs to the project.", string(preserved))
+	require.NoError(t, os.Remove(filepath.Join(repo, occupied)))
+	require.NoError(t, os.Remove(filepath.Join(repo, "eval")))
+
+	draft, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	seedModule, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "go.mod"))
+	require.NoError(t, err)
+	assert.Contains(t, string(seedModule), "module example.com/studiobuild/eval")
+	assert.NoDirExists(t, filepath.Join(repo, "eval"))
+	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	const spec = "docs/design/alpha.md"
+	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{
+		spec: files[spec] + "\nThe dashboard reports accepted pings.\n",
+	})
+
+	refresh, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	if refresh.State == "running" {
+		require.EventuallyWithT(t, func(probe *assert.CollectT) {
+			var readErr error
+			refresh, readErr = cp.GetStoryRefresh(guide)
+			if assert.NoError(probe, readErr) {
+				assert.NotEqual(probe, "running", refresh.State)
+			}
+		}, 90*time.Second, 100*time.Millisecond)
+	}
+	require.Equal(t, "succeeded", refresh.State, "%+v", refresh.Diagnostics)
+	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID: brief.ChangeID, StoryRefreshOpID: refresh.OpID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary:            "Describe how the dashboard reports accepted pings.",
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1AnalysisExample{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	_, err = cp.SubmitDesignReview(asCaller(studioOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: proposed.ChangeID, ReviewedRevision: proposed.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
+		Answers: map[string]string{}, Examples: proposed.Examples,
+	})
+	require.NoError(t, err)
+	assert.NoDirExists(t, filepath.Join(repo, "eval"))
+	// The first Build uses the saved seed even after the draft is edited again.
+	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{"eval/go.mod": "not the agreed module"})
+	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	require.NoError(t, err)
+	var setupState genhighbay.BuildSetupState
+	require.Eventually(t, func() bool {
+		view, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: agreed.ChangeID})
+		if err != nil {
+			return false
+		}
+		started, ok := view.Build.AsStarted()
+		if !ok || started.TargetProgress == nil {
+			return false
+		}
+		setupState = started.TargetProgress.Setup.Progress
+		return setupState.Kind() == genhighbay.BuildSetupStateKindReady ||
+			setupState.Kind() == genhighbay.BuildSetupStateKindStopped
+	}, 90*time.Second, 100*time.Millisecond)
+	stopped, _ := setupState.AsStopped()
+	require.Equal(t, genhighbay.BuildSetupStateKindReady, setupState.Kind(), "Build setup stopped: %+v", stopped)
+	outcome, err := cp.GetTestWriterAssignment(tester)
+	require.NoError(t, err)
+	startup, ok := outcome.Work.AsStartup()
+	require.True(t, ok, "Tester got %s", outcome.Work.Kind())
+	assert.Equal(t, "services/alpha-api/cmd/run", startup.Commands["alpha"])
+	published, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, "eval/go.mod")
+	require.NoError(t, err)
+	require.True(t, found)
+	resolved, err := cp.cards.readDraftSuiteCommit(t.Context(), loadChange(t, cp, agreed.ChangeID).designCommit)
+	require.NoError(t, err)
+	assert.Equal(t, resolved["eval/go.mod"], string(published))
+	assert.Contains(t, string(published), "module example.com/studiobuild/eval")
+	assert.NoDirExists(t, filepath.Join(repo, "eval"))
+
+	// Submitting the startup proposal releases the ordinary test assignment
+	// while the owner reviews the setup. Preparation must use the same base.
+	setup := suite.LaunchSetup{Services: make(map[string]suite.ServiceLaunch, len(startup.Commands))}
+	for service, command := range startup.Commands {
+		address := suite.LaunchEndpoint{
+			Service: service, Listener: suite.HTTPListener, Format: suite.EndpointAddress,
+		}
+		setup.Services[service] = suite.ServiceLaunch{
+			Env:       map[string]suite.LaunchValue{"HTTP_ADDR": {{Endpoint: &address}}},
+			Listeners: []suite.ListenerKind{suite.HTTPListener},
+			Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+			Sources:   []suite.StartupCitation{{File: path.Join(command, "main.go"), Section: "main"}},
+		}
+	}
+	_, err = cp.ProposeServiceStartup(tester, &genhighbay.ProposeServiceStartupPayload{
+		TargetID: startup.TargetID, Setup: launchSetupResult(setup),
+	})
+	require.NoError(t, err)
+	after, err := cp.GetTestWriterAssignment(tester)
+	require.NoError(t, err)
+	assigned, ok := after.Work.AsAssigned()
+	require.True(t, ok, "Tester got %s after proposing startup: %v", after.Work.Kind(), mustOpenBuildFile(t, cp).TestWriter.Findings)
+	assert.FileExists(t, filepath.Join(assigned.Assignment.WorkingFolder, "eval", "design", "story_tests.go"))
 }
 
 // TestBuildAdoptedServiceKeepsExistingMain runs real contract generation and

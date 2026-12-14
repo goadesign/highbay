@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -30,6 +31,10 @@ type launchInvocation struct {
 
 // launchSnapshotFile names the run-private snapshot the suite reads.
 const launchSnapshotFile = "launch-setup.json"
+
+// errStartupReadinessUnconfirmed means a suite returned without confirming
+// that a scenario reached the approved services.
+var errStartupReadinessUnconfirmed = errors.New("the suite did not confirm its services were ready")
 
 // prepareLaunchInvocation binds the setup and selected values to this
 // candidate checkout.
@@ -91,42 +96,88 @@ func SeparateDevelopmentValues(environ, names []string) ([]string, map[string]st
 
 // runSuiteCommand transfers the selected values through one inherited pipe.
 // A suite that exits before reading it cannot leave a blocked writer behind.
-func runSuiteCommand(cmd *exec.Cmd, launch *launchInvocation) error {
+func runSuiteCommand(cmd *exec.Cmd, launch *launchInvocation, onReady func() error) error {
 	if launch == nil {
 		return cmd.Run()
 	}
-	read, write, err := os.Pipe()
+	ready, reportReady, err := os.Pipe()
 	if err != nil {
 		return err
 	}
-	cmd.ExtraFiles = []*os.File{read}
-	if err := cmd.Start(); err != nil {
-		return errors.Join(err, read.Close(), write.Close())
+	wait, err := startSuiteWithValues(cmd, launch.values, reportReady)
+	closeErr := reportReady.Close()
+	if err != nil {
+		return errors.Join(err, closeErr, ready.Close())
 	}
-	readErr := read.Close()
-	done := make(chan error, 1)
+	checked := make(chan error, 1)
 	go func() {
-		err := json.NewEncoder(write).Encode(launch.values)
-		done <- errors.Join(err, write.Close())
-	}()
-	runErr := cmd.Wait()
-	var transferErr error
-	select {
-	case transferErr = <-done:
-	default:
-		closeErr := write.Close()
-		if errors.Is(closeErr, os.ErrClosed) {
-			closeErr = nil
+		var signal [1]byte
+		_, err := io.ReadFull(ready, signal[:])
+		if err == nil && signal[0] == 1 {
+			err = onReady()
+		} else {
+			err = errStartupReadinessUnconfirmed
 		}
-		transferErr = errors.Join(<-done, closeErr)
+		checked <- errors.Join(err, ready.Close())
+	}()
+	runErr := wait()
+	// A child holding the descriptor after suite exit cannot delay the result.
+	var readyErr error
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+	select {
+	case readyErr = <-checked:
+	case <-timer.C:
+		err := ready.Close()
+		if errors.Is(err, os.ErrClosed) {
+			err = nil
+		}
+		readyErr = errors.Join(<-checked, err)
 	}
 	if runErr != nil {
 		return runErr
 	}
-	if transferErr != nil {
-		return errors.New("the suite did not receive its selected development values")
+	return errors.Join(closeErr, readyErr)
+}
+
+// startSuiteWithValues sends the selected development inputs to one suite
+// without adding them to either its argument list or its environment.
+func startSuiteWithValues(
+	cmd *exec.Cmd, values map[string]string, extra ...*os.File,
+) (func() error, error) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, err
 	}
-	return readErr
+	cmd.ExtraFiles = append([]*os.File{reader}, extra...)
+	if err := cmd.Start(); err != nil {
+		return nil, errors.Join(err, reader.Close(), writer.Close())
+	}
+	closeErr := reader.Close()
+	done := make(chan error, 1)
+	go func() {
+		err := json.NewEncoder(writer).Encode(values)
+		done <- errors.Join(err, writer.Close())
+	}()
+	return func() error {
+		runErr := cmd.Wait()
+		var transferErr error
+		select {
+		case transferErr = <-done:
+		default:
+			if err := writer.Close(); !errors.Is(err, os.ErrClosed) {
+				closeErr = errors.Join(closeErr, err)
+			}
+			transferErr = <-done
+		}
+		if runErr != nil {
+			return runErr
+		}
+		if transferErr != nil {
+			return errors.New("the suite did not receive its selected development values")
+		}
+		return closeErr
+	}, nil
 }
 
 // validFailure rejects unknown resource keys and cause classes before the

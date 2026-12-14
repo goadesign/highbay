@@ -87,6 +87,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "preview_architecture", genhighbay.SpecPreviewArchitecture())
 		case genhighbay.ProposeChange:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "propose_change", genhighbay.SpecProposeChange())
+		case genhighbay.ProposeServiceStartup:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "propose_service_startup", genhighbay.SpecProposeServiceStartup())
 		case genhighbay.ReadCheckOutput:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "read_check_output", genhighbay.SpecReadCheckOutput())
 		case genhighbay.RecordBriefOutcomes:

@@ -7,6 +7,7 @@ import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
+import { startupNeedsReview } from "../domain/service-startup";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles } from "../domain/roles";
 import type {
   PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
@@ -91,7 +92,9 @@ export function NeedsYouTray({
   const prevCountRef = useRef<number | null>(null);
   const suppressCloseFocusRef = useRef(false);
   const trayContentRef = useRef<HTMLDivElement>(null);
-  const reviewCount = waiting.length;
+  const buildTarget = build?.target_progress;
+  const startupReview = buildTarget?.paused === false && startupNeedsReview(buildTarget.service_startup);
+  const reviewCount = waiting.length + (startupReview ? 1 : 0);
   const orderedWaiting = useOpenListOrder(open, waiting, waitingRequestKey);
 
   function closeForAction() {
@@ -380,6 +383,22 @@ export function NeedsYouTray({
                     </li>
                   );
                 })}
+                {startupReview ? (
+                  <li className="needs-you-tray-row">
+                    <WorkspaceLink address={{ kind: "build", focus: "service-startup" }} onNavigate={(next) => {
+                      closeForAction();
+                      onNavigate(next);
+                    }}>
+                      <div className="needs-you-tray-copy">
+                        <div className="needs-you-tray-meta">
+                          <Badge variant="warning">Build</Badge>
+                          <strong>Review service startup</strong>
+                        </div>
+                      </div>
+                      <Icon name="chevron" />
+                    </WorkspaceLink>
+                  </li>
+                ) : null}
               </ul>
             ) : null}
             {unreadable.length === 0 ? null : (

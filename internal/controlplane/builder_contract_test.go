@@ -314,7 +314,7 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 			assert.Empty(t, waiting.NextActions)
 			testerPrincipal, ok := PrincipalFromContext(tester)
 			require.True(t, ok)
-			testWaiting, err := cp.deriveTestWriterWork(testerPrincipal)
+			testWaiting, err := cp.deriveTestWriterWork(t.Context(), testerPrincipal)
 			require.NoError(t, err)
 			assert.Equal(t, genhighbay.TestWriterWorkKindWaiting, testWaiting.kind)
 			assert.Equal(t, tc.reason, testWaiting.waitingReason)

@@ -61,12 +61,15 @@ type (
 
 	// startupSession keeps references and selected values for one suite run.
 	startupSession struct {
-		snapshot LaunchSnapshot
-		engine   *candidate.Engine
-		values   map[string]string
-		mu       sync.Mutex
-		failure  *StartupFailure
-		details  error
+		snapshot  LaunchSnapshot
+		engine    *candidate.Engine
+		values    map[string]string
+		mu        sync.Mutex
+		failure   *StartupFailure
+		details   error
+		ready     *os.File
+		readyOnce sync.Once
+		readyErr  error
 	}
 
 	// startupSessionKey is private to the existing suite lifecycle.
@@ -88,6 +91,8 @@ const (
 	StartupProcessFailed StartupCause = "process_failed"
 	// startupValuesFD is the first descriptor the verifier gives the suite.
 	startupValuesFD = 3
+	// startupReadyFD reports when the first scenario can reach its services.
+	startupReadyFD = 4
 )
 
 // StartupOwner derives a label value from the verifier's private work directory.
@@ -159,7 +164,7 @@ func (f StartupFailure) Error() string {
 
 // openStartupSession reads the pinned setup and consumes the inherited values
 // once. The descriptor is closed before any scenario child starts.
-func openStartupSession(name string) (*startupSession, error) {
+func openStartupSession(name string, reportScenarioReady bool) (*startupSession, error) {
 	if !filepath.IsAbs(name) {
 		return nil, errors.New("the launch setup must be an absolute file path")
 	}
@@ -201,12 +206,29 @@ func openStartupSession(name string) (*startupSession, error) {
 		}
 	}
 	session := &startupSession{snapshot: snapshot, values: values}
+	if reportScenarioReady {
+		syscall.CloseOnExec(startupReadyFD)
+		session.ready = os.NewFile(startupReadyFD, "startup-ready")
+	}
 	if engine := snapshot.Engine; engine != nil {
 		session.engine = candidate.NewContainerRunner().Reopen(
 			engine.Docker, engine.Host, StartupDockerConfigDir(filepath.Dir(name)),
 		)
 	}
 	return session, nil
+}
+
+// notifyReady tells the verifier when the first scenario reaches its approved
+// services. All other scenarios still perform their own readiness checks.
+func (s *startupSession) notifyReady() error {
+	if s == nil || s.ready == nil {
+		return nil
+	}
+	s.readyOnce.Do(func() {
+		_, err := s.ready.Write([]byte{1})
+		s.readyErr = errors.Join(err, s.ready.Close())
+	})
+	return s.readyErr
 }
 
 // fail records a safe startup outcome and preserves the private error for the

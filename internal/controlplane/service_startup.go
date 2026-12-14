@@ -37,89 +37,175 @@ type (
 		// Setup holds the pinned sources and proposed service inputs.
 		Setup verify.ServiceStartup `json:"setup"`
 	}
+
+	// serviceStartupInputs identifies the project commands and source commit
+	// that a proposal or run must match.
+	serviceStartupInputs struct {
+		targetID        string
+		repo            string
+		prefix          string
+		sourceCommit    string
+		candidateCommit string
+		commands        map[string]string
+		binaries        map[string]string
+	}
+
+	// verificationReadiness decides whether the accepted target can proceed
+	// with its suite and then whether the project-owned commands need review.
+	verificationReadiness struct {
+		inputs          serviceStartupInputs
+		approved        *startupProposal
+		pending         *startupProposal
+		runtimeUpdate   *verify.SuiteRuntimeUpdate
+		requiresRebuild bool
+	}
 )
 
-// errStartupReviewChanged tells the person to reopen the current setup review.
-var errStartupReviewChanged = errors.New("The launch setup changed. Open the current setup before approving it.")
+var (
+	// errStartupReviewChanged tells the person to reopen the current review.
+	errStartupReviewChanged = errors.New("The launch setup changed. Open the current setup before approving it.")
+	// errStartupReviewNeeded holds automatic verification until the project
+	// has approved the exact commands and cited files this run would use.
+	errStartupReviewNeeded = errors.New("Review service startup before running verification.")
+	// errInvalidStartupSetup distinguishes input validation from failed reads.
+	errInvalidStartupSetup = errors.New("invalid launch setup")
+)
 
 // prepareServiceStartup resolves citations from the Tester's committed source.
 // The caller rechecks the Build target before publishing the prepared proposal.
 func prepareServiceStartup(
-	ctx context.Context, repo, prefix, commit string,
-	launch suite.LaunchSetup, citations []string,
+	ctx context.Context, inputs serviceStartupInputs, launch suite.LaunchSetup,
 ) (verify.ServiceStartup, error) {
-	files, err := startupSourceBlobs(ctx, repo, prefix, commit, citations)
+	citations, err := launch.SourceFiles()
+	if err != nil {
+		return verify.ServiceStartup{}, fmt.Errorf("%w: %w", errInvalidStartupSetup, err)
+	}
+	files, err := startupSourceBlobs(ctx, inputs.repo, inputs.prefix, inputs.sourceCommit, citations)
 	if err != nil {
 		return verify.ServiceStartup{}, err
 	}
 	setup := verify.ServiceStartup{
-		ID: verifyrun.NewRunID(), SourceCommit: commit, SourceBlobs: files, Launch: launch,
+		ID: verifyrun.NewRunID(), SourceCommit: inputs.sourceCommit, SourceBlobs: files,
+		Commands: inputs.commands, Launch: launch,
 	}
 	if err := setup.Validate(); err != nil {
-		return verify.ServiceStartup{}, err
+		return verify.ServiceStartup{}, fmt.Errorf("%w: %w", errInvalidStartupSetup, err)
 	}
 	return setup, nil
 }
 
-// bindVerificationStartup uses the accepted Build inventory to decide whether
-// this run needs a startup approval. It reads Git before the acceptance lock
-// is taken. The caller rechecks the selected approval inside that lock.
-func (c *ControlPlane) bindVerificationStartup(
-	ctx context.Context, workspace string, build buildFile, plan *verify.Plan,
-) error {
-	if !build.StudioBuild {
-		return nil
+// runReadiness refuses a target that needs a rebuild before asking the owner
+// to review its startup. Both Verify and Try it live use this decision.
+func (c *ControlPlane) runReadiness(
+	ctx context.Context, workspace string, build buildFile, candidate string,
+) (verificationReadiness, error) {
+	if !build.StudioBuild || c.storedEvaluator() {
+		return verificationReadiness{}, nil
+	}
+	c.mu.RLock()
+	record, err := c.cards.loadServiceStartup()
+	c.mu.RUnlock()
+	if err != nil {
+		return verificationReadiness{}, err
+	}
+	ready, err := c.verificationReadinessAt(ctx, workspace, build, candidate, record)
+	if err != nil {
+		return ready, err
+	}
+	if ready.requiresRebuild {
+		return ready, errSuiteRebuildRequired
+	}
+	if len(ready.inputs.commands) != 0 && ready.approved == nil {
+		return ready, errStartupReviewNeeded
+	}
+	return ready, nil
+}
+
+// bind pins the startup approval checked by runReadiness to the run's plan.
+// The caller rechecks the selected approval under its acceptance lock.
+func (ready verificationReadiness) bind(plan *verify.Plan) {
+	if ready.approved == nil {
+		return
+	}
+	plan.CandidateRepo = ready.inputs.repo
+	plan.CandidateModule = cleanPrefixDir(ready.inputs.prefix)
+	plan.Binaries = ready.inputs.binaries
+	plan.Startup = &ready.approved.Setup
+}
+
+// verificationReadinessAt reads the suite version, published command
+// inventory, and candidate source. The Tester, owner and run admission
+// all use this decision.
+func (c *ControlPlane) verificationReadinessAt(
+	ctx context.Context, workspace string, build buildFile, candidate string, record serviceStartupRecord,
+) (verificationReadiness, error) {
+	var ready verificationReadiness
+	if !build.StudioBuild || c.storedEvaluator() {
+		return ready, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
-		return err
+		return ready, err
 	}
-	_, inventory, err := readStudioImportInventory(ctx, repo, prefix, build.CurrentBaseCommit())
+	suiteCommit := build.writtenSuiteCommit()
+	if suiteCommit == "" {
+		suiteCommit = build.testsBaseCommit()
+	}
+	ready.runtimeUpdate, err = c.suiteRuntimeUpdateAt(ctx, repo, prefix, suiteCommit)
+	ready.requiresRebuild = ready.runtimeUpdate != nil && build.existingSuiteCommit() != ""
+	if err != nil || ready.requiresRebuild {
+		return ready, err
+	}
+	base := build.CurrentBaseCommit()
+	_, inventory, err := readStudioImportInventory(ctx, repo, prefix, base)
 	if err != nil {
-		return err
+		return ready, err
 	}
-	projectServices := make(map[string]bool)
+	commands := make(map[string]string)
 	for key, service := range inventory {
 		if service.Composition == importguard.ProjectComposition {
-			projectServices[key] = true
+			commands[key] = service.Command
 		}
 	}
-	if len(projectServices) == 0 {
-		return nil
+	if len(commands) == 0 {
+		return ready, nil
 	}
+	if candidate == "" {
+		candidate = base
+	}
+	ready.inputs = serviceStartupInputs{
+		repo: repo, prefix: prefix, sourceCommit: base, candidateCommit: candidate,
+		commands: commands, binaries: serviceBinaries(inventory),
+	}
+	if target := build.newestAcceptedTarget(); target != nil {
+		ready.inputs.targetID = target.ID
+	}
+	approved, err := ready.inputs.matches(ctx, record.Approved)
+	if err != nil {
+		return ready, err
+	}
+	if approved {
+		ready.approved = record.Approved
+	}
+	if record.Pending == nil || record.Pending.TargetID != ready.inputs.targetID {
+		return ready, nil
+	}
+	pending, err := ready.inputs.matches(ctx, record.Pending)
+	if pending {
+		ready.pending = record.Pending
+	}
+	return ready, err
+}
 
-	c.mu.RLock()
-	record, err := c.cards.loadServiceStartup()
-	c.mu.RUnlock()
-	if err != nil {
-		return err
+// matches checks which commands and files the person would be approving.
+// A different commit is compatible when all of those inputs match.
+func (inputs serviceStartupInputs) matches(ctx context.Context, proposal *startupProposal) (bool, error) {
+	if proposal == nil || !maps.Equal(inputs.commands, proposal.Setup.Commands) {
+		return false, nil
 	}
-	if record.Approved == nil {
-		return genhighbay.MakeConflict(errors.New("Review how Highbay will start this project's services before running verification."))
-	}
-	setup := &record.Approved.Setup
-	if len(projectServices) != len(setup.Launch.Services) {
-		return genhighbay.MakeConflict(errors.New("The services to start have changed. Ask the Tester for an updated launch setup."))
-	}
-	for key := range setup.Launch.Services {
-		if !projectServices[key] {
-			return genhighbay.MakeConflict(errors.New("The services to start have changed. Ask the Tester for an updated launch setup."))
-		}
-	}
-	current, err := startupSourcesCurrent(ctx, repo, prefix, plan.CandidateCommit, *setup)
-	if err != nil {
-		return err
-	}
-	if !current {
-		return genhighbay.MakeConflict(errors.New("The project's startup files changed. Review an updated launch setup before running verification."))
-	}
-	plan.CandidateRepo = repo
-	plan.CandidateModule = cleanPrefixDir(prefix)
-	plan.Binaries = serviceBinaries(inventory)
-	plan.Startup = setup
-	return nil
+	return startupSourcesCurrent(ctx, inputs.repo, inputs.prefix, inputs.candidateCommit, proposal.Setup)
 }
 
 // checkStartupApproval confirms that a prepared run still has the approved
@@ -142,7 +228,10 @@ func (c *ControlPlane) checkStartupApproval(setup *verify.ServiceStartup) error 
 // An older run without a setup cannot stand in for the target whose owner
 // has since reviewed one. Historical runs retain their original setup.
 func (b buildFile) startupMatches(req verifyrun.Request) bool {
-	approved := b.approvedStartup
+	if req.Plan.Tests == verify.TestsEvaluator {
+		return true
+	}
+	approved := b.startup.Approved
 	if req.Plan.Startup != nil {
 		return approved != nil && approved.Setup.ID == req.Plan.Startup.ID
 	}
@@ -170,12 +259,12 @@ func startupSourceBlobs(
 	ctx context.Context, repo, prefix, commit string, citations []string,
 ) (map[string]string, error) {
 	if !verify.IsCommitID(commit) || len(citations) == 0 {
-		return nil, errors.New("service startup requires an exact commit and cited files")
+		return nil, fmt.Errorf("%w: service startup requires an exact commit and cited files", errInvalidStartupSetup)
 	}
 	treePaths := make([]string, len(citations))
 	for i, name := range citations {
 		if !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\\x00") {
-			return nil, fmt.Errorf("invalid startup source %q", name)
+			return nil, fmt.Errorf("%w: invalid startup source %q", errInvalidStartupSetup, name)
 		}
 		treePaths[i] = path.Join(prefix, name)
 	}

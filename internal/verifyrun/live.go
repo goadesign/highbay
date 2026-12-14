@@ -76,6 +76,8 @@ type (
 		Services map[string]suite.LiveService
 		// dir is the live directory Stop removes.
 		dir string
+		// startupWorkDir names the snapshot of the approved startup, when used.
+		startupWorkDir string
 		// pgid is the executor's process group.
 		pgid int
 		// control is serve's end of the control pipe; closing it makes the
@@ -98,9 +100,14 @@ type (
 		settings []modelsettings.Settings
 		// summary is the fixed startup guidance for this target's test source.
 		summary string
-		// stopOnce makes Stop idempotent; stopErr is its result.
+		// stopOnce owns ending the process group and reaping the executor.
 		stopOnce sync.Once
-		stopErr  error
+		// stopErr reports a group that could still own running processes.
+		stopErr error
+		// controlCloseErr is reported after cleanup can safely proceed.
+		controlCloseErr error
+		// cleanupMu serializes cleanup attempts after group shutdown.
+		cleanupMu sync.Mutex
 	}
 
 	// liveLine is the one line the executor prints: the target's URL (and
@@ -115,10 +122,15 @@ type (
 		Services map[string]suite.LiveService `json:"services,omitempty"`
 		// Error is why the target could not start.
 		Error string `json:"error,omitempty"`
+		// RuntimeUpdate marks an error from the suite runtime check.
+		RuntimeUpdate bool `json:"runtime_update,omitempty"`
 	}
 )
 
 const (
+	// RebuildOutdatedSuite tells the owner how to update a reused suite when
+	// the accepted build has no Tester to report it.
+	RebuildOutdatedSuite = "This Build started before the upgrade. Rebuild it from scratch."
 	// liveRequestFile, liveWorkDir and liveTmpDir are entries of a live
 	// directory.
 	liveRequestFile = "live.json"
@@ -142,6 +154,9 @@ const (
 
 // ErrLiveEnded reports a live target whose processes ended before Stop.
 var ErrLiveEnded = errors.New("live target ended")
+
+// ErrLiveSuiteRuntimeUpdate means the generated suite needs a newer runtime.
+var ErrLiveSuiteRuntimeUpdate = errors.New("live suite needs a Highbay runtime update")
 
 // LiveStartError is why a launched live target did not become ready. Summary
 // is safe to show builders. Detail is the end of the executor's log, read
@@ -266,6 +281,16 @@ func LaunchLive(
 	cmd := exec.Command(command[0], append(command[1:], "verify-run", "live", dir, buildCacheDir)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.ExtraFiles = []*os.File{control}
+	var readValues, writeValues *os.File
+	var values map[string]string
+	if plan.Startup != nil {
+		env, values = verify.SeparateDevelopmentValues(env, plan.Startup.Launch.DevelopmentEnvironment())
+		readValues, writeValues, err = os.Pipe()
+		if err != nil {
+			return nil, errors.Join(err, control.Close(), keep.Close(), stdout.Close(), stdoutW.Close(), os.RemoveAll(dir))
+		}
+		cmd.ExtraFiles = append(cmd.ExtraFiles, readValues)
+	}
 	cmd.Env = append(liveEnv(env), "TMPDIR="+tmp, suite.LiveKeyEnv+"="+key)
 	if plan.Tests == verify.TestsWritten {
 		var input bytes.Buffer
@@ -284,8 +309,17 @@ func LaunchLive(
 	cmd.Stdout = stdoutW
 	cmd.Stderr = logFile
 	if err := cmd.Start(); err != nil {
+		if readValues != nil {
+			err = errors.Join(err, readValues.Close(), writeValues.Close())
+		}
 		return nil, errors.Join(fmt.Errorf("start live executor: %w", err), control.Close(), keep.Close(),
 			stdout.Close(), stdoutW.Close(), os.RemoveAll(dir))
+	}
+	if readValues != nil {
+		if err := readValues.Close(); err != nil {
+			fmt.Fprintln(logFile, err)
+		}
+		go writeDevelopmentValues(writeValues, values)
 	}
 	control.Close()
 	stdoutW.Close()
@@ -293,6 +327,9 @@ func LaunchLive(
 		dir: dir, pgid: cmd.Process.Pid, control: keep, exited: make(chan struct{}),
 		ended: make(chan struct{}), lines: make(chan liveLine, 1), readerDone: make(chan struct{}),
 		settings: settings, summary: liveSuiteSummary(plan),
+	}
+	if plan.Startup != nil {
+		p.startupWorkDir = plan.WorkDir
 	}
 	go p.readOutput(stdout)
 	go func() {
@@ -336,6 +373,10 @@ func Live(
 	if err := decodeLiveRequest(dir, &req); err != nil {
 		return reportLive(out, errLog, "The live target request could not be read.", err)
 	}
+	values, err := readDevelopmentValues(req.Plan)
+	if err != nil {
+		return reportLive(out, errLog, "The selected development values could not be read.", err)
+	}
 	prep, err := prepare(ctx, req.Plan)
 	if err != nil {
 		summary := summaryLiveSuite
@@ -374,15 +415,18 @@ func Live(
 	if err != nil {
 		return reportLive(out, errLog, liveSuiteSummary(req.Plan), err)
 	}
-	cmd := exec.CommandContext(ctx, prep.SuiteBin, append([]string{"--live"}, prep.ArtifactFlags...)...)
-	cmd.Env = verify.LiveProgramEnv(req.Plan, programEnv)
-	cmd.Stdout = suiteOutW
-	cmd.Stderr = errLog
-	// The suite and everything it starts stay in this process group, which
-	// the starting process kills to stop the target.
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
-	if err := cmd.Start(); err != nil {
-		return errors.Join(reportLive(out, errLog, liveSuiteSummary(req.Plan), err), suiteOutW.Close(), suiteOut.Close())
+	wait, err := verify.StartLiveSuite(ctx, req.Plan, prep, programEnv, values, suiteOutW, errLog)
+	if err != nil {
+		summary := liveSuiteSummary(req.Plan)
+		var outdated *verify.SuiteRuntimeUpdate
+		var stage *verify.StageError
+		switch {
+		case errors.As(err, &outdated):
+			summary = outdated.Error()
+		case errors.As(err, &stage) && stage.Startup != nil:
+			summary = stage.Summary
+		}
+		return errors.Join(reportLive(out, errLog, summary, err), suiteOutW.Close(), suiteOut.Close())
 	}
 	suiteOutW.Close()
 	first := make(chan liveLine, 1)
@@ -394,7 +438,7 @@ func Live(
 		first <- line
 	}()
 	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
+	go func() { exited <- wait() }()
 	select {
 	case line := <-first:
 		if line.URL == "" {
@@ -422,6 +466,8 @@ func (p *LiveProcess) AwaitReady(ctx context.Context) error {
 	select {
 	case line := <-p.lines:
 		switch {
+		case line.RuntimeUpdate:
+			return p.startError(line.Error, ErrLiveSuiteRuntimeUpdate)
 		case line.Error != "":
 			return p.startError(line.Error, nil)
 		case line.URL == "":
@@ -472,23 +518,34 @@ func (p *LiveProcess) Done() <-chan struct{} {
 // time keeps the directory, and the error names it. Stop is idempotent.
 func (p *LiveProcess) Stop() error {
 	p.stopOnce.Do(func() {
-		closeErr := p.control.Close()
+		p.controlCloseErr = p.control.Close()
 		if err := procgroup.Stop(p.pgid, liveStopTimeout); err != nil {
-			p.stopErr = errors.Join(closeErr, fmt.Errorf("stop live target; kept %s: %w", p.dir, err))
+			p.stopErr = fmt.Errorf("stop live target; kept %s: %w", p.dir, err)
 			return
 		}
 		<-p.exited
 		<-p.readerDone
-		p.stopErr = errors.Join(closeErr, candidate.RemoveStore(p.dir))
 	})
-	return p.stopErr
+	if p.stopErr != nil {
+		return errors.Join(p.controlCloseErr, p.stopErr)
+	}
+	p.cleanupMu.Lock()
+	defer p.cleanupMu.Unlock()
+	if p.startupWorkDir != "" {
+		if err := verify.CleanupServiceStartup(p.startupWorkDir); err != nil {
+			return errors.Join(p.controlCloseErr, err)
+		}
+		p.startupWorkDir = ""
+	}
+	return errors.Join(p.controlCloseErr, candidate.RemoveStore(p.dir))
 }
 
 // reportLive prints summary as the executor's one line, writes the full error
 // to errLog and ends the group, so nothing the failed step started remains.
 func reportLive(out, errLog io.Writer, summary string, err error) error {
 	fmt.Fprintln(errLog, err)
-	if err := json.NewEncoder(out).Encode(liveLine{Error: summary}); err != nil {
+	var update *verify.SuiteRuntimeUpdate
+	if err := json.NewEncoder(out).Encode(liveLine{Error: summary, RuntimeUpdate: errors.As(err, &update)}); err != nil {
 		fmt.Fprintln(errLog, err)
 	}
 	return endGroup()
@@ -574,6 +631,9 @@ func decodeLiveLine(text string) (liveLine, error) {
 			return liveLine{}, errors.New("decode live line: error line must not carry readiness fields")
 		}
 		return line, nil
+	}
+	if line.RuntimeUpdate {
+		return liveLine{}, errors.New("decode live line: runtime update must carry an error")
 	}
 	if line.URL != "" || line.Environment != "" || line.Services != nil {
 		ready, err := suite.DecodeLiveReady([]byte(text))

@@ -112,6 +112,8 @@ type (
 		Summary string `json:"summary,omitempty"`
 		// Startup identifies the approved resource that could not start.
 		Startup *suite.StartupFailure `json:"startup_failure,omitempty"`
+		// RuntimeUpdate identifies a generated suite that was refused before launch.
+		RuntimeUpdate *verify.SuiteRuntimeUpdate `json:"runtime_update,omitempty"`
 		// PartialReportDigest names, for an interrupted run, the report the
 		// suite saved while it was being stopped, if it saved one. Such a
 		// report never passes; highbay verify prints it as evidence, and
@@ -504,16 +506,9 @@ func Execute(
 	if err != nil {
 		return err
 	}
-	var values map[string]string
-	if req.Plan.Startup != nil {
-		syscall.CloseOnExec(developmentValuesFD)
-		reader := os.NewFile(developmentValuesFD, "development values")
-		err := json.NewDecoder(reader).Decode(&values)
-		if err := errors.Join(err, reader.Close()); err != nil {
-			// A decoding error may quote the input. Keep diagnostics limited
-			// to the handoff step and leave the selected values in memory.
-			return errors.New("could not read the run's selected development values")
-		}
+	values, err := readDevelopmentValues(req.Plan)
+	if err != nil {
+		return err
 	}
 	// The supervisor cancels or times out a run with SIGTERM, so the suite
 	// can stop its candidates and remove its pinned binaries.
@@ -529,9 +524,15 @@ func Execute(
 			return fmt.Errorf("verification failed without a stage: %w", err)
 		}
 		fmt.Fprintln(errLog, err)
+		var runtime *verify.SuiteRuntimeUpdate
+		errors.As(err, &runtime)
+		summary := stage.Summary
+		if runtime != nil && req.StoryContext.UsesExistingSuite {
+			summary = RebuildOutdatedSuite
+		}
 		result = Result{
 			Kind: ResultNoReport, Failure: FailureExecution, Stage: string(stage.Stage),
-			Summary: stage.Summary, Startup: stage.Startup,
+			Summary: summary, Startup: stage.Startup, RuntimeUpdate: runtime,
 		}
 	}
 	return json.NewEncoder(out).Encode(result)
@@ -693,7 +694,7 @@ func readProgress(dir string) (verify.Progress, error) {
 		if progress.ScenarioTotal == nil {
 			return progress, nil
 		}
-	case verify.StageSuite, verify.StageReport:
+	case verify.StageStartup, verify.StageSuite, verify.StageReport:
 		if progress.ScenarioTotal != nil && *progress.ScenarioTotal >= 0 {
 			return progress, nil
 		}
@@ -742,6 +743,9 @@ func decodeResult(raw []byte) (Result, error) {
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return Result{}, errors.New("decode run result: unexpected trailing data")
+	}
+	if r.RuntimeUpdate != nil && (r.Kind != ResultNoReport || r.Failure != FailureExecution || r.Stage != string(verify.StageDescribe)) {
+		return Result{}, errors.New("a runtime update requires a run that stopped while reading the suite declaration")
 	}
 	if r.Startup != nil {
 		if r.Kind != ResultNoReport || r.Failure != FailureExecution || r.Stage != string(verify.StageStartup) {
@@ -920,6 +924,21 @@ func reap(cmd *exec.Cmd, exited chan<- struct{}) {
 
 // writeDevelopmentValues sends a snapshot to the executor and closes the
 // pipe. The executor reports a failed transfer if it cannot read the values.
+func readDevelopmentValues(plan verify.Plan) (map[string]string, error) {
+	if plan.Startup == nil {
+		return nil, nil
+	}
+	syscall.CloseOnExec(developmentValuesFD)
+	reader := os.NewFile(developmentValuesFD, "development values")
+	var values map[string]string
+	err := json.NewDecoder(reader).Decode(&values)
+	if err := errors.Join(err, reader.Close()); err != nil {
+		// A decoding error can quote the input.
+		return nil, errors.New("could not read the run's selected development values")
+	}
+	return values, nil
+}
+
 func writeDevelopmentValues(pipe *os.File, values map[string]string) {
 	err := json.NewEncoder(pipe).Encode(values)
 	if errors.Join(err, pipe.Close()) != nil {

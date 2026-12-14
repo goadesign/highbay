@@ -41,6 +41,18 @@
   align-items: start;
 }
 
+@media (min-width: 901px) {
+  .build-workspace:has(.startup-review [data-detail-pane]) {
+    margin-inline-end: 480px;
+  }
+}
+
+@media (901px <= width <= 1150px) {
+  .build-workspace:has(.startup-review [data-detail-pane]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .build-sidebar {
   display: grid;
   gap: var(--s5);

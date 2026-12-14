@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -35,6 +36,8 @@ type (
 		Listeners []ListenerKind `json:"listeners"`
 		// Readiness names the endpoint that must be ready before tests can run.
 		Readiness LaunchReadiness `json:"readiness"`
+		// Sources identify the development instructions reviewed for this command.
+		Sources []StartupCitation `json:"sources"`
 	}
 
 	// DependencyLaunch gives the scenario a container whose image and exposed
@@ -50,6 +53,15 @@ type (
 		Args []LaunchValue `json:"args"`
 		// Env supplies the named variables to the dependency container.
 		Env map[string]LaunchValue `json:"env"`
+		// Sources identify the committed configuration reviewed for this dependency.
+		Sources []StartupCitation `json:"sources"`
+	}
+
+	// StartupCitation locates a resource's startup instructions in the
+	// committed project. The verifier resolves their exact file identities.
+	StartupCitation struct {
+		File    string `json:"file"`
+		Section string `json:"section"`
 	}
 
 	// LaunchValue is one argument token or environment value. The runner joins
@@ -118,6 +130,36 @@ var (
 	// launchEnvName matches variable names accepted in process environments.
 	launchEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
+
+// SourceFiles returns the distinct committed files the proposal cites. Each
+// resource supplies at least one reference the owner can inspect.
+func (s LaunchSetup) SourceFiles() ([]string, error) {
+	files := make(map[string]struct{})
+	add := func(sources []StartupCitation) error {
+		if len(sources) == 0 {
+			return errors.New("a startup resource must cite its committed instructions")
+		}
+		for _, citation := range sources {
+			if !fs.ValidPath(citation.File) || citation.File == "." ||
+				strings.ContainsRune(citation.File, '\\') || strings.TrimSpace(citation.Section) == "" {
+				return fmt.Errorf("invalid startup citation for %q", citation.File)
+			}
+			files[citation.File] = struct{}{}
+		}
+		return nil
+	}
+	for key, service := range s.Services {
+		if err := add(service.Sources); err != nil {
+			return nil, fmt.Errorf("service %q: %w", key, err)
+		}
+	}
+	for key, dependency := range s.Dependencies {
+		if err := add(dependency.Sources); err != nil {
+			return nil, fmt.Errorf("dependency %q: %w", key, err)
+		}
+	}
+	return slices.Sorted(maps.Keys(files)), nil
+}
 
 // Validate checks the complete graph before starting any dependency or
 // service. The caller separately binds the service keys to its candidate.

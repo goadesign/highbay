@@ -3,6 +3,7 @@ package verify
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -28,7 +29,7 @@ import (
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "--artifact", "--describe":
+		case "--artifact", "--live", "--describe":
 			suite.Main(startupFixtureSuite())
 		case "start-fixture-service":
 			if err := runStartupFixtureService(); err != nil {
@@ -56,6 +57,7 @@ func TestApprovedStartupReachesTheSuite(t *testing.T) {
 	setup := &ServiceStartup{
 		ID: strings.Repeat("b", 32), SourceCommit: commit,
 		SourceBlobs: map[string]string{"dev.conf": strings.Repeat("c", 40)},
+		Commands:    map[string]string{"shop": "cmd/shop"},
 		Launch: suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{
 			"shop": {
 				Args: []suite.LaunchValue{{{Literal: &start}}, {{ProjectFile: "dev.conf"}}},
@@ -67,13 +69,14 @@ func TestApprovedStartupReachesTheSuite(t *testing.T) {
 				},
 				Listeners: []suite.ListenerKind{suite.HTTPListener},
 				Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeHTTP, Path: "/health"},
+				Sources:   []suite.StartupCitation{{File: "dev.conf", Section: "app config"}},
 			},
 		}},
 	}
 	require.NoError(t, setup.Validate())
 	module := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(module, "dev.conf"), []byte("committed config"), 0o600))
-	run := func(values map[string]string) (Report, error) {
+	run := func(values map[string]string, oldRuntime bool) (Report, []Stage, error) {
 		work := t.TempDir()
 		evidence := filepath.Join(work, "evidence")
 		require.NoError(t, os.Mkdir(evidence, 0o700))
@@ -87,40 +90,111 @@ func TestApprovedStartupReachesTheSuite(t *testing.T) {
 			ArtifactFlags: []string{"--artifact", "shop=" + program},
 		}
 		plan := Plan{Tests: TestsWritten, ReportDir: filepath.Join(work, "reports"), Startup: setup}
-		report, err := runPrepared(t.Context(), plan, prep, os.Environ(), values, nil)
+		var stages []Stage
+		if oldRuntime {
+			prep.SuiteBin = filepath.Join(work, "legacy-suite")
+			// The old protocol declares scenarios without a runtime version.
+			require.NoError(t, os.WriteFile(prep.SuiteBin, []byte(`#!/bin/sh
+[ "$1" = "--describe" ] || exit 2
+printf '%s\n' '{"id":"startup","environment":"local","scenarios":[{"id":"startup","tags":[]}]}'
+`), 0o700))
+		}
+		report, err := runPrepared(t.Context(), plan, prep, os.Environ(), values, func(progress Progress) error {
+			stages = append(stages, progress.Stage)
+			return nil
+		})
 		raw, readErr := os.ReadFile(filepath.Join(work, launchSnapshotFile))
-		require.NoError(t, readErr)
-		assert.NotContains(t, string(raw), "sentinel-startup-value")
-		return report, err
+		if oldRuntime {
+			assert.ErrorIs(t, readErr, os.ErrNotExist, "an older declaration must be refused before startup")
+		} else {
+			require.NoError(t, readErr)
+			assert.NotContains(t, string(raw), "sentinel-startup-value")
+		}
+		return report, stages, err
 	}
-	_, err = run(nil)
+	_, refusedAt, err := run(nil, true)
+	var update *SuiteRuntimeUpdate
+	require.ErrorAs(t, err, &update)
+	assert.Equal(t, []Stage{StageDescribe}, refusedAt)
+
+	_, stoppedAt, err := run(nil, false)
 	var step *StageError
 	require.ErrorAs(t, err, &step)
 	assert.Equal(t, &suite.StartupFailure{
 		Resource: "shop", Kind: suite.StartupService, Cause: suite.StartupProcessFailed,
 	}, step.Startup)
-	report, err := run(map[string]string{"FIXTURE_LOCAL_VALUE": "sentinel-startup-value"})
+	assert.Equal(t, []Stage{StageDescribe, StageStartup}, stoppedAt)
+	report, finished, err := run(map[string]string{"FIXTURE_LOCAL_VALUE": "sentinel-startup-value"}, false)
 	require.NoError(t, err)
 	require.Len(t, report.Scenarios, 1)
 	require.NotNil(t, report.Scenarios[0].Detail)
 	assert.True(t, report.Passed, "exit %d, scenario error %q", report.SuiteExit, report.Scenarios[0].Detail.Error)
 	assert.Equal(t, 1, report.Counts.Passed)
+	assert.Equal(t, []Stage{StageDescribe, StageStartup, StageSuite, StageReport}, finished)
+
+	t.Run("live uses the same approved startup", func(t *testing.T) {
+		work := t.TempDir()
+		evidence := filepath.Join(work, "evidence")
+		require.NoError(t, os.Mkdir(evidence, 0o700))
+		prep := Prepared{
+			runner:   &runner{evidenceDir: evidence},
+			SuiteBin: program, CandidateModuleDir: module, EvidenceDir: evidence,
+			ArtifactFlags: []string{"--artifact", "shop=" + program},
+		}
+		ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
+		defer stop()
+		reader, writer, err := os.Pipe()
+		require.NoError(t, err)
+		defer reader.Close()
+		env := append(os.Environ(), suite.LiveKeyEnv+"=fixture")
+		wait, err := StartLiveSuite(ctx, Plan{Tests: TestsWritten, Startup: setup}, prep, env,
+			map[string]string{"FIXTURE_LOCAL_VALUE": "sentinel-startup-value"}, writer, os.Stderr)
+		require.NoError(t, err)
+		defer func() {
+			stop()
+			assert.ErrorIs(t, wait(), context.Canceled)
+		}()
+		require.NoError(t, writer.Close())
+		require.NoError(t, reader.SetReadDeadline(time.Now().Add(10*time.Second)))
+		var ready suite.LiveReady
+		require.NoError(t, json.NewDecoder(reader).Decode(&ready))
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, ready.URL+"/health", nil)
+		require.NoError(t, err)
+		response, err := http.DefaultClient.Do(request)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusOK, response.StatusCode)
+		assert.NoError(t, response.Body.Close())
+	})
 }
 
 // startupFixtureSuite checks the pinned project command over HTTP.
 func startupFixtureSuite() suite.Command {
 	scenario := eval.Scenario{ID: "startup", Timeout: time.Minute}
+	services := []suite.CandidateService{{
+		Key: "shop", Listeners: []suite.ListenerKind{suite.HTTPListener},
+		Environment: func(func(string, suite.ListenerKind) string) []string { return nil },
+	}}
 	return suite.Command{
 		Environment: "local", Binaries: []string{"shop"}, MaxConcurrency: 1,
+		Live: func(ctx context.Context, pinned map[string]candidate.Artifact, _ string) (suite.LiveTarget, error) {
+			process, err := suite.StartCandidateProcesses(ctx, os.TempDir(), pinned, services)
+			if err != nil {
+				return suite.LiveTarget{}, err
+			}
+			done := make(chan error, 1)
+			go func() {
+				<-ctx.Done()
+				done <- process.Close()
+			}()
+			return suite.LiveTarget{
+				URL: "http://" + process.Address("shop", suite.HTTPListener), Done: done,
+			}, nil
+		},
 		Declare: func() (eval.Suite, error) {
 			return eval.Suite{ID: "startup", Scenarios: []eval.Scenario{scenario}}, nil
 		},
 		Suite: func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
 			scenario.Run = func(ctx context.Context) (result eval.Result, retErr error) {
-				services := []suite.CandidateService{{
-					Key: "shop", Listeners: []suite.ListenerKind{suite.HTTPListener},
-					Environment: func(func(string, suite.ListenerKind) string) []string { return nil },
-				}}
 				process, err := suite.StartCandidateProcesses(ctx, os.TempDir(), pinned, services)
 				if err != nil {
 					return result, err
@@ -184,13 +258,16 @@ func TestStartupReportsUnavailableDocker(t *testing.T) {
 	setup := ServiceStartup{
 		ID: strings.Repeat("a", 32), SourceCommit: strings.Repeat("b", 40),
 		SourceBlobs: map[string]string{"compose.yml": strings.Repeat("c", 40)},
+		Commands:    map[string]string{"shop": "cmd/shop"},
 		Launch: suite.LaunchSetup{
 			Services: map[string]suite.ServiceLaunch{"shop": {
 				Listeners: []suite.ListenerKind{suite.HTTPListener},
 				Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+				Sources:   []suite.StartupCitation{{File: "compose.yml", Section: "services.shop"}},
 			}},
 			Dependencies: map[string]suite.DependencyLaunch{"cache": {
 				Image: "redis@sha256:" + strings.Repeat("d", 64), Port: 6379, DataDir: "/data",
+				Sources: []suite.StartupCitation{{File: "compose.yml", Section: "services.cache"}},
 			}},
 		},
 	}

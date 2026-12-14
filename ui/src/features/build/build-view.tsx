@@ -102,6 +102,11 @@ interface BuildViewProps {
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
+  serviceStartup?: BuildTargetProgress["service_startup"];
+  runtimeUpdate?: BuildTargetProgress["runtime_update"];
+  focusStartupReview?: boolean;
+  onApproveStartup?: (version: string) => void;
+  onMessageTester?: () => void;
   copyReviews?: {
     requests: readonly { review: WorkingCopyReview; title: string; handle: string; serviceKey?: string; role?: TeamRoleState }[];
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
@@ -345,10 +350,11 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
+  serviceStartup, runtimeUpdate, focusStartupReview,
   included, waiting, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
-  onVerifyNow, copyReviews, verdict, onAddWaiting, agreedDesign, testFeedback,
+  onVerifyNow, onApproveStartup, onMessageTester, copyReviews, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
@@ -359,6 +365,7 @@ export function BuildView({
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const detailRef = useRef<HTMLElement | null>(null);
   const detailRequested = useRef(false);
+  const startupReviewFocused = useRef(false);
   const railRef = useRef<HTMLDivElement | null>(null);
   const railLayout = useRef<{ width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
 
@@ -443,7 +450,7 @@ export function BuildView({
   const allReady = servicesChecked && (testerStatus === undefined || testerStatus.ready);
   const deferVerifyForLoad = loadingSlices && verification === undefined && phase === "implementing";
   if (!preparing && !setupStopped && !deferVerifyForLoad) {
-    const verifyMeta = buildVerifySummary(phase, verification, autoVerifyFailure, allReady, paused);
+    const verifyMeta = buildVerifySummary(phase, verification, autoVerifyFailure, allReady, paused, serviceStartup, runtimeUpdate);
     const summary = verifyMeta.status !== "pending" ? verifyMeta.summary : paused ? "Paused"
       : servicesChecked ? "Waiting for the acceptance tests" : "Waiting for service checks";
     rows.push({
@@ -469,6 +476,23 @@ export function BuildView({
     ? pinnedKey
     : defaultSelectedBuildRow(rows, phase);
   const selectedRow = rows.find((row) => row.key === activeKey) ?? rows[0];
+
+  useLayoutEffect(() => {
+    if (!focusStartupReview) {
+      startupReviewFocused.current = false;
+      return;
+    }
+    if (startupReviewFocused.current) return;
+    if (selectedRow?.kind !== "verify" && rows.some((row) => row.kind === "verify")) {
+      setManualSelection({ targetID, key: "verify" });
+      return;
+    }
+    const heading = detailRef.current?.querySelector<HTMLElement>("[data-service-startup-review]");
+    if (heading === null || heading === undefined) return;
+    startupReviewFocused.current = true;
+    heading.scrollIntoView({ block: "start" });
+    heading.focus({ preventScroll: true });
+  });
 
   useLayoutEffect(() => {
     const detail = detailRef.current;
@@ -691,6 +715,8 @@ export function BuildView({
             testerActivity={testerActivity}
             testerBlocker={testerBlocker}
             verification={verification}
+            serviceStartup={serviceStartup}
+            runtimeUpdate={runtimeUpdate}
             autoVerifyFailure={autoVerifyFailure}
             hasRecovery={recovery !== undefined}
             serviceTitles={serviceTitles}
@@ -702,6 +728,9 @@ export function BuildView({
             onNavigate={onNavigate}
             onFocusAgent={onFocusAgent}
             onVerifyNow={onVerifyNow}
+            onRebuild={rebuild === undefined ? undefined : () => setBuildToRebuild(rebuild)}
+            onApproveStartup={onApproveStartup}
+            onMessageTester={onMessageTester}
           />
           {copyReviews?.requests.map(({ review, title, role }) => (
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>

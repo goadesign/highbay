@@ -6875,6 +6875,270 @@ func (u *RunTestCoverageEvidence) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ServiceStartupProgress holds exactly one of its branch values.
+type ServiceStartupProgress struct {
+	kind         ServiceStartupProgressKind
+	preparing    *ServiceStartupPreparingTransport
+	firstReview  *ServiceStartupFirstReviewTransport
+	updateReview *ServiceStartupUpdateReviewTransport
+	approved     *ServiceStartupApprovedTransport
+}
+
+// ServiceStartupProgressKind records which ServiceStartupProgress branch is selected.
+type ServiceStartupProgressKind string
+
+const (
+	// ServiceStartupProgressKindPreparing identifies the preparing branch.
+	ServiceStartupProgressKindPreparing ServiceStartupProgressKind = "preparing"
+	// ServiceStartupProgressKindFirstReview identifies the first_review branch.
+	ServiceStartupProgressKindFirstReview ServiceStartupProgressKind = "first_review"
+	// ServiceStartupProgressKindUpdateReview identifies the update_review branch.
+	ServiceStartupProgressKindUpdateReview ServiceStartupProgressKind = "update_review"
+	// ServiceStartupProgressKindApproved identifies the approved branch.
+	ServiceStartupProgressKindApproved ServiceStartupProgressKind = "approved"
+)
+
+// Kind returns the selected branch.
+func (u ServiceStartupProgress) Kind() ServiceStartupProgressKind {
+	return u.kind
+}
+
+// NewServiceStartupProgressPreparing constructs ServiceStartupProgress with the preparing branch set.
+func NewServiceStartupProgressPreparing(v *ServiceStartupPreparingTransport) ServiceStartupProgress {
+	return ServiceStartupProgress{
+		kind:      ServiceStartupProgressKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u ServiceStartupProgress) AsPreparing() (_ *ServiceStartupPreparingTransport, ok bool) {
+	if u.kind != ServiceStartupProgressKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *ServiceStartupProgress) SetPreparing(v *ServiceStartupPreparingTransport) {
+	*u = ServiceStartupProgress{
+		kind:      ServiceStartupProgressKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewServiceStartupProgressFirstReview constructs ServiceStartupProgress with the first_review branch set.
+func NewServiceStartupProgressFirstReview(v *ServiceStartupFirstReviewTransport) ServiceStartupProgress {
+	return ServiceStartupProgress{
+		kind:        ServiceStartupProgressKindFirstReview,
+		firstReview: v,
+	}
+}
+
+// AsFirstReview returns the value when the first_review branch is selected.
+func (u ServiceStartupProgress) AsFirstReview() (_ *ServiceStartupFirstReviewTransport, ok bool) {
+	if u.kind != ServiceStartupProgressKindFirstReview {
+		return
+	}
+	return u.firstReview, true
+}
+
+// SetFirstReview selects the first_review branch and stores v.
+func (u *ServiceStartupProgress) SetFirstReview(v *ServiceStartupFirstReviewTransport) {
+	*u = ServiceStartupProgress{
+		kind:        ServiceStartupProgressKindFirstReview,
+		firstReview: v,
+	}
+}
+
+// NewServiceStartupProgressUpdateReview constructs ServiceStartupProgress with the update_review branch set.
+func NewServiceStartupProgressUpdateReview(v *ServiceStartupUpdateReviewTransport) ServiceStartupProgress {
+	return ServiceStartupProgress{
+		kind:         ServiceStartupProgressKindUpdateReview,
+		updateReview: v,
+	}
+}
+
+// AsUpdateReview returns the value when the update_review branch is selected.
+func (u ServiceStartupProgress) AsUpdateReview() (_ *ServiceStartupUpdateReviewTransport, ok bool) {
+	if u.kind != ServiceStartupProgressKindUpdateReview {
+		return
+	}
+	return u.updateReview, true
+}
+
+// SetUpdateReview selects the update_review branch and stores v.
+func (u *ServiceStartupProgress) SetUpdateReview(v *ServiceStartupUpdateReviewTransport) {
+	*u = ServiceStartupProgress{
+		kind:         ServiceStartupProgressKindUpdateReview,
+		updateReview: v,
+	}
+}
+
+// NewServiceStartupProgressApproved constructs ServiceStartupProgress with the approved branch set.
+func NewServiceStartupProgressApproved(v *ServiceStartupApprovedTransport) ServiceStartupProgress {
+	return ServiceStartupProgress{
+		kind:     ServiceStartupProgressKindApproved,
+		approved: v,
+	}
+}
+
+// AsApproved returns the value when the approved branch is selected.
+func (u ServiceStartupProgress) AsApproved() (_ *ServiceStartupApprovedTransport, ok bool) {
+	if u.kind != ServiceStartupProgressKindApproved {
+		return
+	}
+	return u.approved, true
+}
+
+// SetApproved selects the approved branch and stores v.
+func (u *ServiceStartupProgress) SetApproved(v *ServiceStartupApprovedTransport) {
+	*u = ServiceStartupProgress{
+		kind:     ServiceStartupProgressKindApproved,
+		approved: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ServiceStartupProgress) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ServiceStartupProgress) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(ServiceStartupProgressKindPreparing),
+			string(ServiceStartupProgressKindFirstReview),
+			string(ServiceStartupProgressKindUpdateReview),
+			string(ServiceStartupProgressKindApproved),
+		})
+	case ServiceStartupProgressKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgress")
+		}
+		return u.preparing, nil
+	case ServiceStartupProgressKindFirstReview:
+		if u.firstReview == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgress")
+		}
+		return u.firstReview, nil
+	case ServiceStartupProgressKindUpdateReview:
+		if u.updateReview == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgress")
+		}
+		return u.updateReview, nil
+	case ServiceStartupProgressKindApproved:
+		if u.approved == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgress")
+		}
+		return u.approved, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(ServiceStartupProgressKindPreparing),
+			string(ServiceStartupProgressKindFirstReview),
+			string(ServiceStartupProgressKindUpdateReview),
+			string(ServiceStartupProgressKindApproved),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ServiceStartupProgress) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ServiceStartupProgress branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ServiceStartupProgress) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "ServiceStartupProgress")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ServiceStartupProgressKindPreparing):
+		var v *ServiceStartupPreparingTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(ServiceStartupProgressKindFirstReview):
+		var v *ServiceStartupFirstReviewTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFirstReview(v)
+	case string(ServiceStartupProgressKindUpdateReview):
+		var v *ServiceStartupUpdateReviewTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUpdateReview(v)
+	case string(ServiceStartupProgressKindApproved):
+		var v *ServiceStartupApprovedTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApproved(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "ServiceStartupProgress")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(ServiceStartupProgressKindPreparing),
+			string(ServiceStartupProgressKindFirstReview),
+			string(ServiceStartupProgressKindUpdateReview),
+			string(ServiceStartupProgressKindApproved),
+		})
+	}
+	return nil
+}
+
 // SkepticWork holds exactly one of its branch values.
 type SkepticWork struct {
 	kind               SkepticWorkKind
@@ -7139,9 +7403,437 @@ func (u *SkepticWork) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// StartupReadinessCheck holds exactly one of its branch values.
+type StartupReadinessCheck struct {
+	kind  StartupReadinessCheckKind
+	tcp   *StartupTCPReadinessTransport
+	http_ StartupReadinessCheckHTTPTransport
+}
+
+// StartupReadinessCheckKind records which StartupReadinessCheck branch is selected.
+type StartupReadinessCheckKind string
+
+const (
+	// StartupReadinessCheckKindTCP identifies the tcp branch.
+	StartupReadinessCheckKindTCP StartupReadinessCheckKind = "tcp"
+	// StartupReadinessCheckKindHTTP identifies the http branch.
+	StartupReadinessCheckKindHTTP StartupReadinessCheckKind = "http"
+)
+
+// Kind returns the selected branch.
+func (u StartupReadinessCheck) Kind() StartupReadinessCheckKind {
+	return u.kind
+}
+
+// NewStartupReadinessCheckTCP constructs StartupReadinessCheck with the tcp branch set.
+func NewStartupReadinessCheckTCP(v *StartupTCPReadinessTransport) StartupReadinessCheck {
+	return StartupReadinessCheck{
+		kind: StartupReadinessCheckKindTCP,
+		tcp:  v,
+	}
+}
+
+// AsTCP returns the value when the tcp branch is selected.
+func (u StartupReadinessCheck) AsTCP() (_ *StartupTCPReadinessTransport, ok bool) {
+	if u.kind != StartupReadinessCheckKindTCP {
+		return
+	}
+	return u.tcp, true
+}
+
+// SetTCP selects the tcp branch and stores v.
+func (u *StartupReadinessCheck) SetTCP(v *StartupTCPReadinessTransport) {
+	*u = StartupReadinessCheck{
+		kind: StartupReadinessCheckKindTCP,
+		tcp:  v,
+	}
+}
+
+// NewStartupReadinessCheckHTTP constructs StartupReadinessCheck with the http branch set.
+func NewStartupReadinessCheckHTTP(v StartupReadinessCheckHTTPTransport) StartupReadinessCheck {
+	return StartupReadinessCheck{
+		kind:  StartupReadinessCheckKindHTTP,
+		http_: v,
+	}
+}
+
+// AsHTTP returns the value when the http branch is selected.
+func (u StartupReadinessCheck) AsHTTP() (_ StartupReadinessCheckHTTPTransport, ok bool) {
+	if u.kind != StartupReadinessCheckKindHTTP {
+		return
+	}
+	return u.http_, true
+}
+
+// SetHTTP selects the http branch and stores v.
+func (u *StartupReadinessCheck) SetHTTP(v StartupReadinessCheckHTTPTransport) {
+	*u = StartupReadinessCheck{
+		kind:  StartupReadinessCheckKindHTTP,
+		http_: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StartupReadinessCheck) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StartupReadinessCheck) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(StartupReadinessCheckKindTCP),
+			string(StartupReadinessCheckKindHTTP),
+		})
+	case StartupReadinessCheckKindTCP:
+		if u.tcp == nil {
+			return nil, goa.MissingFieldError("value", "StartupReadinessCheck")
+		}
+		return u.tcp, nil
+	case StartupReadinessCheckKindHTTP:
+		return u.http_, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(StartupReadinessCheckKindTCP),
+			string(StartupReadinessCheckKindHTTP),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StartupReadinessCheck) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StartupReadinessCheck) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StartupReadinessCheck")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StartupReadinessCheckKindTCP):
+		var v *StartupTCPReadinessTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTCP(v)
+	case string(StartupReadinessCheckKindHTTP):
+		var v StartupReadinessCheckHTTPTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHTTP(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "StartupReadinessCheck")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(StartupReadinessCheckKindTCP),
+			string(StartupReadinessCheckKindHTTP),
+		})
+	}
+	return nil
+}
+
+// StartupValueSource holds exactly one of its branch values.
+type StartupValueSource struct {
+	kind              StartupValueSourceKind
+	literal           StartupValueSourceLiteralTransport
+	serviceAddress    *StartupServiceAddressTransport
+	dependencyAddress *StartupDependencyAddressTransport
+	projectFile       StartupValueSourceProjectFileTransport
+	developmentEnv    StartupValueSourceDevelopmentEnvTransport
+}
+
+// StartupValueSourceKind records which StartupValueSource branch is selected.
+type StartupValueSourceKind string
+
+const (
+	// StartupValueSourceKindLiteral identifies the literal branch.
+	StartupValueSourceKindLiteral StartupValueSourceKind = "literal"
+	// StartupValueSourceKindServiceAddress identifies the service_address branch.
+	StartupValueSourceKindServiceAddress StartupValueSourceKind = "service_address"
+	// StartupValueSourceKindDependencyAddress identifies the dependency_address branch.
+	StartupValueSourceKindDependencyAddress StartupValueSourceKind = "dependency_address"
+	// StartupValueSourceKindProjectFile identifies the project_file branch.
+	StartupValueSourceKindProjectFile StartupValueSourceKind = "project_file"
+	// StartupValueSourceKindDevelopmentEnv identifies the development_env branch.
+	StartupValueSourceKindDevelopmentEnv StartupValueSourceKind = "development_env"
+)
+
+// Kind returns the selected branch.
+func (u StartupValueSource) Kind() StartupValueSourceKind {
+	return u.kind
+}
+
+// NewStartupValueSourceLiteral constructs StartupValueSource with the literal branch set.
+func NewStartupValueSourceLiteral(v StartupValueSourceLiteralTransport) StartupValueSource {
+	return StartupValueSource{
+		kind:    StartupValueSourceKindLiteral,
+		literal: v,
+	}
+}
+
+// AsLiteral returns the value when the literal branch is selected.
+func (u StartupValueSource) AsLiteral() (_ StartupValueSourceLiteralTransport, ok bool) {
+	if u.kind != StartupValueSourceKindLiteral {
+		return
+	}
+	return u.literal, true
+}
+
+// SetLiteral selects the literal branch and stores v.
+func (u *StartupValueSource) SetLiteral(v StartupValueSourceLiteralTransport) {
+	*u = StartupValueSource{
+		kind:    StartupValueSourceKindLiteral,
+		literal: v,
+	}
+}
+
+// NewStartupValueSourceServiceAddress constructs StartupValueSource with the service_address branch set.
+func NewStartupValueSourceServiceAddress(v *StartupServiceAddressTransport) StartupValueSource {
+	return StartupValueSource{
+		kind:           StartupValueSourceKindServiceAddress,
+		serviceAddress: v,
+	}
+}
+
+// AsServiceAddress returns the value when the service_address branch is selected.
+func (u StartupValueSource) AsServiceAddress() (_ *StartupServiceAddressTransport, ok bool) {
+	if u.kind != StartupValueSourceKindServiceAddress {
+		return
+	}
+	return u.serviceAddress, true
+}
+
+// SetServiceAddress selects the service_address branch and stores v.
+func (u *StartupValueSource) SetServiceAddress(v *StartupServiceAddressTransport) {
+	*u = StartupValueSource{
+		kind:           StartupValueSourceKindServiceAddress,
+		serviceAddress: v,
+	}
+}
+
+// NewStartupValueSourceDependencyAddress constructs StartupValueSource with the dependency_address branch set.
+func NewStartupValueSourceDependencyAddress(v *StartupDependencyAddressTransport) StartupValueSource {
+	return StartupValueSource{
+		kind:              StartupValueSourceKindDependencyAddress,
+		dependencyAddress: v,
+	}
+}
+
+// AsDependencyAddress returns the value when the dependency_address branch is selected.
+func (u StartupValueSource) AsDependencyAddress() (_ *StartupDependencyAddressTransport, ok bool) {
+	if u.kind != StartupValueSourceKindDependencyAddress {
+		return
+	}
+	return u.dependencyAddress, true
+}
+
+// SetDependencyAddress selects the dependency_address branch and stores v.
+func (u *StartupValueSource) SetDependencyAddress(v *StartupDependencyAddressTransport) {
+	*u = StartupValueSource{
+		kind:              StartupValueSourceKindDependencyAddress,
+		dependencyAddress: v,
+	}
+}
+
+// NewStartupValueSourceProjectFile constructs StartupValueSource with the project_file branch set.
+func NewStartupValueSourceProjectFile(v StartupValueSourceProjectFileTransport) StartupValueSource {
+	return StartupValueSource{
+		kind:        StartupValueSourceKindProjectFile,
+		projectFile: v,
+	}
+}
+
+// AsProjectFile returns the value when the project_file branch is selected.
+func (u StartupValueSource) AsProjectFile() (_ StartupValueSourceProjectFileTransport, ok bool) {
+	if u.kind != StartupValueSourceKindProjectFile {
+		return
+	}
+	return u.projectFile, true
+}
+
+// SetProjectFile selects the project_file branch and stores v.
+func (u *StartupValueSource) SetProjectFile(v StartupValueSourceProjectFileTransport) {
+	*u = StartupValueSource{
+		kind:        StartupValueSourceKindProjectFile,
+		projectFile: v,
+	}
+}
+
+// NewStartupValueSourceDevelopmentEnv constructs StartupValueSource with the development_env branch set.
+func NewStartupValueSourceDevelopmentEnv(v StartupValueSourceDevelopmentEnvTransport) StartupValueSource {
+	return StartupValueSource{
+		kind:           StartupValueSourceKindDevelopmentEnv,
+		developmentEnv: v,
+	}
+}
+
+// AsDevelopmentEnv returns the value when the development_env branch is selected.
+func (u StartupValueSource) AsDevelopmentEnv() (_ StartupValueSourceDevelopmentEnvTransport, ok bool) {
+	if u.kind != StartupValueSourceKindDevelopmentEnv {
+		return
+	}
+	return u.developmentEnv, true
+}
+
+// SetDevelopmentEnv selects the development_env branch and stores v.
+func (u *StartupValueSource) SetDevelopmentEnv(v StartupValueSourceDevelopmentEnvTransport) {
+	*u = StartupValueSource{
+		kind:           StartupValueSourceKindDevelopmentEnv,
+		developmentEnv: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StartupValueSource) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StartupValueSource) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(StartupValueSourceKindLiteral),
+			string(StartupValueSourceKindServiceAddress),
+			string(StartupValueSourceKindDependencyAddress),
+			string(StartupValueSourceKindProjectFile),
+			string(StartupValueSourceKindDevelopmentEnv),
+		})
+	case StartupValueSourceKindLiteral:
+		return u.literal, nil
+	case StartupValueSourceKindServiceAddress:
+		if u.serviceAddress == nil {
+			return nil, goa.MissingFieldError("value", "StartupValueSource")
+		}
+		return u.serviceAddress, nil
+	case StartupValueSourceKindDependencyAddress:
+		if u.dependencyAddress == nil {
+			return nil, goa.MissingFieldError("value", "StartupValueSource")
+		}
+		return u.dependencyAddress, nil
+	case StartupValueSourceKindProjectFile:
+		return u.projectFile, nil
+	case StartupValueSourceKindDevelopmentEnv:
+		return u.developmentEnv, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(StartupValueSourceKindLiteral),
+			string(StartupValueSourceKindServiceAddress),
+			string(StartupValueSourceKindDependencyAddress),
+			string(StartupValueSourceKindProjectFile),
+			string(StartupValueSourceKindDevelopmentEnv),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StartupValueSource) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StartupValueSource) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StartupValueSource")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StartupValueSourceKindLiteral):
+		var v StartupValueSourceLiteralTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLiteral(v)
+	case string(StartupValueSourceKindServiceAddress):
+		var v *StartupServiceAddressTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceAddress(v)
+	case string(StartupValueSourceKindDependencyAddress):
+		var v *StartupDependencyAddressTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyAddress(v)
+	case string(StartupValueSourceKindProjectFile):
+		var v StartupValueSourceProjectFileTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectFile(v)
+	case string(StartupValueSourceKindDevelopmentEnv):
+		var v StartupValueSourceDevelopmentEnvTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDevelopmentEnv(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "StartupValueSource")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(StartupValueSourceKindLiteral),
+			string(StartupValueSourceKindServiceAddress),
+			string(StartupValueSourceKindDependencyAddress),
+			string(StartupValueSourceKindProjectFile),
+			string(StartupValueSourceKindDevelopmentEnv),
+		})
+	}
+	return nil
+}
+
 // TestWriterWork holds exactly one of its branch values.
 type TestWriterWork struct {
 	kind        TestWriterWorkKind
+	startup     *ServiceStartupAssignmentTransport
 	assigned    *TestWriterAssignedTransport
 	reported    *TestWriterReportedTransport
 	findings    *TestWriterFindingsTransport
@@ -7157,6 +7849,8 @@ type TestWriterWork struct {
 type TestWriterWorkKind string
 
 const (
+	// TestWriterWorkKindStartup identifies the startup branch.
+	TestWriterWorkKindStartup TestWriterWorkKind = "startup"
 	// TestWriterWorkKindAssigned identifies the assigned branch.
 	TestWriterWorkKindAssigned TestWriterWorkKind = "assigned"
 	// TestWriterWorkKindReported identifies the reported branch.
@@ -7180,6 +7874,30 @@ const (
 // Kind returns the selected branch.
 func (u TestWriterWork) Kind() TestWriterWorkKind {
 	return u.kind
+}
+
+// NewTestWriterWorkStartup constructs TestWriterWork with the startup branch set.
+func NewTestWriterWorkStartup(v *ServiceStartupAssignmentTransport) TestWriterWork {
+	return TestWriterWork{
+		kind:    TestWriterWorkKindStartup,
+		startup: v,
+	}
+}
+
+// AsStartup returns the value when the startup branch is selected.
+func (u TestWriterWork) AsStartup() (_ *ServiceStartupAssignmentTransport, ok bool) {
+	if u.kind != TestWriterWorkKindStartup {
+		return
+	}
+	return u.startup, true
+}
+
+// SetStartup selects the startup branch and stores v.
+func (u *TestWriterWork) SetStartup(v *ServiceStartupAssignmentTransport) {
+	*u = TestWriterWork{
+		kind:    TestWriterWorkKindStartup,
+		startup: v,
+	}
 }
 
 // NewTestWriterWorkAssigned constructs TestWriterWork with the assigned branch set.
@@ -7410,6 +8128,7 @@ func (u TestWriterWork) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(TestWriterWorkKindStartup),
 			string(TestWriterWorkKindAssigned),
 			string(TestWriterWorkKindReported),
 			string(TestWriterWorkKindFindings),
@@ -7420,6 +8139,11 @@ func (u TestWriterWork) Value() (any, error) {
 			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),
 		})
+	case TestWriterWorkKindStartup:
+		if u.startup == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.startup, nil
 	case TestWriterWorkKindAssigned:
 		if u.assigned == nil {
 			return nil, goa.MissingFieldError("value", "TestWriterWork")
@@ -7467,6 +8191,7 @@ func (u TestWriterWork) Value() (any, error) {
 		return u.noWork, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(TestWriterWorkKindStartup),
 			string(TestWriterWorkKindAssigned),
 			string(TestWriterWorkKindReported),
 			string(TestWriterWorkKindFindings),
@@ -7535,6 +8260,12 @@ func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
+	case string(TestWriterWorkKindStartup):
+		var v *ServiceStartupAssignmentTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartup(v)
 	case string(TestWriterWorkKindAssigned):
 		var v *TestWriterAssignedTransport
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -7594,6 +8325,7 @@ func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
 			return goa.MissingFieldError("state", "TestWriterWork")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(TestWriterWorkKindStartup),
 			string(TestWriterWorkKindAssigned),
 			string(TestWriterWorkKindReported),
 			string(TestWriterWorkKindFindings),

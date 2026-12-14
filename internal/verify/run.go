@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/internal/gitenv"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
@@ -321,9 +322,9 @@ func prepare(
 		if err := p.Startup.Validate(); err != nil {
 			return Prepared{}, stageError(StageCheckout, summaryPlan, err)
 		}
-		for key := range p.Startup.Launch.Services {
-			if _, ok := p.Binaries[key]; !ok {
-				return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("startup service %q has no candidate binary", key))
+		for key, command := range p.Startup.Commands {
+			if p.Binaries[key] != "./"+command {
+				return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("startup service %q does not match the candidate command", key))
 			}
 		}
 	}
@@ -477,21 +478,37 @@ func runPrepared(
 	if err := record.advance(Progress{Stage: StageDescribe}); err != nil {
 		return Report{}, err
 	}
-	declared, err := r.describe(ctx, env, suiteBin)
+	declaration, err := r.describe(ctx, env, suiteBin)
 	if err != nil {
 		return Report{}, stageError(StageDescribe, "The evaluator suite did not describe its scenarios.", err)
 	}
+	if err := checkSuiteRuntime(p, declaration, buildversion.Current()); err != nil {
+		return Report{}, stageError(StageDescribe, err.Error(), err)
+	}
+	declared := Suite{ID: declaration.ID, Environment: declaration.Environment}
+	for _, scenario := range declaration.Scenarios {
+		declared.Scenarios = append(declared.Scenarios, Scenario{ID: scenario.ID, Holdout: slices.Contains(scenario.Tags, holdoutTag)})
+	}
 	binding.SuiteID, binding.Environment = declared.ID, declared.Environment
 	total := len(declared.Scenarios)
-	if err := record.advance(Progress{Stage: StageSuite, ScenarioTotal: &total}); err != nil {
+	step := StageSuite
+	if p.Startup != nil {
+		step = StageStartup
+	}
+	if err := record.advance(Progress{Stage: step, ScenarioTotal: &total}); err != nil {
 		return Report{}, err
 	}
 	launch, err := prepareLaunchInvocation(ctx, p.Startup, prep, values)
 	if err != nil {
 		return Report{}, err
 	}
-	evidence, exit, err := r.runSuite(ctx, env, suiteBin, artifactFlags, launch)
+	evidence, exit, err := r.runSuite(ctx, env, suiteBin, artifactFlags, launch, func() error {
+		return record.advance(Progress{Stage: StageSuite, ScenarioTotal: &total})
+	})
 	if err != nil {
+		if errors.Is(err, errStartupReadinessUnconfirmed) {
+			return Report{}, stageError(StageSuite, "The suite did not confirm that the approved services started.", err)
+		}
 		var step *StageError
 		if errors.As(err, &step) && step.Startup != nil {
 			return Report{}, err
@@ -587,22 +604,17 @@ func (r *runner) checkout(ctx context.Context, label, repo, commit, dir string) 
 	return nil
 }
 
-// describe runs the suite's --describe with env and converts it into the
-// declared scenario list.
-func (r *runner) describe(ctx context.Context, env []string, suiteBin string) (Suite, error) {
+// describe reads the suite runtime and scenario declarations before launch.
+func (r *runner) describe(ctx context.Context, env []string, suiteBin string) (suite.Declaration, error) {
 	if err := r.run(ctx, "describe", "", env, suiteBin, "--describe"); err != nil {
-		return Suite{}, fmt.Errorf("describe suite: %w", err)
+		return suite.Declaration{}, fmt.Errorf("describe suite: %w", err)
 	}
 	var d suite.Declaration
 	if err := decodeFile(filepath.Join(r.evidenceDir, "describe.stdout"), &d); err != nil {
-		return Suite{}, fmt.Errorf("decode suite declaration: malformed output; diagnostic output is private in %s",
+		return suite.Declaration{}, fmt.Errorf("decode suite declaration: malformed output; diagnostic output is private in %s",
 			filepath.Join(r.evidenceDir, "describe.stdout"))
 	}
-	s := Suite{ID: d.ID, Environment: d.Environment}
-	for _, sc := range d.Scenarios {
-		s.Scenarios = append(s.Scenarios, Scenario{ID: sc.ID, Holdout: slices.Contains(sc.Tags, holdoutTag)})
-	}
-	return s, nil
+	return d, nil
 }
 
 // runSuite runs the suite with env and returns its eval.Report and exit
@@ -615,6 +627,7 @@ func (r *runner) describe(ctx context.Context, env []string, suiteBin string) (S
 // never passes. Only a missing or undecodable report is an error.
 func (r *runner) runSuite(
 	ctx context.Context, env []string, suiteBin string, artifactFlags []string, launch *launchInvocation,
+	onReady func() error,
 ) (eval.Report, int, error) {
 	stdout, stderr, err := r.outputs("suite")
 	if err != nil {
@@ -634,7 +647,10 @@ func (r *runner) runSuite(
 	// stay in the caller's process group, which owns their cleanup.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = suiteStopGrace
-	runErr := runSuiteCommand(cmd, launch)
+	runErr := runSuiteCommand(cmd, launch, onReady)
+	if errors.Is(runErr, errStartupReadinessUnconfirmed) {
+		return eval.Report{}, 0, runErr
+	}
 	var result struct {
 		eval.Report
 		StartupFailure *suite.StartupFailure `json:"startup_failure"`
@@ -647,6 +663,9 @@ func (r *runner) runSuite(
 	case errors.As(runErr, &exitErr):
 		exit = exitErr.ExitCode()
 	default:
+		if launch != nil && ctx.Err() == nil {
+			return eval.Report{}, 0, runErr
+		}
 		// Canceled or otherwise not a clean exit: whatever the suite reported
 		// is kept, and the verification can never pass.
 		exit = -1

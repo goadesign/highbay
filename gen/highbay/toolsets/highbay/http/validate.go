@@ -1742,6 +1742,13 @@ func ValidateGetTestWriterAssignmentResultTransport(body *GetTestWriterAssignmen
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Work.Kind()) {
+			case "startup":
+				actual, _ := body.Work.AsStartup()
+				if actual != nil {
+					if err2 := ValidateServiceStartupAssignmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "assigned":
 				actual, _ := body.Work.AsAssigned()
 				if actual != nil {
@@ -1814,8 +1821,8 @@ func ValidateGetTestWriterAssignmentResultTransport(body *GetTestWriterAssignmen
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "propose_service_startup" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 			}
 		}
 	}
@@ -2347,6 +2354,44 @@ func ValidateProposeChangeResultTransport(body *ProposeChangeResultTransport) (e
 	return
 }
 
+// ValidateProposeServiceStartupPayloadTransport runs the validations defined on ProposeServiceStartupPayloadTransport.
+func ValidateProposeServiceStartupPayloadTransport(body *ProposeServiceStartupPayloadTransport) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if body.Setup != nil {
+		if err2 := ValidateServiceStartupSetupTransport(body.Setup); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateProposeServiceStartupResultTransport runs the validations defined on ProposeServiceStartupResultTransport.
+func ValidateProposeServiceStartupResultTransport(body *ProposeServiceStartupResultTransport) (err error) {
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", string(*body.Version), "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "awaiting_review" || *body.State == "approved") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"awaiting_review", "approved"}))
+		}
+	}
+	return
+}
+
 // ValidateReadCheckOutputResultTransport runs the validations defined on ReadCheckOutputResultTransport.
 func ValidateReadCheckOutputResultTransport(body *ReadCheckOutputResultTransport) (err error) {
 	if body.Text == nil {
@@ -2808,6 +2853,13 @@ func ValidateReportTestsFinishedResultTransport(body *ReportTestsFinishedResultT
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Work.Kind()) {
+			case "startup":
+				actual, _ := body.Work.AsStartup()
+				if actual != nil {
+					if err2 := ValidateServiceStartupAssignmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "assigned":
 				actual, _ := body.Work.AsAssigned()
 				if actual != nil {
@@ -2880,8 +2932,8 @@ func ValidateReportTestsFinishedResultTransport(body *ReportTestsFinishedResultT
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "propose_service_startup" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 			}
 		}
 	}
@@ -4267,6 +4319,16 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 	}
 	if body.Verification != nil {
 		if err2 := ValidateBuildVerificationProgressTransport(body.Verification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := ValidateSuiteRuntimeUpdateTransport(body.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := ValidateServiceStartupStatusTransport(body.ServiceStartup); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -6229,6 +6291,70 @@ func ValidateLiveTargetStartingTransport(body *LiveTargetStartingTransport) (err
 	return
 }
 
+// ValidateLocalDependencyLaunchTransport runs the validations defined on LocalDependencyLaunchTransport.
+func ValidateLocalDependencyLaunchTransport(body *LocalDependencyLaunchTransport) (err error) {
+	if body.Image == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("image", "body"))
+	}
+	if body.Port == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("port", "body"))
+	}
+	if body.DataDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data_dir", "body"))
+	}
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if body.Image != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	}
+	if body.Port != nil {
+		if *body.Port < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", *body.Port, 1, true))
+		}
+		if *body.Port > 65535 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", *body.Port, 65535, false))
+		}
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateStartupValueTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if v != nil {
+			if err2 := ValidateStartupValueTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateStartupCitationTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateMergedChangeTransport runs the validations defined on MergedChangeTransport.
 func ValidateMergedChangeTransport(body *MergedChangeTransport) (err error) {
 	if body.ChangeID == nil {
@@ -7691,6 +7817,267 @@ func ValidateSavedBriefTransport(body *SavedBriefTransport) (err error) {
 	return
 }
 
+// ValidateServiceLaunchTransport runs the validations defined on ServiceLaunchTransport.
+func ValidateServiceLaunchTransport(body *ServiceLaunchTransport) (err error) {
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if body.Listeners == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listeners", "body"))
+	}
+	if body.Readiness == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("readiness", "body"))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateStartupValueTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if v != nil {
+			if err2 := ValidateStartupValueTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(body.Listeners) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", body.Listeners, len(body.Listeners), 1, true))
+	}
+	if len(body.Listeners) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", body.Listeners, len(body.Listeners), 2, false))
+	}
+	for _, e := range body.Listeners {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.listeners", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "http" || string(*e) == "grpc") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listeners[*]", string(*e), []any{"http", "grpc"}))
+			}
+		}
+	}
+	if body.Readiness != nil {
+		if err2 := ValidateStartupReadinessTransport(body.Readiness); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateStartupCitationTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupApprovedTransport runs the validations defined on ServiceStartupApprovedTransport.
+func ValidateServiceStartupApprovedTransport(body *ServiceStartupApprovedTransport) (err error) {
+	if body.Review == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
+	}
+	if body.Review != nil {
+		if err2 := ValidateServiceStartupReviewTransport(body.Review); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupAssignmentTransport runs the validations defined on ServiceStartupAssignmentTransport.
+func ValidateServiceStartupAssignmentTransport(body *ServiceStartupAssignmentTransport) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if body.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if body.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
+	}
+	if body.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(body.Commands) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", body.Commands, len(body.Commands), 1, true))
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := ValidateSuiteRuntimeUpdateTransport(body.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupFirstReviewTransport runs the validations defined on ServiceStartupFirstReviewTransport.
+func ValidateServiceStartupFirstReviewTransport(body *ServiceStartupFirstReviewTransport) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if body.Proposal != nil {
+		if err2 := ValidateServiceStartupReviewTransport(body.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupReviewTransport runs the validations defined on ServiceStartupReviewTransport.
+func ValidateServiceStartupReviewTransport(body *ServiceStartupReviewTransport) (err error) {
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if body.SourceFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
+	}
+	if body.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if body.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if body.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", string(*body.Version), "^[0-9a-f]{32}$"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	for _, e := range body.SourceFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
+		}
+	}
+	if body.Setup != nil {
+		if err2 := ValidateServiceStartupSetupTransport(body.Setup); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupSetupTransport runs the validations defined on ServiceStartupSetupTransport.
+func ValidateServiceStartupSetupTransport(body *ServiceStartupSetupTransport) (err error) {
+	if body.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "body"))
+	}
+	if body.Dependencies == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependencies", "body"))
+	}
+	if len(body.Services) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.services", body.Services, len(body.Services), 1, true))
+	}
+	for _, v := range body.Services {
+		if v != nil {
+			if err2 := ValidateServiceLaunchTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range body.Dependencies {
+		if v != nil {
+			if err2 := ValidateLocalDependencyLaunchTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupStatusTransport runs the validations defined on ServiceStartupStatusTransport.
+func ValidateServiceStartupStatusTransport(body *ServiceStartupStatusTransport) (err error) {
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "first_review":
+				actual, _ := body.Progress.AsFirstReview()
+				if actual != nil {
+					if err2 := ValidateServiceStartupFirstReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update_review":
+				actual, _ := body.Progress.AsUpdateReview()
+				if actual != nil {
+					if err2 := ValidateServiceStartupUpdateReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "approved":
+				actual, _ := body.Progress.AsApproved()
+				if actual != nil {
+					if err2 := ValidateServiceStartupApprovedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateServiceStartupUpdateReviewTransport runs the validations defined on ServiceStartupUpdateReviewTransport.
+func ValidateServiceStartupUpdateReviewTransport(body *ServiceStartupUpdateReviewTransport) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if body.Proposal != nil {
+		if err2 := ValidateServiceStartupReviewTransport(body.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Previous != nil {
+		if err2 := ValidateServiceStartupReviewTransport(body.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupVersionTransport runs the validations defined on ServiceStartupVersionTransport.
+func ValidateServiceStartupVersionTransport(body ServiceStartupVersionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^[0-9a-f]{32}$"))
+	return
+}
+
 // ValidateSkepticDissentResponseTransport runs the validations defined on SkepticDissentResponseTransport.
 func ValidateSkepticDissentResponseTransport(body *SkepticDissentResponseTransport) (err error) {
 	if body.RequestRevision == nil {
@@ -8093,6 +8480,156 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateStartupAddressFormatTransport runs the validations defined on StartupAddressFormatTransport.
+func ValidateStartupAddressFormatTransport(body StartupAddressFormatTransport) (err error) {
+	if !(string(body) == "address" || string(body) == "host" || string(body) == "port") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"address", "host", "port"}))
+	}
+	return
+}
+
+// ValidateStartupCitationTransport runs the validations defined on StartupCitationTransport.
+func ValidateStartupCitationTransport(body *StartupCitationTransport) (err error) {
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if body.Section == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("section", "body"))
+	}
+	if body.File != nil {
+		if utf8.RuneCountInString(*body.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", *body.File, utf8.RuneCountInString(*body.File), 1, true))
+		}
+	}
+	if body.Section != nil {
+		if utf8.RuneCountInString(*body.Section) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.section", *body.Section, utf8.RuneCountInString(*body.Section), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStartupDependencyAddressTransport runs the validations defined on StartupDependencyAddressTransport.
+func ValidateStartupDependencyAddressTransport(body *StartupDependencyAddressTransport) (err error) {
+	if body.DependencyKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependency_key", "body"))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if body.Format != nil {
+		if !(string(*body.Format) == "address" || string(*body.Format) == "host" || string(*body.Format) == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", string(*body.Format), []any{"address", "host", "port"}))
+		}
+	}
+	return
+}
+
+// ValidateStartupListenerTransport runs the validations defined on StartupListenerTransport.
+func ValidateStartupListenerTransport(body StartupListenerTransport) (err error) {
+	if !(string(body) == "http" || string(body) == "grpc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"http", "grpc"}))
+	}
+	return
+}
+
+// ValidateStartupReadinessTransport runs the validations defined on StartupReadinessTransport.
+func ValidateStartupReadinessTransport(body *StartupReadinessTransport) (err error) {
+	if body.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if body.Listener != nil {
+		if !(string(*body.Listener) == "http" || string(*body.Listener) == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", string(*body.Listener), []any{"http", "grpc"}))
+		}
+	}
+	if body.Check != nil {
+
+		if err2 := body.Check.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+
+	}
+	return
+}
+
+// ValidateStartupServiceAddressTransport runs the validations defined on StartupServiceAddressTransport.
+func ValidateStartupServiceAddressTransport(body *StartupServiceAddressTransport) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if body.Listener != nil {
+		if !(string(*body.Listener) == "http" || string(*body.Listener) == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", string(*body.Listener), []any{"http", "grpc"}))
+		}
+	}
+	if body.Format != nil {
+		if !(string(*body.Format) == "address" || string(*body.Format) == "host" || string(*body.Format) == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", string(*body.Format), []any{"address", "host", "port"}))
+		}
+	}
+	return
+}
+
+// ValidateStartupValuePartTransport runs the validations defined on StartupValuePartTransport.
+func ValidateStartupValuePartTransport(body *StartupValuePartTransport) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Source != nil {
+
+		if err2 := body.Source.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Source.Kind()) {
+			case "service_address":
+				actual, _ := body.Source.AsServiceAddress()
+				if actual != nil {
+					if err2 := ValidateStartupServiceAddressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_address":
+				actual, _ := body.Source.AsDependencyAddress()
+				if actual != nil {
+					if err2 := ValidateStartupDependencyAddressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateStartupValueTransport runs the validations defined on StartupValueTransport.
+func ValidateStartupValueTransport(body StartupValueTransport) (err error) {
+	if len(body) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", body, len(body), 1, true))
+	}
+	for _, e := range body {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateStartupValuePartTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }
@@ -9519,6 +10056,29 @@ func ValidateStudioWireResponseTransport(body *StudioWireResponseTransport) (err
 	return
 }
 
+// ValidateSuiteRuntimeUpdateTransport runs the validations defined on SuiteRuntimeUpdateTransport.
+func ValidateSuiteRuntimeUpdateTransport(body *SuiteRuntimeUpdateTransport) (err error) {
+	if body.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if body.Current != nil {
+		if utf8.RuneCountInString(*body.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *body.Current, utf8.RuneCountInString(*body.Current), 1, true))
+		}
+	}
+	if body.Required != nil {
+		if utf8.RuneCountInString(*body.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *body.Required, utf8.RuneCountInString(*body.Required), 1, true))
+		}
+	}
+	if body.Recovery != nil {
+		if !(*body.Recovery == "update_suite" || *body.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *body.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return
+}
+
 // ValidateTeamMessageRefTransport runs the validations defined on TeamMessageRefTransport.
 func ValidateTeamMessageRefTransport(body *TeamMessageRefTransport) (err error) {
 	if body.Channel == nil {
@@ -9779,6 +10339,11 @@ func ValidateTestWriterAssignmentTransport(body *TestWriterAssignmentTransport) 
 			}
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := ValidateSuiteRuntimeUpdateTransport(body.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -9863,8 +10428,8 @@ func ValidateTestWriterFindingsTransport(body *TestWriterFindingsTransport) (err
 
 // ValidateTestWriterNextActionTransport runs the validations defined on TestWriterNextActionTransport.
 func ValidateTestWriterNextActionTransport(body TestWriterNextActionTransport) (err error) {
-	if !(string(body) == "get_test_writer_assignment" || string(body) == "report_tests_finished" || string(body) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+	if !(string(body) == "get_test_writer_assignment" || string(body) == "propose_service_startup" || string(body) == "report_tests_finished" || string(body) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 	}
 	return
 }
@@ -10281,6 +10846,11 @@ func ValidateVerificationAttemptTransport(body *VerificationAttemptTransport) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := ValidateSuiteRuntimeUpdateTransport(body.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -10405,6 +10975,11 @@ func ValidateVerificationNotCompletedTransport(body *VerificationNotCompletedTra
 	}
 	if body.StartupFailure != nil {
 		if err2 := ValidateVerificationStartupFailureTransport(body.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := ValidateSuiteRuntimeUpdateTransport(body.RuntimeUpdate); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -10712,8 +11287,8 @@ func ValidateVerificationScenariosTransport(body *VerificationScenariosTransport
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if body.Stage != nil {
-		if !(string(*body.Stage) == "suite" || string(*body.Stage) == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"suite", "report"}))
+		if !(string(*body.Stage) == "startup" || string(*body.Stage) == "suite" || string(*body.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"startup", "suite", "report"}))
 		}
 	}
 	if body.ScenarioTotal != nil {

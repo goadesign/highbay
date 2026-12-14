@@ -975,10 +975,11 @@ type (
 	}
 	// GetTestWriterAssignmentResult defines the JSON result for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentResult = struct {
-		// Where the test writer's work stands: assigned with its assignment in full,
-		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-		// the build cannot serve material, or no_work while waiting for a build.
+		// Where the test writer's work stands: startup with the commands to prepare,
+		// assigned with its test-writing assignment in full, reported while Highbay's
+		// check runs, findings with its assignment in full, accepted, could_not_run,
+		// dropped, replaced by a newer build, waiting while the build cannot serve
+		// material, or no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1321,6 +1322,20 @@ type (
 		// reads this change with get_change.
 		DesignUpdates *DesignUpdates
 	}
+	// ProposeServiceStartupPayload defines the JSON payload for the highbay.propose_service_startup tool.
+	ProposeServiceStartupPayload = struct {
+		// Target in the startup assignment this proposal answers.
+		TargetID BuildTargetID
+		// Launch inputs and local dependencies for all assigned service keys.
+		Setup *ServiceStartupSetup
+	}
+	// ProposeServiceStartupResult defines the JSON result for the highbay.propose_service_startup tool.
+	ProposeServiceStartupResult = struct {
+		// Saved version's identifier.
+		Version ServiceStartupVersion
+		// Whether the project owner's review is still due.
+		State string
+	}
 	// ReadCheckOutputPayload defines the JSON payload for the highbay.read_check_output tool.
 	ReadCheckOutputPayload = struct {
 		// Operation identifier from the check result, for the first page.
@@ -1505,10 +1520,11 @@ type (
 	}
 	// ReportTestsFinishedResult defines the JSON result for the highbay.report_tests_finished tool.
 	ReportTestsFinishedResult = struct {
-		// Where the test writer's work stands: assigned with its assignment in full,
-		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-		// the build cannot serve material, or no_work while waiting for a build.
+		// Where the test writer's work stands: startup with the commands to prepare,
+		// assigned with its test-writing assignment in full, reported while Highbay's
+		// check runs, findings with its assignment in full, accepted, could_not_run,
+		// dropped, replaced by a newer build, waiting while the build cannot serve
+		// material, or no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -2154,6 +2170,12 @@ type (
 		AutoVerifyFailure *AutoVerifyFailure
 		// Saved verification attempts when this target has been checked.
 		Verification *BuildVerificationProgress
+		// Recovery for a test suite that must update its runtime before this target
+		// can verify.
+		RuntimeUpdate *SuiteRuntimeUpdate
+		// Startup for project-owned commands after Highbay publishes their locations.
+		// A target with only Highbay-generated commands has no review.
+		ServiceStartup *ServiceStartupStatus
 	}
 	// BuildTargetSetup is a nested type used by the generated JSON contract.
 	BuildTargetSetup = struct {
@@ -3008,6 +3030,23 @@ type (
 		// When the start began.
 		Since string
 	}
+	// LocalDependencyLaunch is a nested type used by the generated JSON contract.
+	LocalDependencyLaunch = struct {
+		// Image pinned by its SHA-256 digest, such as name@sha256: followed by 64
+		// hexadecimal digits.
+		Image string
+		// The TCP port in the container that Highbay publishes on loopback.
+		Port int
+		// Absolute directory in the container that receives fresh scenario-owned state.
+		DataDir string
+		// Arguments for the image's existing entrypoint. Use [] when none are needed.
+		Args []StartupValue
+		// Environment bindings by variable name. These may use literal text or
+		// development variable names.
+		Env map[string]StartupValue
+		// Committed configuration for this dependency.
+		Sources []*StartupCitation
+	}
 	// MergedChange is a nested type used by the generated JSON contract.
 	MergedChange = struct {
 		// Change Card identifier.
@@ -3628,6 +3667,90 @@ type (
 		// Change Card identifier the saved brief belongs to.
 		ChangeID string
 	}
+	// ServiceLaunch is a nested type used by the generated JSON contract.
+	ServiceLaunch = struct {
+		// Arguments in command-line order. Use [] when the command takes none.
+		Args []StartupValue
+		// Environment bindings by variable name. Use an empty object when none are
+		// needed.
+		Env map[string]StartupValue
+		// Distinct loopback endpoints the service opens.
+		Listeners []StartupListener
+		// How Highbay checks that this service is ready.
+		Readiness *StartupReadiness
+		// Committed instructions for this command.
+		Sources []*StartupCitation
+	}
+	// ServiceStartupApproved is a nested type used by the generated JSON contract.
+	ServiceStartupApproved = struct {
+		// Version Highbay uses for this Build.
+		Review *ServiceStartupReview
+	}
+	// ServiceStartupAssignment is a nested type used by the generated JSON contract.
+	ServiceStartupAssignment = struct {
+		// Accepted Build target this work belongs to.
+		TargetID BuildTargetID
+		// The project's Git repository, from which the Tester can read the source
+		// commit.
+		Repository string
+		// Exact commit to read for project launch inputs. Read committed files at this
+		// commit.
+		SourceCommit string
+		// Go module path relative to the repository root. A dot names the root.
+		ModuleDirectory string
+		// Command package locations relative to the Go module, keyed by service key. A
+		// reserved package can be part of the task before the Builder creates it.
+		Commands map[string]string
+		// The version change the Tester must make to eval/go.mod after submitting the
+		// startup proposal.
+		RuntimeUpdate *SuiteRuntimeUpdate
+	}
+	// ServiceStartupFirstReview is a nested type used by the generated JSON contract.
+	ServiceStartupFirstReview = struct {
+		// Exact proposed version shown for approval.
+		Proposal *ServiceStartupReview
+	}
+	// ServiceStartupPreparing is a nested type used by the generated JSON contract.
+	ServiceStartupPreparing = struct {
+	}
+	// ServiceStartupReview is a nested type used by the generated JSON contract.
+	ServiceStartupReview = struct {
+		// Version to supply with approval.
+		Version ServiceStartupVersion
+		// Accepted target on which the Tester prepared the setup.
+		TargetID BuildTargetID
+		// Exact commit the Tester read for this proposal.
+		SourceCommit string
+		// Cited files in that commit, relative to the Go module.
+		SourceFiles []string
+		// Reviewed command package locations relative to the Go module by service key.
+		Commands map[string]string
+		// Instructions for starting the services and local dependencies.
+		Setup *ServiceStartupSetup
+	}
+	// ServiceStartupSetup is a nested type used by the generated JSON contract.
+	ServiceStartupSetup = struct {
+		// Complete set of project-owned commands, keyed by service key.
+		Services map[string]*ServiceLaunch
+		// Local dependencies keyed by the names services use in their bindings. Use an
+		// empty object when none are needed.
+		Dependencies map[string]*LocalDependencyLaunch
+	}
+	// ServiceStartupStatus is a nested type used by the generated JSON contract.
+	ServiceStartupStatus = struct {
+		// The steps waiting for the Tester or the owner, or the currently applicable
+		// setup.
+		Progress ServiceStartupProgress
+	}
+	// ServiceStartupUpdateReview is a nested type used by the generated JSON contract.
+	ServiceStartupUpdateReview = struct {
+		// Exact proposed version shown for approval.
+		Proposal *ServiceStartupReview
+		// Setup the project owner approved previously.
+		Previous *ServiceStartupReview
+	}
+	// ServiceStartupVersion is a nested type used by the generated JSON contract.
+	ServiceStartupVersion = string
 	// SkepticDissentResponse is a nested type used by the generated JSON contract.
 	SkepticDissentResponse = struct {
 		// Proposal revision the Architect decided to keep.
@@ -3787,6 +3910,59 @@ type (
 		// can start a new build after the open build is merged or dropped.
 		Taking BuildDisposition
 	}
+	// StartupAddressFormat is a nested type used by the generated JSON contract.
+	StartupAddressFormat = string
+	// StartupCitation is a nested type used by the generated JSON contract.
+	StartupCitation = struct {
+		// Path relative to the project's Go module.
+		File string
+		// Make target, configuration key, or section the owner can find inside the
+		// file.
+		Section string
+	}
+	// StartupDependencyAddress is a nested type used by the generated JSON contract.
+	StartupDependencyAddress = struct {
+		// Key of the dependency declared in this setup.
+		DependencyKey string
+		// Part of the published address to pass to the child.
+		Format StartupAddressFormat
+	}
+	// StartupListener is a nested type used by the generated JSON contract.
+	StartupListener = string
+	// StartupReadiness is a nested type used by the generated JSON contract.
+	StartupReadiness = struct {
+		// Declared endpoint to check.
+		Listener StartupListener
+		// A TCP connection or a successful HTTP response on the declared endpoint.
+		Check StartupReadinessCheck
+	}
+	// StartupReadinessCheckHTTP is a nested type used by the generated JSON contract.
+	StartupReadinessCheckHTTP = string
+	// StartupServiceAddress is a nested type used by the generated JSON contract.
+	StartupServiceAddress = struct {
+		// Stable key of the service whose address this value needs.
+		ServiceKey string
+		// Endpoint of that service whose address this value needs.
+		Listener StartupListener
+		// Part of the address to pass to the child.
+		Format StartupAddressFormat
+	}
+	// StartupTCPReadiness is a nested type used by the generated JSON contract.
+	StartupTCPReadiness = struct {
+	}
+	// StartupValue is a nested type used by the generated JSON contract.
+	StartupValue = []*StartupValuePart
+	// StartupValuePart is a nested type used by the generated JSON contract.
+	StartupValuePart = struct {
+		// Where the child input gets this fragment.
+		Source StartupValueSource
+	}
+	// StartupValueSourceDevelopmentEnv is a nested type used by the generated JSON contract.
+	StartupValueSourceDevelopmentEnv = string
+	// StartupValueSourceLiteral is a nested type used by the generated JSON contract.
+	StartupValueSourceLiteral = string
+	// StartupValueSourceProjectFile is a nested type used by the generated JSON contract.
+	StartupValueSourceProjectFile = string
 	// StoryActor is a nested type used by the generated JSON contract.
 	StoryActor = struct {
 		// Story-scoped actor key.
@@ -4449,6 +4625,16 @@ type (
 		// Response body or message shape.
 		Body *StudioContractValue
 	}
+	// SuiteRuntimeUpdate is a nested type used by the generated JSON contract.
+	SuiteRuntimeUpdate = struct {
+		// The version the suite uses, when it reported an exact module version.
+		Current *string
+		// The running Highbay module version, when it is a published build.
+		Required *string
+		// Whether the Tester updates the assignment or the owner rebuilds a target
+		// with no Tester.
+		Recovery string
+	}
 	// TeamMessageRef is a nested type used by the generated JSON contract.
 	TeamMessageRef = struct {
 		// Chorus target (#channel or @handle) carrying the message.
@@ -4570,6 +4756,8 @@ type (
 		// findings or a check that could not run; empty before any report or when none
 		// were stated.
 		CoverageStatements []*TestCoverageStatement
+		// The version change to apply in eval/go.mod before reporting the tests.
+		RuntimeUpdate *SuiteRuntimeUpdate
 	}
 	// TestWriterCouldNotRun is a nested type used by the generated JSON contract.
 	TestWriterCouldNotRun = struct {
@@ -4829,6 +5017,8 @@ type (
 		// The approved service or local dependency the person needs to address before
 		// retrying startup.
 		StartupFailure *VerificationStartupFailure
+		// The Tester must update the Highbay runtime and report the same suite again.
+		RuntimeUpdate *SuiteRuntimeUpdate
 		// Verification run identifier; get_verification takes it.
 		RunID string
 		// running while the run builds or evaluates the candidate; passed or failed
@@ -4900,6 +5090,9 @@ type (
 		Summary string
 		// The approved resource that could not start, returned when stage is startup.
 		StartupFailure *VerificationStartupFailure
+		// The generated test program needs an updated Highbay runtime, returned when
+		// stage is describe.
+		RuntimeUpdate *SuiteRuntimeUpdate
 	}
 	// VerificationPreparation is a nested type used by the generated JSON contract.
 	VerificationPreparation = struct {

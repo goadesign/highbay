@@ -88,6 +88,8 @@ func (s testerCycleSnapshot) work(waitReason string) testWriterWorkSnapshot {
 type testWriterWorkSnapshot struct {
 	kind                genhighbay.TestWriterWorkKind
 	cycle               testerCycleSnapshot
+	startup             *genhighbay.ServiceStartupAssignment
+	runtimeUpdate       *genhighbay.SuiteRuntimeUpdate
 	replacementChangeID string
 	replacementRevision string
 	waitingReason       string
@@ -143,6 +145,10 @@ func (s testWriterWorkSnapshot) waiting() bool {
 // notice identifies an unread outcome or a cycle that still needs the Tester.
 // Reading a checkout leaves its generation in place until the Tester reports.
 func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
+	if s.startup != nil {
+		generation, err := assignmentGeneration(s.startup)
+		return AssignmentGeneration{Role: "test_writer", Generation: generation, Delivery: AssignmentUnreadWork}, err
+	}
 	delivery := AssignmentNoticeOnly
 	switch s.kind {
 	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindReported,
@@ -223,27 +229,62 @@ func testerBuildUsesWriter(saved buildFile, storedEvaluator bool) bool {
 // saved build record alone. It changes nothing: marking a cycle read and
 // loading material happen only when an outcome is served. A build belonging
 // to another owner reads as no work, never as that owner's facts.
-func (c *ControlPlane) deriveTestWriterWork(principal Principal) (testWriterWorkSnapshot, error) {
+func (c *ControlPlane) deriveTestWriterWork(
+	ctx context.Context, principal Principal,
+) (testWriterWorkSnapshot, error) {
+	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
-	defer c.mu.RUnlock()
 	state, err := c.cards.loadProjectBuilds()
+	var provenance madeFromRecord
+	var hasProvenance bool
+	if err == nil {
+		provenance, hasProvenance, err = c.cards.loadMadeFrom()
+	}
+	owned := true
+	if current := state.Current; err == nil && current != nil {
+		var record storedChangeCard
+		var found bool
+		record, found, err = c.cards.load(current.ChangeID)
+		owned = found && record.owner == principal.ID
+	}
+	c.mu.RUnlock()
 	if err != nil {
 		return testWriterWorkSnapshot{}, err
 	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return testWriterWorkSnapshot{}, err
+	if !owned {
+		return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}, nil
 	}
-	if current := state.Current; current != nil {
-		record, found, err := c.cards.load(current.ChangeID)
-		if err != nil {
-			return testWriterWorkSnapshot{}, err
-		}
-		if !found || record.owner != principal.ID {
-			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}, nil
-		}
+	return c.testWriterWorkAt(ctx, workspace, state, provenance, hasProvenance)
+}
+
+// testWriterWorkAt first offers service startup when the open target needs a
+// proposal. The normal test assignment becomes available once the Tester
+// submits it, independently of the owner's review.
+func (c *ControlPlane) testWriterWorkAt(
+	ctx context.Context, workspace string, state projectBuilds, provenance madeFromRecord, hasProvenance bool,
+) (testWriterWorkSnapshot, error) {
+	testWork := c.testWriterWork(state, provenance, hasProvenance)
+	build := state.Current
+	if build == nil || !build.StudioBuild || build.newestAcceptedTarget() == nil ||
+		build.workerWaitReason() != "" || hasProvenance && buildDropped(provenance, *build) {
+		return testWork, nil
 	}
-	return c.testWriterWork(state, provenance, hasProvenance), nil
+	ready, err := c.verificationReadinessAt(ctx, workspace, *build, build.AssembledCommit, state.Startup)
+	if err != nil || ready.requiresRebuild {
+		return testWork, err
+	}
+	testWork.runtimeUpdate = suiteRuntimeUpdateResult(ready.runtimeUpdate, false)
+	if len(ready.inputs.commands) == 0 || ready.approved != nil || ready.pending != nil {
+		return testWork, nil
+	}
+	return testWriterWorkSnapshot{
+		kind: genhighbay.TestWriterWorkKindStartup,
+		startup: &genhighbay.ServiceStartupAssignment{
+			TargetID: genhighbay.BuildTargetID(ready.inputs.targetID), Repository: ready.inputs.repo,
+			SourceCommit: ready.inputs.sourceCommit, ModuleDirectory: cleanPrefixDir(ready.inputs.prefix),
+			Commands: ready.inputs.commands, RuntimeUpdate: testWork.runtimeUpdate,
+		},
+	}, nil
 }
 
 // testWriterWork derives the outcome from project build records already read
@@ -347,7 +388,7 @@ func (c *ControlPlane) waitForTestWriterWork(
 ) (testWriterWorkSnapshot, error) {
 	snap, _, err := waitForOutcome(ctx, c,
 		func(readCtx context.Context) (testWriterWorkSnapshot, error) {
-			snap, err := c.deriveTestWriterWork(principal)
+			snap, err := c.deriveTestWriterWork(readCtx, principal)
 			if err != nil {
 				return snap, err
 			}
@@ -370,7 +411,7 @@ func (c *ControlPlane) serveTestWriterWork(
 		if snap.carriesAssignment() {
 			read, err := c.readTestWriterAssignment(ctx, snap.cycle)
 			if err != nil {
-				next, deriveErr := c.deriveTestWriterWork(principal)
+				next, deriveErr := c.deriveTestWriterWork(ctx, principal)
 				if deriveErr == nil && next.fingerprint() != snap.fingerprint() {
 					snap = next
 					continue
@@ -378,6 +419,7 @@ func (c *ControlPlane) serveTestWriterWork(
 				return nil, err
 			}
 			if read.work.carriesAssignment() {
+				read.assignment.RuntimeUpdate = snap.runtimeUpdate
 				return read.work.outcome(read.assignment), nil
 			}
 			// Preparation or a concurrent report may have changed the outcome.
@@ -398,7 +440,7 @@ func (c *ControlPlane) serveTestWriterWork(
 					return nil, err
 				}
 				if !marked {
-					next, err := c.deriveTestWriterWork(principal)
+					next, err := c.deriveTestWriterWork(ctx, principal)
 					if err != nil {
 						return nil, err
 					}
@@ -473,6 +515,9 @@ func (snap testWriterWorkSnapshot) outcome(
 	var work genhighbay.TestWriterWork
 	next := []genhighbay.TestWriterNextAction{}
 	switch snap.kind {
+	case genhighbay.TestWriterWorkKindStartup:
+		work = genhighbay.NewTestWriterWorkStartup(snap.startup)
+		next = []genhighbay.TestWriterNextAction{"propose_service_startup"}
 	case genhighbay.TestWriterWorkKindAssigned:
 		work = genhighbay.NewTestWriterWorkAssigned(&genhighbay.TestWriterAssigned{Assignment: assignment})
 		next = []genhighbay.TestWriterNextAction{nextReportTestsFinished, nextReportProgress}

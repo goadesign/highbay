@@ -31,6 +31,7 @@ import (
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -532,23 +533,35 @@ func inspectInitialBuildCopies(
 	return nil
 }
 
-// studioBuildRoles assigns a Tester when the project owns its suite and the
-// accepted agreements change finished flows or examples.
-func studioBuildRoles(
-	ctx context.Context, source testSource, services []string, changesFlows bool,
+// studioBuildRoles assigns a Tester when the accepted inputs require new
+// scenarios or an update to the project suite.
+func (c *ControlPlane) studioBuildRoles(
+	ctx context.Context, serviceCount int, changesFlows bool,
 	repo, prefix, base string,
 ) (roles string, existingSuite bool, err error) {
-	switch {
-	case len(services) == 0:
-		return buildRolesTestWriterOnly, false, nil
-	case source == testSourceStoredEvaluator:
+	if c.storedEvaluator() {
 		return buildRolesBuilderOnly, false, nil
+	}
+	suiteDir := path.Join(prefix, scaffold.SuiteDir)
+	layout, err := starterLayoutAt(ctx, repo, base, prefix, suiteDir, testWriterActs)
+	if err != nil {
+		return "", false, err
+	}
+	switch {
+	case serviceCount == 0:
+		return buildRolesTestWriterOnly, false, nil
 	case changesFlows:
 		return buildRolesBuilderAndTestWriter, false, nil
 	}
-	if _, err := starterSuiteCommandAt(ctx, repo, base, path.Clean("./"+prefix), testWriterActs); err != nil {
-		var layout *layoutRefusal
-		if errors.As(err, &layout) {
+	update, err := c.suiteRuntimeUpdateAt(ctx, repo, prefix, base)
+	if err != nil {
+		return "", false, err
+	}
+	if update != nil {
+		return buildRolesBuilderAndTestWriter, false, nil
+	}
+	if err := requireLayoutTree(ctx, repo, base, path.Join(suiteDir, layout.GeneratedSuiteCommand()), testWriterActs); err != nil {
+		if isLayoutRefusal(err) {
 			return buildRolesBuilderAndTestWriter, false, nil
 		}
 		return "", false, err
@@ -591,6 +604,21 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		return "", nil, fmt.Errorf("open staged build module: %w", err)
 	}
 	defer func() { resultErr = errors.Join(resultErr, root.Close()) }()
+	if source == testSourceStarterLayout {
+		kind, err := gitEntry(ctx, repo, projectCommit, path.Join(prefix, scaffold.SuiteDir))
+		if err != nil {
+			return "", nil, err
+		}
+		if kind == gitMissing {
+			seed, err := c.cards.readDraftSuiteCommit(ctx, revision.designCommit)
+			if err != nil {
+				return "", nil, err
+			}
+			if err := writeDraftSuiteToBuild(root, seed); err != nil {
+				return "", nil, err
+			}
+		}
+	}
 	previous, previousManifests, err := designeval.ReadSystemDesignFromRoot(root)
 	if err != nil {
 		return "", nil, fmt.Errorf("read the project design: %w", err)

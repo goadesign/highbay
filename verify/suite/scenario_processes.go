@@ -189,6 +189,9 @@ func StartCandidateProcesses(
 	if err := waitForCandidateReadiness(readyCtx, services, running, exited); err != nil {
 		return nil, err
 	}
+	if err := running.startup.notifyReady(); err != nil {
+		return nil, fmt.Errorf("report service startup readiness: %w", err)
+	}
 	go running.supervise(processCtx, dir, processes, exited)
 	return running, nil
 }

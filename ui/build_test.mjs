@@ -6744,6 +6744,36 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     "offline BuildView disables pulsing pipeline animation");
 });
 
+test("Verify and Needs you share the current service startup review and address", () => {
+  const { buildVerifySummary } = bundleChannelModule("src/features/build/build-model.ts");
+  const { startupNeedsReview } = bundleChannelModule("src/domain/service-startup.ts");
+  const { verificationChecklist } = bundleChannelModule("src/features/verdict/verification-model.ts");
+  const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
+  const summary = (phase, startup, latest, paused = false, runtimeUpdate) => buildVerifySummary(
+    phase, latest === undefined ? undefined : { latest_attempt: latest }, undefined, false, paused, startup, runtimeUpdate,
+  ).summary;
+  for (const state of ["first_review", "update_review", "preparing", "approved"]) {
+    const startup = { progress: { state } };
+    const review = state === "first_review" || state === "update_review";
+    assert.equal(startupNeedsReview(startup), review, state);
+    assert.equal(summary("implementing", startup) === "Review service startup", review, state);
+    assert.equal(summary("implementing", startup, undefined, true), "Waiting", state);
+  }
+  const starting = { type: "running_scenarios", value: { stage: "startup", scenario_total: 3 } };
+  assert.equal(summary("verifying", { progress: { state: "approved" } }, {
+    state: "running", progress: starting,
+  }), "Starting services");
+  assert.equal(verificationChecklist(starting).currentLabel, "Start the services");
+  assert.equal(summary("verification_blocked", undefined, {
+    state: "not_completed", startup_failure: { resource: "accounts", resource_kind: "service", cause: "readiness_timeout" },
+  }), "Service startup stopped");
+  assert.equal(summary("verification_blocked", undefined, { number: 1, state: "running", inputs_current: false },
+    false, { recovery: "rebuild", current: "v0.4.0", required: "v0.4.1" }), "Rebuild required");
+  const reviewAddress = { kind: "build", focus: "service-startup" };
+  const url = new URL(workspaceURL(reviewAddress), "http://example.com");
+  assert.deepEqual(structuredClone(addressFromURL(url.search)), reviewAddress);
+});
+
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");

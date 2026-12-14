@@ -74,7 +74,7 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 		failure, ok := reply.Work.AsCouldNotRun()
 		require.True(t, ok)
 		assert.Equal(t, "The server stopped before the required tests could be prepared.", failure.Reason)
-		reopened := newBuildControlPlane(t, Options{CardsDir: cards})
+		reopened := newBuildControlPlane(t, Options{CardsDir: cards, WorkspaceDir: cp.currentWorkspaceDir()})
 		persisted := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
 		saved, ok := persisted.TestWriter.Tests.AsCouldNotRun()
 		require.True(t, ok)

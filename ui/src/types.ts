@@ -89,6 +89,10 @@ export interface ApproveLegacyCleanupRequestBody {
   candidate_commit: string;
 }
 
+export interface ApproveServiceStartupRequestBody {
+  version: string;
+}
+
 export interface ArchitectureElementRef {
   change_id?: string;
   element_id: string;
@@ -182,6 +186,8 @@ export interface BuildTargetProgress {
   phase: "preparing" | "setup_blocked" | "implementing" | "verifying" | "verification_blocked" | "verification_unreadable" | "verification_failed" | "repairing" | "review_ready";
   previous_target?: BuildTarget;
   running_attached_workers: BuildWorker[];
+  runtime_update?: SuiteRuntimeUpdate;
+  service_startup?: ServiceStartupStatus;
   setup: BuildTargetSetup;
   target: BuildTarget;
   verification?: BuildVerificationProgress;
@@ -596,6 +602,15 @@ export interface LiveTargetTrialRef {
   target_id?: string;
 }
 
+export interface LocalDependencyLaunch {
+  args: StartupValue[];
+  data_dir: string;
+  env: Record<string, StartupValue>;
+  image: string;
+  port: number;
+  sources: StartupCitation[];
+}
+
 export interface ManagedAgentLaunch {
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   model?: string;
@@ -912,6 +927,32 @@ export interface ServerError {
   timeout: boolean;
 }
 
+export interface ServiceLaunch {
+  args: StartupValue[];
+  env: Record<string, StartupValue>;
+  listeners: ("http" | "grpc")[];
+  readiness: StartupReadiness;
+  sources: StartupCitation[];
+}
+
+export interface ServiceStartupReview {
+  commands: Record<string, string>;
+  setup: ServiceStartupSetup;
+  source_commit: string;
+  source_files: string[];
+  target_id: string;
+  version: string;
+}
+
+export interface ServiceStartupSetup {
+  dependencies: Record<string, LocalDependencyLaunch>;
+  services: Record<string, ServiceLaunch>;
+}
+
+export interface ServiceStartupStatus {
+  progress: ({ "state": "preparing" } | { "proposal": ServiceStartupReview; "state": "first_review" } | { "previous": ServiceStartupReview; "proposal": ServiceStartupReview; "state": "update_review" } | { "review": ServiceStartupReview; "state": "approved" });
+}
+
 export interface SetAsideChangeRequestBody {
   agreement: BuildAgreement;
   from: ({ "kind": "waiting" } | { "kind": "current_target"; "target_id": string });
@@ -968,6 +1009,35 @@ export interface StartSavedRepositoryBriefRequestBody {
 
 export interface StartTeamRoleRequestBody {
   choice?: RoleAgentChoice;
+}
+
+export interface StartupCitation {
+  file: string;
+  section: string;
+}
+
+export interface StartupDependencyAddress {
+  dependency_key: string;
+  format: "address" | "host" | "port";
+}
+
+export interface StartupReadiness {
+  check: ({ "kind": "tcp"; "value": StartupTCPReadiness } | { "kind": "http"; "value": string });
+  listener: "http" | "grpc";
+}
+
+export interface StartupServiceAddress {
+  format: "address" | "host" | "port";
+  listener: "http" | "grpc";
+  service_key: string;
+}
+
+export type StartupTCPReadiness = Record<string, never>;
+
+export type StartupValue = StartupValuePart[];
+
+export interface StartupValuePart {
+  source: ({ "kind": "literal"; "value": string } | { "kind": "service_address"; "value": StartupServiceAddress } | { "kind": "dependency_address"; "value": StartupDependencyAddress } | { "kind": "project_file"; "value": string } | { "kind": "development_env"; "value": string });
 }
 
 export interface StopLiveTargetResult {
@@ -1451,6 +1521,12 @@ export interface SubmittedBrief {
   submitted_at: string;
 }
 
+export interface SuiteRuntimeUpdate {
+  current?: string;
+  recovery: "update_suite" | "rebuild";
+  required?: string;
+}
+
 export interface TeamConversation {
   channel: string;
   chorus_status: "connected" | "unavailable";
@@ -1690,6 +1766,7 @@ export interface VerificationAttempt {
   number: number;
   progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   run_id: string;
+  runtime_update?: SuiteRuntimeUpdate;
   startup_failure?: VerificationStartupFailure;
   state: "running" | "passed" | "failed" | "not_completed";
   target_id: string;
@@ -1723,6 +1800,7 @@ export interface VerificationFailure {
 
 export interface VerificationNotCompleted {
   kind: "execution_failed" | "interrupted";
+  runtime_update?: SuiteRuntimeUpdate;
   stage: "checkout" | "build" | "compile" | "describe" | "startup" | "suite" | "report" | "supervise";
   startup_failure?: VerificationStartupFailure;
   summary: string;
@@ -1783,7 +1861,7 @@ export interface VerificationScenario {
 
 export interface VerificationScenarios {
   scenario_total: number;
-  stage: "suite" | "report";
+  stage: "startup" | "suite" | "report";
 }
 
 export interface VerificationStartupFailure {
@@ -2047,6 +2125,8 @@ export interface VerifyBuildTargetRequest {
   "target_id": string;
 }
 
+export type ApproveServiceStartupRequest = ApproveServiceStartupRequestBody & { "target_id": string };
+
 export interface ListTargetVerificationsRequest {
   "target_id": string;
 }
@@ -2194,6 +2274,7 @@ export interface Operations {
   rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
   verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
+  approve_service_startup: { request: ApproveServiceStartupRequest; result: ServiceStartupReview; failure: ServerError };
   list_target_verifications: { request: ListTargetVerificationsRequest; result: BuildVerificationList; failure: ServerError };
   get_verification: { request: GetVerificationRequest; result: VerificationRun; failure: ServerError };
   review_verification: { request: ReviewVerificationRequest; result: VerificationReviewResult; failure: ServerError };
@@ -2444,6 +2525,11 @@ function encodeRunChecksAgain(request: RunChecksAgainRequest): EncodedRequest {
 
 function encodeVerifyBuildTarget(request: VerifyBuildTargetRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/verify", body: undefined };
+}
+
+function encodeApproveServiceStartup(request: ApproveServiceStartupRequest): EncodedRequest {
+  const { target_id: _target_id, ...payload } = request;
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/service-startup/approve", body: JSON.stringify(payload) };
 }
 
 function encodeListTargetVerifications(request: ListTargetVerificationsRequest): EncodedRequest {
@@ -2821,6 +2907,10 @@ function decodeVerifyBuildTargetFailure(status: number, value: unknown): value i
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
 }
 
+function decodeApproveServiceStartupFailure(_status: number, value: unknown): value is Operations["approve_service_startup"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeListTargetVerificationsFailure(_status: number, value: unknown): value is Operations["list_target_verifications"]["failure"] {
   return isServerError(value);
 }
@@ -3005,6 +3095,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
   verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
+  approve_service_startup: { method: "POST", success: 200, encode: encodeApproveServiceStartup, decode: isServiceStartupReview, decodeFailure: decodeApproveServiceStartupFailure },
   list_target_verifications: { method: "GET", success: 200, encode: encodeListTargetVerifications, decode: isBuildVerificationList, decodeFailure: decodeListTargetVerificationsFailure },
   get_verification: { method: "GET", success: 200, encode: encodeGetVerification, decode: isVerificationRun, decodeFailure: decodeGetVerificationFailure },
   review_verification: { method: "GET", success: 200, encode: encodeReviewVerification, decode: isVerificationReviewResult, decodeFailure: decodeReviewVerificationFailure },
@@ -3464,6 +3555,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ApproveServiceStartupRequestBody": {
+    "type": "object",
+    "required": [
+      "version"
+    ],
+    "properties": {
+      "version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ArchitectureElementRef": {
     "type": "object",
     "required": [
@@ -3890,6 +3993,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BuildWorker"
         }
+      },
+      "runtime_update": {
+        "$ref": "#/$defs/SuiteRuntimeUpdate"
+      },
+      "service_startup": {
+        "$ref": "#/$defs/ServiceStartupStatus"
       },
       "setup": {
         "$ref": "#/$defs/BuildTargetSetup"
@@ -7062,6 +7171,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "LocalDependencyLaunch": {
+    "type": "object",
+    "required": [
+      "image",
+      "port",
+      "data_dir",
+      "args",
+      "env",
+      "sources"
+    ],
+    "properties": {
+      "args": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StartupValue"
+        }
+      },
+      "data_dir": {
+        "type": "string"
+      },
+      "env": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/StartupValue"
+        }
+      },
+      "image": {
+        "type": "string"
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StartupCitation"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
   "ManagedAgentLaunch": {
     "type": "object",
     "required": [
@@ -8566,6 +8718,200 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ServiceLaunch": {
+    "type": "object",
+    "required": [
+      "args",
+      "env",
+      "listeners",
+      "readiness",
+      "sources"
+    ],
+    "properties": {
+      "args": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StartupValue"
+        }
+      },
+      "env": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/StartupValue"
+        }
+      },
+      "listeners": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "http",
+            "grpc"
+          ]
+        }
+      },
+      "readiness": {
+        "$ref": "#/$defs/StartupReadiness"
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StartupCitation"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceStartupReview": {
+    "type": "object",
+    "required": [
+      "version",
+      "target_id",
+      "source_commit",
+      "source_files",
+      "commands",
+      "setup"
+    ],
+    "properties": {
+      "commands": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "setup": {
+        "$ref": "#/$defs/ServiceStartupSetup"
+      },
+      "source_commit": {
+        "type": "string"
+      },
+      "source_files": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "target_id": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceStartupSetup": {
+    "type": "object",
+    "required": [
+      "services",
+      "dependencies"
+    ],
+    "properties": {
+      "dependencies": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/LocalDependencyLaunch"
+        }
+      },
+      "services": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/ServiceLaunch"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "ServiceStartupStatus": {
+    "type": "object",
+    "required": [
+      "progress"
+    ],
+    "properties": {
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "proposal",
+              "state"
+            ],
+            "properties": {
+              "proposal": {
+                "$ref": "#/$defs/ServiceStartupReview"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "first_review"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "proposal",
+              "previous",
+              "state"
+            ],
+            "properties": {
+              "previous": {
+                "$ref": "#/$defs/ServiceStartupReview"
+              },
+              "proposal": {
+                "$ref": "#/$defs/ServiceStartupReview"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "update_review"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "review",
+              "state"
+            ],
+            "properties": {
+              "review": {
+                "$ref": "#/$defs/ServiceStartupReview"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "approved"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "SetAsideChangeRequestBody": {
     "type": "object",
     "required": [
@@ -8890,6 +9236,251 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "choice": {
         "$ref": "#/$defs/RoleAgentChoice"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartupCitation": {
+    "type": "object",
+    "required": [
+      "file",
+      "section"
+    ],
+    "properties": {
+      "file": {
+        "type": "string"
+      },
+      "section": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartupDependencyAddress": {
+    "type": "object",
+    "required": [
+      "dependency_key",
+      "format"
+    ],
+    "properties": {
+      "dependency_key": {
+        "type": "string"
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "address",
+          "host",
+          "port"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartupReadiness": {
+    "type": "object",
+    "required": [
+      "listener",
+      "check"
+    ],
+    "properties": {
+      "check": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tcp"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StartupTCPReadiness"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "http"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "listener": {
+        "type": "string",
+        "enum": [
+          "http",
+          "grpc"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartupServiceAddress": {
+    "type": "object",
+    "required": [
+      "service_key",
+      "listener",
+      "format"
+    ],
+    "properties": {
+      "format": {
+        "type": "string",
+        "enum": [
+          "address",
+          "host",
+          "port"
+        ]
+      },
+      "listener": {
+        "type": "string",
+        "enum": [
+          "http",
+          "grpc"
+        ]
+      },
+      "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartupTCPReadiness": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "StartupValue": {
+    "type": "array",
+    "items": {
+      "$ref": "#/$defs/StartupValuePart"
+    }
+  },
+  "StartupValuePart": {
+    "type": "object",
+    "required": [
+      "source"
+    ],
+    "properties": {
+      "source": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "literal"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "service_address"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StartupServiceAddress"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dependency_address"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StartupDependencyAddress"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "project_file"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "development_env"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -11017,6 +11608,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SuiteRuntimeUpdate": {
+    "type": "object",
+    "required": [
+      "recovery"
+    ],
+    "properties": {
+      "current": {
+        "type": "string"
+      },
+      "recovery": {
+        "type": "string",
+        "enum": [
+          "update_suite",
+          "rebuild"
+        ]
+      },
+      "required": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "TeamConversation": {
     "type": "object",
     "required": [
@@ -12383,6 +12996,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "run_id": {
         "type": "string"
       },
+      "runtime_update": {
+        "$ref": "#/$defs/SuiteRuntimeUpdate"
+      },
       "startup_failure": {
         "$ref": "#/$defs/VerificationStartupFailure"
       },
@@ -12500,6 +13116,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "execution_failed",
           "interrupted"
         ]
+      },
+      "runtime_update": {
+        "$ref": "#/$defs/SuiteRuntimeUpdate"
       },
       "stage": {
         "type": "string",
@@ -13322,6 +13941,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "stage": {
         "type": "string",
         "enum": [
+          "startup",
           "suite",
           "report"
         ]
@@ -14466,6 +15086,11 @@ export function isSaveDiagramLayoutResult(value: unknown): value is SaveDiagramL
 // isServerError validates a parsed answer against the generated ServerError schema.
 export function isServerError(value: unknown): value is ServerError {
   return matchesSchema(value, { $ref: "#/$defs/ServerError" });
+}
+
+// isServiceStartupReview validates a parsed answer against the generated ServiceStartupReview schema.
+export function isServiceStartupReview(value: unknown): value is ServiceStartupReview {
+  return matchesSchema(value, { $ref: "#/$defs/ServiceStartupReview" });
 }
 
 // isStopLiveTargetResult validates a parsed answer against the generated StopLiveTargetResult schema.

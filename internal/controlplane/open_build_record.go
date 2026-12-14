@@ -80,9 +80,8 @@ type (
 	// buildFile is the project's numbered build, including a snapshot of
 	// the agreed revision. Legacy per-change records are not read.
 	buildFile struct {
-		// approvedStartup comes from the project record when this build is read.
-		// The project record, not an individual build, owns the decision.
-		approvedStartup *startupProposal
+		// startup holds the project-owned decision read alongside this build.
+		startup serviceStartupRecord
 		// ChangeID and RequestRevision identify the change and agreed revision built.
 		ChangeID        string `json:"change_id"`
 		RequestRevision string `json:"request_revision"`
@@ -483,7 +482,7 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 		return projectBuilds{}, err
 	}
 	if state.Current != nil {
-		state.Current.approvedStartup = state.Startup.Approved
+		state.Current.startup = state.Startup
 	}
 	return state, nil
 }

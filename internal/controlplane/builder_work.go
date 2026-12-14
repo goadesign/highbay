@@ -255,7 +255,7 @@ func (c *ControlPlane) builderAfterCheck(
 		if run.State.Kind == verifyrun.StateRunning {
 			running = true
 		}
-		if run.State.Kind == verifyrun.StateNotCompleted && run.State.Result.Startup != nil {
+		if run.State.Kind == verifyrun.StateNotCompleted && (run.State.Result.Startup != nil || run.State.Result.RuntimeUpdate != nil) {
 			startupBlocked = true
 		}
 	}

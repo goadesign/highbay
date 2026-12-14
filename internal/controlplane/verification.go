@@ -134,7 +134,11 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	if err != nil {
 		return nil, verificationStartInputError(span, p.ChangeID, err)
 	}
-	return c.acceptVerificationRun(ctx, principal, held.file, p.CandidateCommit, span)
+	run, err := c.acceptVerificationRun(ctx, principal, held.file, p.CandidateCommit, span)
+	if errors.Is(err, errStartupReviewNeeded) || errors.Is(err, errSuiteRebuildRequired) {
+		return nil, genhighbay.MakeConflict(err)
+	}
+	return run, err
 }
 
 // acceptVerificationRun verifies the candidate and records the same immutable
@@ -158,6 +162,13 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		return nil, false, genhighbay.MakeConflict(errors.New("Finish preparing this build target before verifying it."))
 	}
 	workspace := c.currentWorkspaceDir()
+	ready, err := c.runReadiness(ctx, workspace, held, candidate)
+	if err != nil {
+		if errors.Is(err, errStartupReviewNeeded) || errors.Is(err, errSuiteRebuildRequired) {
+			return nil, false, err
+		}
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
+	}
 	if err := c.checkVerificationCandidate(ctx, workspace, held, candidate); err != nil {
 		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
@@ -171,9 +182,7 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	}
 	runID := verifyrun.NewRunID()
 	plan := verCfg.Plan
-	if err := c.bindVerificationStartup(ctx, workspace, held, &plan); err != nil {
-		return nil, false, verificationStartInputError(span, held.ChangeID, err)
-	}
+	ready.bind(&plan)
 	// The work directory lives inside the run's own directory, which only
 	// the evaluator can read; it is kept as the run's evidence.
 	plan.WorkDir = filepath.Join(verCfg.RunsDir, runID, "work")
@@ -718,6 +727,7 @@ func statusResult(
 			Stage:          genhighbay.VerificationStage(state.Result.Stage),
 			Summary:        state.Result.Summary,
 			StartupFailure: verificationStartupFailureResult(state),
+			RuntimeUpdate:  suiteRuntimeUpdateResult(state.Result.RuntimeUpdate, req.StoryContext.UsesExistingSuite),
 		}
 		res.State = genhighbay.NewVerificationRunStateNotCompleted(stopped)
 	}

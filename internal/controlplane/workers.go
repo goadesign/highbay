@@ -351,7 +351,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 	c.mu.Unlock()
 
 	if shouldPrepare {
-		_, layout, workspace, prepErr := c.projectTestLayout(work)
+		layout, workspace, prepErr := c.buildSuiteLayout(work, held.file.testsBaseCommit())
 		var copy buildCopy
 		if prepErr == nil {
 			if c.buildCopyFactory != nil || !hasCopy {

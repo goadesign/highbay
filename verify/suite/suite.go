@@ -51,6 +51,7 @@ import (
 
 	"goa.design/goa-ai/eval"
 
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
@@ -114,6 +115,9 @@ type (
 		Environment string `json:"environment"`
 		// Scenarios lists every declared scenario in declaration order.
 		Scenarios []DeclaredScenario `json:"scenarios"`
+		// HighbayVersion is the runtime linked into the generated suite.
+		// A present empty value identifies an unpublished local build.
+		HighbayVersion *string `json:"highbay_version,omitempty"`
 	}
 
 	// DeclaredScenario is one scenario of a Declaration.
@@ -186,16 +190,9 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, c 
 		fmt.Fprintf(stderr, "unexpected arguments %q\n", fs.Args())
 		return ExitError
 	}
-	if *live {
-		if *describe || len(scenarios) > 0 || len(tags) > 0 || *startupFile != "" {
-			fmt.Fprintln(stderr, "--live cannot be combined with --describe, --scenario, --tag or --launch-setup")
-			return ExitError
-		}
-		if err := runLive(ctx, c, artifacts, os.Getenv(LiveKeyEnv), stdout); err != nil {
-			fmt.Fprintln(stderr, err)
-			return ExitError
-		}
-		return ExitPassed
+	if *live && (*describe || len(scenarios) > 0 || len(tags) > 0) {
+		fmt.Fprintln(stderr, "--live cannot be combined with --describe, --scenario or --tag")
+		return ExitError
 	}
 	if *describe {
 		if err := writeDeclaration(stdout, c); err != nil {
@@ -207,12 +204,19 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, c 
 	var startup *startupSession
 	if *startupFile != "" {
 		var err error
-		startup, err = openStartupSession(*startupFile)
+		startup, err = openStartupSession(*startupFile, !*live)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return ExitError
 		}
 		ctx = context.WithValue(ctx, startupSessionKey{}, startup)
+	}
+	if *live {
+		if err := runLive(ctx, c, artifacts, os.Getenv(LiveKeyEnv), stdout); err != nil {
+			fmt.Fprintln(stderr, err)
+			return ExitError
+		}
+		return ExitPassed
 	}
 	c.MaxConcurrency = *concurrency
 	report, err := run(ctx, c, artifacts, scenarios, tags)
@@ -262,7 +266,10 @@ func writeDeclaration(w io.Writer, c Command) error {
 	if err != nil {
 		return err
 	}
-	d := Declaration{ID: s.ID, Environment: c.Environment, Scenarios: []DeclaredScenario{}}
+	d := Declaration{
+		ID: s.ID, Environment: c.Environment, Scenarios: []DeclaredScenario{},
+		HighbayVersion: new(buildversion.Current()),
+	}
 	for _, sc := range s.Scenarios {
 		d.Scenarios = append(d.Scenarios, DeclaredScenario{ID: sc.ID, Tags: sc.Tags})
 	}

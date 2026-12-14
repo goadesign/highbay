@@ -2,11 +2,14 @@
 package acceptance
 
 import (
+[[ if not .Adopted -]]
 	"context"
 	"errors"
 
 	"github.com/goadesign/highbay/verify/suite"
 	"goa.design/goa-ai/eval"
+
+[[ end -]]
 
 	gentopology "[[.Module]]/eval/gen/topology"
 )
@@ -22,6 +25,7 @@ func New(harness *gentopology.Harness) *Hooks {
 	return &Hooks{harness: harness}
 }
 
+[[ if not .Adopted -]]
 // StartsAndListens waits for the service binary to report readiness on its HTTP listener.
 func (h *Hooks) StartsAndListens(ctx context.Context) (_ eval.Result, retErr error) {
 	scenario, err := h.harness.StartScenario(ctx, gentopology.ScenarioOptions{})
@@ -37,3 +41,4 @@ func (h *Hooks) StartsAndListens(ctx context.Context) (_ eval.Result, retErr err
 		}},
 	}, nil
 }
+[[ end -]]

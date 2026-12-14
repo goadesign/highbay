@@ -11,6 +11,7 @@ github.com/goadesign/highbay/internal/traceview
 github.com/goadesign/highbay/internal/uxplayer
 github.com/goadesign/highbay/internal/uxplayer/cmd/uxpreview
 github.com/goadesign/highbay/internal/uxplayer/teamfixture
+github.com/goadesign/highbay/internal/verify
 github.com/goadesign/highbay/internal/verifyrun
 github.com/goadesign/highbay/verify/candidate
 github.com/goadesign/highbay/verify/suite

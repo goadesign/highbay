@@ -136,6 +136,8 @@ var operationRoles = map[string][]CallerKind{
 	"get_builder_assignment":     {CallerBuilder},
 	"get_test_writer_assignment": {CallerTestWriter},
 	"report_tests_finished":      {CallerTestWriter},
+	"propose_service_startup":    {CallerTestWriter},
+	"approve_service_startup":    {CallerUser},
 	"decline_revision":           {CallerUser},
 	"get_studio_snapshot":        {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"get_studio_source_index":    {CallerUser},
@@ -309,6 +311,8 @@ func applyOperationPolicy(
 	e.GetBuilderAssignment = wrap("get_builder_assignment", e.GetBuilderAssignment)
 	e.GetTestWriterAssignment = wrap("get_test_writer_assignment", e.GetTestWriterAssignment)
 	e.ReportTestsFinished = wrap("report_tests_finished", e.ReportTestsFinished)
+	e.ProposeServiceStartup = wrap("propose_service_startup", e.ProposeServiceStartup)
+	e.ApproveServiceStartup = wrap("approve_service_startup", e.ApproveServiceStartup)
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)
 	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
 	e.GetStudioSourceIndex = wrap("get_studio_source_index", e.GetStudioSourceIndex)

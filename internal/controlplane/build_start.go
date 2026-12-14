@@ -123,11 +123,7 @@ func (c *ControlPlane) startNumberedBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the open build")
 	}
-	source, _, workspace, err := c.projectTestLayout(work)
-	if err != nil {
-		return nil, recordBuildError(span, buildStartError(work, "", err), "read test source")
-	}
-	repo, prefix, err := resolveStarterRepo(work, workspace)
+	workspace, repo, prefix, err := c.boundBuildRepository(work)
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "read the project repository")
 	}
@@ -183,8 +179,9 @@ func (c *ControlPlane) startNumberedBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "number the build")
 	}
-	if source != testSourceStoredEvaluator && source != testSourceStarterLayout {
-		return nil, genhighbay.MakeNoTestLayout(errors.New("This project has neither stored verification settings nor Highbay's test layout. Store verification settings, then build again."))
+	source, err := c.buildTestSource(work, repo, prefix, base, record.designCommit)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read the agreed test source")
 	}
 	identity := c.buildIdentityCheck
 	if identity == nil {

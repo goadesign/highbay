@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -16,7 +17,7 @@ import (
 // targetProgress uses the same run history that supplied the build disposition.
 // The saved setup, pause, and assignment are independent of any failed attempt.
 func (c *ControlPlane) targetProgress(
-	build buildFile, record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run,
+	ctx context.Context, workspace string, build buildFile, record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run,
 	disposition genhighbay.BuildDispositionKind,
 ) (*genhighbay.BuildTargetProgress, error) {
 	progress := build.targetProgress(team)
@@ -28,6 +29,17 @@ func (c *ControlPlane) targetProgress(
 		return progress, nil
 	}
 	reviewReady := disposition == genhighbay.BuildDispositionKindPassed
+	ready, err := c.verificationReadinessAt(ctx, workspace, build, build.AssembledCommit, build.startup)
+	if err != nil {
+		return nil, err
+	}
+	if ready.requiresRebuild {
+		if !reviewReady {
+			progress.RuntimeUpdate = suiteRuntimeUpdateResult(ready.runtimeUpdate, true)
+		}
+	} else {
+		progress.ServiceStartup = startupStatusResult(ready, build.startup.Approved)
+	}
 	var latest, repair *genhighbay.VerificationAttempt
 	var currentRunning, currentFailed bool
 	for i, run := range runs {
@@ -66,6 +78,12 @@ func (c *ControlPlane) targetProgress(
 		progress.Phase = "review_ready"
 	case currentRunning:
 		progress.Phase = "verifying"
+		progress.RuntimeUpdate = nil
+	case progress.RuntimeUpdate != nil:
+		progress.Phase = "verification_blocked"
+	case latest != nil && latest.InputsCurrent && latest.RuntimeUpdate != nil:
+		progress.RuntimeUpdate = latest.RuntimeUpdate
+		progress.Phase = "verification_blocked"
 	case progress.AutoVerifyFailure != nil:
 		progress.Phase = "verification_blocked"
 	case latest != nil && latest.InputsCurrent && latest.StartupFailure != nil:
@@ -92,6 +110,7 @@ func buildVerificationAttempt(
 		AcceptedAt:     run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
 		Progress:       verificationProgress(run.State),
 		StartupFailure: verificationStartupFailureResult(run.State),
+		RuntimeUpdate:  suiteRuntimeUpdateResult(run.State.Result.RuntimeUpdate, run.Request.StoryContext.UsesExistingSuite),
 	}, nil
 }
 

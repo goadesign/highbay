@@ -496,7 +496,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var target *genhighbay.BuildTargetProgress
 	if activeFound && c.team.Owner == owner && openBuild != nil {
-		target, err = c.targetProgress(saved, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
+		target, err = c.targetProgress(ctx, c.currentWorkspaceDir(), saved, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
 		if err != nil {
 			return nil, err
 		}

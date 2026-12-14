@@ -24,6 +24,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/renameat"
 	"github.com/goadesign/highbay/internal/scaffold"
@@ -132,7 +133,7 @@ func (c *ControlPlane) InitProject(
 		}
 	}
 	serviceName := layout.Service
-	if !scaffold.ValidVersion(c.highbayVersion) {
+	if !buildversion.ValidVersion(c.highbayVersion) {
 		recordInitRefused(span, "highbay_version_unavailable")
 		return nil, genhighbay.MakeNotImplemented(errors.New(
 			"this server has no exact github.com/goadesign/highbay module version configured for starter generation; install highbay from a tagged or pseudo-versioned module release, stop this project's server with highbay stop in the project folder, restart your coding agent so its Highbay connection starts the new highbay, then call init_project again",

@@ -109,6 +109,8 @@ type Client struct {
 	VerifyBuildTargetEndpoint           goa.Endpoint
 	ListTargetVerificationsEndpoint     goa.Endpoint
 	RunChecksAgainEndpoint              goa.Endpoint
+	ProposeServiceStartupEndpoint       goa.Endpoint
+	ApproveServiceStartupEndpoint       goa.Endpoint
 	ReviewVerificationEndpoint          goa.Endpoint
 	GetRepositoryDocumentEndpoint       goa.Endpoint
 	GetStudioSnapshotEndpoint           goa.Endpoint
@@ -132,7 +134,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -228,6 +230,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		VerifyBuildTargetEndpoint:           verifyBuildTarget,
 		ListTargetVerificationsEndpoint:     listTargetVerifications,
 		RunChecksAgainEndpoint:              runChecksAgain,
+		ProposeServiceStartupEndpoint:       proposeServiceStartup,
+		ApproveServiceStartupEndpoint:       approveServiceStartup,
 		ReviewVerificationEndpoint:          reviewVerification,
 		GetRepositoryDocumentEndpoint:       getRepositoryDocument,
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
@@ -1781,6 +1785,39 @@ func (c *Client) RunChecksAgain(ctx context.Context, p *RunChecksAgainPayload) (
 		return
 	}
 	return ires.(*BuildTargetProgress), nil
+}
+
+// ProposeServiceStartup calls the "propose_service_startup" endpoint of the
+// "highbay" service.
+// ProposeServiceStartup may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The target changed or has no project-owned service commands.
+//   - "unprocessable" (type *goa.ServiceError): The setup does not match the assigned services, its bindings are invalid, or a cited file does not exist at the target's commit.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the committed source or save the proposal.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ProposeServiceStartup(ctx context.Context, p *ProposeServiceStartupPayload) (res *ServiceStartupSubmission, err error) {
+	var ires any
+	ires, err = c.ProposeServiceStartupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ServiceStartupSubmission), nil
+}
+
+// ApproveServiceStartup calls the "approve_service_startup" endpoint of the
+// "highbay" service.
+// ApproveServiceStartup may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The target or proposal has changed. Open the current review before approving.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the approved setup.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ApproveServiceStartup(ctx context.Context, p *ApproveServiceStartupPayload) (res *ServiceStartupReview, err error) {
+	var ires any
+	ires, err = c.ApproveServiceStartupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ServiceStartupReview), nil
 }
 
 // ReviewVerification calls the "review_verification" endpoint of the "highbay"

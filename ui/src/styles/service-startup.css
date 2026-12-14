@@ -1,0 +1,116 @@
+/* Verification's service startup proposal uses the Build card and the shared
+   Detail pane. Only the review list and its reading details need new rules. */
+.startup-review {
+  display: grid;
+  gap: var(--s3);
+  min-inline-size: 0;
+}
+
+.startup-review > h3 {
+  margin: 0;
+  font: 650 18px/1.3 var(--font);
+  letter-spacing: -0.015em;
+  scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+}
+
+.startup-review > strong,
+.startup-resource-title {
+  font: 650 14px/1.4 var(--font);
+}
+
+.startup-resources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.startup-resources > li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.startup-resources [data-startup-resource] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: 52px;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: 0;
+  white-space: normal;
+  text-align: start;
+  color: var(--text);
+}
+
+.startup-resources li:first-child [data-startup-resource] {
+  border-radius: var(--r-md) var(--r-md) 0 0;
+}
+
+.startup-resources li:last-child [data-startup-resource] {
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+
+.startup-resources [data-startup-resource]:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--accent-soft);
+}
+
+.startup-resources [data-startup-resource] svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.startup-resource-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.startup-resource-source {
+  display: block;
+  color: var(--muted);
+  font: 400 13px/1.4 var(--font);
+  overflow-wrap: anywhere;
+}
+
+.startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.startup-resource-details {
+  display: grid;
+  grid-template-columns: minmax(0, 104px) minmax(0, 1fr);
+  gap: var(--s4);
+  margin: 0;
+}
+
+.startup-resource-details dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.startup-resource-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.startup-resource-details ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.startup-resource-details li + li {
+  margin-block-start: var(--s1);
+}
+
+@media (max-width: 900px) {
+  .startup-actions > .ui-button {
+    flex: 1 0 100%;
+    min-block-size: 44px;
+  }
+}
