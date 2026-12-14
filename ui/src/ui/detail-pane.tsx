@@ -81,10 +81,13 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
     };
   }, []);
 
-  // Escape closes the pane, the same as Back or ×.
+  // Escape closes the pane, the same as Back or × — unless a modal dialog
+  // is open above it: Escape belongs to the top layer (the dialog's native
+  // cancel closes it and returns focus into this pane).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCloseRef.current();
+      if (event.key !== "Escape" || document.querySelector("dialog[open]") !== null) return;
+      onCloseRef.current();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);

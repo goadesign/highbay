@@ -10074,6 +10074,15 @@ test("Project channel and live workspace rows preserve reading and focus", async
           `${place} pane close button is named Close + title`);
         assert.equal(pane.querySelector(".dp-expand"), null,
           `${place} pane shows no Expand control without onExpand`);
+        const modal = dom.window.document.createElement("dialog");
+        modal.setAttribute("open", "");
+        host.appendChild(modal);
+        React.act(() => {
+          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        });
+        assert.ok(host.querySelector(".dp") !== null,
+          `${place} pane stays open while a modal dialog above it owns Escape`);
+        modal.remove();
         React.act(() => {
           dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         });
