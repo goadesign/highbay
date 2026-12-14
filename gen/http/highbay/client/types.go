@@ -5747,6 +5747,24 @@ type RefreshStoryUnprocessableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// RefreshStoryNotImplementedResponseBody is the type of the "highbay" service
+// "refresh_story" endpoint HTTP response body for the "not_implemented" error.
+type RefreshStoryNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // RefreshStoryUnavailableResponseBody is the type of the "highbay" service
 // "refresh_story" endpoint HTTP response body for the "unavailable" error.
 type RefreshStoryUnavailableResponseBody struct {
@@ -5822,6 +5840,24 @@ type UpdateDraftUnprocessableResponseBody struct {
 // UpdateDraftConflictResponseBody is the type of the "highbay" service
 // "update_draft" endpoint HTTP response body for the "conflict" error.
 type UpdateDraftConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// UpdateDraftNotImplementedResponseBody is the type of the "highbay" service
+// "update_draft" endpoint HTTP response body for the "not_implemented" error.
+type UpdateDraftNotImplementedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -35204,6 +35240,21 @@ func NewRefreshStoryUnprocessable(body *RefreshStoryUnprocessableResponseBody) *
 	return v
 }
 
+// NewRefreshStoryNotImplemented builds a highbay service refresh_story
+// endpoint not_implemented error.
+func NewRefreshStoryNotImplemented(body *RefreshStoryNotImplementedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewRefreshStoryUnavailable builds a highbay service refresh_story endpoint
 // unavailable error.
 func NewRefreshStoryUnavailable(body *RefreshStoryUnavailableResponseBody) *goa.ServiceError {
@@ -35341,6 +35392,21 @@ func NewUpdateDraftUnprocessable(body *UpdateDraftUnprocessableResponseBody) *go
 // NewUpdateDraftConflict builds a highbay service update_draft endpoint
 // conflict error.
 func NewUpdateDraftConflict(body *UpdateDraftConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewUpdateDraftNotImplemented builds a highbay service update_draft endpoint
+// not_implemented error.
+func NewUpdateDraftNotImplemented(body *UpdateDraftNotImplementedResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -53657,6 +53723,30 @@ func ValidateRefreshStoryUnprocessableResponseBody(body *RefreshStoryUnprocessab
 	return
 }
 
+// ValidateRefreshStoryNotImplementedResponseBody runs the validations defined
+// on RefreshStoryNotImplementedResponseBody
+func ValidateRefreshStoryNotImplementedResponseBody(body *RefreshStoryNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateRefreshStoryUnavailableResponseBody runs the validations defined on
 // RefreshStoryUnavailableResponseBody
 func ValidateRefreshStoryUnavailableResponseBody(body *RefreshStoryUnavailableResponseBody) (err error) {
@@ -53756,6 +53846,30 @@ func ValidateUpdateDraftUnprocessableResponseBody(body *UpdateDraftUnprocessable
 // ValidateUpdateDraftConflictResponseBody runs the validations defined on
 // UpdateDraftConflictResponseBody
 func ValidateUpdateDraftConflictResponseBody(body *UpdateDraftConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateUpdateDraftNotImplementedResponseBody runs the validations defined
+// on UpdateDraftNotImplementedResponseBody
+func ValidateUpdateDraftNotImplementedResponseBody(body *UpdateDraftNotImplementedResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

@@ -695,6 +695,7 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 // RefreshStory calls the "refresh_story" endpoint of the "highbay" service.
 // RefreshStory may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
+//   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -725,6 +726,7 @@ func (c *Client) GetStoryRefresh(ctx context.Context) (res *StoryRefresh, err er
 // UpdateDraft may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): Highbay could not read what the update needs; the message names the file or folder. The project folder holds no go.mod, so there is no draft (run init_project or create go.mod), or was replaced after startup; the draft is a link or a file rather than a folder, its .gitignore lacks Highbay's draft marker, or its made-from list is missing; the draft or its made-from list changed while Highbay was first making the draft; the go.mod of the draft or of the project folder is missing, or a go.mod, go.sum or design file there is not a regular file, cannot be read or is not valid UTF-8; or a design file in the project's current commit cannot be parsed as Go or is a link. The guide corrects a file of its draft and asks the user to correct one of the project folder or of its commit, then calls update_draft again.
 //   - "conflict" (type *goa.ServiceError): The project's commit, the draft, the project's go.mod, go.sum or design files, or the draft's made-from list changed while Highbay prepared the update. Highbay brought no change into the draft; call update_draft again.
+//   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

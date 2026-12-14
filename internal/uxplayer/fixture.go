@@ -53,9 +53,14 @@ func main() {
 	}
 	build := scenario == "build-turn-pause" || scenario == "build-activity-overflow" ||
 		scenario == "build-activity-recovery" || scenario == "verify-repair-recovery"
-	if build {
+	// The answer flow uses an existing suite, so drafting does not resolve
+	// a new test module or download a Highbay runtime during the interaction.
+	hasSuite := build || scenario == answerReceiptScenario
+	if hasSuite {
 		files["eval/go.mod"] = suiteManifest(files["go.mod"])
 		files["eval/design/design.go"] = suiteDesign
+	}
+	if build {
 		files["eval/acceptance/acceptance.go"] = acceptanceHooks
 		for _, service := range libraryServices(scenario) {
 			files["services/"+service+"/service.go"] = libraryService(service, "Available")
@@ -105,8 +110,11 @@ func main() {
 	if designFixture {
 		paths = append(paths, "go.mod", "go.sum", "design", "diagram", "services", "docs")
 	}
+	if hasSuite {
+		paths = append(paths, "eval")
+	}
 	if build {
-		paths = append(paths, "eval", "gen")
+		paths = append(paths, "gen")
 	}
 	return commit(ctx, dir, "Add library fixture", paths...)
 }

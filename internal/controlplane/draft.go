@@ -219,6 +219,9 @@ func (c *ControlPlane) withDraftSnapshot(
 		}
 		if err := c.makeDraft(ctx, wsDir, project, &list, restoredDesign, restoredHistory, restoredCommit, fromProject, commit, committed,
 			draftInfo, markerMissing); err != nil {
+			if expectedRequestRefusal(err) {
+				return err
+			}
 			return genhighbay.MakeUnprocessable(err)
 		}
 	}

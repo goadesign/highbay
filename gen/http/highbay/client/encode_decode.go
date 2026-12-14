@@ -3970,6 +3970,7 @@ func (c *Client) BuildRefreshStoryRequest(ctx context.Context, v any) (*http.Req
 // body should be restored after having been read.
 // DecodeRefreshStoryResponse may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -4023,6 +4024,20 @@ func DecodeRefreshStoryResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrValidationError("highbay", "refresh_story", err)
 			}
 			return nil, NewRefreshStoryUnprocessable(&body)
+		case http.StatusNotImplemented:
+			var (
+				body RefreshStoryNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_story", err)
+			}
+			err = ValidateRefreshStoryNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_story", err)
+			}
+			return nil, NewRefreshStoryNotImplemented(&body)
 		case http.StatusServiceUnavailable:
 			var (
 				body RefreshStoryUnavailableResponseBody
@@ -4169,6 +4184,7 @@ func (c *Client) BuildUpdateDraftRequest(ctx context.Context, v any) (*http.Requ
 // DecodeUpdateDraftResponse may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -4236,6 +4252,20 @@ func DecodeUpdateDraftResponse(decoder func(*http.Response) goahttp.Decoder, res
 				return nil, goahttp.ErrValidationError("highbay", "update_draft", err)
 			}
 			return nil, NewUpdateDraftConflict(&body)
+		case http.StatusNotImplemented:
+			var (
+				body UpdateDraftNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "update_draft", err)
+			}
+			err = ValidateUpdateDraftNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "update_draft", err)
+			}
+			return nil, NewUpdateDraftNotImplemented(&body)
 		case http.StatusServiceUnavailable:
 			var (
 				body UpdateDraftUnavailableResponseBody

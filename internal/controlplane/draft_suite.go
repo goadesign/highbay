@@ -18,6 +18,8 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/scaffold"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/mod/modfile"
 )
 
@@ -91,6 +93,11 @@ func (c *ControlPlane) prepareDraftSuite(
 		if err != nil || len(files) > 0 {
 			return files, err
 		}
+	}
+	if err := requireProjectGenerationVersion(c.highbayVersion, "retry creating the draft"); err != nil {
+		trace.SpanFromContext(ctx).AddEvent("draft_initialization_refused",
+			trace.WithAttributes(attribute.String("highbay.draft.refusal_reason", highbayVersionUnavailable)))
+		return nil, err
 	}
 	projectMod, err := modfile.Parse("go.mod", []byte(manifests["go.mod"]), nil)
 	if err != nil {

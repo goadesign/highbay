@@ -19,6 +19,9 @@ const longArchitectQuestion = "Should all three branches use one **uniform picku
 // reopenArchitectScenario starts its browser after a real project-server restart.
 const reopenArchitectScenario = "reopen-architect-delivery"
 
+// answerReceiptScenario exercises an adopted project's question and reply flow.
+const answerReceiptScenario = "answer-receipt"
+
 // reopenedBrief is saved before the predecessor shuts down.
 const reopenedBrief = "Add draft reservations to the library service."
 
@@ -106,7 +109,7 @@ var scenarios = map[string][]step{
 		{name: "project-ready", run: showFailedDesignProject},
 		{name: "design-evaluation-failed", run: evaluateFailedDesign},
 	},
-	"answer-receipt": {
+	answerReceiptScenario: {
 		{name: "brief-saved", run: saveAnswerBrief},
 		{name: "skeptic-starting", run: prepareAnswerFlow},
 		{name: "proposal-with-choices", run: reviewAnswerFlow},

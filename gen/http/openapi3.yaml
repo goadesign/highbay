@@ -44973,6 +44973,19 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+                "501":
+                    description: 'not_implemented: The draft needs its first test module and this server has no exact published Highbay version to pin it to.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
+                                temporary: false
+                                timeout: false
                 "503":
                     description: 'unavailable: The control plane is shutting down.'
                     content:
@@ -49155,6 +49168,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'not_implemented: The draft needs its first test module and this server has no exact published Highbay version to pin it to.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_implemented
                                 temporary: false
                                 timeout: false
                 "503":

@@ -5747,6 +5747,24 @@ type RefreshStoryUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RefreshStoryNotImplementedResponseBody is the type of the "highbay" service
+// "refresh_story" endpoint HTTP response body for the "not_implemented" error.
+type RefreshStoryNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // RefreshStoryUnavailableResponseBody is the type of the "highbay" service
 // "refresh_story" endpoint HTTP response body for the "unavailable" error.
 type RefreshStoryUnavailableResponseBody struct {
@@ -5822,6 +5840,24 @@ type UpdateDraftUnprocessableResponseBody struct {
 // UpdateDraftConflictResponseBody is the type of the "highbay" service
 // "update_draft" endpoint HTTP response body for the "conflict" error.
 type UpdateDraftConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// UpdateDraftNotImplementedResponseBody is the type of the "highbay" service
+// "update_draft" endpoint HTTP response body for the "not_implemented" error.
+type UpdateDraftNotImplementedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -38828,6 +38864,20 @@ func NewRefreshStoryUnprocessableResponseBody(res *goa.ServiceError) *RefreshSto
 	return body
 }
 
+// NewRefreshStoryNotImplementedResponseBody builds the HTTP response body from
+// the result of the "refresh_story" endpoint of the "highbay" service.
+func NewRefreshStoryNotImplementedResponseBody(res *goa.ServiceError) *RefreshStoryNotImplementedResponseBody {
+	body := &RefreshStoryNotImplementedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewRefreshStoryUnavailableResponseBody builds the HTTP response body from
 // the result of the "refresh_story" endpoint of the "highbay" service.
 func NewRefreshStoryUnavailableResponseBody(res *goa.ServiceError) *RefreshStoryUnavailableResponseBody {
@@ -38888,6 +38938,20 @@ func NewUpdateDraftUnprocessableResponseBody(res *goa.ServiceError) *UpdateDraft
 // result of the "update_draft" endpoint of the "highbay" service.
 func NewUpdateDraftConflictResponseBody(res *goa.ServiceError) *UpdateDraftConflictResponseBody {
 	body := &UpdateDraftConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewUpdateDraftNotImplementedResponseBody builds the HTTP response body from
+// the result of the "update_draft" endpoint of the "highbay" service.
+func NewUpdateDraftNotImplementedResponseBody(res *goa.ServiceError) *UpdateDraftNotImplementedResponseBody {
+	body := &UpdateDraftNotImplementedResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

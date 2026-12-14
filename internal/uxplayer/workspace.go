@@ -18,6 +18,7 @@ import (
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
 	"github.com/goadesign/highbay/verify/candidate"
 	goahttp "goa.design/goa/v3/http"
@@ -140,6 +141,9 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 			Timeout: 75 * time.Second,
 		},
 		Stopping: life,
+	}
+	if ws.run.name == answerReceiptScenario {
+		opts.HighbayVersion = testmodule.UXPreviewHighbayVersion
 	}
 	plane, err := controlplane.New(opts)
 	if err != nil {

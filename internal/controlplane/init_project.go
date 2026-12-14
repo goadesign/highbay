@@ -59,6 +59,10 @@ var (
 	projectMarkerNames = []string{"go.mod", "design", "gen", "internal", "cmd", "eval"}
 )
 
+// highbayVersionUnavailable identifies a generation request from a server
+// without an exact published module version.
+const highbayVersionUnavailable = "highbay_version_unavailable"
+
 // InitProject builds and commits a new starter outside the workspace. It
 // publishes into the initial workspace root when dir is "." (or when both dir
 // and module_path are omitted), or into a new direct child directory. When
@@ -133,11 +137,9 @@ func (c *ControlPlane) InitProject(
 		}
 	}
 	serviceName := layout.Service
-	if !buildversion.ValidVersion(c.highbayVersion) {
-		recordInitRefused(span, "highbay_version_unavailable")
-		return nil, genhighbay.MakeNotImplemented(errors.New(
-			"this server has no exact github.com/goadesign/highbay module version configured for starter generation; install highbay from a tagged or pseudo-versioned module release, stop this project's server with highbay stop in the project folder, restart your coding agent so its Highbay connection starts the new highbay, then call init_project again",
-		))
+	if err := requireProjectGenerationVersion(c.highbayVersion, "call init_project again"); err != nil {
+		recordInitRefused(span, highbayVersionUnavailable)
+		return nil, err
 	}
 
 	// One initialization is admitted at a time. The change list answers
@@ -1060,6 +1062,20 @@ func syncDirTreeFD(dirFD int, expectedDev uint64) error {
 		}
 	}
 	return unix.Fsync(dirFD)
+}
+
+// requireProjectGenerationVersion refuses generation before any project files
+// are written when the Go toolchain cannot pin this server's runtime.
+func requireProjectGenerationVersion(version, retry string) error {
+	if buildversion.ValidVersion(version) {
+		return nil
+	}
+	return genhighbay.MakeNotImplemented(fmt.Errorf(
+		"this server has no exact github.com/goadesign/highbay module version configured for generation. "+
+			"To enable generation, install highbay from a tagged or pseudo-versioned module release, "+
+			"stop this project's server with highbay stop in the project folder, restart your coding agent "+
+			"so its Highbay connection starts the new highbay, then %s", retry,
+	))
 }
 
 // recordInitRefused records a bounded refusal event on span without marking the
