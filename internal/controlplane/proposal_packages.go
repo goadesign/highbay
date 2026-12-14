@@ -127,7 +127,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 			candidates[selection.Implementation] = true
 		}
 	}
-	if entry, found := entries[importguard.InventoryPath]; found && entry.mode != "100644" && entry.mode != "100755" {
+	if entry, found := entries[importguard.InventoryPath]; found && !entry.regular() {
 		return designeval.ProjectServiceLayout{}, fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath)
 	}
 	evidence := map[string]bool{
@@ -142,7 +142,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 	}
 	var files []baselineFile
 	for name, entry := range entries {
-		if entry.mode != "100644" && entry.mode != "100755" {
+		if !entry.regular() {
 			continue
 		}
 		if evidence[name] || path.Base(name) == "go.mod" || path.Base(name) == "go.sum" ||

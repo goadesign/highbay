@@ -68,7 +68,7 @@ func main() { _ = ordersapi.App{} }`,
 	assert.Equal(t, []servicePackageLink{{
 		Implementation: "services/orders-api",
 		Commands:       []string{"services/orders-api/cmd/run"},
-	}}, servicePackageLinks(packages, "example.com/adopted/gen/orders_api", ""))
+	}}, servicePackageLinks(packages, "orders", "example.com/adopted/gen/orders_api", ""))
 }
 
 func TestServicePackageLinksReportsAmbiguityAndAbsentCommands(t *testing.T) {
@@ -79,7 +79,7 @@ func TestServicePackageLinksReportsAmbiguityAndAbsentCommands(t *testing.T) {
 		{Directory: "cmd/worker", Name: "main", Imports: []string{contract, "example.com/adopted/orders"}},
 		{Directory: "cmd/server", Name: "main", Imports: []string{contract, "example.com/adopted/orders"}},
 	}
-	links := servicePackageLinks(packages, contract, "")
+	links := servicePackageLinks(packages, "orders", contract, "")
 	assert.Equal(t, []servicePackageLink{
 		{Implementation: "orders", Commands: []string{"cmd/server", "cmd/worker"}},
 		{Implementation: "other", Commands: []string{}},

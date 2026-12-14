@@ -43,7 +43,7 @@ type (
 )
 
 const (
-	// PendingManifestPath is the temporary list of side outputs a publication
+	// PendingManifestPath is the temporary record of side outputs a publication
 	// may have changed. A test-writer restoration discards it with those outputs.
 	PendingManifestPath = ".highbay_gen_pending.json"
 	ownedManifest       = "gen/highbay_manifest.json"
@@ -374,8 +374,8 @@ func clientOutput(name string) (dir, output string, ok bool) {
 	return dir, output, path.Base(parent) == "clients" && path.Dir(parent) != "."
 }
 
-// readManifest decodes the exact output digests. Earlier path-only manifests
-// still identify former outputs but never prove the ownership of composition.
+// readManifest decodes the digest-bearing record and refuses path-only files
+// before any output is replaced or removed.
 func readManifest(root *os.Root, name string) (sideManifest, error) {
 	data, err := readSideFile(root, name, 1<<20+1)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -390,18 +390,16 @@ func readManifest(root *os.Root, name string) (sideManifest, error) {
 	if len(data) > 1<<20 {
 		return nil, fmt.Errorf("generation manifest %s is too large", name)
 	}
-	outputs := make(sideManifest)
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
-		// Preserve the earlier publication's path ownership for cleanup. Remove
-		// this conversion when supported upgrades all start with digest manifests.
-		var names []string
-		if err := json.Unmarshal(data, &names); err != nil {
-			return nil, fmt.Errorf("read %s: %w", name, err)
-		}
-		for _, item := range names {
-			outputs[item] = ""
-		}
-	} else if err := json.Unmarshal(data, &outputs); err != nil {
+		return nil, fmt.Errorf(
+			"%s was written by an earlier Highbay version without file digests. "+
+				"Move it outside the project and keep your service commands and dependency files in place. "+
+				"If the manifest is tracked, commit its removal before retrying.",
+			name,
+		)
+	}
+	var outputs sideManifest
+	if err := json.Unmarshal(data, &outputs); err != nil {
 		return nil, fmt.Errorf("read %s: %w", name, err)
 	}
 	if outputs == nil {

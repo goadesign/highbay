@@ -185,7 +185,7 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 	const partial = "services/orders/clients/partial/client_gen.go"
 	layout(t, dir, map[string]string{
 		"gen/orders/service.go":                 "interrupted\n",
-		PendingManifestPath:                     "[\"" + old + "\",\"" + partial + "\"]\n",
+		PendingManifestPath:                     `{"` + old + `":"","` + partial + `":""}` + "\n",
 		old:                                     goMarker + "package old\n",
 		partial:                                 goMarker + "package partial\n",
 		"services/orders/clients/old/client.go": "package old\n",
@@ -206,7 +206,7 @@ func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
 	dir, root := moduleRoot(t)
 	const linked = "services/orders/clients/old/client_gen.go"
 	layout(t, dir, map[string]string{
-		ownedManifest:  `["` + linked + `","` + quickstartGuide + `"]` + "\n",
+		ownedManifest:  `{"` + linked + `":"","` + quickstartGuide + `":""}` + "\n",
 		"mine/README":  "my guide\n",
 		"mine/side.go": goMarker + "package mine\n",
 	})

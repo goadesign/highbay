@@ -58,6 +58,8 @@ eval/                                  separate evaluation module (the Tester's)
 For an adopted service, generation places clients under the existing
 implementation directory. Design evaluation reads the project's pinned Go
 package imports to locate the implementation and command before Agreement.
+For a starter that only serves health checks, the command imports the
+implementation and Highbay's listener package.
 When a project module has only design source and no earlier service inventory,
 Highbay can generate its service commands even if the design is already committed.
 When package imports leave a service unresolved, the Architect selects its

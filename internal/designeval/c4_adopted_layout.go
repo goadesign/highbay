@@ -71,7 +71,7 @@ func ResolveProjectServiceLocations(
 			}
 			continue
 		}
-		links := servicePackageLinks(project.Packages, contracts[key], selection.Implementation)
+		links := servicePackageLinks(project.Packages, key, contracts[key], selection.Implementation)
 		if selection != (ProjectServiceSelection{}) {
 			links = selectedPackageLinks(links, selection)
 			if len(links) == 0 {
@@ -196,35 +196,49 @@ func adoptedServiceLocation(key string, links []servicePackageLink) (importguard
 }
 
 // servicePackageLinks finds implementations that import the contract.
-// An implementation explicitly selected by the Architect can also match
-// when a main imports it and the contract together.
-func servicePackageLinks(packages []ProjectPackage, contract, selectedImplementation string) []servicePackageLink {
+// An implementation selected by the Architect also matches when a main
+// imports it and the contract. The starter can have only health endpoints:
+// its command imports Highbay's listener and the service's own package.
+func servicePackageLinks(
+	packages []ProjectPackage, key, contract, selectedImplementation string,
+) []servicePackageLink {
 	implementations := make(map[string]servicePackageLink)
-	var selectedPath string
+	starter := importguard.HighbayServiceLocation(key)
+	var selectedPath, starterPath string
 	for _, pkg := range packages {
 		if pkg.Name == "main" || pkg.Directory == "gen" || strings.HasPrefix(pkg.Directory, "gen/") {
 			continue
+		}
+		if pkg.Directory == starter.Implementation {
+			starterPath = pkg.Path
+		}
+		if pkg.Directory == selectedImplementation {
+			selectedPath = pkg.Path
 		}
 		if slices.Contains(pkg.Imports, contract) {
 			implementations[pkg.Path] = servicePackageLink{
 				Implementation: pkg.Directory,
 				Commands:       []string{},
 			}
-		} else if pkg.Directory == selectedImplementation {
-			selectedPath = pkg.Path
 		}
 	}
 	for _, pkg := range packages {
-		if pkg.Name != "main" || !slices.Contains(pkg.Imports, contract) {
+		if pkg.Name != "main" {
 			continue
 		}
+		usesContract := slices.Contains(pkg.Imports, contract)
+		startsStarter := pkg.Directory == starter.Command &&
+			slices.Contains(pkg.Imports, "github.com/goadesign/highbay/verify/service")
 		for _, imported := range pkg.Imports {
 			link, match := implementations[imported]
-			if !match {
-				if imported != selectedPath {
-					continue
-				}
+			switch {
+			case usesContract && match:
+			case usesContract && imported == selectedPath:
 				link.Implementation = selectedImplementation
+			case startsStarter && imported == starterPath:
+				link.Implementation = starter.Implementation
+			default:
+				continue
 			}
 			link.Commands = append(link.Commands, pkg.Directory)
 			implementations[imported] = link
