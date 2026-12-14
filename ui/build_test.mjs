@@ -12360,3 +12360,166 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     dom.window.close();
   }
 });
+
+// B93: the Current design landing carries no tab, resolves to the first tab
+// with content, and empty tabs show no dead search chrome.
+
+function bundleForTest(entry) {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, entry)],
+    bundle: true, platform: "node", format: "cjs", write: false,
+    external: ["react", "react/jsx-runtime"],
+  });
+  const module = { exports: {} };
+  const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports, require: (name) => uiRequireLocal(name),
+    URL, URLSearchParams, console,
+  });
+  return module.exports;
+}
+
+test("current design landing carries no tab and round-trips through the URL", () => {
+  const { workspaceURL, addressFromURL } = bundleForTest("src/domain/journey.ts");
+  assert.equal(workspaceURL({ kind: "project-design" }), "/views?view=current");
+  assert.deepEqual(addressFromURL("?view=current"), { kind: "project-design" });
+  const explicit = workspaceURL({ kind: "project-design", design: { kind: "overview" } });
+  assert.deepEqual(addressFromURL(explicit.slice("/views".length)), { kind: "project-design", design: { kind: "overview" } });
+  const flows = workspaceURL({ kind: "project-design", design: { kind: "overview", flowKey: "f1" } });
+  assert.deepEqual(addressFromURL(flows.slice("/views".length)), { kind: "project-design", design: { kind: "overview", flowKey: "f1" } });
+});
+
+test("first content tab follows tab order", () => {
+  const { firstContentDesignPosition } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof firstContentDesignPosition, "function", "design-path exports the landing resolver");
+  const snap = (over = {}) => ({
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    design_docs: { files: [], source_files: {}, markdown_files: {} }, repository_documents: undefined, ...over,
+  });
+  assert.equal(firstContentDesignPosition(snap()).kind, "overview");
+  assert.equal(firstContentDesignPosition(snap({ flows: [{}] })).kind, "overview");
+  assert.equal(firstContentDesignPosition(snap({ services_views: [{}] })).kind, "architecture");
+  assert.equal(firstContentDesignPosition(snap({ proposal_view_key: "v" })).kind, "architecture");
+  assert.equal(firstContentDesignPosition(snap({ flows: [{ diagram_view_key: "d" }] })).kind, "overview");
+  assert.equal(firstContentDesignPosition(snap({ service_contracts: [{}] })).kind, "contracts");
+  assert.equal(firstContentDesignPosition(snap({ pulse_pools: [{}] })).kind, "contracts");
+  assert.equal(firstContentDesignPosition(snap({ design_docs: { files: [], source_files: { "a.go": "" } } })).kind, "source");
+  assert.equal(firstContentDesignPosition(snap({ design_docs: { files: ["docs/design/index.md"], source_files: {} } })).kind, "document");
+  assert.equal(firstContentDesignPosition(snap({ repository_documents: { paths: ["README.md"] } })).kind, "document");
+});
+
+// renderInspectComponent mounts one inspect component in jsdom and returns
+// its text and root element; callers unmount through the returned cleanup.
+async function renderInspectComponent(entry, exportName, props) {
+  const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequireLocal("react");
+  const { createRoot } = uiRequireLocal("react-dom/client");
+  const { JSDOM } = uiRequireLocal("jsdom");
+  const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true, url: "http://localhost/" });
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, entry)],
+    bundle: true, platform: "node", format: "cjs", write: false,
+    external: ["react", "react/jsx-runtime"],
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports,
+    require(name) {
+      if (name === "@goadesign/model-viewer") {
+        return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+      }
+      return uiRequireLocal(name);
+    },
+    AbortController, document: dom.window.document, URL, URLSearchParams, console, process,
+    queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
+    navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement,
+    DocumentFragment: dom.window.DocumentFragment, MutationObserver: dom.window.MutationObserver,
+    Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
+    KeyboardEvent: dom.window.KeyboardEvent, MouseEvent: dom.window.MouseEvent,
+    HTMLInputElement: dom.window.HTMLInputElement, HTMLButtonElement: dom.window.HTMLButtonElement,
+    HTMLSelectElement: dom.window.HTMLSelectElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+    getComputedStyle: dom.window.getComputedStyle?.bind(dom.window),
+    Element: dom.window.Element, Node: dom.window.Node,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0), cancelAnimationFrame: (id) => clearTimeout(id),
+    localStorage: dom.window.localStorage,
+    matchMedia: dom.window.matchMedia?.bind(dom.window),
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    window: dom.window,
+  });
+  const component = module.exports[exportName];
+  assert.equal(typeof component, "function", entry + " exports " + exportName);
+  const oldWindow = globalThis.window;
+  const oldAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  const domGlobals = ["HTMLElement", "HTMLFormElement", "SVGElement", "Element", "Node", "DocumentFragment", "MutationObserver"];
+  const prevDomGlobals = Object.fromEntries(domGlobals.map((name) => [name, globalThis[name]]));
+  globalThis.window = dom.window;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  for (const name of domGlobals) globalThis[name] = dom.window[name];
+  const rootElement = dom.window.document.getElementById("root");
+  const root = createRoot(rootElement);
+  const cleanup = async () => {
+    await React.act(async () => root.unmount());
+    globalThis.window = oldWindow;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = oldAct;
+    for (const name of domGlobals) globalThis[name] = prevDomGlobals[name];
+    dom.window.close();
+  };
+  try {
+    await React.act(async () => root.render(React.createElement(component, props)));
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+  return { text: rootElement.textContent, rootElement, cleanup };
+}
+
+const inspectAddress = (design) => ({ kind: "project-design", design });
+const noopNavigate = () => {};
+
+test("empty flows tab shows one explanation and no search chrome", async () => {
+  const snapshot = {
+    flows: [], areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
+  };
+  const { text, rootElement, cleanup } = await renderInspectComponent(
+    "src/features/inspect/flows-view.tsx", "FlowsView",
+    { snapshot, address: inspectAddress, onNavigate: noopNavigate },
+  );
+  try {
+    assert.match(text, /Flows describe how a request moves through your services\. The Architect adds them when a change needs one\./);
+    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero flows");
+    assert.equal(rootElement.querySelector(".fl-rail-count"), null, "no count over zero flows");
+    assert.doesNotMatch(text, /The evaluation contains no flows/);
+  } finally { await cleanup(); }
+});
+
+test("populated flows tab keeps its filter", async () => {
+  const snapshot = {
+    areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
+    flows: [{ key: "f1", story: "Ordering", title: "Place order", steps: [], branches: [], examples: [] }],
+  };
+  const { text, rootElement, cleanup } = await renderInspectComponent(
+    "src/features/inspect/flows-view.tsx", "FlowsView",
+    { snapshot, address: inspectAddress, onNavigate: noopNavigate },
+  );
+  try {
+    assert.match(text, /Place order/);
+    assert.ok(rootElement.querySelector('input[type="search"]') !== null, "filter stays when flows exist; html: " + rootElement.innerHTML.slice(0, 900));
+  } finally { await cleanup(); }
+});
+
+test("empty contracts tab shows one line and no search chrome", async () => {
+  const snapshot = {
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    changes: [], compared_with: "none", design_docs: { files: [], source_files: {} },
+  };
+  const { text, rootElement, cleanup } = await renderInspectComponent(
+    "src/features/inspect/contracts-view.tsx", "ContractsView",
+    { snapshot, position: { kind: "contracts" }, address: inspectAddress, onNavigate: noopNavigate },
+  );
+  try {
+    assert.match(text, /This design has no service contracts\./);
+    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero contracts");
+  } finally { await cleanup(); }
+});
