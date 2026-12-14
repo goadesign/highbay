@@ -140,15 +140,7 @@ func buildStudioSnapshotFromEval(
 		}
 		res.PulseStreams = nonNilSlice(sysEval.PulseStreams)
 		res.PulsePools = nonNilSlice(sysEval.PulsePools)
-		for _, diag := range sysEval.Diagnostics {
-			if diag.Code == "service_location" {
-				person := *diag
-				person.Message = serviceLocationMessage(sysEval.ServiceContracts, derefStr(diag.TargetKey))
-				res.Diagnostics = append(res.Diagnostics, &person)
-			} else {
-				res.Diagnostics = append(res.Diagnostics, diag)
-			}
-		}
+		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, authoredDecisions)
 	if subjectKind == "proposal" && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
@@ -361,6 +353,9 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	res.HeadCommit = &commit
 	res.HeadVerified = headVerified
 	res.RepositoryDocuments = repositoryDocs
+	// The committed design compared with itself has no affected services:
+	// documentation requirements for untouched services stay out of this view.
+	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, sysEval)
 	return res, nil
 }
 
@@ -497,11 +492,20 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		&assessment,
 		fallbackDocs,
 	)
+	// Every card view (proposal, confirmed, or historical) shows the same
+	// person-visible list, scoped by this revision's stored baseline:
+	// documentation for affected services only, naming failures rewritten,
+	// unfinished-Flow draft notes removed. Agreement readiness consumes
+	// the identical list below.
+	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev)
+	if err != nil {
+		return nil, err
+	}
+	affected := affectedServiceKeys(baseline, targetRev.systemEval, serviceChanges)
+	res.Diagnostics = studioPersonDiagnostics(
+		res.Diagnostics, affected, targetRev.systemEval,
+	)
 	if subjectKind == "proposal" && !historical {
-		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev)
-		if err != nil {
-			return nil, err
-		}
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
 			assessment,

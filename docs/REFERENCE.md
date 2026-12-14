@@ -756,7 +756,7 @@ tool declared with `TaskExchange`. Also use `Toolset()` from the first call when
 the tool can request more input. A typed method returns an error if the tool
 requests more input during the call.
 
-For each service-backed C4 container, Highbay writes
+For a service Highbay composes, it writes
 `services/<service>/cmd/<service>/main.go` and
 `services/<service>/dependencies_gen.go`. The Builder implements
 `New(ctx, Dependencies)` in the service package. The factory receives the
@@ -764,6 +764,10 @@ clients selected by the design and returns the service and its cleanup
 function. The generated command starts the selected transports and mounts
 `/livez` and `/readyz`. It takes the reserved listener descriptors when
 started by verification.
+
+For a new service in a repository with project-owned commands, the Architect
+specifies the implementation and command locations. The Builder writes both
+packages in the repository's pattern. See [service placement](ARCHITECTURE_PLAYBOOK.md#service-placement).
 
 A build's base commit holds all of this generated code: a Builder never runs
 generation on a Studio slice, and [`generate_code`](#generate_code) there

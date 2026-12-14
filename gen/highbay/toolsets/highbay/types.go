@@ -2572,6 +2572,17 @@ type (
 		// Commit currently inspected in the bound workspace.
 		Commit RepositoryCommit
 	}
+	// ClientPackageNaming is a nested type used by the generated JSON contract.
+	ClientPackageNaming = struct {
+		// Display names of the external systems whose client package could not be
+		// named or collides.
+		SystemNames []string
+		// Sorted keys of the services that call the named systems.
+		CallingServices []string
+		// Derived or attempted Go package name; absent when naming was never attempted
+		// because a clientPackage override was empty.
+		AttemptedPackage *string
+	}
 	// ConfirmedAnswer is a nested type used by the generated JSON contract.
 	ConfirmedAnswer = struct {
 		// Question identifier on the Change Card.
@@ -4103,6 +4114,8 @@ type (
 		FlowKey *string
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string
+		// Structured naming failure; present exactly when code is client_package_name.
+		ClientPackage *ClientPackageNaming
 		// Plain-English explanation and fix guidance.
 		Message string
 	}

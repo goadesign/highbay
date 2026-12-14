@@ -387,6 +387,8 @@ func (c *ControlPlane) appendProposalRequests(
 		if err != nil {
 			return err
 		}
+		affected := affectedServiceKeys(baseline, revision.systemEval, serviceChanges)
+		diagnostics = studioPersonDiagnostics(diagnostics, affected, revision.systemEval)
 		readiness := computeStudioAgreementReadiness(
 			revision, assessment, baseline.evaluation, serviceChanges, refreshState, diagnostics, revision.skepticStatus, nil,
 		)

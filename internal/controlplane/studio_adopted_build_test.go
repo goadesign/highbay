@@ -206,7 +206,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 		readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
-			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, unresolved.Diagnostics, "", nil)
+			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, studioPersonDiagnostics(unresolved.Diagnostics, nil, &unresolved), "", nil)
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
@@ -532,7 +532,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			require.NoError(t, err)
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
 			readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
-				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, unresolved.Diagnostics, "", nil)
+				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, studioPersonDiagnostics(unresolved.Diagnostics, nil, &unresolved), "", nil)
 			assert.Equal(t, "blocked", readiness.State)
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)

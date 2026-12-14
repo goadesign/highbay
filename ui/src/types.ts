@@ -315,6 +315,12 @@ export interface CheckOutputPage {
   text: string;
 }
 
+export interface ClientPackageNaming {
+  attempted_package?: string;
+  calling_services: string[];
+  system_names: string[];
+}
+
 export interface ConfigureModelPayload {
   gateway_addr?: string;
   model_name?: string;
@@ -1157,7 +1163,8 @@ export interface StudioDecisionOption {
 }
 
 export interface StudioDesignDiagnostic {
-  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "service_location";
+  client_package?: ClientPackageNaming;
+  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
   file?: string;
   flow_key?: string;
   line?: number;
@@ -4919,6 +4926,31 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "text": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ClientPackageNaming": {
+    "type": "object",
+    "required": [
+      "system_names",
+      "calling_services"
+    ],
+    "properties": {
+      "attempted_package": {
+        "type": "string"
+      },
+      "calling_services": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "system_names": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "additionalProperties": false
@@ -9641,6 +9673,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "message"
     ],
     "properties": {
+      "client_package": {
+        "$ref": "#/$defs/ClientPackageNaming"
+      },
       "code": {
         "type": "string",
         "enum": [
@@ -9651,6 +9686,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "option_mismatch",
           "missing_doc_anchor",
           "missing_service_doc",
+          "client_package_name",
           "service_location"
         ]
       },

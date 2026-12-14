@@ -60,7 +60,7 @@ export function ProposalAgreement({
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
   const walkFirst = !prominent && !preferHold;
-  if (agree === null && walkAction === undefined && moreActions === undefined) return null;
+  if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0) return null;
 
   return <div className="proposal-agreement">
     {newServiceCode.length === 0 ? null : (
