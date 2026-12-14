@@ -2437,11 +2437,13 @@ Evaluation checks the parts against each other, in this order:
 1. **Contracts.** The Goa services, agents and tools of `services/<svc>/design/`.
 2. **Pulse.** Each stream's event payloads and each pool's job payloads name
    declared types, and relationships to streams and pools use them.
-3. **C4 model.** Each Goa service is bound to exactly one C4 container that
-   names it (the service passed to `Container(…)`; the container's key may
-   differ); each relationship with `Calls` names operations that service mounts
-   over the relationship's `Transport`, and a client relationship can be
-   generated (see [`highbay gen`](#highbay-gen)).
+3. **C4 model.** Each Goa service is bound to exactly one C4 container. Pass the
+   service to `Container(…)` in a new design. When an existing design uses the
+   Goa Model plugin, Highbay finds its container by the system and display
+   names from the plugin and uses the container's authored key. Highbay reports
+   conflicting bindings with the evaluated design. Each relationship with
+   `Calls` must name operations that the service mounts over the relationship's
+   `Transport` (see [`highbay gen`](#highbay-gen) for client generation).
 4. **Story.** Each Area's `InContainer` names a container; keys are unique;
    each step's `Calls`, `Publishes`, `Dispatches` and `Processes` name declared
    operations, streams and pools and have a C4 relationship; `ByAgent` and
