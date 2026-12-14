@@ -229,7 +229,7 @@ func ancestorHeldDesignVersion(ctx context.Context, repo, commit, file, version 
 // version. A repaired current commit remains usable; real Git/safety errors
 // still fail the read. The current commit uses strict committedDesignAt.
 func committedHistoryDesign(ctx context.Context, dir, repo, prefix, commit string) (map[string]string, error) {
-	files, err := committedDesignFiles(ctx, dir, repo, prefix, commit)
+	files, err := committedDesignFiles(ctx, repo, prefix, commit)
 	if err != nil {
 		return nil, err
 	}

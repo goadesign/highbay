@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -169,17 +168,14 @@ func TestBuilderCopyV1DesignReadFailure(t *testing.T) {
 	previous := otel.GetTracerProvider()
 	otel.SetTracerProvider(recorder)
 	t.Cleanup(func() { otel.SetTracerProvider(previous) })
-	cp, card, _, candidate, _ := builderCopyV1Fixture(t, true)
-	realGit, err := exec.LookPath("git")
-	require.NoError(t, err)
-	bin := t.TempDir()
-	script := "#!/bin/sh\nfor arg do\n" +
-		"if [ \"$arg\" = \"$HIGHBAY_DESIGN_FAULT_BLOB\" ]; then printf 'private_design_read_fault\\n' >&2; exit 1; fi\ndone\n" +
-		"exec \"$HIGHBAY_DESIGN_REAL_GIT\" \"$@\"\n"
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700))
-	t.Setenv("HIGHBAY_DESIGN_FAULT_BLOB", candidate+":design/build_fixture.go")
-	t.Setenv("HIGHBAY_DESIGN_REAL_GIT", realGit)
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cp, card, _, candidate, builder := builderCopyV1Fixture(t, true)
+	const designPath = "design/build_fixture.go"
+	// Leave the committed tree readable while withholding its design blob in
+	// this fixture's object database. VerifyChange must refuse the actual read.
+	oid := productionBuildGit(t, builder, "rev-parse", candidate+":"+designPath)
+	objectPath := productionBuildGit(t, builder, "rev-parse", "--path-format=absolute",
+		"--git-path", "objects/"+oid[:2]+"/"+oid[2:])
+	require.NoError(t, os.Rename(objectPath, filepath.Join(t.TempDir(), "design-blob")))
 	result, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidate,
 	})
@@ -189,7 +185,8 @@ func TestBuilderCopyV1DesignReadFailure(t *testing.T) {
 	require.Len(t, spans, 1)
 	assert.Equal(t, codes.Error, spans[0].statusCode)
 	require.Len(t, spans[0].errors, 1)
-	assert.ErrorContains(t, spans[0].errors[0], "private_design_read_fault")
+	assert.ErrorContains(t, spans[0].errors[0], designPath)
+	assert.ErrorContains(t, spans[0].errors[0], oid)
 	entries, err := os.ReadDir(cp.runsDir)
 	require.NoError(t, err)
 	assert.Empty(t, entries)

@@ -636,7 +636,7 @@ func currentProjectCommit(ctx context.Context, dir string) (string, string, stri
 
 // committedDesignAt applies the canonical design walk to any immutable commit.
 func committedDesignAt(ctx context.Context, dir, repo, prefix, commit string) (map[string]string, error) {
-	files, err := committedDesignFiles(ctx, dir, repo, prefix, commit)
+	files, err := committedDesignFiles(ctx, repo, prefix, commit)
 	if err != nil {
 		return nil, err
 	}
@@ -653,26 +653,19 @@ func committedDesignAt(ctx context.Context, dir, repo, prefix, commit string) (m
 // committedDesignFiles owns the same bounded 4-layer design walk for strict
 // current snapshots and historical version matching. It preserves raw text for
 // its consumer.
-func committedDesignFiles(ctx context.Context, dir, repo, prefix, commit string) (map[string]string, error) {
+func committedDesignFiles(ctx context.Context, repo, prefix, commit string) (design map[string]string, retErr error) {
 	out, err := runGitRead(
 		ctx, repo, "ls-tree", "-r", "-z", commit, "--",
 		prefix+"design", prefix+"diagram", prefix+"docs/design", prefix+"services",
 	)
 	if err != nil {
+		return nil, fmt.Errorf("list committed design files at commit %s: %w", commit, err)
+	}
+	entries, err := parseCommittedTreeEntries(out, prefix)
+	if err != nil {
 		return nil, err
 	}
-	entries := map[string]string{}
-	for _, entry := range strings.Split(string(out), "\x00") {
-		if entry == "" {
-			continue
-		}
-		meta, name, ok := strings.Cut(entry, "\t")
-		if !ok {
-			return nil, errors.New("git ls-tree returned an invalid design entry")
-		}
-		entries[strings.TrimPrefix(name, prefix)] = strings.Fields(meta)[0]
-	}
-	design := map[string]string{}
+	var selected []string
 	for _, file := range slices.Sorted(maps.Keys(entries)) {
 		parts := strings.Split(file, "/")
 		if parts[0] == "services" && (len(parts) < 4 || parts[2] != "design") {
@@ -681,7 +674,8 @@ func committedDesignFiles(ctx context.Context, dir, repo, prefix, commit string)
 		skip := false
 		for i := 1; i < len(parts)-1; i++ {
 			folder := strings.Join(parts[:i+1], "/")
-			if strings.HasPrefix(parts[i], ".") || parts[i] == "vendor" || parts[i] == "testdata" || entries[folder+"/go.mod"] != "" {
+			if _, nested := entries[folder+"/go.mod"]; nested || strings.HasPrefix(parts[i], ".") ||
+				parts[i] == "vendor" || parts[i] == "testdata" {
 				skip = true
 				break
 			}
@@ -689,18 +683,33 @@ func committedDesignFiles(ctx context.Context, dir, repo, prefix, commit string)
 		if skip {
 			continue
 		}
-		if entries[file] == "120000" || entries[file] == "160000" {
+		entry := entries[file]
+		if entry.mode == "120000" || entry.mode == "160000" {
 			return nil, fmt.Errorf("committed design %s %w", file, errCommittedDesignNotRegular)
 		}
-		if !validProvenancePath(file) {
-			continue
+		if validProvenancePath(file) {
+			if !entry.regular() {
+				return nil, fmt.Errorf("committed design %s is not a regular file", file)
+			}
+			selected = append(selected, file)
 		}
-		text, found, err := readGitBlob(ctx, repo, commit, prefix+file)
+	}
+
+	blobs := gitread.NewBlobReader(ctx, repo)
+	defer func() {
+		retErr = errors.Join(retErr, blobs.Close())
+		if retErr != nil {
+			design = nil
+			if err := ctx.Err(); err != nil {
+				retErr = fmt.Errorf("read %d committed design files at commit %s: %w", len(selected), commit, err)
+			}
+		}
+	}()
+	design = make(map[string]string, len(selected))
+	for _, file := range selected {
+		text, err := readGitBlobByID(blobs, entries[file].oid)
 		if err != nil {
-			return nil, err
-		}
-		if !found {
-			return nil, fmt.Errorf("committed design %s disappeared", file)
+			return nil, fmt.Errorf("read committed design file %q at commit %s: %w", file, commit, err)
 		}
 		design[file] = string(text)
 	}

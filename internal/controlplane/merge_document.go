@@ -80,7 +80,7 @@ func mergedSystemDocument(
 	}
 	var candidate string
 	for name, entry := range files {
-		if (entry.mode != "100644" && entry.mode != "100755") || strings.Contains(name, "/") || !strings.HasSuffix(name, ".md") {
+		if !entry.regular() || strings.Contains(name, "/") || !strings.HasSuffix(name, ".md") {
 			continue
 		}
 		if candidate != "" {
