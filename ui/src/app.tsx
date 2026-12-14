@@ -917,6 +917,7 @@ export function bootstrapViewsPage() {
         />
         <WorkspaceOverlays
           address={address}
+          displayedChangeID={subject === undefined ? null : current}
           backgroundWork={backgroundWork}
           stageAgents={stageAgents}
           proposalArrival={proposalArrival}

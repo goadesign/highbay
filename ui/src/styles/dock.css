@@ -9,8 +9,8 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  block-size: var(--dock-preferred-height, var(--dock-default-height));
-  min-block-size: var(--dock-resize-minimum);
+  block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
+  min-block-size: 0;
   max-block-size: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
   border-block-start: 1px solid var(--border-strong);
   background: var(--surface);
@@ -56,12 +56,7 @@
   min-height: 0;
 }
 
-.ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal]) {
-  block-size: min(var(--dock-opening-height), var(--dock-preferred-height, var(--dock-default-height)));
-  min-block-size: 0;
-}
-
-.ui-dock[data-state="open"][data-dragging]:not([data-terminal]) {
+.ui-dock[data-state="open"][data-dragging] {
   block-size: var(--dock-preferred-height);
 }
 
@@ -219,9 +214,12 @@
     visibility: hidden;
   }
 
-  .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal]) {
-    block-size: min(var(--dock-opening-height), var(--dock-preferred-height, 72dvh));
+  .ui-dock[data-state="open"] {
     max-block-size: 72dvh;
+  }
+
+  .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
+    block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
     border-start-start-radius: var(--r-lg);
     border-start-end-radius: var(--r-lg);
   }

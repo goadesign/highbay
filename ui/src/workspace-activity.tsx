@@ -29,6 +29,7 @@ interface WorkspaceActivityProps {
   observed: readonly ObservedActivity[];
   stageAgents: readonly TeamRoleState[];
   address: WorkspaceAddress;
+  displayedChangeID: string | null;
   delivery?: MessageDeliveryTracker;
   changes: readonly { change_id: string; summary: string }[];
   serviceTitles: ReadonlyMap<string, string>;
@@ -69,14 +70,12 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const { address, workspace, observed, delivery, onNavigate, agents } = props;
+  const { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props;
   const { open: expanded, tab } = agents.state;
   const terminalSelected = agents.state.terminal !== null;
   const url = workspaceURL(address);
   const target = workspace.open_build?.target_progress?.target;
   const onBuild = target !== undefined && showsOpenBuild(address, workspace.open_build);
-  const visibleRequest = address.kind === "change" ? address.id
-    : onBuild && target.agreements.length === 1 ? target.agreements[0].change_id : undefined;
   const openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : undefined;
   const visible = openRunID !== undefined ? "verification:" + openRunID
     : onBuild ? "build:" + target.id
@@ -131,7 +130,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }
   const groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
     const { id, title } = describeSubject(subject, props.changes);
-    const onPage = id === visible || (subject.type === "change" && subject.value === visibleRequest);
+    const onPage = id === visible || (subject.type === "change" && subject.value === displayedChangeID);
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
     const presented = rows.flatMap((actor) => {
       if (actor.type === "agent") {

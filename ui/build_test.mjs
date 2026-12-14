@@ -4252,8 +4252,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         subject: { type: "change", value: change_id },
         work: [agentActivityFixture(baseRole.handle, "working", [], "Checking the pickup workflow")],
       }],
-      workspace: { ...firstBuildWorkspace, team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
-      address: { kind: "change", id: firstRequest },
+      workspace: { ...firstBuildWorkspace, open_build: { change_id: firstRequest },
+        team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
+      address: { kind: "build" }, displayedChangeID: firstRequest,
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...activityProps, agents: { state: {} } }));
@@ -8045,13 +8046,13 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     root = createRoot(host);
 
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    // 1. Real mounted Dock writes, updates, preserves across 0-height, and removes --workspace-dock-h.
+    // 1. Even without an Activity card list, Dock publishes and updates its height.
     React.act(() => {
       root.render(React.createElement(Dock, {
         open: true,
         label: "Agents",
-        value: "channel",
-        tabs: [{ id: "channel", label: "Project channel", content: React.createElement("p", null, "Channel") }],
+        value: "activity",
+        tabs: [{ id: "activity", label: "Activity", content: React.createElement("p", null, "No active work") }],
         onChange: noop,
         onClose: noop,
       }));

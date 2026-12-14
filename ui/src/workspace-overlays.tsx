@@ -106,6 +106,7 @@ export function WorkspaceNotices({
 
 export interface WorkspaceOverlaysProps {
   address: WorkspaceAddress;
+  displayedChangeID: string | null;
   backgroundWork: readonly ObservedActivity[];
   stageAgents: readonly TeamRoleState[];
   stage?: "Discover" | "Design" | "Build" | "Validate";
@@ -174,7 +175,8 @@ function ProposalArrivalFocus({ proposalArrival, workspace }: {
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, backgroundWork, stageAgents, stage, disconnected = false, answerHandoff, proposalArrival, disabled, buildBusy, buildToPause,
+  address, displayedChangeID, backgroundWork, stageAgents, stage, disconnected = false, answerHandoff, proposalArrival,
+  disabled, buildBusy, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
@@ -456,6 +458,7 @@ export function WorkspaceOverlays({
       />
       <WorkspaceActivity
         address={address}
+        displayedChangeID={displayedChangeID}
         observed={backgroundWork}
         stageAgents={stageAgents}
         answerHandoff={answerHandoff}

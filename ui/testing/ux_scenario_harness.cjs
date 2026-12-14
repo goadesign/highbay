@@ -906,15 +906,19 @@ async function openScenarioStart(tab, origin, scenarioName, state) {
   }
 }
 
-// Open Agents, then select the channel when it is not already visible.
+const quickMessageOpenChannel = 'Array.from(document.querySelectorAll(".quick-message-popover button"))' +
+  '.find(button => button.textContent.trim() === "Open channel")';
+
+// Open Project channel directly when Agents is closed, or select its tab.
 async function openProjectChannel(tab) {
-  const dock = await until(tab, `(() => {
-    if (document.querySelector("#highbay-agents[data-state=open]") !== null) return true;
-    document.getElementById("highbay-agents-toggle")?.click();
-    return false;
-  })()`);
-  if (dock.timed_out) throw new Error("could not open Agents");
-  if (!await evaluate(tab, 'document.querySelector("#highbay-agents[data-tab=channel]") !== null')) {
+  const openTab = await evaluate(tab, 'document.querySelector("#highbay-agents[data-state=open]")?.dataset.tab ?? null');
+  if (openTab === null) {
+    await evaluate(tab, `document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true }))`);
+    if ((await until(tab, `Boolean(${quickMessageOpenChannel})`)).timed_out) {
+      throw new Error("Quick message did not offer Open channel");
+    }
+    await evaluate(tab, `(${quickMessageOpenChannel}).click()`);
+  } else if (openTab !== "channel") {
     await selectDockTab(tab, "Project channel");
   }
   const ready = await until(tab, 'document.querySelector(".workspace-channel-compose")?.getClientRects().length > 0');
@@ -1973,15 +1977,17 @@ async function checkLiveVerificationPicker(tab, origin, captureDir, scenarioName
 // from Activity and removes the quick composer in the first frame.
 async function checkQuickMessageHandoff(tab) {
   await selectDockTab(tab, "Activity");
+  const height = await evaluate(tab, `document.querySelector("#highbay-agents").offsetHeight`);
   await evaluate(tab, `document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true }))`);
-  const openChannel = 'Array.from(document.querySelectorAll(".quick-message-popover button"))' +
-    '.find(button => button.textContent.trim() === "Open channel")';
-  const ready = await until(tab, `Boolean(${openChannel})`);
+  const ready = await until(tab, `Boolean(${quickMessageOpenChannel})`);
   if (ready.timed_out) throw new Error("quick message did not offer Open channel");
-  await openWithoutOverlay(tab, `${openChannel}.click()`, ".quick-message-popover",
+  await openWithoutOverlay(tab, `(${quickMessageOpenChannel}).click()`, ".quick-message-popover",
     "quick message stayed over the Project channel composer after Open channel");
   const channel = await until(tab, 'document.querySelector("#highbay-agents[data-tab=channel]") !== null');
   if (channel.timed_out) throw new Error("quick message did not open Project channel");
+  if (await evaluate(tab, `document.querySelector("#highbay-agents").offsetHeight`) !== height) {
+    throw new Error("Switching to Project channel moved the panel");
+  }
 }
 
 // checkChannelMentionClosing keeps the composer focused while a reader
@@ -2642,10 +2648,12 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
       }
       return results;
     })()`);
-    const initial = results[0];
+    const [initial] = results;
+    const normalHeight = Math.min(300, Math.round(vp.height * 0.6));
+    if (initial.height !== normalHeight) throw new Error(`${vp.name}: Project channel opened at ${initial.height}px instead of ${normalHeight}px`);
     for (const result of results) {
       if (result.top !== initial.top || result.height !== initial.height) {
-        throw new Error(`${vp.name}: selecting ${result.label} changed dock height from ${initial.height} to ${result.height}`);
+        throw new Error(`${vp.name}: selecting ${result.label} moved the panel from ${initial.height}px to ${result.height}px`);
       }
       if (result.value !== result.height) {
         throw new Error(`${vp.name}: ${result.label} reports ${result.value}px for a ${result.height}px dock`);
@@ -2657,7 +2665,7 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
       const terminal = await until(tab, `document.querySelector(".workspace-terminal .xterm-rows")?.childElementCount >= ${rows}`);
       if (terminal.timed_out) throw new Error(`${vp.name}: the terminal has fewer than ${rows} visible rows`);
       const height = await evaluate(tab, `document.querySelector("#highbay-agents").offsetHeight`);
-      const expected = vp.mobile ? vp.height : Math.min(300, Math.floor(vp.height * 0.6));
+      const expected = vp.mobile ? vp.height : initial.height;
       if (Math.abs(height - expected) > 1) {
         throw new Error(`${vp.name}: the terminal opened at ${height}px instead of ${expected}px`);
       }
@@ -4794,11 +4802,14 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     })()`);
     const closed = await until(reader, `${resting} && document.activeElement === (${disclosure})`);
     if (closed.timed_out) throw new Error("Escape did not collapse Activity and return focus to its disclosure");
-    for (const type of ["keyDown", "keyUp"]) {
-      await dt.send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, reader.sessionId);
-    }
+    const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    await dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r", unmodifiedText: "\r" }, reader.sessionId);
+    await dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, reader.sessionId);
     if ((await until(reader, `(${selectedTab}) === document.activeElement && (${selectedTab}).matches(":focus-visible")`)).timed_out) {
-      throw new Error("Activity did not show the keyboard focus ring after opening with Enter");
+      const focus = await evaluate(reader, `({ tab: (${selectedTab})?.textContent.trim(),
+        active: document.activeElement?.id || document.activeElement?.getAttribute("role"),
+        focusVisible: document.activeElement?.matches(":focus-visible") })`);
+      throw new Error(`Activity did not show the keyboard focus ring after Enter: ${JSON.stringify(focus)}`);
     }
     await setQuestionActivity(reader, false);
     const phone = viewports.find(viewport => viewport.mobile);

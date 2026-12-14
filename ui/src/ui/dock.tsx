@@ -24,21 +24,25 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     if (dock.hidden) host.style.removeProperty("--workspace-dock-h");
     return;
   }
-  // New cards scroll within the height Activity had when it opened.
-  if (dock.matches('[data-state="open"][data-tab="activity"]:not([data-terminal])') &&
-      dock.style.getPropertyValue(openingHeight) === "") {
-    const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
-    const cards = content?.querySelector<HTMLElement>(".activity-panel-details");
-    if (content && cards) {
-      // The list can overflow even while the dock is measuring its natural height.
-      dock.style.setProperty(openingHeight, `${dockHeight - content.clientHeight + cards.scrollHeight}px`);
-      dockHeight = dock.offsetHeight;
-      dock.style.setProperty(openingHeight, `${dockHeight}px`);
+  const style = window.getComputedStyle(dock);
+  const normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
+  // Keep the opening height across tabs, card updates, and terminal visits.
+  if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
+    if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
+      const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
+      const cards = content?.querySelector<HTMLElement>(".activity-panel-details");
+      if (content && cards) {
+        // The list can overflow before its full content height is measured.
+        dock.style.setProperty(openingHeight, "auto");
+        const naturalHeight = dock.offsetHeight - content.clientHeight + cards.scrollHeight;
+        dockHeight = Math.min(dockHeight, naturalHeight);
+      }
     }
+    dock.style.setProperty(openingHeight, `${dockHeight}px`);
+    dockHeight = dock.offsetHeight;
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
-  if (dock.dataset.state !== "open" || dock.dataset.expanded === "true") return;
-  const style = window.getComputedStyle(dock);
+  if (!normalPanel) return;
   const minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum")));
   const maximum = Number.parseFloat(style.maxBlockSize);
   if (Number.isFinite(minimum) && Number.isFinite(maximum)) {
@@ -53,14 +57,10 @@ function syncWorkspaceDockMetrics(dock: HTMLElement | null, reportSize: (size: D
   update();
   const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
   observer?.observe(dock);
-  const resize = () => {
-    dock.style.removeProperty(openingHeight);
-    update();
-  };
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", update);
   return () => {
     observer?.disconnect();
-    window.removeEventListener("resize", resize);
+    window.removeEventListener("resize", update);
     dock.style.removeProperty(openingHeight);
     host.style.removeProperty("--workspace-dock-h");
   };
@@ -165,9 +165,7 @@ function DockPanel<T extends string>({
 
   const commitHeight = useCallback((height: number | undefined) => {
     if (height === undefined) pane.current?.style.removeProperty(openingHeight);
-    else if (pane.current?.dataset.tab === "activity" && !pane.current.hasAttribute("data-terminal")) {
-      pane.current.style.setProperty(openingHeight, `${height}px`);
-    }
+    else pane.current?.style.setProperty(openingHeight, `${height}px`);
     onHeightChange(height);
     if (height === undefined) window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize));
   }, [pane, onHeightChange]);
