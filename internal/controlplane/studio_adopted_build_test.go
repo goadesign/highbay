@@ -167,6 +167,13 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 				Calls("ping")
 			})`, 1)
 	const stories = "design/stories/flows.go"
+	files[stories] = strings.Replace(files[stories], `Happens("ping_recorded"`, `Reaction("peer_checked", "Alpha checks Beta's ping", func() {
+			When("call_ping")
+			InArea("area_alpha")
+			Calls("beta", "ping")
+		})
+		Happens("ping_recorded"`, 1)
+	files[stories] = strings.Replace(files[stories], `After("call_ping")`, `After("peer_checked")`, 1)
 	files[stories] = strings.Replace(files[stories], "Alpha recorded item", "Alpha recorded the peer's ping", 1)
 	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
 		Authored: files, Manifests: manifests,
