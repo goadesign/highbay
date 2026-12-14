@@ -12766,8 +12766,6 @@ test("agreement blocker person text names evaluation states plainly", () => {
   );
   const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
   assert.ok(proposalView.includes("agreementCheckLines(designChecks, snapshot)"), "the Design checks pane renders through agreementCheckLines");
-  const designPath = fs.readFileSync(path.join(dirname, "src/domain/design-path.ts"), "utf8");
-  assert.ok(designPath.includes("agreementBlockerPersonText(blocker)"), "agreementCheckLines sends non-diagnostic kinds through agreementBlockerPersonText");
 });
 
 test("person-facing copy removes internal plumbing words", () => {
@@ -13380,6 +13378,8 @@ test("agreement dialog lines render diagnostics through person text, other kinds
     { kind: "defect", target_key: "rev-1", message: "The Architect must repair it." },
     { kind: "diagnostic", target_key: "orphan", message: "RAW ORPHAN" },
     { kind: "missing_flow_or_example", message: "system design modifies no finished Flow relative to the base design; add or update a Studio Flow" },
+    { kind: "evaluation_failed", message: "system design evaluation failed: compile output" },
+    { kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" },
   ];
   assert.deepEqual(agreementCheckLines(blockers, snapshot), [
     "The Architect will name the client package for Payments. The Architect is fixing it before Agreement.",
@@ -13388,6 +13388,8 @@ test("agreement dialog lines render diagnostics through person text, other kinds
     "The Architect must repair it.",
     "This design has a check that needs attention. The Architect is fixing it before Agreement.",
     "The Architect adds or updates a finished flow for this change before Agreement.",
+    "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.",
+    "Highbay hasn't checked the design yet.",
   ]);
   for (const line of agreementCheckLines(blockers, snapshot)) {
     assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated/,

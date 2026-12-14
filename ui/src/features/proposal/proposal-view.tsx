@@ -544,7 +544,7 @@ export function ProposalView({
         <DetailPane place="rail" title="Design checks" returnTo={returnTo} onClose={closeDetail}>
           {designChecks.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
             agreementCheckLines(designChecks, snapshot).map((line, index) => (
-              <article className="dp-entry" key={`${designChecks[index].kind}-${designChecks[index].target_key ?? index}`}><p>{line}</p></article>
+              <article className="dp-entry" key={`${designChecks[index].kind}-${designChecks[index].target_key ?? ""}-${index}`}><p>{line}</p></article>
             ))
           )}
         </DetailPane>
