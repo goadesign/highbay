@@ -18,7 +18,7 @@ var RepositoryFinding = Type("RepositoryFinding", func() {
 			"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace",
 			"no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin",
 			"unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets",
-			"custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod",
+			"existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod",
 			"unreadable_go_file", "scan_incomplete",
 		)
 	})

@@ -569,7 +569,6 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		assert.True(t, insp.GoldenPath.HasGeneratedServiceWiring)
 		assert.Empty(t, insp.GoldenPath.MissingAssets)
 		assert.False(t, insp.HasFinding(FindingMissingGoldenPathAssets))
-		assert.False(t, insp.HasFinding(FindingCustomServiceWiring))
 	})
 
 	t.Run("polyglot golden path preserves non-go services and reports missing assets", func(t *testing.T) {
@@ -598,7 +597,14 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		assert.Empty(t, insp.NonGoEcosystems)
 		assert.False(t, insp.GoldenPath.HasGeneratedServiceWiring)
 		assert.True(t, insp.HasFinding(FindingMissingGoldenPathAssets))
-		assert.True(t, insp.HasFinding(FindingCustomServiceWiring))
+		missing, ok := insp.FindingByCode(FindingMissingGoldenPathAssets)
+		require.True(t, ok)
+		assert.Equal(t, "Missing starting files", missing.Title)
+		assert.Equal(t, "Highbay can add the missing starting files as part of your request.", missing.Detail)
+		assert.NotEmpty(t, insp.GoldenPath.MissingAssets)
+		for _, finding := range insp.Findings {
+			assert.NotEqual(t, "custom_service_wiring", string(finding.Code))
+		}
 		unadopted, ok := insp.FindingByCode(FindingUnadoptedGoServices)
 		require.True(t, ok)
 		assert.Equal(t, SeverityWarning, unadopted.Severity)

@@ -277,9 +277,6 @@ const (
 	FindingUnadoptedGoServices FindingCode = "unadopted_go_services"
 	// FindingMissingGoldenPathAssets flags missing stories, diagrams, docs, or eval.
 	FindingMissingGoldenPathAssets FindingCode = "missing_golden_path_assets"
-	// FindingCustomServiceWiring flags Golden Path service designs using custom
-	// wiring instead of Highbay-generated service commands and dependencies_gen.go.
-	FindingCustomServiceWiring FindingCode = "custom_service_wiring"
 	// FindingExistingGitHeadOnNew flags a ClassNew folder with a committed HEAD.
 	FindingExistingGitHeadOnNew FindingCode = "existing_git_head_on_new"
 	// FindingUnreadableGoMod flags a malformed, oversized, or symlinked go.mod.

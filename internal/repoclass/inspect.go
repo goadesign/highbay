@@ -883,13 +883,8 @@ func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 		insp.GoldenPath.MissingAssets = missing
 		if len(missing) > 0 {
 			addFinding(insp, FindingMissingGoldenPathAssets, SeverityInfo,
-				"Missing Golden Path assets",
-				fmt.Sprintf("Highbay can create or update %s as part of your request.", strings.Join(missing, ", ")))
-		}
-		if !insp.GoldenPath.HasGeneratedServiceWiring {
-			addFinding(insp, FindingCustomServiceWiring, SeverityInfo,
-				"Custom service wiring detected",
-				"Service designs follow services/<svc>/design/, while runtime wiring uses custom cmd/ or shared packages rather than Highbay-generated dependencies_gen.go and service main.go.")
+				"Missing starting files",
+				"Highbay can add the missing starting files as part of your request.")
 		}
 	}
 }
