@@ -349,6 +349,9 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	res.HeadCommit = &commit
 	res.HeadVerified = headVerified
 	res.RepositoryDocuments = repositoryDocs
+	// The committed design compared with itself has no affected services:
+	// documentation requirements for untouched services stay out of this view.
+	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))
 	return res, nil
 }
 
@@ -490,6 +493,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		if err != nil {
 			return nil, err
 		}
+		// The card and Agreement readiness share one person-visible list:
+		// documentation scoped to affected services, naming failures
+		// rewritten, unfinished-Flow draft notes removed.
+		affected := affectedServiceKeys(baseline.evaluation, targetRev.systemEval, serviceChanges)
+		res.Diagnostics = studioPersonDiagnostics(
+			res.Diagnostics, affected, unfinishedFlowKeysOf(targetRev.systemEval),
+		)
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
 			assessment,

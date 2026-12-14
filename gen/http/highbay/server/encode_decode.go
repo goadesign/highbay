@@ -14109,12 +14109,25 @@ func marshalHighbayTraceSpanToTraceSpanResponseBody(v *highbay.TraceSpan) *Trace
 // type *highbay.StudioDesignDiagnostic.
 func marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(v *highbay.StudioDesignDiagnostic) *StudioDesignDiagnosticResponseBody {
 	res := &StudioDesignDiagnosticResponseBody{
-		Code:      v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   v.Message,
+		Code:             v.Code,
+		File:             v.File,
+		Line:             v.Line,
+		FlowKey:          v.FlowKey,
+		TargetKey:        v.TargetKey,
+		AttemptedPackage: v.AttemptedPackage,
+		Message:          v.Message,
+	}
+	if v.SystemNames != nil {
+		res.SystemNames = make([]string, len(v.SystemNames))
+		for i, val := range v.SystemNames {
+			res.SystemNames[i] = val
+		}
+	}
+	if v.CallingServices != nil {
+		res.CallingServices = make([]string, len(v.CallingServices))
+		for i, val := range v.CallingServices {
+			res.CallingServices[i] = val
+		}
 	}
 
 	return res

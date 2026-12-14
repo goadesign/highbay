@@ -93,7 +93,7 @@ type (
 
 		// Diagnostics lists all structured 4-layer evaluation diagnostics
 		// (compile_error, unresolved_key, missing_c4_edge, option_mismatch,
-		// missing_doc_anchor, missing_service_doc).
+		// missing_doc_anchor, missing_service_doc, client_package_name).
 		Diagnostics []*genhighbay.StudioDesignDiagnostic `json:"diagnostics,omitempty"`
 	}
 

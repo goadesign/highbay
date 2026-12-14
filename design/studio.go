@@ -293,12 +293,16 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 			"option_mismatch",
 			"missing_doc_anchor",
 			"missing_service_doc",
+			"client_package_name",
 		)
 	})
 	Attribute("file", String, "Repository-relative file path when known.")
 	Attribute("line", Int, "1-based line number when known.", func() { Minimum(1) })
 	Attribute("flow_key", String, "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.", func() { MinLength(1) })
 	Attribute("target_key", String, "Referenced element, relationship, service, decision, or @symbol key.")
+	Attribute("system_names", ArrayOf(String), "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.")
+	Attribute("calling_services", ArrayOf(String), "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.")
+	Attribute("attempted_package", String, "Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.")
 	Attribute("message", String, "Plain-English explanation and fix guidance.", func() { MinLength(1) })
 	Required("code", "message")
 })

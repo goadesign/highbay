@@ -1150,11 +1150,14 @@ export interface StudioDecisionOption {
 }
 
 export interface StudioDesignDiagnostic {
-  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc";
+  attempted_package?: string;
+  calling_services?: string[];
+  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name";
   file?: string;
   flow_key?: string;
   line?: number;
   message: string;
+  system_names?: string[];
   target_key?: string;
 }
 
@@ -9606,6 +9609,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "message"
     ],
     "properties": {
+      "attempted_package": {
+        "type": "string"
+      },
+      "calling_services": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
       "code": {
         "type": "string",
         "enum": [
@@ -9615,7 +9627,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "incomplete_c4_notation",
           "option_mismatch",
           "missing_doc_anchor",
-          "missing_service_doc"
+          "missing_service_doc",
+          "client_package_name"
         ]
       },
       "file": {
@@ -9630,6 +9643,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "message": {
         "type": "string"
+      },
+      "system_names": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "target_key": {
         "type": "string"

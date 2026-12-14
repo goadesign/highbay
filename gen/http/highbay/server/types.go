@@ -12875,6 +12875,15 @@ type StudioDesignDiagnosticResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
+	// Display names of the external systems whose client package could not be
+	// named or collides; set only for client_package_name diagnostics.
+	SystemNames []string `form:"system_names,omitempty" json:"system_names,omitempty" xml:"system_names,omitempty"`
+	// Sorted keys of the services that call the named systems; set only for
+	// client_package_name diagnostics.
+	CallingServices []string `form:"calling_services,omitempty" json:"calling_services,omitempty" xml:"calling_services,omitempty"`
+	// Derived or attempted Go package name when it is not a valid identifier;
+	// unset when naming was never attempted.
+	AttemptedPackage *string `form:"attempted_package,omitempty" json:"attempted_package,omitempty" xml:"attempted_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message string `form:"message" json:"message" xml:"message"`
 }

@@ -23482,6 +23482,31 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("system_names")},
+		JSONType:    "array",
+		Description: "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("system_names"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("calling_services")},
+		JSONType:    "array",
+		Description: "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("calling_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("attempted_package")},
+		JSONType:    "string",
+		Description: "Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Plain-English explanation and fix guidance.",
@@ -24381,6 +24406,31 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("system_names")},
+		JSONType:    "array",
+		Description: "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("system_names"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("calling_services")},
+		JSONType:    "array",
+		Description: "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("calling_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("attempted_package")},
+		JSONType:    "string",
+		Description: "Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
@@ -38319,6 +38369,31 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("system_names")},
+		JSONType:    "array",
+		Description: "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("system_names"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("calling_services")},
+		JSONType:    "array",
+		Description: "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("calling_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("attempted_package")},
+		JSONType:    "string",
+		Description: "Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
@@ -71744,6 +71819,20 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "attempted_package":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.",
+			); err != nil {
+				return err
+			}
+		case "calling_services":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+			); err != nil {
+				return err
+			}
 		case "code":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -71779,6 +71868,13 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 			); err != nil {
 				return err
 			}
+		case "system_names":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
+			); err != nil {
+				return err
+			}
 		case "target_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -71788,11 +71884,14 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"attempted_package",
+				"calling_services",
 				"code",
 				"file",
 				"flow_key",
 				"line",
 				"message",
+				"system_names",
 				"target_key",
 			})
 		}
@@ -90041,12 +90140,25 @@ func encodeSkepticNoWorkToSkepticNoWorkTransport(v *SkepticNoWork) *toolhttp.Ske
 }
 func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *toolhttp.StudioDesignDiagnosticTransport) *StudioDesignDiagnostic {
 	res := &StudioDesignDiagnostic{
-		Code:      *v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   *v.Message,
+		Code:             *v.Code,
+		File:             v.File,
+		Line:             v.Line,
+		FlowKey:          v.FlowKey,
+		TargetKey:        v.TargetKey,
+		AttemptedPackage: v.AttemptedPackage,
+		Message:          *v.Message,
+	}
+	if v.SystemNames != nil {
+		res.SystemNames = make([]string, len(v.SystemNames))
+		for i, val := range v.SystemNames {
+			res.SystemNames[i] = val
+		}
+	}
+	if v.CallingServices != nil {
+		res.CallingServices = make([]string, len(v.CallingServices))
+		for i, val := range v.CallingServices {
+			res.CallingServices[i] = val
+		}
 	}
 
 	return res
@@ -90150,12 +90262,25 @@ func decodeDecisionRemovalTransportToDecisionRemoval(v *toolhttp.DecisionRemoval
 }
 func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesignDiagnostic) *toolhttp.StudioDesignDiagnosticTransport {
 	res := &toolhttp.StudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:             &v.Code,
+		File:             v.File,
+		Line:             v.Line,
+		FlowKey:          v.FlowKey,
+		TargetKey:        v.TargetKey,
+		AttemptedPackage: v.AttemptedPackage,
+		Message:          &v.Message,
+	}
+	if v.SystemNames != nil {
+		res.SystemNames = make([]string, len(v.SystemNames))
+		for i, val := range v.SystemNames {
+			res.SystemNames[i] = val
+		}
+	}
+	if v.CallingServices != nil {
+		res.CallingServices = make([]string, len(v.CallingServices))
+		for i, val := range v.CallingServices {
+			res.CallingServices[i] = val
+		}
 	}
 
 	return res

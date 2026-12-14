@@ -4066,6 +4066,15 @@ type (
 		FlowKey *string
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string
+		// Display names of the external systems whose client package could not be
+		// named or collides; set only for client_package_name diagnostics.
+		SystemNames []string
+		// Sorted keys of the services that call the named systems; set only for
+		// client_package_name diagnostics.
+		CallingServices []string
+		// Derived or attempted Go package name when it is not a valid identifier;
+		// unset when naming was never attempted.
+		AttemptedPackage *string
 		// Plain-English explanation and fix guidance.
 		Message string
 	}

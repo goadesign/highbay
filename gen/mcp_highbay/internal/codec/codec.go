@@ -17958,6 +17958,15 @@ type GetStoryRefreshResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Display names of the external systems whose client package could not be
+	// named or collides; set only for client_package_name diagnostics.
+	SystemNames []string `json:"system_names,omitempty"`
+	// Sorted keys of the services that call the named systems; set only for
+	// client_package_name diagnostics.
+	CallingServices []string `json:"calling_services,omitempty"`
+	// Derived or attempted Go package name when it is not a valid identifier;
+	// unset when naming was never attempted.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -17974,8 +17983,8 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name"}))
 		}
 	}
 	if value.Line != nil {
@@ -19680,6 +19689,15 @@ type GetStudioSnapshotResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Display names of the external systems whose client package could not be
+	// named or collides; set only for client_package_name diagnostics.
+	SystemNames []string `json:"system_names,omitempty"`
+	// Sorted keys of the services that call the named systems; set only for
+	// client_package_name diagnostics.
+	CallingServices []string `json:"calling_services,omitempty"`
+	// Derived or attempted Go package name when it is not a valid identifier;
+	// unset when naming was never attempted.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -19696,8 +19714,8 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticTransport(value *GetSt
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name"}))
 		}
 	}
 	if value.Line != nil {
@@ -29426,6 +29444,15 @@ type RefreshStoryResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Display names of the external systems whose client package could not be
+	// named or collides; set only for client_package_name diagnostics.
+	SystemNames []string `json:"system_names,omitempty"`
+	// Sorted keys of the services that call the named systems; set only for
+	// client_package_name diagnostics.
+	CallingServices []string `json:"calling_services,omitempty"`
+	// Derived or attempted Go package name when it is not a valid identifier;
+	// unset when naming was never attempted.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -29442,8 +29469,8 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name"}))
 		}
 	}
 	if value.Line != nil {
@@ -74821,12 +74848,25 @@ func encodeStudioDecisionToGetStudioSnapshotResultStudioDecisionTransport(v *hig
 
 func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *GetStoryRefreshResultStudioDesignDiagnosticTransport {
 	res := &GetStoryRefreshResultStudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:             &v.Code,
+		File:             v.File,
+		Line:             v.Line,
+		FlowKey:          v.FlowKey,
+		TargetKey:        v.TargetKey,
+		AttemptedPackage: v.AttemptedPackage,
+		Message:          &v.Message,
+	}
+	if v.SystemNames != nil {
+		res.SystemNames = make([]string, len(v.SystemNames))
+		for i, val := range v.SystemNames {
+			res.SystemNames[i] = val
+		}
+	}
+	if v.CallingServices != nil {
+		res.CallingServices = make([]string, len(v.CallingServices))
+		for i, val := range v.CallingServices {
+			res.CallingServices[i] = val
+		}
 	}
 
 	return res
@@ -74834,12 +74874,25 @@ func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTr
 
 func encodeStudioDesignDiagnosticToGetStudioSnapshotResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *GetStudioSnapshotResultStudioDesignDiagnosticTransport {
 	res := &GetStudioSnapshotResultStudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:             &v.Code,
+		File:             v.File,
+		Line:             v.Line,
+		FlowKey:          v.FlowKey,
+		TargetKey:        v.TargetKey,
+		AttemptedPackage: v.AttemptedPackage,
+		Message:          &v.Message,
+	}
+	if v.SystemNames != nil {
+		res.SystemNames = make([]string, len(v.SystemNames))
+		for i, val := range v.SystemNames {
+			res.SystemNames[i] = val
+		}
+	}
+	if v.CallingServices != nil {
+		res.CallingServices = make([]string, len(v.CallingServices))
+		for i, val := range v.CallingServices {
+			res.CallingServices[i] = val
+		}
 	}
 
 	return res
@@ -74847,12 +74900,25 @@ func encodeStudioDesignDiagnosticToGetStudioSnapshotResultStudioDesignDiagnostic
 
 func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *RefreshStoryResultStudioDesignDiagnosticTransport {
 	res := &RefreshStoryResultStudioDesignDiagnosticTransport{
-		Code:      &v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   &v.Message,
+		Code:             &v.Code,
+		File:             v.File,
+		Line:             v.Line,
+		FlowKey:          v.FlowKey,
+		TargetKey:        v.TargetKey,
+		AttemptedPackage: v.AttemptedPackage,
+		Message:          &v.Message,
+	}
+	if v.SystemNames != nil {
+		res.SystemNames = make([]string, len(v.SystemNames))
+		for i, val := range v.SystemNames {
+			res.SystemNames[i] = val
+		}
+	}
+	if v.CallingServices != nil {
+		res.CallingServices = make([]string, len(v.CallingServices))
+		for i, val := range v.CallingServices {
+			res.CallingServices[i] = val
+		}
 	}
 
 	return res

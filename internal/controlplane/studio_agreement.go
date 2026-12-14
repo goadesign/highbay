@@ -84,6 +84,8 @@ func validateStudioAgreementGate(
 		opState,
 		opDiag,
 	)
+	affected := affectedServiceKeys(baselineEval, base.systemEval, serviceChanges)
+	allDiagnostics = studioPersonDiagnostics(allDiagnostics, affected, unfinishedFlowKeysOf(base.systemEval))
 	readiness := computeStudioAgreementReadiness(
 		base,
 		decisions,
@@ -162,7 +164,7 @@ func computeStudioAgreementReadiness(
 	if updateBlocker != nil {
 		blockers = append(blockers, updateBlocker)
 	}
-	answersByKey, unfinishedFlows := assessment.answers, assessment.unfinished
+	answersByKey := assessment.answers
 
 	// 1. User decisions on finished Flows.
 	var decisions []*genhighbay.StudioDecision
@@ -266,16 +268,21 @@ func computeStudioAgreementReadiness(
 		}
 	}
 
-	// 5 & 6. Non-exempt system design diagnostics and missing service specifications.
+	// 5 & 6. Person-visible system design diagnostics and missing service
+	// specifications. Callers pass diagnostics already filtered by
+	// studioPersonDiagnostics, which owns the unfinished-Flow exemption.
 	if base.systemEval != nil && !evalFailed && !evalNotRun {
-		var diagBlockers, specBlockers []*genhighbay.StudioDesignDiagnostic
+		var diagBlockers, nameBlockers, specBlockers []*genhighbay.StudioDesignDiagnostic
 		for _, d := range allDiagnostics {
-			if d == nil || d.Code == "compile_error" || isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
+			if d == nil || d.Code == "compile_error" {
 				continue
 			}
-			if d.Code == "missing_service_doc" {
+			switch d.Code {
+			case "missing_service_doc":
 				specBlockers = append(specBlockers, d)
-			} else {
+			case "client_package_name":
+				nameBlockers = append(nameBlockers, d)
+			default:
 				diagBlockers = append(diagBlockers, d)
 			}
 		}
@@ -292,6 +299,20 @@ func computeStudioAgreementReadiness(
 					"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
 					d.Code, d.Message,
 				),
+			})
+		}
+		for _, d := range nameBlockers {
+			var target *string
+			if d.TargetKey != nil {
+				t := *d.TargetKey
+				target = &t
+			}
+			// The predicate already rewrote this message for the person from
+			// the diagnostic's structured fields.
+			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
+				Kind:      "diagnostic",
+				TargetKey: target,
+				Message:   d.Message,
 			})
 		}
 		for _, d := range specBlockers {
