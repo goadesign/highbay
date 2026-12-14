@@ -118,6 +118,7 @@
    left of it (plus a 24 px gutter, as beside the baseline pane) in the
    same frame, so nothing sits under the pane. */
 #highbay-workspace-view:has(> .dp[data-place="side"]) > main {
+  min-width: 0;
   margin-right: calc(min(480px, 100vw) + 24px);
 }
 
