@@ -7284,7 +7284,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     onCheckAgain: () => {},
   }));
   assert.ok(olderEvidenceHtml.includes("Check current build"), "older run labels re-check action as Check current build");
-  assert.ok(olderEvidenceHtml.includes("simulated dependencies"), "evidence header translates sim environment");
+  assert.ok(!olderEvidenceHtml.includes("simulated dependencies"), "environment rides in the page heading chip, not repeated in the panel");
   const currentEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: newRun,
     history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [newRun, oldRun] },
@@ -11663,12 +11663,16 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(evidenceHtml.includes("Catalog discovery") && evidenceHtml.includes("Member loans") && evidenceHtml.includes("evidence-case-id"),
-    "Evidence & runs renders Story names and structured outcome badges alongside muted technical IDs");
+  assert.ok(evidenceHtml.includes("Catalog discovery") && evidenceHtml.includes("Member loans"),
+    "Evidence & runs renders Story names and structured outcome badges");
   assert.equal(evidenceHtml.includes("Scenario passed"), false,
     "Evidence & runs omits redundant Scenario passed boilerplate");
-  assert.match(evidenceHtml, /class="evidence-case-id">catalog_flow_1<\/code>(?:(?!<\/li>).)*>Did not run<\/span>/,
-    "Evidence & runs orders technical ID before the flush-right status badge");
+  assert.match(evidenceHtml, />Did not run<\/span>/,
+    "Evidence & runs shows the structured outcome badge");
+  assert.doesNotMatch(evidenceHtml, /catalog_flow_1/, "Evidence & runs shows scenarios by title, never raw IDs");
+  assert.doesNotMatch(evidenceHtml, /evidence-case-id/, "Evidence & runs renders no technical ID chips");
+  assert.ok(evidenceHtml.includes("Copy technical details"), "commit and digest values are copied, never shown at rest");
+  assert.doesNotMatch(evidenceHtml, /fedcba0987654321|sha256:abc/, "no commit or digest values are visible at rest");
 
   // 5. buildServices surfaces active needs_attention on checked slices, buildBarStatus handles setup_blocked,
   //    and workspaceStageAddressesFor keeps Validate clickable on merged changes.
@@ -12583,5 +12587,484 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
   } finally {
     Object.assign(globalThis, prevGlobals);
     dom.window.close();
+  }
+});
+
+test("person-facing copy removes internal plumbing words", () => {
+  const loadDomain = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+    return module.exports;
+  };
+
+  const { buildPreparationSteps } = loadDomain("src/features/build/build-model.ts");
+  const steps = buildPreparationSteps({
+    setup: { progress: { state: "preparing", step: "carry_work" } },
+    previous_target: {},
+  });
+  assert.equal(
+    steps.find((step) => step.key === "carry_work")?.label,
+    "Keep the services already checked",
+  );
+
+  const { contextualQuickPrompts } = loadDomain("src/domain/conversation.ts");
+  const prompts = contextualQuickPrompts("build", false);
+  assert.equal(
+    prompts.find((prompt) => prompt.label === "Implementation note")?.text,
+    "Quick note: ",
+  );
+
+  const { cleanupStatusSummary, cleanupStoryCheckSummary } = loadDomain("src/domain/migration.ts");
+  const verifying = cleanupStatusSummary({
+    state: "verifying_story",
+    base_commit: "1111111111111111111111111111111111111111",
+    candidate: { commit: "2222222222222222222222222222222222222222" },
+  }, "main");
+  assert.ok(!verifying.detail.includes("evaluation suite"), verifying.detail);
+  assert.ok(verifying.detail.includes("test suite"), verifying.detail);
+  const passed = cleanupStoryCheckSummary({ story_state: "passed" });
+  assert.ok(!passed.detail.includes("evaluation suite"), passed.detail);
+  assert.ok(passed.detail.includes("test suite passed"), passed.detail);
+
+  const readSource = (relative) => fs.readFileSync(path.join(dirname, relative), "utf8");
+  const repairPanel = readSource("src/features/project/test-repair-panel.tsx");
+  assert.ok(repairPanel.includes("This fix also changed the project's dependency list."));
+  assert.ok(!repairPanel.includes("Module manifest files changed"));
+  const buildDetail = readSource("src/features/build/build-detail.tsx");
+  assert.ok(buildDetail.includes("once the updated services are checked."));
+  assert.ok(!buildDetail.includes("updated slices are checked"));
+
+  const evidence = readSource("src/features/verdict/verification-evidence.tsx");
+  assert.ok(evidence.includes("Copy technical details"), "digests ride behind one copy action, never at rest");
+  assert.ok(!evidence.includes("Show technical details"), "no in-place expander for technical details");
+  assert.ok(!evidence.includes("Service binaries (SHA-256)"));
+  assert.ok(!evidence.includes('className="evidence-case-id"'), "scenario IDs are not person-facing copy");
+
+  // Rendered fold: silent scenarios in one flow group collapse into count
+  // lines instead of anonymous identical rows, and no scenario ID appears.
+  const componentRequire = createRequire(path.join(dirname, "package.json"));
+  const React = componentRequire("react");
+  const jsxRuntime = componentRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = componentRequire("react-dom/server");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/verdict/verification-evidence.tsx")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+  });
+  const componentModule = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: componentModule,
+    exports: componentModule.exports,
+    URLSearchParams,
+    document: { activeElement: null },
+    HTMLElement: class {},
+    require: (id) => {
+      if (id === "react") return React;
+      if (id === "react/jsx-runtime") return jsxRuntime;
+      if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+      return componentRequire(id);
+    },
+  });
+  const silentScenario = (id, outcome) => ({ id, outcome });
+  const foldedResult = {
+    story_id: "story-1",
+    change_id: "change-1",
+    request_revision: 1,
+    run_id: "run-1",
+    candidate_commit: "candidate-commit",
+    suite_commit: "suite-commit",
+    test_source: { source: "written_tests", commit: "tests-commit" },
+    agreements: [],
+    state: {
+      type: "completed",
+      value: {
+        environment: { kind: "isolated_service_tests" },
+        report: {
+          passed: true,
+          report_digest: "report-digest",
+          scenarios: [
+            silentScenario("scenario-alpha", "passed"),
+            silentScenario("scenario-beta", "passed"),
+            silentScenario("scenario-gamma", "not_run"),
+          ],
+        },
+      },
+    },
+    review: {
+      approval: { state: "not_recorded" },
+      binary_digests: {},
+      story_context: {
+        state: "recorded",
+        changed_flow_keys: [],
+        stories: [{ name: "StoryOne", flows: [{ key: "flow-1", title: "Checkout flow" }] }],
+        mapping: {
+          state: "mapped",
+          required_tests: [
+            { scenario: "scenario-alpha", story: "StoryOne", flow_key: "flow-1", touching_agreements: [] },
+            { scenario: "scenario-beta", story: "StoryOne", flow_key: "flow-1", touching_agreements: [] },
+            { scenario: "scenario-gamma", story: "StoryOne", flow_key: "flow-1", touching_agreements: [] },
+          ],
+        },
+        test_coverage: { state: "recorded", coverage_statements: [] },
+      },
+    },
+  };
+  const { VerificationGroups } = componentModule.exports;
+  const foldedHtml = renderToStaticMarkup(
+    React.createElement(VerificationGroups, { result: foldedResult, onNavigate: () => {}, preview: false }),
+  );
+  assert.ok(foldedHtml.includes("2 checks passed"), foldedHtml);
+  assert.ok(foldedHtml.includes("1 check did not run"), foldedHtml);
+  assert.ok(!foldedHtml.includes("more checks passed"), "an all-silent group has nothing above its counts");
+  assert.ok(!foldedHtml.includes("scenario-alpha"), "scenario IDs never render");
+  assert.ok(!foldedHtml.includes(">Passed<"), "silent rows do not render as anonymous Passed rows");
+
+  // Mixed group: one row carries a reason, so the silent counts say "more".
+  const mixedResult = structuredClone(foldedResult);
+  mixedResult.state.value.report.scenarios[0] = { id: "scenario-alpha", outcome: "failed", error: "Alpha reason" };
+  mixedResult.state.value.report.scenarios[2].outcome = "passed";
+  const mixedHtml = renderToStaticMarkup(
+    React.createElement(VerificationGroups, { result: mixedResult, onNavigate: () => {}, preview: false }),
+  );
+  assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
+  assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
+});
+// B93: the Current design landing carries no tab, resolves to the first tab
+// with content, and empty tabs show no dead search chrome.
+
+function bundleForTest(entry) {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, entry)],
+    bundle: true, platform: "node", format: "cjs", write: false,
+    external: ["react", "react/jsx-runtime"],
+  });
+  const module = { exports: {} };
+  const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports, require: (name) => uiRequireLocal(name),
+    URL, URLSearchParams, console,
+  });
+  return module.exports;
+}
+
+test("current design landing carries no tab and round-trips through the URL", () => {
+  const { workspaceURL, addressFromURL } = bundleForTest("src/domain/journey.ts");
+  // The bundle runs in a vm realm, so normalize through JSON before comparing.
+  const roundTrip = (search) => JSON.parse(JSON.stringify(addressFromURL(search)));
+  assert.equal(workspaceURL({ kind: "project-design" }), "/views?view=current");
+  assert.deepEqual(roundTrip("?view=current"), { kind: "project-design" });
+  const explicit = workspaceURL({ kind: "project-design", design: { kind: "overview" } });
+  assert.deepEqual(roundTrip(explicit.slice("/views".length)), { kind: "project-design", design: { kind: "overview" } });
+  const flows = workspaceURL({ kind: "project-design", design: { kind: "overview", flowKey: "f1" } });
+  assert.deepEqual(roundTrip(flows.slice("/views".length)), { kind: "project-design", design: { kind: "overview", flowKey: "f1" } });
+});
+
+test("first content tab follows tab order", () => {
+  const { firstContentDesignPosition, tabHasContent } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof firstContentDesignPosition, "function", "design-path exports the landing resolver");
+  assert.equal(typeof tabHasContent, "function", "design-path exports the shared per-tab content predicate");
+  const snap = (over = {}) => ({
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    design_docs: { files: [], source_files: {}, markdown_files: {} }, repository_documents: undefined, ...over,
+  });
+  assert.equal(firstContentDesignPosition(snap()).kind, "overview");
+  assert.equal(firstContentDesignPosition(snap({ flows: [{}] })).kind, "overview");
+  assert.equal(firstContentDesignPosition(snap({ services_views: [{}] })).kind, "architecture");
+  assert.equal(firstContentDesignPosition(snap({ proposal_view_key: "v" })).kind, "architecture");
+  assert.equal(firstContentDesignPosition(snap({ flows: [{ diagram_view_key: "d" }] })).kind, "overview");
+  assert.equal(firstContentDesignPosition(snap({ service_contracts: [{}] })).kind, "contracts");
+  assert.equal(firstContentDesignPosition(snap({ pulse_pools: [{}] })).kind, "contracts");
+  assert.equal(firstContentDesignPosition(snap({ design_docs: { files: [], source_files: { "a.go": "" } } })).kind, "source");
+  assert.equal(firstContentDesignPosition(snap({ design_docs: { files: ["docs/design/index.md"], source_files: {} } })).kind, "document");
+  assert.equal(firstContentDesignPosition(snap({ repository_documents: { paths: ["README.md"] } })).kind, "document");
+  // The same predicate drives each tab's empty state, so it must answer
+  // false for every tab of an empty snapshot and true for populated ones.
+  for (const kind of ["overview", "architecture", "contracts", "source", "document"]) {
+    assert.equal(tabHasContent(snap(), kind), false, kind + " is empty");
+  }
+  assert.equal(tabHasContent(snap({ flows: [{}] }), "overview"), true);
+  assert.equal(tabHasContent(snap({ flows: [{ diagram_view_key: "d" }] }), "architecture"), true);
+  assert.equal(tabHasContent(snap({ services_views: [{ view_key: "v" }] }), "architecture"), true);
+  assert.equal(tabHasContent(snap({ system_context_views: [{ view_key: "s" }] }), "architecture"), true);
+  assert.equal(tabHasContent(snap({ pulse_streams: [{}] }), "contracts"), true);
+  assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "b.go": "" }, markdown_files: {} } }), "source"), true);
+  assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "notes.md": "" }, markdown_files: {} } }), "source"), false);
+});
+
+// renderInspectComponent mounts one inspect component in jsdom and returns
+// its text and root element; callers unmount through the returned cleanup.
+async function renderInspectComponent(entry, exportName, props) {
+  const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequireLocal("react");
+  const { createRoot } = uiRequireLocal("react-dom/client");
+  const { JSDOM } = uiRequireLocal("jsdom");
+  const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true, url: "http://localhost/" });
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, entry)],
+    bundle: true, platform: "node", format: "cjs", write: false,
+    external: ["react", "react/jsx-runtime"],
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports,
+    require(name) {
+      if (name === "@goadesign/model-viewer") {
+        return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+      }
+      return uiRequireLocal(name);
+    },
+    AbortController, document: dom.window.document, URL, URLSearchParams, console, process,
+    queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
+    navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement,
+    DocumentFragment: dom.window.DocumentFragment, MutationObserver: dom.window.MutationObserver,
+    Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
+    KeyboardEvent: dom.window.KeyboardEvent, MouseEvent: dom.window.MouseEvent,
+    HTMLInputElement: dom.window.HTMLInputElement, HTMLButtonElement: dom.window.HTMLButtonElement,
+    HTMLSelectElement: dom.window.HTMLSelectElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+    getComputedStyle: dom.window.getComputedStyle?.bind(dom.window),
+    Element: dom.window.Element, Node: dom.window.Node,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0), cancelAnimationFrame: (id) => clearTimeout(id),
+    localStorage: dom.window.localStorage,
+    matchMedia: dom.window.matchMedia?.bind(dom.window),
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    window: dom.window,
+  });
+  const component = module.exports[exportName];
+  assert.equal(typeof component, "function", entry + " exports " + exportName);
+  const oldWindow = globalThis.window;
+  const oldAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  const domGlobals = ["HTMLElement", "HTMLFormElement", "SVGElement", "Element", "Node", "DocumentFragment", "MutationObserver"];
+  const prevDomGlobals = Object.fromEntries(domGlobals.map((name) => [name, globalThis[name]]));
+  globalThis.window = dom.window;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  for (const name of domGlobals) globalThis[name] = dom.window[name];
+  const rootElement = dom.window.document.getElementById("root");
+  const root = createRoot(rootElement);
+  const cleanup = async () => {
+    await React.act(async () => root.unmount());
+    globalThis.window = oldWindow;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = oldAct;
+    for (const name of domGlobals) globalThis[name] = prevDomGlobals[name];
+    dom.window.close();
+  };
+  try {
+    await React.act(async () => root.render(React.createElement(component, props)));
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+  const rerender = async (nextProps) => {
+    await React.act(async () => root.render(React.createElement(component, nextProps)));
+  };
+  return { text: rootElement.textContent, rootElement, cleanup, rerender };
+}
+
+const inspectAddress = (design) => ({ kind: "project-design", design });
+const noopNavigate = () => {};
+
+test("empty flows tab shows one explanation and no search chrome", async () => {
+  const snapshot = {
+    flows: [], areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
+    refresh_state: "succeeded",
+  };
+  const { text, rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/flows-view.tsx", "FlowsView",
+    { snapshot, address: inspectAddress, onNavigate: noopNavigate },
+  );
+  try {
+    assert.match(text, /Flows describe how a request moves through your services\. The Architect adds them when a change needs one\./);
+    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero flows");
+    assert.equal(rootElement.querySelector(".fl-rail-count"), null, "no count over zero flows");
+    assert.doesNotMatch(text, /The evaluation contains no flows/);
+    // A design nobody has checked yet must not claim flows are absent.
+    await rerender({ snapshot: { ...snapshot, refresh_state: "none" }, address: inspectAddress, onNavigate: noopNavigate });
+    assert.match(rootElement.textContent, /Flows appear once Highbay has checked this design\./);
+    assert.doesNotMatch(rootElement.textContent, /Architect adds them/);
+    await rerender({ snapshot: { ...snapshot, refresh_state: "running" }, address: inspectAddress, onNavigate: noopNavigate });
+    assert.match(rootElement.textContent, /Flows appear once Highbay has checked this design\./);
+  } finally { await cleanup(); }
+});
+
+test("populated flows tab keeps its filter", async () => {
+  const snapshot = {
+    areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
+    flows: [{ key: "f1", story: "Ordering", title: "Place order", steps: [], branches: [], examples: [] }],
+  };
+  const { text, rootElement, cleanup } = await renderInspectComponent(
+    "src/features/inspect/flows-view.tsx", "FlowsView",
+    { snapshot, address: inspectAddress, onNavigate: noopNavigate },
+  );
+  try {
+    assert.match(text, /Place order/);
+    assert.ok(rootElement.querySelector('input[type="search"]') !== null, "filter stays when flows exist; html: " + rootElement.innerHTML.slice(0, 900));
+  } finally { await cleanup(); }
+});
+
+test("empty contracts tab shows one line and no search chrome", async () => {
+  const snapshot = {
+    service_contracts: [], pulse_streams: [], pulse_pools: [], refresh_state: "succeeded",
+    changes: [], compared_with: "none", design_docs: { files: [], source_files: {}, markdown_files: {} },
+  };
+  const { text, rootElement, cleanup } = await renderInspectComponent(
+    "src/features/inspect/contracts-view.tsx", "ContractsView",
+    { snapshot, position: { kind: "contracts" }, address: inspectAddress, onNavigate: noopNavigate },
+  );
+  try {
+    assert.match(text, /This design has no service contracts\./);
+    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero contracts");
+  } finally { await cleanup(); }
+});
+
+test("current design landing resolves once on arrival and does not follow later snapshots", async () => {
+  const resolveCalls = [];
+  const onResolveLanding = (next) => resolveCalls.push(next);
+  const snapshotWithContracts = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [], refresh_state: "idle", stale: false,
+    embedded_design_changes: undefined,
+  };
+  const props = (snapshot, position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined,
+    onNavigate: () => {}, onResolveLanding,
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props(snapshotWithContracts, undefined),
+  );
+  try {
+    assert.equal(resolveCalls.length, 1, "landing resolves exactly once on arrival");
+    assert.deepEqual(JSON.parse(JSON.stringify(resolveCalls[0])),
+      { kind: "project-design", design: { kind: "contracts" } });
+    // The host applies the replaced address. A later snapshot that adds a
+    // flow must not move the reader from Contracts to All flows, and the
+    // landing must not resolve again.
+    await rerender(props({
+      ...snapshotWithContracts,
+      flows: [{ key: "f1", story: "Ordering", title: "Place order", steps: [], branches: [], examples: [] }],
+    }, { kind: "contracts" }));
+    assert.equal(resolveCalls.length, 1, "no re-resolve after arrival");
+    assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Contracts");
+  } finally { await cleanup(); }
+});
+
+test("current design landing resolves again when it arrives on a mounted view", async () => {
+  const resolveCalls = [];
+  const snapshotWithContracts = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [], refresh_state: "idle", stale: false,
+    embedded_design_changes: undefined,
+  };
+  const props = (snapshot, position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined,
+    onNavigate: () => {}, onResolveLanding: (next) => resolveCalls.push(next),
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props(snapshotWithContracts, { kind: "contracts" }),
+  );
+  try {
+    assert.equal(resolveCalls.length, 0, "an explicit tab does not resolve");
+    // The Current design header link clicked while this view is already
+    // mounted sends the landing address to the same instance.
+    await rerender(props(snapshotWithContracts, undefined));
+    assert.equal(resolveCalls.length, 1, "landing arrival on a mounted view resolves");
+    assert.deepEqual(JSON.parse(JSON.stringify(resolveCalls[0])),
+      { kind: "project-design", design: { kind: "contracts" } });
+    await rerender(props({
+      ...snapshotWithContracts,
+      flows: [{ key: "f1", story: "Ordering", title: "Place order", steps: [], branches: [], examples: [] }],
+    }, { kind: "contracts" }));
+    assert.equal(resolveCalls.length, 1, "no re-resolve after arrival");
+    assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Contracts");
+  } finally { await cleanup(); }
+});
+
+test("empty architecture tab shows one line and the services list", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{ service_key: "orders", title: "Orders" }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [], refresh_state: "succeeded", stale: false,
+    embedded_design_changes: undefined, subject_kind: "repository_head", trace_ticks: [],
+  };
+  const { text, rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView",
+    {
+      snapshot, request: {}, onRefresh: () => {}, position: { kind: "architecture" },
+      subject: undefined, onNavigate: () => {},
+      onResolveLanding: () => { throw new Error("explicit tab must not resolve"); },
+    },
+  );
+  try {
+    assert.match(text, /The architecture diagram appears once the Architect adds the system's services to the design\./);
+    assert.doesNotMatch(text, /evaluated diagram/);
+    assert.match(text, /Orders/);
+    assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Architecture");
+    // A design nobody has checked yet must not claim the diagram is absent.
+    await rerender({
+      snapshot: { ...snapshot, refresh_state: "none" }, request: {}, onRefresh: () => {},
+      position: { kind: "architecture" }, subject: undefined, onNavigate: () => {},
+    });
+    assert.match(rootElement.textContent, /The architecture diagram appears once Highbay has checked this design\./);
+    assert.doesNotMatch(rootElement.textContent, /Architect adds the system's services/);
+    await rerender({
+      snapshot: { ...snapshot, refresh_state: "running" }, request: {}, onRefresh: () => {},
+      position: { kind: "architecture" }, subject: undefined, onNavigate: () => {},
+    });
+    assert.match(rootElement.textContent, /The architecture diagram appears once Highbay has checked this design\./);
+  } finally { await cleanup(); }
+});
+
+test("contracts empty line follows whether the design was checked", async () => {
+  const base = {
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+  };
+  // Absence is only claimed for a checked design: a succeeded refresh, or
+  // a stale page still showing the last checked design after a failed one.
+  const cases = [
+    [{ refresh_state: "none" }, "Contracts appear once Highbay has checked this design."],
+    [{ refresh_state: "running" }, "Contracts appear once Highbay has checked this design."],
+    [{ refresh_state: "failed" }, "Contracts appear once Highbay has checked this design."],
+    [{ refresh_state: "failed", stale: true }, "This design has no service contracts."],
+    [{ refresh_state: "succeeded_with_diagnostics" }, "This design has no service contracts."],
+  ];
+  for (const [over, line] of cases) {
+    const { text, rootElement, cleanup } = await renderInspectComponent(
+      "src/features/inspect/contracts-view.tsx", "ContractsView",
+      { snapshot: { ...base, ...over }, position: { kind: "contracts" }, address: inspectAddress, onNavigate: noopNavigate },
+    );
+    try {
+      assert.ok(text.includes(line), JSON.stringify(over) + " shows: " + line);
+      assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box"); // eslint-disable-line
+    } finally { await cleanup(); }
   }
 });

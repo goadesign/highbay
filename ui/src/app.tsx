@@ -43,6 +43,7 @@ import {
   type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController } from "./workspace-session-controller";
+import { createWorkspaceNavigation } from "./workspace-navigation";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import type { AnswerHandoff } from "./workspace-activity";
 
@@ -171,37 +172,34 @@ export function bootstrapViewsPage() {
       hasUnsentProposalDraft(address, answerDraft) || documentDrafts.unsent().length > 0;
   }
 
-  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, arrival?: ProposalArrival) {
-    answerHandoff = undefined;
-    proposalArrival = arrival;
-    const currentWalk = address.kind === "change" ? address.proposal?.walk : undefined;
-    const nextWalk = next.kind === "change" ? next.proposal?.walk : undefined;
-    const inspect = (address.kind === "change" && address.proposal?.design !== undefined) ||
-      (next.kind === "change" && next.proposal?.design !== undefined);
-    const sameDesignRead = (currentWalk !== undefined || nextWalk !== undefined || inspect) && next.kind === "change" &&
-      content?.brief.change_id === next.id && next.proposal !== undefined &&
-      (next.proposal.revision === content.design?.revision.request_revision ||
-        (next.proposal.design !== undefined && next.proposal.revision === content.earlierDesign?.request_revision));
-    const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" &&
-      mergedDesign !== null && subjectError === null;
-    const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
-      currentWalk.flowKey === nextWalk.flowKey;
-    if (workspaceURL(next) !== workspaceURL(address)) {
-      window.history.pushState(null, "", workspaceURL(next));
-    }
-    address = next;
-    if (next.kind !== "project") mergeNotice = undefined;
-    selected = content;
-    verdictError = null;
-    verdictActionError = undefined;
-    subjectError = null;
-    proposalError = null;
-    buildError = undefined;
-    brief.clearWakeMessage();
-    render();
-    if (!sameWalkFlow) view.focus();
-    if (!sameDesignRead && !sameMergedRead) void refresh();
-  }
+  const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
+    getAddress: () => address,
+    setAddress: (next) => { address = next; },
+    getSelected: () => selected,
+    setSelected: (content) => { selected = content; },
+    getMergedDesign: () => mergedDesign,
+    getSubjectError: () => subjectError,
+    clearAnswerHandoff: () => { answerHandoff = undefined; },
+    setProposalArrival: (arrival) => { proposalArrival = arrival; },
+    clearMergeNotice: () => { mergeNotice = undefined; },
+    clearNavigationErrors: () => {
+      verdictError = null;
+      verdictActionError = undefined;
+      subjectError = null;
+      proposalError = null;
+      buildError = undefined;
+    },
+    clearReadErrors: () => {
+      subjectError = null;
+      verdictError = null;
+      verdictActionError = undefined;
+    },
+    clearWakeMessage: () => brief.clearWakeMessage(),
+    resetCompanionSession: () => companion.resetSession(),
+    focusStage: () => view.focus(),
+    render: () => render(),
+    refresh: () => { void refresh(); },
+  });
 
   async function refresh(preserveStage = false): Promise<boolean> {
     if (!sessionCtrl.isActive()) return false;
@@ -833,6 +831,7 @@ export function bootstrapViewsPage() {
             onDismiss: () => { mergeNotice = undefined; render(); },
           }}
           address={address}
+          onReplaceNavigate={replaceAddress}
           workspace={workspace}
           disconnected={disconnected}
           disabled={disabled}
@@ -965,18 +964,7 @@ export function bootstrapViewsPage() {
   window.addEventListener("beforeunload", (event) => {
     if (!sessionCtrl.state.confirmedReload && unsaved()) event.preventDefault();
   });
-  window.addEventListener("popstate", () => {
-    address = addressFromURL(window.location.search);
-    proposalArrival = undefined;
-    selected = null;
-    subjectError = null;
-    verdictError = null;
-    verdictActionError = undefined;
-    companion.resetSession();
-    brief.clearWakeMessage();
-    render();
-    void refresh();
-  });
+  window.addEventListener("popstate", onPopState);
   window.addEventListener("hashchange", () => {
     const link = browserLink();
     if (link === null) return;

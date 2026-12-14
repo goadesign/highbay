@@ -1,10 +1,10 @@
 // Verification evidence renders inside the Validate "Evidence & runs" tab
 // without leaving the originating verdict context.
-import React from "react";
+import React, { useEffect, useState } from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
-import { Badge, Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink } from "../../ui";
+import { Badge, Button, Icon, Ledger, LedgerRow, LinkButton, Select, WorkspaceLink } from "../../ui";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
@@ -70,6 +70,7 @@ export function VerificationEvidencePanel({
           <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
             currentRunID={currentResult?.runID} resultRunID={result.run_id} />
         )}
+        <CopyTechnicalDetails result={result} />
       </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
       {currentResult === undefined || currentResult.runID === result.run_id ? null : (() => {
@@ -131,7 +132,7 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
       <Ledger label="Passing verification checks">
         {previewChecks.map(({ scenario, explanation }) => (
           <LedgerRow key={scenario.id} icon="check" tone="ok">
-            <span className="verdict-check-summary">{explanation ?? <code>{scenario.id}</code>}</span>
+            <span className="verdict-check-summary">{explanation ?? scenarioOutcome(scenario)}</span>
           </LedgerRow>
         ))}
       </Ledger>
@@ -168,7 +169,6 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
                 </div>
                 {preview ? null : (
                   <span className="evidence-case-meta">
-                    <code className="evidence-case-id">{scenario.id}</code>
                     <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
                       {scenarioOutcome(scenario)}
                     </Badge>
@@ -186,6 +186,32 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
           </div>
         </section>;
       }
+      const rows = group.scenarios.map(({ scenario, explanation }) => {
+        const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
+        const reason = scenario.error ?? problems[0];
+        return { scenario, explanation, problems, reason, detail: reason !== undefined ? reason : explanation };
+      });
+      // Scenarios with nothing to say fold into one count line per outcome, so a
+      // group never shows anonymous identical rows a person cannot tell apart.
+      const silentCounts = new Map<string, number>();
+      for (const row of rows) {
+        if (row.detail === undefined) {
+          silentCounts.set(row.scenario.outcome, (silentCounts.get(row.scenario.outcome) ?? 0) + 1);
+        }
+      }
+      const outcomePhrases: Record<string, string> = {
+        passed: "passed", failed: "failed", not_run: "did not run", harness_error: "could not run",
+      };
+      const foldedLines = ["passed", "failed", "not_run", "harness_error"]
+        .filter((outcome) => silentCounts.has(outcome))
+        .map((outcome) => {
+          const count = silentCounts.get(outcome) ?? 0;
+          // "More" only when the group lists a row above; an all-silent group
+          // names its checks plainly instead of implying unseen ones.
+          const more = rows.some((row) => row.detail !== undefined) ? "more " : "";
+          return `${count} ${more}${count === 1 ? "check" : "checks"} ${outcomePhrases[outcome]}`;
+        });
+      const narrated = rows.filter((row) => row.detail !== undefined);
       return <section key={group.key} className="verification-group">
         <div className="evidence-group-head">
           <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}>
@@ -195,20 +221,16 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
         </div>
         {result.agreements.length < 2 || group.changes.length === 0 ? null :
           <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
-        <ul className="evidence-cases">
-          {group.scenarios.map(({ scenario, explanation }) => {
-            const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
-            const reason = scenario.error ?? problems[0];
-            const detail = reason !== undefined ? reason : explanation;
+        {narrated.length === 0 ? null : <ul className="evidence-cases">
+          {narrated.map(({ scenario, explanation, problems, reason, detail }) => {
             return <li key={scenario.id} data-outcome={scenario.outcome}>
               <Icon name={scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "close" : "info"} />
               <span className="highbay-visually-hidden">{scenarioOutcome(scenario)}</span>
               <div className="evidence-case-copy">
                 <div className="evidence-case-line">
-                  <p>{detail ?? <code className="evidence-case-id">{scenario.id}</code>}</p>
+                  {detail === undefined ? null : <p>{detail}</p>}
                   {preview ? null : (
                     <span className="evidence-case-meta">
-                      {detail === undefined ? null : <code className="evidence-case-id">{scenario.id}</code>}
                       <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
                         {scenarioOutcome(scenario)}
                       </Badge>
@@ -221,41 +243,66 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
               </div>
             </li>;
           })}
-        </ul>
+        </ul>}
+        {foldedLines.map((line) => <p key={line} className="evidence-case-detail">{line}</p>)}
       </section>;
     })}
   </div>;
 }
 
-// VerificationRecord keeps the observed report's inputs separate from the
-// optional saved approval and the receipt's staged release artifacts.
-function VerificationRecord({ result }: { result: VerificationReviewResult }) {
-  const { approval, binary_digests: digests } = result.review;
-  const saved = approval.state === "recorded" ? approval : approval.state === "unverified" ? approval.approval : undefined;
+// CopyTechnicalDetails puts a run's engineering fingerprints (check ID,
+// commits, report digest, service-binary digests) on the clipboard as plain
+// text for whoever needs a value. Nothing renders them at rest: ui/AGENTS.md
+// forbids hiding content behind an in-place expander, and nobody reads
+// digests on screen. The action sits in the run header row beside the other
+// run controls, with no heading of its own.
+function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) {
+  const { binary_digests: digests } = result.review;
   const completed = result.state.type === "completed" ? result.state.value : undefined;
-  return <>
-    {saved === undefined ? null : <section className="verification-record surface-card">
-      <h2>Approval on record</h2>
-      {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : null}
-    </section>}
-    <section className="verification-record surface-card">
-      <h2>What was verified</h2>
-      <dl>
-        <dt>Check</dt><dd><code>{result.run_id}</code></dd>
-        <dt>Candidate commit</dt><dd><code>{result.candidate_commit}</code></dd>
-        <dt>{result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit"}</dt>
-        <dd><code>{result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit}</code></dd>
-        {completed === undefined ? null : <>
-          <dt>Environment</dt><dd>{formatVerificationEnvironment(completed.environment)}</dd>
-          <dt>Report digest</dt><dd><code>{completed.report.report_digest}</code></dd>
-        </>}
-      </dl>
-    </section>
-    {Object.keys(digests).length === 0 ? null : <section className="verification-record surface-card">
-      <h2>Service binaries (SHA-256)</h2>
-      <dl>{Object.entries(digests).map(([service, digest]) => <React.Fragment key={service}>
-        <dt>{service}</dt><dd><code>{digest}</code></dd>
-      </React.Fragment>)}</dl>
-    </section>}
-  </>;
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  useEffect(() => {
+    if (copyState === "idle") return;
+    const timer = setTimeout(() => setCopyState("idle"), 2000);
+    return () => clearTimeout(timer);
+  }, [copyState]);
+  const copyTechnicalDetails = async () => {
+    const lines = [
+      `Check: ${result.run_id}`,
+      `Candidate commit: ${result.candidate_commit}`,
+      `${result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit"}: ${result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit}`,
+    ];
+    if (completed !== undefined) {
+      lines.push(`Environment: ${formatVerificationEnvironment(completed.environment)}`);
+      lines.push(`Report digest: ${completed.report.report_digest}`);
+    }
+    if (Object.keys(digests).length > 0) {
+      lines.push("Service binaries:");
+      for (const [service, digest] of Object.entries(digests)) {
+        lines.push(`  ${service}: ${digest}`);
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopyState("copied");
+    } catch {
+      // The clipboard is unavailable here; say so instead of looking inert.
+      setCopyState("failed");
+    }
+  };
+  return <LinkButton variant="text" onClick={() => void copyTechnicalDetails()}>
+    {copyState === "copied" ? "Copied technical details" : copyState === "failed" ? "Couldn't copy technical details" : "Copy technical details"}
+  </LinkButton>;
+}
+
+// VerificationRecord shows the saved approval when the run has one. The
+// run's inputs are not repeated here: the environment rides beside the
+// scenario counts, and the fingerprints ride behind CopyTechnicalDetails.
+function VerificationRecord({ result }: { result: VerificationReviewResult }) {
+  const { approval } = result.review;
+  const saved = approval.state === "recorded" ? approval : approval.state === "unverified" ? approval.approval : undefined;
+  if (saved === undefined) return null;
+  return <section className="verification-record surface-card">
+    <h2>Approval on record</h2>
+    {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : null}
+  </section>;
 }

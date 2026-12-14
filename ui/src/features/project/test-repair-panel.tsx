@@ -300,7 +300,7 @@ export function TestRepairPanel({
             <div className="repair-file-group" data-tone="note">
               <h3>Module dependencies changed</h3>
               <p className="repair-copy">
-                Module manifest files changed in this fix. Inspect the diff to confirm dependency updates are expected.
+                This fix also changed the project's dependency list. Look at the change to make sure the new dependencies are expected.
               </p>
               <RepairFileList files={partitioned.manifests} />
             </div>
