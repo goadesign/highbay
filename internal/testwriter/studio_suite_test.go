@@ -328,11 +328,14 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 }
 
 // configureLocalHighbayProxy publishes the local Highbay working tree as a
-// temporary file:// GOPROXY module backed by the host's existing module cache
-// and configured GOPROXY, returning the exact go.sum lines for the synthetic
-// module version so Studio eval/ fixtures compile against current verify/suite
-// without local replace directives, polluting the host's GOMODCACHE, or
-// disabling GOSUMDB/GONOSUMDB checksum verification.
+// temporary file:// GOPROXY module backed only by the host's existing module
+// cache (primed in CI by modprime), returning the exact go.sum lines for the
+// synthetic module version so Studio eval/ fixtures compile against current
+// verify/suite without local replace directives or polluting the host's
+// GOMODCACHE. The proxy chain has no network fallback and tidy skips sumdb
+// verification (runGoModTidyInDir): the synthetic module's sums are the
+// exact lines returned here, and every other module must already be in the
+// cache — a miss fails the test instead of downloading.
 func configureLocalHighbayProxy(t *testing.T, ver string) string {
 	t.Helper()
 	goEnvVal := func(name string) string {
@@ -343,7 +346,6 @@ func configureLocalHighbayProxy(t *testing.T, ver string) string {
 	}
 	origCache := goEnvVal("GOMODCACHE")
 	require.NotEmpty(t, origCache)
-	origProxy := goEnvVal("GOPROXY")
 
 	repoRoot, err := filepath.Abs("../..")
 	require.NoError(t, err)
@@ -430,20 +432,20 @@ func configureLocalHighbayProxy(t *testing.T, ver string) string {
 		}
 	})
 	proxy := "file://" + filepath.Join(origCache, "cache", "download") + ",file://" + proxyDir
-	if origProxy != "" && origProxy != "off" {
-		proxy += "," + origProxy
-	}
 	t.Setenv("GOMODCACHE", tmpCache)
 	t.Setenv("GOPROXY", proxy)
 	return fmt.Sprintf("github.com/goadesign/highbay %s %s\ngithub.com/goadesign/highbay %s/go.mod %s\n", ver, zipHash, ver, modHash)
 }
 
-// runGoModTidyInDir runs `go mod tidy` with GOWORK=off in dir.
+// runGoModTidyInDir runs `go mod tidy` with GOWORK=off in dir. Resolution
+// comes only from the file proxies configureLocalHighbayProxy installed
+// (GOPROXY via t.Setenv) and sumdb verification is off, so the tidy never
+// touches the network; a cache miss fails instead of downloading.
 func runGoModTidyInDir(t *testing.T, dir string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "go", "mod", "tidy")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local")
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GONOSUMDB=*")
 	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "go mod tidy in %s:\n%s", dir, out)
+	require.NoError(t, err, "go mod tidy in %s:\n%s\na required module may be missing from the primed module cache; run `go run ./.github/scripts/modprime` to prime it, then retry", dir, out)
 }

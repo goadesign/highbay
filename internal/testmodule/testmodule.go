@@ -95,11 +95,14 @@ func Module(t testing.TB, modulePath, goaVersion string, files map[string]string
 }
 
 // Tidy writes files, which must include go.mod, to a new module directory,
-// runs go mod tidy, and returns the files with the resulting go.mod and
-// go.sum.
+// runs go mod tidy offline against the primed module cache (see PrimeCache;
+// CI restores the primed archive, locally `go run ./.github/scripts/modprime`
+// fills it), and returns the files with the resulting go.mod and go.sum. A
+// cache miss fails the test instead of downloading: synthetic fixtures must
+// never depend on the network.
 func Tidy(t testing.TB, files map[string]string) map[string]string {
 	t.Helper()
-	out, err := tidyInDir(t.TempDir(), files)
+	out, err := tidyInDir(t.TempDir(), files, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,8 +161,12 @@ func moduleGoMod(modulePath, goaVersion, goaAIVersion, modelVersion string, file
 
 // tidyInDir writes files into dir, runs go mod tidy with the isolated test
 // module environment, and returns files updated with the resulting go.mod and
-// go.sum.
-func tidyInDir(dir string, files map[string]string) (map[string]string, error) {
+// go.sum. Offline tidies resolve only from the module cache (network
+// GOPROXY entries become GOPROXY=off and sumdb verification is skipped; a
+// caller-installed file-only proxy chain over the cache is kept — see
+// offlineTidyEnv); the primer passes offline=false so a cold cache can be
+// filled.
+func tidyInDir(dir string, files map[string]string, offline bool) (map[string]string, error) {
 	out := maps.Clone(files)
 	for name, content := range out {
 		p := filepath.Join(dir, filepath.FromSlash(name))
@@ -173,7 +180,13 @@ func tidyInDir(dir string, files map[string]string) (map[string]string, error) {
 	tidy := exec.Command("go", "mod", "tidy")
 	tidy.Dir = dir
 	tidy.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local")
+	if offline {
+		tidy.Env = offlineTidyEnv(tidy.Env)
+	}
 	if b, err := tidy.CombinedOutput(); err != nil {
+		if offline {
+			return nil, fmt.Errorf("go mod tidy: %w\n%s\na required module may be missing from the primed module cache; run `go run ./.github/scripts/modprime` to prime it, then retry", err, b)
+		}
 		return nil, fmt.Errorf("go mod tidy: %w\n%s", err, b)
 	}
 	for _, name := range []string{"go.mod", "go.sum"} {
@@ -184,6 +197,36 @@ func tidyInDir(dir string, files map[string]string) (map[string]string, error) {
 		out[name] = string(b)
 	}
 	return out, nil
+}
+
+// offlineTidyEnv makes an offline tidy cache-only in env: a GOPROXY that
+// consults the network (empty or any http entry) becomes GOPROXY=off, while
+// a caller-installed file-only proxy chain (the testwriter's synthetic-module
+// proxy over the primed cache) is preserved. Sumdb verification is always
+// skipped: offline resolution trusts the primed cache and the go.sum lines
+// the caller already wrote.
+func offlineTidyEnv(env []string) []string {
+	proxySeen, sumSeen := false, false
+	for i, entry := range env {
+		switch {
+		case strings.HasPrefix(entry, "GOPROXY="):
+			proxySeen = true
+			value := strings.TrimPrefix(entry, "GOPROXY=")
+			if value == "" || value == "off" || strings.Contains(value, "http") {
+				env[i] = "GOPROXY=off"
+			}
+		case strings.HasPrefix(entry, "GONOSUMDB="):
+			sumSeen = true
+			env[i] = "GONOSUMDB=*"
+		}
+	}
+	if !proxySeen {
+		env = append(env, "GOPROXY=off")
+	}
+	if !sumSeen {
+		env = append(env, "GONOSUMDB=*")
+	}
+	return env
 }
 
 // highbayVersion returns the version Highbay's own go.mod requires of path.

@@ -98,7 +98,7 @@ func PrimeCache() (err error) {
 	}
 	for i, profile := range profiles {
 		dir := filepath.Join(tmpRoot, fmt.Sprintf("%02d-%s", i, profile.Name))
-		if _, err := tidyInDir(dir, profile.Files); err != nil {
+		if _, err := tidyInDir(dir, profile.Files, false); err != nil {
 			return fmt.Errorf("prime %s: %w", profile.Name, err)
 		}
 		for _, args := range profile.ExtraCommands {
@@ -291,6 +291,70 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 			},
 			ExtraCommands: [][]string{
 				{"get", "github.com/goadesign/highbay@" + PublishedHighbayVersion},
+				{"mod", "tidy"},
+			},
+		},
+		{
+			// The UX fixtures pin the published preview runtime in the seeded
+			// root module and its generated acceptance suite, then tidy and
+			// download from the primed cache only.
+			Name: "ux-preview-suite",
+			Files: map[string]string{
+				"go.mod": "module example.com/library\n\ngo 1.24\n\nrequire (\n" +
+					"\tgithub.com/goadesign/highbay " + UXPreviewHighbayVersion + "\n" +
+					"\tgithub.com/goadesign/highbay/story " + storyVer + "\n" +
+					"\tgoa.design/goa/v3 " + goaVer + "\n" +
+					"\tgoa.design/goa-ai " + goaAIVer + "\n" +
+					"\tgoa.design/model " + modelVer + "\n" +
+					"\tgithub.com/kr/text " + KRTextVersion + "\n)\n",
+				"design/design.go": blankImports(
+					"github.com/goadesign/highbay/story/dsl",
+					"github.com/goadesign/highbay/story/expr",
+					"github.com/goadesign/highbay/verify/candidate",
+					"github.com/goadesign/highbay/verify/service",
+					"github.com/goadesign/highbay/verify/suite",
+					"github.com/goadesign/highbay/verify/targetprompt",
+					"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
+					"go.opentelemetry.io/otel/codes",
+					"go.opentelemetry.io/otel/trace",
+					"goa.design/goa-ai/codegen/agent",
+					"goa.design/goa-ai/codegen/ir",
+					"goa.design/goa-ai/codegen/jsonschema",
+					"goa.design/goa-ai/codegen/mcp",
+					"goa.design/goa-ai/dsl",
+					"goa.design/goa-ai/eval",
+					"goa.design/goa-ai/eval/codegen",
+					"goa.design/goa-ai/eval/dsl",
+					"goa.design/goa-ai/eval/expr",
+					"goa.design/goa-ai/expr/agent",
+					"goa.design/goa-ai/expr/mcp",
+					"goa.design/goa-ai/features/model/anthropic",
+					"goa.design/goa-ai/features/model/gateway",
+					"goa.design/goa-ai/features/model/openai",
+					"goa.design/goa-ai/runtime/agent/model",
+					"goa.design/goa-ai/runtime/agent/planner",
+					"goa.design/goa-ai/runtime/agent/prompt",
+					"goa.design/goa-ai/runtime/agent/runtime",
+					"goa.design/goa-ai/runtime/agent/storage/inmem",
+					"goa.design/goa-ai/runtime/agent/tools",
+					"goa.design/goa/v3/codegen",
+					"goa.design/goa/v3/codegen/generator",
+					"goa.design/goa/v3/dsl",
+					"goa.design/goa/v3/eval",
+					"goa.design/goa/v3/expr",
+					"goa.design/goa/v3/grpc",
+					"goa.design/goa/v3/grpc/pb",
+					"goa.design/goa/v3/http",
+					"goa.design/goa/v3/security",
+					"goa.design/model/dsl",
+					"goa.design/model/expr",
+					"goa.design/model/mdl",
+					"google.golang.org/grpc",
+					"google.golang.org/grpc/credentials/insecure",
+				),
+			},
+			ExtraCommands: [][]string{
+				{"get", "github.com/goadesign/highbay@" + UXPreviewHighbayVersion},
 				{"mod", "tidy"},
 			},
 		},
