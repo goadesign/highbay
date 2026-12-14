@@ -6,7 +6,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
-import type { WorkspaceAddress } from "../../domain/journey";
+import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel } from "../../workspace-route";
@@ -59,7 +59,10 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     const previous = previousAddressRef.current;
     previousAddressRef.current = props.address;
     if (previous === undefined || props.address === undefined) return;
-    if (JSON.stringify(previous) === JSON.stringify(props.address)) return;
+    // Only leaving the stage closes the pane: a revision advancing under
+    // it (a saved edit applying, or a previewed version) is the same
+    // stage, and the pane follows the edit it is showing.
+    if (addressStageKey(previous) === addressStageKey(props.address)) return;
     if (previewKeptRef.current) {
       previewKeptRef.current = false;
       return;
@@ -95,6 +98,22 @@ export function DesignUpdates(props: DesignUpdatesProps) {
       {rows}
     </DetailPane>
   );
+}
+
+/** addressStageKey names the stage an address opens, ignoring revision and in-stage selection. */
+function addressStageKey(address: WorkspaceAddress): string {
+  const designKey = (design: DesignPosition | undefined) =>
+    [design?.kind ?? "", design?.kind === "document" || design?.kind === "source" ? design.file ?? "" : ""].join(":");
+  switch (address.kind) {
+    case "change":
+      return ["change", address.id, designKey(address.proposal?.design)].join(":");
+    case "project-design":
+      return ["project-design", designKey(address.design)].join(":");
+    case "verdict":
+      return ["verdict", address.id, address.runID].join(":");
+    default:
+      return address.kind;
+  }
 }
 
 /** isCurrentUpdate identifies edits that can still change the design. */
