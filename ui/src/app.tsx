@@ -171,7 +171,7 @@ export function bootstrapViewsPage() {
       hasUnsentProposalDraft(address, answerDraft) || documentDrafts.unsent().length > 0;
   }
 
-  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, arrival?: ProposalArrival) {
+  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, arrival?: ProposalArrival, replace = false) {
     answerHandoff = undefined;
     proposalArrival = arrival;
     const currentWalk = address.kind === "change" ? address.proposal?.walk : undefined;
@@ -187,7 +187,7 @@ export function bootstrapViewsPage() {
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
     if (workspaceURL(next) !== workspaceURL(address)) {
-      window.history.pushState(null, "", workspaceURL(next));
+      window.history[replace ? "replaceState" : "pushState"](null, "", workspaceURL(next));
     }
     address = next;
     if (next.kind !== "project") mergeNotice = undefined;
@@ -832,7 +832,7 @@ export function bootstrapViewsPage() {
             ...mergeNotice,
             onDismiss: () => { mergeNotice = undefined; render(); },
           }}
-          address={address}
+          address={address} onReplaceNavigate={(next) => navigate(next, null, undefined, true)}
           workspace={workspace}
           disconnected={disconnected}
           disabled={disabled}

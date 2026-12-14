@@ -25,6 +25,9 @@ interface InspectViewProps {
   openDecisionKeys?: ReadonlySet<string>;
   layout?: LayoutEditor;
   onNavigate: (address: WorkspaceAddress) => void;
+  // onResolveLanding replaces the address when the Current design landing
+  // resolves to its first tab with content; only the project host passes it.
+  onResolveLanding?: (address: WorkspaceAddress) => void;
   onQuestion?: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
   documentEditing?: DocumentEditing;
   documentHistory?: React.ReactNode;
@@ -49,7 +52,7 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
 export function InspectView({ snapshot, request, onRefresh, position, subject, openDecisionKeys, layout, onNavigate, onQuestion,
-  documentEditing, documentHistory, notice, historical, exportAgreed }: InspectViewProps) {
+  documentEditing, documentHistory, notice, historical, exportAgreed, onResolveLanding }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   // resolved is the tab the reader sees: the addressed tab, or for the
   // landing the first tab with content in tab order.
@@ -57,6 +60,17 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
     ? { kind: "project-design", design }
     : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, saved, design } };
+  // Resolve the landing once, on arrival, by replacing the address with the
+  // chosen tab: snapshot updates after arrival must never move the reader to
+  // another tab, a reload keeps the chosen tab, and Back does not step
+  // through a landing entry. This view mounts only with a loaded design, so
+  // the snapshot at mount is the arrival snapshot and later snapshots never
+  // re-resolve.
+  useEffect(() => {
+    if (position === undefined && subject === undefined) {
+      onResolveLanding?.(address(firstContentDesignPosition(snapshot)));
+    }
+  }, []);
   const back: WorkspaceAddress = subject === undefined ? { kind: "project" } :
     historical && subject.latestRevision !== undefined ? {
       kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: resolved },

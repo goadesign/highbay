@@ -12554,7 +12554,10 @@ async function renderInspectComponent(entry, exportName, props) {
     await cleanup();
     throw error;
   }
-  return { text: rootElement.textContent, rootElement, cleanup };
+  const rerender = async (nextProps) => {
+    await React.act(async () => root.render(React.createElement(component, nextProps)));
+  };
+  return { text: rootElement.textContent, rootElement, cleanup, rerender };
 }
 
 const inspectAddress = (design) => ({ kind: "project-design", design });
@@ -12603,5 +12606,44 @@ test("empty contracts tab shows one line and no search chrome", async () => {
   try {
     assert.match(text, /This design has no service contracts\./);
     assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero contracts");
+  } finally { await cleanup(); }
+});
+
+test("current design landing resolves once on arrival and does not follow later snapshots", async () => {
+  const resolveCalls = [];
+  const onResolveLanding = (next) => resolveCalls.push(next);
+  const snapshotWithContracts = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [], refresh_state: "idle", stale: false,
+    embedded_design_changes: undefined,
+  };
+  const props = (snapshot, position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined,
+    onNavigate: () => {}, onResolveLanding,
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props(snapshotWithContracts, undefined),
+  );
+  try {
+    assert.equal(resolveCalls.length, 1, "landing resolves exactly once on arrival");
+    assert.deepEqual(JSON.parse(JSON.stringify(resolveCalls[0])),
+      { kind: "project-design", design: { kind: "contracts" } });
+    // The host applies the replaced address. A later snapshot that adds a
+    // flow must not move the reader from Contracts to All flows, and the
+    // landing must not resolve again.
+    await rerender(props({
+      ...snapshotWithContracts,
+      flows: [{ key: "f1", story: "Ordering", title: "Place order", steps: [], branches: [], examples: [] }],
+    }, { kind: "contracts" }));
+    assert.equal(resolveCalls.length, 1, "no re-resolve after arrival");
+    assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Contracts");
   } finally { await cleanup(); }
 });
