@@ -1102,13 +1102,18 @@ func proposeAnsweredChange(t *testing.T, vp *viewsProject, subject string) *genh
 	skeptic := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "skeptic", Kind: controlplane.CallerSkeptic})
 	current, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
+	snap, err := cp.GetStudioSnapshot(guide, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &card.ChangeID, RequestRevision: &current.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, snap.Flows)
 	_, err = cp.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
 	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: current.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{{
-			TargetKey:   "packages",
+			TargetKey:   snap.Flows[0].Key,
 			Kind:        "defect",
 			Title:       "A forklift package can be routed twice",
 			SkepticView: "Two managers can send the same crate to different bays.",
