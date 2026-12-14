@@ -11,6 +11,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
@@ -26,7 +27,7 @@ type (
 		// Pending holds the exact setup currently offered to the person.
 		Pending *startupProposal `json:"pending,omitempty"`
 		// Approved holds the version eligible for a new verification run.
-		Approved *startupProposal `json:"approved,omitempty"`
+		Approved *startupApproval `json:"approved,omitempty"`
 	}
 
 	// startupProposal ties one version to the accepted Build target for which
@@ -38,6 +39,13 @@ type (
 		Setup verify.ServiceStartup `json:"setup"`
 		// DevelopmentSources records the named references found in each cited blob.
 		DevelopmentSources map[string][]string `json:"development_sources,omitempty"`
+	}
+
+	// startupApproval records the exact proposal and when the owner approved it.
+	startupApproval struct {
+		startupProposal
+		// ApprovedAt stays fixed when the same version is read or used again.
+		ApprovedAt time.Time `json:"approved_at"`
 	}
 
 	// serviceStartupInputs identifies the project commands and source commit
@@ -56,7 +64,7 @@ type (
 	// with its suite and then whether the project-owned commands need review.
 	verificationReadiness struct {
 		inputs          serviceStartupInputs
-		approved        *startupProposal
+		approved        *startupApproval
 		pending         *startupProposal
 		runtimeUpdate   *verify.SuiteRuntimeUpdate
 		requiresRebuild bool
@@ -190,12 +198,14 @@ func (c *ControlPlane) verificationReadinessAt(
 	if target := build.newestAcceptedTarget(); target != nil {
 		ready.inputs.targetID = target.ID
 	}
-	approved, err := ready.inputs.matches(ctx, record.Approved)
-	if err != nil {
-		return ready, err
-	}
-	if approved {
-		ready.approved = record.Approved
+	if record.Approved != nil {
+		approved, err := ready.inputs.matches(ctx, &record.Approved.startupProposal)
+		if err != nil {
+			return ready, err
+		}
+		if approved {
+			ready.approved = record.Approved
+		}
 	}
 	if record.Pending == nil || record.Pending.TargetID != ready.inputs.targetID {
 		return ready, nil
@@ -301,12 +311,12 @@ func startupSourceBlobs(
 
 // approve moves the reviewed version to Approved. The control plane checks
 // that targetID is still the current Build target while holding its write lock.
-func (record *serviceStartupRecord) approve(targetID, versionID string) error {
+func (record *serviceStartupRecord) approve(targetID, versionID string, approvedAt time.Time) error {
 	pending := record.Pending
 	if pending == nil || pending.TargetID != targetID || pending.Setup.ID != versionID {
 		return errStartupReviewChanged
 	}
-	record.Approved = pending
+	record.Approved = &startupApproval{startupProposal: *pending, ApprovedAt: approvedAt}
 	record.Pending = nil
 	return nil
 }
@@ -324,6 +334,9 @@ func (record serviceStartupRecord) validate() error {
 	if record.Approved != nil {
 		if record.Approved.TargetID == "" {
 			return errors.New("approved service startup requires its review target")
+		}
+		if record.Approved.ApprovedAt.IsZero() {
+			return errors.New("approved service startup requires an approval time")
 		}
 		return record.Approved.Setup.Validate()
 	}

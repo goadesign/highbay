@@ -2284,7 +2284,7 @@ async function checkStartupReviewPane(buildTab, origin, captureDir) {
     const source = ".env.example";
     progress.service_startup = { progress: { state: "first_review", proposal: {
       target_id: progress.target.id, source_commit: progress.target.project_commit, version: "startup-review-fixture",
-      source_files: [source], development_sources: { [source]: ["CATALOG_URL"] },
+      source_revisions: { [source]: "a".repeat(40) }, development_sources: { [source]: ["CATALOG_URL"] },
       commands: { catalog: "cmd/catalog" },
       setup: { dependencies: {}, services: { catalog: {
         args: [], env: { CATALOG_URL: [{ source: { kind: "development_env", value: "CATALOG_URL" } }] },

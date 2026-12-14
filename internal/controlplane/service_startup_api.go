@@ -9,7 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"reflect"
-	"slices"
+	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 
@@ -53,10 +53,14 @@ func (c *ControlPlane) ProposeServiceStartup(
 	submission := &genhighbay.ServiceStartupSubmission{
 		Version: genhighbay.ServiceStartupVersion(setup.ID), State: "awaiting_review",
 	}
+	var approved *startupProposal
+	if ready.approved != nil {
+		approved = &ready.approved.startupProposal
+	}
 	for _, candidate := range []struct {
 		state string
 		prior *startupProposal
-	}{{"awaiting_review", ready.pending}, {"approved", ready.approved}} {
+	}{{"awaiting_review", ready.pending}, {"approved", approved}} {
 		prior := candidate.prior
 		if prior != nil && prior.TargetID == string(p.TargetID) &&
 			maps.Equal(prior.Setup.SourceBlobs, setup.SourceBlobs) && reflect.DeepEqual(prior.Setup.Launch, setup.Launch) {
@@ -109,19 +113,19 @@ func (c *ControlPlane) ApproveServiceStartup(
 	}
 	if ready.approved != nil && ready.approved.TargetID == string(p.TargetID) &&
 		ready.approved.Setup.ID == string(p.Version) {
-		return startupReviewResult(ready.approved), nil
+		return startupReviewResult(&ready.approved.startupProposal), nil
 	}
 	if ready.pending == nil {
 		return nil, genhighbay.MakeConflict(errStartupReviewChanged)
 	}
-	if err := record.approve(string(p.TargetID), string(p.Version)); err != nil {
+	if err := record.approve(string(p.TargetID), string(p.Version), time.Now().UTC()); err != nil {
 		return nil, genhighbay.MakeConflict(err)
 	}
 	if err := c.cards.saveServiceStartup(record); err != nil {
 		return nil, recordBuildError(span, genhighbay.MakeUnavailable(err), "save service startup approval")
 	}
 	approved = true
-	return startupReviewResult(record.Approved), nil
+	return startupReviewResult(&record.Approved.startupProposal), nil
 }
 
 // startupTargetForUpdate checks that targetID still names the open target
@@ -245,7 +249,7 @@ func startupReviewResult(proposal *startupProposal) *genhighbay.ServiceStartupRe
 	maps.Copy(sources, proposal.DevelopmentSources)
 	return &genhighbay.ServiceStartupReview{
 		TargetID: genhighbay.BuildTargetID(proposal.TargetID), Version: genhighbay.ServiceStartupVersion(proposal.Setup.ID),
-		SourceCommit: proposal.Setup.SourceCommit, SourceFiles: slices.Sorted(maps.Keys(proposal.Setup.SourceBlobs)),
+		SourceCommit: proposal.Setup.SourceCommit, SourceRevisions: proposal.Setup.SourceBlobs,
 		DevelopmentSources: sources,
 		Commands:           proposal.Setup.Commands, Setup: launchSetupResult(proposal.Setup.Launch),
 	}
@@ -253,7 +257,7 @@ func startupReviewResult(proposal *startupProposal) *genhighbay.ServiceStartupRe
 
 // startupStatusResult gives Build the same startup state used by assignment
 // delivery and run admission. A review shows the previous setup when it exists.
-func startupStatusResult(ready verificationReadiness, previous *startupProposal) *genhighbay.ServiceStartupStatus {
+func startupStatusResult(ready verificationReadiness, previous *startupApproval) *genhighbay.ServiceStartupStatus {
 	if len(ready.inputs.commands) == 0 {
 		return nil
 	}
@@ -261,7 +265,9 @@ func startupStatusResult(ready verificationReadiness, previous *startupProposal)
 	switch {
 	case ready.pending != nil && previous != nil:
 		progress = genhighbay.NewServiceStartupProgressUpdateReview(&genhighbay.ServiceStartupUpdateReview{
-			Proposal: startupReviewResult(ready.pending), Previous: startupReviewResult(previous),
+			Proposal:           startupReviewResult(ready.pending),
+			Previous:           startupReviewResult(&previous.startupProposal),
+			PreviousApprovedAt: previous.ApprovedAt.Format(time.RFC3339Nano),
 		})
 	case ready.pending != nil:
 		progress = genhighbay.NewServiceStartupProgressFirstReview(&genhighbay.ServiceStartupFirstReview{
@@ -269,7 +275,8 @@ func startupStatusResult(ready verificationReadiness, previous *startupProposal)
 		})
 	case ready.approved != nil:
 		progress = genhighbay.NewServiceStartupProgressApproved(&genhighbay.ServiceStartupApproved{
-			Review: startupReviewResult(ready.approved),
+			Review:     startupReviewResult(&ready.approved.startupProposal),
+			ApprovedAt: ready.approved.ApprovedAt.Format(time.RFC3339Nano),
 		})
 	default:
 		progress = genhighbay.NewServiceStartupProgressPreparing(&genhighbay.ServiceStartupPreparing{})

@@ -218,6 +218,11 @@
   overflow-wrap: break-word;
 }
 
+.build-detail:has(.startup-recovery-steps) {
+  align-self: start;
+  min-block-size: 0;
+}
+
 .build-detail-head {
   display: flex;
   flex-wrap: wrap;

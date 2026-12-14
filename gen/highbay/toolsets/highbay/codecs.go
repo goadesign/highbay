@@ -15020,6 +15020,17 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update")},
 		JSONType:    "object",
 		Description: "The Tester must update the Highbay runtime and report the same suite again.",
@@ -15332,6 +15343,17 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
 		JSONType:    "string",
 		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -15700,9 +15722,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_files")},
-		JSONType:    "array",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -15715,9 +15737,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_files"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -17335,9 +17357,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_files")},
-		JSONType:    "array",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -17350,9 +17372,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_files"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18955,9 +18977,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_files")},
-		JSONType:    "array",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18970,9 +18992,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_files"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_revisions"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20515,6 +20537,21 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous_approved_at")},
+		JSONType:    "string",
+		Description: "When the project owner approved the previous setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress")},
 		JSONType:    "object",
 		Description: "The approved setup matches this target and verification can use it when the candidate and tests are ready.",
@@ -20590,9 +20627,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_files")},
-		JSONType:    "array",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20605,9 +20642,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_files"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_revisions"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Cited files in that commit, relative to the Go module.",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -22138,6 +22175,21 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
 		JSONType:    "string",
 		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("approved_at")},
+		JSONType:    "string",
+		Description: "When the project owner approved the applicable setup.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -40224,6 +40276,17 @@ var getVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
 		JSONType:    "object",
 		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
@@ -41405,6 +41468,17 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
 		JSONType:    "string",
 		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -52851,6 +52925,17 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
 		JSONType:    "object",
 		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
@@ -58119,6 +58204,17 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
 		JSONType:    "string",
 		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -79048,11 +79144,19 @@ func validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(path
 			); err != nil {
 				return err
 			}
+		case "scenario_total":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of scenarios declared by this run's suite before startup stopped.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"cause",
 				"resource",
 				"resource_kind",
+				"scenario_total",
 			})
 		}
 	}
@@ -85623,10 +85727,10 @@ func validateGetBuildResultServiceStartupReviewTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
-		case "source_files":
-			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+		case "source_revisions":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Cited files in that commit, relative to the Go module.",
+				typed[key], "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 			); err != nil {
 				return err
 			}
@@ -85650,7 +85754,7 @@ func validateGetBuildResultServiceStartupReviewTransportJSONValue(path string, v
 				"development_sources",
 				"setup",
 				"source_commit",
-				"source_files",
+				"source_revisions",
 				"target_id",
 				"version",
 			})
@@ -86362,6 +86466,13 @@ func validateGetBuildResultServiceStartupUpdateReviewTransportJSONValue(path str
 			); err != nil {
 				return err
 			}
+		case "previous_approved_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the project owner approved the previous setup.",
+			); err != nil {
+				return err
+			}
 		case "proposal":
 			if err := validateGetBuildResultServiceStartupReviewTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -86372,6 +86483,7 @@ func validateGetBuildResultServiceStartupUpdateReviewTransportJSONValue(path str
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"previous",
+				"previous_approved_at",
 				"proposal",
 			})
 		}
@@ -86399,6 +86511,13 @@ func validateGetBuildResultServiceStartupApprovedTransportJSONValue(path string,
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "approved_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the project owner approved the applicable setup.",
+			); err != nil {
+				return err
+			}
 		case "review":
 			if err := validateGetBuildResultServiceStartupReviewTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -86408,6 +86527,7 @@ func validateGetBuildResultServiceStartupApprovedTransportJSONValue(path string,
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"approved_at",
 				"review",
 			})
 		}
@@ -98515,9 +98635,10 @@ func decodeVerificationFailureTransportToVerificationFailure(v *toolhttp.Verific
 }
 func decodeVerificationStartupFailureTransportToVerificationStartupFailure(v *toolhttp.VerificationStartupFailureTransport) *VerificationStartupFailure {
 	res := &VerificationStartupFailure{
-		Resource:     *v.Resource,
-		ResourceKind: *v.ResourceKind,
-		Cause:        *v.Cause,
+		Resource:      *v.Resource,
+		ResourceKind:  *v.ResourceKind,
+		Cause:         *v.Cause,
+		ScenarioTotal: *v.ScenarioTotal,
 	}
 
 	return res
@@ -98606,9 +98727,11 @@ func decodeServiceStartupReviewTransportToServiceStartupReview(v *toolhttp.Servi
 		TargetID:     BuildTargetID(*v.TargetID),
 		SourceCommit: *v.SourceCommit,
 	}
-	res.SourceFiles = make([]string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		res.SourceFiles[i] = *val
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -98839,14 +98962,18 @@ func decodeLocalDependencyLaunchTransportToLocalDependencyLaunch(v *toolhttp.Loc
 	return res
 }
 func decodeServiceStartupUpdateReviewTransportToServiceStartupUpdateReview(v *toolhttp.ServiceStartupUpdateReviewTransport) *ServiceStartupUpdateReview {
-	res := &ServiceStartupUpdateReview{}
+	res := &ServiceStartupUpdateReview{
+		PreviousApprovedAt: *v.PreviousApprovedAt,
+	}
 	res.Proposal = decodeServiceStartupReviewTransportToServiceStartupReview(v.Proposal)
 	res.Previous = decodeServiceStartupReviewTransportToServiceStartupReview(v.Previous)
 
 	return res
 }
 func decodeServiceStartupApprovedTransportToServiceStartupApproved(v *toolhttp.ServiceStartupApprovedTransport) *ServiceStartupApproved {
-	res := &ServiceStartupApproved{}
+	res := &ServiceStartupApproved{
+		ApprovedAt: *v.ApprovedAt,
+	}
 	res.Review = decodeServiceStartupReviewTransportToServiceStartupReview(v.Review)
 
 	return res
@@ -99556,9 +99683,10 @@ func encodeVerificationFailureToVerificationFailureTransport(v *VerificationFail
 }
 func encodeVerificationStartupFailureToVerificationStartupFailureTransport(v *VerificationStartupFailure) *toolhttp.VerificationStartupFailureTransport {
 	res := &toolhttp.VerificationStartupFailureTransport{
-		Resource:     &v.Resource,
-		ResourceKind: &v.ResourceKind,
-		Cause:        &v.Cause,
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
 	}
 
 	return res
@@ -99652,11 +99780,11 @@ func encodeServiceStartupReviewToServiceStartupReviewTransport(v *ServiceStartup
 	res.Version = &version
 	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -99898,14 +100026,18 @@ func encodeLocalDependencyLaunchToLocalDependencyLaunchTransport(v *LocalDepende
 	return res
 }
 func encodeServiceStartupUpdateReviewToServiceStartupUpdateReviewTransport(v *ServiceStartupUpdateReview) *toolhttp.ServiceStartupUpdateReviewTransport {
-	res := &toolhttp.ServiceStartupUpdateReviewTransport{}
+	res := &toolhttp.ServiceStartupUpdateReviewTransport{
+		PreviousApprovedAt: &v.PreviousApprovedAt,
+	}
 	res.Proposal = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Proposal)
 	res.Previous = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Previous)
 
 	return res
 }
 func encodeServiceStartupApprovedToServiceStartupApprovedTransport(v *ServiceStartupApproved) *toolhttp.ServiceStartupApprovedTransport {
-	res := &toolhttp.ServiceStartupApprovedTransport{}
+	res := &toolhttp.ServiceStartupApprovedTransport{
+		ApprovedAt: &v.ApprovedAt,
+	}
 	res.Review = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Review)
 
 	return res

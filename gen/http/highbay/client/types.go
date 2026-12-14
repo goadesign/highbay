@@ -3194,8 +3194,9 @@ type ApproveServiceStartupResponseBody struct {
 	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
 	// Exact commit the Tester read for this proposal.
 	SourceCommit *string `form:"source_commit,omitempty" json:"source_commit,omitempty" xml:"source_commit,omitempty"`
-	// Cited files in that commit, relative to the Go module.
-	SourceFiles []*string `form:"source_files,omitempty" json:"source_files,omitempty" xml:"source_files,omitempty"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `form:"source_revisions,omitempty" json:"source_revisions,omitempty" xml:"source_revisions,omitempty"`
 	// For each cited file, the development variable names Highbay found there and
 	// used in a binding. Only files with matches appear.
 	DevelopmentSources map[string][]*string `form:"development_sources,omitempty" json:"development_sources,omitempty" xml:"development_sources,omitempty"`
@@ -13011,6 +13012,8 @@ type VerificationStartupFailureResponseBody struct {
 	ResourceKind *string `form:"resource_kind,omitempty" json:"resource_kind,omitempty" xml:"resource_kind,omitempty"`
 	// Why the approved resource could not start.
 	Cause *string `form:"cause,omitempty" json:"cause,omitempty" xml:"cause,omitempty"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
 }
 
 // SuiteRuntimeUpdateResponseBody is used to define fields on response body
@@ -14102,8 +14105,9 @@ type ServiceStartupReviewResponseBody struct {
 	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
 	// Exact commit the Tester read for this proposal.
 	SourceCommit *string `form:"source_commit,omitempty" json:"source_commit,omitempty" xml:"source_commit,omitempty"`
-	// Cited files in that commit, relative to the Go module.
-	SourceFiles []*string `form:"source_files,omitempty" json:"source_files,omitempty" xml:"source_files,omitempty"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `form:"source_revisions,omitempty" json:"source_revisions,omitempty" xml:"source_revisions,omitempty"`
 	// For each cited file, the development variable names Highbay found there and
 	// used in a binding. Only files with matches appear.
 	DevelopmentSources map[string][]*string `form:"development_sources,omitempty" json:"development_sources,omitempty" xml:"development_sources,omitempty"`
@@ -14212,6 +14216,8 @@ type ServiceStartupUpdateReviewResponseBody struct {
 	Proposal *ServiceStartupReviewResponseBody `form:"proposal,omitempty" json:"proposal,omitempty" xml:"proposal,omitempty"`
 	// Setup the project owner approved previously.
 	Previous *ServiceStartupReviewResponseBody `form:"previous,omitempty" json:"previous,omitempty" xml:"previous,omitempty"`
+	// When the project owner approved the previous setup.
+	PreviousApprovedAt *string `form:"previous_approved_at,omitempty" json:"previous_approved_at,omitempty" xml:"previous_approved_at,omitempty"`
 }
 
 // ServiceStartupApprovedResponseBody is used to define fields on response body
@@ -14219,6 +14225,8 @@ type ServiceStartupUpdateReviewResponseBody struct {
 type ServiceStartupApprovedResponseBody struct {
 	// Version Highbay uses for this Build.
 	Review *ServiceStartupReviewResponseBody `form:"review,omitempty" json:"review,omitempty" xml:"review,omitempty"`
+	// When the project owner approved the applicable setup.
+	ApprovedAt *string `form:"approved_at,omitempty" json:"approved_at,omitempty" xml:"approved_at,omitempty"`
 }
 
 // WorkspaceAdoptionResponseBody is used to define fields on response body
@@ -41520,9 +41528,11 @@ func NewApproveServiceStartupServiceStartupReviewOK(body *ApproveServiceStartupR
 		TargetID:     highbay.BuildTargetID(*body.TargetID),
 		SourceCommit: *body.SourceCommit,
 	}
-	v.SourceFiles = make([]string, len(body.SourceFiles))
-	for i, val := range body.SourceFiles {
-		v.SourceFiles[i] = *val
+	v.SourceRevisions = make(map[string]string, len(body.SourceRevisions))
+	for key, val := range body.SourceRevisions {
+		tk := key
+		tv := val
+		v.SourceRevisions[tk] = tv
 	}
 	v.DevelopmentSources = make(map[string][]string, len(body.DevelopmentSources))
 	for key, val := range body.DevelopmentSources {
@@ -49242,8 +49252,8 @@ func ValidateApproveServiceStartupResponseBody(body *ApproveServiceStartupRespon
 	if body.SourceCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
 	}
-	if body.SourceFiles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
+	if body.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
 	}
 	if body.DevelopmentSources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
@@ -49259,11 +49269,6 @@ func ValidateApproveServiceStartupResponseBody(body *ApproveServiceStartupRespon
 	}
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	for _, e := range body.SourceFiles {
-		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
-		}
 	}
 	for _, v := range body.DevelopmentSources {
 		for _, e := range v {
@@ -65839,6 +65844,9 @@ func ValidateVerificationStartupFailureResponseBody(body *VerificationStartupFai
 	if body.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if body.Resource != nil {
 		if utf8.RuneCountInString(*body.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
@@ -65852,6 +65860,11 @@ func ValidateVerificationStartupFailureResponseBody(body *VerificationStartupFai
 	if body.Cause != nil {
 		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *body.ScenarioTotal, 0, true))
 		}
 	}
 	return
@@ -65870,6 +65883,9 @@ func validateVerificationStartupFailureResponseBody(body *VerificationStartupFai
 	if body.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", path))
 	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", path))
+	}
 	if body.Resource != nil {
 		if utf8.RuneCountInString(*body.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
@@ -65883,6 +65899,11 @@ func validateVerificationStartupFailureResponseBody(body *VerificationStartupFai
 	if body.Cause != nil {
 		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".scenario_total", *body.ScenarioTotal, 0, true))
 		}
 	}
 	return
@@ -70805,8 +70826,8 @@ func ValidateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	if body.SourceCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
 	}
-	if body.SourceFiles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
+	if body.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
 	}
 	if body.DevelopmentSources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
@@ -70822,11 +70843,6 @@ func ValidateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	}
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	for _, e := range body.SourceFiles {
-		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
-		}
 	}
 	for _, v := range body.DevelopmentSources {
 		for _, e := range v {
@@ -70855,8 +70871,8 @@ func validateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	if body.SourceCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", path))
 	}
-	if body.SourceFiles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", path))
+	if body.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", path))
 	}
 	if body.DevelopmentSources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", path))
@@ -70872,11 +70888,6 @@ func validateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	}
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	for _, e := range body.SourceFiles {
-		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError(path+".source_files", "[*]"))
-		}
 	}
 	for _, v := range body.DevelopmentSources {
 		for _, e := range v {
@@ -71540,6 +71551,9 @@ func ValidateServiceStartupUpdateReviewResponseBody(body *ServiceStartupUpdateRe
 	if body.Previous == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
 	}
+	if body.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", "body"))
+	}
 	if body.Proposal != nil {
 		if err2 := validateServiceStartupReviewResponseBody(body.Proposal, "body.proposal"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -71549,6 +71563,9 @@ func ValidateServiceStartupUpdateReviewResponseBody(body *ServiceStartupUpdateRe
 		if err2 := validateServiceStartupReviewResponseBody(body.Previous, "body.previous"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.previous_approved_at", *body.PreviousApprovedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -71563,6 +71580,9 @@ func validateServiceStartupUpdateReviewResponseBody(body *ServiceStartupUpdateRe
 	if body.Previous == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("previous", path))
 	}
+	if body.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", path))
+	}
 	if body.Proposal != nil {
 		if err2 := validateServiceStartupReviewResponseBody(body.Proposal, path+".proposal"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -71573,6 +71593,9 @@ func validateServiceStartupUpdateReviewResponseBody(body *ServiceStartupUpdateRe
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".previous_approved_at", *body.PreviousApprovedAt, goa.FormatDateTime))
+	}
 	return
 }
 
@@ -71582,10 +71605,16 @@ func ValidateServiceStartupApprovedResponseBody(body *ServiceStartupApprovedResp
 	if body.Review == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
 	}
+	if body.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", "body"))
+	}
 	if body.Review != nil {
 		if err2 := validateServiceStartupReviewResponseBody(body.Review, "body.review"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *body.ApprovedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -71596,10 +71625,16 @@ func validateServiceStartupApprovedResponseBody(body *ServiceStartupApprovedResp
 	if body.Review == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("review", path))
 	}
+	if body.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", path))
+	}
 	if body.Review != nil {
 		if err2 := validateServiceStartupReviewResponseBody(body.Review, path+".review"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".approved_at", *body.ApprovedAt, goa.FormatDateTime))
 	}
 	return
 }

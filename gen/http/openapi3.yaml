@@ -986,6 +986,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -1015,6 +1016,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -1887,6 +1889,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -1916,6 +1919,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -2438,6 +2442,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -2467,6 +2472,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -2778,6 +2784,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -2807,6 +2814,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -2977,6 +2985,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3006,6 +3015,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3180,6 +3190,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3209,6 +3220,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3376,6 +3388,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3405,6 +3418,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3594,6 +3608,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3623,6 +3638,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3850,10 +3866,8 @@ paths:
                                                 - file: cgv
                                                   section: b3t
                                 source_commit: Corporis alias accusantium dolore aspernatur quisquam accusamus.
-                                source_files:
-                                    - Ipsum veniam asperiores et.
-                                    - Et voluptatibus.
-                                    - Voluptas hic ut quisquam voluptatibus.
+                                source_revisions:
+                                    Dicta delectus non nihil vel.: Repellat quas ad.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                 version: 6b7808ca0c3083edbf856a04ede255f2
                 "403":
@@ -4176,6 +4190,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -4205,6 +4220,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -4378,6 +4394,7 @@ paths:
                                                 cause: container_engine_unavailable
                                                 resource: aa
                                                 resource_kind: service
+                                                scenario_total: 5177416683904443393
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -4407,6 +4424,7 @@ paths:
                                                 cause: container_engine_unavailable
                                                 resource: aa
                                                 resource_kind: service
+                                                scenario_total: 5177416683904443393
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -4436,6 +4454,7 @@ paths:
                                                 cause: container_engine_unavailable
                                                 resource: aa
                                                 resource_kind: service
+                                                scenario_total: 5177416683904443393
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -4465,6 +4484,7 @@ paths:
                                                 cause: container_engine_unavailable
                                                 resource: aa
                                                 resource_kind: service
+                                                scenario_total: 5177416683904443393
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -4804,6 +4824,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -4833,6 +4854,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -9377,6 +9399,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -9406,6 +9429,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -9818,6 +9842,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -9847,6 +9872,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -10233,6 +10259,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -10262,6 +10289,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -10957,6 +10985,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -10986,6 +11015,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -12858,6 +12888,7 @@ paths:
                                                 cause: container_engine_unavailable
                                                 resource: aa
                                                 resource_kind: service
+                                                scenario_total: 5177416683904443393
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12887,6 +12918,7 @@ paths:
                                                 cause: container_engine_unavailable
                                                 resource: aa
                                                 resource_kind: service
+                                                scenario_total: 5177416683904443393
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12916,6 +12948,7 @@ paths:
                                                 cause: container_engine_unavailable
                                                 resource: aa
                                                 resource_kind: service
+                                                scenario_total: 5177416683904443393
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -42524,6 +42557,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         summary: Aspernatur et quis voluptates qui.
                                 suite_commit: Illum magni numquam accusamus possimus ipsum maiores.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -42654,6 +42688,7 @@ paths:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         summary: Aspernatur et quis voluptates qui.
                                 suite_commit: Et et eos perferendis.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -45531,6 +45566,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -45560,6 +45596,7 @@ paths:
                                                     cause: container_engine_unavailable
                                                     resource: aa
                                                     resource_kind: service
+                                                    scenario_total: 5177416683904443393
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -51407,6 +51444,7 @@ components:
                             cause: container_engine_unavailable
                             resource: aa
                             resource_kind: service
+                            scenario_total: 5177416683904443393
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                     repair_attempt:
@@ -51436,6 +51474,7 @@ components:
                             cause: container_engine_unavailable
                             resource: aa
                             resource_kind: service
+                            scenario_total: 5177416683904443393
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                 worker_blockers:
@@ -51580,6 +51619,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51609,6 +51649,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51638,6 +51679,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51667,6 +51709,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51742,6 +51785,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51771,6 +51815,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51800,6 +51845,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51829,6 +51875,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -51880,6 +51927,7 @@ components:
                         cause: container_engine_unavailable
                         resource: aa
                         resource_kind: service
+                        scenario_total: 5177416683904443393
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
                 repair_attempt:
@@ -51909,6 +51957,7 @@ components:
                         cause: container_engine_unavailable
                         resource: aa
                         resource_kind: service
+                        scenario_total: 5177416683904443393
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
             required:
@@ -54254,6 +54303,7 @@ components:
                                         cause: container_engine_unavailable
                                         resource: aa
                                         resource_kind: service
+                                        scenario_total: 5177416683904443393
                                     state: passed
                                     target_id: 592dfbd056af2253afdd30b581624d0a
                                 repair_attempt:
@@ -54283,6 +54333,7 @@ components:
                                         cause: container_engine_unavailable
                                         resource: aa
                                         resource_kind: service
+                                        scenario_total: 5177416683904443393
                                     state: passed
                                     target_id: 592dfbd056af2253afdd30b581624d0a
                             worker_blockers:
@@ -54979,6 +55030,7 @@ components:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -55008,6 +55060,7 @@ components:
                                             cause: container_engine_unavailable
                                             resource: aa
                                             resource_kind: service
+                                            scenario_total: 5177416683904443393
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -55430,6 +55483,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                             repair_attempt:
@@ -55459,6 +55513,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:
@@ -66511,6 +66566,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                             repair_attempt:
@@ -66540,6 +66596,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:
@@ -73891,17 +73948,15 @@ components:
                     type: string
                     description: Exact commit the Tester read for this proposal.
                     example: Quo nisi cumque eum in perspiciatis.
-                source_files:
-                    type: array
-                    items:
-                        type: string
-                        example: Voluptas unde ducimus ipsam aut iste incidunt.
-                    description: Cited files in that commit, relative to the Go module.
+                source_revisions:
+                    type: object
+                    description: Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.
                     example:
-                        - Voluptas unde ducimus ipsam aut iste incidunt.
-                        - At libero in asperiores perspiciatis consequatur.
-                        - Ipsum rem eum repudiandae earum.
-                        - Similique eum et qui modi eos quos.
+                        Ea consectetur ea.: Consequatur quidem.
+                        Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
+                    additionalProperties:
+                        type: string
+                        example: Nesciunt rem alias eum.
                 target_id:
                     type: string
                     description: Accepted target on which the Tester prepared the setup.
@@ -74024,18 +74079,16 @@ components:
                                 - file: cgv
                                   section: b3t
                 source_commit: Quo nisi cumque eum in perspiciatis.
-                source_files:
-                    - Voluptas unde ducimus ipsam aut iste incidunt.
-                    - At libero in asperiores perspiciatis consequatur.
-                    - Ipsum rem eum repudiandae earum.
-                    - Similique eum et qui modi eos quos.
+                source_revisions:
+                    Ea consectetur ea.: Consequatur quidem.
+                    Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
                 target_id: 592dfbd056af2253afdd30b581624d0a
                 version: 6b7808ca0c3083edbf856a04ede255f2
             required:
                 - version
                 - target_id
                 - source_commit
-                - source_files
+                - source_revisions
                 - development_sources
                 - commands
                 - setup
@@ -74374,11 +74427,9 @@ components:
                                                 - file: cgv
                                                   section: b3t
                                 source_commit: Quo nisi cumque eum in perspiciatis.
-                                source_files:
-                                    - Voluptas unde ducimus ipsam aut iste incidunt.
-                                    - At libero in asperiores perspiciatis consequatur.
-                                    - Ipsum rem eum repudiandae earum.
-                                    - Similique eum et qui modi eos quos.
+                                source_revisions:
+                                    Ea consectetur ea.: Consequatur quidem.
+                                    Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                 version: 6b7808ca0c3083edbf856a04ede255f2
                           required:
@@ -74388,6 +74439,11 @@ components:
                           properties:
                             previous:
                                 $ref: '#/components/schemas/ServiceStartupReview'
+                            previous_approved_at:
+                                type: string
+                                description: When the project owner approved the previous setup.
+                                example: "1999-04-20T12:53:14Z"
+                                format: date-time
                             proposal:
                                 $ref: '#/components/schemas/ServiceStartupReview'
                             state:
@@ -74506,13 +74562,12 @@ components:
                                                 - file: cgv
                                                   section: b3t
                                 source_commit: Quo nisi cumque eum in perspiciatis.
-                                source_files:
-                                    - Voluptas unde ducimus ipsam aut iste incidunt.
-                                    - At libero in asperiores perspiciatis consequatur.
-                                    - Ipsum rem eum repudiandae earum.
-                                    - Similique eum et qui modi eos quos.
+                                source_revisions:
+                                    Ea consectetur ea.: Consequatur quidem.
+                                    Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                 version: 6b7808ca0c3083edbf856a04ede255f2
+                            previous_approved_at: "1999-04-20T12:53:14Z"
                             proposal:
                                 commands:
                                     Aut et voluptas nam aut sint.: Qui culpa.
@@ -74624,19 +74679,23 @@ components:
                                                 - file: cgv
                                                   section: b3t
                                 source_commit: Quo nisi cumque eum in perspiciatis.
-                                source_files:
-                                    - Voluptas unde ducimus ipsam aut iste incidunt.
-                                    - At libero in asperiores perspiciatis consequatur.
-                                    - Ipsum rem eum repudiandae earum.
-                                    - Similique eum et qui modi eos quos.
+                                source_revisions:
+                                    Ea consectetur ea.: Consequatur quidem.
+                                    Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                 version: 6b7808ca0c3083edbf856a04ede255f2
                           required:
                             - proposal
                             - previous
+                            - previous_approved_at
                             - state
                         - type: object
                           properties:
+                            approved_at:
+                                type: string
+                                description: When the project owner approved the applicable setup.
+                                example: "2003-08-03T15:22:30Z"
+                                format: date-time
                             review:
                                 $ref: '#/components/schemas/ServiceStartupReview'
                             state:
@@ -74644,6 +74703,7 @@ components:
                                 enum:
                                     - approved
                           example:
+                            approved_at: "2003-08-03T15:22:30Z"
                             review:
                                 commands:
                                     Aut et voluptas nam aut sint.: Qui culpa.
@@ -74755,15 +74815,14 @@ components:
                                                 - file: cgv
                                                   section: b3t
                                 source_commit: Quo nisi cumque eum in perspiciatis.
-                                source_files:
-                                    - Voluptas unde ducimus ipsam aut iste incidunt.
-                                    - At libero in asperiores perspiciatis consequatur.
-                                    - Ipsum rem eum repudiandae earum.
-                                    - Similique eum et qui modi eos quos.
+                                source_revisions:
+                                    Ea consectetur ea.: Consequatur quidem.
+                                    Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                 version: 6b7808ca0c3083edbf856a04ede255f2
                           required:
                             - review
+                            - approved_at
                             - state
             description: What the Build's project-owned commands need before verification. Native Highbay commands need no service startup review.
             example:
@@ -76159,6 +76218,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                         repair_attempt:
@@ -76188,6 +76248,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
@@ -106072,6 +106133,7 @@ components:
                     cause: container_engine_unavailable
                     resource: aa
                     resource_kind: service
+                    scenario_total: 5177416683904443393
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
             required:
@@ -106271,6 +106333,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -106300,6 +106363,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -106329,6 +106393,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -106371,6 +106436,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -106400,6 +106466,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -106429,6 +106496,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -106484,6 +106552,7 @@ components:
                     cause: container_engine_unavailable
                     resource: aa
                     resource_kind: service
+                    scenario_total: 5177416683904443393
                 summary: Aspernatur et quis voluptates qui.
             required:
                 - kind
@@ -111585,6 +111654,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                     anyOf:
                         - type: object
@@ -111728,6 +111798,7 @@ components:
                             cause: container_engine_unavailable
                             resource: aa
                             resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                 suite_commit: Et et eos perferendis.
                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -112145,15 +112216,23 @@ components:
                     enum:
                         - service
                         - dependency
+                scenario_total:
+                    type: integer
+                    description: Number of scenarios declared by this run's suite before startup stopped.
+                    example: 5177416683904443393
+                    format: int64
+                    minimum: 0
             description: A service or local dependency in the approved setup could not start. The resource key and cause tell the person what to fix before retrying startup.
             example:
                 cause: container_engine_unavailable
                 resource: aa
                 resource_kind: service
+                scenario_total: 5177416683904443393
             required:
                 - resource
                 - resource_kind
                 - cause
+                - scenario_total
         VerifiedBuildTarget:
             type: object
             properties:
@@ -113096,6 +113175,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                         repair_attempt:
@@ -113125,6 +113205,7 @@ components:
                                 cause: container_engine_unavailable
                                 resource: aa
                                 resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
@@ -113867,6 +113948,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                             repair_attempt:
@@ -113896,6 +113978,7 @@ components:
                                     cause: container_engine_unavailable
                                     resource: aa
                                     resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:

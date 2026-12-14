@@ -686,7 +686,10 @@ var VerificationStartupFailure = Type("VerificationStartupFailure", func() {
 	Attribute("cause", String, "Why the approved resource could not start.", func() {
 		Enum("container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed")
 	})
-	Required("resource", "resource_kind", "cause")
+	Attribute("scenario_total", Int, "Number of scenarios declared by this run's suite before startup stopped.", func() {
+		Minimum(0)
+	})
+	Required("resource", "resource_kind", "cause", "scenario_total")
 })
 
 // VerificationNotCompleted is the state of a run that produced no report.

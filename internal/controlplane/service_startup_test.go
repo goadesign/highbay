@@ -148,6 +148,16 @@ func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	approved, ok := started.TargetProgress.ServiceStartup.Progress.AsApproved()
 	require.True(t, ok)
 	assert.Equal(t, saved, approved.Review)
+	approvedAt, err := time.Parse(time.RFC3339Nano, approved.ApprovedAt)
+	require.NoError(t, err)
+	assert.False(t, approvedAt.IsZero())
+	_, err = cp.ApproveServiceStartup(user, approval)
+	require.NoError(t, err)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	reopened, ok := workspace.OpenBuild.TargetProgress.ServiceStartup.Progress.AsApproved()
+	require.True(t, ok)
+	assert.Equal(t, approved.ApprovedAt, reopened.ApprovedAt, "retrying approval keeps the recorded time")
 	plan := verify.Plan{CandidateCommit: build.Base}
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &plan))
 	assert.Equal(t, string(saved.Version), plan.Startup.ID)
@@ -198,15 +208,16 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	record, err = cp.cards.loadServiceStartup()
 	require.NoError(t, err)
 	require.NotNil(t, record.Pending)
-	assert.ErrorIs(t, record.approve("later-target", first.Setup.ID), errStartupReviewChanged)
-	assert.ErrorIs(t, record.approve("first-target", "superseded"), errStartupReviewChanged)
-	require.NoError(t, record.approve("first-target", first.Setup.ID))
+	firstApprovedAt := time.Date(2026, 12, 14, 14, 52, 0, 0, time.UTC)
+	assert.ErrorIs(t, record.approve("later-target", first.Setup.ID, firstApprovedAt), errStartupReviewChanged)
+	assert.ErrorIs(t, record.approve("first-target", "superseded", firstApprovedAt), errStartupReviewChanged)
+	require.NoError(t, record.approve("first-target", first.Setup.ID, firstApprovedAt))
 	previous := first
 	previous.DevelopmentSources = nil
-	record.Approved = &previous
+	record.Approved = &startupApproval{startupProposal: previous, ApprovedAt: firstApprovedAt}
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	assert.ErrorIs(t, bindStartupForTest(t.Context(), cp, repo, build, &plan), errStartupReviewNeeded)
-	record.Approved = &first
+	record.Approved = &startupApproval{startupProposal: first, ApprovedAt: firstApprovedAt}
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 
 	writeWorkspaceFiles(t, repo, map[string]string{"README.md": "Unrelated documentation.\n"})
@@ -231,8 +242,15 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	require.NoError(t, err)
 	record.Pending = &second
 	require.NoError(t, cp.cards.saveServiceStartup(record))
+	record, err = cp.cards.loadServiceStartup()
+	require.NoError(t, err)
+	status := startupStatusResult(verificationReadiness{inputs: inputs, pending: record.Pending}, record.Approved)
+	update, ok := status.Progress.AsUpdateReview()
+	require.True(t, ok)
+	assert.Equal(t, firstApprovedAt.Format(time.RFC3339), update.PreviousApprovedAt)
+	assert.NotEqual(t, update.Previous.SourceRevisions[source], update.Proposal.SourceRevisions[source])
 	require.NoError(t, cp.checkStartupApproval(plan.Startup))
-	require.NoError(t, record.approve("second-target", second.Setup.ID))
+	require.NoError(t, record.approve("second-target", second.Setup.ID, firstApprovedAt.Add(time.Hour)))
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &changedPlan))
 	assert.Equal(t, &second.Setup, changedPlan.Startup)
@@ -269,7 +287,7 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	assert.Equal(t, third.Setup.ID, ready.pending.Setup.ID)
 	assert.ErrorIs(t, bindStartupForTest(t.Context(), cp, repo, build, &planWithBilling), errStartupReviewNeeded)
 
-	require.NoError(t, record.approve("third-target", third.Setup.ID))
+	require.NoError(t, record.approve("third-target", third.Setup.ID, firstApprovedAt.Add(2*time.Hour)))
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &planWithBilling))
 	assert.Equal(t, &third.Setup, planWithBilling.Startup)

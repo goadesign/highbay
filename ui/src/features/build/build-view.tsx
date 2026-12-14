@@ -2,10 +2,11 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { unexpectedCopyFiles } from "../../domain/roles";
+import { compareStartup } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
   TeamRoleState, WorkspaceAgentActivity,
@@ -448,9 +449,14 @@ export function BuildView({
   }
   const servicesChecked = services.length > 0 && services.every((service) => service.checked);
   const allReady = servicesChecked && (testerStatus === undefined || testerStatus.ready);
+  const startupReview = serviceStartup?.progress;
+  const startupChanges = useMemo(() => startupReview?.state === "update_review"
+    ? compareStartup(startupReview.proposal, startupReview.previous) : undefined, [startupReview]);
   const deferVerifyForLoad = loadingSlices && verification === undefined && phase === "implementing";
   if (!preparing && !setupStopped && !deferVerifyForLoad) {
-    const verifyMeta = buildVerifySummary(phase, verification, autoVerifyFailure, allReady, paused, serviceStartup, runtimeUpdate);
+    const verifyMeta = buildVerifySummary(
+      phase, verification, autoVerifyFailure, allReady, paused, serviceStartup, runtimeUpdate, startupChanges?.changed.length,
+    );
     const summary = verifyMeta.status !== "pending" ? verifyMeta.summary : paused ? "Paused"
       : servicesChecked ? "Waiting for the acceptance tests" : "Waiting for service checks";
     rows.push({
@@ -716,6 +722,7 @@ export function BuildView({
             testerBlocker={testerBlocker}
             verification={verification}
             serviceStartup={serviceStartup}
+            startupChanges={startupChanges}
             runtimeUpdate={runtimeUpdate}
             autoVerifyFailure={autoVerifyFailure}
             hasRecovery={recovery !== undefined}

@@ -19022,9 +19022,10 @@ func unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotComple
 // type *VerificationStartupFailureResponseBody.
 func unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v *VerificationStartupFailureResponseBody) *highbay.VerificationStartupFailure {
 	res := &highbay.VerificationStartupFailure{
-		Resource:     *v.Resource,
-		ResourceKind: *v.ResourceKind,
-		Cause:        *v.Cause,
+		Resource:      *v.Resource,
+		ResourceKind:  *v.ResourceKind,
+		Cause:         *v.Cause,
+		ScenarioTotal: *v.ScenarioTotal,
 	}
 
 	return res
@@ -21167,9 +21168,11 @@ func unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v *S
 		TargetID:     highbay.BuildTargetID(*v.TargetID),
 		SourceCommit: *v.SourceCommit,
 	}
-	res.SourceFiles = make([]string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		res.SourceFiles[i] = *val
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -21457,7 +21460,9 @@ func unmarshalLocalDependencyLaunchResponseBodyToHighbayLocalDependencyLaunch(v 
 // builds a value of type *highbay.ServiceStartupUpdateReview from a value of
 // type *ServiceStartupUpdateReviewResponseBody.
 func unmarshalServiceStartupUpdateReviewResponseBodyToHighbayServiceStartupUpdateReview(v *ServiceStartupUpdateReviewResponseBody) *highbay.ServiceStartupUpdateReview {
-	res := &highbay.ServiceStartupUpdateReview{}
+	res := &highbay.ServiceStartupUpdateReview{
+		PreviousApprovedAt: *v.PreviousApprovedAt,
+	}
 	res.Proposal = unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v.Proposal)
 	res.Previous = unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v.Previous)
 
@@ -21468,7 +21473,9 @@ func unmarshalServiceStartupUpdateReviewResponseBodyToHighbayServiceStartupUpdat
 // builds a value of type *highbay.ServiceStartupApproved from a value of type
 // *ServiceStartupApprovedResponseBody.
 func unmarshalServiceStartupApprovedResponseBodyToHighbayServiceStartupApproved(v *ServiceStartupApprovedResponseBody) *highbay.ServiceStartupApproved {
-	res := &highbay.ServiceStartupApproved{}
+	res := &highbay.ServiceStartupApproved{
+		ApprovedAt: *v.ApprovedAt,
+	}
 	res.Review = unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v.Review)
 
 	return res

@@ -181,7 +181,7 @@
   letter-spacing: -0.012em;
 }
 
-.dp-titlerow h2:focus {
+.dp-titlerow h2:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 4px;

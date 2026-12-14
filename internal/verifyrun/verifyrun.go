@@ -670,7 +670,18 @@ func readState(dir string, req Request) (State, error) {
 		return State{}, err
 	}
 	if result.Kind == ResultNoReport {
-		return State{Kind: StateNotCompleted, Result: result}, nil
+		state := State{Kind: StateNotCompleted, Result: result}
+		if result.Startup != nil {
+			progress, err := readProgress(dir)
+			if err != nil {
+				return State{}, err
+			}
+			if progress.Stage != verify.StageStartup {
+				return State{}, errors.New("the startup failure has no matching startup progress")
+			}
+			state.Progress = progress
+		}
+		return state, nil
 	}
 	report, err := LoadReport(req.Plan.ReportDir, result.ReportDigest)
 	if err != nil {

@@ -12165,6 +12165,8 @@ func ValidateGetBuildResultServiceLaunchTransport(value *GetBuildResultServiceLa
 type GetBuildResultServiceStartupApprovedTransport struct {
 	// Version Highbay uses for this Build.
 	Review *GetBuildResultServiceStartupReviewTransport `json:"review"`
+	// When the project owner approved the applicable setup.
+	ApprovedAt *string `json:"approved_at"`
 }
 
 // ValidateGetBuildResultServiceStartupApprovedTransport checks decoded JSON before it becomes a service value.
@@ -12175,10 +12177,16 @@ func ValidateGetBuildResultServiceStartupApprovedTransport(value *GetBuildResult
 	if value.Review == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
 	}
+	if value.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", "body"))
+	}
 	if value.Review != nil {
 		if err2 := ValidateGetBuildResultServiceStartupReviewTransport(value.Review); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *value.ApprovedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -12226,8 +12234,9 @@ type GetBuildResultServiceStartupReviewTransport struct {
 	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
 	// Exact commit the Tester read for this proposal.
 	SourceCommit *string `json:"source_commit"`
-	// Cited files in that commit, relative to the Go module.
-	SourceFiles []*string `json:"source_files"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `json:"source_revisions"`
 	// For each cited file, the development variable names Highbay found there and
 	// used in a binding. Only files with matches appear.
 	DevelopmentSources map[string][]*string `json:"development_sources"`
@@ -12251,8 +12260,8 @@ func ValidateGetBuildResultServiceStartupReviewTransport(value *GetBuildResultSe
 	if value.SourceCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
 	}
-	if value.SourceFiles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
+	if value.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
 	}
 	if value.DevelopmentSources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
@@ -12268,11 +12277,6 @@ func ValidateGetBuildResultServiceStartupReviewTransport(value *GetBuildResultSe
 	}
 	if value.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
-	}
-	for _, e := range value.SourceFiles {
-		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
-		}
 	}
 	for _, v := range value.DevelopmentSources {
 		for _, e := range v {
@@ -12384,6 +12388,8 @@ type GetBuildResultServiceStartupUpdateReviewTransport struct {
 	Proposal *GetBuildResultServiceStartupReviewTransport `json:"proposal"`
 	// Setup the project owner approved previously.
 	Previous *GetBuildResultServiceStartupReviewTransport `json:"previous"`
+	// When the project owner approved the previous setup.
+	PreviousApprovedAt *string `json:"previous_approved_at"`
 }
 
 // ValidateGetBuildResultServiceStartupUpdateReviewTransport checks decoded JSON before it becomes a service value.
@@ -12397,6 +12403,9 @@ func ValidateGetBuildResultServiceStartupUpdateReviewTransport(value *GetBuildRe
 	if value.Previous == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
 	}
+	if value.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", "body"))
+	}
 	if value.Proposal != nil {
 		if err2 := ValidateGetBuildResultServiceStartupReviewTransport(value.Proposal); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -12406,6 +12415,9 @@ func ValidateGetBuildResultServiceStartupUpdateReviewTransport(value *GetBuildRe
 		if err2 := ValidateGetBuildResultServiceStartupReviewTransport(value.Previous); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.previous_approved_at", *value.PreviousApprovedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -13739,6 +13751,8 @@ type GetBuildResultVerificationStartupFailureTransport struct {
 	ResourceKind *string `json:"resource_kind"`
 	// Why the approved resource could not start.
 	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
 }
 
 // ValidateGetBuildResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
@@ -13755,6 +13769,9 @@ func ValidateGetBuildResultVerificationStartupFailureTransport(value *GetBuildRe
 	if value.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if value.Resource != nil {
 		if utf8.RuneCountInString(*value.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
@@ -13768,6 +13785,11 @@ func ValidateGetBuildResultVerificationStartupFailureTransport(value *GetBuildRe
 	if value.Cause != nil {
 		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
 		}
 	}
 	return err
@@ -24734,6 +24756,8 @@ type GetVerificationResultVerificationStartupFailureTransport struct {
 	ResourceKind *string `json:"resource_kind"`
 	// Why the approved resource could not start.
 	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
 }
 
 // ValidateGetVerificationResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
@@ -24750,6 +24774,9 @@ func ValidateGetVerificationResultVerificationStartupFailureTransport(value *Get
 	if value.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if value.Resource != nil {
 		if utf8.RuneCountInString(*value.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
@@ -24763,6 +24790,11 @@ func ValidateGetVerificationResultVerificationStartupFailureTransport(value *Get
 	if value.Cause != nil {
 		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
 		}
 	}
 	return err
@@ -26317,6 +26349,8 @@ type ListVerificationsResultVerificationStartupFailureTransport struct {
 	ResourceKind *string `json:"resource_kind"`
 	// Why the approved resource could not start.
 	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
 }
 
 // ValidateListVerificationsResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
@@ -26333,6 +26367,9 @@ func ValidateListVerificationsResultVerificationStartupFailureTransport(value *L
 	if value.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if value.Resource != nil {
 		if utf8.RuneCountInString(*value.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
@@ -26346,6 +26383,11 @@ func ValidateListVerificationsResultVerificationStartupFailureTransport(value *L
 	if value.Cause != nil {
 		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
 		}
 	}
 	return err
@@ -35002,6 +35044,8 @@ type ReviewVerificationResultVerificationStartupFailureTransport struct {
 	ResourceKind *string `json:"resource_kind"`
 	// Why the approved resource could not start.
 	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
 }
 
 // ValidateReviewVerificationResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
@@ -35018,6 +35062,9 @@ func ValidateReviewVerificationResultVerificationStartupFailureTransport(value *
 	if value.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if value.Resource != nil {
 		if utf8.RuneCountInString(*value.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
@@ -35031,6 +35078,11 @@ func ValidateReviewVerificationResultVerificationStartupFailureTransport(value *
 	if value.Cause != nil {
 		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
 		}
 	}
 	return err
@@ -39791,6 +39843,8 @@ type VerifyChangeResultVerificationStartupFailureTransport struct {
 	ResourceKind *string `json:"resource_kind"`
 	// Why the approved resource could not start.
 	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
 }
 
 // ValidateVerifyChangeResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
@@ -39807,6 +39861,9 @@ func ValidateVerifyChangeResultVerificationStartupFailureTransport(value *Verify
 	if value.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if value.Resource != nil {
 		if utf8.RuneCountInString(*value.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
@@ -39820,6 +39877,11 @@ func ValidateVerifyChangeResultVerificationStartupFailureTransport(value *Verify
 	if value.Cause != nil {
 		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
 		}
 	}
 	return err
@@ -73814,7 +73876,9 @@ func encodeServiceLaunchToGetBuildResultServiceLaunchTransport4(v *highbay.Servi
 }
 
 func encodeServiceStartupApprovedToGetBuildResultServiceStartupApprovedTransport(v *highbay.ServiceStartupApproved) *GetBuildResultServiceStartupApprovedTransport {
-	res := &GetBuildResultServiceStartupApprovedTransport{}
+	res := &GetBuildResultServiceStartupApprovedTransport{
+		ApprovedAt: &v.ApprovedAt,
+	}
 	res.Review = encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport4(v.Review)
 
 	return res
@@ -73883,11 +73947,11 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport(v *
 	res.Version = &version
 	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -73923,11 +73987,11 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport2(v 
 	res.Version = &version
 	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -73963,11 +74027,11 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport3(v 
 	res.Version = &version
 	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -74003,11 +74067,11 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport4(v 
 	res.Version = &version
 	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -74178,7 +74242,9 @@ func encodeServiceStartupStatusToGetBuildResultServiceStartupStatusTransport(v *
 }
 
 func encodeServiceStartupUpdateReviewToGetBuildResultServiceStartupUpdateReviewTransport(v *highbay.ServiceStartupUpdateReview) *GetBuildResultServiceStartupUpdateReviewTransport {
-	res := &GetBuildResultServiceStartupUpdateReviewTransport{}
+	res := &GetBuildResultServiceStartupUpdateReviewTransport{
+		PreviousApprovedAt: &v.PreviousApprovedAt,
+	}
 	res.Proposal = encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport2(v.Proposal)
 	res.Previous = encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport3(v.Previous)
 
@@ -83767,9 +83833,10 @@ func encodeVerificationScenariosToVerifyChangeResultVerificationScenariosTranspo
 
 func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *GetBuildResultVerificationStartupFailureTransport {
 	res := &GetBuildResultVerificationStartupFailureTransport{
-		Resource:     &v.Resource,
-		ResourceKind: &v.ResourceKind,
-		Cause:        &v.Cause,
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
 	}
 
 	return res
@@ -83777,9 +83844,10 @@ func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureT
 
 func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport2(v *highbay.VerificationStartupFailure) *GetBuildResultVerificationStartupFailureTransport {
 	res := &GetBuildResultVerificationStartupFailureTransport{
-		Resource:     &v.Resource,
-		ResourceKind: &v.ResourceKind,
-		Cause:        &v.Cause,
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
 	}
 
 	return res
@@ -83787,9 +83855,10 @@ func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureT
 
 func encodeVerificationStartupFailureToGetVerificationResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *GetVerificationResultVerificationStartupFailureTransport {
 	res := &GetVerificationResultVerificationStartupFailureTransport{
-		Resource:     &v.Resource,
-		ResourceKind: &v.ResourceKind,
-		Cause:        &v.Cause,
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
 	}
 
 	return res
@@ -83797,9 +83866,10 @@ func encodeVerificationStartupFailureToGetVerificationResultVerificationStartupF
 
 func encodeVerificationStartupFailureToListVerificationsResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *ListVerificationsResultVerificationStartupFailureTransport {
 	res := &ListVerificationsResultVerificationStartupFailureTransport{
-		Resource:     &v.Resource,
-		ResourceKind: &v.ResourceKind,
-		Cause:        &v.Cause,
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
 	}
 
 	return res
@@ -83807,9 +83877,10 @@ func encodeVerificationStartupFailureToListVerificationsResultVerificationStartu
 
 func encodeVerificationStartupFailureToReviewVerificationResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *ReviewVerificationResultVerificationStartupFailureTransport {
 	res := &ReviewVerificationResultVerificationStartupFailureTransport{
-		Resource:     &v.Resource,
-		ResourceKind: &v.ResourceKind,
-		Cause:        &v.Cause,
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
 	}
 
 	return res
@@ -83817,9 +83888,10 @@ func encodeVerificationStartupFailureToReviewVerificationResultVerificationStart
 
 func encodeVerificationStartupFailureToVerifyChangeResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *VerifyChangeResultVerificationStartupFailureTransport {
 	res := &VerifyChangeResultVerificationStartupFailureTransport{
-		Resource:     &v.Resource,
-		ResourceKind: &v.ResourceKind,
-		Cause:        &v.Cause,
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
 	}
 
 	return res

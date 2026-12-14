@@ -4921,6 +4921,8 @@ type ServiceLaunch struct {
 type ServiceStartupApproved struct {
 	// Version Highbay uses for this Build.
 	Review *ServiceStartupReview
+	// When the project owner approved the applicable setup.
+	ApprovedAt string
 }
 
 // The Tester's task to prepare startup for all project-owned commands at an
@@ -4965,8 +4967,9 @@ type ServiceStartupReview struct {
 	TargetID BuildTargetID
 	// Exact commit the Tester read for this proposal.
 	SourceCommit string
-	// Cited files in that commit, relative to the Go module.
-	SourceFiles []string
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string
 	// For each cited file, the development variable names Highbay found there and
 	// used in a binding. Only files with matches appear.
 	DevelopmentSources map[string][]string
@@ -5011,6 +5014,8 @@ type ServiceStartupUpdateReview struct {
 	Proposal *ServiceStartupReview
 	// Setup the project owner approved previously.
 	Previous *ServiceStartupReview
+	// When the project owner approved the previous setup.
+	PreviousApprovedAt string
 }
 
 // Highbay's identifier for one immutable proposed service startup setup.
@@ -7592,6 +7597,8 @@ type VerificationStartupFailure struct {
 	ResourceKind string
 	// Why the approved resource could not start.
 	Cause string
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal int
 }
 
 // A saved build target with the exact passed verification run eligible for
@@ -19667,6 +19674,8 @@ func validatejsonServiceLaunchTransport(value *jsonServiceLaunchTransport) (err 
 type jsonServiceStartupApprovedTransport struct {
 	// Version Highbay uses for this Build.
 	Review *jsonServiceStartupReviewTransport `json:"review"`
+	// When the project owner approved the applicable setup.
+	ApprovedAt *string `json:"approved_at"`
 }
 
 // validatejsonServiceStartupApprovedTransport checks decoded JSON before it becomes a service value.
@@ -19677,10 +19686,16 @@ func validatejsonServiceStartupApprovedTransport(value *jsonServiceStartupApprov
 	if value.Review == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
 	}
+	if value.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", "body"))
+	}
 	if value.Review != nil {
 		if err2 := validatejsonServiceStartupReviewTransport(value.Review); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *value.ApprovedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -19782,8 +19797,9 @@ type jsonServiceStartupReviewTransport struct {
 	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
 	// Exact commit the Tester read for this proposal.
 	SourceCommit *string `json:"source_commit"`
-	// Cited files in that commit, relative to the Go module.
-	SourceFiles []*string `json:"source_files"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `json:"source_revisions"`
 	// For each cited file, the development variable names Highbay found there and
 	// used in a binding. Only files with matches appear.
 	DevelopmentSources map[string][]*string `json:"development_sources"`
@@ -19807,8 +19823,8 @@ func validatejsonServiceStartupReviewTransport(value *jsonServiceStartupReviewTr
 	if value.SourceCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
 	}
-	if value.SourceFiles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
+	if value.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
 	}
 	if value.DevelopmentSources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
@@ -19824,11 +19840,6 @@ func validatejsonServiceStartupReviewTransport(value *jsonServiceStartupReviewTr
 	}
 	if value.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
-	}
-	for _, e := range value.SourceFiles {
-		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
-		}
 	}
 	for _, v := range value.DevelopmentSources {
 		for _, e := range v {
@@ -19970,6 +19981,8 @@ type jsonServiceStartupUpdateReviewTransport struct {
 	Proposal *jsonServiceStartupReviewTransport `json:"proposal"`
 	// Setup the project owner approved previously.
 	Previous *jsonServiceStartupReviewTransport `json:"previous"`
+	// When the project owner approved the previous setup.
+	PreviousApprovedAt *string `json:"previous_approved_at"`
 }
 
 // validatejsonServiceStartupUpdateReviewTransport checks decoded JSON before it becomes a service value.
@@ -19983,6 +19996,9 @@ func validatejsonServiceStartupUpdateReviewTransport(value *jsonServiceStartupUp
 	if value.Previous == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
 	}
+	if value.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", "body"))
+	}
 	if value.Proposal != nil {
 		if err2 := validatejsonServiceStartupReviewTransport(value.Proposal); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -19992,6 +20008,9 @@ func validatejsonServiceStartupUpdateReviewTransport(value *jsonServiceStartupUp
 		if err2 := validatejsonServiceStartupReviewTransport(value.Previous); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.previous_approved_at", *value.PreviousApprovedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -27686,6 +27705,8 @@ type jsonVerificationStartupFailureTransport struct {
 	ResourceKind *string `json:"resource_kind"`
 	// Why the approved resource could not start.
 	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *buildTargetProgressIntTransport `json:"scenario_total"`
 }
 
 // validatejsonVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
@@ -27702,6 +27723,9 @@ func validatejsonVerificationStartupFailureTransport(value *jsonVerificationStar
 	if value.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if value.Resource != nil {
 		if utf8.RuneCountInString(*value.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
@@ -27715,6 +27739,11 @@ func validatejsonVerificationStartupFailureTransport(value *jsonVerificationStar
 	if value.Cause != nil {
 		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if int(*value.ScenarioTotal) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", int(*value.ScenarioTotal), 0, true))
 		}
 	}
 	return err
@@ -30709,6 +30738,9 @@ func validateVerificationStartupFailureOriginal(value *VerificationStartupFailur
 	if !(value.Cause == "container_engine_unavailable" || value.Cause == "port_refused" || value.Cause == "readiness_timeout" || value.Cause == "process_failed") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.cause", value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
 	}
+	if value.ScenarioTotal < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.scenario_total", value.ScenarioTotal, 0, true))
+	}
 	return err
 }
 
@@ -30801,8 +30833,8 @@ func validateServiceStartupFirstReviewOriginal(value *ServiceStartupFirstReview)
 
 // validateServiceStartupReviewOriginal checks the original typed value before JSON conversion.
 func validateServiceStartupReviewOriginal(value *ServiceStartupReview) (err error) {
-	if value.SourceFiles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "value"))
+	if value.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "value"))
 	}
 	if value.DevelopmentSources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "value"))
@@ -31080,6 +31112,7 @@ func validateServiceStartupUpdateReviewOriginal(value *ServiceStartupUpdateRevie
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.previous_approved_at", value.PreviousApprovedAt, goa.FormatDateTime))
 	return err
 }
 
@@ -31093,6 +31126,7 @@ func validateServiceStartupApprovedOriginal(value *ServiceStartupApproved) (err 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.approved_at", value.ApprovedAt, goa.FormatDateTime))
 	return err
 }
 
@@ -76810,7 +76844,9 @@ func EncodeServiceStartupApproved(in *ServiceStartupApproved) ([]byte, error) {
 	}
 	var body *jsonServiceStartupApprovedTransport
 	{
-		body = &jsonServiceStartupApprovedTransport{}
+		body = &jsonServiceStartupApprovedTransport{
+			ApprovedAt: &in.ApprovedAt,
+		}
 		body.Review = encodeServiceStartupReviewToServiceStartupReviewTransport(in.Review)
 	}
 	if err := validatejsonServiceStartupApprovedTransport(body); err != nil {
@@ -76840,7 +76876,9 @@ func ValidateServiceStartupApprovedValue(in *ServiceStartupApproved) error {
 
 	var body *jsonServiceStartupApprovedTransport
 	{
-		body = &jsonServiceStartupApprovedTransport{}
+		body = &jsonServiceStartupApprovedTransport{
+			ApprovedAt: &in.ApprovedAt,
+		}
 		body.Review = encodeServiceStartupReviewToServiceStartupReviewTransport(in.Review)
 	}
 	if err := validatejsonServiceStartupApprovedTransport(body); err != nil {
@@ -76874,7 +76912,9 @@ func DecodeServiceStartupApproved(data []byte) (out *ServiceStartupApproved, err
 		return out, fmt.Errorf("validate ServiceStartupApproved JSON: %w", err)
 	}
 	{
-		out = &ServiceStartupApproved{}
+		out = &ServiceStartupApproved{
+			ApprovedAt: *body.ApprovedAt,
+		}
 		out.Review = decodeServiceStartupReviewTransportToServiceStartupReview(body.Review)
 	}
 	return out, nil
@@ -77169,11 +77209,11 @@ func EncodeServiceStartupReview(in *ServiceStartupReview) ([]byte, error) {
 		body.Version = &version
 		targetID := jsonBuildTargetIDTransport(in.TargetID)
 		body.TargetID = &targetID
-		body.SourceFiles = make([]*string, len(in.SourceFiles))
-		for i, val := range in.SourceFiles {
-			var transformed string
-			transformed = val
-			body.SourceFiles[i] = &transformed
+		body.SourceRevisions = make(map[string]string, len(in.SourceRevisions))
+		for key, val := range in.SourceRevisions {
+			tk := key
+			tv := val
+			body.SourceRevisions[tk] = tv
 		}
 		body.DevelopmentSources = make(map[string][]*string, len(in.DevelopmentSources))
 		for key, val := range in.DevelopmentSources {
@@ -77232,11 +77272,11 @@ func ValidateServiceStartupReviewValue(in *ServiceStartupReview) error {
 		body.Version = &version
 		targetID := jsonBuildTargetIDTransport(in.TargetID)
 		body.TargetID = &targetID
-		body.SourceFiles = make([]*string, len(in.SourceFiles))
-		for i, val := range in.SourceFiles {
-			var transformed string
-			transformed = val
-			body.SourceFiles[i] = &transformed
+		body.SourceRevisions = make(map[string]string, len(in.SourceRevisions))
+		for key, val := range in.SourceRevisions {
+			tk := key
+			tv := val
+			body.SourceRevisions[tk] = tv
 		}
 		body.DevelopmentSources = make(map[string][]*string, len(in.DevelopmentSources))
 		for key, val := range in.DevelopmentSources {
@@ -77297,9 +77337,11 @@ func DecodeServiceStartupReview(data []byte) (out *ServiceStartupReview, err err
 			TargetID:     BuildTargetID(*body.TargetID),
 			SourceCommit: *body.SourceCommit,
 		}
-		out.SourceFiles = make([]string, len(body.SourceFiles))
-		for i, val := range body.SourceFiles {
-			out.SourceFiles[i] = *val
+		out.SourceRevisions = make(map[string]string, len(body.SourceRevisions))
+		for key, val := range body.SourceRevisions {
+			tk := key
+			tv := val
+			out.SourceRevisions[tk] = tv
 		}
 		out.DevelopmentSources = make(map[string][]string, len(body.DevelopmentSources))
 		for key, val := range body.DevelopmentSources {
@@ -77749,7 +77791,9 @@ func EncodeServiceStartupUpdateReview(in *ServiceStartupUpdateReview) ([]byte, e
 	}
 	var body *jsonServiceStartupUpdateReviewTransport
 	{
-		body = &jsonServiceStartupUpdateReviewTransport{}
+		body = &jsonServiceStartupUpdateReviewTransport{
+			PreviousApprovedAt: &in.PreviousApprovedAt,
+		}
 		body.Proposal = encodeServiceStartupReviewToServiceStartupReviewTransport2(in.Proposal)
 		body.Previous = encodeServiceStartupReviewToServiceStartupReviewTransport3(in.Previous)
 	}
@@ -77780,7 +77824,9 @@ func ValidateServiceStartupUpdateReviewValue(in *ServiceStartupUpdateReview) err
 
 	var body *jsonServiceStartupUpdateReviewTransport
 	{
-		body = &jsonServiceStartupUpdateReviewTransport{}
+		body = &jsonServiceStartupUpdateReviewTransport{
+			PreviousApprovedAt: &in.PreviousApprovedAt,
+		}
 		body.Proposal = encodeServiceStartupReviewToServiceStartupReviewTransport2(in.Proposal)
 		body.Previous = encodeServiceStartupReviewToServiceStartupReviewTransport3(in.Previous)
 	}
@@ -77815,7 +77861,9 @@ func DecodeServiceStartupUpdateReview(data []byte) (out *ServiceStartupUpdateRev
 		return out, fmt.Errorf("validate ServiceStartupUpdateReview JSON: %w", err)
 	}
 	{
-		out = &ServiceStartupUpdateReview{}
+		out = &ServiceStartupUpdateReview{
+			PreviousApprovedAt: *body.PreviousApprovedAt,
+		}
 		out.Proposal = decodeServiceStartupReviewTransportToServiceStartupReview(body.Proposal)
 		out.Previous = decodeServiceStartupReviewTransportToServiceStartupReview(body.Previous)
 	}
@@ -96709,6 +96757,8 @@ func EncodeVerificationStartupFailure(in *VerificationStartupFailure) ([]byte, e
 			ResourceKind: &in.ResourceKind,
 			Cause:        &in.Cause,
 		}
+		scenarioTotal := buildTargetProgressIntTransport(in.ScenarioTotal)
+		body.ScenarioTotal = &scenarioTotal
 	}
 	if err := validatejsonVerificationStartupFailureTransport(body); err != nil {
 		return nil, fmt.Errorf("validate VerificationStartupFailure JSON: %w", err)
@@ -96742,6 +96792,8 @@ func ValidateVerificationStartupFailureValue(in *VerificationStartupFailure) err
 			ResourceKind: &in.ResourceKind,
 			Cause:        &in.Cause,
 		}
+		scenarioTotal := buildTargetProgressIntTransport(in.ScenarioTotal)
+		body.ScenarioTotal = &scenarioTotal
 	}
 	if err := validatejsonVerificationStartupFailureTransport(body); err != nil {
 		return fmt.Errorf("validate VerificationStartupFailure value: %w", err)
@@ -96775,9 +96827,10 @@ func DecodeVerificationStartupFailure(data []byte) (out *VerificationStartupFail
 	}
 	{
 		out = &VerificationStartupFailure{
-			Resource:     *body.Resource,
-			ResourceKind: *body.ResourceKind,
-			Cause:        *body.Cause,
+			Resource:      *body.Resource,
+			ResourceKind:  *body.ResourceKind,
+			Cause:         *body.Cause,
+			ScenarioTotal: int(*body.ScenarioTotal),
 		}
 	}
 	return out, nil
@@ -103226,7 +103279,9 @@ func decodeServiceLaunchTransportToServiceLaunch(v *jsonServiceLaunchTransport) 
 }
 
 func decodeServiceStartupApprovedTransportToServiceStartupApproved(v *jsonServiceStartupApprovedTransport) *ServiceStartupApproved {
-	res := &ServiceStartupApproved{}
+	res := &ServiceStartupApproved{
+		ApprovedAt: *v.ApprovedAt,
+	}
 	res.Review = decodeServiceStartupReviewTransportToServiceStartupReview(v.Review)
 
 	return res
@@ -103271,9 +103326,11 @@ func decodeServiceStartupReviewTransportToServiceStartupReview(v *jsonServiceSta
 		TargetID:     BuildTargetID(*v.TargetID),
 		SourceCommit: *v.SourceCommit,
 	}
-	res.SourceFiles = make([]string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		res.SourceFiles[i] = *val
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -103368,7 +103425,9 @@ func decodeServiceStartupStatusTransportToServiceStartupStatus(v *jsonServiceSta
 }
 
 func decodeServiceStartupUpdateReviewTransportToServiceStartupUpdateReview(v *jsonServiceStartupUpdateReviewTransport) *ServiceStartupUpdateReview {
-	res := &ServiceStartupUpdateReview{}
+	res := &ServiceStartupUpdateReview{
+		PreviousApprovedAt: *v.PreviousApprovedAt,
+	}
 	res.Proposal = decodeServiceStartupReviewTransportToServiceStartupReview(v.Proposal)
 	res.Previous = decodeServiceStartupReviewTransportToServiceStartupReview(v.Previous)
 
@@ -105818,9 +105877,10 @@ func decodeVerificationScenariosTransportToVerificationScenarios(v *jsonVerifica
 
 func decodeVerificationStartupFailureTransportToVerificationStartupFailure(v *jsonVerificationStartupFailureTransport) *VerificationStartupFailure {
 	res := &VerificationStartupFailure{
-		Resource:     *v.Resource,
-		ResourceKind: *v.ResourceKind,
-		Cause:        *v.Cause,
+		Resource:      *v.Resource,
+		ResourceKind:  *v.ResourceKind,
+		Cause:         *v.Cause,
+		ScenarioTotal: int(*v.ScenarioTotal),
 	}
 
 	return res
@@ -110836,7 +110896,9 @@ func encodeServiceLaunchToServiceLaunchTransport(v *ServiceLaunch) *jsonServiceL
 }
 
 func encodeServiceStartupApprovedToServiceStartupApprovedTransport(v *ServiceStartupApproved) *jsonServiceStartupApprovedTransport {
-	res := &jsonServiceStartupApprovedTransport{}
+	res := &jsonServiceStartupApprovedTransport{
+		ApprovedAt: &v.ApprovedAt,
+	}
 	res.Review = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Review)
 
 	return res
@@ -110884,11 +110946,11 @@ func encodeServiceStartupReviewToServiceStartupReviewTransport(v *ServiceStartup
 	res.Version = &version
 	targetID := jsonBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -110924,11 +110986,11 @@ func encodeServiceStartupReviewToServiceStartupReviewTransport2(v *ServiceStartu
 	res.Version = &version
 	targetID := jsonBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -110964,11 +111026,11 @@ func encodeServiceStartupReviewToServiceStartupReviewTransport3(v *ServiceStartu
 	res.Version = &version
 	targetID := jsonBuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-	res.SourceFiles = make([]*string, len(v.SourceFiles))
-	for i, val := range v.SourceFiles {
-		var transformed string
-		transformed = val
-		res.SourceFiles[i] = &transformed
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
 	}
 	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
 	for key, val := range v.DevelopmentSources {
@@ -111067,7 +111129,9 @@ func encodeServiceStartupStatusToServiceStartupStatusTransport(v *ServiceStartup
 }
 
 func encodeServiceStartupUpdateReviewToServiceStartupUpdateReviewTransport(v *ServiceStartupUpdateReview) *jsonServiceStartupUpdateReviewTransport {
-	res := &jsonServiceStartupUpdateReviewTransport{}
+	res := &jsonServiceStartupUpdateReviewTransport{
+		PreviousApprovedAt: &v.PreviousApprovedAt,
+	}
 	res.Proposal = encodeServiceStartupReviewToServiceStartupReviewTransport2(v.Proposal)
 	res.Previous = encodeServiceStartupReviewToServiceStartupReviewTransport3(v.Previous)
 
@@ -114780,6 +114844,8 @@ func encodeVerificationStartupFailureToVerificationStartupFailureTransport(v *Ve
 		ResourceKind: &v.ResourceKind,
 		Cause:        &v.Cause,
 	}
+	scenarioTotal := buildTargetProgressIntTransport(v.ScenarioTotal)
+	res.ScenarioTotal = &scenarioTotal
 
 	return res
 }
@@ -114790,6 +114856,8 @@ func encodeVerificationStartupFailureToVerificationStartupFailureTransport2(v *V
 		ResourceKind: &v.ResourceKind,
 		Cause:        &v.Cause,
 	}
+	scenarioTotal := buildTargetProgressIntTransport(v.ScenarioTotal)
+	res.ScenarioTotal = &scenarioTotal
 
 	return res
 }
@@ -120200,10 +120268,10 @@ func validateBuildTargetProgressJSONValue57(path string, value any, description 
 			); err != nil {
 				return err
 			}
-		case "source_files":
+		case "source_revisions":
 			if err := validateBuildTargetProgressJSONValue28(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Cited files in that commit, relative to the Go module.",
+				typed[key], "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 			); err != nil {
 				return err
 			}
@@ -120227,7 +120295,7 @@ func validateBuildTargetProgressJSONValue57(path string, value any, description 
 				"development_sources",
 				"setup",
 				"source_commit",
-				"source_files",
+				"source_revisions",
 				"target_id",
 				"version",
 			})
@@ -121113,16 +121181,21 @@ func validateBuildTargetProgressJSONValue28(path string, value any, description 
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
-	typed, ok := value.([]any)
+	typed, ok := value.(map[string]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	for index, item := range typed {
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
 		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
 		); err != nil {
 			return err
 		}
@@ -121157,6 +121230,13 @@ func validateBuildTargetProgressJSONValue29(path string, value any, description 
 			); err != nil {
 				return err
 			}
+		case "previous_approved_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the project owner approved the previous setup.",
+			); err != nil {
+				return err
+			}
 		case "proposal":
 			if err := validateBuildTargetProgressJSONValue57(
 				generatedJSONChildPath(path, key, false),
@@ -121167,6 +121247,7 @@ func validateBuildTargetProgressJSONValue29(path string, value any, description 
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"previous",
+				"previous_approved_at",
 				"proposal",
 			})
 		}
@@ -121194,6 +121275,13 @@ func validateBuildTargetProgressJSONValue30(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "approved_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the project owner approved the applicable setup.",
+			); err != nil {
+				return err
+			}
 		case "review":
 			if err := validateBuildTargetProgressJSONValue57(
 				generatedJSONChildPath(path, key, false),
@@ -121203,6 +121291,7 @@ func validateBuildTargetProgressJSONValue30(path string, value any, description 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"approved_at",
 				"review",
 			})
 		}
@@ -121713,11 +121802,19 @@ func validateBuildTargetProgressJSONValue42(path string, value any, description 
 			); err != nil {
 				return err
 			}
+		case "scenario_total":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of scenarios declared by this run's suite before startup stopped.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"cause",
 				"resource",
 				"resource_kind",
+				"scenario_total",
 			})
 		}
 	}
@@ -153490,11 +153587,13 @@ func checkBuildTargetProgressServiceStartupReviewValue(in *ServiceStartupReview,
 		if !utf8.ValidString(string(in.SourceCommit)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "source_commit", false))
 		}
-		for index1, item1 := range in.SourceFiles {
-			_ = index1
+		for key1, item1 := range in.SourceRevisions {
 			_ = item1
+			if !utf8.ValidString(string(key1)) {
+				return fmt.Errorf("%s: invalid UTF-8 map key", generatedJSONChildPath(field, "source_revisions", false))
+			}
 			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "source_files", false), strconv.Itoa(index1), true))
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "source_revisions", false), string(key1), true))
 			}
 		}
 		for key1, item1 := range in.DevelopmentSources {
@@ -153892,6 +153991,9 @@ func checkBuildTargetProgressServiceStartupUpdateReviewValue(in *ServiceStartupU
 		if err := checkBuildTargetProgressServiceStartupReviewValue(in.Previous, generatedJSONChildPath(field, "previous", false), active); err != nil {
 			return err
 		}
+		if !utf8.ValidString(string(in.PreviousApprovedAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "previous_approved_at", false))
+		}
 	}
 	return nil
 }
@@ -153909,6 +154011,9 @@ func checkBuildTargetProgressServiceStartupApprovedValue(in *ServiceStartupAppro
 	if in != nil {
 		if err := checkBuildTargetProgressServiceStartupReviewValue(in.Review, generatedJSONChildPath(field, "review", false), active); err != nil {
 			return err
+		}
+		if !utf8.ValidString(string(in.ApprovedAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "approved_at", false))
 		}
 	}
 	return nil

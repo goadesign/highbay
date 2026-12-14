@@ -743,6 +743,7 @@ func verificationStartupFailureResult(state verifyrun.State) *genhighbay.Verific
 	failure := state.Result.Startup
 	return &genhighbay.VerificationStartupFailure{
 		Resource: failure.Resource, ResourceKind: string(failure.Kind), Cause: string(failure.Cause),
+		ScenarioTotal: *state.Progress.ScenarioTotal,
 	}
 }
 

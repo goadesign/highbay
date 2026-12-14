@@ -14180,9 +14180,10 @@ func marshalHighbayVerificationNotCompletedToVerificationNotCompletedResponseBod
 // of type *highbay.VerificationStartupFailure.
 func marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody(v *highbay.VerificationStartupFailure) *VerificationStartupFailureResponseBody {
 	res := &VerificationStartupFailureResponseBody{
-		Resource:     v.Resource,
-		ResourceKind: v.ResourceKind,
-		Cause:        v.Cause,
+		Resource:      v.Resource,
+		ResourceKind:  v.ResourceKind,
+		Cause:         v.Cause,
+		ScenarioTotal: v.ScenarioTotal,
 	}
 
 	return res
@@ -16295,13 +16296,13 @@ func marshalHighbayServiceStartupReviewToServiceStartupReviewResponseBody(v *hig
 		TargetID:     string(v.TargetID),
 		SourceCommit: v.SourceCommit,
 	}
-	if v.SourceFiles != nil {
-		res.SourceFiles = make([]string, len(v.SourceFiles))
-		for i, val := range v.SourceFiles {
-			res.SourceFiles[i] = val
+	if v.SourceRevisions != nil {
+		res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+		for key, val := range v.SourceRevisions {
+			tk := key
+			tv := val
+			res.SourceRevisions[tk] = tv
 		}
-	} else {
-		res.SourceFiles = []string{}
 	}
 	if v.DevelopmentSources != nil {
 		res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
@@ -16629,7 +16630,9 @@ func marshalHighbayLocalDependencyLaunchToLocalDependencyLaunchResponseBody(v *h
 // builds a value of type *ServiceStartupUpdateReviewResponseBody from a value
 // of type *highbay.ServiceStartupUpdateReview.
 func marshalHighbayServiceStartupUpdateReviewToServiceStartupUpdateReviewResponseBody(v *highbay.ServiceStartupUpdateReview) *ServiceStartupUpdateReviewResponseBody {
-	res := &ServiceStartupUpdateReviewResponseBody{}
+	res := &ServiceStartupUpdateReviewResponseBody{
+		PreviousApprovedAt: v.PreviousApprovedAt,
+	}
 	if v.Proposal != nil {
 		res.Proposal = marshalHighbayServiceStartupReviewToServiceStartupReviewResponseBody(v.Proposal)
 	}
@@ -16644,7 +16647,9 @@ func marshalHighbayServiceStartupUpdateReviewToServiceStartupUpdateReviewRespons
 // builds a value of type *ServiceStartupApprovedResponseBody from a value of
 // type *highbay.ServiceStartupApproved.
 func marshalHighbayServiceStartupApprovedToServiceStartupApprovedResponseBody(v *highbay.ServiceStartupApproved) *ServiceStartupApprovedResponseBody {
-	res := &ServiceStartupApprovedResponseBody{}
+	res := &ServiceStartupApprovedResponseBody{
+		ApprovedAt: v.ApprovedAt,
+	}
 	if v.Review != nil {
 		res.Review = marshalHighbayServiceStartupReviewToServiceStartupReviewResponseBody(v.Review)
 	}

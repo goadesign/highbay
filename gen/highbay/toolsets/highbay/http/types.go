@@ -4528,6 +4528,8 @@ type (
 	ServiceStartupApprovedTransport struct {
 		// Version Highbay uses for this Build.
 		Review *ServiceStartupReviewTransport `json:"review"`
+		// When the project owner approved the applicable setup.
+		ApprovedAt *string `json:"approved_at"`
 	}
 	// ServiceStartupAssignmentTransport is the internal JSON transport type for ServiceStartupAssignmentTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4576,8 +4578,9 @@ type (
 		TargetID *BuildTargetIDTransport `json:"target_id"`
 		// Exact commit the Tester read for this proposal.
 		SourceCommit *string `json:"source_commit"`
-		// Cited files in that commit, relative to the Go module.
-		SourceFiles []*string `json:"source_files"`
+		// Pinned Git blob identity for each cited path relative to the Go module. A
+		// review can compare cited files without reading their contents.
+		SourceRevisions map[string]string `json:"source_revisions"`
 		// For each cited file, the development variable names Highbay found there and
 		// used in a binding. Only files with matches appear.
 		DevelopmentSources map[string][]*string `json:"development_sources"`
@@ -4615,6 +4618,8 @@ type (
 		Proposal *ServiceStartupReviewTransport `json:"proposal"`
 		// Setup the project owner approved previously.
 		Previous *ServiceStartupReviewTransport `json:"previous"`
+		// When the project owner approved the previous setup.
+		PreviousApprovedAt *string `json:"previous_approved_at"`
 	}
 	// ServiceStartupVersionTransport is the internal JSON transport type for ServiceStartupVersionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6427,6 +6432,8 @@ type (
 		ResourceKind *string `json:"resource_kind"`
 		// Why the approved resource could not start.
 		Cause *string `json:"cause"`
+		// Number of scenarios declared by this run's suite before startup stopped.
+		ScenarioTotal *int `json:"scenario_total"`
 	}
 	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
 	// It lives in the toolset-local http package and is used only for JSON

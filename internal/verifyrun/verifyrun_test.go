@@ -121,6 +121,17 @@ func fakeRun(
 		return verify.Report{}, &verify.StageError{Stage: verify.StageDescribe, Summary: update.Error(), Err: update}
 	case "workspace-preparation":
 		return verify.RunWithStartup(ctx, plan, environ, values, os.Args[4], record)
+	case "startup-failure":
+		total := 12
+		if err := record(verify.Progress{Stage: verify.StageStartup, ScenarioTotal: &total}); err != nil {
+			return verify.Report{}, err
+		}
+		failure := &suite.StartupFailure{
+			Resource: "postgres", Kind: suite.StartupDependency, Cause: suite.StartupEngineUnavailable,
+		}
+		return verify.Report{}, &verify.StageError{
+			Stage: verify.StageStartup, Summary: failure.Error(), Err: failure, Startup: failure,
+		}
 	case "startup-values":
 		judge, _ := lookupEnv(verify.ProgramEnv(plan, environ, plan.WorkDir), "ANTHROPIC_API_KEY")
 		_, copied := lookupEnv(environ, "VERIFYRUN_TEST_STARTUP")
@@ -413,6 +424,21 @@ func TestFailedStepReadsAsExecutionFailedWithoutItsOutput(t *testing.T) {
 	evidence, err := os.ReadFile(filepath.Join(root, runID, "executor.log"))
 	require.NoError(t, err)
 	assert.Contains(t, string(evidence), "/private/secret/path", "the full error stays with the evaluator")
+}
+
+// TestStartupFailureRetainsItsDeclaredScenarioCount reads the terminal run
+// left by the supervisor after approved services fail to start.
+func TestStartupFailureRetainsItsDeclaredScenarioCount(t *testing.T) {
+	root, runID, _ := start(t, "startup-failure")
+	require.NoError(t, Wait(root, runID))
+	_, state, err := Read(root, runID)
+	require.NoError(t, err)
+	assert.Equal(t, StateNotCompleted, state.Kind)
+	require.NotNil(t, state.Result.Startup)
+	assert.Equal(t, "postgres", state.Result.Startup.Resource)
+	assert.Equal(t, verify.StageStartup, state.Progress.Stage)
+	require.NotNil(t, state.Progress.ScenarioTotal)
+	assert.Equal(t, 12, *state.Progress.ScenarioTotal)
 }
 
 func TestKilledExecutorIsInterruptedAndLeavesNoProcesses(t *testing.T) {

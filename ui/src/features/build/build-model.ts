@@ -1,6 +1,6 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import { agentReportStep } from "../../domain/activity";
-import { startupNeedsReview } from "../../domain/service-startup";
+import { startupAttention } from "../../domain/service-startup";
 import {
   ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork, needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
@@ -316,7 +316,8 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
 // buildHasStageAttention reports whether a person must act on the active build.
 export function buildHasStageAttention(targetProgress: BuildTargetProgress | undefined): boolean {
   if (targetProgress === undefined || targetProgress.paused) return false;
-  return startupNeedsReview(targetProgress.service_startup) ||
+  return startupAttention(targetProgress.phase, targetProgress.paused, targetProgress.service_startup,
+    targetProgress.verification?.latest_attempt)?.kind === "review" ||
     targetProgress.phase === "verification_blocked" || targetProgress.phase === "verification_unreadable" ||
     targetProgress.phase === "setup_blocked" ||
     targetProgress.worker_blockers.length > 0 || activeAutoVerifyFailure(targetProgress) !== undefined;
@@ -478,6 +479,7 @@ export function buildVerifySummary(
   paused = false,
   startup?: BuildTargetProgress["service_startup"],
   runtimeUpdate?: BuildTargetProgress["runtime_update"],
+  startupChangeCount?: number,
 ): { status: BuildRowStatus; summary: string; pulse: boolean; settled: boolean } {
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
@@ -496,8 +498,14 @@ export function buildVerifySummary(
     const label = latest !== undefined ? `Running · Run #${latest.number}` : "Running";
     return { status: "active", summary: label, pulse: true, settled: false };
   }
-  if (!paused && startupNeedsReview(startup)) {
-    return { status: "attention", summary: "Review service startup", pulse: false, settled: false };
+  const attention = startupAttention(phase, paused, startup, latest);
+  if (attention?.kind === "review") {
+    const summary = startupChangeCount === undefined || startupChangeCount === 0 ? "Review service startup"
+      : "Review service startup · " + startupChangeCount + (startupChangeCount === 1 ? " change" : " changes");
+    return { status: "attention", summary, pulse: false, settled: false };
+  }
+  if (attention?.kind === "blocked") {
+    return { status: attention.canRetry ? "attention" : "failed", summary: "Service startup stopped", pulse: false, settled: false };
   }
   if (!paused && startup?.progress.state === "preparing") {
     return { status: "active", summary: "Preparing service startup", pulse: false, settled: false };
@@ -506,8 +514,7 @@ export function buildVerifySummary(
     return { status: "attention", summary: "Result unavailable", pulse: false, settled: false };
   }
   if (phase === "verification_blocked" || autoVerifyFailure !== undefined) {
-    const summary = latest?.startup_failure !== undefined ? "Service startup stopped" : "Could not start";
-    return { status: "attention", summary, pulse: false, settled: false };
+    return { status: "attention", summary: "Could not start", pulse: false, settled: false };
   }
   if (phase === "verification_failed") {
     const label = latest?.state === "not_completed"

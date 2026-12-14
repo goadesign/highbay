@@ -146,11 +146,11 @@ var ServiceStartupReview = Type("ServiceStartupReview", func() {
 	Attribute("version", ServiceStartupVersion, "Version to supply with approval.")
 	Attribute("target_id", BuildTargetID, "Accepted target on which the Tester prepared the setup.")
 	Attribute("source_commit", String, "Exact commit the Tester read for this proposal.")
-	Attribute("source_files", ArrayOfRequired(String), "Cited files in that commit, relative to the Go module.")
+	Attribute("source_revisions", MapOf(String, String), "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.")
 	Attribute("development_sources", MapOf(String, ArrayOfRequired(String)), "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.")
 	Attribute("commands", MapOf(String, String), "Reviewed command package locations relative to the Go module by service key.")
 	Attribute("setup", ServiceStartupSetup, "Instructions for starting the services and local dependencies.")
-	Required("version", "target_id", "source_commit", "source_files", "development_sources", "commands", "setup")
+	Required("version", "target_id", "source_commit", "source_revisions", "development_sources", "commands", "setup")
 })
 
 // ServiceStartupPreparing means the Tester is preparing a valid proposal.
@@ -170,14 +170,20 @@ var ServiceStartupUpdateReview = Type("ServiceStartupUpdateReview", func() {
 	Description("The Tester's proposed change is ready for the owner to review next to the previous approval.")
 	Attribute("proposal", ServiceStartupReview, "Exact proposed version shown for approval.")
 	Attribute("previous", ServiceStartupReview, "Setup the project owner approved previously.")
-	Required("proposal", "previous")
+	Attribute("previous_approved_at", String, "When the project owner approved the previous setup.", func() {
+		Format(FormatDateTime)
+	})
+	Required("proposal", "previous", "previous_approved_at")
 })
 
 // ServiceStartupApproved records the applicable project setup for the Build.
 var ServiceStartupApproved = Type("ServiceStartupApproved", func() {
 	Description("The approved setup matches this target and verification can use it when the candidate and tests are ready.")
 	Attribute("review", ServiceStartupReview, "Version Highbay uses for this Build.")
-	Required("review")
+	Attribute("approved_at", String, "When the project owner approved the applicable setup.", func() {
+		Format(FormatDateTime)
+	})
+	Required("review", "approved_at")
 })
 
 // ServiceStartupStatus gives the Build's state for its project-owned commands.

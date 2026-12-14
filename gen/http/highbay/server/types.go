@@ -3194,8 +3194,9 @@ type ApproveServiceStartupResponseBody struct {
 	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
 	// Exact commit the Tester read for this proposal.
 	SourceCommit string `form:"source_commit" json:"source_commit" xml:"source_commit"`
-	// Cited files in that commit, relative to the Go module.
-	SourceFiles []string `form:"source_files" json:"source_files" xml:"source_files"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `form:"source_revisions" json:"source_revisions" xml:"source_revisions"`
 	// For each cited file, the development variable names Highbay found there and
 	// used in a binding. Only files with matches appear.
 	DevelopmentSources map[string][]string `form:"development_sources" json:"development_sources" xml:"development_sources"`
@@ -13011,6 +13012,8 @@ type VerificationStartupFailureResponseBody struct {
 	ResourceKind string `form:"resource_kind" json:"resource_kind" xml:"resource_kind"`
 	// Why the approved resource could not start.
 	Cause string `form:"cause" json:"cause" xml:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
 }
 
 // SuiteRuntimeUpdateResponseBody is used to define fields on response body
@@ -14102,8 +14105,9 @@ type ServiceStartupReviewResponseBody struct {
 	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
 	// Exact commit the Tester read for this proposal.
 	SourceCommit string `form:"source_commit" json:"source_commit" xml:"source_commit"`
-	// Cited files in that commit, relative to the Go module.
-	SourceFiles []string `form:"source_files" json:"source_files" xml:"source_files"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `form:"source_revisions" json:"source_revisions" xml:"source_revisions"`
 	// For each cited file, the development variable names Highbay found there and
 	// used in a binding. Only files with matches appear.
 	DevelopmentSources map[string][]string `form:"development_sources" json:"development_sources" xml:"development_sources"`
@@ -14212,6 +14216,8 @@ type ServiceStartupUpdateReviewResponseBody struct {
 	Proposal *ServiceStartupReviewResponseBody `form:"proposal" json:"proposal" xml:"proposal"`
 	// Setup the project owner approved previously.
 	Previous *ServiceStartupReviewResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// When the project owner approved the previous setup.
+	PreviousApprovedAt string `form:"previous_approved_at" json:"previous_approved_at" xml:"previous_approved_at"`
 }
 
 // ServiceStartupApprovedResponseBody is used to define fields on response body
@@ -14219,6 +14225,8 @@ type ServiceStartupUpdateReviewResponseBody struct {
 type ServiceStartupApprovedResponseBody struct {
 	// Version Highbay uses for this Build.
 	Review *ServiceStartupReviewResponseBody `form:"review" json:"review" xml:"review"`
+	// When the project owner approved the applicable setup.
+	ApprovedAt string `form:"approved_at" json:"approved_at" xml:"approved_at"`
 }
 
 // WorkspaceAdoptionResponseBody is used to define fields on response body
@@ -35515,13 +35523,13 @@ func NewApproveServiceStartupResponseBody(res *highbay.ServiceStartupReview) *Ap
 		TargetID:     string(res.TargetID),
 		SourceCommit: res.SourceCommit,
 	}
-	if res.SourceFiles != nil {
-		body.SourceFiles = make([]string, len(res.SourceFiles))
-		for i, val := range res.SourceFiles {
-			body.SourceFiles[i] = val
+	if res.SourceRevisions != nil {
+		body.SourceRevisions = make(map[string]string, len(res.SourceRevisions))
+		for key, val := range res.SourceRevisions {
+			tk := key
+			tv := val
+			body.SourceRevisions[tk] = tv
 		}
-	} else {
-		body.SourceFiles = []string{}
 	}
 	if res.DevelopmentSources != nil {
 		body.DevelopmentSources = make(map[string][]string, len(res.DevelopmentSources))

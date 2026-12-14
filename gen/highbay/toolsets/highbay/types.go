@@ -3685,6 +3685,8 @@ type (
 	ServiceStartupApproved = struct {
 		// Version Highbay uses for this Build.
 		Review *ServiceStartupReview
+		// When the project owner approved the applicable setup.
+		ApprovedAt string
 	}
 	// ServiceStartupAssignment is a nested type used by the generated JSON contract.
 	ServiceStartupAssignment = struct {
@@ -3721,8 +3723,9 @@ type (
 		TargetID BuildTargetID
 		// Exact commit the Tester read for this proposal.
 		SourceCommit string
-		// Cited files in that commit, relative to the Go module.
-		SourceFiles []string
+		// Pinned Git blob identity for each cited path relative to the Go module. A
+		// review can compare cited files without reading their contents.
+		SourceRevisions map[string]string
 		// For each cited file, the development variable names Highbay found there and
 		// used in a binding. Only files with matches appear.
 		DevelopmentSources map[string][]string
@@ -3751,6 +3754,8 @@ type (
 		Proposal *ServiceStartupReview
 		// Setup the project owner approved previously.
 		Previous *ServiceStartupReview
+		// When the project owner approved the previous setup.
+		PreviousApprovedAt string
 	}
 	// ServiceStartupVersion is a nested type used by the generated JSON contract.
 	ServiceStartupVersion = string
@@ -5209,6 +5214,8 @@ type (
 		ResourceKind string
 		// Why the approved resource could not start.
 		Cause string
+		// Number of scenarios declared by this run's suite before startup stopped.
+		ScenarioTotal int
 	}
 	// WorkingCopyBranch is a nested type used by the generated JSON contract.
 	WorkingCopyBranch = struct {

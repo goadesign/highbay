@@ -940,7 +940,7 @@ export interface ServiceStartupReview {
   development_sources: Record<string, string[]>;
   setup: ServiceStartupSetup;
   source_commit: string;
-  source_files: string[];
+  source_revisions: Record<string, string>;
   target_id: string;
   version: string;
 }
@@ -951,7 +951,7 @@ export interface ServiceStartupSetup {
 }
 
 export interface ServiceStartupStatus {
-  progress: ({ "state": "preparing" } | { "proposal": ServiceStartupReview; "state": "first_review" } | { "previous": ServiceStartupReview; "proposal": ServiceStartupReview; "state": "update_review" } | { "review": ServiceStartupReview; "state": "approved" });
+  progress: ({ "state": "preparing" } | { "proposal": ServiceStartupReview; "state": "first_review" } | { "previous": ServiceStartupReview; "previous_approved_at": string; "proposal": ServiceStartupReview; "state": "update_review" } | { "approved_at": string; "review": ServiceStartupReview; "state": "approved" });
 }
 
 export interface SetAsideChangeRequestBody {
@@ -1869,6 +1869,7 @@ export interface VerificationStartupFailure {
   cause: "container_engine_unavailable" | "port_refused" | "readiness_timeout" | "process_failed";
   resource: string;
   resource_kind: "service" | "dependency";
+  scenario_total: number;
 }
 
 export interface VerifiedBuildTarget {
@@ -8769,7 +8770,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "version",
       "target_id",
       "source_commit",
-      "source_files",
+      "source_revisions",
       "development_sources",
       "commands",
       "setup"
@@ -8796,9 +8797,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "source_commit": {
         "type": "string"
       },
-      "source_files": {
-        "type": "array",
-        "items": {
+      "source_revisions": {
+        "type": "object",
+        "additionalProperties": {
           "type": "string"
         }
       },
@@ -8881,11 +8882,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "required": [
               "proposal",
               "previous",
+              "previous_approved_at",
               "state"
             ],
             "properties": {
               "previous": {
                 "$ref": "#/$defs/ServiceStartupReview"
+              },
+              "previous_approved_at": {
+                "type": "string",
+                "format": "date-time"
               },
               "proposal": {
                 "$ref": "#/$defs/ServiceStartupReview"
@@ -8903,9 +8909,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "type": "object",
             "required": [
               "review",
+              "approved_at",
               "state"
             ],
             "properties": {
+              "approved_at": {
+                "type": "string",
+                "format": "date-time"
+              },
               "review": {
                 "$ref": "#/$defs/ServiceStartupReview"
               },
@@ -13966,7 +13977,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "resource",
       "resource_kind",
-      "cause"
+      "cause",
+      "scenario_total"
     ],
     "properties": {
       "cause": {
@@ -13987,6 +13999,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "service",
           "dependency"
         ]
+      },
+      "scenario_total": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false

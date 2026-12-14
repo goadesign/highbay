@@ -7893,10 +7893,16 @@ func ValidateServiceStartupApprovedTransport(body *ServiceStartupApprovedTranspo
 	if body.Review == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
 	}
+	if body.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", "body"))
+	}
 	if body.Review != nil {
 		if err2 := ValidateServiceStartupReviewTransport(body.Review); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *body.ApprovedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -7956,8 +7962,8 @@ func ValidateServiceStartupReviewTransport(body *ServiceStartupReviewTransport) 
 	if body.SourceCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
 	}
-	if body.SourceFiles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
+	if body.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
 	}
 	if body.DevelopmentSources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
@@ -7973,11 +7979,6 @@ func ValidateServiceStartupReviewTransport(body *ServiceStartupReviewTransport) 
 	}
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
-	}
-	for _, e := range body.SourceFiles {
-		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
-		}
 	}
 	for _, v := range body.DevelopmentSources {
 		for _, e := range v {
@@ -8069,6 +8070,9 @@ func ValidateServiceStartupUpdateReviewTransport(body *ServiceStartupUpdateRevie
 	if body.Previous == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
 	}
+	if body.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", "body"))
+	}
 	if body.Proposal != nil {
 		if err2 := ValidateServiceStartupReviewTransport(body.Proposal); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -8078,6 +8082,9 @@ func ValidateServiceStartupUpdateReviewTransport(body *ServiceStartupUpdateRevie
 		if err2 := ValidateServiceStartupReviewTransport(body.Previous); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.previous_approved_at", *body.PreviousApprovedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -11328,6 +11335,9 @@ func ValidateVerificationStartupFailureTransport(body *VerificationStartupFailur
 	if body.Cause == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
 	if body.Resource != nil {
 		if utf8.RuneCountInString(*body.Resource) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
@@ -11341,6 +11351,11 @@ func ValidateVerificationStartupFailureTransport(body *VerificationStartupFailur
 	if body.Cause != nil {
 		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *body.ScenarioTotal, 0, true))
 		}
 	}
 	return

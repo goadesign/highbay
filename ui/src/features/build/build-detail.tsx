@@ -8,6 +8,7 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
 } from "../../domain/roles";
+import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceAgentActivity,
@@ -65,6 +66,7 @@ export interface BuildDetailPaneProps {
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   serviceStartup?: BuildTargetProgress["service_startup"];
+  startupChanges?: StartupChanges;
   runtimeUpdate?: BuildTargetProgress["runtime_update"];
   autoVerifyFailure?: AutoVerifyFailure;
   hasRecovery: boolean;
@@ -184,7 +186,7 @@ export function BuildDetailPane({
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onVerifyNow, onRebuild, onApproveStartup, onMessageTester, serviceStartup, runtimeUpdate,
+  onNavigate, onFocusAgent, onVerifyNow, onRebuild, onApproveStartup, onMessageTester, serviceStartup, startupChanges, runtimeUpdate,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
@@ -371,9 +373,10 @@ export function BuildDetailPane({
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
   const startup = paused ? undefined : serviceStartup?.progress;
-  const startupReview = startup?.state === "first_review" || startup?.state === "update_review" ? startup : undefined;
-  const startupFailure = latest?.inputs_current === true ? latest.startup_failure : undefined;
-  const showStartupFailure = startupFailure !== undefined && phase === "verification_blocked";
+  const attention = startupAttention(phase, paused, serviceStartup, latest);
+  const startupReview = attention?.kind === "review" ? attention.review : undefined;
+  const blocked = attention?.kind === "blocked" ? attention : undefined;
+  const startupNeedsYou = startupReview !== undefined || blocked?.canRetry === true;
   const needsRebuild = runtimeUpdate?.recovery === "rebuild";
   return <>
     <div className="build-detail-head section-heading">
@@ -381,16 +384,16 @@ export function BuildDetailPane({
         <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
         <h2 tabIndex={-1}>Verify</h2>
       </div>
-      {phase !== "review_ready" && !showStartupFailure && runtimeUpdate === undefined && verdict !== undefined &&
+      {phase !== "review_ready" && blocked === undefined && runtimeUpdate === undefined && verdict !== undefined &&
           (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       ) : null}
       <Badge variant={selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-        {startupReview === undefined ? selectedRow.summary : "Needs you"}
+        {startupNeedsYou ? "Needs you" : selectedRow.summary}
       </Badge>
     </div>
     {startupReview === undefined ? null : (
-      <ServiceStartupReviewCard review={startupReview} busy={busy || offline} serviceTitles={serviceTitles}
+      <ServiceStartupReviewCard review={startupReview} changes={startupChanges} busy={busy || offline} serviceTitles={serviceTitles}
         onApprove={onApproveStartup} onMessageTester={onMessageTester} />
     )}
     {startup?.state === "preparing" ? (
@@ -411,15 +414,12 @@ export function BuildDetailPane({
         )}
       </Alert>
     )}
-    {showStartupFailure && startupReview === undefined ? (
-      <Alert variant="warning" role="alert">
-        <strong>Service startup stopped</strong>
-        <p>{startupFailureText(startupFailure, serviceTitles)}</p>
-        {onVerifyNow === undefined || paused ? null : (
-          <Button variant="primary" disabled={busy || offline} onClick={onVerifyNow}>Retry startup</Button>
-        )}
-      </Alert>
-    ) : null}
+    {blocked === undefined ? null : (
+      <StartupRecovery failure={blocked.failure} approved={serviceStartup?.progress.state === "approved"
+        ? serviceStartup.progress : undefined} serviceTitles={serviceTitles}
+        disabled={busy || offline} retry={blocked.canRetry ? onVerifyNow : undefined}
+        messageTester={blocked.canRetry ? onMessageTester : undefined} />
+    )}
     {phase === "review_ready" ? (
       <section className="build-hero" aria-label="Build verified">
         <div className="build-hero-head">
@@ -470,7 +470,7 @@ export function BuildDetailPane({
         serviceTitles={serviceTitles}
         flowLabels={flowLabels}
       />
-    ) : !showStartupFailure && runtimeUpdate === undefined && latest !== undefined &&
+    ) : blocked === undefined && runtimeUpdate === undefined && latest !== undefined &&
         (latest.state === "failed" || latest.state === "not_completed") ? (
       <VerificationAttemptSummary
         attempt={latest}
@@ -513,13 +513,53 @@ export function BuildDetailPane({
   </>;
 }
 
+// StartupRecovery shows where a run stopped and what Retry will run next.
+function StartupRecovery({ failure, approved, serviceTitles, disabled, retry, messageTester }: {
+  failure: NonNullable<VerificationAttempt["startup_failure"]>;
+  approved?: Extract<NonNullable<BuildTargetProgress["service_startup"]>["progress"], { state: "approved" }>;
+  serviceTitles?: ReadonlyMap<string, string>;
+  disabled: boolean;
+  retry?: () => void;
+  messageTester?: () => void;
+}) {
+  const serviceNames = approved === undefined ? [] : Object.keys(approved.review.setup.services)
+    .map((key) => serviceTitles?.get(key) ?? key);
+  const resource = failure.resource_kind === "service"
+    ? serviceTitles?.get(failure.resource) ?? failure.resource : failure.resource;
+  return <section className="startup-review" aria-labelledby="startup-review-heading">
+    <h3 id="startup-review-heading" data-service-startup-review="" tabIndex={-1}>Service startup stopped</h3>
+    <ol className="startup-recovery-steps" role="list" aria-label="Verification steps">
+      <li>
+        <strong>Start {failure.resource_kind === "dependency" ? "local " : ""}{resource}</strong>
+        <Alert variant="warning" role="alert">
+          <p>{startupFailureText(failure, resource)}</p>
+          {retry === undefined ? null : <Button variant="primary" disabled={disabled} onClick={retry}>Retry startup</Button>}
+        </Alert>
+      </li>
+      {failure.resource_kind === "dependency" && serviceNames.length > 0 ? <li>
+        <span>Start {serviceNames.length} {serviceNames.length === 1 ? "service" : "services"}</span>
+        <span className="startup-field-source">{new Intl.ListFormat("en").format(serviceNames)}</span>
+      </li> : null}
+      <li>Run {failure.scenario_total} {failure.scenario_total === 1 ? "scenario" : "scenarios"}</li>
+      <li>Check what the scenarios prove</li>
+    </ol>
+    {retry === undefined && messageTester === undefined ? null : <div className="startup-recovery-foot">
+      {approved === undefined || retry === undefined ? null : <p className="build-detail-note">
+        Retry uses this same Build and the service startup you approved at <time dateTime={approved.approved_at}>{
+          new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(approved.approved_at))
+        }</time>.
+      </p>}
+      {messageTester === undefined ? null :
+        <Button variant="secondary" disabled={disabled} onClick={messageTester}>Ask the Tester for changes</Button>}
+    </div>}
+  </section>;
+}
+
 // startupFailureText names the resource and the action that can restore it.
 function startupFailureText(
   failure: NonNullable<VerificationAttempt["startup_failure"]>,
-  serviceTitles?: ReadonlyMap<string, string>,
+  name: string,
 ): string {
-  const name = failure.resource_kind === "service"
-    ? serviceTitles?.get(failure.resource) ?? failure.resource : failure.resource;
   switch (failure.cause) {
     case "container_engine_unavailable": return `${name} couldn’t start. Open Docker, then retry startup.`;
     case "port_refused": return `Highbay couldn’t assign a port for ${name}. Retry startup to allocate a new port.`;
