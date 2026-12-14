@@ -81,9 +81,10 @@ const (
 	herdrMinimum = "v0.1.22"
 	goMinimum    = "go1.27.3"
 	// ChorusMinimum keeps the CLI and running server on the watcher
-	// contract: a fresh watch re-signals unread addressed work, and Chorus
-	// reminds an agent whose watcher is not running after its turn ends.
-	ChorusMinimum = "v1.10.0"
+	// contract: a fresh watch re-signals unread addressed work, Chorus
+	// reminds an agent whose watcher is not running after its turn ends,
+	// and an agent stays registered while its turn runs.
+	ChorusMinimum = "v1.10.1"
 
 	// The published manifests and archives are small enough to check locally.
 	maxMetadata = 1 << 20
