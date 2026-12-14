@@ -2655,7 +2655,9 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
       const terminal = await until(tab, `document.querySelector(".workspace-terminal .xterm-rows")?.childElementCount >= ${rows}`);
       if (terminal.timed_out) throw new Error(`${vp.name}: the terminal has fewer than ${rows} visible rows`);
       const height = await evaluate(tab, `document.querySelector("#highbay-agents").offsetHeight`);
-      if (height !== initial.height) throw new Error("opening the Architect terminal resized the dock");
+      if (vp.mobile ? height < vp.height - 1 : height !== initial.height) {
+        throw new Error(`${vp.name}: the terminal opened at ${height}px instead of ${vp.mobile ? vp.height : initial.height}px`);
+      }
       if (captureDir) {
         const settled = await until(tab, `Array.from(document.querySelectorAll(".ui-dock-content"))
           .every((panel) => panel.getAnimations().length === 0)`);
