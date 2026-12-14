@@ -1169,6 +1169,36 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(nonGoHtml.includes("Check again"));
   assert.equal(nonGoHtml.includes("Check baseline tests"), false);
 
+  // The missing-assets finding reaches the Architect with its file paths, but
+  // the person reads plain words this panel owns for that code.
+  const missingAssetsHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
+    adoption: {
+      repository: {
+        class: "go",
+        source: "working_tree",
+        dirty: false,
+        main_packages: [],
+        findings: [{
+          code: "missing_golden_path_assets", severity: "info",
+          title: "Missing Golden Path assets",
+          detail: "Highbay can create or update diagram/design.json, eval/go.mod (or highbay verification set) as part of your request.",
+        }],
+      },
+      next_action: "resolve_findings",
+    },
+    disabled: false,
+    startingBaseline: false,
+    baselineError: null,
+    onRunBaseline: () => {},
+    onOpenOutput: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(missingAssetsHtml.includes("Missing starting files"), missingAssetsHtml);
+  assert.ok(missingAssetsHtml.includes("Highbay adds the missing starting files after you choose Start designing."), missingAssetsHtml);
+  assert.equal(missingAssetsHtml.includes("Missing Golden Path assets"), false);
+  assert.equal(missingAssetsHtml.includes("diagram/design.json"), false);
+  assert.equal(missingAssetsHtml.includes("verification set"), false);
+
   // When an inline service picker is visible, AdoptionPanel omits the duplicate
   // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
   const compactPanelHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {

@@ -566,10 +566,8 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		assert.True(t, insp.GoldenPath.HasDiagramJSON)
 		assert.True(t, insp.GoldenPath.HasDesignDocs)
 		assert.True(t, insp.GoldenPath.HasEvalModule)
-		assert.True(t, insp.GoldenPath.HasGeneratedServiceWiring)
 		assert.Empty(t, insp.GoldenPath.MissingAssets)
 		assert.False(t, insp.HasFinding(FindingMissingGoldenPathAssets))
-		assert.False(t, insp.HasFinding(FindingCustomServiceWiring))
 	})
 
 	t.Run("polyglot golden path preserves non-go services and reports missing assets", func(t *testing.T) {
@@ -596,9 +594,16 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		assert.Equal(t, []string{"legacyworker"}, insp.Backend.UnadoptedGoServices)
 		assert.Equal(t, []string{"ui"}, insp.Backend.NonGoSiblings)
 		assert.Empty(t, insp.NonGoEcosystems)
-		assert.False(t, insp.GoldenPath.HasGeneratedServiceWiring)
 		assert.True(t, insp.HasFinding(FindingMissingGoldenPathAssets))
-		assert.True(t, insp.HasFinding(FindingCustomServiceWiring))
+		missing, ok := insp.FindingByCode(FindingMissingGoldenPathAssets)
+		require.True(t, ok)
+		assert.Equal(t, "Missing Golden Path assets", missing.Title)
+		assert.Contains(t, missing.Detail, "diagram/design.json")
+		assert.Contains(t, missing.Detail, "eval/go.mod (or highbay verification set)")
+		assert.NotEmpty(t, insp.GoldenPath.MissingAssets)
+		for _, finding := range insp.Findings {
+			assert.NotEqual(t, "custom_service_wiring", string(finding.Code))
+		}
 		unadopted, ok := insp.FindingByCode(FindingUnadoptedGoServices)
 		require.True(t, ok)
 		assert.Equal(t, SeverityWarning, unadopted.Severity)
