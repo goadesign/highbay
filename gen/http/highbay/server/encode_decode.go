@@ -17264,15 +17264,16 @@ func marshalHighbayBuilderAssignedToBuilderAssignedResponseBody(v *highbay.Build
 // *highbay.BuilderAssignment.
 func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.BuilderAssignment) *BuilderAssignmentResponseBody {
 	res := &BuilderAssignmentResponseBody{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-		InForce:         v.InForce,
-		Read:            v.Read,
-		WorkingFolder:   v.WorkingFolder,
-		Branch:          v.Branch,
-		BaseCommit:      v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:          v.ChangeID,
+		RequestRevision:   v.RequestRevision,
+		InForce:           v.InForce,
+		Read:              v.Read,
+		WorkingFolder:     v.WorkingFolder,
+		Branch:            v.Branch,
+		BaseCommit:        v.BaseCommit,
+		ServiceKey:        v.ServiceKey,
+		ImplementationDir: v.ImplementationDir,
+		BaseGeneration:    v.BaseGeneration,
 	}
 	if v.WrittenTests.Kind() != "" {
 		switch string(v.WrittenTests.Kind()) {

@@ -26,6 +26,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -447,8 +448,8 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 		)
 	} else {
 		status = fmt.Sprintf(
-			" Advanced Studio base generation to %s (%s), but your working copy could not rebase automatically. Review git status, commit your intended changes under services/%s/, and set aside any other edits before calling check_project or get_builder_assignment again.",
-			nextBranch, nextBaseCommit[:12], ready.sliceServiceKey,
+			" Advanced Studio base generation to %s (%s), but your working copy could not rebase automatically. Review git status, commit your intended changes in the implementation directory from your assignment, and set aside any other edits before calling check_project or get_builder_assignment again.",
+			nextBranch, nextBaseCommit[:12],
 		)
 	}
 	res.Message = strings.TrimSpace(clipText(res.Message, maxCheckMessageBytes-len(status))) + status
@@ -522,7 +523,13 @@ func (c *ControlPlane) completePendingBaseGeneration(
 			return "", false, openErr
 		}
 		if hasCopy {
-			outcome, _, _, rebaseErr := wc.RebaseSliceOntoBase(work, role, sliceBranch, prevBaseCommit, nextBaseCommit)
+			location, locationErr := readStudioServiceLocation(work, repo, prefix, nextBaseCommit, callerSliceServiceKey)
+			if locationErr != nil {
+				return "", false, locationErr
+			}
+			outcome, _, _, rebaseErr := wc.RebaseSliceOntoBase(
+				work, role, sliceBranch, prevBaseCommit, nextBaseCommit, location.Implementation,
+			)
 			if rebaseErr != nil {
 				return "", false, rebaseErr
 			}
@@ -607,7 +614,7 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	if c.checker == nil || c.checkWorkDir == "" {
 		return errors.New("check_project is not configured on this server")
 	}
-	invBytes, goModBytes, baseModules, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
+	invBytes, goModBytes, baseModules, _, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
 	if err != nil {
 		return err
 	}
@@ -753,6 +760,10 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if err != nil {
 		return nil, err
 	}
+	inventory, err := importguard.ParseInventory([]byte(prevClosure[importguard.InventoryPath]))
+	if err != nil {
+		return nil, fmt.Errorf("read service locations from the previous Build base: %w", err)
+	}
 	if err := os.WriteFile(filepath.Join(modDir, "go.mod"), []byte(newManifests["go.mod"]), 0o600); err != nil {
 		return nil, err
 	}
@@ -776,7 +787,8 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if err != nil {
 		return nil, err
 	}
-	generated, err := c.evaluator.Generate(ctx, designeval.ModuleSnapshot{Files: snapFiles, Source: designeval.SourceFromRoot(modRoot)})
+	snapshot := designeval.ModuleSnapshot{Files: snapFiles, Source: designeval.SourceFromRoot(modRoot)}
+	generated, err := c.evaluator.GenerateSavedProject(ctx, snapshot, inventory)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("regenerate contracts under updated manifests: %w", err))
 	}

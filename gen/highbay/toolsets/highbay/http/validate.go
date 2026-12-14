@@ -4589,6 +4589,11 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
 	if body.BaseGeneration != nil {
 		if *body.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))

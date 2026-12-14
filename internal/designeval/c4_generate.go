@@ -30,6 +30,8 @@ type (
 		targets map[string]*expr.ServiceExpr
 		// services lists authored service names before protocol plugins add services.
 		services map[string]*expr.ServiceExpr
+		// locations binds clients and service commands to the pinned layout.
+		locations map[string]importguard.ServiceLocation
 		// rpc contains the RPC render plans in deterministic order.
 		rpc []*c4RPC
 		// resources supplies event and job types for the local Pulse package.
@@ -125,25 +127,35 @@ func (g *c4Generation) bindEdge(
 	return nil
 }
 
-// plan reserves copies of the selected client types and exact package imports.
-func (g *c4Generation) plan(plan *generator.Plan) error {
+// planHighbayProject uses Highbay's own layout and reserves client types.
+func (g *c4Generation) planHighbayProject(plan *generator.Plan) error {
+	g.locations = make(map[string]importguard.ServiceLocation, len(g.services))
+	for key := range g.services {
+		g.locations[key] = importguard.HighbayServiceLocation(key)
+	}
+	return g.planClients(plan)
+}
+
+// planClients reserves the selected client types and their package imports.
+func (g *c4Generation) planClients(plan *generator.Plan) error {
 	for _, id := range slices.Sorted(maps.Keys(g.clients)) {
 		client := g.clients[id]
+		dir := g.clientDirectory(client)
 		switch client.Kind {
 		case "http", "grpc":
-			rpc, err := planC4RPC(plan, g.root, g.targets[client.Target], client)
+			rpc, err := planC4RPC(plan, g.root, g.targets[client.Target], client, dir)
 			if err != nil {
 				return fmt.Errorf("plan client %s: %w", id, err)
 			}
 			g.rpc = append(g.rpc, rpc)
 		case "pulse_stream", "pulse_pool":
-			pulse, err := planC4Pulse(plan.Generation(), client, g.resources[client.Kind+"/"+client.Target])
+			pulse, err := planC4Pulse(plan.Generation(), client, g.resources[client.Kind+"/"+client.Target], dir)
 			if err != nil {
 				return fmt.Errorf("plan client %s: %w", id, err)
 			}
 			g.pulse = append(g.pulse, pulse)
 		case "mcp":
-			binding, err := planC4MCP(plan.Generation(), g.root, g.targets[client.Target], client)
+			binding, err := planC4MCP(plan.Generation(), g.root, g.targets[client.Target], client, dir)
 			if err != nil {
 				return fmt.Errorf("plan client %s: %w", id, err)
 			}
@@ -157,8 +169,17 @@ func (g *c4Generation) plan(plan *generator.Plan) error {
 	return nil
 }
 
-// render adds linked client files and their read-only package inventory.
-func (g *c4Generation) render(plan *generator.Plan, files []*codegen.File) ([]*codegen.File, error) {
+// clientDirectory places an output beneath the caller's approved package root.
+func (g *c4Generation) clientDirectory(client *studioClient) string {
+	return path.Join(g.locations[client.Caller].Implementation, "clients", client.Package)
+}
+
+// renderContracts adds linked clients and their read-only package inventory.
+// Applications that own their composition use these contracts without a
+// generated service command.
+func (g *c4Generation) renderContracts(
+	plan *generator.Plan, files []*codegen.File,
+) ([]*codegen.File, error) {
 	inventory, err := g.inventory(plan)
 	if err != nil {
 		return nil, err
@@ -184,17 +205,7 @@ func (g *c4Generation) render(plan *generator.Plan, files []*codegen.File) ([]*c
 		}
 		files = append(files, output...)
 	}
-	topology, err := buildC4Topology(g, g.model)
-	if err != nil {
-		return nil, err
-	}
-	commands, err := g.serviceCommandFiles(plan, topology)
-	if err != nil {
-		return nil, err
-	}
-	files = append(files, commands...)
-	files = append(files, c4Source(importguard.InventoryPath, inventory))
-	return files, nil
+	return append(files, c4Source(importguard.InventoryPath, inventory)), nil
 }
 
 // inventory records each service's own package tree and explicit shared type
@@ -230,7 +241,7 @@ func (g *c4Generation) inventory(plan *generator.Plan) (string, error) {
 		slices.Sort(clients)
 		slices.Sort(external)
 		inventory[name] = importguard.Service{
-			ServicePackage: root, Generated: append([]string{}, allowed...),
+			ServiceLocation: g.locations[name], ServicePackage: root, Generated: append([]string{}, allowed...),
 			Clients: clients, ExternalClients: external,
 		}
 	}

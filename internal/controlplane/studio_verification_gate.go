@@ -79,7 +79,16 @@ func studioServiceBinariesAt(
 	}
 	binaries := make(map[string]string, len(inv))
 	for _, svc := range slices.Sorted(maps.Keys(inv)) {
-		binaries[svc] = "./services/" + svc + "/cmd/" + svc
+		service := inv[svc]
+		if service.Composition != importguard.ProjectServiceWithoutCommand {
+			binaries[svc] = "./" + service.Command
+		}
+	}
+	if len(binaries) == 0 {
+		return nil, &layoutRefusal{
+			reason: refusedNoLayout, commit: baseCommit, actor: builderActs,
+			missing: invPath + " declares no service commands for the tests",
+		}
 	}
 	return binaries, nil
 }

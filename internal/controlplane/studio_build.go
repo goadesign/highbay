@@ -30,6 +30,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -716,7 +717,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	commit, err := c.generateStudioBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
-		previous, authored, manifests, agreedAssets, revision.systemEval, number, generation,
+		previous, authored, manifests, agreedAssets, previousEval, revision.systemEval, number, generation,
 	)
 	return commit, affected, err
 }
@@ -772,9 +773,19 @@ func (c *ControlPlane) generateStudioBase(
 	stageRoot *os.Root,
 	previousDesign, agreedDesign, agreedManifests map[string]string,
 	agreedAssets designeval.ModuleSource,
-	sysEval *designeval.SystemEvaluation,
+	previousEval, sysEval *designeval.SystemEvaluation,
 	buildNumber, generation int,
 ) (string, error) {
+	generate := c.studioGenerate
+	if generate == nil {
+		packages, managed, err := studioProjectGeneration(ctx, stageRoot, previousEval, sysEval)
+		if err != nil {
+			return "", err
+		}
+		generate = func(ctx context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
+			return c.evaluator.GenerateProject(ctx, snapshot, packages, managed)
+		}
+	}
 	priorAssets, err := designeval.EmbeddedDesignPaths(ctx, previousDesign, designeval.SourceFromRoot(stageRoot))
 	if err != nil {
 		return "", err
@@ -799,22 +810,25 @@ func (c *ControlPlane) generateStudioBase(
 	if err != nil {
 		return "", fmt.Errorf("read staged base module snapshot: %w", err)
 	}
-	generate := c.studioGenerate
-	if generate == nil {
-		generate = c.evaluator.Generate
-	}
 	generated, err := generate(ctx, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(stageRoot)})
 	if err != nil {
 		return "", fmt.Errorf("generate base contracts and clients: %w", err)
 	}
+	var inventory importguard.Inventory
+	if raw, present := generated[importguard.InventoryPath]; present || c.studioGenerate == nil {
+		inventory, err = importguard.ParseInventory(raw)
+		if err != nil {
+			return "", fmt.Errorf("read generated service ownership: %w", err)
+		}
+	}
 	if _, err := genpublish.Publish(ctx, stageRoot, generated); err != nil {
 		return "", fmt.Errorf("publish generated base outputs: %w", err)
 	}
-	for _, sc := range sysEval.ServiceContracts {
-		if sc == nil || sc.ServiceKey == "" {
+	for _, service := range slices.Sorted(maps.Keys(inventory)) {
+		if inventory[service].Composition != importguard.HighbayComposition {
 			continue
 		}
-		if err := ensureInitialServiceStub(stageModuleDir, sc.ServiceKey, generated); err != nil {
+		if err := ensureInitialServiceStub(stageModuleDir, service, generated); err != nil {
 			return "", err
 		}
 	}
@@ -912,4 +926,29 @@ func (c *ControlPlane) syncStudioWorkerHandles(ctx context.Context, team Team, a
 		return nil
 	}
 	return c.cards.saveOpenBuild(saved)
+}
+
+// studioProjectGeneration reads the existing wiring before the staged module
+// receives the agreed design. A project with entirely verified Highbay
+// composition also gets that composition for additional services.
+func studioProjectGeneration(
+	ctx context.Context, root *os.Root, previous, agreed *designeval.SystemEvaluation,
+) ([]designeval.ProjectPackage, map[string]bool, error) {
+	managed, err := genpublish.ManagedServiceCommands(root)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read existing service composition: %w", err)
+	}
+	if previous != nil && len(previous.ServiceContracts) > 0 &&
+		!slices.ContainsFunc(previous.ServiceContracts, func(service *genhighbay.StudioServiceContract) bool {
+			return !managed[service.ServiceKey]
+		}) {
+		for _, service := range agreed.ServiceContracts {
+			managed[service.ServiceKey] = true
+		}
+	}
+	packages, err := designeval.ReadProjectPackages(ctx, root.Name())
+	if err != nil {
+		return nil, nil, err
+	}
+	return packages, managed, nil
 }

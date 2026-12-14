@@ -10,6 +10,8 @@ import (
 	"go/token"
 	"io"
 	"io/fs"
+	"maps"
+	"path"
 	"slices"
 	"strings"
 )
@@ -19,9 +21,21 @@ type (
 	// keys are the service directory names declared by the system design.
 	Inventory map[string]Service
 
+	// Composition identifies who owns the entrypoint of a service.
+	Composition string
+
+	// ServiceLocation records the implementation directory and its command
+	// package relative to the project module.
+	ServiceLocation struct {
+		Composition    Composition `json:"composition"`
+		Implementation string      `json:"implementation_dir"`
+		Command        string      `json:"command_dir,omitempty"`
+	}
+
 	// Service identifies the generated imports and dedicated clients owned by
 	// one service. Only paths named by generation are admitted.
 	Service struct {
+		ServiceLocation
 		// ServicePackage is the service-owned generation root, such as gen/intake.
 		ServicePackage string `json:"service_package"`
 		// Generated contains exact shared-type packages used by the service.
@@ -33,8 +47,32 @@ type (
 	}
 )
 
-// InventoryPath is the build-base file that records exact generated ownership.
-const InventoryPath = "gen/highbay_imports.json"
+const (
+	// InventoryPath is the build-base file that records exact generated ownership.
+	InventoryPath = "gen/highbay_imports.json"
+
+	// HighbayComposition generates the service command.
+	HighbayComposition Composition = "highbay"
+	// ProjectComposition uses the project's existing service command.
+	ProjectComposition Composition = "project"
+	// ProjectServiceWithoutCommand has a known implementation and no matching command.
+	ProjectServiceWithoutCommand Composition = "project_without_command"
+)
+
+// ErrServiceLocationsMissing marks an older base that must be regenerated
+// from its saved inputs before a Builder can use it.
+var ErrServiceLocationsMissing = errors.New("the build base predates recorded service locations")
+
+// HighbayServiceLocation selects the implementation and command paths produced
+// by Highbay's scaffold and service command generator.
+func HighbayServiceLocation(key string) ServiceLocation {
+	dir := path.Join("services", key)
+	return ServiceLocation{
+		Composition:    HighbayComposition,
+		Implementation: dir,
+		Command:        path.Join(dir, "cmd", key),
+	}
+}
 
 // ParseInventory decodes and validates the generated build-base inventory.
 // It returns an error for missing or invalid ownership data so the caller
@@ -50,6 +88,7 @@ func ParseInventory(data []byte) (Inventory, error) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
 	inventory := make(Inventory)
+	owners := make(map[string]string)
 	for decoder.More() {
 		member, err := decoder.Token()
 		if err != nil {
@@ -86,6 +125,32 @@ func ParseInventory(data []byte) (Inventory, error) {
 				return nil, fmt.Errorf("%s names undeclared external client package %q", InventoryPath, client)
 			}
 		}
+		if svc.Composition == "" && svc.Implementation == "" && svc.Command == "" {
+			return nil, ErrServiceLocationsMissing
+		}
+		if svc.Implementation == "." || !fs.ValidPath(svc.Implementation) || strings.ContainsRune(svc.Implementation, '\\') {
+			return nil, fmt.Errorf("%s has invalid implementation directory %q for service %q", InventoryPath, svc.Implementation, name)
+		}
+		switch svc.Composition {
+		case HighbayComposition:
+			if svc.ServiceLocation != HighbayServiceLocation(name) {
+				return nil, fmt.Errorf("%s has invalid generated command location for service %q", InventoryPath, name)
+			}
+		case ProjectComposition:
+			if !fs.ValidPath(svc.Command) || strings.ContainsRune(svc.Command, '\\') {
+				return nil, fmt.Errorf("%s has invalid command directory %q for service %q", InventoryPath, svc.Command, name)
+			}
+		case ProjectServiceWithoutCommand:
+			if svc.Command != "" {
+				return nil, fmt.Errorf("%s declares a command for service %q without a command", InventoryPath, name)
+			}
+		default:
+			return nil, fmt.Errorf("%s has invalid composition %q for service %q", InventoryPath, svc.Composition, name)
+		}
+		if other, found := owners[svc.Implementation]; found {
+			return nil, fmt.Errorf("%s services %q and %q share %s", InventoryPath, other, name, svc.Implementation)
+		}
+		owners[svc.Implementation] = name
 		inventory[name] = svc
 	}
 	if _, err := decoder.Token(); err != nil {
@@ -93,6 +158,13 @@ func ParseInventory(data []byte) (Inventory, error) {
 	}
 	if !errors.Is(decoder.Decode(new(json.RawMessage)), io.EOF) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
+	}
+	for _, dir := range slices.Sorted(maps.Keys(owners)) {
+		for parent := path.Dir(dir); parent != "."; parent = path.Dir(parent) {
+			if other, found := owners[parent]; found {
+				return nil, fmt.Errorf("%s services %q and %q have overlapping implementation directories", InventoryPath, other, owners[dir])
+			}
+		}
 	}
 	return inventory, nil
 }

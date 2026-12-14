@@ -22028,15 +22028,16 @@ func unmarshalBuilderAssignedResponseBodyToHighbayBuilderAssigned(v *BuilderAssi
 // *BuilderAssignmentResponseBody.
 func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *BuilderAssignmentResponseBody) *highbay.BuilderAssignment {
 	res := &highbay.BuilderAssignment{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		InForce:         *v.InForce,
-		Read:            *v.Read,
-		WorkingFolder:   *v.WorkingFolder,
-		Branch:          *v.Branch,
-		BaseCommit:      *v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:          *v.ChangeID,
+		RequestRevision:   *v.RequestRevision,
+		InForce:           *v.InForce,
+		Read:              *v.Read,
+		WorkingFolder:     *v.WorkingFolder,
+		Branch:            *v.Branch,
+		BaseCommit:        *v.BaseCommit,
+		ServiceKey:        v.ServiceKey,
+		ImplementationDir: v.ImplementationDir,
+		BaseGeneration:    v.BaseGeneration,
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":

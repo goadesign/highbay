@@ -215,9 +215,10 @@ Read `highbay://golden-path` for the review rules and
 - In a system design's build, Highbay synthesizes a shared generated base
   commit (`highbay/base-<n>-g0`), assigns each affected service slice
   (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
-  the Tester alone when only Flows or Examples changed), enforces slice
-  ownership under `services/<service_key>/` (locking `design/`,
-  `services/<service_key>/cmd/<service_key>/main.go`, and `*_gen.go`), advances
+  the Tester alone when only Flows or Examples changed), and limits the
+  Builder to handwritten files under the assignment's `implementation_dir`.
+  The service's command, design and generated files belong to their current
+  owners. Highbay advances
   `base_generation` cleanly on `update_dependencies`, and assembles the combined
   candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
 - `list_verifications` and `get_verification` read the verification runs

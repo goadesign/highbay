@@ -752,17 +752,24 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	maps.DeleteFunc(compiled, func(path, _ string) bool { return strings.HasSuffix(path, ".md") })
 	module := designeval.ModuleSnapshot{Files: compiled}
 	module.Embedded = embedded
+	generate := c.evaluator.Generate
 	if snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
 		wsDir, _, _ := c.currentWorkspaceTarget()
 		repo, prefix, _, err := currentProjectCommit(ctx, wsDir)
 		if err != nil {
 			return nil, err
 		}
-		source := gitread.NewModuleSource(ctx, repo, prefix, snapshot.madeFrom.Start.ProjectCommit)
+		commit := snapshot.madeFrom.Start.ProjectCommit
+		source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 		defer func() { resultErr = errors.Join(resultErr, source.Close()) }()
 		module.Source = source
+		if module.HasC4ServiceDesign() {
+			generate = func(ctx context.Context, module designeval.ModuleSnapshot) (map[string][]byte, error) {
+				return c.generateAtProjectCommit(ctx, repo, prefix, commit, module)
+			}
+		}
 	}
-	if _, err := c.evaluator.Generate(ctx, module); err != nil {
+	if _, err := generate(ctx, module); err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("the revised design did not generate: %w", err))
 	}
 	before, err := c.cards.readAuthoredDesign(ctx, prior.designCommit)

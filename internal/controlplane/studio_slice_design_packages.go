@@ -16,10 +16,10 @@ import (
 // inputs read by the agreed design. Clean checks inspect the immutable slice
 // commit. Dirty checks inspect the module the Builder is asking to check.
 func (c *ControlPlane) designPackageSliceRefusal(
-	ctx context.Context, ready builderReadyCopy, prefix, baseCommit, headCommit string,
+	ctx context.Context, ready builderReadyCopy, prefix, baseCommit, headCommit, serviceDir string,
 	dirty bool, changed []string,
 ) (_ string, retErr error) {
-	if len(designeval.ReadOnlyDesignPackages(ready.build.file.DesignDeps, ready.sliceServiceKey)) == 0 {
+	if len(designeval.ReadOnlyDesignPackages(ready.build.file.DesignDeps, serviceDir)) == 0 {
 		return "", nil
 	}
 	base := gitread.NewModuleSource(ctx, ready.repo, prefix, baseCommit)
@@ -37,16 +37,16 @@ func (c *ControlPlane) designPackageSliceRefusal(
 		defer func() { retErr = errors.Join(retErr, source.Close()) }()
 		candidate = source
 	}
-	return c.changedSliceDesignPackage(ctx, base, candidate, ready.build.file.DesignDeps, ready.sliceServiceKey, changed)
+	return c.changedSliceDesignPackage(ctx, base, candidate, ready.build.file.DesignDeps, serviceDir, changed)
 }
 
 // changedSliceDesignPackage applies the same edit rule to an active check and
 // to checked work transferred onto another agreed build base.
 func (c *ControlPlane) changedSliceDesignPackage(
-	ctx context.Context, base, candidate designeval.ModuleSource, deps map[string]string, service string, changed []string,
+	ctx context.Context, base, candidate designeval.ModuleSource, deps map[string]string, serviceDir string, changed []string,
 ) (string, error) {
 	edit, err := designeval.ChangedDesignPackage(ctx, c.cards.dir, base, candidate,
-		deps, service, changed)
+		deps, serviceDir, changed)
 	if err != nil || edit == nil {
 		return "", err
 	}

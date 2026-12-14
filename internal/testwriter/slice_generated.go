@@ -15,9 +15,9 @@ import (
 // generatedReplay identifies the output owner from the role's module and
 // service. A replay without an assigned role treats every conflict as authored.
 type generatedReplay struct {
-	prefix  string
-	service string
-	tester  bool
+	prefix     string
+	serviceDir string
+	tester     bool
 }
 
 // isTestOutput identifies the paths Highbay refreshes on assignment read.
@@ -71,14 +71,14 @@ func (g generatedReplay) resolve(
 func (g generatedReplay) matchesServiceOutput(
 	ctx context.Context, repo, base, tree, filename, local string,
 ) (bool, error) {
-	pkg, rest, client := clientPackageSubpath(g.service, local)
+	pkg, rest, client := clientPackageSubpath(g.serviceDir, local)
 	if !client {
 		return false, nil
 	}
 	switch rest {
 	case "client_gen.go", "stream_gen.go", "pool_gen.go":
 	case "mocks/mock_gen.go":
-		source := path.Join(g.prefix, "services", g.service, "clients", pkg, "client.go")
+		source := path.Join(g.prefix, g.serviceDir, "clients", pkg, "client.go")
 		_, err := readGit(ctx, repo, "--literal-pathspecs", "diff", "--quiet", base, tree, "--", source)
 		if err != nil {
 			if exitCode(err) == 1 {

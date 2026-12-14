@@ -2246,10 +2246,12 @@ type (
 		Examples []*AcceptanceExample
 		// Behaviors the agreed build must preserve.
 		PreservedBehaviors []string
-		// Service key under services/<service_key>/ owned by this slice assignment in
-		// a System Studio build; modify only non-generated files under
-		// services/<service_key>/ outside design/.
+		// Goa service assigned to this Builder in a system build.
 		ServiceKey *string
+		// Directory relative to working_folder where the Builder edits the assigned
+		// service's handwritten implementation. Leave design, service commands, and
+		// generated files with their owners.
+		ImplementationDir *string
 		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 		// this assignment is bound to.
 		BaseGeneration *int

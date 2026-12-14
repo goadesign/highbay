@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"goa.design/goa/v3/http/codegen"
 
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -65,6 +67,56 @@ var Alerts = Service(%q, func() {
 			assert.ErrorContains(t, err, test.want)
 		})
 	}
+}
+
+// TestGenerateProjectOwnedComposition proves a declared server interceptor is
+// compatible with generated contracts when the project wires its own server.
+func TestGenerateProjectOwnedComposition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the Go toolchain")
+	}
+	alerts := `package design
+import . "goa.design/goa/v3/dsl"
+var audit = Interceptor("audit", func() { Description("Records a request.") })
+var Alerts = Service("alerts", func() {
+ ServerInterceptor(audit)
+ Method("status", func() { Result(String); HTTP(func() { GET("/status"); Response(StatusOK) }) })
+})`
+	intake := httpMCPFixture().design["services/intake/design/design.go"]
+	files := generatedC4Design("http", "", intake, alerts)
+	files = testmodule.Module(t, "example.com/design", "", files)
+
+	packages := []ProjectPackage{
+		{
+			Path: "example.com/design/services/alerts-api", Directory: "services/alerts-api",
+			Name: "api", Imports: []string{"example.com/design/gen/alerts"},
+		},
+		{
+			Path: "example.com/design/services/alerts-api/cmd/run", Directory: "services/alerts-api/cmd/run",
+			Name: "main", Imports: []string{
+				"example.com/design/gen/alerts", "example.com/design/services/alerts-api",
+			},
+		},
+		{
+			Path: "example.com/design/services/intake-api", Directory: "services/intake-api",
+			Name: "api", Imports: []string{"example.com/design/gen/intake"},
+		},
+	}
+	output, err := testEvaluator.GenerateProject(t.Context(), ModuleSnapshot{Files: files}, packages, nil)
+	require.NoError(t, err)
+	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
+	require.NoError(t, err)
+	assert.Equal(t, importguard.ServiceLocation{
+		Composition: importguard.ProjectComposition, Implementation: "services/alerts-api",
+		Command: "services/alerts-api/cmd/run",
+	}, inventory["alerts"].ServiceLocation)
+	assert.Equal(t, importguard.ProjectServiceWithoutCommand, inventory["intake"].Composition)
+	_, clientExists := output["services/intake-api/clients/alerts/client_gen.go"]
+	assert.True(t, clientExists, "the alerts client belongs under the pinned caller directory")
+	assert.Contains(t, output, "gen/alerts/service.go")
+	assert.Contains(t, output, "gen/http/alerts/server/server.go")
+	assert.NotContains(t, output, "services/alerts/cmd/alerts/main.go")
+	assert.NotContains(t, output, "services/alerts/dependencies_gen.go")
 }
 
 func TestC4HTTPCompositionRejectsCustomConstructorDependency(t *testing.T) {

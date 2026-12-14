@@ -14582,10 +14582,12 @@ type BuilderAssignmentResponseBody struct {
 	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Behaviors the agreed build must preserve.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
+	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Directory relative to working_folder where the Builder edits the assigned
+	// service's handwritten implementation. Leave design, service commands, and
+	// generated files with their owners.
+	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`

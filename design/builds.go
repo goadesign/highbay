@@ -292,7 +292,10 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 	Attribute("answers", ArrayOfRequired(ConfirmedAnswer), "Confirmed answers saved with this build.")
 	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Acceptance examples saved with this build.")
 	Attribute("preserved_behaviors", ArrayOfRequired(String), "Behaviors the agreed build must preserve.")
-	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.", func() {
+	Attribute("service_key", String, "Goa service assigned to this Builder in a system build.", func() {
+		MinLength(1)
+	})
+	Attribute("implementation_dir", String, "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.", func() {
 		MinLength(1)
 	})
 	Attribute("base_generation", Int, "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.", func() {

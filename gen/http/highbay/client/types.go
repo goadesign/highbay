@@ -14582,10 +14582,12 @@ type BuilderAssignmentResponseBody struct {
 	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// Behaviors the agreed build must preserve.
 	PreservedBehaviors []*string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
+	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Directory relative to working_folder where the Builder edits the assigned
+	// service's handwritten implementation. Leave design, service commands, and
+	// generated files with their owners.
+	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
@@ -71472,6 +71474,11 @@ func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) 
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
 	if body.BaseGeneration != nil {
 		if *body.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
@@ -71590,6 +71597,11 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
 		}
 	}
 	if body.BaseGeneration != nil {

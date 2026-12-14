@@ -17,6 +17,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -127,7 +128,8 @@ func studioFailedRepairTargets(
 		if suiteClean && nonPassedHoldout > 0 && nonPassedPublic == 0 {
 			noticeKind = NoticeVerificationHoldout
 		} else if suiteClean && nonPassedPublic > 0 {
-			if matchedSvcs, matchedSlots := matchPublicFailureTargets(saved, record, builderView); len(matchedSvcs) > 0 && len(matchedSlots) > 0 {
+			locations := run.Request.StoryContext.ServiceLocations
+			if matchedSvcs, matchedSlots := matchPublicFailureTargets(saved, record, builderView, locations); len(matchedSvcs) > 0 && len(matchedSlots) > 0 {
 				targetServices = matchedSvcs
 				targetSlots = matchedSlots
 			}
@@ -193,18 +195,18 @@ func studioVerificationRepairUnread(
 //     crashing sibling service or failed artifact check can prevent unrelated
 //     scenarios from running with path-free diagnostics.
 //   - Known Story scenarios always include their full transitive service
-//     membership unioned with any explicit services/<svc>/ path references so
+//     membership unioned with any explicit service path references so
 //     caller paths never mask downstream Story participants and unpathed checks
 //     stay covered by the owning flow's service closure.
 //   - Unknown/non-Story scenarios (or inconclusive Story flows) narrow ONLY
 //     when EVERY independent failed check and non-empty scenario error names at
-//     least one slice via services/<svc>/; any unattributed check or error
+//     least one slice at a recorded path. An unattributed check or error
 //     returns (nil, nil) so the caller reopens and wakes every slice and slot.
 //   - Whenever record carries the matching 4-layer SystemEvaluation, all
 //     attributed services expand transitively across C4/Pulse serviceDeps so a
 //     caller path on a non-Story scenario never strands a broken downstream slice.
 func matchPublicFailureTargets(
-	saved buildFile, record storedChangeCard, report verify.BuilderReport,
+	saved buildFile, record storedChangeCard, report verify.BuilderReport, locations map[string]importguard.ServiceLocation,
 ) ([]string, []savedBuilderWorkerSlot) {
 	sliceServices := make(map[string]bool, len(saved.Slices))
 	for _, sl := range saved.Slices {
@@ -235,12 +237,12 @@ func matchPublicFailureTargets(
 			for svc := range flowSvcs {
 				matchedServices[svc] = true
 			}
-			for svc := range matchScenarioServicePaths(saved.Slices, s) {
+			for svc := range matchScenarioServicePaths(saved.Slices, locations, s) {
 				matchedServices[svc] = true
 			}
 			continue
 		}
-		attributed, ok := attributeUnmappedScenarioChecks(saved.Slices, s)
+		attributed, ok := attributeUnmappedScenarioChecks(saved.Slices, locations, s)
 		if !ok {
 			return nil, nil
 		}
@@ -290,17 +292,17 @@ func matchPublicFailureTargets(
 
 // attributeUnmappedScenarioChecks verifies that EVERY independent failure item
 // in an unmapped public scenario (its non-empty Error, every failed check, or
-// its ID when neither is present) names at least one slice service via
-// services/<svc>/. It returns (nil, false) if any independent failure lacks
+// its ID when neither is present) names at least one slice by its saved
+// paths. It returns (nil, false) if any independent failure lacks
 // explicit attribution.
 func attributeUnmappedScenarioChecks(
-	slices []sliceAssignment, s verify.BuilderScenario,
+	slices []sliceAssignment, locations map[string]importguard.ServiceLocation, s verify.BuilderScenario,
 ) (map[string]bool, bool) {
 	out := make(map[string]bool)
 	sawItem := false
 	if s.Error != "" {
 		sawItem = true
-		matched := scanSliceServicePaths(slices, s.Error)
+		matched := scanSliceServicePaths(slices, locations, s.Error)
 		if len(matched) == 0 {
 			return nil, false
 		}
@@ -313,7 +315,7 @@ func attributeUnmappedScenarioChecks(
 			continue
 		}
 		sawItem = true
-		matched := scanSliceServicePaths(slices, chk.Name, chk.Diagnostic)
+		matched := scanSliceServicePaths(slices, locations, chk.Name, chk.Diagnostic)
 		if len(matched) == 0 {
 			return nil, false
 		}
@@ -322,7 +324,7 @@ func attributeUnmappedScenarioChecks(
 		}
 	}
 	if !sawItem {
-		matched := scanSliceServicePaths(slices, s.ID)
+		matched := scanSliceServicePaths(slices, locations, s.ID)
 		if len(matched) == 0 {
 			return nil, false
 		}
@@ -334,15 +336,16 @@ func attributeUnmappedScenarioChecks(
 }
 
 // matchScenarioServicePaths extracts every slice service key referenced via
-// services/<svc>/ paths anywhere in one failed non-holdout scenario's public
-// text.
-func matchScenarioServicePaths(slices []sliceAssignment, s verify.BuilderScenario) map[string]bool {
-	matched := scanSliceServicePaths(slices, s.ID, s.Error)
+// its recorded paths in the text of one failed public scenario.
+func matchScenarioServicePaths(
+	slices []sliceAssignment, locations map[string]importguard.ServiceLocation, s verify.BuilderScenario,
+) map[string]bool {
+	matched := scanSliceServicePaths(slices, locations, s.ID, s.Error)
 	for _, chk := range s.Checks {
 		if chk.Passed {
 			continue
 		}
-		for svc := range scanSliceServicePaths(slices, chk.Name, chk.Diagnostic) {
+		for svc := range scanSliceServicePaths(slices, locations, chk.Name, chk.Diagnostic) {
 			matched[svc] = true
 		}
 	}
@@ -350,15 +353,19 @@ func matchScenarioServicePaths(slices []sliceAssignment, s verify.BuilderScenari
 }
 
 // scanSliceServicePaths extracts slice service keys explicitly referenced via
-// services/<svc>/ at a non-identifier prefix boundary across texts.
-func scanSliceServicePaths(slices []sliceAssignment, texts ...string) map[string]bool {
+// the implementation or command recorded when the run was accepted.
+func scanSliceServicePaths(
+	slices []sliceAssignment, locations map[string]importguard.ServiceLocation, texts ...string,
+) map[string]bool {
 	matched := make(map[string]bool)
 	for _, text := range texts {
 		if text == "" {
 			continue
 		}
 		for _, sl := range slices {
-			if sl.ServiceKey != "" && containsServicePath(text, sl.ServiceKey) {
+			location, found := locations[sl.ServiceKey]
+			if found && (containsServicePath(text, location.Implementation) ||
+				containsServicePath(text, location.Command)) {
 				matched[sl.ServiceKey] = true
 			}
 		}
@@ -366,11 +373,13 @@ func scanSliceServicePaths(slices []sliceAssignment, texts ...string) map[string
 	return matched
 }
 
-// containsServicePath reports whether text references services/<serviceKey>/
-// at the start of text or after a non-identifier byte, preventing names such as
-// external_services/<svc>/ from false-matching slice paths.
-func containsServicePath(text, serviceKey string) bool {
-	needle := "services/" + serviceKey + "/"
+// containsServicePath matches a recorded directory at a path boundary,
+// so a diagnostic about external_services/orders does not match services/orders.
+func containsServicePath(text, dir string) bool {
+	if dir == "" || dir == "." {
+		return false
+	}
+	needle := dir + "/"
 	for offset := 0; offset < len(text); {
 		idx := strings.Index(text[offset:], needle)
 		if idx < 0 {
@@ -386,7 +395,7 @@ func containsServicePath(text, serviceKey string) bool {
 }
 
 // isPathIdentByte reports whether b belongs to an identifier token that should
-// not immediately precede "services/".
+// not immediately precede a recorded service directory.
 func isPathIdentByte(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') ||
 		(b >= '0' && b <= '9') || b == '_' || b == '-'

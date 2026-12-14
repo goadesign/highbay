@@ -51300,6 +51300,11 @@ components:
                         - Ut sint illum dolorem omnis.
                         - Dignissimos iste.
                         - Minus ex rem.
+                implementation_dir:
+                    type: string
+                    description: Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.
+                    example: w8
+                    minLength: 1
                 in_force:
                     type: boolean
                     description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.
@@ -51333,7 +51338,7 @@ components:
                     example: Qui debitis libero suscipit.
                 service_key:
                     type: string
-                    description: Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.
+                    description: Goa service assigned to this Builder in a system build.
                     example: "5"
                     minLength: 1
                 working_folder:
@@ -51515,6 +51520,7 @@ components:
                     - Ut sint illum dolorem omnis.
                     - Dignissimos iste.
                     - Minus ex rem.
+                implementation_dir: w8
                 in_force: false
                 preserved_behaviors:
                     - Eius harum aliquam delectus autem sunt odio.
@@ -51708,6 +51714,7 @@ components:
                                     - Ut sint illum dolorem omnis.
                                     - Dignissimos iste.
                                     - Minus ex rem.
+                                implementation_dir: w8
                                 in_force: false
                                 preserved_behaviors:
                                     - Eius harum aliquam delectus autem sunt odio.
@@ -51853,6 +51860,7 @@ components:
                                     - Ut sint illum dolorem omnis.
                                     - Dignissimos iste.
                                     - Minus ex rem.
+                                implementation_dir: w8
                                 in_force: false
                                 preserved_behaviors:
                                     - Eius harum aliquam delectus autem sunt odio.
@@ -51998,6 +52006,7 @@ components:
                                     - Ut sint illum dolorem omnis.
                                     - Dignissimos iste.
                                     - Minus ex rem.
+                                implementation_dir: w8
                                 in_force: false
                                 preserved_behaviors:
                                     - Eius harum aliquam delectus autem sunt odio.

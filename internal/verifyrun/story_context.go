@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -39,6 +41,9 @@ type (
 		Agreements []AgreementEvidence `json:"agreements,omitempty"`
 		// CheckedServices names the services whose existing checks passed for the candidate.
 		CheckedServices []string `json:"checked_services,omitempty"`
+		// ServiceLocations records where those services lived at acceptance.
+		// Failure diagnostics refer to these paths even after the build moves.
+		ServiceLocations map[string]importguard.ServiceLocation `json:"service_locations,omitempty"`
 		// TestCoverage freezes the selected accepted writer report; old and
 		// operator-evaluator requests omit it rather than invent a statement.
 		TestCoverage *TestCoverageSnapshot `json:"test_coverage,omitempty"`
@@ -140,7 +145,7 @@ func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
 		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil || s.StudioBuild || len(s.Stories) != 0 || s.TestCoverage != nil ||
-			len(s.Agreements) != 0 || len(s.CheckedServices) != 0 {
+			len(s.Agreements) != 0 || len(s.CheckedServices) != 0 || len(s.ServiceLocations) != 0 {
 			return errors.New("not-recorded Story context must not carry build evidence")
 		}
 	case StoryRecorded:
@@ -152,6 +157,11 @@ func (s StoryContext) check() error {
 		}
 		if len(s.Agreements) != 0 && (s.TargetID == "" || s.BaseGeneration == nil) {
 			return errors.New("recorded agreements require their target and base generation")
+		}
+		for service := range s.ServiceLocations {
+			if !s.StudioBuild || !slices.Contains(s.CheckedServices, service) {
+				return fmt.Errorf("recorded location for unchecked service %q", service)
+			}
 		}
 		seen := make(map[string]bool, len(s.Agreements))
 		for _, agreement := range s.Agreements {

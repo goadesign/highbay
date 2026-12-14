@@ -318,6 +318,10 @@ var reply string
 	require.NoError(t, err)
 	assert.Equal(t, next.ID, req.StoryContext.TargetID)
 	assert.Equal(t, []string{"alpha", "beta"}, req.StoryContext.CheckedServices)
+	assert.Equal(t, map[string]importguard.ServiceLocation{
+		"alpha": importguard.HighbayServiceLocation("alpha"),
+		"beta":  importguard.HighbayServiceLocation("beta"),
+	}, req.StoryContext.ServiceLocations)
 }
 
 // TestStudioVerificationInputsCurrentAndRepairWakeupRouting verifies:
@@ -339,7 +343,13 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute},
 	})
 	card := buildableChange(t, cp, "chg-wakeup")
-	g0 := productionBuildGit(t, cp.activeWorkspaceDir, "rev-parse", "HEAD")
+	project := productionBuildGit(t, cp.activeWorkspaceDir, "rev-parse", "HEAD")
+	g0 := writeAssignmentInventoryFixture(t, cp, project, `{
+		"intake":{"service_package":"gen/intake","composition":"highbay","implementation_dir":"services/intake",
+			"command_dir":"services/intake/cmd/intake","generated":[],"clients":[]},
+		"triage":{"service_package":"gen/triage","composition":"highbay","implementation_dir":"services/triage",
+			"command_dir":"services/triage/cmd/triage","generated":[],"clients":[]}
+	}`)
 	assembled := strings.Repeat("2", 40)
 	testsCommit := strings.Repeat("3", 40)
 	startedAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
@@ -418,6 +428,11 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			TargetID:        targetID,
 			BaseGeneration:  &gen1,
 			CheckedServices: []string{"intake", "triage"},
+			ServiceLocations: map[string]importguard.ServiceLocation{
+				"intake": importguard.HighbayServiceLocation("intake"),
+				"triage": importguard.HighbayServiceLocation("triage"),
+			},
+			StudioBuild: true,
 		},
 	}
 	assert.True(t, cp.verificationInputsCurrent(rec, saved, true, currentReq))

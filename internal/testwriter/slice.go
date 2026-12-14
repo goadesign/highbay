@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 type (
@@ -57,10 +59,10 @@ func TransplantOntoBase(
 // TransplantServiceOntoBase carries a Studio Builder's commits and takes
 // reproducible generated files from the new base when they conflict.
 func TransplantServiceOntoBase(
-	ctx context.Context, project, prefix, service, oldBase, newBase, tipCommit string,
+	ctx context.Context, project, prefix, serviceDir, oldBase, newBase, tipCommit string,
 ) (string, []string, error) {
 	return transplantOntoBase(ctx, project, oldBase, newBase, tipCommit, generatedReplay{
-		prefix: cleanRepoPrefix(prefix), service: service,
+		prefix: cleanRepoPrefix(prefix), serviceDir: serviceDir,
 	})
 }
 
@@ -110,7 +112,7 @@ func transplantOntoBase(
 	prevParent := oldB
 	for _, c := range commits {
 		mergedTree, paths, mErr := mergeTreeOnto(ctx, project, prevParent, cur, c)
-		if mErr == nil && len(paths) > 0 && (generated.tester || generated.service != "") {
+		if mErr == nil && len(paths) > 0 && (generated.tester || generated.serviceDir != "") {
 			mergedTree, paths, mErr = generated.resolve(ctx, project, newB, mergedTree, paths)
 		}
 		if mErr != nil || len(paths) > 0 {
@@ -133,11 +135,12 @@ func transplantOntoBase(
 // CheckSliceOwnedPaths compares commit against baseCommit in project and
 // returns the sorted repository-relative paths (adjusted by repoPrefix when the
 // module lives in a repository subfolder) that violate slice ownership for
-// serviceKey. A Builder slice for serviceKey may add, edit, or delete only
-// handwritten files under services/<serviceKey>/ outside services/<serviceKey>/design/,
-// services/<serviceKey>/cmd/<serviceKey>/main.go, and any *_gen.go file.
+// the service location recorded in the build base. Builders edit the
+// implementation, while authored design, composition and generated files
+// stay under their existing owners.
 func CheckSliceOwnedPaths(
-	ctx context.Context, project, repoPrefix, baseCommit, commit, serviceKey string,
+	ctx context.Context, project, repoPrefix, baseCommit, commit string,
+	location importguard.ServiceLocation,
 ) (changed, disallowed []string, treeDigest string, err error) {
 	b, err := requireCommit(ctx, project, baseCommit)
 	if err != nil {
@@ -182,7 +185,7 @@ func CheckSliceOwnedPaths(
 			disallowed = append(disallowed, modRel)
 			continue
 		}
-		allowed, aErr := isSlicePathAllowedInCommit(ctx, project, b, c, cleanPrefix, serviceKey, modRel)
+		allowed, aErr := isSlicePathAllowedInCommit(ctx, project, b, c, cleanPrefix, modRel, location)
 		if aErr != nil {
 			return nil, nil, "", aErr
 		}
@@ -200,9 +203,10 @@ func CheckSliceOwnedPaths(
 // CheckSliceWorkingTreePaths inspects every staged, unstaged, and untracked
 // path in copyRoot (without CopyFacts's 5-entry display cap) and returns the
 // sorted changed paths and the subset that violates slice ownership or adds
-// a non-regular file type relative to baseCommit for serviceKey.
+// a non-regular file type relative to baseCommit for the assigned service.
 func CheckSliceWorkingTreePaths(
-	ctx context.Context, project, copyRoot, repoPrefix, baseCommit, serviceKey string,
+	ctx context.Context, project, copyRoot, repoPrefix, baseCommit string,
+	location importguard.ServiceLocation,
 ) (changed, disallowed []string, err error) {
 	b, err := requireCommit(ctx, project, baseCommit)
 	if err != nil {
@@ -250,7 +254,7 @@ func CheckSliceWorkingTreePaths(
 			disallowed = append(disallowed, modRel)
 			continue
 		}
-		allowed, aErr := isSlicePathAllowedInWorktree(ctx, project, copyRoot, b, cleanPrefix, serviceKey, modRel)
+		allowed, aErr := isSlicePathAllowedInWorktree(ctx, project, copyRoot, b, cleanPrefix, modRel, location)
 		if aErr != nil {
 			return nil, nil, aErr
 		}
@@ -263,19 +267,25 @@ func CheckSliceWorkingTreePaths(
 	return slices.Compact(changed), slices.Compact(disallowed), nil
 }
 
-// IsSliceWritablePath reports whether slash-separated module-relative path rel
-// may be created, modified, or deleted by the Builder slice for serviceKey.
-func IsSliceWritablePath(serviceKey, rel string) bool {
-	prefix := "services/" + serviceKey + "/"
-	if !strings.HasPrefix(rel, prefix) {
+// IsSliceWritablePath reports whether the assignment admits a change to
+// the module-relative file rel.
+func IsSliceWritablePath(location importguard.ServiceLocation, rel string) bool {
+	sub, owned := strings.CutPrefix(rel, location.Implementation+"/")
+	if !owned {
 		return false
 	}
-	sub := strings.TrimPrefix(rel, prefix)
 	if sub == "" || strings.HasPrefix(sub, "design/") || sub == "design" {
 		return false
 	}
-	if sub == "cmd/"+serviceKey+"/main.go" {
-		return false
+	switch location.Composition {
+	case importguard.HighbayComposition:
+		if rel == path.Join(location.Command, "main.go") {
+			return false
+		}
+	case importguard.ProjectComposition:
+		if strings.HasPrefix(rel, location.Command+"/") {
+			return false
+		}
 	}
 	base := path.Base(sub)
 	if strings.HasSuffix(base, "_gen.go") ||
@@ -460,7 +470,7 @@ func (w WorkingCopy) JoinSlice(
 // path, overlapping base edit, or content conflict leaves w's authored files,
 // index, and branch ref completely untouched.
 func (w WorkingCopy) RebaseSliceOntoBase(
-	ctx context.Context, role Role, sliceBranch, oldBase, newBase string,
+	ctx context.Context, role Role, sliceBranch, oldBase, newBase, serviceDir string,
 ) (SliceRebaseOutcome, string, CopyFacts, error) {
 	if err := w.opened(); err != nil {
 		return 0, "", CopyFacts{}, err
@@ -503,8 +513,7 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	if alreadyOnNew {
 		return SliceRebased, oldHead, facts, nil
 	}
-	_, service, _ := ParseSliceBranch(sliceBranch)
-	generated := generatedReplay{prefix: cleanPrefix, service: service, tester: role == TestsRole}
+	generated := generatedReplay{prefix: cleanPrefix, serviceDir: serviceDir, tester: role == TestsRole}
 	newTip, conflict, err := transplantOntoBase(ctx, w.dir, oldBase, newBase, oldHead, generated)
 	if err != nil {
 		// CommandContext can report a killed process without its context
@@ -614,9 +623,9 @@ func stripRepoPrefix(repoRel, cleanPrefix string) (string, bool) {
 }
 
 // clientPackageSubpath returns the client package name and subpath inside
-// services/<serviceKey>/clients/<pkg>/ when modRel targets a client directory.
-func clientPackageSubpath(serviceKey, modRel string) (pkg, rest string, ok bool) {
-	prefix := "services/" + serviceKey + "/clients/"
+// the selected implementation’s clients/ directory when modRel names a client file.
+func clientPackageSubpath(serviceDir, modRel string) (pkg, rest string, ok bool) {
+	prefix := serviceDir + "/clients/"
 	after, found := strings.CutPrefix(modRel, prefix)
 	if !found {
 		return "", "", false
@@ -628,12 +637,12 @@ func clientPackageSubpath(serviceKey, modRel string) (pkg, rest string, ok bool)
 	return pkg, rest, true
 }
 
-// isInternalClientDir reports whether services/<serviceKey>/clients/<pkg>/ in
+// isInternalClientDir reports whether a client package in
 // baseCommit contains Highbay-generated internal client files.
 func isInternalClientDir(
-	ctx context.Context, project, baseCommit, cleanPrefix, serviceKey, pkg string,
+	ctx context.Context, project, baseCommit, cleanPrefix, serviceDir, pkg string,
 ) (bool, error) {
-	dirRel := "services/" + serviceKey + "/clients/" + pkg
+	dirRel := path.Join(serviceDir, "clients", pkg)
 	if cleanPrefix != "" {
 		dirRel = cleanPrefix + "/" + dirRel
 	}
@@ -654,10 +663,11 @@ func isInternalClientDir(
 // against baseCommit and commit, permitting external client mocks only when the
 // client directory is not an internal generated client and contains client.go.
 func isSlicePathAllowedInCommit(
-	ctx context.Context, project, baseCommit, commit, cleanPrefix, serviceKey, modRel string,
+	ctx context.Context, project, baseCommit, commit, cleanPrefix, modRel string,
+	location importguard.ServiceLocation,
 ) (bool, error) {
-	if pkg, rest, isClient := clientPackageSubpath(serviceKey, modRel); isClient {
-		internal, err := isInternalClientDir(ctx, project, baseCommit, cleanPrefix, serviceKey, pkg)
+	if pkg, rest, isClient := clientPackageSubpath(location.Implementation, modRel); isClient {
+		internal, err := isInternalClientDir(ctx, project, baseCommit, cleanPrefix, location.Implementation, pkg)
 		if err != nil {
 			return false, err
 		}
@@ -665,7 +675,7 @@ func isSlicePathAllowedInCommit(
 			return false, nil
 		}
 		if rest == "mocks/mock_gen.go" {
-			clientRel := "services/" + serviceKey + "/clients/" + pkg + "/client.go"
+			clientRel := path.Join(location.Implementation, "clients", pkg, "client.go")
 			if cleanPrefix != "" {
 				clientRel = cleanPrefix + "/" + clientRel
 			}
@@ -676,16 +686,17 @@ func isSlicePathAllowedInCommit(
 			return strings.TrimSpace(out) == clientRel, nil
 		}
 	}
-	return IsSliceWritablePath(serviceKey, modRel), nil
+	return IsSliceWritablePath(location, modRel), nil
 }
 
 // isSlicePathAllowedInWorktree checks slice path ownership for one dirty working
 // tree path against baseCommit and copyRoot.
 func isSlicePathAllowedInWorktree(
-	ctx context.Context, project, copyRoot, baseCommit, cleanPrefix, serviceKey, modRel string,
+	ctx context.Context, project, copyRoot, baseCommit, cleanPrefix, modRel string,
+	location importguard.ServiceLocation,
 ) (bool, error) {
-	if pkg, rest, isClient := clientPackageSubpath(serviceKey, modRel); isClient {
-		internal, err := isInternalClientDir(ctx, project, baseCommit, cleanPrefix, serviceKey, pkg)
+	if pkg, rest, isClient := clientPackageSubpath(location.Implementation, modRel); isClient {
+		internal, err := isInternalClientDir(ctx, project, baseCommit, cleanPrefix, location.Implementation, pkg)
 		if err != nil {
 			return false, err
 		}
@@ -693,7 +704,7 @@ func isSlicePathAllowedInWorktree(
 			return false, nil
 		}
 		if rest == "mocks/mock_gen.go" {
-			clientRel := "services/" + serviceKey + "/clients/" + pkg + "/client.go"
+			clientRel := path.Join(location.Implementation, "clients", pkg, "client.go")
 			if cleanPrefix != "" {
 				clientRel = cleanPrefix + "/" + clientRel
 			}
@@ -707,7 +718,7 @@ func isSlicePathAllowedInWorktree(
 			return info.Mode().IsRegular(), nil
 		}
 	}
-	return IsSliceWritablePath(serviceKey, modRel), nil
+	return IsSliceWritablePath(location, modRel), nil
 }
 
 // isEarlierBuilderBranch reports whether rawBranch is an earlier numbered

@@ -1262,6 +1262,8 @@ func newStudioBuildHarness(
 	}
 	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
+	// This fixture models a managed starter before its first committed service.
+	cp.studioGenerate = cp.evaluator.Generate
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	return repo, tracker, cp
 }
