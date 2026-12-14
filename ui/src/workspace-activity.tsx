@@ -450,7 +450,7 @@ function describeAgent(
   return {
     row: {
       title: name,
-      detail: firstTurnRecovery ? "First turn used no Highbay tools" : sent ?? (tone === "working" ? step?.title ?? detail : detail),
+      detail: firstTurnRecovery ? needsYouLabel : sent ?? (tone === "working" ? step?.title ?? detail : detail),
       tone, count: step?.count, action: recovery ?? action,
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,

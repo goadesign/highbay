@@ -1913,6 +1913,24 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     document.querySelector("main")?.textContent.includes("The Architect hasn’t opened this request")`)).timed_out) {
     throw new Error("The first turn without Highbay tools did not ask for recovery");
   }
+  for (const [width, height] of [[1280, 820], [390, 844]]) {
+    await setViewport(tab, width, height, width === 390);
+    const label = await until(tab, `(() => {
+      const line = document.querySelector(".workspace-activity-panel .activity-panel-line");
+      return window.innerWidth === ${width} && line?.querySelector(".activity-panel-separator") &&
+        line.textContent.includes("Architect") && line.clientWidth > 0
+        ? { text: line.textContent.trim(), width: line.clientWidth, contentWidth: line.scrollWidth }
+        : null;
+    })()`);
+    if (label.timed_out || label.value.contentWidth > label.value.width) {
+      throw new Error(`The collapsed recovery label was truncated at ${width}px: ${JSON.stringify(label.value)}`);
+    }
+    if (label.value.text !== "Architect · Needs you") {
+      throw new Error(`The collapsed recovery label should name Needs you: ${label.value.text}`);
+    }
+  }
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-shelf");
+  await setViewport(tab, 1440, 900);
   await openTray();
   await captureBriefScreens(tab, input.capture_directory, "first-turn-needs-you", openTray);
   const beforeReload = await evaluate(tab, "performance.timeOrigin");
