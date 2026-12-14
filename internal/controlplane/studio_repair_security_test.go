@@ -411,21 +411,36 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	require.NoError(t, os.Remove(requestFile))
 	require.NoError(t, os.Mkdir(requestFile, 0o700))
 
-	_, listErr := cp.GetBuilderAssignment(builder)
-	require.Error(t, listErr)
-	assert.NotContains(t, listErr.Error(), f.cfg.RunsDir, "GetBuilderAssignment must not leak runsDir")
+	// The unreadable record names no target, so it holds nothing: the
+	// Builder assignment read waits for verification instead of
+	// deriving work, and no error names the private runs directory.
+	outcome, err := cp.GetBuilderAssignment(builder)
+	require.NoError(t, err)
+	waiting, ok := outcome.Work.AsWaiting()
+	require.True(t, ok, "builder assignment waits while its evidence cannot be read")
+	assert.Equal(t, "verification", waiting.Reason)
 
-	_, buildErr := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
-	require.Error(t, buildErr)
-	assert.NotContains(t, buildErr.Error(), f.cfg.RunsDir, "GetBuild must not leak runsDir")
+	// GetBuild never drops the recorded approval silently: it stands,
+	// marked unverified with the reason, and names no private path.
+	built, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	started, ok := built.Build.AsStarted()
+	require.True(t, ok)
+	require.NotNil(t, started.UnverifiedApproval, "the approval is shown marked unreadable, not dropped")
+	assert.Equal(t, approval.RunID, started.UnverifiedApproval.Approval.RunID)
+	assert.Contains(t, started.UnverifiedApproval.Reason, "can't be read")
+	rawBuilt, err := json.Marshal(built)
+	require.NoError(t, err)
+	assert.NotContains(t, string(rawBuilt), f.cfg.RunsDir, "GetBuild must not leak runsDir")
 
-	_, failedErr := cp.latestCurrentStudioFailedRun(t.Context(), build, rec, "alice@example.com")
-	require.Error(t, failedErr)
-	assert.NotContains(t, failedErr.Error(), f.cfg.RunsDir, "latestCurrentStudioFailedRun must not leak runsDir")
-
-	_, _, stageErr := cp.projectChangeStage(t.Context(), rec, &build)
-	require.Error(t, stageErr)
-	assert.NotContains(t, stageErr.Error(), f.cfg.RunsDir, "projectChangeStage must not leak runsDir")
+	// No readable failed run remains to repair, and the stage stays at
+	// the build step: the torn record names nothing to hold them.
+	failed, err := cp.latestCurrentStudioFailedRun(t.Context(), build, rec, "alice@example.com")
+	require.NoError(t, err)
+	assert.Nil(t, failed)
+	stage, _, err := cp.projectChangeStage(t.Context(), rec, &build)
+	require.NoError(t, err)
+	assert.Equal(t, "build", stage)
 
 	_, approveErr := cp.ApproveMerge(user, reviewApprovalPayload(f))
 	require.Error(t, approveErr)

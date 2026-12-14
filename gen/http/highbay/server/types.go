@@ -12030,8 +12030,8 @@ type AgentWrittenTestsResponseBody struct {
 type UnverifiedApprovalResponseBody struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *PromotionApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
@@ -14230,6 +14230,10 @@ type StartedBuildResponseBody struct {
 	// The waiver and later review evidence for this build's agreement, when the
 	// agreement is still in force and the person waived review.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
+	// The recorded approval whose saved verification run cannot be read back, with
+	// the reason. The approval stands as recorded; get_build never drops it
+	// silently. Absent when there is no recorded approval or its run still reads.
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
 	// Whether the user has taken this build: building until a verification of it
 	// passes; passed with the commits to merge; merged once the branch checked out
 	// in the project folder holds the commits of one passed run, the builder's

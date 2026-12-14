@@ -188,17 +188,18 @@ func (c *ControlPlane) projectChangeStage(
 		span.End()
 		return "", "", errBuildRunsUnreadable
 	}
-	if buildRunsHeld(runs, damaged) {
-		// A damaged run newer than this change's newest readable run
-		// may hide the pass that advances the stage: refuse rather than
-		// silently reporting the build step.
+	if targetLatestUnknown(runs, damaged, *build) {
+		// The newest target's latest result is unknown: it may hide the
+		// pass that advances the stage, so refuse rather than silently
+		// reporting the build step.
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,
 			"highbay.controlplane.read_project_runs",
 			trace.WithAttributes(attribute.String("highbay.change_id", record.card.ChangeID)),
 		)
+		target := build.newestAcceptedTarget()
 		for _, d := range damaged {
-			if len(runs) == 0 || d.HoldsOver(runs[0].Request.AcceptedAt, runs[0].Request.RunID) {
+			if target != nil && d.TargetID == target.ID {
 				span.RecordError(d.Err)
 				break
 			}

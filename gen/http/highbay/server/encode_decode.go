@@ -16801,6 +16801,9 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(v.EarlyAgreementReview)
 	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(v.UnverifiedApproval)
+	}
 	if v.Taking.Kind() != "" {
 		switch string(v.Taking.Kind()) {
 		case "building":

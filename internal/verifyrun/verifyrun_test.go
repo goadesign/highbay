@@ -701,6 +701,53 @@ func TestDamagedReplayHoldsNothing(t *testing.T) {
 	assert.True(t, found)
 }
 
+// TestTargetLatestUnknown checks the shared latest-result predicate: a
+// damaged run naming the target newer than its newest readable run (or
+// with none left) makes the latest result unknown; damage naming another
+// target, naming no target, or older than a readable run never does.
+func TestTargetLatestUnknown(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+	run := func(id, target string, accepted time.Time) Run {
+		return Run{Request: Request{
+			RunID: id, AcceptedAt: accepted,
+			StoryContext: StoryContext{TargetID: target},
+		}}
+	}
+	damaged := func(id, target string, accepted time.Time) DamagedRun {
+		return DamagedRun{RunID: id, TargetID: target, AcceptedAt: accepted}
+	}
+	readable := []Run{run("11111111111111111111111111111111", "target-1", at)}
+	cases := []struct {
+		name    string
+		runs    []Run
+		damaged []DamagedRun
+		want    bool
+	}{
+		{name: "no damage", runs: readable},
+		{name: "newer damage names the target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at.Add(time.Hour))}, want: true},
+		{name: "older damage names the target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at.Add(-time.Hour))}},
+		{name: "newer damage names another target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-2", at.Add(time.Hour))}},
+		{name: "newer damage names no target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "", at.Add(time.Hour))}},
+		{name: "damage with no readable run of the target", runs: []Run{run("11111111111111111111111111111111", "target-2", at)},
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at)}, want: true},
+		{name: "newest readable run of the target governs", runs: []Run{
+			run("11111111111111111111111111111111", "target-1", at),
+			run("33333333333333333333333333333333", "target-1", at.Add(2*time.Hour)),
+		}, damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at.Add(time.Hour))}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.want, TargetLatestUnknown(tc.runs, tc.damaged, "target-1"))
+		})
+	}
+}
+
 // writeListedRun saves a run under root as Start publishes it: request.json
 // naming owner, changeID, and acceptedAt, the run's lock file, and, when
 // resultBody is not empty, result.json.

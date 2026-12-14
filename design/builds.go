@@ -211,6 +211,7 @@ var StartedBuild = Type("StartedBuild", func() {
 	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Examples saved when this build started; later revisions do not replace them.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.")
+	Attribute("unverified_approval", UnverifiedApproval, "The recorded approval whose saved verification run cannot be read back, with the reason. The approval stands as recorded; get_build never drops it silently. Absent when there is no recorded approval or its run still reads.")
 	OneOf("taking", "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.", func() {
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")

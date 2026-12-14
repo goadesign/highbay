@@ -106,6 +106,31 @@ func TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished(t *testing.T) {
 	assert.Nil(t, list.Changes[0].LatestVerification)
 }
 
+// TestStartRefusesOverOpenBuildWithUnknownLatestResult checks that
+// starting a new build while the open build's newest target has an
+// unknown latest result (its only run unreadable) refuses with the
+// check-again recovery instead of silently starting over it.
+func TestStartRefusesOverOpenBuildWithUnknownLatestResult(t *testing.T) {
+	t.Parallel()
+	runs := t.TempDir()
+	cp := newBuildControlPlane(t, Options{RunsDir: runs})
+	card := buildableChange(t, cp, "x")
+	next := buildableChange(t, cp, "y")
+	saved := saveAssignedBuildFixture(t, cp, card)
+	cp.mu.RLock()
+	story, err := cp.acceptedVerificationStory(saved, saved.newestAcceptedTarget(), nil)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	id := strings.Repeat("a", 32)
+	writeListedRunAt(t, runs, "alice@example.com", card, id, saved.StartedAt, true, strings.Repeat("1", 40), story)
+	require.NoError(t, os.WriteFile(filepath.Join(runs, id, "result.json"), []byte("{"), 0o600))
+	_, err = addSingleAgreement(cp, asCaller("alice@example.com", CallerUser), &genhighbay.BuildAgreement{
+		ChangeID: next.ChangeID, RequestRevision: next.RequestRevision,
+	})
+	require.Error(t, err, "starting over a build whose latest result is unknown must refuse")
+	assert.Contains(t, err.Error(), "The latest verification run couldn't be read; check again")
+}
+
 // TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears uses real Git
 // history with a durable fixture report. Moving a ref after the report passed
 // must not erase that pass, make the page unreadable, or require new consent.

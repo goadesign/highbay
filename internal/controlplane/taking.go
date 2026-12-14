@@ -26,32 +26,36 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 }
 
 // errBuildRunsUnreadable is the sanitized failure build-history reads
-// return when damaged saved runs hold the build: a damaged run of this
-// build newer than its newest readable run (or any damaged run of the
-// build when nothing readable remains). Decisions fed by these reads —
-// the build's disposition, Builder work, the target pause, taking — must
-// refuse rather than treat possibly-passed evidence as unfinished.
-// Listings degrade per change (see readProjectChanges) instead of
-// failing the whole list on this error.
+// return when the newest target's latest result is unknown: a damaged
+// run naming that target is newer than the target's newest readable run
+// (or no readable run of the target remains), the same hold approval
+// applies through LatestTargetRequest. Readers of the latest result
+// treat unknown as neither passed nor failed: disposition, target
+// pause, taking, and start refuse on this error instead of treating
+// possibly-passed evidence as unfinished, while the Builder assignment
+// read waits for verification to run again. Listings degrade per change
+// (see readProjectChanges) instead of failing the whole list on it.
 var errBuildRunsUnreadable = errors.New("saved verification records could not be read")
 
-// buildRunsHeld reports whether any damaged run of the build holds it:
-// damage newer than the newest readable run (runs arrive newest first),
-// or any damage when no readable run remains.
-func buildRunsHeld(runs []verifyrun.Run, damaged []verifyrun.DamagedRun) bool {
-	for _, d := range damaged {
-		if len(runs) == 0 || d.HoldsOver(runs[0].Request.AcceptedAt, runs[0].Request.RunID) {
-			return true
-		}
+// targetLatestUnknown reports whether the build's newest accepted
+// target's latest result is unknown in one build listing, with the same
+// predicate approval applies per target.
+func targetLatestUnknown(runs []verifyrun.Run, damaged []verifyrun.DamagedRun, saved buildFile) bool {
+	target := saved.newestAcceptedTarget()
+	if target == nil {
+		return false
 	}
-	return false
+	return verifyrun.TargetLatestUnknown(runs, damaged, target.ID)
 }
 
-// readBuildRuns reads one numbered build's history, newest first. It records
-// failures on a span and omits private evaluator directory paths from errors.
-func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved buildFile) ([]verifyrun.Run, error) {
+// buildRunsWithDamage reads one numbered build's history and its damaged
+// records without judging the latest result. It records failures on a
+// span and omits private evaluator directory paths from errors.
+func (c *ControlPlane) buildRunsWithDamage(
+	ctx context.Context, owner string, saved buildFile,
+) ([]verifyrun.Run, []verifyrun.DamagedRun, error) {
 	if c.runsDir == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	runs, damaged, err := verifyrun.ListBuild(c.runsDir, owner, saved.Number, saved.StartedAt)
 	if err != nil {
@@ -63,19 +67,33 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read build verification runs")
 		span.End()
-		return nil, errBuildRunsUnreadable
+		return nil, nil, errBuildRunsUnreadable
 	}
-	if buildRunsHeld(runs, damaged) {
-		// The damaged record may hide this build's pass: refuse here so
-		// no caller silently replaces the build, drops it, or sends the
-		// Builder back to work. The cause stays on the span.
+	return runs, damaged, nil
+}
+
+// readBuildRuns reads one numbered build's history, newest first, refusing
+// while the newest target's latest result is unknown. Older damaged runs
+// are contained: newer readable evidence governs, and the damage is
+// recorded on the span without hiding the history.
+func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved buildFile) ([]verifyrun.Run, error) {
+	runs, damaged, err := c.buildRunsWithDamage(ctx, owner, saved)
+	if err != nil {
+		return nil, err
+	}
+	if targetLatestUnknown(runs, damaged, saved) {
+		// The damaged record may hide this target's latest result:
+		// refuse here so no caller silently replaces the build, drops
+		// it, or derives work from an older result. The cause stays on
+		// the span.
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,
 			"highbay.controlplane.read_build_runs",
 			trace.WithAttributes(attribute.String("highbay.change_id", saved.ChangeID)),
 		)
+		target := saved.newestAcceptedTarget()
 		for _, d := range damaged {
-			if len(runs) == 0 || d.HoldsOver(runs[0].Request.AcceptedAt, runs[0].Request.RunID) {
+			if target != nil && d.TargetID == target.ID {
 				span.RecordError(d.Err)
 				break
 			}
@@ -84,8 +102,6 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 		span.End()
 		return nil, errBuildRunsUnreadable
 	}
-	// Older damaged runs are contained: newer readable evidence governs,
-	// and the damage is recorded on the span without hiding the history.
 	c.recordDamagedRuns(ctx, "highbay.controlplane.read_build_runs", saved.ChangeID, damaged)
 	return runs, nil
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -146,6 +147,14 @@ func (c *ControlPlane) startNumberedBuild(
 			file: open, inForce: buildInForce(open, openCard), storedEvaluator: c.storedEvaluator(),
 		}, base)
 		if err != nil {
+			if errors.Is(err, errBuildRunsUnreadable) {
+				// The open build's newest target has an unknown latest
+				// result: starting over it would silently discard
+				// evidence that may already have passed.
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read the open build's passed runs")
+				return nil, genhighbay.MakeConflict(errors.New("The latest verification run couldn't be read; check again before starting a new build over this one."))
+			}
 			return nil, recordBuildError(span, err, "read the open build's passed runs")
 		}
 		if isOpenTarget(openProgress) {

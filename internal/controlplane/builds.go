@@ -121,19 +121,16 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	if err != nil {
 		return nil, err
 	}
-	if c.recordedApprovalRunUnreadable(record, saved, runs) {
-		// The run behind this build's recorded approval cannot be read
-		// and no readable passed run of its target remains: rendering
-		// the build without that evidence would silently un-approve it.
-		// GetChange still answers with the approval marked unverified.
-		return nil, errBuildRunsUnreadable
-	}
 	if _, notStarted := result.Build.AsNotStarted(); notStarted {
 		landing := state.mergedAgreements()[p.ChangeID].change(record)
 		if landing != nil && landing.RequestRevision == record.agreedRevision() {
 			result.Build = genhighbay.NewChangeBuildStateMerged(landing)
 		}
 	} else if build, started := result.Build.AsStarted(); started && saved.newestAcceptedTarget() != nil {
+		// The recorded approval stands even when the saved record behind
+		// it cannot be read back: show it marked unverified, never drop
+		// it silently from the build.
+		build.UnverifiedApproval = c.unverifiedApprovalForBuild(record)
 		observed, err := c.team.Service.ReadWorkspaceTeam(ctx)
 		if err != nil {
 			return nil, err
@@ -147,34 +144,22 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	return result, nil
 }
 
-// recordedApprovalRunUnreadable reports whether the card's recorded
-// approval belongs to this build's target, its run cannot be read, and no
-// readable passed run of that target remains in the build history. An
-// approval from an earlier build, or one superseded by a readable pass, is
-// the card readers' unverified-approval concern, not a build-refusal.
-func (c *ControlPlane) recordedApprovalRunUnreadable(
-	record storedChangeCard, saved buildFile, runs []verifyrun.Run,
-) bool {
+// unverifiedApprovalForBuild returns the card's recorded approval marked
+// unverified when the saved verification run behind it cannot be read
+// back. The approval stands as recorded (it was made while its run
+// read); only its current proof is missing, named in the reason.
+func (c *ControlPlane) unverifiedApprovalForBuild(record storedChangeCard) *genhighbay.UnverifiedApproval {
 	approval := record.card.Approval
 	if approval == nil || c.runsDir == "" {
-		return false
+		return nil
 	}
-	if !slices.ContainsFunc(saved.Targets, func(target publishedBuildTarget) bool {
-		return target.ID == string(approval.TargetID)
-	}) {
-		return false
+	if _, _, err := verifyrun.Read(c.runsDir, approval.RunID); err == nil {
+		return nil
 	}
-	for _, run := range runs {
-		if run.Request.RunID == approval.RunID {
-			return false
-		}
-		if run.Request.StoryContext.TargetID == string(approval.TargetID) &&
-			run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
-			return false
-		}
+	return &genhighbay.UnverifiedApproval{
+		Approval: approval,
+		Reason:   "Approved. The verification record behind this approval can't be read. Verify the current candidate again to replace its evidence.",
 	}
-	_, _, err := verifyrun.Read(c.runsDir, approval.RunID)
-	return err != nil
 }
 
 // GetTestFindings returns, for the owner's page, the text of the findings of

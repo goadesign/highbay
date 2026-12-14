@@ -126,6 +126,33 @@ func (d DamagedRun) HoldsOver(newestAccepted time.Time, newestRunID string) bool
 	return d.AcceptedAt.Equal(newestAccepted) && strings.Compare(d.RunID, newestRunID) < 0
 }
 
+// TargetLatestUnknown reports whether the target's latest result is
+// unknown: a damaged run naming this target is newer than the target's
+// newest readable run (or no readable run of the target remains). It is
+// the same hold LatestTargetRequest applies, derived from one build
+// listing's runs and damaged records instead of a second scan. Damage
+// naming another target, or no target, never makes this target unknown.
+func TargetLatestUnknown(runs []Run, damaged []DamagedRun, targetID string) bool {
+	var newest *Run
+	for i := range runs {
+		if runs[i].Request.StoryContext.TargetID != targetID {
+			continue
+		}
+		if newest == nil || newestFirst(runs[i].Request, newest.Request) < 0 {
+			newest = &runs[i]
+		}
+	}
+	for _, d := range damaged {
+		if d.TargetID != targetID {
+			continue
+		}
+		if newest == nil || d.HoldsOver(newest.Request.AcceptedAt, newest.Request.RunID) {
+			return true
+		}
+	}
+	return false
+}
+
 // LatestByChange returns, keyed by change ID, the newest saved run of each of
 // owner's changes under root: the run List would return first for that
 // change. It reads root once, however many changes owner has, so a caller

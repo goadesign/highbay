@@ -1625,12 +1625,12 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.Len(t, teams.Unread, 1)
 	assert.Equal(t, "builder", teams.Unread[0].Role)
 
-	// An attributed damaged run of this build, newer than its newest
-	// readable run, still does not change the generations: assignments
-	// are delivered from the readable runs. The Builder assignment read
-	// refuses instead, because the damaged record may hide this build's
-	// pass and the Builder must not be sent back to work on unreadable
-	// evidence.
+	// An attributed damaged run naming this build's target, newer than
+	// the target's newest readable run, makes the target's latest
+	// result unknown: neither assignment read creates work from the
+	// older result. The generations carry no Builder work, and the
+	// Builder assignment read waits for verification, exactly as while
+	// a run is in progress.
 	configured.mu.RLock()
 	savedBuild, foundBuild, buildErr := configured.cards.loadOpenBuild()
 	configured.mu.RUnlock()
@@ -1657,10 +1657,11 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(damagedDir, "result.json"), []byte("{"), 0o600))
 	teams, err = configured.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	assert.True(t, teams.BuilderHasWork)
+	assert.False(t, teams.BuilderHasWork, "an unknown latest result creates no work from an older result")
 	assert.False(t, teams.TestWriterHasWork)
-	require.Len(t, teams.Unread, 1)
-	assert.Equal(t, "builder", teams.Unread[0].Role)
-	_, err = builderStateForTest(configured, builder)
-	assert.Error(t, err, "held damage refuses the Builder read rather than sending the Builder back on unreadable evidence")
+	assert.Empty(t, teams.Unread)
+	state, err := builderStateForTest(configured, builder)
+	require.NoError(t, err)
+	assert.True(t, state.waiting(), "the Builder waits while the latest result is unknown")
+	assert.Equal(t, "verification", state.reason, "waiting for verification to run again")
 }

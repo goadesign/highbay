@@ -451,9 +451,9 @@ func checkedOutSliceServicesBySlot(ctx context.Context, workspace string, buildN
 // path-free error so Builder MCP callers never learn private evaluator paths.
 func (c *ControlPlane) readStudioVerificationRuns(
 	ctx context.Context, owner, changeID string,
-) ([]verifyrun.Run, error) {
+) ([]verifyrun.Run, []verifyrun.DamagedRun, error) {
 	if c.runsDir == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	runs, damaged, err := verifyrun.List(c.runsDir, owner, changeID)
 	if err != nil {
@@ -465,31 +465,12 @@ func (c *ControlPlane) readStudioVerificationRuns(
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read Studio verification runs")
 		span.End()
-		return nil, errBuildRunsUnreadable
+		return nil, nil, errBuildRunsUnreadable
 	}
-	if buildRunsHeld(runs, damaged) {
-		// A damaged run newer than this change's newest readable run
-		// may hide the evidence repair and assignment decisions read:
-		// refuse rather than silently treating the build as unfinished.
-		_, span := c.tracer("highbay/controlplane").Start(
-			ctx,
-			"highbay.controlplane.read_studio_failed_runs",
-			trace.WithAttributes(attribute.String("highbay.change_id", changeID)),
-		)
-		for _, d := range damaged {
-			if len(runs) == 0 || d.HoldsOver(runs[0].Request.AcceptedAt, runs[0].Request.RunID) {
-				span.RecordError(d.Err)
-				break
-			}
-		}
-		span.SetStatus(codes.Error, "read Studio verification runs")
-		span.End()
-		return nil, errBuildRunsUnreadable
-	}
-	// Older damaged runs are contained: a damaged run is never selected
-	// for repair below; readable runs proceed.
+	// Callers judge the newest target's latest result from the damaged
+	// records; a damaged run is never selected for repair below.
 	c.recordDamagedRuns(ctx, "highbay.controlplane.read_studio_failed_runs", changeID, damaged)
-	return runs, nil
+	return runs, damaged, nil
 }
 
 // selectUnrepairedStudioFailedRun inspects runs for an assembled Studio build
@@ -541,9 +522,14 @@ func (c *ControlPlane) latestCurrentStudioFailedRun(
 	if !saved.StudioBuild || saved.TestWriterOnly || saved.AssembledCommit == "" || !allSlicesCheckedAt(saved) || c.runsDir == "" {
 		return nil, nil
 	}
-	runs, err := c.readStudioVerificationRuns(ctx, owner, saved.ChangeID)
+	runs, damaged, err := c.readStudioVerificationRuns(ctx, owner, saved.ChangeID)
 	if err != nil {
 		return nil, err
+	}
+	if targetLatestUnknown(runs, damaged, saved) {
+		// The newest target's latest result is unknown: selecting an
+		// older failed run for repair would act on stale evidence.
+		return nil, errBuildRunsUnreadable
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -607,9 +593,12 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 	// Re-scan runs under studioRunMu (outside c.mu.Lock) so concurrent
 	// control-plane readers/writers are never blocked during disk I/O while
 	// still linearizing cleanly against VerifyChange and late-finishing passes.
-	runs, err := c.readStudioVerificationRuns(ctx, principal.ID, changeID)
+	runs, damaged, err := c.readStudioVerificationRuns(ctx, principal.ID, changeID)
 	if err != nil {
 		return err
+	}
+	if targetLatestUnknown(runs, damaged, owned.file) {
+		return errBuildRunsUnreadable
 	}
 
 	c.mu.Lock()

@@ -21617,6 +21617,9 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v.EarlyAgreementReview)
 	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(v.UnverifiedApproval)
+	}
 	switch string(v.Taking.Kind()) {
 	case "building":
 		actual, _ := v.Taking.AsBuilding()

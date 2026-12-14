@@ -4513,6 +4513,10 @@ type (
 		// The waiver and later review evidence for this build's agreement, when the
 		// agreement is still in force and the person waived review.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The recorded approval whose saved verification run cannot be read back, with
+		// the reason. The approval stands as recorded; get_build never drops it
+		// silently. Absent when there is no recorded approval or its run still reads.
+		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
 		// Whether the user has taken this build: building until a verification of it
 		// passes; passed with the commits to merge; merged once the branch checked out
 		// in the project folder holds the commits of one passed run, the builder's
@@ -5763,8 +5767,8 @@ type (
 	UnverifiedApprovalTransport struct {
 		// Recorded promotion approval from the Change Card.
 		Approval *PromotionApprovalTransport `json:"approval"`
-		// Explanation of why the recorded approval could not be verified against
-		// current release binaries and how to recover.
+		// Explanation of why the recorded approval's evidence could not be verified on
+		// this read and how to recover.
 		Reason *string `json:"reason"`
 	}
 	// VerificationAttemptTransport is the internal JSON transport type for VerificationAttemptTransport.

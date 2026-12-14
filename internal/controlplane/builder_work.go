@@ -187,9 +187,12 @@ func (c *ControlPlane) builderVerificationWork(
 		if !allSlicesCheckedAt(saved) || saved.AssembledCommit == "" {
 			return work.wait("sibling_slices"), nil
 		}
-		runs, err := c.readStudioVerificationRuns(ctx, principal.ID, saved.ChangeID)
+		runs, damaged, err := c.readStudioVerificationRuns(ctx, principal.ID, saved.ChangeID)
 		if err != nil {
 			return builderWorkSnapshot{}, err
+		}
+		if targetLatestUnknown(runs, damaged, saved) {
+			return work.wait("verification"), nil
 		}
 		c.mu.RLock()
 		failed := c.builderRepairRun(held, runs)
@@ -198,14 +201,14 @@ func (c *ControlPlane) builderVerificationWork(
 			work.kind = genhighbay.BuilderWorkKindRepair
 			return work, nil
 		}
-		return c.builderAfterCheck(work, runs), nil
+		return c.builderAfterCheck(work, runs, damaged), nil
 	}
 
-	runs, err := c.readBuildRuns(ctx, principal.ID, saved)
+	runs, damaged, err := c.buildRunsWithDamage(ctx, principal.ID, saved)
 	if err != nil {
 		return builderWorkSnapshot{}, err
 	}
-	return c.builderAfterCheck(work, runs), nil
+	return c.builderAfterCheck(work, runs, damaged), nil
 }
 
 // builderRepairRun selects the exact run used both by the assignment read and
@@ -222,8 +225,17 @@ func (c *ControlPlane) builderRepairRun(held heldBuild, runs []verifyrun.Run) *v
 
 // builderAfterCheck reports who can advance a checked build. The open saved
 // inputs identify both a running verification and a pass waiting for review.
-func (c *ControlPlane) builderAfterCheck(work builderWorkSnapshot, runs []verifyrun.Run) builderWorkSnapshot {
+// While the newest target's latest result is unknown (a damaged run naming
+// it is newer than its newest readable run), the Builder waits for
+// verification to run again and never receives work derived from an older
+// result.
+func (c *ControlPlane) builderAfterCheck(
+	work builderWorkSnapshot, runs []verifyrun.Run, damaged []verifyrun.DamagedRun,
+) builderWorkSnapshot {
 	saved := work.held.file
+	if targetLatestUnknown(runs, damaged, saved) {
+		return work.wait("verification")
+	}
 	if !saved.StudioBuild {
 		for _, pass := range eligibleBuildRuns(saved, runs) {
 			if c.verificationInputsCurrent(work.held.record, saved, true, pass.Request) {

@@ -7856,6 +7856,11 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.UnverifiedApproval != nil {
+		if err2 := ValidateUnverifiedApprovalTransport(body.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Taking != nil {
 
 		if err2 := body.Taking.Validate(); err2 != nil {

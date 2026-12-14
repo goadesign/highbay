@@ -2709,8 +2709,8 @@ func ValidateApproveMergeResultTransport(value *ApproveMergeResultTransport) (er
 type ApproveMergeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ApproveMergeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -7089,8 +7089,8 @@ func ValidateConfirmIntentResultTransport(value *ConfirmIntentResultTransport) (
 type ConfirmIntentResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ConfirmIntentResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -9767,8 +9767,8 @@ func ValidateDeclineRevisionResultTransport(value *DeclineRevisionResultTranspor
 type DeclineRevisionResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *DeclineRevisionResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -10749,6 +10749,72 @@ func ValidateGetBuildResultAcceptanceExampleTransport(value *GetBuildResultAccep
 		if !(*value.VerificationKind == "deterministic" || *value.VerificationKind == "model_judged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification_kind", *value.VerificationKind, []any{"deterministic", "model_judged"}))
 		}
+	}
+	return err
+}
+
+// GetBuildResultAgentWrittenTestsTransport stores JSON fields until they have been validated.
+type GetBuildResultAgentWrittenTestsTransport struct {
+	// Commit Highbay recorded the accepted tests at; the same as suite_commit.
+	Commit *string `json:"commit"`
+	// Always: These tests were written by a separate agent on this machine and are
+	// not isolated from the builder.
+	Notice *string `json:"notice"`
+}
+
+// ValidateGetBuildResultAgentWrittenTestsTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultAgentWrittenTestsTransport(value *GetBuildResultAgentWrittenTestsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Notice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("notice", "body"))
+	}
+	return err
+}
+
+// GetBuildResultAgreedChangeSummaryTransport stores JSON fields until they have been validated.
+type GetBuildResultAgreedChangeSummaryTransport struct {
+	// Summary the owner saw at Agreement.
+	Summary *string `json:"summary"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetBuildResultAgreedChangeSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultAgreedChangeSummaryTransport(value *GetBuildResultAgreedChangeSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return err
 }
@@ -11734,6 +11800,118 @@ func ValidateGetBuildResultOperatorEvaluatorTestsTransport(value *GetBuildResult
 	return err
 }
 
+// GetBuildResultPromotionApprovalTransport stores JSON fields until they have been validated.
+type GetBuildResultPromotionApprovalTransport struct {
+	// User who approved the result.
+	ApprovedBy *string `json:"approved_by"`
+	// Exact verification run the owner approved.
+	RunID *string `json:"run_id"`
+	// Target whose verification run the owner approved.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// Agreements included in the approved run, in design order.
+	Agreements []*GetBuildResultAgreedChangeSummaryTransport `json:"agreements"`
+	// SHA-256 digest of the approved CP4 verification report.
+	ReportDigest *string `json:"report_digest"`
+	// Candidate commit the report was checked against.
+	CandidateCommit *string `json:"candidate_commit"`
+	// Suite identifier the tests at suite_commit declared in the report (shown,
+	// not compared).
+	SuiteID *string `json:"suite_id"`
+	// Commit of the tests the report ran: the evaluator suite commit in the stored
+	// verification settings, or the tests Highbay accepted for the change's build.
+	SuiteCommit *string `json:"suite_commit"`
+	// Dependency profile the tests at suite_commit declared in the report, such as
+	// sim or scripted-model (shown, not compared).
+	Environment *string `json:"environment"`
+	// SHA-256 digest of each candidate binary the promotion target measured, keyed
+	// by binary name; empty when no promotion settings are configured.
+	Artifacts map[string]string `json:"artifacts"`
+	// Number of declared scenarios in the report, every one of which passed.
+	ScenarioCount *int `json:"scenario_count"`
+	// Where the verification tests came from: evaluator when using the operator's
+	// stored evaluator, or written_tests with their commit and a notice.
+	TestSource *GetBuildResultVerificationTestSourceTransport `json:"test_source"`
+}
+
+// ValidateGetBuildResultPromotionApprovalTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultPromotionApprovalTransport(value *GetBuildResultPromotionApprovalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ApprovedBy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_by", "body"))
+	}
+	if value.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.SuiteID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_id", "body"))
+	}
+	if value.SuiteCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_commit", "body"))
+	}
+	if value.Environment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("environment", "body"))
+	}
+	if value.Artifacts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("artifacts", "body"))
+	}
+	if value.ScenarioCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_count", "body"))
+	}
+	if value.TestSource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("test_source", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Agreements) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.agreements", value.Agreements, len(value.Agreements), 1, true))
+	}
+	for _, e := range value.Agreements {
+		if e != nil {
+			if err2 := ValidateGetBuildResultAgreedChangeSummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.TestSource != nil {
+
+		if err2 := value.TestSource.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.TestSource.Kind()) {
+			case "written_tests":
+				actual, _ := value.TestSource.AsWrittenTests()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultAgentWrittenTestsTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // GetBuildResultRepositoryCommitTransport stores JSON fields until they have been validated.
 type GetBuildResultRepositoryCommitTransport string
 
@@ -12062,6 +12240,10 @@ type GetBuildResultStartedBuildTransport struct {
 	// The waiver and later review evidence for this build's agreement, when the
 	// agreement is still in force and the person waived review.
 	EarlyAgreementReview *GetBuildResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The recorded approval whose saved verification run cannot be read back, with
+	// the reason. The approval stands as recorded; get_build never drops it
+	// silently. Absent when there is no recorded approval or its run still reads.
+	UnverifiedApproval *GetBuildResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
 	// Whether the user has taken this build: building until a verification of it
 	// passes; passed with the commits to merge; merged once the branch checked out
 	// in the project folder holds the commits of one passed run, the builder's
@@ -12183,6 +12365,11 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 	}
 	if value.EarlyAgreementReview != nil {
 		if err2 := ValidateGetBuildResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.UnverifiedApproval != nil {
+		if err2 := ValidateGetBuildResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -12593,6 +12780,34 @@ func ValidateGetBuildResultUnavailableBuildWorkerTransport(value *GetBuildResult
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBuildResultUnverifiedApprovalTransport stores JSON fields until they have been validated.
+type GetBuildResultUnverifiedApprovalTransport struct {
+	// Recorded promotion approval from the Change Card.
+	Approval *GetBuildResultPromotionApprovalTransport `json:"approval"`
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetBuildResultUnverifiedApprovalTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultUnverifiedApprovalTransport(value *GetBuildResultUnverifiedApprovalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Approval != nil {
+		if err2 := ValidateGetBuildResultPromotionApprovalTransport(value.Approval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -16276,8 +16491,8 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 type GetChangeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *GetChangeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -28003,8 +28218,8 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 type ProposeChangeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ProposeChangeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -32274,8 +32489,8 @@ func ValidateReviewVerificationResultTransport(value *ReviewVerificationResultTr
 type ReviewVerificationResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ReviewVerificationResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -35750,8 +35965,8 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 type ReviseChangeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ReviseChangeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -43019,6 +43234,120 @@ func (u GetBuildResultVerificationProgressTransport) MarshalJSON() ([]byte, erro
 		Type  string `json:"type"`
 		Value any    `json:"value"`
 	}{Type: string(u.kind), Value: value})
+}
+
+// GetBuildResultVerificationTestSourceTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultVerificationTestSourceTransport struct {
+	kind         GetBuildResultVerificationTestSourceTransportKind
+	Evaluator    *GetBuildResultOperatorEvaluatorTestsTransport
+	WrittenTests *GetBuildResultAgentWrittenTestsTransport
+}
+
+// GetBuildResultVerificationTestSourceTransportKind identifies the selected branch of GetBuildResultVerificationTestSourceTransport.
+type GetBuildResultVerificationTestSourceTransportKind string
+
+const (
+	GetBuildResultVerificationTestSourceTransportKindEvaluator    GetBuildResultVerificationTestSourceTransportKind = "evaluator"
+	GetBuildResultVerificationTestSourceTransportKindWrittenTests GetBuildResultVerificationTestSourceTransportKind = "written_tests"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultVerificationTestSourceTransport) Kind() GetBuildResultVerificationTestSourceTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultVerificationTestSourceTransportEvaluator creates GetBuildResultVerificationTestSourceTransport with its evaluator branch selected.
+func NewGetBuildResultVerificationTestSourceTransportEvaluator(value *GetBuildResultOperatorEvaluatorTestsTransport) GetBuildResultVerificationTestSourceTransport {
+	return GetBuildResultVerificationTestSourceTransport{kind: GetBuildResultVerificationTestSourceTransportKindEvaluator, Evaluator: value}
+}
+
+// AsEvaluator returns the evaluator branch when it is selected.
+func (u GetBuildResultVerificationTestSourceTransport) AsEvaluator() (_ *GetBuildResultOperatorEvaluatorTestsTransport, ok bool) {
+	if u.kind != GetBuildResultVerificationTestSourceTransportKindEvaluator {
+		return
+	}
+	return u.Evaluator, true
+}
+
+// SetEvaluator selects the evaluator branch.
+func (u *GetBuildResultVerificationTestSourceTransport) SetEvaluator(value *GetBuildResultOperatorEvaluatorTestsTransport) {
+	u.kind = GetBuildResultVerificationTestSourceTransportKindEvaluator
+	u.Evaluator = value
+}
+
+// NewGetBuildResultVerificationTestSourceTransportWrittenTests creates GetBuildResultVerificationTestSourceTransport with its written_tests branch selected.
+func NewGetBuildResultVerificationTestSourceTransportWrittenTests(value *GetBuildResultAgentWrittenTestsTransport) GetBuildResultVerificationTestSourceTransport {
+	return GetBuildResultVerificationTestSourceTransport{kind: GetBuildResultVerificationTestSourceTransportKindWrittenTests, WrittenTests: value}
+}
+
+// AsWrittenTests returns the written_tests branch when it is selected.
+func (u GetBuildResultVerificationTestSourceTransport) AsWrittenTests() (_ *GetBuildResultAgentWrittenTestsTransport, ok bool) {
+	if u.kind != GetBuildResultVerificationTestSourceTransportKindWrittenTests {
+		return
+	}
+	return u.WrittenTests, true
+}
+
+// SetWrittenTests selects the written_tests branch.
+func (u *GetBuildResultVerificationTestSourceTransport) SetWrittenTests(value *GetBuildResultAgentWrittenTestsTransport) {
+	u.kind = GetBuildResultVerificationTestSourceTransportKindWrittenTests
+	u.WrittenTests = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultVerificationTestSourceTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultVerificationTestSourceTransportKindEvaluator:
+		if u.Evaluator == nil {
+			return goa.MissingFieldError("value", "GetBuildResultVerificationTestSourceTransport")
+		}
+		return nil
+	case GetBuildResultVerificationTestSourceTransportKindWrittenTests:
+		if u.WrittenTests == nil {
+			return goa.MissingFieldError("value", "GetBuildResultVerificationTestSourceTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("source", "GetBuildResultVerificationTestSourceTransport")
+	default:
+		return goa.InvalidEnumValueError("source", u.kind, []any{string(GetBuildResultVerificationTestSourceTransportKindEvaluator), string(GetBuildResultVerificationTestSourceTransportKindWrittenTests)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultVerificationTestSourceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultVerificationTestSourceTransportKindEvaluator:
+		value = u.Evaluator
+	case GetBuildResultVerificationTestSourceTransportKindWrittenTests:
+		value = u.WrittenTests
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultVerificationTestSourceTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("source", nil, "non-null JSON object")
+	}
+	if _, exists := fields["source"]; exists {
+		return nil, fmt.Errorf("GetBuildResultVerificationTestSourceTransport branch already contains discriminator %q", "source")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["source"] = tag
+	return json.Marshal(fields)
 }
 
 // GetBuildResultWorkingCopyCheckoutTransport stores exactly one selected Goa OneOf branch.
@@ -57550,6 +57879,15 @@ func encodeAgentWrittenTestsToDeclineRevisionResultAgentWrittenTestsTransport3(v
 	return res
 }
 
+func encodeAgentWrittenTestsToGetBuildResultAgentWrittenTestsTransport(v *highbay.AgentWrittenTests) *GetBuildResultAgentWrittenTestsTransport {
+	res := &GetBuildResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
 func encodeAgentWrittenTestsToGetChangeResultAgentWrittenTestsTransport(v *highbay.AgentWrittenTests) *GetChangeResultAgentWrittenTestsTransport {
 	res := &GetChangeResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
@@ -57767,6 +58105,16 @@ func encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTranspor
 
 func encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *DeclineRevisionResultAgreedChangeSummaryTransport {
 	res := &DeclineRevisionResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToGetBuildResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *GetBuildResultAgreedChangeSummaryTransport {
+	res := &GetBuildResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -58690,7 +59038,7 @@ func encodeBuildPassedToGetBuildResultBuildPassedTransport(v *highbay.BuildPasse
 		actual, _ := v.Tests.AsEvaluator()
 		var obj *GetBuildResultOperatorEvaluatorTestsTransport
 		if actual != nil {
-			obj = encodeOperatorEvaluatorTestsToGetBuildResultOperatorEvaluatorTestsTransport(actual)
+			obj = encodeOperatorEvaluatorTestsToGetBuildResultOperatorEvaluatorTestsTransport2(actual)
 		}
 		u := testsValue
 		u.SetEvaluator((*GetBuildResultOperatorEvaluatorTestsTransport)(obj))
@@ -65122,6 +65470,12 @@ func encodeOperatorEvaluatorTestsToGetBuildResultOperatorEvaluatorTestsTransport
 	return res
 }
 
+func encodeOperatorEvaluatorTestsToGetBuildResultOperatorEvaluatorTestsTransport2(v *highbay.OperatorEvaluatorTests) *GetBuildResultOperatorEvaluatorTestsTransport {
+	res := &GetBuildResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
 func encodeOperatorEvaluatorTestsToGetChangeResultOperatorEvaluatorTestsTransport(v *highbay.OperatorEvaluatorTests) *GetChangeResultOperatorEvaluatorTestsTransport {
 	res := &GetChangeResultOperatorEvaluatorTestsTransport{}
 
@@ -66032,6 +66386,59 @@ func encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport3(v
 		}
 		u := testSourceValue
 		u.SetWrittenTests((*DeclineRevisionResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToGetBuildResultPromotionApprovalTransport(v *highbay.PromotionApproval) *GetBuildResultPromotionApprovalTransport {
+	res := &GetBuildResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*GetBuildResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToGetBuildResultAgreedChangeSummaryTransport(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue GetBuildResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *GetBuildResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToGetBuildResultOperatorEvaluatorTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*GetBuildResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *GetBuildResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToGetBuildResultAgentWrittenTestsTransport(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*GetBuildResultAgentWrittenTestsTransport)(obj))
 		testSourceValue = u
 	}
 	res.TestSource = &testSourceValue
@@ -70556,6 +70963,9 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 	}
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = encodeEarlyAgreementReviewToGetBuildResultEarlyAgreementReviewTransport(v.EarlyAgreementReview)
+	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = encodeUnverifiedApprovalToGetBuildResultUnverifiedApprovalTransport(v.UnverifiedApproval)
 	}
 	var takingValue GetBuildResultBuildDispositionTransport
 	switch string(v.Taking.Kind()) {
@@ -76432,6 +76842,15 @@ func encodeUnverifiedApprovalToDeclineRevisionResultUnverifiedApprovalTransport(
 		Reason: &v.Reason,
 	}
 	res.Approval = encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport2(v.Approval)
+
+	return res
+}
+
+func encodeUnverifiedApprovalToGetBuildResultUnverifiedApprovalTransport(v *highbay.UnverifiedApproval) *GetBuildResultUnverifiedApprovalTransport {
+	res := &GetBuildResultUnverifiedApprovalTransport{
+		Reason: &v.Reason,
+	}
+	res.Approval = encodePromotionApprovalToGetBuildResultPromotionApprovalTransport(v.Approval)
 
 	return res
 }

@@ -813,12 +813,16 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		build := *open
 		saved := build.file
 		var runs []verifyrun.Run
+		var damaged []verifyrun.DamagedRun
 		anyPassed := false
 		if c.runsDir != "" {
 			var err error
 			// Damaged runs do not count as in-flight or passed below;
-			// assignments are still delivered from the readable runs.
-			runs, _, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
+			// assignments are still delivered from the readable runs,
+			// except that an unknown latest result (damage naming this
+			// target newer than its newest readable run) creates no
+			// work from an older result.
+			runs, damaged, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
 			if err != nil {
 				return TeamAssignments{}, err
 			}
@@ -853,7 +857,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					break
 				}
 			}
-			if failed := c.builderRepairRun(build, runs); failed != nil {
+			if failed := c.builderRepairRun(build, runs); failed != nil && !targetLatestUnknown(runs, damaged, saved) {
 				var err error
 				repairUnread, err = studioVerificationRepairUnread(saved, build.record, *failed)
 				if err != nil {
@@ -863,7 +867,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 		} else if !saved.TestWriterOnly {
 			work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: build}
-			builderWork = !c.builderAfterCheck(work, runs).waiting()
+			builderWork = !c.builderAfterCheck(work, runs, damaged).waiting()
 		}
 		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
 			result.WorkerTasks = make(map[string]BuildWork, len(saved.WorkerSlots)+1)
