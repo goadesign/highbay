@@ -3,10 +3,10 @@
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
 import React from "react";
-import { agentActivityTone, lastAgentReportLine } from "../../domain/activity";
+import { agentActivityRestartLabel, agentActivityTone, lastAgentReportLine } from "../../domain/activity";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
-  agentActivityIsWorking, canRestartErroredRole, formatRelativeTime, formatRoleModelBadge, formatSenderName,
+  agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
@@ -476,10 +476,12 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
   targetID?: string;
   serviceTitles?: ReadonlyMap<string, string>;
 }) {
-  const restart = role !== undefined && canRestartErroredRole(role);
   const { state } = activity;
+  const restart = role === undefined ? undefined : agentActivityRestartLabel(
+    role, state, formatSenderName(role.role, role.service_key, serviceTitles),
+  );
   const working = agentActivityIsWorking(state);
-  const needsTerminal = !restart && agentActivityTone(state) === "you";
+  const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
   const disabled = offline || busy;
   const lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report,
     targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID },
@@ -488,9 +490,9 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
     {role === undefined || actions === undefined ? null : (
       <div className="workspace-actions">
         <Button variant="secondary" disabled={disabled} onClick={() => actions.message(role)}>Message</Button>
-        {restart ? (
+        {restart !== undefined ? (
           <Button variant="secondary" disabled={disabled || actions.restarting}
-            data-activity-recovery="" onClick={() => actions.restart(role)}>Restart</Button>
+            data-activity-recovery="" onClick={() => actions.restart(role)}>{restart}</Button>
         ) : null}
       </div>
     )}

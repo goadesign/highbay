@@ -213,7 +213,7 @@ export interface BuildWorker {
 }
 
 export interface BuildWorkerBlocker {
-  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
+  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" | "first_turn_without_tools" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
   worker: BuildWorker;
 }
 
@@ -337,7 +337,7 @@ export interface ConfirmedAnswer {
 
 export interface CurrentAgentActivity {
   headline?: string;
-  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "silent" | "error" | "input";
+  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "silent" | "error" | "input" | "first_turn_without_tools";
   steps: ProgressStep[];
 }
 
@@ -1503,6 +1503,7 @@ export interface TeamRoleState {
   availability: "running" | "connected" | "stopped" | "unknown";
   channel_read_seq?: number;
   choice?: RoleAgentChoice;
+  first_turn_without_tools: boolean;
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
@@ -1805,7 +1806,7 @@ export interface WorkspaceAgentActivity {
 
 export interface WorkspaceAgentRequest {
   handle: string;
-  kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error";
+  kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error" | "first_turn_without_tools";
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   summary: string;
@@ -4094,7 +4095,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                   "question",
                   "silent",
                   "unknown",
-                  "error"
+                  "error",
+                  "first_turn_without_tools"
                 ]
               }
             },
@@ -5008,7 +5010,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "silent",
           "error",
-          "input"
+          "input",
+          "first_turn_without_tools"
         ]
       },
       "steps": {
@@ -11189,6 +11192,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "availability",
+      "first_turn_without_tools",
       "role",
       "handle",
       "has_terminal",
@@ -11253,6 +11257,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "choice": {
         "$ref": "#/$defs/RoleAgentChoice"
+      },
+      "first_turn_without_tools": {
+        "type": "boolean"
       },
       "handle": {
         "type": "string"
@@ -13593,7 +13600,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "silent",
           "unknown",
-          "error"
+          "error",
+          "first_turn_without_tools"
         ]
       },
       "role": {

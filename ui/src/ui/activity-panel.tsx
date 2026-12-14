@@ -20,7 +20,7 @@ export interface ActivityPanelRow {
   count?: string;
   tone: "working" | "queued" | "you" | "stopped" | "done";
   announcement: string;
-  action?: ActivityPanelAction;
+  action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
 }
 
 export interface ActivityPanelRole {
@@ -118,25 +118,34 @@ export function ActivitySummary({
   details: boolean;
   onOpen: (trigger: HTMLButtonElement) => void;
 }) {
+  const compact = row.action?.compact;
   const headline = <>
     <span className="activity-panel-dot" aria-hidden="true" />
     <span className="activity-panel-line">
       <strong>{row.title}</strong>
-      {row.detail === "" ? null : <> <span className="activity-panel-separator">·</span> {row.detail}</>}
+      {row.detail === "" ? null : <>
+        {" "}<span className="activity-panel-separator">·</span>{" "}
+        {compact === undefined ? row.detail : <span>{row.detail}</span>}
+      </>}
     </span>
     {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
   </>;
   return (
     <section className="workspace-activity-panel" aria-label="Activity" data-tone={row.tone}>
-      <div className="activity-panel-header" data-activity-update={row.updateID}>
+      <div className="activity-panel-header" data-activity-update={row.updateID} data-compact-action={compact !== undefined || undefined}>
         {details ? (
           <Button id="highbay-activity-toggle" variant="ghost" aria-expanded={false} onClick={(event) => onOpen(event.currentTarget)}>
             {headline}<Icon name="caret" />
           </Button>
         ) : <p className="activity-panel-summary">{headline}</p>}
         {row.action === undefined ? null : (
-          <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}>
-            {row.action.label}
+          <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}
+            aria-label={compact === undefined ? undefined : row.action.label}>
+            {compact === undefined ? row.action.label : (
+              <span className="activity-panel-compact-action" aria-hidden="true">
+                {compact.verb} <span>{compact.subject}</span>
+              </span>
+            )}
           </Button>
         )}
       </div>

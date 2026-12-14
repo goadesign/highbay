@@ -98,6 +98,52 @@
   font-weight: 650;
 }
 
+/* Keep the recovery status readable. Only the button's role name can wrap
+   out of its visible line. The button's accessible name stays complete. */
+.activity-panel-header[data-compact-action] {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr);
+}
+
+.activity-panel-header[data-compact-action] > .ui-button[aria-expanded] {
+  gap: var(--s2);
+  padding-inline: var(--s3) var(--s2);
+}
+
+.activity-panel-header[data-compact-action] .icon { margin-inline: 0; }
+
+.activity-panel-header[data-compact-action] .activity-panel-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
+.activity-panel-header[data-compact-action] .activity-panel-line > strong {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-panel-header[data-compact-action] .activity-panel-line > span { flex: none; }
+
+.activity-panel-header[data-compact-action] > .ui-button:not([aria-expanded]) {
+  justify-self: end;
+  white-space: normal;
+}
+
+.activity-panel-compact-action {
+  display: block;
+  max-block-size: 1lh;
+  overflow: hidden;
+  text-align: start;
+}
+
+.activity-panel-compact-action > span {
+  display: inline-block;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
 .activity-panel-separator,
 .activity-panel-count {
   color: var(--muted);

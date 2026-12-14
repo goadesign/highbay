@@ -111,7 +111,8 @@ export function BriefView({
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
         : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
           : waitingOnAdoption ? "Saved. Waiting for the repository checks."
-            : architectStopped || showManualRetry ? "Saved. The Architect hasn’t opened this request."
+            : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
+              ? "Saved. The Architect hasn’t opened this request."
               : "Saved. Waiting to reach the Architect."}</p>
   );
 

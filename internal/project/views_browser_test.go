@@ -702,6 +702,37 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	require.NoError(t, err)
 	guide := vp.agent(t, "guide")
 	server := vp.server.Load()
+	server.BindArchitectTaskReader(vp.cp.Load().NextArchitectTask)
+	core, err := server.team.dependencies.DialTerminals(t.Context())
+	require.NoError(t, err)
+	terminalCore, ok := core.(*fakeCore)
+	require.True(t, ok, "the browser fixture must use a fake Herdr core")
+	terminalCore.mu.Lock()
+	// The real server uses wall-clock time to distinguish a fresh launch
+	// from one that has spent a minute without a status.
+	terminalCore.now = time.Now
+	terminalCore.mu.Unlock()
+	var firstTerminal atomic.Pointer[string]
+	upstream := *vp.handler.Load()
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/__test/finish-first-agent-turn" {
+			upstream.ServeHTTP(w, r)
+			return
+		}
+		terminals, err := server.listRoleTerminals(r.Context(), core, "guide")
+		if err != nil || len(terminals) != 1 {
+			http.Error(w, "expected one live managed Architect", http.StatusConflict)
+			return
+		}
+		terminal := terminals[0]
+		firstTerminal.Store(new(terminal.Address))
+		terminal.Status, terminal.Reported = &hc.Status{State: "done"}, true
+		terminalCore.change(terminal, hc.StatusChanged{Status: terminal.Status, Reported: true})
+		terminal.Turn = 1
+		terminalCore.change(terminal, hc.TurnEnded{Turn: terminal.Turn, State: "done"})
+		w.WriteHeader(http.StatusNoContent)
+	})
+	vp.handler.Store(&routed)
 	require.NoError(t, server.EnsureSkeptic(t.Context()))
 	require.NoError(t, server.saveChoices(t.Context(), map[string]*genhighbay.RoleAgentChoice{
 		"guide": {Client: "codex", Program: "/bin/codex", Yolo: true},
@@ -777,6 +808,14 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	assert.True(t, facts.Brief.Files, "the file selection was not visible")
 	assert.True(t, facts.Brief.Saved, "acceptance did not open the saved brief")
 	assert.True(t, facts.Brief.Read, "the Architect read did not update the open brief")
+	terminals, err := server.listRoleTerminals(t.Context(), core, "guide")
+	require.NoError(t, err)
+	require.Len(t, terminals, 1)
+	require.NotNil(t, firstTerminal.Load())
+	assert.NotEqual(t, *firstTerminal.Load(), terminals[0].Address,
+		"Restart Architect must replace the exact managed terminal")
+	assert.Equal(t, controlplane.ArchitectBrief, parseLaunchTaskKey(terminals[0].Labels[labelLaunchTask]).Kind,
+		"the replacement must receive the still-unopened request")
 	browser.stopAndCheck(t)
 }
 

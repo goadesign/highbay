@@ -1,12 +1,12 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { agentActivityTone, agentReportStep, lastAgentReportLine, selectActivityRows } from "./domain/activity";
+import { agentActivityRestartLabel, agentActivityTone, agentReportStep, lastAgentReportLine, selectActivityRows } from "./domain/activity";
 import {
   channelMessageContent, rewriteTeamMentions, teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
-  canInspectTerminal, canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole, needsYouLabel,
+  canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName, isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
   TeamMessage, TeamRoleState,
@@ -369,7 +369,8 @@ function describeAgent(
 ): ActivityPresentation {
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-  const stopped = work.state.type === "stopped";
+  const { state } = work;
+  const stopped = state.type === "stopped";
   const canOpen = canInspectTerminal(role) && (!stopped || role.has_terminal);
   const terminal: ActivityPanelAction & { id: string } | undefined = canOpen ? {
     id: "terminal", label: "Open terminal", disabled,
@@ -380,11 +381,12 @@ function describeAgent(
     id: "recovery", label: "Start", disabled: disabled || agents.state.teamActionPending,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
   } : undefined;
-  const restart = canRestartErroredRole(role) ? {
-    id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : "Restart",
+  const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
+  const restartLabel = agentActivityRestartLabel(role, state, name);
+  const restart = restartLabel !== undefined ? {
+    id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
     disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
-  const { state } = work;
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
     : state.type === "idle" ? "Finished"
@@ -399,12 +401,16 @@ function describeAgent(
     question: "Waiting for you in terminal",
     silent: "Not responding",
     error: "Stopped with an error",
+    first_turn_without_tools: firstTurnWithoutTools(name),
     input: needsYouLabel,
   }[state.value.status];
   const tone = agentActivityTone(state);
   const action = tone === "you" ? terminal : undefined;
   const recovery = state.type === "stopped" ? restart ?? start
-    : state.type === "current" && state.value.status === "error" ? restart : undefined;
+    : firstTurnRecovery || (state.type === "current" && state.value.status === "error") ? restart : undefined;
+  const shelfAction = firstTurnRecovery && recovery !== undefined && agents.state.restartingHandle !== role.handle
+    ? { ...recovery, compact: { verb: "Restart", subject: name } }
+    : recovery ?? action;
 
   // A browser send can report immediate delivery before the next workspace read.
   const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
@@ -447,8 +453,8 @@ function describeAgent(
   return {
     row: {
       title: name,
-      detail: sent ?? (tone === "working" ? step?.title ?? detail : detail),
-      tone, count: step?.count, action: recovery ?? action,
+      detail: firstTurnRecovery ? needsYouLabel : sent ?? (tone === "working" ? step?.title ?? detail : detail),
+      tone, count: step?.count, action: shelfAction,
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,
     },

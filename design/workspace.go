@@ -79,7 +79,7 @@ var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
 	Attribute("handle", String, "Chorus handle that identifies the agent.")
 	Attribute("service_key", String, "The agent's assigned service when a Builder is bound to a slice.")
 	Attribute("kind", String, "Reason the agent is waiting for the user.", func() {
-		Enum("auth", "permission", "question", "silent", "unknown", "error")
+		Enum("auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools")
 	})
 	Attribute("summary", String, "A short description of what the agent is waiting for.")
 	Required("role", "handle", "kind", "summary")

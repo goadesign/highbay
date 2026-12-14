@@ -444,6 +444,12 @@ terminal opens read-only. Reply in the window where you started it. Use Models
 to save a choice for the next start or restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
+If a managed agent finishes its first assigned turn without using Highbay's
+tools, **Needs you** links to its restart action. For example, choose **Open
+activity**, then **Restart Architect**. The replacement receives the request
+if it still needs to be opened. A tool call from the current agent also
+clears the notice.
+
 For a question an agent asks you, **Needs you** shows the question. Open the
 message to read it in Project channel and reply in its thread; replying
 records your answer for the asker and wakes them. The question clears when

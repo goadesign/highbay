@@ -80,13 +80,13 @@ export function roleAttentionKind(
   return roleAttention.get(role.handle);
 }
 
-// roleOwesErrorRecovery reports whether GetWorkspace.Waiting flags role as an
-// errored session that still owes recovery.
-export function roleOwesErrorRecovery(
+// roleOwesRestart reports whether GetWorkspace.Waiting offers session recovery.
+export function roleOwesRestart(
   role: Pick<TeamRoleState, "handle">,
   roleAttention: RoleAttentionMap,
 ): boolean {
-  return roleAttention.get(role.handle) === "error";
+  const kind = roleAttention.get(role.handle);
+  return kind === "error" || kind === "first_turn_without_tools";
 }
 
 // roleNeedsUserInput reports whether GetWorkspace.Waiting flags role for human
@@ -96,7 +96,7 @@ export function roleNeedsUserInput(
   roleAttention: RoleAttentionMap,
 ): boolean {
   const kind = roleAttention.get(role.handle);
-  return kind !== undefined && kind !== "error";
+  return kind !== undefined && !roleOwesRestart(role, roleAttention);
 }
 
 // roleNeedsRecovery reports whether GetWorkspace.Waiting flags role for either
@@ -450,9 +450,17 @@ export function describeRoleAttention(
       return "Not responding";
     case "error":
       return "Stopped with error";
+    case "first_turn_without_tools":
+      return "First turn used no Highbay tools";
     default:
       return needsYouLabel;
   }
+}
+
+// firstTurnWithoutTools names the managed role whose first assigned turn ended
+// without an admitted Highbay tool call.
+export function firstTurnWithoutTools(name: string): string {
+  return `The ${name} finished its first turn without using Highbay’s tools.`;
 }
 
 // describeRoleChip computes the Studio header and terminal tab summary for a role.

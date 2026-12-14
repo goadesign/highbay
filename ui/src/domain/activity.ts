@@ -1,5 +1,5 @@
 // The workspace uses the same ordered subject rows for its headline and lists.
-import { agentActivityIsWorking, formatShortDateTime, type ChangeTitle } from "./roles";
+import { agentActivityIsWorking, canRestartErroredRole, formatShortDateTime, type ChangeTitle } from "./roles";
 import type {
   CurrentAgentActivity, StoppedAgentActivity, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity,
 } from "../types";
@@ -52,6 +52,19 @@ export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "work
     case "waiting_to_open": case "between_steps": return "queued";
     default: return "you";
   }
+}
+
+// agentActivityRestartLabel names the existing Restart action for recovery
+// offered by the activity. A running agent that skipped Highbay gets a
+// role-specific action so the user knows which live terminal will change.
+export function agentActivityRestartLabel(
+  role: TeamRoleState, state: WorkspaceAgentActivity["state"], name: string,
+): string | undefined {
+  if (state.type === "current" && state.value.status === "first_turn_without_tools") {
+    return `Restart ${name}`;
+  }
+  if (canRestartErroredRole(role)) return "Restart";
+  return undefined;
 }
 
 // agentReportStep describes the same checklist position in a live or saved report.

@@ -156,7 +156,8 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Extend(RoleStatus)
 	Description("Current availability, terminal, activity, and assignment of one registered project role.")
 	Attribute("availability", RoleAvailability, "Current session available to act for this role, used to offer start, restart, or reconnect guidance.")
-	Required("availability")
+	Attribute("first_turn_without_tools", Boolean, "Whether a running managed role finished its first assigned turn before making an admitted Highbay tool call. A later tool call clears this observation.")
+	Required("availability", "first_turn_without_tools")
 })
 
 // TeamSnapshot is rebuilt in memory from the project registry, herdr-core, and Chorus.

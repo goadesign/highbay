@@ -10865,7 +10865,7 @@ definitions:
                         reason:
                             type: string
                             description: The request or condition observed in the session.
-                            example: permission
+                            example: error
                             enum:
                                 - auth
                                 - permission
@@ -10873,6 +10873,7 @@ definitions:
                                 - silent
                                 - unknown
                                 - error
+                                - first_turn_without_tools
                       required:
                         - reason
                         - kind
@@ -19739,7 +19740,7 @@ definitions:
             status:
                 type: string
                 description: Observed status. Between steps keeps the checklist while the role waits between turns.
-                example: permission
+                example: first_turn_without_tools
                 enum:
                     - starting
                     - waiting_to_open
@@ -19752,6 +19753,7 @@ definitions:
                     - silent
                     - error
                     - input
+                    - first_turn_without_tools
             steps:
                 type: array
                 items:
@@ -19773,7 +19775,7 @@ definitions:
         description: A registered agent's current work, waiting state, or need for input.
         example:
             headline: Deleniti repellendus.
-            status: permission
+            status: first_turn_without_tools
             steps:
                 - detail: "12"
                   status: pending
@@ -70083,6 +70085,10 @@ definitions:
                 minimum: 0
             choice:
                 $ref: '#/definitions/RoleAgentChoice'
+            first_turn_without_tools:
+                type: boolean
+                description: Whether a running managed role finished its first assigned turn before making an admitted Highbay tool call. A later tool call clears this observation.
+                example: false
             handle:
                 type: string
                 description: Registered Chorus handle.
@@ -70170,6 +70176,7 @@ definitions:
                 program: f
                 thinking: Sapiente vero ut impedit.
                 yolo: true
+            first_turn_without_tools: false
             handle: Libero at velit sunt quae.
             has_terminal: false
             launched:
@@ -70227,6 +70234,7 @@ definitions:
             terminal_managed: false
         required:
             - availability
+            - first_turn_without_tools
             - role
             - handle
             - has_terminal
@@ -70365,6 +70373,7 @@ definitions:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -70434,6 +70443,7 @@ definitions:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -70503,6 +70513,7 @@ definitions:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -70572,6 +70583,7 @@ definitions:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -70740,6 +70752,7 @@ definitions:
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
+                  first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
                   launched:
@@ -70809,6 +70822,7 @@ definitions:
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
+                  first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
                   launched:
@@ -70878,6 +70892,7 @@ definitions:
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
+                  first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
                   launched:
@@ -70947,6 +70962,7 @@ definitions:
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
+                  first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
                   launched:
@@ -81218,7 +81234,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -81240,7 +81256,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -81271,7 +81287,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: first_turn_without_tools
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -81293,7 +81309,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: first_turn_without_tools
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -81325,7 +81341,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: first_turn_without_tools
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -81390,7 +81406,7 @@ definitions:
                         type: current
                         value:
                             headline: Deleniti repellendus.
-                            status: permission
+                            status: first_turn_without_tools
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -81475,7 +81491,7 @@ definitions:
                     type: current
                     value:
                         headline: Deleniti repellendus.
-                        status: permission
+                        status: first_turn_without_tools
                         steps:
                             - detail: "12"
                               status: pending
@@ -81530,7 +81546,7 @@ definitions:
                 type: current
                 value:
                     headline: Deleniti repellendus.
-                    status: permission
+                    status: first_turn_without_tools
                     steps:
                         - detail: "12"
                           status: pending
@@ -81566,6 +81582,7 @@ definitions:
                     - silent
                     - unknown
                     - error
+                    - first_turn_without_tools
             role:
                 type: string
                 description: Registered project role that needs the user's attention.
@@ -82019,7 +82036,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -82041,7 +82058,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -82069,7 +82086,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -82091,7 +82108,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -82372,7 +82389,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -82394,7 +82411,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -82422,7 +82439,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -82444,7 +82461,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -82860,6 +82877,7 @@ definitions:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -82929,6 +82947,7 @@ definitions:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:

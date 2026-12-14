@@ -359,7 +359,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 	record, roles := s.currentTeam()
 	channel := "#" + record.Team
 	guide := s.guide(record, roles)
-	s.team.observed.retainRoleRequests(guide.Handle, roles)
+	s.team.observed.retainAssignmentRecipients(guide.Handle, roles)
 	var batches []pendingNoticeBatch
 	for work := range assignments.Generations {
 		var worker teamRole

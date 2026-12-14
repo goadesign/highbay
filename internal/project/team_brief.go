@@ -137,11 +137,19 @@ func (s *Server) wakeArchitect(
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	carryingTask, err := s.startDesignRole(ctx, record, roles, guide, nil, &task)
+	carryingTask, existing, err := s.startDesignRole(ctx, record, roles, guide, nil, &task)
 	if err != nil || carryingTask {
 		return 0, err
 	}
-	return s.postAssignmentNotice(ctx, record, guide.Handle, message)
+	var delivered func()
+	if existing != nil {
+		delivered = s.team.observed.prepareManagedTask(guide.Handle, *existing)
+	}
+	seq, err := s.postAssignmentNotice(ctx, record, guide.Handle, message)
+	if err == nil && delivered != nil {
+		delivered()
+	}
+	return seq, err
 }
 
 // postAssignmentNotice publishes the saved work reference and returns the

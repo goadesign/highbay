@@ -1576,6 +1576,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Designing your request' && location.search.startsWith('?change=')");
   const savedHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
+  await checkFirstManagedTurnRecovery(tab, input);
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
   let opened = false;
   if (id) {
@@ -1889,6 +1890,121 @@ async function runFirstBriefScenario(dt, input, facts) {
   }
   facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: opened && !read.timed_out };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkFirstManagedTurnRecovery uses the first request's actual managed
+// launch and restarts it through the workspace before the Architect opens it.
+async function checkFirstManagedTurnRecovery(tab, input) {
+  const completion = await fetch(input.origin + "/__test/finish-first-agent-turn", { method: "POST" });
+  if (!completion.ok) throw new Error("Could not report the managed Architect's first completed turn");
+  const needsYou = 'document.getElementById("highbay-needs-you-toggle")';
+  const panel = 'document.querySelector("#highbay-agents[data-state=open][data-tab=activity]")';
+  const restart = `Array.from((${panel})?.querySelectorAll("[data-activity-recovery]") ?? [])
+    .find((button) => button.textContent.trim() === "Restart Architect")`;
+  const openTray = async () => {
+    if (!(await evaluate(tab, 'document.getElementById("highbay-needs-you-tray") !== null'))) {
+      await evaluate(tab, `(${needsYou}).click(), true`);
+    }
+    if ((await until(tab, 'document.getElementById("highbay-needs-you-tray")?.textContent.includes("Finished the first turn without using Highbay")')).timed_out) {
+      throw new Error("Needs you did not show the Architect's completed turn");
+    }
+  };
+  if ((await until(tab, `(${needsYou}) !== null &&
+    document.querySelector("main")?.textContent.includes("The Architect hasn’t opened this request")`)).timed_out) {
+    throw new Error("The first turn without Highbay tools did not ask for recovery");
+  }
+  for (const [width, height, textScale] of [[1280, 820, 1], [390, 844, 1], [1280, 820, 1.25]]) {
+    await setViewport(tab, width, height, width === 390);
+    const shelf = ".workspace-activity-panel";
+    if ((await until(tab, `window.innerWidth === ${width} &&
+      document.querySelector("${shelf} .activity-panel-line")?.textContent.includes("Architect")`)).timed_out) {
+      throw new Error(`The collapsed recovery shelf was missing at ${width}px`);
+    }
+    const label = await evaluate(tab, `(() => {
+      const shelf = document.querySelector("${shelf}");
+      const buttons = Array.from(shelf.querySelectorAll(".activity-panel-header > button"));
+      const previous = buttons.map((button) => button.style.fontSize);
+      if (${textScale} !== 1) {
+        for (const button of buttons) {
+          button.style.fontSize = parseFloat(getComputedStyle(button).fontSize) * ${textScale} + "px";
+        }
+      }
+      try {
+        const line = shelf.querySelector(".activity-panel-line");
+        const title = line.querySelector("strong");
+        const action = buttons[1];
+        const caption = action.querySelector(".activity-panel-compact-action").getBoundingClientRect();
+        const subject = action.querySelector(".activity-panel-compact-action > span").getBoundingClientRect();
+        const fullActionVisible = subject.bottom <= caption.bottom + 1 && subject.right <= caption.right + 1;
+        return {
+          text: line.textContent.trim(),
+          width: line.clientWidth,
+          contentWidth: line.scrollWidth,
+          titleFits: title.scrollWidth <= title.clientWidth,
+          accessibleAction: action.getAttribute("aria-label"),
+          fullActionVisible,
+        };
+      } finally {
+        buttons.forEach((button, i) => { button.style.fontSize = previous[i]; });
+      }
+    })()`);
+    if (label.contentWidth > label.width || label.width === 0 || !label.titleFits) {
+      throw new Error(`The collapsed recovery label was truncated at ${width}px and ${textScale * 100}% text: ${JSON.stringify(label)}`);
+    }
+    if (label.text !== "Architect · Needs you") {
+      throw new Error(`The collapsed recovery label should name Needs you: ${label.text}`);
+    }
+    if (label.accessibleAction !== "Restart Architect" || (textScale === 1 && !label.fullActionVisible)) {
+      throw new Error(`The shelf lost the named Restart action at ${width}px: ${JSON.stringify(label)}`);
+    }
+    if (width === 1280 && textScale === 1) {
+      const ordinaryWidth = await evaluate(tab, `(() => {
+        const shelf = document.querySelector(".workspace-activity-panel");
+        const working = shelf.cloneNode(true);
+        working.dataset.tone = "working";
+        working.style.visibility = "hidden";
+        working.querySelector(".activity-panel-header").removeAttribute("data-compact-action");
+        working.querySelector(".activity-panel-compact-action").closest("button").remove();
+        working.querySelector(".activity-panel-line").textContent =
+          "Architect · Reviewing the pickup questions and recovery choices for the next design revision";
+        shelf.after(working);
+        const width = working.getBoundingClientRect().width;
+        working.remove();
+        return width;
+      })()`);
+      if (ordinaryWidth > 385) {
+        throw new Error(`A working agent's long status widened the 384 px shelf to ${ordinaryWidth}px`);
+      }
+    }
+  }
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-shelf");
+  await setViewport(tab, 1440, 900);
+  await openTray();
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-needs-you", openTray);
+  const beforeReload = await evaluate(tab, "performance.timeOrigin");
+  await tab.dt.send("Page.reload", {}, tab.sessionId);
+  if ((await until(tab, `performance.timeOrigin !== ${beforeReload} && (${needsYou}) !== null`)).timed_out) {
+    throw new Error("The recovery notice disappeared when the request reopened");
+  }
+  await openTray();
+  await evaluate(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray button"))
+    .find((button) => button.textContent.trim() === "Open activity").click(), true`);
+  if ((await until(tab, `(${restart}) !== undefined && document.activeElement === (${restart}) &&
+    (${panel})?.textContent.includes("The Architect finished its first turn without using Highbay")`)).timed_out) {
+    throw new Error("Open activity did not reveal and focus Restart Architect");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-recovery");
+  await evaluate(tab, `(${restart}).click(), true`);
+  if ((await until(tab, `(${restart}) === undefined && (${needsYou}) === null`)).timed_out) {
+    const details = await evaluate(tab, `(${panel})?.innerText`);
+    throw new Error("Restart Architect did not clear the recovery notice. " + details);
+  }
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-restarted");
+  await evaluate(tab, 'document.getElementById("highbay-dock-close")?.click(), true');
+  if ((await until(tab, 'document.querySelector("#highbay-agents[data-state=open]") === null')).timed_out) {
+    throw new Error("Closing Agents after restart did not return to the request");
+  }
+  await setViewport(tab, 1440, 900);
 }
 
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
