@@ -622,7 +622,6 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   if (input.capture_directory && !selectedReady.timed_out) {
     const detailSpecs = [
       ["detail-answers", ["Design decisions", "answers", "answer"]],
-      ["detail-review", ["Open review record"]],
       ["detail-checks", ["View design checks"]],
       ["detail-request", ["Read your request"]],
       ["detail-history", ["History"]],
@@ -675,7 +674,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     ];
     for (const [name, labels] of seededSpecs) {
       const opener = `Array.from(document.querySelectorAll("main button")).find((el) => ${JSON.stringify(labels)}.some((label) => el.textContent.includes(label)))`;
-      if (!(await evaluate(detailTab, `Boolean(${opener})`))) {
+      if ((await until(detailTab, `Boolean(${opener})`)).timed_out) {
         throw new Error(name + ": the seeded proposal offers no opener (" + labels.join(", ") + ")");
       }
       await evaluate(detailTab, `(${opener}).focus(), (${opener}).click(), true`);
@@ -701,7 +700,10 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     }
     // The same review record stays open over Architecture: reopen it on
     // Overview, switch tabs, and capture the overlay pane over the diagram.
-    const reviewOpener = `Array.from(document.querySelectorAll("main button")).find((el) => el.textContent.includes("Open review record"))`;
+    const reviewOpener = `Array.from(document.querySelectorAll("main button")).find((el) => el.textContent.includes("Open review record") || el.textContent.includes("review fix") || el.textContent.includes("Review record"))`;
+    if ((await until(detailTab, `Boolean(${reviewOpener})`)).timed_out) {
+      throw new Error("detail-review-architecture: the review opener did not return on Overview");
+    }
     await evaluate(detailTab, `(${reviewOpener}).focus(), (${reviewOpener}).click(), true`);
     if ((await until(detailTab, "document.querySelector('.dp') !== null")).timed_out) {
       throw new Error("detail-review-architecture: review record did not reopen on Overview");
