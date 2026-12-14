@@ -52,7 +52,7 @@ func (s *cardStore) loadTestRepair() (testRepairRecord, bool, error) {
 		return testRepairRecord{}, false, fmt.Errorf("read test repair: %w", err)
 	}
 	var repair testRepairRecord
-	if err := decodeStrictObject(raw, &repair); err != nil {
+	if err := decodeObject(raw, &repair); err != nil {
 		return testRepairRecord{}, false, fmt.Errorf("decode test repair: %w", err)
 	}
 	if !opIDPattern.MatchString(string(repair.ID)) || !opIDPattern.MatchString(repair.Baseline.OpID) ||

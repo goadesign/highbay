@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,36 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestTestRepairIgnoresRemovedFields proves a saved test-repair record
+// carrying a field a later build removed still loads: the record is
+// written only by the control plane. Restoring DisallowUnknownFields in
+// decodeObject makes this fail.
+func TestTestRepairIgnoresRemovedFields(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
+	repair := testRepairRecord{
+		ID:     genhighbay.TestRepairID(strings.Repeat("ab", 16)),
+		Target: adoptionTarget{Directory: "/repo/services/shop", Device: 1, Inode: 2, Commit: commit, Module: "example.com/shop"},
+		Baseline: genhighbay.BaselineCheck{
+			OpID: strings.Repeat("cd", 16), Commit: commit, ModulePath: "example.com/shop", State: "tests_failed",
+		},
+		Repo: "/repo", TargetRef: "refs/heads/main", State: genhighbay.TestRepairState("working"),
+	}
+	raw, err := json.Marshal(repair)
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, testRepairFile), raw, 0o600))
+	got, found, err := cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, repair.ID, got.ID)
+}
 
 // TestTestRepairChecksOriginalTestsAndApprovesOneCommit follows the owner
 // from a failed baseline through repair, recheck, and exact local approval.

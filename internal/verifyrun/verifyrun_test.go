@@ -22,6 +22,36 @@ import (
 	"github.com/goadesign/highbay/internal/verify"
 )
 
+// TestRequestAndResultIgnoreRemovedFields proves saved verification
+// requests and results carrying fields later builds removed still decode:
+// run-directory records are written only by verifyrun (the project server
+// and its verify-run children, one logical service). Restoring
+// DisallowUnknownFields in decodeRequest or decodeResult makes this fail.
+func TestRequestAndResultIgnoreRemovedFields(t *testing.T) {
+	runID := NewRunID()
+	req := Request{RunID: runID, Owner: "cli", AcceptedAt: time.Now().UTC(), Plan: evaluatorPlan}
+	raw, err := json.Marshal(req)
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	got, err := decodeRequest(runID, raw)
+	require.NoError(t, err)
+	assert.Equal(t, "cli", got.Owner)
+
+	raw, err = json.Marshal(interrupted("stopped"))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	gotResult, err := decodeResult(raw)
+	require.NoError(t, err)
+	assert.Equal(t, ResultNoReport, gotResult.Kind)
+}
+
 const (
 	// fakeModeEnv selects what the test executor's verification does: "pass"
 	// and "failing" save a report that passed or failed, "fail" fails at the

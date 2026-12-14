@@ -389,12 +389,11 @@ func Approve(current Binding, report Report) error {
 }
 
 // DecodeReport reads one report written by Run (or `highbay verify`) from r. It
-// rejects unknown fields and anything after the report, so a file that is not
+// rejects anything after the report, so a file that is not
 // exactly one report fails instead of being partly read. Decoding proves
 // nothing about the report's content; Approve checks that.
 func DecodeReport(r io.Reader) (Report, error) {
 	dec := json.NewDecoder(r)
-	dec.DisallowUnknownFields()
 	var report Report
 	if err := dec.Decode(&report); err != nil {
 		return Report{}, fmt.Errorf("decode verification report: %w", err)

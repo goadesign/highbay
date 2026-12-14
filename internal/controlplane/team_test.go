@@ -34,6 +34,7 @@ type fixtureAskedQuestion struct {
 	role     string
 	handle   string
 	question string
+	context  string
 	subject  *genhighbay.PersonQuestionSubject
 }
 
@@ -63,7 +64,7 @@ type teamServiceFixture struct {
 	ensureSkeptic    func(context.Context) error
 	options          func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
 	dismiss          func(context.Context, string) error
-	askPerson        func(context.Context, string, string, string, *genhighbay.PersonQuestionSubject) (*genhighbay.AskPersonResult, error)
+	askPerson        func(context.Context, string, string, string, string, *genhighbay.PersonQuestionSubject) (*genhighbay.AskPersonResult, error)
 	withdrawQuestion func(context.Context, string, string, string, string) (*genhighbay.WithdrawQuestionResult, error)
 	dismissQuestion  func(context.Context, string) error
 	asked            []fixtureAskedQuestion
@@ -519,17 +520,19 @@ func (f *teamServiceFixture) DismissNotice(ctx context.Context, notice string) e
 
 // AskPersonQuestion records the ask and returns one saved open question.
 func (f *teamServiceFixture) AskPersonQuestion(
-	ctx context.Context, role, handle, question string, subject *genhighbay.PersonQuestionSubject,
+	ctx context.Context, role, handle, question, context string, subject *genhighbay.PersonQuestionSubject,
 ) (*genhighbay.AskPersonResult, error) {
 	f.mu.Lock()
 	hook := f.askPerson
 	f.mu.Unlock()
 	if hook != nil {
-		return hook(ctx, role, handle, question, subject)
+		return hook(ctx, role, handle, question, context, subject)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked = append(f.asked, fixtureAskedQuestion{role: role, handle: handle, question: question, subject: subject})
+	f.asked = append(f.asked, fixtureAskedQuestion{
+		role: role, handle: handle, question: question, context: context, subject: subject,
+	})
 	id := fmt.Sprintf("q-fixture-%d", len(f.asked))
 	ref := &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: len(f.asked), SentAtMs: int64(len(f.asked))}
 	f.personQuestions = append(f.personQuestions, &genhighbay.PersonQuestionRequest{
@@ -1000,6 +1003,30 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 	_, err = cp.assignmentGenerations(t.Context())
 	assert.Error(t, err)
 	require.NoError(t, os.WriteFile(name, original, 0600))
+}
+
+// TestAssignmentInventoryToleratesUnreadableCard proves one truly
+// unreadable Change Card (broken beyond unknown fields) does not refuse the
+// assignment inventory for the readable cards: it is omitted, and its work
+// is absent until the record is repaired. Restoring the all()-based refusal
+// in assignmentGenerations makes this fail.
+func TestAssignmentInventoryToleratesUnreadableCard(t *testing.T) {
+	t.Parallel()
+	f := &teamServiceFixture{}
+	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(),
+		Team: &TeamBinding{Owner: "alice@example.com", Service: f}}
+	cp := newBuildControlPlane(t, opts)
+	card := buildableChange(t, cp, "alice@example.com")
+	saveAssignedBuildFixture(t, cp, card)
+	require.NoError(t, cp.Close())
+	cp = newBuildControlPlane(t, opts)
+
+	require.NoError(t, os.WriteFile(cp.cards.path("broken"), []byte("{"), 0o600))
+	assignments, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, assignments.BuilderHasWork)
+	assert.True(t, assignments.TestWriterHasWork)
+	require.Len(t, assignments.Unread, 2)
 }
 
 // TestTeamAssignmentGenerationsMatchBuildWork uses the saved build's actual

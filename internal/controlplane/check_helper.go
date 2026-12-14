@@ -343,9 +343,20 @@ func watchServe(rest io.Reader, cancel context.CancelCauseFunc) {
 // result for tool: exactly one field set, the tool's own result valid for
 // its generated contract, or an error with a message.
 func decodeCheckHelperResult(raw []byte, tool string) (checkHelperResult, error) {
+	// The helper's stdout is a live protocol between the server and its own
+	// child process, not a saved record, so it stays strict about unknown
+	// fields unlike the saved-record decoders.
 	var r checkHelperResult
-	if err := decodeStrictObject(raw, &r); err != nil {
+	if trimmed := bytes.TrimSpace(raw); len(trimmed) == 0 || trimmed[0] != '{' {
+		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", errors.New("the record is not a JSON object"))
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&r); err != nil {
 		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", err)
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return checkHelperResult{}, fmt.Errorf("decode the check result: %w", errors.New("trailing data after the record"))
 	}
 	if r.Baseline != nil {
 		switch r.Baseline.State {

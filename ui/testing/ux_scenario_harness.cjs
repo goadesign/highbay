@@ -1107,14 +1107,16 @@ function withCompactPhoneViewport(viewports) {
 }
 
 // exerciseLongNoticeDismiss verifies the full Option 1 inbound attention journey
-// on a three-paragraph (>450 char) person question: real Chromium 7s hover-pause &
-// pointer-leave auto-tuck, phone bottom-edge non-occluding geometry, anchored
-// NeedsYouTray over intact Center Stage, labeled "Read message" opening Project
-// channel without inline unfolding, silent server-owned Dismiss (zero wakes,
-// calm "All caught up" without redundant subtitle), and full reload persistence.
+// on a person question with a long two-paragraph context: the Arrival Toast and
+// NeedsYouTray show the typed question (never the context), real Chromium 7s
+// hover-pause & pointer-leave auto-tuck, phone bottom-edge non-occluding
+// geometry, anchored NeedsYouTray over intact Center Stage, labeled "Read
+// message" opening Project channel without inline unfolding, silent
+// server-owned Dismiss (zero wakes, calm "All caught up" without redundant
+// subtitle), and full reload persistence.
 async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes) {
   const overlayViewports = withCompactPhoneViewport(viewports);
-  const addressedParagraph = "Before we finalize the reservation hold policy, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.";
+  const addressedQuestion = "Should all three branches use one uniform pickup window, or keep the current split?";
   const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
   if (toastReady.timed_out) {
     throw new Error("identity-wake-spoof: ArrivalToast did not appear on long-notice-posted");
@@ -1134,7 +1136,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
       const text = (el.textContent || "").trim();
       return {
         visible: el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0,
-        formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
+        formatted_bold: (strong?.textContent || "").trim() === "uniform pickup window",
         has_raw_asterisks: text.includes("**"),
         preview: body?.textContent?.trim(),
       };
@@ -1144,8 +1146,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   if (!hoverPausedPast7s) {
     throw new Error("identity-wake-spoof: ArrivalToast did not stay visible while hovered past 7s");
   }
-  if (toastInspect.preview !== addressedParagraph) {
-    throw new Error(`identity-wake-spoof: ArrivalToast preview included text outside the addressed paragraph: ${toastInspect.preview}`);
+  if (toastInspect.preview !== addressedQuestion) {
+    throw new Error(`identity-wake-spoof: ArrivalToast preview included text outside the addressed question: ${toastInspect.preview}`);
   }
 
   // 2. Capture ArrivalToast across all 5 viewports and assert phone (<= 680px)
@@ -1209,7 +1211,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
       return {
         tray_opened: tray.getBoundingClientRect().width > 0 && tray.getBoundingClientRect().height > 0,
         center_stage_intact: Boolean(stageRect && stageRect.width > 0 && stageRect.height > 0),
-        formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
+        formatted_bold: (strong?.textContent || "").trim() === "uniform pickup window",
         has_raw_asterisks: text.includes("**"),
         no_show_full_message: !/show full message/i.test(text),
       };
@@ -1229,8 +1231,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   );
 
   // 5. Click labeled "Read message" inside NeedsYouTray: must close the tray,
-  //    open Project channel scrolled/focused on that exact 3-paragraph message,
-  //    and cause zero Chorus posts and zero agent wakes.
+  //    open Project channel scrolled/focused on that exact context-plus-question
+  //    message, and cause zero Chorus posts and zero agent wakes.
   const beforeReadState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeReadWakes = (beforeReadState.wake_log || []).length;
   const beforeReadSent = tab.sentMessageRequests;
@@ -1261,7 +1263,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
         highlighted !== null &&
         text.includes("seventy-two hours") &&
         text.includes("limited locker capacity") &&
-        text.includes("uniform window")
+        text.includes("uniform pickup window")
       );
     })()`,
     8000
@@ -1279,8 +1281,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     throw new Error("identity-wake-spoof: NeedsYouTray did not reopen for silent Dismiss");
   }
   const loadedPreview = await evaluate(tab, 'document.querySelector(".needs-you-tray-summary")?.textContent.trim()');
-  if (loadedPreview !== addressedParagraph) {
-    throw new Error(`identity-wake-spoof: the loaded Project channel post replaced the Needs you preview: ${loadedPreview}`);
+  if (loadedPreview !== addressedQuestion) {
+    throw new Error(`identity-wake-spoof: the loaded Project channel post replaced the Needs you question: ${loadedPreview}`);
   }
   const beforeState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeWakes = (beforeState.wake_log || []).length;
@@ -4013,6 +4015,146 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
   return observed;
 }
 
+// checkAddToBuildRail clicks Add to this build now through the real button
+// while an in-page sampler records the rail through the target switch and
+// the renders the new build streams, then samples the settled sidebar:
+// no stage button or card may cover its neighbour, and no card may keep a
+// large live-layout displacement, once the transition should have settled.
+// A brief slide may cross a neighbour; a displacement that persists across
+// samples is the defect.
+async function checkAddToBuildRail(tab, viewports, themes, captureDir) {
+  const membership = 'section[aria-label="In this build"]';
+  const railGeometry = `(() => {
+    const rail = document.querySelector(".build-sidebar");
+    if (rail === null) return { covered: [], items: [] };
+    const items = Array.from(rail.querySelectorAll(".build-list > li, .build-waiting > h2, .build-proposal-card, .build-agreement-card"))
+      .map(element => ({
+        name: element.querySelector("strong, h2, h3")?.textContent?.trim() ?? element.className,
+        rect: element.getBoundingClientRect().toJSON(),
+        transform: getComputedStyle(element).transform,
+        animations: element.getAnimations().map(animation => ({
+          id: animation.id, playState: animation.playState, currentTime: animation.currentTime,
+        })),
+      }));
+    const covered = [];
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i].rect, b = items[j].rect;
+        if (a.top < b.bottom - 1 && b.top < a.bottom - 1) covered.push([items[i].name, items[j].name]);
+      }
+    }
+    return { covered, items };
+  })()`;
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  const translateY = (transform) => {
+    const matrix = /matrix\(([^)]+)\)/.exec(transform);
+    if (matrix !== null) return Number(matrix[1].split(",").pop());
+    const slide = /translateY\((-?[\d.]+)px\)/.exec(transform);
+    return slide === null ? 0 : Number(slide[1]);
+  };
+  const agreedTitle = await evaluate(tab, `document.querySelector('[data-proposal-arrival^="agreed:"] a')?.textContent?.trim() ?? ""`);
+  if (captureDir !== "") {
+    await capturePNG(tab, path.join(captureDir, "build-turn-pause", "proposal-agreed-before-add.png"));
+  }
+  // Sample the rail from inside the page from the add click onwards, so
+  // the samples span the target switch and the renders the new build
+  // streams while it prepares, the way an active build does for a reader.
+  await evaluate(tab, `(() => {
+    window.__b74Samples = [];
+    window.__b74Sampler = setInterval(() => {
+      const list = document.querySelector(".build-list");
+      const scope = document.querySelector(".build-agreement-card");
+      if (list === null || scope === null) return;
+      const listRect = list.getBoundingClientRect();
+      const scopeRect = scope.getBoundingClientRect();
+      const matrix = /matrix\\(([^)]+)\\)/.exec(getComputedStyle(scope).transform);
+      window.__b74Samples.push({
+        t: Date.now(),
+        scopeTop: Math.round(scopeRect.top),
+        scopeBottom: Math.round(scopeRect.bottom),
+        listBottom: Math.round(listRect.bottom),
+        ty: matrix === null ? 0 : Math.round(Number(matrix[1].split(",").pop())),
+        scopeOverlapList: scopeRect.top < listRect.bottom - 1 && scopeRect.bottom > listRect.top + 1,
+      });
+      if (window.__b74Samples.length > 1200) window.__b74Samples.splice(0, 200);
+    }, 50);
+    Array.from(document.querySelectorAll("main button"))
+      .find(button => button.innerText.trim() === "Add to this build now" && !button.disabled)?.click();
+    return true;
+  })()`);
+  const moved = await until(tab, `(() => {
+    const scope = document.querySelector(${JSON.stringify(membership)});
+    return scope !== null && !document.querySelector('[data-proposal-arrival^="agreed:"]') &&
+      scope.innerText.includes(${JSON.stringify(agreedTitle)});
+  })()`);
+  if (moved.timed_out) {
+    const stuck = await evaluate(tab, `(() => ({
+      agreed: document.querySelector('[data-proposal-arrival^="agreed:"]')?.innerText ?? null,
+      scope: document.querySelector(${JSON.stringify(membership)})?.innerText ?? null,
+    }))()`);
+    throw new Error(`add-to-build: the agreed change did not join this build: ${JSON.stringify(stuck)}`);
+  }
+  await waitForFiniteAnimations(tab, "document.querySelector('.build-sidebar').getAnimations({ subtree: true })", "add-to-build");
+  const samplerCount = await evaluate(tab, `(() => {
+    clearInterval(window.__b74Sampler);
+    return window.__b74Samples?.length ?? 0;
+  })()`);
+  if (samplerCount === 0) {
+    throw new Error("add-to-build: the in-page rail sampler never ran");
+  }
+  const samplerSamples = await evaluate(tab, "window.__b74Samples");
+  const baseT = samplerSamples[0].t;
+  const sampler = samplerSamples.map(sample => ({ ...sample, at: sample.t - baseT }));
+  if (captureDir !== "") {
+    fs.writeFileSync(path.join(captureDir, "build-turn-pause", "add-to-build-sampler.json"),
+      JSON.stringify(sampler, null, 2));
+  }
+  const settledStart = Date.now();
+  const samples = [];
+  for (let i = 0; i < 10; i++) {
+    samples.push({ at: Date.now() - settledStart, geometry: await evaluate(tab, railGeometry) });
+    if (i < 9) await sleep(250);
+  }
+  if (captureDir !== "") {
+    fs.writeFileSync(path.join(captureDir, "build-turn-pause", "add-to-build-rail-samples.json"),
+      JSON.stringify(samples, null, 2));
+    await capturePNG(tab, path.join(captureDir, "build-turn-pause", "proposal-agreed-added.png"));
+    await measureAndCaptureViewports(tab, captureDir, "build-turn-pause", "proposal-agreed-added", viewports, themes);
+  }
+  const persistentCover = samples.some((sample, index) =>
+    sample.geometry.covered.length > 0 && samples.slice(index).some((later, offset) =>
+      later.geometry.covered.length > 0 && later.at - sample.at >= 750));
+  const sustainedTransform = samples.flatMap((sample, index) => {
+    if (index + 2 >= samples.length) return [];
+    return sample.geometry.items
+      .filter(item => Math.abs(translateY(item.transform)) > 24)
+      .filter(item => samples.slice(index, index + 3).every(later =>
+        Math.abs(translateY(later.geometry.items.find(candidate => candidate.name === item.name)?.transform ?? "none")) > 24))
+      .map(item => ({ at: sample.at, name: item.name, ty: translateY(item.transform) }));
+  });
+  const spanOf = (predicate) => {
+    let first = null;
+    let last = null;
+    for (const sample of sampler) {
+      if (!predicate(sample)) continue;
+      first ??= sample.at;
+      last = sample.at;
+    }
+    return first === null ? 0 : last - first;
+  };
+  const overlapSpanMs = spanOf(sample => sample.scopeOverlapList);
+  const overshootSpanMs = spanOf(sample => Math.abs(sample.ty) > 200);
+  // A same-build slide is bounded by the height of the arriving or leaving
+  // neighbour (a proposal card, well under 250px). Any larger displacement
+  // in the switch window can only come from the previous build positions.
+  const overshoot = sampler.filter(sample => Math.abs(sample.ty) > 250);
+  const maxTy = sampler.reduce((max, sample) => Math.max(max, Math.abs(sample.ty)), 0);
+  const displaced = sampler.filter(sample => sample.scopeOverlapList || Math.abs(sample.ty) > 200);
+  if (persistentCover || sustainedTransform.length > 0 || overlapSpanMs >= 750 || overshootSpanMs >= 750 || overshoot.length > 0) {
+    throw new Error(`add-to-build: sidebar items cover each other or keep a transform after the transition: ${JSON.stringify({ persistentCover, sustainedTransform, overlapSpanMs, overshootSpanMs, overshootCount: overshoot.length, maxTy, displaced: displaced.slice(0, 5), samples: samples.map(s => ({ at: s.at, covered: s.geometry.covered })) })}`);
+  }
+}
+
 // setQuestionActivity sets the same Activity preference a reader would choose.
 async function setQuestionActivity(tab, expanded, inlineAllowed = false) {
   const ready = await until(tab, `(() => {
@@ -5756,6 +5898,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
   }
 
+  if (scenarioName === "build-turn-pause") {
+    await checkAddToBuildRail(tab, viewports, themes, captureDir);
+  }
   if (scenarioName === "answer-receipt") {
     const showsApplied = `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") &&
       Array.from(document.querySelectorAll(".answer-receipt-links a")).some(link => link.textContent.includes("Reservation holds") &&

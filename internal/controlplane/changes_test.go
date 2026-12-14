@@ -643,7 +643,8 @@ func TestChangeListOperationsFollowTheRoleTable(t *testing.T) {
 				var fields map[string]any
 				require.NoError(t, json.Unmarshal(body, &fields))
 				assert.Equal(t, true, fields["approval_available"], "every caller allowed to list sees whether approval is available")
-				assert.ElementsMatch(t, []string{"changes", "designing", "version", "approval_available"}, slices.Collect(maps.Keys(fields)))
+				assert.ElementsMatch(t, []string{"changes", "designing", "unreadable_changes", "version", "approval_available"}, slices.Collect(maps.Keys(fields)))
+				assert.Empty(t, fields["unreadable_changes"], "every saved record read, so no change is named unreadable")
 				for _, private := range []string{spec.SuiteID, spec.SuiteCommit, spec.Environment, spec.Artifacts["orders"], cp.cards.dir} {
 					assert.NotContains(t, string(body), private, "the list reveals no promotion setting or path")
 				}

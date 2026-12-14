@@ -2791,8 +2791,17 @@ func ValidateAskPersonPayloadQuestionSubjectChangeIDTransport(value AskPersonPay
 
 // AskPersonPayloadTransport stores JSON fields until they have been validated.
 type AskPersonPayloadTransport struct {
-	// The exact question to ask the person, in Markdown.
+	// The question the person must answer, in Markdown, with no background before
+	// it: Needs you shows exactly this text. One short decision, at most 300
+	// characters; for example: "Should expired drafts be archived or deleted?"
+	// Background belongs in context.
 	Question *string `json:"question"`
+	// Background the person needs before the question, in Markdown, posted before
+	// the question in Project channel and never shown in Needs you. Empty string
+	// when the question needs none. At its 3698-character maximum, context plus a
+	// maximum question and their blank-line separator exactly fill one
+	// 4000-character Project channel post.
+	Context *string `json:"context"`
 	// What the question is about. Required from the Architect; refused from every
 	// other role, whose subject Highbay derives.
 	Subject *AskPersonPayloadPersonQuestionSubjectTransport `json:"subject,omitempty"`
@@ -2806,13 +2815,21 @@ func ValidateAskPersonPayloadTransport(value *AskPersonPayloadTransport) (err er
 	if value.Question == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
 	}
+	if value.Context == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("context", "body"))
+	}
 	if value.Question != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *value.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(*value.Question) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 1, true))
 		}
-		if utf8.RuneCountInString(*value.Question) > 3500 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 3500, false))
+		if utf8.RuneCountInString(*value.Question) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 300, false))
+		}
+	}
+	if value.Context != nil {
+		if utf8.RuneCountInString(*value.Context) > 3698 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.context", *value.Context, utf8.RuneCountInString(*value.Context), 3698, false))
 		}
 	}
 	if value.Subject != nil {
@@ -23992,6 +24009,12 @@ type ListChangesResultTransport struct {
 	Changes []*ListChangesResultChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*ListChangesResultDesigningChangeTransport `json:"designing"`
+	// Saved Change Cards and pending briefs that could not be read and are omitted
+	// from changes and designing. Each entry carries the change_id established
+	// from its matching brief or, when the card itself read but its original brief
+	// did not, from the card; an entry without one still means this list is short.
+	// Empty when every saved record read.
+	UnreadableChanges []*ListChangesResultUnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
 	// agents' latest observed state change. Compare it only for equality.
@@ -24039,6 +24062,9 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 	if value.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
 	}
+	if value.UnreadableChanges == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_changes", "body"))
+	}
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
@@ -24069,6 +24095,25 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ListChangesResultUnreadableWorkspaceChangeTransport stores JSON fields until they have been validated.
+type ListChangesResultUnreadableWorkspaceChangeTransport struct {
+	// Identifier of the owner's matching brief, when it can be established.
+	ChangeID *string `json:"change_id,omitempty"`
+	// The matching owner's brief's first line, when it can be established; for the
+	// build-history row, the sentence describing what could not be read and what
+	// starting the next build does with it.
+	Summary *string `json:"summary,omitempty"`
+}
+
+// ValidateListChangesResultUnreadableWorkspaceChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultUnreadableWorkspaceChangeTransport(value *ListChangesResultUnreadableWorkspaceChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -53188,6 +53233,7 @@ func DecodeAskPersonPayload(data []byte) (out *highbay.AskPersonPayload, err err
 	{
 		out = &highbay.AskPersonPayload{
 			Question: *body.Question,
+			Context:  *body.Context,
 		}
 		if body.Subject != nil {
 			out.Subject = decodeAskPersonPayloadPersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
@@ -55151,6 +55197,14 @@ func EncodeListChangesResult(in *highbay.ChangeList) ([]byte, error) {
 				continue
 			}
 			body.Designing[i] = encodeDesigningChangeToListChangesResultDesigningChangeTransport(val)
+		}
+		body.UnreadableChanges = make([]*ListChangesResultUnreadableWorkspaceChangeTransport, len(in.UnreadableChanges))
+		for i, val := range in.UnreadableChanges {
+			if val == nil {
+				body.UnreadableChanges[i] = nil
+				continue
+			}
+			body.UnreadableChanges[i] = encodeUnreadableWorkspaceChangeToListChangesResultUnreadableWorkspaceChangeTransport(val)
 		}
 		if in.OpenBuild != nil {
 			body.OpenBuild = encodeOpenBuildSummaryToListChangesResultOpenBuildSummaryTransport(in.OpenBuild)
@@ -76815,6 +76869,15 @@ func encodeTraceTickToGetStudioSnapshotResultTraceTickTransport(v *highbay.Trace
 
 func encodeUnavailableBuildWorkerToGetBuildResultUnavailableBuildWorkerTransport(v *highbay.UnavailableBuildWorker) *GetBuildResultUnavailableBuildWorkerTransport {
 	res := &GetBuildResultUnavailableBuildWorkerTransport{}
+
+	return res
+}
+
+func encodeUnreadableWorkspaceChangeToListChangesResultUnreadableWorkspaceChangeTransport(v *highbay.UnreadableWorkspaceChange) *ListChangesResultUnreadableWorkspaceChangeTransport {
+	res := &ListChangesResultUnreadableWorkspaceChangeTransport{
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+	}
 
 	return res
 }

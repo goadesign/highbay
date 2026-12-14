@@ -140,8 +140,17 @@ type (
 	}
 	// AskPersonPayload defines the JSON payload for the highbay.ask_person tool.
 	AskPersonPayload = struct {
-		// The exact question to ask the person, in Markdown.
+		// The question the person must answer, in Markdown, with no background before
+		// it: Needs you shows exactly this text. One short decision, at most 300
+		// characters; for example: "Should expired drafts be archived or deleted?"
+		// Background belongs in context.
 		Question string
+		// Background the person needs before the question, in Markdown, posted before
+		// the question in Project channel and never shown in Needs you. Empty string
+		// when the question needs none. At its 3698-character maximum, context plus a
+		// maximum question and their blank-line separator exactly fill one
+		// 4000-character Project channel post.
+		Context string
 		// What the question is about. Required from the Architect; refused from every
 		// other role, whose subject Highbay derives.
 		Subject *PersonQuestionSubject
@@ -1054,6 +1063,12 @@ type (
 		Changes []*ChangeSummary
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChange
+		// Saved Change Cards and pending briefs that could not be read and are omitted
+		// from changes and designing. Each entry carries the change_id established
+		// from its matching brief or, when the card itself read but its original brief
+		// did not, from the card; an entry without one still means this list is short.
+		// Empty when every saved record read.
+		UnreadableChanges []*UnreadableWorkspaceChange
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, or the
 		// agents' latest observed state change. Compare it only for equality.
@@ -4694,6 +4709,15 @@ type (
 	}
 	// UnavailableBuildWorker is a nested type used by the generated JSON contract.
 	UnavailableBuildWorker = struct {
+	}
+	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
+	UnreadableWorkspaceChange = struct {
+		// Identifier of the owner's matching brief, when it can be established.
+		ChangeID *string
+		// The matching owner's brief's first line, when it can be established; for the
+		// build-history row, the sentence describing what could not be read and what
+		// starting the next build does with it.
+		Summary *string
 	}
 	// UnverifiedApproval is a nested type used by the generated JSON contract.
 	UnverifiedApproval = struct {

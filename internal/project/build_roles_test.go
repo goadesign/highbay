@@ -213,7 +213,7 @@ func TestTeamOperationsSerialize(t *testing.T) {
 
 // TestStrictAgentRecord rejects the former string shape and invalid structured records.
 func TestStrictAgentRecord(t *testing.T) {
-	for _, agent := range []string{`"builder"`, `{"role":"builder"}`, `{"role":"manager","folder":"/work"}`, `{"role":"builder","folder":"relative"}`, `{"role":"builder","folder":"/work\u0000bad"}`, `{"role":"builder","folder":"/work","first_message":"stale"}`} {
+	for _, agent := range []string{`"builder"`, `{"role":"builder"}`, `{"role":"manager","folder":"/work"}`, `{"role":"builder","folder":"relative"}`, `{"role":"builder","folder":"/work\u0000bad"}`} {
 		t.Run(agent, func(t *testing.T) {
 			state := testState(t)
 			raw, err := json.Marshal(state.Record)
@@ -228,6 +228,29 @@ func TestStrictAgentRecord(t *testing.T) {
 			assert.Error(t, err)
 		})
 	}
+}
+
+// TestProjectRecordIgnoresRemovedAgentField proves an agent entry carrying
+// a field a later build removed (first_message) still discovers its
+// project: project.json is written only by the project server into its
+// private state folder. Restoring DisallowUnknownFields in readJSON makes
+// this fail.
+func TestProjectRecordIgnoresRemovedAgentField(t *testing.T) {
+	state := testState(t)
+	raw, err := json.Marshal(state.Record)
+	require.NoError(t, err)
+	var object map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &object))
+	object["agents"] = json.RawMessage(`{"builder":{"role":"builder","folder":"/work","first_message":"stale"}}`)
+	raw, err = json.Marshal(object)
+	require.NoError(t, err)
+	require.NoError(t, writePrivate(filepath.Join(state.Dir, "project.json"), raw))
+	record, err := Discover(filepath.Dir(state.Dir), state.Record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, state.Record.ID, record.Record.ID)
+	agent, ok := record.Record.Agents["builder"]
+	require.True(t, ok)
+	assert.Equal(t, "/work", agent.Folder)
 }
 
 // TestFirstMessagesNameOnlyAllowedOperations checks each named operation against the invocation policy.

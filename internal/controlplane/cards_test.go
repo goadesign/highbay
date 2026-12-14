@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
@@ -206,7 +207,6 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 		want    string
 	}{
 		{"not JSON", "{", "decode change card"},
-		{"unknown field", `{"card":{"ChangeID":"chg"},"owner":"alice@example.com","extra":1}`, "unknown field"},
 		{"another card's content", `{"card":{"ChangeID":"other"},"owner":"alice@example.com"}`, "does not hold that card"},
 		{"trailing data", saved + "}", "trailing data"},
 		{"content changed after saving", strings.Replace(saved, "Refunds up to $50 are instant.", "Refunds up to $500 are instant.", 1), "does not match its request_revision"},
@@ -230,6 +230,93 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 			assert.ErrorContains(t, err, c.want)
 		})
 	}
+}
+
+// TestChangeCardIgnoresRemovedFields proves a saved card carrying fields a
+// later build removed (the historical `notified`, at the file top level and
+// inside the card object) still reads: card files are written only by the
+// control plane into its private state folder. Restoring
+// DisallowUnknownFields in decodeCardBytes makes this fail.
+func TestChangeCardIgnoresRemovedFields(t *testing.T) {
+	t.Parallel()
+	saved := confirmedCardFile(t)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(saved), &doc))
+	doc["notified"] = true
+	doc["card"].(map[string]any)["design_source"] = "request"
+	raw, err := json.Marshal(doc)
+	require.NoError(t, err)
+
+	cp := newControlPlane(t, Options{})
+	require.NoError(t, os.WriteFile(cp.cards.path("chg"), raw, 0o600))
+	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	card, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
+	require.NoError(t, err)
+	assert.Equal(t, "chg", card.ChangeID)
+}
+
+// TestBriefIgnoresRemovedFields proves a saved brief carrying a field a
+// later build removed still loads: brief records are written only by the
+// control plane. Restoring DisallowUnknownFields in loadBriefDirectory
+// makes this fail.
+func TestBriefIgnoresRemovedFields(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	brief := briefRecord{
+		ChangeID: "chg", Owner: "alice@example.com", SubmissionKey: "key",
+		Brief: "Cap refunds.", Attachments: []briefAttachment{}, SubmittedAt: time.Unix(1, 0).UTC(),
+	}
+	raw, err := json.Marshal(brief)
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	dir := filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName("chg"))
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, briefManifest), raw, 0o600))
+	got, found, err := cp.cards.loadBrief("chg")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "Cap refunds.", got.Brief)
+}
+
+// TestWorkspaceRecordIgnoresRemovedFields proves workspace.json carrying a
+// field a later build removed still reads. Restoring
+// DisallowUnknownFields in readWorkspaceRecord makes this fail.
+func TestWorkspaceRecordIgnoresRemovedFields(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	raw, err := json.Marshal(workspaceFile{})
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, workspaceRecordFile), raw, 0o600))
+	_, found, err := cp.readWorkspaceRecord()
+	require.NoError(t, err)
+	assert.True(t, found)
+}
+
+// TestAdoptionIgnoresRemovedFields proves the saved adoption record carrying
+// a field a later build removed still loads. Restoring
+// DisallowUnknownFields in decodeObject makes this fail.
+func TestAdoptionIgnoresRemovedFields(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	raw, err := json.Marshal(savedAdoption{})
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, adoptionFile), raw, 0o600))
+	_, err = cp.cards.loadAdoption()
+	require.NoError(t, err)
 }
 
 // TestCardFilesStayInsideTheDirectory checks that card file names come from

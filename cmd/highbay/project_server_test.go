@@ -280,9 +280,11 @@ func TestPromotionSettingsSurviveRestart(t *testing.T) {
 }
 
 // TestServeRefusesInvalidStoredSettingsWithRecoveryStep verifies Proof clause 2:
-// when a stored promotion.json (such as an older file containing suite_id) or
-// verification.json is invalid at server start, runWithRuntime(["serve", "-state", ...])
-// fails with the underlying cause first and ends with the recovery step.
+// when a stored verification.json is invalid at server start,
+// runWithRuntime(["serve", "-state", ...]) fails with the underlying cause
+// first and ends with the recovery step. (Stored promotion.json snapshots
+// carrying removed fields are covered by
+// TestStoredPromotionSettingsIgnoreRemovedFields.)
 func TestServeRefusesInvalidStoredSettingsWithRecoveryStep(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -291,13 +293,6 @@ func TestServeRefusesInvalidStoredSettingsWithRecoveryStep(t *testing.T) {
 		wantPart string
 		wantStep string
 	}{
-		{
-			name:     "old stored promotion settings with suite fields",
-			kind:     "promotion",
-			content:  `{"release_dir":"/rel","suite_id":"orders","suite_commit":"` + strings.Repeat("b", 40) + `","environment":"sim","binaries":["orders"]}`,
-			wantPart: `unknown field "suite_id"`,
-			wantStep: storedPromotionSettingsStep,
-		},
 		{
 			name:     "invalid stored verification settings",
 			kind:     "verification",
@@ -318,6 +313,27 @@ func TestServeRefusesInvalidStoredSettingsWithRecoveryStep(t *testing.T) {
 			assert.True(t, strings.HasSuffix(err.Error(), tc.wantStep), "error %q must end with %q", err.Error(), tc.wantStep)
 		})
 	}
+}
+
+// TestStoredPromotionSettingsIgnoreRemovedFields proves a stored
+// promotion.json carrying fields a later build removed (suite_id,
+// suite_commit) still configures the serve workspace: the snapshot is
+// written only by the server into the private state folder. Restoring
+// DisallowUnknownFields in decodeStoredSettings makes this fail. The same
+// fields in an operator `promotion set` file remain refused.
+func TestStoredPromotionSettingsIgnoreRemovedFields(t *testing.T) {
+	isolateServeWorkspace(t)
+	state, err := fixtureProjectState("")
+	require.NoError(t, err)
+	content := `{"release_dir":"/rel","suite_id":"orders","suite_commit":"` + strings.Repeat("b", 40) + `","environment":"sim","binaries":["orders"]}`
+	require.NoError(t, state.SaveSettings("promotion", []byte(content)))
+	ws, err := configureProjectWorkspace(state)
+	require.NoError(t, err)
+	require.NotNil(t, ws.promotionTarget)
+	target, ok := ws.promotionTarget.(*releaseTarget)
+	require.True(t, ok)
+	assert.Equal(t, "/rel", target.cfg.ReleaseDir)
+	assert.Equal(t, []string{"orders"}, target.cfg.Binaries)
 }
 
 // TestProjectSettingsRejectsWorkspaceAndRepositoryPaths proves management cannot

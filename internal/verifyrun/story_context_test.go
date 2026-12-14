@@ -43,7 +43,7 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 		{name: "missing state", context: `{}`, wantErr: "state is required"},
 		{name: "null context", context: `null`, wantErr: "state is required"},
 		{name: "unknown state", context: `{"state":"guessed"}`, wantErr: "unknown Story context state"},
-		{name: "unknown field", context: `{"state":"not_recorded","guess":true}`, wantErr: "unknown field"},
+		{name: "removed field ignored", context: `{"state":"not_recorded","guess":true}`, state: StoryNotRecorded},
 		{name: "recorded without binding", context: `{"state":"recorded"}`, wantErr: "requires its build", atCheck: true},
 		{name: "unrecorded with evidence", context: `{"state":"not_recorded","build_number":1}`, wantErr: "must not carry", atCheck: true},
 		{name: "unrecorded with target_id", context: `{"state":"not_recorded","target_id":"att-1"}`, wantErr: "must not carry", atCheck: true},

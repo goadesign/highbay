@@ -181,6 +181,8 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	listed, err := cp.ListChanges(guide)
 	require.NoError(t, err)
 	assert.Equal(t, listed.Version, initial.Version)
+	assert.NotNil(t, listed.UnreadableChanges, "the field is present and empty when every record read")
+	assert.Empty(t, listed.UnreadableChanges)
 
 	path := cp.cards.path(owned.ChangeID)
 	good, err := os.ReadFile(path)
@@ -204,8 +206,14 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	require.Len(t, partial.Unreadable, 1)
 	assert.Equal(t, owned.ChangeID, derefStr(partial.Unreadable[0].ChangeID))
 	assert.Equal(t, "Record credits", derefStr(partial.Unreadable[0].Summary))
-	_, err = cp.ListChanges(guide)
-	require.ErrorContains(t, err, "saved change cards could not be read")
+	// One unreadable card does not refuse the list: the readable change
+	// stays, the unreadable one is omitted (and named by GetWorkspace).
+	partialList, err := cp.ListChanges(guide)
+	require.NoError(t, err)
+	require.Len(t, partialList.Changes, 1)
+	assert.Equal(t, readable.ChangeID, partialList.Changes[0].ChangeID)
+	require.Len(t, partialList.UnreadableChanges, 1, "the unreadable card is named instead of silently shortening the list")
+	assert.Equal(t, owned.ChangeID, derefStr(partialList.UnreadableChanges[0].ChangeID))
 
 	// A damaged file without an owner-proven brief contributes a warning and
 	// changes the version even though the readable data did not change.
@@ -442,7 +450,8 @@ func TestWorkspaceOrdersMergedByLanding(t *testing.T) {
 }
 
 // TestWorkspaceReportsCardWithMissingOriginalBrief makes the damage visible
-// through the workspace and refuses a list that would silently omit the card.
+// through the workspace; the list omits the card instead of refusing every
+// readable change.
 func TestWorkspaceReportsCardWithMissingOriginalBrief(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})
@@ -453,9 +462,13 @@ func TestWorkspaceReportsCardWithMissingOriginalBrief(t *testing.T) {
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, view.Designing)
-	assert.Len(t, view.Unreadable, 1)
-	_, err = cp.ListChanges(guide)
-	assert.ErrorContains(t, err, "saved change cards could not be read")
+	require.Len(t, view.Unreadable, 1)
+	assert.Equal(t, card.ChangeID, derefStr(view.Unreadable[0].ChangeID), "the workspace row names the same card list_changes names")
+	list, err := cp.ListChanges(guide)
+	require.NoError(t, err)
+	assert.Empty(t, list.Changes, "the only card is unreadable, so the list is empty rather than refused")
+	require.Len(t, list.UnreadableChanges, 1)
+	assert.Equal(t, card.ChangeID, derefStr(list.UnreadableChanges[0].ChangeID))
 }
 
 // TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning verifies that a
@@ -555,8 +568,14 @@ func TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, partial.Version, woke.Version)
 	assert.NotEqual(t, initial.Version, woke.Version)
-	_, err = cp.ListChanges(guide)
-	require.ErrorContains(t, err, "saved briefs could not be read")
+	// The damaged brief's pending change is omitted from the list rather
+	// than refusing the readable card.
+	partialList, err := cp.ListChanges(guide)
+	require.NoError(t, err)
+	require.Len(t, partialList.Changes, 1)
+	assert.Equal(t, saved.ChangeID, partialList.Changes[0].ChangeID)
+	require.Len(t, partialList.UnreadableChanges, 1, "the unreadable pending brief is named so the short list does not look complete")
+	assert.Nil(t, partialList.UnreadableChanges[0].ChangeID, "no brief could be read to establish the change ID")
 
 	require.NoError(t, os.Remove(manifest))
 	missing, err := cp.GetWorkspace(user)

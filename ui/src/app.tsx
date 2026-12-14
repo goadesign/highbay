@@ -283,7 +283,9 @@ export function bootstrapViewsPage() {
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
         if (read.kind === "aborted" || read.kind === "outdated") return false;
-        if (read.kind === "network") {
+        if (read.kind === "retry") {
+          // Keep the previous workspace version so the follow loop reloads
+          // the card and design together even if no further changes arrive.
           reconnecting = true;
           readError = read.message;
           render();

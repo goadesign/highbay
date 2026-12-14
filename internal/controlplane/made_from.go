@@ -122,11 +122,10 @@ const (
 	designVersionStagingFile = "pending-version"
 )
 
-// decodeMadeFrom strictly decodes a current provenance record and its ordering.
+// decodeMadeFrom decodes a current provenance record and its ordering.
 func decodeMadeFrom(data []byte) (madeFromRecord, error) {
 	var saved madeFromRecord
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&saved); err != nil {
 		return madeFromRecord{}, fmt.Errorf("decode design provenance: %w", err)
 	}

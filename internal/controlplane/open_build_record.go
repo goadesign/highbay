@@ -271,12 +271,11 @@ func (b buildFile) CurrentBaseCommit() string {
 	return b.Base
 }
 
-// decodeOpenBuild rejects unknown fields, trailing data and inconsistent build
+// decodeOpenBuild rejects trailing data and inconsistent build
 // states. It does not apply the legacy filename or stored-folder contract.
 func decodeOpenBuild(data []byte) (buildFile, error) {
 	var saved buildFile
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&saved); err != nil {
 		return buildFile{}, fmt.Errorf("decode open build: %w", err)
 	}
@@ -469,7 +468,6 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	}
 	var state projectBuilds
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&state); err != nil {
 		return projectBuilds{}, fmt.Errorf("decode project builds: %w", err)
 	}

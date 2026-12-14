@@ -550,7 +550,10 @@ export function BuildView({
         </div>
       )}
       <div className="build-workspace">
-        <div ref={railRef} className="build-sidebar">
+        {/* Keyed by build target: a new build mounts a fresh rail, so the
+            layout memory below never slides its cards from the previous
+            build positions. */}
+        <div key={targetID ?? "no-target"} ref={railRef} className="build-sidebar">
           <ul className="build-list" role="tablist" aria-orientation="vertical" aria-label="Build stages">
             {rows.map((row, index) => {
               const selected = row.key === selectedRow?.key;

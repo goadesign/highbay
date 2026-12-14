@@ -126,7 +126,8 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before, after)
 
-	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte(`{"invalid_build":true}`), 0o600))
+	// Trailing data damages the record even when a removed field is harmless.
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte(`{"invalid_build":true} {}`), 0o600))
 	damaged, err := cp.ListChanges(user)
 	require.NoError(t, err, "an unreadable build history no longer refuses the whole list")
 	require.Len(t, damaged.Changes, 1)
@@ -149,7 +150,7 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 			cause = attr.Value.AsString()
 		}
 	}
-	assert.Contains(t, cause, "invalid_build")
+	assert.Contains(t, cause, "trailing data")
 }
 
 // TestStartBuildSetsAsideUnreadableBuildHistory checks that starting a build

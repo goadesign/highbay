@@ -663,11 +663,10 @@ func interrupted(summary string) Result {
 	return Result{Kind: ResultNoReport, Failure: FailureInterrupted, Stage: StageSupervise, Summary: summary}
 }
 
-// decodeResult strictly decodes one Result and checks that its fields match
+// decodeResult decodes one Result and checks that its fields match
 // its kind.
 func decodeResult(raw []byte) (Result, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var r Result
 	if err := dec.Decode(&r); err != nil {
 		return Result{}, fmt.Errorf("decode run result: %w", err)
@@ -690,7 +689,7 @@ func decodeResult(raw []byte) (Result, error) {
 	return Result{}, fmt.Errorf("run result %s is inconsistent", raw)
 }
 
-// readRequest strictly decodes the run's request.json and validates its
+// readRequest decodes the run's request.json and validates its
 // directory identity, owner, and acceptance time. Once Decode succeeds, req is
 // returned alongside any validation error so callers can still check req.Owner
 // before reporting read failures.
@@ -702,13 +701,9 @@ func readRequest(dir string) (Request, error) {
 	return decodeRequest(filepath.Base(dir), raw)
 }
 
-// runIdentity is the lenient identity read decodeRequest falls back to when
-// strict decoding fails: only the fields that attribute a damaged record to
-// its owner, change, target, and build. It runs only on that error path and
-// nothing keeps it — the record is still reported damaged, so this is not a
-// second stored copy of the request. A record Highbay wrote is always valid
-// JSON (writeJSON renames atomically), so an identity that cannot be read at
-// all means the file is not JSON, not merely an older shape.
+// runIdentity contains the fields that attribute a damaged record to its
+// owner, change, target, and build. decodeRequest reads them only when it
+// cannot decode the saved request.
 type runIdentity struct {
 	RunID        string    `json:"run_id"`
 	Owner        string    `json:"owner"`
@@ -722,18 +717,13 @@ type runIdentity struct {
 	} `json:"story_context"`
 }
 
-// decodeRequest strictly decodes raw request.json bytes for wantRunID and
-// validates only its shape and identity: strict JSON, the run ID naming its
-// directory, an owner, and an acceptance time. Acceptance policy (Story
-// context check, replay identity, test source) ran in Start before the
-// record was written and is not re-judged here. Once Decode succeeds, req
-// is returned alongside any validation error so callers can still attribute
-// the run (owner, change) before reporting read failures; when Decode fails,
-// req carries only the lenient identity read (see runIdentity), which is
-// empty when the bytes are not JSON at all.
+// decodeRequest reads a saved request, ignoring removed fields in its JSON
+// envelope and checking its directory identity, owner, and acceptance time.
+// Start applies the acceptance policy before saving the record. On a read
+// error, the result carries any decoded identity so listings can report
+// the damaged run to its owner.
 func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var req Request
 	if err := dec.Decode(&req); err != nil {
 		var identity runIdentity

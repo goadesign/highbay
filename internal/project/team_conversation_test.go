@@ -124,7 +124,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, _, err := messageText(&test.payload, guide, skeptic, roles, "", test.answers, nil)
+			got, _, err := messageText(&test.payload, guide, skeptic, roles, "", false, test.answers, nil)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
@@ -175,7 +175,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, _, err := messageText(&test.payload, guide, skeptic, roles, "", nil, nil)
+			_, _, err := messageText(&test.payload, guide, skeptic, roles, "", false, nil, nil)
 			assert.Equal(t, "unprocessable", errorName(err))
 			assert.ErrorContains(t, err, test.want)
 		})
@@ -187,7 +187,7 @@ func TestMessageText(t *testing.T) {
 		t.Run("exactly what Chorus stores, of "+character, func(t *testing.T) {
 			prefix := "@" + guide.Handle + " "
 			body := strings.Repeat(character, chorusTextLimit-len(prefix))
-			got, _, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: body}, guide, skeptic, roles, "", nil, nil)
+			got, _, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: body}, guide, skeptic, roles, "", false, nil, nil)
 			require.NoError(t, err)
 			assert.Equal(t, prefix+body, got)
 		})
@@ -247,7 +247,7 @@ func TestMessageTextResolvesRoleMentions(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, _, err := messageText(&test.payload, guide, skeptic, test.roles, "", nil, nil)
+			got, _, err := messageText(&test.payload, guide, skeptic, test.roles, "", false, nil, nil)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
@@ -425,7 +425,7 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 				// The stopped Skeptic's question is a saved person question;
 				// replying to its post resolves the Skeptic as the asker.
 				asked, err := server.AskPersonQuestion(t.Context(), "skeptic", author,
-					"Should approval expire?", projectSubject())
+					"Should approval expire?", "", projectSubject())
 				require.NoError(t, err)
 				seq = asked.Message.Seq
 			}
@@ -457,12 +457,14 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 				assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
 				return
 			}
-			assert.Equal(t, "Could you elaborate?", message.Text)
 			if test.wake == "skeptic" {
+				assert.Equal(t, "@"+author+" Could you elaborate?", message.Text,
+					"a reply to the Skeptic's saved question addresses the asker so Chorus wakes it")
 				require.Len(t, fakes.core.runs, 1)
 				assert.Equal(t, author, fakes.core.runs[0].Labels["chorus.handle"])
 				return
 			}
+			assert.Equal(t, "Could you elaborate?", message.Text)
 			assert.Zero(t, len(fakes.core.runs))
 		})
 	}

@@ -527,7 +527,7 @@ func buildMethods() {
 		Description("Read the current work for the authenticated Builder. A read joins a safe working copy to the assigned branch before returning its exact material. An obstructed copy is preserved. When there is no new work, the read waits up to about 30 seconds for a change.")
 		Result(BuilderAssignmentOutcome)
 		Error("copy_off_branch", CopyOffBranch, "Git state prevents using the Builder's copy. The message gives the condition and who can act.")
-		Error("working_copy_busy", ErrorResult, "The Builder's copy is in use, changed during the operation, or awaits review by the project owner.")
+		Error("working_copy_busy", ErrorResult, "The Builder's copy is in use, changed during preparation, or awaits review by the project owner. This also covers Git stopping or timing out before checkout preparation finishes. The message gives the next action.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Tool("get_builder_assignment", "Read your current Builder work. It takes no arguments. Actionable work includes the assigned checkout, exact agreements and any repair findings. A waiting read returns after at most about 30 seconds or when work changes.")
 		HTTP(func() {
