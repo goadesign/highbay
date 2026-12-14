@@ -12386,7 +12386,7 @@ test("person-facing copy removes internal plumbing words", () => {
   });
   assert.equal(
     steps.find((step) => step.key === "carry_work")?.label,
-    "Bring checked services into this build",
+    "Keep the services already checked",
   );
 
   const { contextualQuickPrompts } = loadDomain("src/domain/conversation.ts");
