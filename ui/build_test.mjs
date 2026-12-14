@@ -12789,3 +12789,68 @@ test("contracts empty line follows whether the design was checked", async () => 
     } finally { await cleanup(); }
   }
 });
+
+test("design checks card shows above every tab, not only All flows", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    areas: [], decisions: [], model_json: "{}",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined,
+    diagnostics: [{ message: "service orders has no specification file at docs/design/orders.md" }],
+    refresh_state: "succeeded", stale: false, embedded_design_changes: undefined,
+  };
+  const props = (position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "contracts" }),
+  );
+  try {
+    assert.match(rootElement.textContent, /Design checks/);
+    assert.match(rootElement.textContent, /has no specification file/);
+    await rerender(props({ kind: "source" }));
+    assert.match(rootElement.textContent, /Design checks/);
+    await rerender(props({ kind: "overview" }));
+    assert.match(rootElement.textContent, /Design checks/);
+  } finally { await cleanup(); }
+});
+
+test("host design notices render above every tab, beside the failed-check line", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [],
+    refresh_state: "failed", stale: false, embedded_design_changes: undefined,
+  };
+  const props = (position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+    designNotices: "Typed dependency notice",
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "source" }),
+  );
+  try {
+    // The slot renders on Goa source, above the tab content.
+    assert.match(rootElement.textContent, /Typed dependency notice/);
+    // No snapshot carries B88's dependency block yet, so the generic
+    // failed-check line still shows on the readable-source tab; the
+    // suppression arm is proven when B88 fills dependencyUpdateNeeded.
+    assert.match(rootElement.textContent, /This design could not be evaluated\./);
+    await rerender(props({ kind: "contracts" }));
+    assert.match(rootElement.textContent, /Typed dependency notice/);
+  } finally { await cleanup(); }
+});

@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, designChangePosition, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, dependencyUpdateNeeded, designChangePosition, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -32,6 +32,13 @@ interface InspectViewProps {
   documentEditing?: DocumentEditing;
   documentHistory?: React.ReactNode;
   notice?: React.ReactNode;
+  // designNotices is the design-level notice area above the tabs: typed
+  // whole-design cards the host supplies (for example B88's dependency
+  // update card). It renders on every tab, Goa source and Design doc
+  // included. When dependencyUpdateNeeded(snapshot) holds, the host has
+  // supplied the card that explains the failed check, and InspectView
+  // suppresses its generic could-not-be-evaluated texts.
+  designNotices?: React.ReactNode;
   historical?: boolean;
   exportAgreed?: AgreedDiagramExport;
 }
@@ -52,7 +59,7 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
 export function InspectView({ snapshot, request, onRefresh, position, subject, openDecisionKeys, layout, onNavigate, onQuestion,
-  documentEditing, documentHistory, notice, historical, exportAgreed, onResolveLanding }: InspectViewProps) {
+  documentEditing, documentHistory, notice, designNotices, historical, exportAgreed, onResolveLanding }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   // resolved is the tab the reader sees: the addressed tab, or for the
   // landing the first tab with content in tab order.
@@ -93,6 +100,10 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
     : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } };
   const overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key;
   const evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale;
+  // explainedByUpdate is true when a typed design notice already explains
+  // why the design could not be evaluated; the generic failure texts stay
+  // hidden so the same cause is never explained twice.
+  const explainedByUpdate = dependencyUpdateNeeded(snapshot);
   const evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts";
   const hasSourceFiles = tabHasContent(snapshot, "source");
   const hasDesignDocs = tabHasContent(snapshot, "document");
@@ -138,12 +149,13 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         />
       )}
       {notice}
+      {designNotices}
       {snapshot.stale ? <p className="inspect-status" role="status">The latest draft could not be evaluated. Showing the last evaluated design.</p> : null}
       {snapshot.refresh_state === "running" && !snapshot.stale ? <p className="inspect-status" role="status">Evaluating the design…</p> : null}
       {evalFailed && evaluatedTab ? (
         <section className="inspect-status surface-card" role="status" aria-label="Design checks">
           <h2>Design checks</h2>
-          <p>This design could not be evaluated.</p>
+          {explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
           {snapshot.diagnostics.length === 0 ? null : (
             <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
           )}
@@ -164,8 +176,12 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         </section>
       ) : (
         <>
-          {evalFailed ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
-          {!evalFailed && snapshot.diagnostics.length > 0 && resolved.kind === "overview" ? (
+          {evalFailed && !explainedByUpdate ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
+          {/* The diagnostics card describes the whole design, so it shows
+              above every tab's content, not only All flows: a design with
+              no flows lands on Contracts, and the Agreement-blocking
+              check must be visible there on first screen. */}
+          {!evalFailed && snapshot.diagnostics.length > 0 ? (
             <div className="inspect-status surface-card">
               <h2>Design checks</h2>
               <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>

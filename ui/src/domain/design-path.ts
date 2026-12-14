@@ -50,6 +50,18 @@ export function designChecked(snapshot: StudioSnapshot): boolean {
     snapshot.refresh_state === "succeeded_with_diagnostics";
 }
 
+// dependencyUpdateNeeded reports whether the snapshot carries B88's typed
+// dependency-update block: the design could not be evaluated because a
+// dependency floor needs updating, and a typed card already explains that
+// cause. The workspace stage reads it to render the card, and InspectView
+// reads it to suppress its generic could-not-be-evaluated texts, so the
+// two can never disagree. B88 fills this in when its snapshot field lands;
+// until then no snapshot carries the block.
+export function dependencyUpdateNeeded(snapshot: StudioSnapshot): boolean {
+  void snapshot;
+  return false;
+}
+
 // tabHasContent reports whether one Current design tab has anything to show.
 // InspectView uses it to choose the landing tab, and each tab's own empty
 // state keys off the same answer, so the landing choice and the empty state
