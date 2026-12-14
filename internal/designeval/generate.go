@@ -4,10 +4,6 @@ package designeval
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -91,27 +87,16 @@ func (e *Evaluator) GenerateRepository(
 // an earlier inventory as proof of ownership. Before the first publication,
 // a module with application code may already implement its declared services.
 func publishedServiceKeys(root *os.Root, files map[string]string) (map[string]bool, error) {
-	raw, err := root.ReadFile(importguard.InventoryPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		for name := range files {
-			if strings.HasSuffix(name, ".go") && !IsContractClosurePath(name) {
-				return AuthoredServiceKeys(files), nil
-			}
+	keys, err := importguard.ReadInventoryKeys(root)
+	if err != nil || keys != nil {
+		return keys, err
+	}
+	for name := range files {
+		if IsApplicationGoSource(name) {
+			return AuthoredServiceKeys(files), nil
 		}
-		return map[string]bool{}, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("read previous service keys: %w", err)
-	}
-	var recorded map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &recorded); err != nil {
-		return nil, fmt.Errorf("read previous service keys: %w", err)
-	}
-	keys := make(map[string]bool, len(recorded))
-	for key := range recorded {
-		keys[key] = true
-	}
-	return keys, nil
+	return map[string]bool{}, nil
 }
 
 // generateSources holds an evaluator slot until generation releases its staged inputs.

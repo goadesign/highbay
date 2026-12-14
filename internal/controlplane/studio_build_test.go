@@ -1334,13 +1334,13 @@ func confirmStudioChange(
 		}
 	}
 	var snapMadeFrom *madeFromSnapshot
-	var revisions []draftDesignRevision
+	var order draftDesignOrder
 	if provErr == nil {
 		snapMadeFrom = cloneMadeFromSnapshot(&madeFromSnapshot{
 			Start:   prov.Start,
 			Entries: prov.Entries,
 		})
-		revisions, provErr = cp.draftRevisionOrder(t.Context(), cp.team.Owner, prov)
+		order, provErr = cp.draftRevisionOrder(t.Context(), cp.team.Owner, prov)
 	}
 	cp.mu.Unlock()
 	require.NoError(t, provErr)
@@ -1382,7 +1382,8 @@ func confirmStudioChange(
 		files:          files,
 		designDeps:     maps.Clone(designDeps),
 		madeFrom:       snapMadeFrom,
-		revisions:      revisions,
+		revisions:      order.revisions,
+		agreed:         order.agreed,
 	}
 	cp.storyRefreshMu.Lock()
 	if cp.storyRefreshes == nil {

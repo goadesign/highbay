@@ -116,13 +116,13 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   one call. Poll `get_story_refresh` only while `state` is `running`. Pass the
   succeeded refresh's `op_id` as `story_refresh_op_id` to `propose_change` or
   `revise_change`.
-- If evaluation finds several Go packages for an existing service, inspect
-  their wiring and select the service's own package in its Model `Container`.
-  Use `Prop("implementationPackage", "services/orders")` for a matching
-  implementation or `Prop("commandPackage", "cmd/order-api")` for a matching
-  command. The paths are relative to the project module. Refresh before
-  submitting the proposal. If services share a command, resolve their
-  ownership before asking the person to agree.
+- If evaluation cannot locate an existing service, inspect its wiring.
+  In its Model `Container`, use `Prop("implementationPackage", "services/orders")`
+  for an implementation that imports the contract or that a main imports
+  together with the contract. Use `Prop("commandPackage", "cmd/order-api")`
+  when several commands match. The paths are relative to the project module.
+  Refresh before submitting the proposal. If services share a command,
+  resolve their ownership before asking the person to agree.
 - Keep `prompt` grounded in what the user asked for and the answers they chose,
   without adding unconfirmed capabilities or environment assumptions; on a
   revision, `prompt` restates that complete request as it now stands, and

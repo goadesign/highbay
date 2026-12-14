@@ -58,11 +58,18 @@ eval/                                  separate evaluation module (the Tester's)
 For an adopted service, generation places clients under the existing
 implementation directory. Design evaluation reads the project's pinned Go
 package imports to locate the implementation and command before Agreement.
-When several packages match, the Architect selects one on the service's
-Model container with `Prop("implementationPackage", "services/orders")`
-or `Prop("commandPackage", "cmd/order-api")` and evaluates again. The build
-uses the resolved locations for Builders and verification. If the project
-moves to another commit, the build checks that those locations still match.
+When a project module has only design source and no earlier service inventory,
+Highbay can generate its service commands even if the design is already committed.
+When package imports leave a service unresolved, the Architect selects its
+implementation or command in the service's Model container and evaluates
+again. For example, `Prop("implementationPackage", "services/orders")`
+can name a package that a main imports together with the exact Goa service
+contract. `Prop("commandPackage", "cmd/order-api")` selects an existing
+command when several match. The build uses those locations for Builders and
+verification and checks them again if the project moves to another commit.
+After the user drops a build, a service that was agreed for Highbay
+generation can still receive a generated command if the pinned project's
+inventory omits it and there is no existing package link.
 They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
 Files under `gen/` and every `*_gen.go` file are never edited by hand. The

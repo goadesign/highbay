@@ -61,7 +61,7 @@ func TestCommittedServicePackagesKeepThePublishedBytes(t *testing.T) {
 	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	cp := newControlPlane(t, Options{WorkspaceDir: repo})
 	project, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit,
-		map[string]string{"orders": "example.com/orders/gen/orders"})
+		&designeval.SystemEvaluation{ServicePackages: map[string]string{"orders": "example.com/orders/gen/orders"}})
 	require.NoError(t, err)
 	assert.True(t, project.Managed["orders"])
 
@@ -167,7 +167,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		_, err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, files, &unresolved)
+		_, err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, files, &unresolved, nil)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 		readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
@@ -191,14 +191,46 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
-		_, err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, chosen, resolved)
+		_, err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, chosen, resolved, nil)
 		require.NoError(t, err)
 		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
 		readiness = computeStudioAgreementReadiness(storedRevision{systemEval: resolved},
 			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, resolved.Diagnostics, "", nil)
 		assert.Equal(t, "ready", readiness.State)
 	})
-	_, err = cp.resolveProposalServices(t.Context(), repo, "", project, files, evaluated)
+	t.Run("Architect names an implementation imported alongside the contract", func(t *testing.T) {
+		const implementation = "services/alpha-api"
+		indirect := commitStudioMutation(t, repo, project, "structural-service", map[string]string{
+			implementation + "/service.go": `package alpha
+
+import "context"
+
+type Service struct{}
+func (Service) Ping(_ context.Context, text string) (string, error) { return text, nil }
+`,
+		})
+		unresolved := *evaluated
+		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
+		_, err := cp.resolveProposalServices(t.Context(), repo, "", indirect, files, &unresolved, nil)
+		require.NoError(t, err)
+		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
+
+		chosen := maps.Clone(files)
+		const model = "diagram/model/model.go"
+		chosen[model] = strings.Replace(chosen[model], `Key("alpha")`,
+			"Key(\"alpha\")\n\t\t\tProp(\"implementationPackage\", \"services/alpha-api\")", 1)
+		resolved, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
+			Authored: chosen, Manifests: manifests,
+		})
+		require.NoError(t, err)
+		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
+		_, err = cp.resolveProposalServices(t.Context(), repo, "", indirect, chosen, resolved, nil)
+		require.NoError(t, err)
+		assert.Equal(t, importguard.ServiceLocation{
+			Composition: importguard.ProjectComposition, Implementation: implementation, Command: "services/alpha-api/cmd/run",
+		}, resolved.ServiceLocations["alpha"])
+	})
+	_, err = cp.resolveProposalServices(t.Context(), repo, "", project, files, evaluated, nil)
 	require.NoError(t, err)
 	require.Contains(t, evaluated.ServiceLocations, "alpha")
 	require.Contains(t, evaluated.ServiceLocations, "beta")
@@ -309,7 +341,7 @@ func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, designeval.OutcomeSucceeded, evaluated.Outcome, "%+v", evaluated.Diagnostics)
-	previous, err := cp.resolveProposalServices(t.Context(), repo, "", project, files, evaluated)
+	previous, err := cp.resolveProposalServices(t.Context(), repo, "", project, files, evaluated, nil)
 	require.NoError(t, err)
 	require.NotNil(t, previous)
 	require.NotNil(t, previous.evaluation)
@@ -335,6 +367,23 @@ func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
 	assert.Equal(t, "services/gamma", *assignment.ImplementationDir)
 	assert.Nil(t, assignment.WritableCommandDir)
 	assert.FileExists(t, filepath.Join(assignment.WorkingFolder, "services/gamma/cmd/gamma/main.go"))
+
+	// The owner commits the design but drops the Build without taking its
+	// generated command. Refresh must still recognize gamma as unfinished.
+	writeWorkspaceFiles(t, repo, files)
+	productionBuildGit(t, repo, append([]string{"add", "--"}, slices.Sorted(maps.Keys(files))...)...)
+	productionBuildGit(t, repo, "commit", "-m", "Record the new service design only")
+	_, err = cp.DropBuild(asCaller(studioOwner, CallerUser), &genhighbay.DropBuildPayload{
+		ChangeID: card.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
+	})
+	require.NoError(t, err)
+	readDraftForTest(t, cp)
+	refreshed := mustRefreshStory(t, cp, asCaller(studioOwner, CallerGuide))
+	draft, err := cp.adoptStoryRefresh(Principal{ID: studioOwner}, *refreshed.OpID)
+	require.NoError(t, err)
+	require.NotNil(t, draft.systemEval)
+	assert.Equal(t, importguard.HighbayServiceLocation("gamma"), draft.systemEval.ServiceLocations["gamma"])
+	assert.Equal(t, evaluated.ServiceLocations["alpha"], draft.systemEval.ServiceLocations["alpha"])
 }
 
 // TestAdoptedProposalRejectsUnlinkedExistingService exercises both a usable
@@ -362,7 +411,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			commit := commitStudioMutation(t, repo, project, scenario.branch, mutations)
 			unresolved := *evaluated
 			unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-			previous, err := cp.resolveProposalServices(t.Context(), repo, "", commit, files, &unresolved)
+			previous, err := cp.resolveProposalServices(t.Context(), repo, "", commit, files, &unresolved, nil)
 			require.NoError(t, err)
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
 			readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},

@@ -7,9 +7,24 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand proves
+// that a prior Agreement cannot authorize regenerating a published service
+// once the package graph and command digests no longer establish ownership.
+func TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand(t *testing.T) {
+	const service = "orders"
+	contracts := map[string]string{service: "example.com/adopted/gen/orders"}
+	locations, issues := ResolveProjectServiceLocations(contracts, ProjectServiceLayout{
+		Published: map[string]bool{service: true},
+		Agreed:    map[string]importguard.ServiceLocation{service: importguard.HighbayServiceLocation(service)},
+	})
+	assert.Empty(t, locations)
+	assert.ErrorIs(t, issues[service], ErrServiceImplementationMissing)
+}
 
 func TestReadProjectPackagesLinksExistingCommand(t *testing.T) {
 	root := t.TempDir()
@@ -53,7 +68,7 @@ func main() { _ = ordersapi.App{} }`,
 	assert.Equal(t, []servicePackageLink{{
 		Implementation: "services/orders-api",
 		Commands:       []string{"services/orders-api/cmd/run"},
-	}}, servicePackageLinks(packages, "example.com/adopted/gen/orders_api"))
+	}}, servicePackageLinks(packages, "example.com/adopted/gen/orders_api", ""))
 }
 
 func TestServicePackageLinksReportsAmbiguityAndAbsentCommands(t *testing.T) {
@@ -64,7 +79,7 @@ func TestServicePackageLinksReportsAmbiguityAndAbsentCommands(t *testing.T) {
 		{Directory: "cmd/worker", Name: "main", Imports: []string{contract, "example.com/adopted/orders"}},
 		{Directory: "cmd/server", Name: "main", Imports: []string{contract, "example.com/adopted/orders"}},
 	}
-	links := servicePackageLinks(packages, contract)
+	links := servicePackageLinks(packages, contract, "")
 	assert.Equal(t, []servicePackageLink{
 		{Implementation: "orders", Commands: []string{"cmd/server", "cmd/worker"}},
 		{Implementation: "other", Commands: []string{}},

@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -72,6 +73,28 @@ func HighbayServiceLocation(key string) ServiceLocation {
 		Implementation: dir,
 		Command:        path.Join(dir, "cmd", key),
 	}
+}
+
+// ReadInventoryKeys returns published service names, including from older
+// inventories without locations. A nil result means no inventory was written.
+// A name alone does not establish implementation or command ownership.
+func ReadInventoryKeys(root *os.Root) (map[string]bool, error) {
+	raw, err := root.ReadFile(InventoryPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", InventoryPath, err)
+	}
+	var recorded map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &recorded); err != nil {
+		return nil, fmt.Errorf("read %s: %w", InventoryPath, err)
+	}
+	keys := make(map[string]bool, len(recorded))
+	for key := range recorded {
+		keys[key] = true
+	}
+	return keys, nil
 }
 
 // ParseInventory decodes and validates the generated build-base inventory.

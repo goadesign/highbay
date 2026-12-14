@@ -34,6 +34,13 @@ type (
 		Managed    map[string]bool
 		Added      map[string]bool
 		Selections map[string]ProjectServiceSelection
+		// Published lists service keys already in the pinned generated inventory.
+		Published map[string]bool
+		// Agreed holds the exact accepted locations eligible to be carried forward.
+		Agreed map[string]importguard.ServiceLocation
+		// UnpublishedDesignOnly means the project module has design source but
+		// has neither application Go files nor earlier generated service ownership.
+		UnpublishedDesignOnly bool
 	}
 
 	// servicePackageLink connects one implementation package to the main
@@ -64,14 +71,15 @@ func ResolveProjectServiceLocations(
 			}
 			continue
 		}
-		links := servicePackageLinks(project.Packages, contracts[key])
+		links := servicePackageLinks(project.Packages, contracts[key], selection.Implementation)
 		if selection != (ProjectServiceSelection{}) {
 			links = selectedPackageLinks(links, selection)
 			if len(links) == 0 {
 				issues[key] = fmt.Errorf("the selected packages do not link to the contract of service %q", key)
 				continue
 			}
-		} else if len(links) == 0 && project.Added[key] {
+		} else if len(links) == 0 && !project.Published[key] &&
+			(project.UnpublishedDesignOnly || project.Added[key] || project.Agreed[key].Composition == importguard.HighbayComposition) {
 			locations[key] = importguard.HighbayServiceLocation(key)
 			continue
 		}
@@ -187,11 +195,12 @@ func adoptedServiceLocation(key string, links []servicePackageLink) (importguard
 	}
 }
 
-// servicePackageLinks reports all direct links to the named generated service
-// contract. A package may have a known directory even when no main imports
-// it. Several packages or mains can match and must be resolved by the caller.
-func servicePackageLinks(packages []ProjectPackage, contract string) []servicePackageLink {
+// servicePackageLinks finds implementations that import the contract.
+// An implementation explicitly selected by the Architect can also match
+// when a main imports it and the contract together.
+func servicePackageLinks(packages []ProjectPackage, contract, selectedImplementation string) []servicePackageLink {
 	implementations := make(map[string]servicePackageLink)
+	var selectedPath string
 	for _, pkg := range packages {
 		if pkg.Name == "main" || pkg.Directory == "gen" || strings.HasPrefix(pkg.Directory, "gen/") {
 			continue
@@ -201,6 +210,8 @@ func servicePackageLinks(packages []ProjectPackage, contract string) []servicePa
 				Implementation: pkg.Directory,
 				Commands:       []string{},
 			}
+		} else if pkg.Directory == selectedImplementation {
+			selectedPath = pkg.Path
 		}
 	}
 	for _, pkg := range packages {
@@ -210,7 +221,10 @@ func servicePackageLinks(packages []ProjectPackage, contract string) []servicePa
 		for _, imported := range pkg.Imports {
 			link, match := implementations[imported]
 			if !match {
-				continue
+				if imported != selectedPath {
+					continue
+				}
+				link.Implementation = selectedImplementation
 			}
 			link.Commands = append(link.Commands, pkg.Directory)
 			implementations[imported] = link

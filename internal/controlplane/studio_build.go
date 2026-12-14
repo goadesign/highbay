@@ -696,12 +696,13 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		if checkLocations {
 			// Verify the agreed locations when the project moved. Agreements
 			// saved before locations were recorded use the same lookup.
-			project, err := c.readCommittedServicePackages(ctx, repo, prefix, projectCommit, combined.ServicePackages)
+			project, err := c.readCommittedServicePackages(ctx, repo, prefix, projectCommit, combined)
 			if err != nil {
 				return "", nil, err
 			}
 			project.Added = addedServices(combined.ServicePackages, authored, previousEval, previous)
 			project.Selections = combined.ServiceSelections
+			project.Agreed = locations
 			resolved, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
 			for _, key := range slices.Sorted(maps.Keys(issues)) {
 				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(

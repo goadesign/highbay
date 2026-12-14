@@ -31,18 +31,20 @@ type proposalServiceBaseline struct {
 // returns any baseline it read. The usual Agreement readiness check consumes
 // the same diagnostics the Architect sees while evaluating the draft.
 func (c *ControlPlane) resolveProposalServices(
-	ctx context.Context, repo, prefix, commit string, authored map[string]string, eval *designeval.SystemEvaluation,
+	ctx context.Context, repo, prefix, commit string, authored map[string]string,
+	eval *designeval.SystemEvaluation, agreed map[string]importguard.ServiceLocation,
 ) (*proposalServiceBaseline, error) {
-	var project designeval.ProjectServiceLayout
+	project := designeval.ProjectServiceLayout{UnpublishedDesignOnly: commit == ""}
 	var baseline *proposalServiceBaseline
 	if commit != "" {
 		var err error
-		project, err = c.readCommittedServicePackages(ctx, repo, prefix, commit, eval.ServicePackages)
+		project, err = c.readCommittedServicePackages(ctx, repo, prefix, commit, eval)
 		if err != nil {
 			return nil, err
 		}
 	}
 	project.Selections = eval.ServiceSelections
+	project.Agreed = agreed
 	locations, issues := designeval.ResolveProjectServiceLocations(eval.ServicePackages, project)
 	for _, issue := range issues {
 		if !errors.Is(issue, designeval.ErrServiceImplementationMissing) {
@@ -107,21 +109,33 @@ func addedServices(
 // service contract. It exports their source from the pinned Git tree without
 // reading the person's working files or copying unrelated project assets.
 func (c *ControlPlane) readCommittedServicePackages(
-	ctx context.Context, repo, prefix, commit string, contracts map[string]string,
+	ctx context.Context, repo, prefix, commit string, eval *designeval.SystemEvaluation,
 ) (_ designeval.ProjectServiceLayout, retErr error) {
 	entries, err := lsCommittedTreeEntries(ctx, repo, commit, prefix)
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	candidates, err := proposalPackageDirectories(ctx, repo, prefix, commit, contracts)
+	if unpublishedDesignOnly(entries) {
+		return designeval.ProjectServiceLayout{UnpublishedDesignOnly: true}, nil
+	}
+	candidates, err := proposalPackageDirectories(ctx, repo, prefix, commit, eval.ServicePackages)
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
+	}
+	for _, selection := range eval.ServiceSelections {
+		if selection.Implementation != "" {
+			candidates[selection.Implementation] = true
+		}
+	}
+	if entry, found := entries[importguard.InventoryPath]; found && entry.mode != "100644" && entry.mode != "100755" {
+		return designeval.ProjectServiceLayout{}, fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath)
 	}
 	evidence := map[string]bool{
 		"gen/highbay_manifest.json":    true,
 		genpublish.PendingManifestPath: true,
+		importguard.InventoryPath:      true,
 	}
-	for key := range contracts {
+	for key := range eval.ServicePackages {
 		location := importguard.HighbayServiceLocation(key)
 		evidence[path.Join(location.Implementation, "dependencies_gen.go")] = true
 		evidence[path.Join(location.Command, "main.go")] = true
@@ -157,11 +171,32 @@ func (c *ControlPlane) readCommittedServicePackages(
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
+	published, err := importguard.ReadInventoryKeys(root)
+	if err != nil {
+		return designeval.ProjectServiceLayout{}, err
+	}
 	packages, err := designeval.ReadProjectPackages(ctx, module)
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	return designeval.ProjectServiceLayout{Packages: packages, Managed: managed}, nil
+	return designeval.ProjectServiceLayout{Packages: packages, Managed: managed, Published: published}, nil
+}
+
+// unpublishedDesignOnly proves the pinned module has no application files
+// that need preserving. A nested module does not implement its parent.
+func unpublishedDesignOnly(entries map[string]committedTreeEntry) bool {
+	if _, present := entries[importguard.InventoryPath]; present {
+		return false
+	}
+	nested := nestedModuleDirs(entries)
+	for name := range entries {
+		if designeval.IsApplicationGoSource(name) && !slices.ContainsFunc(nested, func(dir string) bool {
+			return strings.HasPrefix(name, dir+"/")
+		}) {
+			return false
+		}
+	}
+	return true
 }
 
 // proposalPackageDirectories finds possible importers in the committed tree.

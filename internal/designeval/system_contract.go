@@ -216,6 +216,14 @@ func IsContractClosurePath(cleanPath string) bool {
 	return IsAuthoredDesignPath(cleanPath)
 }
 
+// IsApplicationGoSource identifies project Go source outside its authored
+// design and generated contracts. Callers supply only main-module paths.
+func IsApplicationGoSource(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
+		!hasHiddenOrTestdataSegment(name) && !slices.Contains(strings.Split(name, "/"), "vendor") &&
+		!IsContractClosurePath(name)
+}
+
 // IsContractClosureDirPath reports whether cleanPath names a directory ancestor
 // inside ContractFilesClosure (design, diagram, gen, services, services/<svc>,
 // or services/<svc>/design) so symlinked closure roots are refused uniformly

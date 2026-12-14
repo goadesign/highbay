@@ -21,6 +21,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -114,6 +115,8 @@ type (
 		madeFrom *madeFromSnapshot
 		// revisions preserves the exact earlier designs available at this refresh.
 		revisions []draftDesignRevision
+		// agreed records the last accepted service locations of the dropped build.
+		agreed map[string]importguard.ServiceLocation
 		// dropNote remains visible until a revision saves this generation.
 		dropNote bool
 		// diagnostic holds the safe failure or timeout message when state is
@@ -194,7 +197,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		c.workspaceMu.RUnlock()
 		return nil, err
 	}
-	revisions, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
+	order, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
 	if err != nil {
 		c.mu.RUnlock()
 		c.workspaceMu.RUnlock()
@@ -203,7 +206,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	c.storyRefreshMu.Lock()
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
-		slices.Equal(current.revisions, revisions) &&
+		slices.Equal(current.revisions, order.revisions) && maps.Equal(current.agreed, order.agreed) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
 		c.storyRefreshMu.Unlock()
@@ -233,7 +236,8 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		files:          files,
 		prepared:       prepared,
 		madeFrom:       &snapshot,
-		revisions:      revisions,
+		revisions:      order.revisions,
+		agreed:         order.agreed,
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
 	}
@@ -352,7 +356,7 @@ func (c *ControlPlane) runStoryRefresh(
 	}
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
-		baseline, err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), authored, sysEval)
+		baseline, err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), authored, sysEval, op.agreed)
 	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
