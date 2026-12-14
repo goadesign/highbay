@@ -22,6 +22,8 @@ type studioGeneration struct {
 	clients bool
 	// pulse reads the resources declared in a loaded portable Story module.
 	pulse bool
+	// legacyModel selects the authored packages used by the Goa Model plugin.
+	legacyModel designLoad
 }
 
 // c4GeneratorFiles are compiled using the target's own Goa and Model versions.
@@ -233,7 +235,7 @@ func generateProgram(studio studioGeneration) map[string]string {
 	sections.WriteString("}\n")
 	var model, modelOutput, clientPlugin, clientSources string
 	if studio.model {
-		model, modelOutput = "model := evaluatedStudioModel()", generateModelOutput
+		model, modelOutput = "model, _ := evaluatedStudioModel()", generateModelOutput
 	}
 	if studio.clients {
 		pulse := "nil"
@@ -259,9 +261,7 @@ func generateProgram(studio studioGeneration) map[string]string {
 		"quickstart.go":          asMain("quickstart.go", quickstartSource),
 		"quickstart_sections.go": sections.String(),
 	}
-	if studio.model {
-		files["model_output.go"] = modelOutputSource
-	}
+	addModelProgram(files, studio.legacyModel, studio.model)
 	if studio.clients {
 		files["test_layout.go"] = asMain("test_layout.go", testLayoutSource)
 		files["c4_http_contract.go"] = asMain("c4_http_contract.go", c4HTTPContractSource)

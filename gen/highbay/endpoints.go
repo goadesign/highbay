@@ -111,6 +111,7 @@ type Endpoints struct {
 	ListTargetVerifications     goa.Endpoint
 	RunChecksAgain              goa.Endpoint
 	ReviewVerification          goa.Endpoint
+	GetRepositoryDocument       goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
 	GetStudioSourceIndex        goa.Endpoint
 	AnswerDecisions             goa.Endpoint
@@ -240,6 +241,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListTargetVerifications:     NewListTargetVerificationsEndpoint(s),
 		RunChecksAgain:              NewRunChecksAgainEndpoint(s),
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
+		GetRepositoryDocument:       NewGetRepositoryDocumentEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		GetStudioSourceIndex:        NewGetStudioSourceIndexEndpoint(s),
 		AnswerDecisions:             NewAnswerDecisionsEndpoint(s),
@@ -359,6 +361,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListTargetVerifications = m(e.ListTargetVerifications)
 	e.RunChecksAgain = m(e.RunChecksAgain)
 	e.ReviewVerification = m(e.ReviewVerification)
+	e.GetRepositoryDocument = m(e.GetRepositoryDocument)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.GetStudioSourceIndex = m(e.GetStudioSourceIndex)
 	e.AnswerDecisions = m(e.AnswerDecisions)
@@ -1219,6 +1222,15 @@ func NewReviewVerificationEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ReviewVerificationPayload)
 		return s.ReviewVerification(ctx, p)
+	}
+}
+
+// NewGetRepositoryDocumentEndpoint returns an endpoint function that calls the
+// method "get_repository_document" of service "highbay".
+func NewGetRepositoryDocumentEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetRepositoryDocumentPayload)
+		return s.GetRepositoryDocument(ctx, p)
 	}
 }
 

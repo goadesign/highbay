@@ -140,6 +140,24 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 
 	profiles := []PrimeProfile{
 		{
+			Name: "legacy-model-plugin",
+			Files: map[string]string{
+				"go.mod": "module example.com/store\n\ngo 1.27\n\nrequire (\n" +
+					"\tgoa.design/goa-ai " + goaAIVer + "\n" +
+					"\tgoa.design/goa/v3 " + goaVer + "\n" +
+					"\tgoa.design/model " + modelVer + "\n" +
+					"\tgoa.design/plugins/v3 " + ModelPluginVersion + "\n" +
+					"\tgithub.com/kr/text " + KRTextVersion + "\n)\n",
+				"design/design.go": blankImports(
+					"goa.design/goa-ai/dsl",
+					"goa.design/goa/v3/dsl",
+					"goa.design/model/dsl",
+					"goa.design/model/mdl",
+					"goa.design/plugins/v3/model/dsl",
+				),
+			},
+		},
+		{
 			Name: "current-core-and-starter",
 			Files: map[string]string{
 				"go.mod": "module example.com/design\n\ngo 1.24\n\nrequire (\n" +

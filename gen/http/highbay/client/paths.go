@@ -489,6 +489,11 @@ func ReviewVerificationHighbayPath(runID string) string {
 	return fmt.Sprintf("/verifications/%v/review", runID)
 }
 
+// GetRepositoryDocumentHighbayPath returns the URL path to the highbay service get_repository_document HTTP endpoint.
+func GetRepositoryDocumentHighbayPath() string {
+	return "/studio/repository-document"
+}
+
 // GetStudioSnapshotHighbayPath returns the URL path to the highbay service get_studio_snapshot HTTP endpoint.
 func GetStudioSnapshotHighbayPath() string {
 	return "/studio/snapshot"

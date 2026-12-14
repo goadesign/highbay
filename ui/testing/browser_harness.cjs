@@ -971,6 +971,84 @@ async function runGoaSourceScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views?view=document#link=" + input.link);
+  const reference = `document.querySelector('section[aria-label="Repository docs"] a[title="docs/ARCHITECTURE.md"]')`;
+  if ((await until(tab, `Boolean(${reference})`)).timed_out) {
+    throw new Error("Design doc did not list the committed repository Markdown");
+  }
+  if ((await until(tab, `document.querySelector(".doc-paper")?.textContent.includes("Orders") &&
+    Boolean(document.querySelector('.doc-desktop-nav a[aria-current="page"]'))`)).timed_out) {
+    throw new Error("Design doc did not open on the managed System document");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "repository-doc-system");
+  await setViewport(tab, 1440, 900);
+  const readReferences = () => tab.requests.filter((entry) => new URL(entry.url).pathname === "/studio/repository-document");
+  if (readReferences().length !== 0) throw new Error("Design doc fetched a repository document before selection");
+  await evaluate(tab, `${reference}.click(), true`);
+  const opened = `document.querySelector(".doc-paper")?.textContent.includes("The order service owns its records.")`;
+  if ((await until(tab, opened)).timed_out) throw new Error("Design doc did not open the committed Markdown");
+  if (readReferences().length !== 1 || !new URL(readReferences()[0].url).searchParams.get("commit") ||
+      await evaluate(tab, `Boolean(document.querySelector('.doc-paper [aria-label="Edit paragraph"]'))`)) {
+    throw new Error("Repository Markdown must load once at the displayed commit and be read-only");
+  }
+  const groups = await evaluate(tab, `Array.from(document.querySelectorAll('section[aria-label="Repository docs"] h3'),
+    heading => [heading.textContent.trim(), heading.parentElement.querySelectorAll("a").length])`);
+  if (JSON.stringify(groups) !== JSON.stringify([["docs", 1], ["docs/adr", 45]])) {
+    throw new Error("Repository docs lost paths or did not group them by folder");
+  }
+  for (const [width, height, mobile] of [[1280, 820, false], [1440, 900, false], [390, 844, true]]) {
+    await setViewport(tab, width, height, mobile);
+    const outline = await until(tab, `(() => {
+      const block = document.querySelector(".doc-outline");
+      const picker = document.querySelector('button[aria-label="Design document"]');
+      const list = document.querySelector('section[aria-label="Repository docs"]');
+      const item = ${mobile} ? block?.querySelector('button[aria-label="In this document"]')
+        : block?.querySelector('a[title="Service ownership"]');
+      if (!block || !item) return false;
+      const bounds = item.getBoundingClientRect();
+      return bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight && (${mobile}
+        ? picker?.textContent.includes("docs/ARCHITECTURE.md") &&
+          getComputedStyle(document.querySelector(".doc-filebar-info code")).display === "none" &&
+          !document.querySelector('button[aria-label="Repository docs"]')
+        : block.querySelector("h2")?.textContent === "In ARCHITECTURE.md" &&
+          Boolean(block.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING));
+    })()`);
+    if (outline.timed_out) throw new Error(`The document outline was obscured by the repository list at ${width}px`);
+  }
+  const picker = `document.querySelector('button[aria-label="Design document"]')`;
+  const keyDown = (key, code, windowsVirtualKeyCode) => tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key, code, windowsVirtualKeyCode,
+  }, tab.sessionId);
+  const openDocumentPicker = async () => {
+    await evaluate(tab, `(${picker}).focus(), true`);
+    await keyDown("Enter", "Enter", 13);
+    const groups = await until(tab, `Array.from(document.querySelectorAll('.ui-select-group-label'),
+      label => label.textContent.trim()).join("|") === "Repository docs|docs|docs/adr"`);
+    if (groups.timed_out) throw new Error("The phone document picker did not expose the repository folders");
+  };
+  await openDocumentPicker();
+  if (input.capture_directory) {
+    for (const theme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+      await captureScreenshot(tab, input.capture_directory + "/repository-doc-picker-phone-" + theme + ".png");
+    }
+  }
+  await keyDown("End", "End", 35);
+  if ((await until(tab, `document.activeElement?.textContent.trim() === "decision-45.md"`)).timed_out) {
+    throw new Error("The phone document picker did not reach the last repository document");
+  }
+  await keyDown("Enter", "Enter", 13);
+  if ((await until(tab, `(${picker})?.textContent.includes("docs/adr/decision-45.md") &&
+    document.querySelector(".doc-paper")?.textContent.includes("Architecture decision")`)).timed_out) {
+    throw new Error("The phone document picker did not open the full project-relative path");
+  }
+  await openDocumentPicker();
+  await evaluate(tab, `Array.from(document.querySelectorAll('[role=option]'))
+    .find(option => option.textContent.trim() === "ARCHITECTURE.md").click(), true`);
+  if ((await until(tab, opened)).timed_out) throw new Error("The phone document picker did not return to the architecture document");
+  await captureBriefScreens(tab, input.capture_directory, "repository-doc");
+  await setViewport(tab, 1440, 900);
+  const managed = `Array.from(document.querySelectorAll(".doc-desktop-nav a")).find(link => link.textContent.trim() === "System")`;
+  await evaluate(tab, `${managed}.click(), true`);
   const authoredLink = "document.querySelector('.doc-paper a[href*=\"view=source\"]')";
   if ((await until(tab, authoredLink + " !== null")).timed_out) {
     throw new Error("Design doc did not link to its Go file: " + await evaluate(tab, "document.querySelector('main')?.innerText"));

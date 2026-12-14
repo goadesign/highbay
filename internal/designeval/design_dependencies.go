@@ -67,14 +67,15 @@ func verifySuiteDependencies(
 	ctx context.Context, gocmd goCommand, targetDir, logDir string, input harnessTarget,
 	resolved map[string]listedModule,
 ) (map[string]string, error) {
-	loaded, err := gocmd.designModules(
-		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"), input.contractPatterns...,
+	loaded, err := gocmd.loadDesign(
+		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
+		input.suiteParent, input.suiteParent, input.contractPatterns...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("load the agreed system design from eval: %w", err)
 	}
-	delete(loaded, input.suiteParent)
-	actual, err := designDependencyDigests(loaded, resolved)
+	delete(loaded.modules, input.suiteParent)
+	actual, err := designDependencyDigests(loaded.modules, resolved)
 	if err != nil {
 		return nil, err
 	}

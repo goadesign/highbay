@@ -61,16 +61,22 @@ const (
 	harnessModelRecordCall = "\n\trecordModelRoot(&out, addContainer, addEdge)"
 
 	// harnessModelJSONField adds Model's viewer document to Studio evaluation.
-	harnessModelJSONField = "\n\t\tModelJSON json.RawMessage `json:\"model_json,omitempty\"`"
+	harnessModelJSONField = `
+		ModelJSON json.RawMessage ` + "`json:\"model_json,omitempty\"`" + `
+		ModelDiagnostics map[string]string ` + "`json:\"model_diagnostics,omitempty\"`"
 
-	// harnessModelJSONCall marshals the evaluated Model without running its CLI.
-	harnessModelJSONCall = `
-	modelJSON, modelErr := marshalStudioModel()
+	// harnessModelRead binds Model before generators attach synthetic services.
+	harnessModelRead = `
+	modelJSON, modelDiagnostics, modelErr := marshalStudioModel()
 	if modelErr != nil {
 		fmt.Fprintln(os.Stderr, modelErr)
 		os.Exit(1)
-	}
-	out.ModelJSON = modelJSON`
+	}`
+
+	// harnessModelJSONCall publishes the evaluated Model and its diagnostics.
+	harnessModelJSONCall = `
+	out.ModelJSON = modelJSON
+	out.ModelDiagnostics = modelDiagnostics`
 
 	// harnessMainHead contains the package declarations, structured record types,
 	// and main evaluation flow of the standalone evaluator program.
@@ -285,7 +291,7 @@ func main() {
 	if err := eval.RunDSL(); err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
-	}{{SERVICE_PRE_GEN}}
+	}{{SERVICE_PRE_GEN}}{{MODEL_READ}}
 	roots, err := eval.Context.Roots()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -638,9 +644,9 @@ var storyReaderSource string
 // evaluateProgram returns the evaluator harness sources for the target's
 // loaded modules, omitting Model and Story extraction when the target does not
 // load those DSL modules.
-func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
+func evaluateProgram(loaded designLoad, studio bool) map[string]string {
 	var field, preEval, call, apiGuard, modelCall string
-	if loaded[harnessStoryModule] {
+	if loaded.modules[harnessStoryModule] {
 		field = harnessStoryOutputField
 		preEval = harnessStoryPreEval
 		call = harnessStoryRecordCall
@@ -649,7 +655,7 @@ func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
 		}
 		apiGuard = harnessStoryAPIGuard
 	}
-	if loaded[harnessModelModule] {
+	if loaded.modules[harnessModelModule] {
 		modelCall = harnessModelRecordCall
 	}
 	mainSrc := strings.ReplaceAll(harnessMainTemplate, "{{STORY_OUTPUT_FIELD}}", field)
@@ -657,14 +663,15 @@ func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
 	mainSrc = strings.ReplaceAll(mainSrc, "{{STORY_RECORD_CALL}}", call)
 	mainSrc = strings.ReplaceAll(mainSrc, "{{STORY_API_GUARD}}", apiGuard)
 	mainSrc = strings.ReplaceAll(mainSrc, "{{MODEL_RECORD_CALL}}", modelCall)
-	var modelJSONField, modelJSONCall string
-	if studio && loaded[harnessModelModule] {
-		modelJSONField, modelJSONCall = harnessModelJSONField, harnessModelJSONCall
+	var modelJSONField, modelRead, modelJSONCall string
+	if studio && loaded.modules[harnessModelModule] {
+		modelJSONField, modelRead, modelJSONCall = harnessModelJSONField, harnessModelRead, harnessModelJSONCall
 	}
 	mainSrc = strings.ReplaceAll(mainSrc, "{{MODEL_JSON_FIELD}}", modelJSONField)
+	mainSrc = strings.ReplaceAll(mainSrc, "{{MODEL_READ}}", modelRead)
 	mainSrc = strings.ReplaceAll(mainSrc, "{{MODEL_JSON_CALL}}", modelJSONCall)
 	var storyLayerField, storyLayerCall string
-	if studio && loaded[harnessStoryModule] {
+	if studio && loaded.modules[harnessStoryModule] {
 		storyLayerField, storyLayerCall = harnessStoryLayerField, harnessStoryLayerCall
 	}
 	mainSrc = strings.ReplaceAll(mainSrc, "{{STORY_LAYER_FIELD}}", storyLayerField)
@@ -682,13 +689,11 @@ func evaluateProgram(loaded map[string]bool, studio bool) map[string]string {
 		files["studio_contract.go"] = strings.Replace(studioContractSource, "\npackage designeval\n", "\npackage main\n", 1)
 		files["c4_http_contract.go"] = strings.Replace(c4HTTPContractSource, "\npackage designeval\n", "\npackage main\n", 1)
 	}
-	if loaded[harnessModelModule] {
+	if loaded.modules[harnessModelModule] {
 		files["model.go"] = harnessModelFile
-		if studio {
-			files["model_output.go"] = modelOutputSource
-		}
+		addModelProgram(files, loaded, studio)
 	}
-	if loaded[harnessStoryModule] {
+	if loaded.modules[harnessStoryModule] {
 		_, reader, ok := strings.Cut(storyReaderSource, "\npackage designeval\n")
 		if !ok {
 			panic("story_reader.go has no package designeval clause")

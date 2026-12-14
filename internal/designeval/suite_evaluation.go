@@ -195,7 +195,7 @@ func retainSuiteOutputs(_ *generator.Plan, files []*codegen.File) ([]*codegen.Fi
 const suiteTopologySetup = `
 	var topology *c4Topology
 	var generation *c4Generation
-	if model := evaluatedStudioModel(); model != nil {
+	if model, _ := evaluatedStudioModel(); model != nil {
 		{{SUITE_PULSE}}
 		generation, err = newC4Generation(goaexpr.Root, model.Model, {{SUITE_RESOURCES}})
 		if err != nil { fail(err) }
@@ -227,7 +227,7 @@ func (e *Evaluator) EvaluateSuite(
 	var result SuiteEvaluation
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		deps, err := runProgram(ctx, files, workDir, e.buildCacheDir,
-			func(map[string]bool) map[string]string {
+			func(designLoad) map[string]string {
 				return map[string]string{"main.go": suiteEvaluationSource}
 			},
 			programExecution{
@@ -265,8 +265,9 @@ func (e *Evaluator) GenerateSuite(
 	var result map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		_, err := runProgram(ctx, files, workDir, e.buildCacheDir,
-			func(loaded map[string]bool) map[string]string {
-				return suiteGenerationProgram(isC4Base && loaded[harnessModelModule], loaded[harnessStoryModule])
+			func(loaded designLoad) map[string]string {
+				return suiteGenerationProgram(isC4Base && loaded.modules[harnessModelModule],
+					loaded.modules[harnessStoryModule], loaded)
 			},
 			programExecution{
 				isGeneration:        true,
@@ -299,12 +300,14 @@ func (e *Evaluator) GenerateSuite(
 // suiteGenerationProgram extends the standalone Goa generator only for C4
 // systems. Loading the same embedded selection code keeps the two entry
 // points consistent even though the evaluator is a distinct Go module.
-func suiteGenerationProgram(c4, pulse bool) map[string]string {
+func suiteGenerationProgram(c4, pulse bool, loaded designLoad) map[string]string {
 	imports, setup, output := "", "", "retainSuiteOutputs"
 	native, validate := "false", ""
 	program := make(map[string]string)
 	if c4 {
-		program = generateProgram(studioGeneration{model: true, clients: true, pulse: pulse})
+		program = generateProgram(studioGeneration{
+			model: true, clients: true, pulse: pulse, legacyModel: loaded,
+		})
 		imports, output = `_ "goa.design/goa-ai/codegen/mcp"
 	goaexpr "goa.design/goa/v3/expr"`, suiteTopologyOutput
 		native = "needsExternalProtobuf(generation)"

@@ -45,6 +45,10 @@ const (
 	// the evaluator's goa-ai requirement, used to verify upgrade refusal.
 	OlderThanGoaAIGoaVersion = "v3.21.0"
 
+	// ModelPluginVersion is the Goa Model plugin release the evaluator fixture
+	// uses to verify that Highbay keeps an existing project's selected version.
+	ModelPluginVersion = "v3.36.0"
+
 	// BinaryRegexpVersion is the rsc.io/binaryregexp version used by the
 	// dependency-repair end-to-end journey.
 	BinaryRegexpVersion = "v0.2.0"

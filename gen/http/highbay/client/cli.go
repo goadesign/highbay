@@ -2964,6 +2964,41 @@ func BuildReviewVerificationPayload(highbayReviewVerificationRunID *string) (*hi
 	return v, nil
 }
 
+// BuildGetRepositoryDocumentPayload builds the payload for the highbay
+// get_repository_document endpoint from CLI flags.
+func BuildGetRepositoryDocumentPayload(highbayGetRepositoryDocumentCommit *string, highbayGetRepositoryDocumentPath *string) (*highbay.GetRepositoryDocumentPayload, error) {
+	var err error
+	var commit string
+	{
+		if highbayGetRepositoryDocumentCommit == nil {
+			return nil, fmt.Errorf("missing required flag --commit")
+		}
+		commit = *highbayGetRepositoryDocumentCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetRepositoryDocumentPath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetRepositoryDocumentPath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetRepositoryDocumentPayload{}
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.Path = path
+
+	return v, nil
+}
+
 // BuildGetStudioSnapshotPayload builds the payload for the highbay
 // get_studio_snapshot endpoint from CLI flags.
 func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, highbayGetStudioSnapshotRequestRevision *string) (*highbay.GetStudioSnapshotPayload, error) {
