@@ -355,6 +355,7 @@ func quantity() int { é := defaultQuantity; return é }
 `,
 		"design/quantity.go":   "package design\n\nconst defaultQuantity = 1\n",
 		"docs/design/index.md": "# Orders\n\nRead how [orders are defined](../../design/orders.go).\n",
+		"docs/ARCHITECTURE.md": "# Order architecture\n\nThe order service owns its records.\n",
 	}
 	for name, content := range files {
 		file := filepath.Join(repo, name)
@@ -364,7 +365,8 @@ func quantity() int { é := defaultQuantity; return é }
 	runBrowserGit(t, repo, "init", "--initial-branch=main")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
-	runBrowserGit(t, repo, "add", "go.mod", "design/orders.go", "design/quantity.go", "docs/design/index.md")
+	runBrowserGit(t, repo, "add", "go.mod", "design/orders.go", "design/quantity.go",
+		"docs/design/index.md", "docs/ARCHITECTURE.md")
 	runBrowserGit(t, repo, "commit", "-m", "Add order design")
 	vp := startViewsProject(t, controlplane.Options{WorkspaceDir: repo})
 	link, err := vp.link()

@@ -971,6 +971,24 @@ async function runGoaSourceScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views?view=document#link=" + input.link);
+  const reference = `Array.from(document.querySelectorAll(".doc-desktop-nav a"))
+    .find(link => link.textContent.trim() === "docs/ARCHITECTURE.md")`;
+  if ((await until(tab, `Boolean(${reference})`)).timed_out) {
+    throw new Error("Design doc did not list the committed repository Markdown");
+  }
+  const readReferences = () => tab.requests.filter((entry) => new URL(entry.url).pathname === "/studio/repository-document");
+  if (readReferences().length !== 0) throw new Error("Design doc fetched a repository document before selection");
+  await evaluate(tab, `${reference}.click(), true`);
+  const opened = `document.querySelector(".doc-paper")?.textContent.includes("The order service owns its records.")`;
+  if ((await until(tab, opened)).timed_out) throw new Error("Design doc did not open the committed Markdown");
+  if (readReferences().length !== 1 || !new URL(readReferences()[0].url).searchParams.get("commit") ||
+      await evaluate(tab, `Boolean(document.querySelector('.doc-paper [aria-label="Edit paragraph"]'))`)) {
+    throw new Error("Repository Markdown must load once at the displayed commit and be read-only");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "repository-doc");
+  await setViewport(tab, 1440, 900);
+  const managed = `Array.from(document.querySelectorAll(".doc-desktop-nav a")).find(link => link.textContent.trim() === "System")`;
+  await evaluate(tab, `${managed}.click(), true`);
   const authoredLink = "document.querySelector('.doc-paper a[href*=\"view=source\"]')";
   if ((await until(tab, authoredLink + " !== null")).timed_out) {
     throw new Error("Design doc did not link to its Go file: " + await evaluate(tab, "document.querySelector('main')?.innerText"));

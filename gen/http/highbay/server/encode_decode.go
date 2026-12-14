@@ -9941,6 +9941,118 @@ func EncodeReviewVerificationError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// EncodeGetRepositoryDocumentResponse returns an encoder for responses
+// returned by the highbay get_repository_document endpoint.
+func EncodeGetRepositoryDocumentResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.GetRepositoryDocumentResult)
+		enc := encoder(ctx, w)
+		body := NewGetRepositoryDocumentResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetRepositoryDocumentRequest returns a decoder for requests sent to
+// the highbay get_repository_document endpoint.
+func DecodeGetRepositoryDocumentRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetRepositoryDocumentPayload, error) {
+	return func(r *http.Request) (*highbay.GetRepositoryDocumentPayload, error) {
+		var payload *highbay.GetRepositoryDocumentPayload
+		var (
+			commit string
+			path   string
+			err    error
+		)
+		qp := r.URL.Query()
+		commit = qp.Get("commit")
+		if commit == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("commit", "query string"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("commit", commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		path = qp.Get("path")
+		if path == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("path", "query string"))
+		}
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetRepositoryDocumentPayload(commit, path)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetRepositoryDocumentError returns an encoder for errors returned by
+// the get_repository_document highbay endpoint.
+func EncodeGetRepositoryDocumentError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryDocumentNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryDocumentConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryDocumentUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetRepositoryDocumentForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetStudioSnapshotResponse returns an encoder for responses returned by
 // the highbay get_studio_snapshot endpoint.
 func EncodeGetStudioSnapshotResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -16634,6 +16746,68 @@ func marshalHighbayRepositoryScopeToRepositoryScopeResponseBody(v *highbay.Repos
 			serviceValue = u
 		}
 		res.Service = &serviceValue
+	}
+
+	return res
+}
+
+// marshalHighbayRepositoryDocumentWindowToRepositoryDocumentWindowResponseBody
+// builds a value of type *RepositoryDocumentWindowResponseBody from a value of
+// type *highbay.RepositoryDocumentWindow.
+func marshalHighbayRepositoryDocumentWindowToRepositoryDocumentWindowResponseBody(v *highbay.RepositoryDocumentWindow) *RepositoryDocumentWindowResponseBody {
+	res := &RepositoryDocumentWindowResponseBody{
+		Remaining:        v.Remaining,
+		RemainingFolders: v.RemainingFolders,
+	}
+	if v.Catalog != nil {
+		res.Catalog = marshalHighbayRepositoryDocumentCatalogToRepositoryDocumentCatalogResponseBody(v.Catalog)
+	}
+	if v.Folders != nil {
+		res.Folders = make([]*RepositoryDocumentFolderResponseBody, len(v.Folders))
+		for i, val := range v.Folders {
+			if val == nil {
+				res.Folders[i] = nil
+				continue
+			}
+			res.Folders[i] = marshalHighbayRepositoryDocumentFolderToRepositoryDocumentFolderResponseBody(val)
+		}
+	} else {
+		res.Folders = []*RepositoryDocumentFolderResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayRepositoryDocumentCatalogToRepositoryDocumentCatalogResponseBody
+// builds a value of type *RepositoryDocumentCatalogResponseBody from a value
+// of type *highbay.RepositoryDocumentCatalog.
+func marshalHighbayRepositoryDocumentCatalogToRepositoryDocumentCatalogResponseBody(v *highbay.RepositoryDocumentCatalog) *RepositoryDocumentCatalogResponseBody {
+	res := &RepositoryDocumentCatalogResponseBody{
+		State: v.State,
+	}
+	if v.Commit != nil {
+		commit := string(*v.Commit)
+		res.Commit = &commit
+	}
+	if v.Paths != nil {
+		res.Paths = make([]string, len(v.Paths))
+		for i, val := range v.Paths {
+			res.Paths[i] = val
+		}
+	} else {
+		res.Paths = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayRepositoryDocumentFolderToRepositoryDocumentFolderResponseBody
+// builds a value of type *RepositoryDocumentFolderResponseBody from a value of
+// type *highbay.RepositoryDocumentFolder.
+func marshalHighbayRepositoryDocumentFolderToRepositoryDocumentFolderResponseBody(v *highbay.RepositoryDocumentFolder) *RepositoryDocumentFolderResponseBody {
+	res := &RepositoryDocumentFolderResponseBody{
+		Folder: v.Folder,
+		Count:  v.Count,
 	}
 
 	return res

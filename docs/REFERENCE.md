@@ -1045,6 +1045,7 @@ all act for that owner.
 | [`decline_revision`](#decline_revision) | ✓ | | | | | | MCP tool and HTTP |
 | [`get_studio_snapshot`](#get_studio_snapshot) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`get_studio_source_index`](#get_studio_source_index) | ✓ | | | | | | HTTP |
+| [`get_repository_document`](#get_repository_document) | ✓ | | | | | | HTTP |
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
@@ -1446,7 +1447,10 @@ paths. During first-use repository setup, the Architect also receives `adoption`
 including both commits when the saved commit is stale), and the request's
 `repository_scope`. The browser records delivery when the
 Architect first opens the brief once repository setup permits design work for
-that request. The Architect also receives any saved outcome report. The Skeptic
+that request. The Architect also receives any saved outcome report and a window
+of `repository_documents` from the saved repository scope or the current
+commit. The window gives the first 40 Markdown paths within 4 KiB and reports
+how many remain, including counts by folder. The Skeptic
 reviews the original request and attachments without advancing that delivery
 state. A missing or unowned brief returns `not_found`.
 
@@ -2005,6 +2009,7 @@ Builders use it to see the same design.
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
+| `repository_documents` | For a committed repository design, the paths of regular Markdown files at the repository root and under `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
 
 | Refusal | When |
 | --- | --- |
@@ -2030,6 +2035,18 @@ same design), `services` (recognized Goa service and method calls), and `types`
 | --- | --- |
 | `not_found` (`404`) | No card has the requested `change_id`. |
 | `conflict` (`409`) | The saved revision is unavailable or repository `HEAD` has moved. |
+
+#### `get_repository_document`
+
+The browser sends `GET /studio/repository-document` with `commit` from Current
+design and a repository-relative `path` from `repository_documents`.
+Highbay reads the committed regular file and returns its `markdown`.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | The path is outside Repository docs or the commit has no regular Markdown file there. |
+| `conflict` (`409`) | Repository `HEAD` moved. Refresh Current design and select the document again. |
+| `unprocessable` (`422`) | The file exceeds the 1 MiB read limit or is not UTF-8 text. |
 
 #### `export_agreed_design_view`
 

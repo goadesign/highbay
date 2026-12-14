@@ -276,6 +276,10 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	if err != nil {
 		return nil, err
 	}
+	var repositoryDocs *genhighbay.RepositoryDocumentCatalog
+	if principal.Kind == CallerUser {
+		repositoryDocs = c.studioRepositoryDocuments(ctx, repo, commit)
+	}
 
 	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
 	if err != nil {
@@ -287,6 +291,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		)
 		res.HeadCommit = &commit
 		res.HeadVerified = headVerified
+		res.RepositoryDocuments = repositoryDocs
 		return res, nil
 	}
 
@@ -343,6 +348,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	)
 	res.HeadCommit = &commit
 	res.HeadVerified = headVerified
+	res.RepositoryDocuments = repositoryDocs
 	return res, nil
 }
 

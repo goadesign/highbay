@@ -5,11 +5,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { documentLines, documentParts, firstChangedCharacter, generatedParts, relativeDocumentPath } from "../../domain/document-text";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
+import type { Transport } from "../../transport";
 import { Button, Icon, Select, SplitPane, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, renderMessageMarkdown } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 import { DesignParagraph, type DocumentReference } from "./design-paragraph";
 
 type DocumentPosition = Extract<DesignPosition, { kind: "document" }>;
+type RepositoryRead = { key: string; markdown: string } | { key: string; status: number; message: string };
 const generatedFlowsPath = "docs/design/flows.md";
 
 interface DocumentHeading {
@@ -43,7 +45,7 @@ interface ActiveParagraph {
 }
 
 // DesignDocument opens a section of the saved Markdown or reads the Markdown source.
-export function DesignDocument({ snapshot, position, address, onNavigate, flowAddress, editing, onAsk }: {
+export function DesignDocument({ snapshot, position, address, onNavigate, flowAddress, editing, onAsk, request, onRefresh }: {
   snapshot: StudioSnapshot;
   position: DocumentPosition;
   address: (position: DesignPosition) => WorkspaceAddress;
@@ -51,11 +53,17 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   flowAddress?: (position: Extract<WalkPosition, { kind: "flow" }>) => WorkspaceAddress;
   editing?: DocumentEditing;
   onAsk?: (file: string, passage: string) => void;
+  request: Transport;
+  onRefresh: () => void;
 }) {
   const [activeParagraph, setActiveParagraph] = useState<ActiveParagraph>();
   const [editingAgreement, setEditingAgreement] = useState(false);
   const [passage, setPassage] = useState<{ key: string; words: string }>();
   const [outlineFilter, setOutlineFilter] = useState<{ file?: string; query: string }>({ query: "" });
+  const [repositoryRead, setRepositoryRead] = useState<RepositoryRead>();
+  const [readAttempt, setReadAttempt] = useState(0);
+  const refresh = useRef(onRefresh);
+  refresh.current = onRefresh;
   const article = useRef<HTMLElement | null>(null);
   const openingSection = useRef(false);
   const docs = snapshot.design_docs;
@@ -64,11 +72,36 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     (hasGeneratedFlows ? generatedFlowsPath : undefined);
 
   const file = position.file ?? firstDocument;
+  const repositoryDocs = snapshot.repository_documents;
+  const referencePaths = repositoryDocs?.paths ?? [];
+  const repositoryPath = position.file !== undefined && referencePaths.includes(position.file) ? position.file : undefined;
+  const repositoryCommit = repositoryPath === undefined ? undefined : repositoryDocs?.commit;
+  const repositoryKey = repositoryCommit === undefined ? undefined : `${repositoryCommit}:${repositoryPath}`;
+  const referenceRead = repositoryRead?.key === repositoryKey ? repositoryRead : undefined;
+  const referenceFailure = referenceRead !== undefined && "status" in referenceRead ? referenceRead : undefined;
+
+  useEffect(() => {
+    if (repositoryKey === undefined || repositoryCommit === undefined || repositoryPath === undefined) return;
+    const controller = new AbortController();
+    void request("get_repository_document", { commit: repositoryCommit, path: repositoryPath }, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.ok) {
+        setRepositoryRead({ key: repositoryKey, markdown: result.result.markdown });
+      } else {
+        setRepositoryRead({ key: repositoryKey, status: result.status, message: result.message });
+        if (result.status === 409) refresh.current();
+      }
+    });
+    return () => controller.abort();
+  }, [readAttempt, repositoryCommit, repositoryKey, repositoryPath, request]);
+
   const generatedFlows = hasGeneratedFlows && file === generatedFlowsPath;
-  const evaluated = file === undefined ? undefined :
-    generatedFlows ? flowDocumentMarkdown(snapshot.flows, snapshot.model_json) : docs.markdown_files[file];
+  const evaluated = repositoryPath !== undefined
+    ? (referenceRead !== undefined && "markdown" in referenceRead ? referenceRead.markdown : undefined)
+    : file === undefined ? undefined :
+      generatedFlows ? flowDocumentMarkdown(snapshot.flows, snapshot.model_json) : docs.markdown_files[file];
   const agreed = snapshot.subject_kind === "confirmed";
-  const editor = generatedFlows || agreed && !editingAgreement ? undefined : editing;
+  const editor = repositoryPath !== undefined || generatedFlows || agreed && !editingAgreement ? undefined : editing;
   const editable = file === undefined || evaluated === undefined ? undefined : editor?.read(file, evaluated);
   const text = editable?.markdown ?? evaluated;
   const active = editor !== undefined && position.format === undefined && activeParagraph?.file === file ? activeParagraph : undefined;
@@ -161,7 +194,14 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     }, content);
   };
 
-  const rendered = display !== undefined ? documentParts(display).map((part) => {
+  const referenceLines = repositoryPath !== undefined && display !== undefined ? documentLines(display) : [];
+  const rendered = display === undefined ? undefined : repositoryPath !== undefined
+    ? renderMessageMarkdown(display, {
+      stripHtmlComments: true,
+      heading: (label, level, key, words, line) =>
+        renderDocHeading(label, level, key, words, 0, referenceLines[line].start),
+    })
+    : documentParts(display).map((part) => {
     const authored = part.kind === "authored";
     const checked = authored ? undefined : checkedGenerated[generatedIndex++];
     const content = authored ? display.slice(part.start, part.end) : checked === undefined || evaluated === undefined ?
@@ -213,7 +253,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
       );
     }
     return <React.Fragment key={part.start}>{body}</React.Fragment>;
-  }) : undefined;
+  });
 
   // Exclude only files actually rendered under evaluated Services or Decision log so
   // non-service top-level docs like docs/design/flows.md always remain navigable.
@@ -250,6 +290,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     ...decisionEntries.map((entry) => ({ value: entry.file, label: `Decision · ${entry.title}` })),
   ];
   const hasSelectedDocOption = file !== undefined && mobileDocOptions.some((opt) => opt.value === file);
+  const repositoryOptions = referencePaths.map((item) => ({ value: item, label: item }));
   const sourceHeading = headings.find(({ id }) => id === position.section);
   const systemDiagram = position.format === undefined && file === "docs/design/index.md" &&
     !renderedSystemContext && snapshot.system_context_views.length > 0
@@ -318,7 +359,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
         label="Resize design document navigation and reading panes"
         primary={
           <nav className="doc-nav" aria-label="Design documents">
-        {mobileDocOptions.length > 1 ? (
+        {mobileDocOptions.length > 1 || mobileDocOptions.length === 1 && referencePaths.length > 0 ? (
           <div className="doc-mobile-picker">
             <label className="doc-mobile-field">
               Document
@@ -333,6 +374,16 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
                   if (nextFile !== "") onNavigate(view(nextFile, undefined, position.format));
                 }}
               />
+            </label>
+          </div>
+        ) : null}
+        {repositoryOptions.length > 0 ? (
+          <div className="doc-mobile-picker">
+            <label className="doc-mobile-field">
+              Repository docs
+              <Select aria-label="Repository docs" value={repositoryPath ?? ""}
+                options={[{ value: "", label: "Choose a repository document", disabled: true }, ...repositoryOptions]}
+                onValueChange={(nextFile) => { if (nextFile !== "") onNavigate(view(nextFile)); }} />
             </label>
           </div>
         ) : null}
@@ -371,7 +422,22 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
               </div>
             </div>
           )}
+          {referencePaths.length === 0 ? null : (
+            <div className="doc-service-nav">
+              <h2>Repository docs</h2>
+              <div className="doc-service-links">
+                {referencePaths.map((item) => (
+                  <WorkspaceLink key={item} address={view(item)} current={item === file} onNavigate={onNavigate}>
+                    {item}
+                  </WorkspaceLink>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
+        {repositoryDocs?.state === "unavailable" ? (
+          <p role="status">Repository docs could not be listed. <Button variant="ghost" onClick={onRefresh}>Try again</Button></p>
+        ) : null}
         {outlineHeadings.length > 0 ? (
           <div className="doc-outline">
             <h2>In this document</h2>
@@ -449,15 +515,24 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
           <nav className="doc-mode" aria-label="Document format">
             <WorkspaceLink address={view(file, position.section)} current={position.format === undefined}
               onNavigate={onNavigate}>Document</WorkspaceLink>
-            {firstDocument === undefined ? null : (
+            {firstDocument === undefined && repositoryPath === undefined ? null : (
               <WorkspaceLink address={view(file, position.section, "markdown")} current={position.format === "markdown"}
                 onNavigate={onNavigate}>Markdown</WorkspaceLink>
             )}
           </nav>
         </div>
         {file === undefined ? null : editor?.feedback(file, jumpToEdit)}
-        {text === undefined ? (
-          <p>{position.file === undefined ? "There is no design document in this evaluation." : "This file is unavailable in the selected design."}</p>
+        {text === undefined && repositoryPath !== undefined ? (
+          referenceFailure === undefined ? <p role="status">Reading repository document…</p> :
+            referenceFailure.status === 409 ? <p role="status">The committed design changed. <Button variant="ghost" onClick={onRefresh}>Refresh design</Button></p> :
+              <p role="status">{referenceFailure.status === 422 ? referenceFailure.message : "The repository document could not be opened."}
+                {referenceFailure.status === 422 || referenceFailure.status === 404 ? null :
+                  <Button variant="ghost" onClick={() => { setRepositoryRead(undefined); setReadAttempt(readAttempt + 1); }}>Try again</Button>}
+              </p>
+        ) : null}
+        {text === undefined && repositoryPath === undefined && repositoryDocs?.state !== "unavailable" ? (
+          <p>{position.file !== undefined ? "This file is unavailable in the selected design." :
+            referencePaths.length > 0 ? "Choose a repository document." : "There is no design document in this evaluation."}</p>
         ) : null}
         {text === undefined || position.format === undefined ? rendered : editor === undefined || editable === undefined ? (
           <pre className="doc-markdown-source" tabIndex={0}><code>{sourceText(text, 0)}</code></pre>

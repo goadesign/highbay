@@ -2248,6 +2248,9 @@ type GetBriefResponseBody struct {
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
 	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *RepositoryDocumentWindowResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
@@ -3164,6 +3167,13 @@ type ReviewVerificationResponseBody struct {
 	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 }
 
+// GetRepositoryDocumentResponseBody is the type of the "highbay" service
+// "get_repository_document" endpoint HTTP response body.
+type GetRepositoryDocumentResponseBody struct {
+	// Committed UTF-8 Markdown for the selected file.
+	Markdown string `form:"markdown" json:"markdown" xml:"markdown"`
+}
+
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body.
 type GetStudioSnapshotResponseBody struct {
@@ -3182,6 +3192,9 @@ type GetStudioSnapshotResponseBody struct {
 	AgreedPredecessors []*BuildAgreementResponseBody `form:"agreed_predecessors" json:"agreed_predecessors" xml:"agreed_predecessors"`
 	// Repository HEAD commit when subject_kind is repository_head.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+	// Read-only repository Markdown paths at head_commit for the user in Current
+	// design.
+	RepositoryDocuments *RepositoryDocumentCatalogResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified bool `form:"head_verified" json:"head_verified" xml:"head_verified"`
@@ -10477,6 +10490,82 @@ type ReviewVerificationForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetRepositoryDocumentNotFoundResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "not_found" error.
+type GetRepositoryDocumentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryDocumentConflictResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "conflict" error.
+type GetRepositoryDocumentConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryDocumentUnprocessableResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetRepositoryDocumentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryDocumentForbiddenResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "forbidden" error.
+type GetRepositoryDocumentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetStudioSnapshotNotFoundResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "not_found" error.
 type GetStudioSnapshotNotFoundResponseBody struct {
@@ -14179,6 +14268,41 @@ type RepositoryScopeResponseBody struct {
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// RepositoryDocumentWindowResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentWindowResponseBody struct {
+	// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+	Catalog *RepositoryDocumentCatalogResponseBody `form:"catalog" json:"catalog" xml:"catalog"`
+	// Exact number of paths after the shown paths.
+	Remaining int `form:"remaining" json:"remaining" xml:"remaining"`
+	// Folders containing additional paths, up to 20 folders and 2 KiB in the
+	// serialized array.
+	Folders []*RepositoryDocumentFolderResponseBody `form:"folders" json:"folders" xml:"folders"`
+	// Number of additional folders omitted from the folder counts.
+	RemainingFolders int `form:"remaining_folders" json:"remaining_folders" xml:"remaining_folders"`
+}
+
+// RepositoryDocumentCatalogResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentCatalogResponseBody struct {
+	// Commit whose paths are listed. Omitted when Git could not identify a commit.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Whether Git completed the listing.
+	State string `form:"state" json:"state" xml:"state"`
+	// Repository-relative paths ordered by directory depth, then path. Empty if
+	// there are none or the listing is unavailable.
+	Paths []string `form:"paths" json:"paths" xml:"paths"`
+}
+
+// RepositoryDocumentFolderResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentFolderResponseBody struct {
+	// Repository-relative folder, or . for the repository root.
+	Folder string `form:"folder" json:"folder" xml:"folder"`
+	// Additional paths directly in this folder.
+	Count int `form:"count" json:"count" xml:"count"`
 }
 
 // TestRepairProgressResponseBody is used to define fields on response body
@@ -32172,6 +32296,9 @@ func NewGetBriefResponseBody(res *highbay.ArchitectBrief) *GetBriefResponseBody 
 	if res.RepositoryScope != nil {
 		body.RepositoryScope = marshalHighbayRepositoryScopeToRepositoryScopeResponseBody(res.RepositoryScope)
 	}
+	if res.RepositoryDocuments != nil {
+		body.RepositoryDocuments = marshalHighbayRepositoryDocumentWindowToRepositoryDocumentWindowResponseBody(res.RepositoryDocuments)
+	}
 	if res.Outcomes != nil {
 		body.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(res.Outcomes)
 	}
@@ -34100,6 +34227,15 @@ func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *R
 	return body
 }
 
+// NewGetRepositoryDocumentResponseBody builds the HTTP response body from the
+// result of the "get_repository_document" endpoint of the "highbay" service.
+func NewGetRepositoryDocumentResponseBody(res *highbay.GetRepositoryDocumentResult) *GetRepositoryDocumentResponseBody {
+	body := &GetRepositoryDocumentResponseBody{
+		Markdown: res.Markdown,
+	}
+	return body
+}
+
 // NewGetStudioSnapshotResponseBody builds the HTTP response body from the
 // result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSnapshotResponseBody {
@@ -34142,6 +34278,9 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.AgreedPredecessors = []*BuildAgreementResponseBody{}
+	}
+	if res.RepositoryDocuments != nil {
+		body.RepositoryDocuments = marshalHighbayRepositoryDocumentCatalogToRepositoryDocumentCatalogResponseBody(res.RepositoryDocuments)
 	}
 	if res.Diagnostics != nil {
 		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))
@@ -41077,6 +41216,66 @@ func NewReviewVerificationForbiddenResponseBody(res *goa.ServiceError) *ReviewVe
 	return body
 }
 
+// NewGetRepositoryDocumentNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_repository_document" endpoint of the "highbay"
+// service.
+func NewGetRepositoryDocumentNotFoundResponseBody(res *goa.ServiceError) *GetRepositoryDocumentNotFoundResponseBody {
+	body := &GetRepositoryDocumentNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryDocumentConflictResponseBody builds the HTTP response body
+// from the result of the "get_repository_document" endpoint of the "highbay"
+// service.
+func NewGetRepositoryDocumentConflictResponseBody(res *goa.ServiceError) *GetRepositoryDocumentConflictResponseBody {
+	body := &GetRepositoryDocumentConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryDocumentUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_repository_document" endpoint of the
+// "highbay" service.
+func NewGetRepositoryDocumentUnprocessableResponseBody(res *goa.ServiceError) *GetRepositoryDocumentUnprocessableResponseBody {
+	body := &GetRepositoryDocumentUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryDocumentForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_repository_document" endpoint of the "highbay"
+// service.
+func NewGetRepositoryDocumentForbiddenResponseBody(res *goa.ServiceError) *GetRepositoryDocumentForbiddenResponseBody {
+	body := &GetRepositoryDocumentForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetStudioSnapshotNotFoundResponseBody builds the HTTP response body from
 // the result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotNotFoundResponseBody(res *goa.ServiceError) *GetStudioSnapshotNotFoundResponseBody {
@@ -43175,6 +43374,16 @@ func NewRunChecksAgainPayload(targetID string) *highbay.RunChecksAgainPayload {
 func NewReviewVerificationPayload(runID string) *highbay.ReviewVerificationPayload {
 	v := &highbay.ReviewVerificationPayload{}
 	v.RunID = runID
+
+	return v
+}
+
+// NewGetRepositoryDocumentPayload builds a highbay service
+// get_repository_document endpoint payload.
+func NewGetRepositoryDocumentPayload(commit string, path string) *highbay.GetRepositoryDocumentPayload {
+	v := &highbay.GetRepositoryDocumentPayload{}
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.Path = path
 
 	return v
 }

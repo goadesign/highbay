@@ -115,6 +115,7 @@ type Server struct {
 	ListTargetVerifications     http.Handler
 	RunChecksAgain              http.Handler
 	ReviewVerification          http.Handler
+	GetRepositoryDocument       http.Handler
 	GetStudioSnapshot           http.Handler
 	GetStudioSourceIndex        http.Handler
 	AnswerDecisions             http.Handler
@@ -263,6 +264,7 @@ func New(
 			{"ListTargetVerifications", "GET", "/build/target/{target_id}/verifications"},
 			{"RunChecksAgain", "POST", "/build/target/{target_id}/check-again"},
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
+			{"GetRepositoryDocument", "GET", "/studio/repository-document"},
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
 			{"GetStudioSourceIndex", "POST", "/studio/source-index"},
 			{"AnswerDecisions", "POST", "/changes/{change_id}/decisions/answers"},
@@ -378,6 +380,7 @@ func New(
 		ListTargetVerifications:     NewListTargetVerificationsHandler(e.ListTargetVerifications, mux, decoder, encoder, errhandler, formatter),
 		RunChecksAgain:              NewRunChecksAgainHandler(e.RunChecksAgain, mux, decoder, encoder, errhandler, formatter),
 		ReviewVerification:          NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
+		GetRepositoryDocument:       NewGetRepositoryDocumentHandler(e.GetRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSnapshot:           NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSourceIndex:        NewGetStudioSourceIndexHandler(e.GetStudioSourceIndex, mux, decoder, encoder, errhandler, formatter),
 		AnswerDecisions:             NewAnswerDecisionsHandler(e.AnswerDecisions, mux, decoder, encoder, errhandler, formatter),
@@ -500,6 +503,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListTargetVerifications = m(s.ListTargetVerifications)
 	s.RunChecksAgain = m(s.RunChecksAgain)
 	s.ReviewVerification = m(s.ReviewVerification)
+	s.GetRepositoryDocument = m(s.GetRepositoryDocument)
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
 	s.GetStudioSourceIndex = m(s.GetStudioSourceIndex)
 	s.AnswerDecisions = m(s.AnswerDecisions)
@@ -621,6 +625,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListTargetVerificationsHandler(mux, h.ListTargetVerifications)
 	MountRunChecksAgainHandler(mux, h.RunChecksAgain)
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
+	MountGetRepositoryDocumentHandler(mux, h.GetRepositoryDocument)
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
 	MountGetStudioSourceIndexHandler(mux, h.GetStudioSourceIndex)
 	MountAnswerDecisionsHandler(mux, h.AnswerDecisions)
@@ -5591,6 +5596,59 @@ func NewReviewVerificationHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "review_verification")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetRepositoryDocumentHandler configures the mux to serve the "highbay"
+// service "get_repository_document" endpoint.
+func MountGetRepositoryDocumentHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/studio/repository-document", f)
+}
+
+// NewGetRepositoryDocumentHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_repository_document" endpoint.
+func NewGetRepositoryDocumentHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetRepositoryDocumentRequest(mux, decoder)
+		encodeResponse = EncodeGetRepositoryDocumentResponse(encoder)
+		encodeError    = EncodeGetRepositoryDocumentError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_repository_document")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

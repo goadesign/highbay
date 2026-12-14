@@ -116,6 +116,7 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("adoption", WorkspaceAdoption, "Current repository facts and the permitted next step during first-use repository setup.")
 	Attribute("next_action", BriefNextActionOutcome, "Who acts next for this brief's repository setup and the exact step, derived from the adoption and the saved repository scope. Present exactly when adoption is present (the Architect's read); the Skeptic's read carries neither.")
 	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request.")
+	Attribute("repository_documents", RepositoryDocumentWindow, "Committed Markdown references for the Architect, using the authorized repository scope when present.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Required("change_id", "brief", "attachments")
 })
@@ -258,7 +259,7 @@ func briefMethods() {
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
 		Error("unprocessable", ErrorResult, "The owner selected migration before this feature can be read for design.")
-		Tool("get_brief", "Read the person's original words and local attachment paths for a change.")
+		Tool("get_brief", "Read the person's original words, local attachment paths, and the Architect's committed repository Markdown references for a change.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)
