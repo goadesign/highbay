@@ -51341,7 +51341,7 @@ components:
                         - Minus ex rem.
                 implementation_dir:
                     type: string
-                    description: Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.
+                    description: Directory relative to working_folder where the Builder edits the assigned service's implementation files.
                     example: w8
                     minLength: 1
                 in_force:
@@ -51386,7 +51386,7 @@ components:
                     example: Alias labore velit eveniet a molestiae vel.
                 writable_command_dir:
                     type: string
-                    description: Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.
+                    description: Package directory relative to working_folder whose project-owned service command files the Builder can edit.
                     example: o
                     minLength: 1
                 written_tests:

@@ -17447,7 +17447,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
 		JSONType:    "string",
-		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -17458,7 +17458,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
 		JSONType:    "string",
-		Description: "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18025,7 +18025,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
 		JSONType:    "string",
-		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18036,7 +18036,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
 		JSONType:    "string",
-		Description: "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18603,7 +18603,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
 		JSONType:    "string",
-		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18614,7 +18614,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
 		JSONType:    "string",
-		Description: "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -77668,7 +77668,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "implementation_dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
 			); err != nil {
 				return err
 			}
@@ -77724,7 +77724,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "writable_command_dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
+				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
 			); err != nil {
 				return err
 			}

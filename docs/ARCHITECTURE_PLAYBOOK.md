@@ -74,7 +74,8 @@ generation can still receive a generated command if the pinned project's
 inventory omits it and there is no existing package link.
 They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
-Files under `gen/` and every `*_gen.go` file are never edited by hand. The
+Files under `gen/` and files listed in Highbay's generation record are
+read-only for Builders. The
 [Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop) gives the
 rules agents follow around generation, and [`highbay gen`](REFERENCE.md#highbay-gen)
 gives the command's contract.
@@ -676,11 +677,13 @@ agreement revisions and the build state shown on the page.
 The work under the turns has one five-minute limit; starting the agents has its own 45-second limit. Accepted work belongs to the server and survives the page closing.
 
 **Slices.** A Builder reads its slice with `get_builder_assignment`, which
-joins its copy to the slice branch, and implements the hand-written files
-under the assignment's `implementation_dir`. It may not change that service's design,
-its generated command, its internal generated clients or any `*_gen.go`
-file. `generate_code` only refreshes the mocks of the service's external
-clients; it never writes `eval/`, which the Tester owns.
+joins its copy to the slice branch. The Builder edits the service's
+project-owned files under `implementation_dir` and, when assigned,
+`writable_command_dir`. For example, the Builder can maintain an existing
+command package's `wire_gen.go` if the project owns it. The agreed design,
+Go module files and Highbay's generated files are read-only.
+`generate_code` refreshes the external client mocks. The Tester owns
+`eval/`.
 
 When a Builder has uncommitted files on a different branch or a detached
 checkout, the control plane can save a review on the active assignment.

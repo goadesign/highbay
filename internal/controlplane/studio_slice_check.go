@@ -489,7 +489,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	changeScope := "under " + snap.location.Implementation + "/"
 	if snap.location.Composition == importguard.ProjectComposition &&
 		!strings.HasPrefix(snap.location.Command, snap.location.Implementation+"/") {
-		changeScope += " and in handwritten Go files under " + snap.location.Command + "/"
+		changeScope += " and in the project's command package under " + snap.location.Command + "/"
 	}
 	if len(allDisallowed) > 0 {
 		check.Passed = false

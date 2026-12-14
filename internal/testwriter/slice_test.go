@@ -4,9 +4,11 @@
 package testwriter
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -167,29 +169,85 @@ func TestParseBaseAndSliceBranchesAndNextNumber(t *testing.T) {
 	assert.Equal(t, 8, next)
 }
 
-// TestSliceOwnsItsProjectCommand verifies the Builder can wire its own
-// service without changing a sibling's command or Highbay's generated main.
+// TestSliceOwnsItsProjectCommand checks the working tree and committed paths
+// using the same published output record from the immutable base.
 func TestSliceOwnsItsProjectCommand(t *testing.T) {
-	location := importguard.ServiceLocation{
-		Composition: importguard.ProjectComposition, Implementation: "services/orders-api",
-		Command: "cmd/run-orders",
+	const (
+		dependencies       = "services/orders-api/dependencies_gen.go"
+		wiring             = "cmd/run-orders/wire_gen.go"
+		config             = "cmd/run-orders/local.yaml"
+		generatedClient    = "services/orders-api/clients/payments/client_gen.go"
+		highbayDeps        = "services/payments/dependencies_gen.go"
+		highbayMain        = "services/payments/cmd/payments/main.go"
+		generatedContract  = "gen/orders/service.go"
+		generationManifest = "gen/highbay_manifest.json"
+	)
+	files := map[string]string{
+		dependencies: "package orders\n", wiring: "package main\n", config: "port: 3000\n",
+		generatedClient: "package payments\n", highbayDeps: "package payments\n",
+		highbayMain: "package main\n", generatedContract: "package orders\n",
 	}
-	assert.True(t, IsSliceWritablePath(location, "services/orders-api/service.go"))
-	assert.False(t, IsSliceWritablePath(location, "services/orders_api/service.go"))
-	assert.True(t, IsSliceWritablePath(location, "cmd/run-orders/main.go"))
-	assert.False(t, IsSliceWritablePath(location, "cmd/run-billing/main.go"))
-	assert.False(t, IsSliceWritablePath(location, "cmd/run-orders/routes_gen.go"))
-	assert.False(t, IsSliceWritablePath(importguard.HighbayServiceLocation("orders"),
-		"services/orders/cmd/orders/main.go"))
+	baseFiles := maps.Clone(files)
+	baseFiles[generationManifest] = `{"` + generatedClient + `":""}`
+	repo, _ := newProject(t, baseFiles)
+	base := runGit(t, repo, "rev-parse", "HEAD")
+	for name, contents := range files {
+		files[name] = contents + "\n"
+	}
+	writeFiles(t, repo, files)
+	cases := []struct {
+		name       string
+		location   importguard.ServiceLocation
+		disallowed []string
+	}{
+		{
+			name: "own command",
+			location: importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: "services/orders-api",
+				Command: "cmd/run-orders",
+			},
+			disallowed: []string{generatedClient, highbayDeps, highbayMain, generatedContract},
+		},
+		{
+			name: "sibling command",
+			location: importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: "services/refunds",
+				Command: "cmd/run-refunds",
+			},
+			disallowed: slices.Sorted(maps.Keys(files)),
+		},
+		{
+			name: "Highbay command", location: importguard.HighbayServiceLocation("payments"),
+			disallowed: slices.Sorted(maps.Keys(files)),
+		},
+	}
+	for _, tc := range cases {
+		t.Run("working tree "+tc.name, func(t *testing.T) {
+			_, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, "", base, tc.location)
+			require.NoError(t, err)
+			assert.ElementsMatch(t, tc.disallowed, disallowed)
+		})
+	}
+	runGit(t, repo, append([]string{"add", "--"}, slices.Sorted(maps.Keys(files))...)...)
+	runGit(t, repo, "commit", "-m", "Edit project and generated files")
+	tip := runGit(t, repo, "rev-parse", "HEAD")
+	for _, tc := range cases {
+		t.Run("commit "+tc.name, func(t *testing.T) {
+			_, disallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, "", base, tip, tc.location)
+			require.NoError(t, err)
+			assert.ElementsMatch(t, tc.disallowed, disallowed)
+		})
+	}
 }
 
 // TestCheckSliceOwnedPaths verifies per-service slice write boundaries,
-// including read-only cmd/<svc>/main.go, design/, internal *_gen.go, sibling
+// including read-only commands, design, recorded client outputs, sibling
 // services, and the External() client mock_gen.go allowance iff client.go exists.
 func TestCheckSliceOwnedPaths(t *testing.T) {
 	t.Parallel()
 
 	repo, _ := newProject(t, map[string]string{
+		"gen/highbay_manifest.json":                        `{"services/intake/clients/correlator/client_gen.go":""}`,
 		"go.mod":                                           "module example.com/incidents\n\ngo 1.24\n",
 		"services/intake/design/design.go":                 "package design\n",
 		"services/intake/cmd/intake/main.go":               "package main\nfunc main() {}\n",
@@ -360,24 +418,32 @@ func TestRebaseBuilderGeneratedConflict(t *testing.T) {
 	t.Parallel()
 	const client = "services/inventory/clients/notifier/client.go"
 	const mock = "services/inventory/clients/notifier/mocks/mock_gen.go"
+	const internal = "services/inventory/clients/notifier/client_gen.go"
 	const header = "// Code generated by highbay; DO NOT EDIT.\npackage mocks\n"
 	for _, test := range []struct {
 		name, file, prefix string
 		editClient         bool
+		recorded           bool
 		outcome            SliceRebaseOutcome
 	}{
 		{name: "generated mock with unchanged source", file: mock, prefix: header, outcome: SliceRebased},
 		{name: "mock with edited client", file: mock, prefix: header, editClient: true, outcome: SliceRebaseConflict},
-		{name: "handwritten file at generated client path", file: "services/inventory/clients/notifier/client_gen.go",
+		{name: "handwritten file at generated client path", file: internal,
 			prefix: "package notifier\n", outcome: SliceRebaseConflict},
+		{name: "recorded generated client", file: internal, prefix: header, recorded: true, outcome: SliceRebased},
+		{name: "client from an archived generation record", file: internal, prefix: header, outcome: SliceRebaseConflict},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			repo, _ := newProject(t, map[string]string{
+			files := map[string]string{
 				"go.mod":  "module example.com/service\n\ngo 1.24\n",
 				client:    "package notifier\n",
 				test.file: test.prefix + "const Version = 0\n",
-			})
+			}
+			if test.recorded {
+				files["gen/highbay_manifest.json"] = `{"` + test.file + `":""}`
+			}
+			repo, _ := newProject(t, files)
 			oldBase := runGit(t, repo, "rev-parse", "HEAD")
 			role := BuilderSlotRole(0)
 			branch := SliceBranch(1, "inventory")

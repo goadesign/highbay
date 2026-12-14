@@ -2677,9 +2677,10 @@ entries or `go.mod` needs an update, call
    against the base commit's inventory, including changed packages in local
    replacement modules. It then runs `go test` from the root module for the
    slice's targets and those changed replacement packages.
-5. It records the verdict on the slice. The Builder may change handwritten
-   files under the assigned implementation directory and handwritten Go files
-   in the command package if the assignment includes `writable_command_dir`.
+5. It records the verdict on the slice. The Builder may change project-owned
+   files under the assigned implementation directory and in the command
+   package if the assignment includes `writable_command_dir`. Highbay's
+   generated files and Go module files are read-only.
    The message names paths outside the Builder's scope. A failed check
    sets the slice to `needs_changes` and adds its latest
    failure beside any finding from carrying the slice onto a new base.
@@ -3736,10 +3737,10 @@ marks that assignment read. Use the returned `working_folder`, `branch` and
 The assignment includes the saved answers, examples, preserved behaviors,
 and the status of the written tests.
 
-For a Studio slice, `service_key` names the service whose handwritten
+For a Studio slice, `service_key` names the service whose
 implementation the Builder can edit. `implementation_dir` names it relative
 to the working copy. When this service has an existing project-owned command,
-`writable_command_dir` names the package whose handwritten Go files the
+`writable_command_dir` names the package whose project-owned files the
 Builder can edit. `read_only_packages` lists directories
 in that service whose files the agreed design imports. If the work requires
 changing one of those inputs, report it to the Architect as a Design update.

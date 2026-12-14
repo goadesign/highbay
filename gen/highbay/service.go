@@ -1657,10 +1657,10 @@ type BuilderAssignment struct {
 	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string
 	// Directory relative to working_folder where the Builder edits the assigned
-	// service's handwritten implementation.
+	// service's implementation files.
 	ImplementationDir *string
-	// Package directory relative to working_folder where the Builder can edit the
-	// project's handwritten service command when the assignment includes one.
+	// Package directory relative to working_folder whose project-owned service
+	// command files the Builder can edit.
 	WritableCommandDir *string
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
@@ -10553,10 +10553,10 @@ type jsonBuilderAssignmentTransport struct {
 	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Directory relative to working_folder where the Builder edits the assigned
-	// service's handwritten implementation.
+	// service's implementation files.
 	ImplementationDir *string `json:"implementation_dir,omitempty"`
-	// Package directory relative to working_folder where the Builder can edit the
-	// project's handwritten service command when the assignment includes one.
+	// Package directory relative to working_folder whose project-owned service
+	// command files the Builder can edit.
 	WritableCommandDir *string `json:"writable_command_dir,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
@@ -115955,7 +115955,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 		case "implementation_dir":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
 			); err != nil {
 				return err
 			}
@@ -116011,7 +116011,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 		case "writable_command_dir":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
+				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
 			); err != nil {
 				return err
 			}

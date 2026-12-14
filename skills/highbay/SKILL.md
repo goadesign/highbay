@@ -222,10 +222,9 @@ Read `highbay://golden-path` for the review rules and
 - In a system design's build, Highbay synthesizes a shared generated base
   commit (`highbay/base-<n>-g0`), assigns each affected service slice
   (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
-  the Tester alone when only Flows or Examples changed). Edit handwritten
-  files under the assignment's `implementation_dir`. When it includes a
-  `writable_command_dir`, edit the handwritten Go files in that command
-  package as needed. Highbay advances
+  the Tester alone when only Flows or Examples changed). Edit project-owned
+  files under the assignment's `implementation_dir` and, when present,
+  `writable_command_dir`. Highbay-generated files are read-only. Highbay advances
   `base_generation` cleanly on `update_dependencies`, and assembles the combined
   candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
 - `list_verifications` and `get_verification` read the verification runs

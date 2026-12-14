@@ -131,7 +131,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 		return designeval.ProjectServiceLayout{}, fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath)
 	}
 	evidence := map[string]bool{
-		"gen/highbay_manifest.json":    true,
+		genpublish.ManifestPath:        true,
 		genpublish.PendingManifestPath: true,
 		importguard.InventoryPath:      true,
 	}

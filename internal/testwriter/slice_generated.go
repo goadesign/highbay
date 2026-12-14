@@ -33,6 +33,14 @@ func isTestOutput(filename string) bool {
 func (g generatedReplay) resolve(
 	ctx context.Context, repo, base, tree string, conflicts []string,
 ) (_ string, _ []string, retErr error) {
+	var outputs map[string]string
+	if !g.tester {
+		var err error
+		outputs, err = sliceBaseOutputs(ctx, repo, g.prefix, base)
+		if err != nil {
+			return tree, conflicts, err
+		}
+	}
 	for _, filename := range conflicts {
 		local, inProject := stripRepoPrefix(filename, g.prefix)
 		if !inProject {
@@ -44,7 +52,7 @@ func (g generatedReplay) resolve(
 			}
 			continue
 		}
-		owned, err := g.matchesServiceOutput(ctx, repo, base, tree, filename, local)
+		owned, err := g.matchesServiceOutput(ctx, repo, base, tree, filename, local, outputs)
 		if err != nil || !owned {
 			return tree, conflicts, err
 		}
@@ -70,6 +78,7 @@ func (g generatedReplay) resolve(
 // external mock from the base applies only to the client interface it used.
 func (g generatedReplay) matchesServiceOutput(
 	ctx context.Context, repo, base, tree, filename, local string,
+	outputs map[string]string,
 ) (bool, error) {
 	pkg, rest, client := clientPackageSubpath(g.serviceDir, local)
 	if !client {
@@ -77,6 +86,9 @@ func (g generatedReplay) matchesServiceOutput(
 	}
 	switch rest {
 	case "client_gen.go", "stream_gen.go", "pool_gen.go":
+		if _, generated := outputs[local]; !generated {
+			return false, nil
+		}
 	case "mocks/mock_gen.go":
 		source := path.Join(g.prefix, g.serviceDir, "clients", pkg, "client.go")
 		_, err := readGit(ctx, repo, "--literal-pathspecs", "diff", "--quiet", base, tree, "--", source)

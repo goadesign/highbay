@@ -511,10 +511,10 @@ Tester's next report.
 
 ### Builders' slices
 
-A Builder changes the handwritten files under its assignment's
+A Builder changes project-owned files under its assignment's
 `implementation_dir`. An assignment with `writable_command_dir` also lets
-the Builder edit that package's handwritten Go files for the service's
-existing command. `generate_code`
+the Builder edit that package's project-owned files for the service's
+existing command. Highbay's generated files are read-only. `generate_code`
 refreshes the mocks for the assigned service's external clients.
 `check_project` tests the assigned implementation, its command and shared
 packages. It checks service imports and reports changes outside the paths

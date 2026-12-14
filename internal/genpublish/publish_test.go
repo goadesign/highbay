@@ -31,7 +31,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	result, err := Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	assert.Equal(t, []string{quickstartGuide, "gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	assert.Equal(t, []string{ownedManifest}, result.Added)
+	assert.Equal(t, []string{ManifestPath}, result.Added)
 	assert.Equal(t, []string{"gen/orders/service.go"}, result.Changed)
 	assert.Equal(t, []string{"gen/stale/old.go"}, result.Removed)
 	assert.Empty(t, result.Warnings)
@@ -40,7 +40,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/orders/service.go": "package orders\n", "gen/NOTES.md": "mine\n",
 		"gen/goa.json": "{\"goa_version\": \"test\"}\n", quickstartGuide: markdownMarker + "new guide\n",
-		ownedManifest: `{"AGENTS_QUICKSTART.md":""}` + "\n",
+		ManifestPath: `{"AGENTS_QUICKSTART.md":""}` + "\n",
 	}, files(t, dir, "."))
 }
 
@@ -195,7 +195,7 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(dir, old))
 	assert.NoFileExists(t, filepath.Join(dir, partial))
 	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
-	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
+	assert.NoFileExists(t, filepath.Join(dir, ManifestPath))
 	assert.FileExists(t, filepath.Join(dir, "services/orders/clients/old/client.go"))
 	assert.Equal(t, "package orders\n", files(t, dir, "gen")["gen/orders/service.go"])
 }
@@ -206,7 +206,7 @@ func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
 	dir, root := moduleRoot(t)
 	const linked = "services/orders/clients/old/client_gen.go"
 	layout(t, dir, map[string]string{
-		ownedManifest:  `{"` + linked + `":"","` + quickstartGuide + `":""}` + "\n",
+		ManifestPath:   `{"` + linked + `":"","` + quickstartGuide + `":""}` + "\n",
 		"mine/README":  "my guide\n",
 		"mine/side.go": goMarker + "package mine\n",
 	})
@@ -217,7 +217,7 @@ func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
 
 	_, err := Publish(t.Context(), root, generatedFiles)
 	require.NoError(t, err)
-	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
+	assert.NoFileExists(t, filepath.Join(dir, ManifestPath))
 	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
 	assert.FileExists(t, filepath.Join(dir, linked))
 	assert.FileExists(t, filepath.Join(dir, "mine/side.go"))
@@ -287,7 +287,7 @@ func TestPublishExternalMocks(t *testing.T) {
 	assert.Equal(t, []string{mock}, res.WrittenFiles)
 	afterAll := files(t, dir, ".")
 	assert.Equal(t, goMarker+"package mocks\n\n// v2\n", afterAll[mock])
-	assert.Equal(t, beforeAll[ownedManifest], afterAll[ownedManifest])
+	assert.Equal(t, beforeAll[ManifestPath], afterAll[ManifestPath])
 	assert.Equal(t, beforeAll["gen/service.go"], afterAll["gen/service.go"])
 
 	// 2. Non-mock paths are rejected before touching disk.
@@ -422,7 +422,7 @@ func TestPublishFinishesPruningServiceComposition(t *testing.T) {
 	side, err := planSidePublication(root, next)
 	require.NoError(t, err)
 	require.NoError(t, side.prepare(root))
-	require.NoError(t, root.Remove(ownedManifest))
+	require.NoError(t, root.Remove(ManifestPath))
 	require.NoError(t, root.Remove(dependencies))
 
 	_, err = Publish(t.Context(), root, next)
@@ -444,7 +444,7 @@ func TestPublishFinishesInitialServiceComposition(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, side.prepare(root))
 	require.NoError(t, root.MkdirAll("gen", 0o700))
-	require.NoError(t, writeManifest(root, ownedManifest, side.next))
+	require.NoError(t, writeManifest(root, ManifestPath, side.next))
 	require.NoError(t, writeSideFile(root, main, append([]byte(goMarker), generated[main]...)))
 
 	managed, err := ManagedServiceCommands(root)

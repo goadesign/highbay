@@ -14585,10 +14585,10 @@ type BuilderAssignmentResponseBody struct {
 	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Directory relative to working_folder where the Builder edits the assigned
-	// service's handwritten implementation.
+	// service's implementation files.
 	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
-	// Package directory relative to working_folder where the Builder can edit the
-	// project's handwritten service command when the assignment includes one.
+	// Package directory relative to working_folder whose project-owned service
+	// command files the Builder can edit.
 	WritableCommandDir *string `form:"writable_command_dir,omitempty" json:"writable_command_dir,omitempty" xml:"writable_command_dir,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.

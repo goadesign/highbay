@@ -89,7 +89,7 @@ func Publish(
 		return result, err
 	}
 	if len(side.next) > 0 {
-		if err := writeManifest(stage.dir, ownedManifest, side.next); err != nil {
+		if err := writeManifest(stage.dir, ManifestPath, side.next); err != nil {
 			return result, err
 		}
 	}
@@ -257,7 +257,7 @@ func checkGeneratedPaths(generated map[string][]byte) error {
 				continue
 			}
 		} else if sideOutput(name) ||
-			(fs.ValidPath(name) && strings.HasPrefix(name, "gen/") && name != ownedManifest) {
+			(fs.ValidPath(name) && strings.HasPrefix(name, "gen/") && name != ManifestPath) {
 			continue
 		}
 		return fmt.Errorf("refusing to write %q: outside Highbay's generated paths", name)

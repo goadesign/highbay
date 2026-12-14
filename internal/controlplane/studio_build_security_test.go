@@ -957,8 +957,8 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, err)
 	assert.Contains(t, nestedOut.Text, "nested Go modules are not allowed")
 	assert.Equal(t, beforePreflight, containerCount(), "nested go.mod under services/ must fail preflight with zero containers")
-	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/sub/go.mod"))
-	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/go.work"))
+	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/sub/go.mod", nil))
+	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/go.work", nil))
 	require.NoError(t, os.RemoveAll(nestedDir))
 
 	goWorkPath := filepath.Join(assign.WorkingFolder, "go.work")
