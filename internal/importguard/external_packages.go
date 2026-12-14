@@ -54,9 +54,9 @@ func ExternalMocks(ctx context.Context, dir string, env []string, inventory Inve
 // ExternalClientPatterns names the exact packages owning external interfaces.
 func ExternalClientPatterns(inventory Inventory) []string {
 	var patterns []string
-	for key, service := range inventory {
+	for _, service := range inventory {
 		for _, external := range service.ExternalClients {
-			patterns = append(patterns, "./"+path.Join("services", key, "clients", external))
+			patterns = append(patterns, "./"+path.Join(service.Implementation, "clients", external))
 		}
 	}
 	slices.Sort(patterns)

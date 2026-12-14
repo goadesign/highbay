@@ -77,11 +77,10 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 	writeWorkspaceFiles(t, project, map[string]string{"v2.txt": "v2\n"})
 	runGitForTest(t, repo, "add", "v2.txt")
 	runGitForTest(t, repo, "commit", "--quiet", "-m", "v2 base")
-	b2 := productionBuildGit(t, repo, "rev-parse", "HEAD")
 
 	c2 := freshBuildableAfterDrop(t, cp, "c2")
 	cp.buildCopyFactory = nil
-	saveStudioWorkerBuildFixture(t, cp, c2)
+	b2 := saveStudioWorkerBuildFixture(t, cp, c2).CurrentBaseCommit()
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 		return &buildCopyFixture{
 			folder:  testsDir,
@@ -414,12 +413,12 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	writeWorkspaceFiles(t, project, map[string]string{"a_conflict.go": "package main // base b2\n"})
 	runGitForTest(t, repo, "add", "a_conflict.go")
 	runGitForTest(t, repo, "commit", "--quiet", "-m", "B2")
-	b2 := productionBuildGit(t, repo, "rev-parse", "HEAD")
 
 	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "c1", StartedAt: b1Res.StartedAt.Format(time.RFC3339Nano)})
 	require.NoError(t, err)
 	c2 := freshBuildableAfterDrop(t, cp, "c2")
 	b2Res := saveStudioWorkerBuildFixture(t, cp, c2)
+	b2 := b2Res.CurrentBaseCommit()
 
 	// 1. File edited during the read: appending to tracked a_conflict.go when
 	// untracked z_trigger.txt runs its clean filter leaves a_conflict.go dirty
@@ -489,12 +488,11 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	writeWorkspaceFiles(t, project, map[string]string{"b3.go": "package main // B3\n"})
 	runGitForTest(t, repo, "add", "b3.go")
 	runGitForTest(t, repo, "commit", "--quiet", "-m", "B3")
-	b3 := productionBuildGit(t, repo, "rev-parse", "HEAD")
 
 	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "c2", StartedAt: b2Res.StartedAt.Format(time.RFC3339Nano)})
 	require.NoError(t, err)
 	c3 := freshBuildableAfterDrop(t, cp, "c3")
-	saveStudioWorkerBuildFixture(t, cp, c3)
+	b3 := saveStudioWorkerBuildFixture(t, cp, c3).CurrentBaseCommit()
 
 	runGitForTest(t, builderDir, "read-tree", "-u", "--reset", b3)
 	require.Equal(t, "highbay/build-2-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
@@ -660,7 +658,7 @@ func TestReviewN1N2(t *testing.T) {
 			assert.False(t, copyBranchExists(t.Context(), repo, "highbay/tests-2"))
 			assert.Equal(t, "Left uncommitted when change cy started", productionBuildGit(t, repo, "log", "-1", "--format=%s", "highbay/tests-1"))
 			if !builderReadsX {
-				assert.Equal(t, mustOpenBuildFile(t, cp).Base, productionBuildGit(t, repo, "rev-parse", "highbay/build-2-shop"),
+				assert.Equal(t, bx.CurrentBaseCommit(), productionBuildGit(t, repo, "rev-parse", "highbay/build-2-shop"),
 					"an unread slice keeps its prepared base without a progress commit")
 				assert.Equal(t, "Left uncommitted when change cy started", productionBuildGit(t, repo, "log", "-1", "--format=%s", "highbay/build-1-shop"))
 				require.NoError(t, os.WriteFile(filepath.Join(testsDir, "eval", "n2_test.go"), []byte("package eval\n"), 0o600))

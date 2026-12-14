@@ -27,6 +27,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -155,16 +156,21 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 		shimDir := t.TempDir()
 		marker := filepath.Join(shimDir, "validating")
 		require.NoError(t, os.WriteFile(filepath.Join(shimDir, "git"), []byte(`#!/bin/sh
-case "$GIT_INDEX_FILE" in
-    */studio-closure-*/closure.index)
-        touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
-        exec sleep 5
+case " $* " in
+    *" cat-file --batch "*)
+        for stage in "$HIGHBAY_TEST_STUDIO_CARDS"/studio-closure-*; do
+            if [ -d "$stage/tree" ]; then
+                touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
+                exec sleep 5
+            fi
+        done
         ;;
 esac
 exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
 `), 0o700))
 		t.Setenv("HIGHBAY_TEST_STUDIO_REAL_GIT", realGit)
 		t.Setenv("HIGHBAY_TEST_STUDIO_GIT_MARKER", marker)
+		t.Setenv("HIGHBAY_TEST_STUDIO_CARDS", cp.cards.dir)
 		t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 		// Stop Git as validation exports the previous base, after the helper
@@ -951,8 +957,8 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, err)
 	assert.Contains(t, nestedOut.Text, "nested Go modules are not allowed")
 	assert.Equal(t, beforePreflight, containerCount(), "nested go.mod under services/ must fail preflight with zero containers")
-	assert.False(t, testwriter.IsSliceWritablePath("alpha", "services/alpha/sub/go.mod"))
-	assert.False(t, testwriter.IsSliceWritablePath("alpha", "services/alpha/go.work"))
+	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/sub/go.mod", nil))
+	assert.False(t, testwriter.IsSliceWritablePath(importguard.HighbayServiceLocation("alpha"), "services/alpha/go.work", nil))
 	require.NoError(t, os.RemoveAll(nestedDir))
 
 	goWorkPath := filepath.Join(assign.WorkingFolder, "go.work")
@@ -1525,7 +1531,10 @@ func TestStudioCheckKeepsIndependentModulesOutOfRootTargets(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
 		require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
 	}
-	assert.Equal(t, []string{"./services/orders/...", "./internal/..."}, sliceTestTargets(root, "orders"))
+	inventory := importguard.Inventory{
+		"orders": {ServiceLocation: importguard.HighbayServiceLocation("orders")},
+	}
+	assert.Equal(t, []string{"./services/orders/...", "./internal/..."}, sliceTestTargets(root, "orders", inventory))
 	rawMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	require.NoError(t, err)
 	targets, refusal, err := studioNestedChanges(rawMod, []string{"platform"}, []string{
@@ -1542,4 +1551,28 @@ func TestStudioCheckKeepsIndependentModulesOutOfRootTargets(t *testing.T) {
 	assert.FileExists(t, filepath.Join(download, "platform/go.mod"))
 	assert.NoFileExists(t, filepath.Join(download, "platform/platform_test.go"))
 	assert.NoDirExists(t, filepath.Join(download, "scripts"))
+}
+
+// TestStudioCheckSelectsAdoptedPackages checks that a slice's existing main
+// and shared packages remain in scope, while sibling services stay out.
+func TestStudioCheckSelectsAdoptedPackages(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{
+		"apps/orders/service.go", "apps/billing/service.go", "apps/shared/helper.go",
+		"cmd/orders/main.go", "cmd/billing/main.go",
+	} {
+		file := filepath.Join(root, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+		require.NoError(t, os.WriteFile(file, []byte("package example\n"), 0o600))
+	}
+	inventory := importguard.Inventory{
+		"orders": {ServiceLocation: importguard.ServiceLocation{
+			Composition: importguard.ProjectComposition, Implementation: "apps/orders", Command: "cmd/orders",
+		}},
+		"billing": {ServiceLocation: importguard.ServiceLocation{
+			Composition: importguard.ProjectComposition, Implementation: "apps/billing", Command: "cmd/billing",
+		}},
+	}
+	assert.Equal(t, []string{"./apps/orders/...", "./cmd/orders", "./apps/shared/..."},
+		sliceTestTargets(root, "orders", inventory))
 }

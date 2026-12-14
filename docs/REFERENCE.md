@@ -35,7 +35,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Design evaluation** | Highbay's evaluation of the design's four parts together: the Goa, Goa-AI and Pulse contracts, the C4 model in `diagram/`, the Story flows, and the design doc in `docs/design/`. Its outcome is `succeeded`, `succeeded_with_diagnostics` or `failed`; see [Design evaluation](#design-evaluation). |
 | **Build** | The user's decision to build one agreed revision as the project's one open build (numbered `n`, with `taking` state `building`, `passed`, `merged` or `dropped`). It saves that revision's Story, design and confirmed examples, commits the **base commit**, gives each affected service a slice, and gives the Builders and the Tester their assignments. |
 | **Base commit** | `highbay/base-<n>-g<k>`: the agreed design plus the code Highbay generates from it, for build `n` at generation `k`. A build starts at generation `g0`; a dependency update that every slice shares commits the next generation. |
-| **Slice** | One affected service's share of a build: the hand-written files under `services/<service_key>/` that one Builder implements on `highbay/build-<n>-<service_key>`. |
+| **Slice** | One affected service's share of a build. The Builder's assignment names its `implementation_dir` and, when the service owns its command, `writable_command_dir`. |
 | **Assembled commit** | The commit on `highbay/build-<n>` that merges every checked slice onto the current base commit. Verification runs on it. |
 | **The build working copies** | Linked Git working copies of the project: `.highbay-build` for a build with one Builder, `.highbay-build-1` to `.highbay-build-4` for parallel Builders, each on its slice's branch, and `.highbay-tests` on `highbay/tests-<n>`, where the Tester works and where Highbay commits accepted tests. |
 | **Evaluator** | A test program that follows the [evaluator suite command contract](#evaluator-suite-command-contract): it declares its scenarios, runs them against the application's binaries and prints a report. Highbay generates the evaluator of a Highbay test module, such as the one the Tester works in, from that module's tests; stored verification settings name an evaluator the user maintains. |
@@ -706,13 +706,13 @@ requirements so you can run `go mod tidy`.
 
 | The module | What generation also writes |
 | --- | --- |
-| Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. A system with service designs under `services/<svc>/design/` also gets the typed clients declared by C4 relationships under `services/<caller>/clients/<package>/` and `gen/highbay_imports.json`, which records each service's generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
+| Declares a Model design in `diagram/` | `diagram/design.json` for the C4 views. For a system with service designs under `services/<svc>/design/`, generation places the typed clients declared by C4 relationships under each implementation's `clients/<package>/` directory. `gen/highbay_imports.json` records each service's location and the generated import paths for the [import check](#import-check). Each client has private request and result types and a `mocks/` package (`mocks/mock_gen.go`). |
 | Declares agents | `AGENTS_QUICKSTART.md`, Goa-AI's guide to the design's agents and tools. Highbay replaces its parts that name commands to run with steps that use Highbay's operations, and replaces its evaluation section when the design declares no evaluation suite. |
 | Is a Highbay test module generated from its own design: its path is `<module>/eval`, its design declares exactly one evaluation suite, and it has an `acceptance` package | The program `gen/cmd/<service>-evals/main.go`, built from the generated tests and the `acceptance` package's `Name`, `Hooks`, `New`, `Live` and `LiveThroughGateway`, for one binary named `acceptance.Name`. A missing scenario method then fails to compile. Every run declares the environment `scripted-model`. `AGENTS_QUICKSTART.md` gains a section naming those five names. A system's test module is generated from the system instead; see [the system's test module](#system-test-module). |
 
 Each kind of C4 relationship gives the caller one client package:
 
-| The relationship | The client package `services/<caller>/clients/<package>/` holds |
+| The relationship | The client package under the caller's `clients/<package>/` holds |
 | --- | --- |
 | `Transport("http")` or `Transport("grpc")` with `Calls` naming the operations | `client_gen.go`, with error types the caller owns. |
 | `Transport("mcp")` with `Calls` naming the tools | `client_gen.go`. |
@@ -2590,10 +2590,9 @@ folder fails closed while preserving the saved record and staging directory.
 A Builder refreshes the mocks of its slice service's external clients in its
 own working copy (never in the project folder). The build's base commit
 already holds the agreed design and all of the code generated from it, so a
-Builder never regenerates the design. For each external client
-`services/<service_key>/clients/<client>/`, `generate_code` reads the
-Builder's `client.go` and writes
-`services/<service_key>/clients/<client>/mocks/mock_gen.go`, using the base
+Builder never regenerates the design. For each external client beneath the assignment's implementation directory,
+`generate_code` reads `clients/<client>/client.go` and writes
+`clients/<client>/mocks/mock_gen.go`, using the base
 commit's `go.mod` and `go.sum`. It writes nothing else, never `design/`,
 `gen/`, `eval/` or another service's files, and with no external client it
 succeeds with `files_written: []`. Call it after changing an external
@@ -2660,7 +2659,7 @@ entries or `go.mod` needs an update, call
 1. It moves a clean working copy to the build's latest base commit when the
    base advanced (see [`update_dependencies`](#update_dependencies)).
 2. It checks the root module only, never `eval/`, with `GOWORK=off`. It tests
-   `./services/<service_key>/...`, every other root folder holding Go
+   the assigned implementation directory, every other root folder holding Go
    files except `services`, `eval`, `design`, `diagram`, `docs`, `skills`,
    `ui` and hidden folders, and the root package when it holds Go files, so
    it never tests another service. A clean copy
@@ -2678,11 +2677,10 @@ entries or `go.mod` needs an update, call
    against the base commit's inventory, including changed packages in local
    replacement modules. It then runs `go test` from the root module for the
    slice's targets and those changed replacement packages.
-5. It records the verdict on the slice. The check also fails when the slice's
-   commits change files the Builder does not own: only hand-written files
-   under `services/<service_key>/` are its own, never
-   `services/<service_key>/design/`, `services/<service_key>/cmd/<service_key>/main.go`,
-   `*_gen.go` files, generated internal client packages or Go module files.
+5. It records the verdict on the slice. The Builder may change project-owned
+   files under the assigned implementation directory and in the command
+   package if the assignment includes `writable_command_dir`. Highbay's
+   generated files and Go module files are read-only.
    The message names paths outside the Builder's scope. A failed check
    sets the slice to `needs_changes` and adds its latest
    failure beside any finding from carrying the slice onto a new base.
@@ -3075,7 +3073,7 @@ Which tests run depends on the project:
 
 | The project has | Tests that run |
 | --- | --- |
-| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the test program `eval/gen/cmd/<system>-evals` from the tests commit, both read from Git, never from working files; `<system>` is the last element of the root module path. In a system, the programs are `./services/<svc>/cmd/<svc>`, one for every service the build's base commit lists in `gen/highbay_imports.json`, and each must exist in the candidate. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated test program. |
+| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the test program `eval/gen/cmd/<system>-evals` from the tests commit, both read from Git, never from working files; `<system>` is the last element of the root module path. In a system, the build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated test program. |
 | Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
 
 For an explicit call on a Studio build, read `assembled_commit` in the
@@ -3661,7 +3659,7 @@ Each entry of `slices` (`BuilderSliceProgress`) has:
 
 | Field | Meaning |
 | --- | --- |
-| `service_key` | The service under `services/<service_key>/`. |
+| `service_key` | The Goa service key. The Builder assignment names its implementation directory. |
 | `state` | `active` (a Builder owns it), `queued` (it waits for a Builder), `needs_changes` (a failed check or carry finding is open) or `checked` (its committed branch passed `check_project`). |
 | `worker_handle`, `branch` | The Builder that owns or finished it, and its branch `highbay/build-<n>-<service_key>`. |
 | `base_generation` | The base commit generation the slice is on. |
@@ -3739,8 +3737,16 @@ marks that assignment read. Use the returned `working_folder`, `branch` and
 The assignment includes the saved answers, examples, preserved behaviors,
 and the status of the written tests.
 
-For a Studio slice, `service_key` names the service whose handwritten
-implementation the Builder can edit. `read_only_packages` lists directories
+For a Studio slice, `service_key` names the service whose
+implementation the Builder can edit. `implementation_dir` names it relative
+to the working copy. When this service has an existing project-owned command,
+`writable_command_dir` names the package whose project-owned files the
+Builder can edit. `highbay_generated_files` lists the read-only files
+Highbay generates in these assigned directories, sorted by path relative to
+`working_folder` and read from `base_commit`. For example, a generated
+client appears in the list. A project-owned `dependencies_gen.go` stays
+editable even if it still carries its original generated header. The
+`gen/` directory is also read-only. `read_only_packages` lists directories
 in that service whose files the agreed design imports. If the work requires
 changing one of those inputs, report it to the Architect as a Design update.
 The copy joins its slice branch or

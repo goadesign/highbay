@@ -39,13 +39,13 @@ type (
 
 // planC4MCP binds each selected MCP tool to the authored implementing method.
 func planC4MCP(
-	generation *codegen.Generation, root *expr.RootExpr, service *expr.ServiceExpr, client *studioClient,
+	generation *codegen.Generation, root *expr.RootExpr, service *expr.ServiceExpr,
+	client *studioClient, dir string,
 ) (*c4MCP, error) {
 	server := mcpexpr.Root.GetMCP(service)
 	if server == nil {
 		return nil, fmt.Errorf("service %q has no MCP declaration", service.Name)
 	}
-	dir := path.Join("services", client.Caller, "clients", client.Package)
 	pkg, err := generation.ClaimOutputPackage(path.Join(path.Dir(generation.GenPkg()), dir), dir)
 	if err != nil {
 		return nil, err

@@ -8,7 +8,7 @@ import (
 )
 
 func TestParseInventoryRefusesInvalidPackageOwnership(t *testing.T) {
-	const entry = `{"service_package":"gen/intake","generated":[],"clients":[]}`
+	const entry = `{"service_package":"gen/intake","composition":"highbay","implementation_dir":"services/intake","command_dir":"services/intake/cmd/intake","generated":[],"clients":[]}`
 	for _, tc := range []struct {
 		name, data, message string
 	}{
@@ -19,10 +19,10 @@ func TestParseInventoryRefusesInvalidPackageOwnership(t *testing.T) {
 		{"unknown field", `{"intake":{"generated":[],"clients":[],"network":true}}`, "unknown field"},
 		{"outside service", `{"../intake":` + entry + `}`, "invalid package ownership"},
 		{"missing client list", `{"intake":{"generated":[]}}`, "invalid package ownership"},
-		{"invalid service package", `{"intake":{"service_package":"gen/peer/nested","generated":[],"clients":[]}}`, "invalid generated service package"},
-		{"outside generated tree", `{"intake":{"service_package":"gen/intake","generated":["other/type"],"clients":[]}}`, "invalid generated import"},
-		{"invalid client package name", `{"intake":{"service_package":"gen/intake","generated":[],"clients":["type"]}}`, "invalid client package"},
-		{"unknown external client", `{"intake":{"service_package":"gen/intake","generated":[],"clients":[],"external_clients":["sdk"]}}`, "undeclared external client"},
+		{"invalid service package", `{"intake":{"service_package":"gen/peer/nested","composition":"highbay","implementation_dir":"services/intake","command_dir":"services/intake/cmd/intake","generated":[],"clients":[]}}`, "invalid generated service package"},
+		{"outside generated tree", `{"intake":{"service_package":"gen/intake","composition":"highbay","implementation_dir":"services/intake","command_dir":"services/intake/cmd/intake","generated":["other/type"],"clients":[]}}`, "invalid generated import"},
+		{"invalid client package name", `{"intake":{"service_package":"gen/intake","composition":"highbay","implementation_dir":"services/intake","command_dir":"services/intake/cmd/intake","generated":[],"clients":["type"]}}`, "invalid client package"},
+		{"unknown external client", `{"intake":{"service_package":"gen/intake","composition":"highbay","implementation_dir":"services/intake","command_dir":"services/intake/cmd/intake","generated":[],"clients":[],"external_clients":["sdk"]}}`, "undeclared external client"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := ParseInventory([]byte(tc.data))

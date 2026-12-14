@@ -165,6 +165,10 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	if err != nil {
 		return nil, false, err
 	}
+	locations, err := verifiedServiceLocations(ctx, workspace, held)
+	if err != nil {
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
+	}
 	runID := verifyrun.NewRunID()
 	plan := verCfg.Plan
 	// The work directory lives inside the run's own directory, which only
@@ -209,6 +213,7 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	if err != nil {
 		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
+	story.ServiceLocations = locations
 	req := verifyrun.Request{
 		RunID: runID, Owner: principal.ID, ChangeID: current.ChangeID,
 		AcceptedAt: time.Now().UTC(), Timeout: verCfg.Timeout, Plan: plan, StoryContext: story,

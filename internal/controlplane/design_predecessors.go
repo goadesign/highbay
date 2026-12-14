@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 // draftDesignRevision keeps a saved revision's position and whether the
@@ -18,22 +19,31 @@ type draftDesignRevision struct {
 	InDraft bool
 }
 
+// draftDesignOrder captures saved designs and the service locations from the
+// exact accepted target of a dropped build.
+type draftDesignOrder struct {
+	revisions []draftDesignRevision
+	agreed    map[string]importguard.ServiceLocation
+}
+
 // draftRevisionOrder captures the preceding saved designs alongside a draft
 // refresh. The accepted target comes first, then evaluated changes in their
 // design order. The caller holds the card lock.
-func (c *ControlPlane) draftRevisionOrder(ctx context.Context, owner string, provenance madeFromRecord) ([]draftDesignRevision, error) {
+func (c *ControlPlane) draftRevisionOrder(
+	ctx context.Context, owner string, provenance madeFromRecord,
+) (draftDesignOrder, error) {
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return nil, err
+		return draftDesignOrder{}, err
 	}
 	records, unreadable, err := c.cards.scan()
 	if err != nil {
-		return nil, err
+		return draftDesignOrder{}, err
 	}
 	if len(unreadable) != 0 {
-		return nil, errors.New("Highbay could not read every saved design before refreshing this draft.")
+		return draftDesignOrder{}, errors.New("Highbay could not read every saved design before refreshing this draft.")
 	}
-	var revisions []draftDesignRevision
+	var order draftDesignOrder
 	byID := make(map[string]storedChangeCard, len(records))
 	for _, record := range records {
 		if record.owner == owner {
@@ -49,26 +59,38 @@ func (c *ControlPlane) draftRevisionOrder(ctx context.Context, owner string, pro
 			}
 		}
 	}
-	if state.Current != nil && !buildDropped(provenance, *state.Current) {
+	if state.Current != nil {
 		if target := state.Current.newestAcceptedTarget(); target != nil {
-			for _, agreement := range target.Agreements {
+			agreements := target.Agreements
+			dropped := buildDropped(provenance, *state.Current)
+			if dropped {
+				// The last agreement owns the full design of this target.
+				agreements = agreements[len(agreements)-1:]
+			}
+			for _, agreement := range agreements {
 				record, found := byID[agreement.ChangeID]
 				if !found {
-					return nil, errors.New("An accepted agreement no longer has a saved Change Card.")
+					return draftDesignOrder{}, errors.New("An accepted agreement no longer has a saved Change Card.")
 				}
 				accepted, found, err := record.revisionAt(agreement.RequestRevision)
 				if err != nil {
-					return nil, err
+					return draftDesignOrder{}, err
 				}
 				if !found {
-					return nil, errors.New("An accepted agreement no longer has a saved design revision.")
+					return draftDesignOrder{}, errors.New("An accepted agreement no longer has a saved design revision.")
+				}
+				if dropped {
+					if accepted.systemEval != nil {
+						order.agreed = accepted.systemEval.ServiceLocations
+					}
+					continue
 				}
 				_, inDraft, err := c.designInDraftHistory(ctx, accepted, provenance.Start, provenance.Entries)
 				if err != nil {
-					return nil, err
+					return draftDesignOrder{}, err
 				}
 				included[agreement.ChangeID] = struct{}{}
-				revisions = append(revisions, draftDesignRevision{Ref: changeRevision(agreement), InDraft: inDraft})
+				order.revisions = append(order.revisions, draftDesignRevision{Ref: changeRevision(agreement), InDraft: inDraft})
 			}
 		}
 	}
@@ -90,12 +112,12 @@ func (c *ControlPlane) draftRevisionOrder(ctx context.Context, owner string, pro
 		if latest.designCommit != "" && latest.systemEval != nil {
 			_, inDraft, err := c.designInDraftHistory(ctx, latest, provenance.Start, provenance.Entries)
 			if err != nil {
-				return nil, err
+				return draftDesignOrder{}, err
 			}
-			revisions = append(revisions, draftDesignRevision{Ref: revision, InDraft: inDraft})
+			order.revisions = append(order.revisions, draftDesignRevision{Ref: revision, InDraft: inDraft})
 		}
 	}
-	return revisions, nil
+	return order, nil
 }
 
 // precedingChangeRevisions selects the prefix that the refreshed revision may

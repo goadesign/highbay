@@ -78,7 +78,7 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 	}()
 	var generated map[string][]byte
 	if parent == "" {
-		generated, err = ev.Generate(ctx, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)})
+		generated, err = ev.GenerateRepository(ctx, root, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)})
 	} else {
 		generated, err = generateStudioSuite(ctx, ev, cleanDir, root, files, parent)
 	}

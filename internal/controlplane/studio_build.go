@@ -30,6 +30,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -158,20 +159,6 @@ func studioGoPackageName(serviceKey string, depsGen []byte) string {
 	return b.String()
 }
 
-// exportCommitToDir materializes commit's tree into destDir using a private
-// GIT_INDEX_FILE without touching repo's index or working tree.
-func exportCommitToDir(ctx context.Context, repo, commit, indexPath, destDir string) error {
-	if _, err := runGitWithIndex(ctx, repo, indexPath, nil, "read-tree", commit); err != nil {
-		return err
-	}
-	prefix := destDir
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
-	}
-	_, err := runGitWithIndex(ctx, repo, indexPath, nil, "checkout-index", "-a", "-f", "--prefix="+prefix)
-	return err
-}
-
 // commitStagedModuleTree updates prefix inside baseCommit's tree with the files
 // in stageModuleDir via a private GIT_INDEX_FILE and creates a commit parented
 // on baseCommit without mutating repo's working tree or real index.
@@ -242,7 +229,7 @@ func commitStagedModuleTree(
 				mode = "100755"
 			}
 			present[repoRel] = true
-			blob, hErr := runGitWithIndex(ctx, repo, indexPath, nil, "hash-object", "-w", "--", full)
+			blob, hErr := runGitWithIndex(ctx, repo, indexPath, nil, "hash-object", "-w", "--no-filters", "--", full)
 			if hErr != nil {
 				return hErr
 			}
@@ -592,7 +579,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return "", nil, fmt.Errorf("create staged project tree: %w", err)
 	}
-	if err := exportCommitToDir(ctx, repo, projectCommit, filepath.Join(stageDir, "export.index"), treeDir); err != nil {
+	if err := exportCommitToDir(ctx, repo, projectCommit, treeDir); err != nil {
 		return "", nil, fmt.Errorf("export the project commit: %w", err)
 	}
 	moduleDir := filepath.Join(treeDir, filepath.FromSlash(prefix))
@@ -670,7 +657,11 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			break
 		}
 	}
-	if runtimeChanged || localDesign {
+	locations := revision.systemEval.ServiceLocations
+	projectMoved := revision.madeFrom != nil && revision.madeFrom.projectCommit() != projectCommit
+	checkLocations := c.studioGenerate == nil && (locations == nil || projectMoved) &&
+		(designeval.ModuleSnapshot{Files: authored}).HasC4ServiceDesign()
+	if runtimeChanged || localDesign || checkLocations {
 		combined, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
 			Authored: authored, Manifests: manifests, Source: previousAssets, Embedded: agreedAssets,
 		})
@@ -680,7 +671,31 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		if combined.Outcome == designeval.OutcomeFailed || !maps.Equal(combined.DesignDeps, revision.designDeps) {
 			return "", nil, genhighbay.MakeUnprocessable(errors.New("The build base resolves different dependencies from the agreed design. Ask the Architect to reconcile the requirements before finishing setup."))
 		}
-	} else {
+		if checkLocations {
+			// Verify the agreed locations when the project moved. Agreements
+			// saved before locations were recorded use the same lookup.
+			project, err := c.readCommittedServicePackages(ctx, repo, prefix, projectCommit, combined)
+			if err != nil {
+				return "", nil, err
+			}
+			project.Added = addedServices(combined.ServicePackages, authored, previousEval, previous)
+			project.Selections = combined.ServiceSelections
+			project.Agreed = locations
+			resolved, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
+			for _, key := range slices.Sorted(maps.Keys(issues)) {
+				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+					"Ask the Architect to refresh and revise the Agreement before building. %w", issues[key],
+				))
+			}
+			if locations != nil && !maps.Equal(locations, resolved) {
+				return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
+					"The project's service locations changed after Agreement. Ask the Architect to refresh the design and propose a revision before building.",
+				))
+			}
+			locations = resolved
+		}
+	}
+	if !runtimeChanged && !localDesign {
 		changedPackage, err := designeval.ChangedBuildBasePackage(ctx, stageDir, previousAssets, revision.designDeps)
 		if err != nil {
 			return "", nil, err
@@ -694,7 +709,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	commit, err := c.generateStudioBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
-		previous, authored, manifests, agreedAssets, revision.systemEval, number, generation,
+		previous, authored, manifests, agreedAssets, locations, number, generation,
 	)
 	return commit, affected, err
 }
@@ -750,9 +765,15 @@ func (c *ControlPlane) generateStudioBase(
 	stageRoot *os.Root,
 	previousDesign, agreedDesign, agreedManifests map[string]string,
 	agreedAssets designeval.ModuleSource,
-	sysEval *designeval.SystemEvaluation,
+	locations map[string]importguard.ServiceLocation,
 	buildNumber, generation int,
 ) (string, error) {
+	generate := c.studioGenerate
+	if generate == nil {
+		generate = func(ctx context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
+			return c.evaluator.GenerateLocatedProject(ctx, snapshot, locations)
+		}
+	}
 	priorAssets, err := designeval.EmbeddedDesignPaths(ctx, previousDesign, designeval.SourceFromRoot(stageRoot))
 	if err != nil {
 		return "", err
@@ -777,22 +798,25 @@ func (c *ControlPlane) generateStudioBase(
 	if err != nil {
 		return "", fmt.Errorf("read staged base module snapshot: %w", err)
 	}
-	generate := c.studioGenerate
-	if generate == nil {
-		generate = c.evaluator.Generate
-	}
 	generated, err := generate(ctx, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(stageRoot)})
 	if err != nil {
 		return "", fmt.Errorf("generate base contracts and clients: %w", err)
 	}
+	var inventory importguard.Inventory
+	if raw, present := generated[importguard.InventoryPath]; present || c.studioGenerate == nil {
+		inventory, err = importguard.ParseInventory(raw)
+		if err != nil {
+			return "", fmt.Errorf("read generated service ownership: %w", err)
+		}
+	}
 	if _, err := genpublish.Publish(ctx, stageRoot, generated); err != nil {
 		return "", fmt.Errorf("publish generated base outputs: %w", err)
 	}
-	for _, sc := range sysEval.ServiceContracts {
-		if sc == nil || sc.ServiceKey == "" {
+	for _, service := range slices.Sorted(maps.Keys(inventory)) {
+		if inventory[service].Composition != importguard.HighbayComposition {
 			continue
 		}
-		if err := ensureInitialServiceStub(stageModuleDir, sc.ServiceKey, generated); err != nil {
+		if err := ensureInitialServiceStub(stageModuleDir, service, generated); err != nil {
 			return "", err
 		}
 	}

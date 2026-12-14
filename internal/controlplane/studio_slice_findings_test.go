@@ -13,6 +13,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,6 +26,9 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "refunds")
 	saved := numberedTargetFixture(t, cp, card, 1)
+	base := writeAssignmentInventoryFixture(t, cp, saved.Base,
+		`{"shop":{"service_package":"gen/shop","generated":[],"clients":[],"composition":"highbay","implementation_dir":"services/shop","command_dir":"services/shop/cmd/shop"}}`)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
 	saved.DesignDeps = map[string]string{
 		"./services/shop/rules": "package used by design",
 		"./shared/constants":    "package outside the slice",
@@ -74,7 +78,7 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	assert.LessOrEqual(t, len(assigned.Findings[1]), maxSliceFailureMessageBytes)
 	workspace := cp.currentWorkspaceDir()
 	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0),
-		testwriter.SliceBranch(saved.Number, "shop"), saved.Base)
+		testwriter.SliceBranch(saved.Number, "shop"), base)
 	require.NoError(t, err)
 	serviceDir := filepath.Join(copy.Project(), "services", "shop")
 	require.NoError(t, os.MkdirAll(serviceDir, 0o700))
@@ -82,7 +86,10 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	commit := commitAllForLayoutTest(t, copy.Project())
 	ready, err := cp.builderCopyReadyForSlot(builder, workspace, "check_project", 0)
 	require.NoError(t, err)
-	snapshot := &studioSliceCheckSnapshot{clean: true, commit: commit, baseCommit: saved.Base}
+	snapshot := &studioSliceCheckSnapshot{
+		clean: true, commit: commit, baseCommit: base,
+		location: importguard.HighbayServiceLocation("shop"),
+	}
 	check := &genhighbay.ProjectCheckCompleted{Passed: true, Message: "All checks passed."}
 	require.NoError(t, cp.recordStudioSliceCheck(builder, ready, snapshot, "seal-repair", check))
 	require.True(t, check.Passed, "%s", check.Message)
@@ -127,7 +134,7 @@ func TestStudioSliceRefusesAgreedPackageEdits(t *testing.T) {
 		repo: repo, folder: repo, sliceServiceKey: "shop",
 	}
 	writeWorkspaceFiles(t, repo, map[string]string{source: "package rules\n\nconst Limit = 13\n"})
-	refusal, err := cp.designPackageSliceRefusal(t.Context(), ready, "", base, base, true, []string{source})
+	refusal, err := cp.designPackageSliceRefusal(t.Context(), ready, "", base, base, "services/shop", true, []string{source})
 	require.NoError(t, err)
 	assert.Contains(t, refusal, source+": "+rules+" is read-only because the agreed design imports it.")
 	assert.Contains(t, refusal, "Report this to the Architect as a Design update.")
@@ -135,7 +142,7 @@ func TestStudioSliceRefusesAgreedPackageEdits(t *testing.T) {
 	productionBuildGit(t, repo, "add", source)
 	productionBuildGit(t, repo, "commit", "-m", "Change the agreed package")
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	committed, err := cp.designPackageSliceRefusal(t.Context(), ready, "", base, head, false, []string{source})
+	committed, err := cp.designPackageSliceRefusal(t.Context(), ready, "", base, head, "services/shop", false, []string{source})
 	require.NoError(t, err)
 	assert.Equal(t, refusal, committed)
 
@@ -143,7 +150,7 @@ func TestStudioSliceRefusesAgreedPackageEdits(t *testing.T) {
 	productionBuildGit(t, repo, "add", "shared/limits/limits.go")
 	productionBuildGit(t, repo, "commit", "-m", "Change a shared package")
 	shared := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	_, disallowed, _, err := testwriter.CheckSliceOwnedPaths(t.Context(), repo, "", head, shared, "shop")
+	_, disallowed, _, err := testwriter.CheckSliceOwnedPaths(t.Context(), repo, "", head, shared, importguard.HighbayServiceLocation("shop"))
 	require.NoError(t, err)
 	assert.Equal(t, []string{"shared/limits/limits.go"}, disallowed)
 }

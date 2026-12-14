@@ -2660,10 +2660,19 @@ type (
 		Examples []*AcceptanceExampleTransport `json:"examples"`
 		// Behaviors the agreed build must preserve.
 		PreservedBehaviors []*string `json:"preserved_behaviors"`
-		// Service key under services/<service_key>/ owned by this slice assignment in
-		// a System Studio build; modify only non-generated files under
-		// services/<service_key>/ outside design/.
+		// Goa service assigned to this Builder in a system build.
 		ServiceKey *string `json:"service_key,omitempty"`
+		// Directory relative to working_folder where the Builder edits the assigned
+		// service's implementation files.
+		ImplementationDir *string `json:"implementation_dir,omitempty"`
+		// Package directory relative to working_folder whose project-owned service
+		// command files the Builder can edit.
+		WritableCommandDir *string `json:"writable_command_dir,omitempty"`
+		// Read-only Highbay-generated files in the assigned implementation or command
+		// package, sorted by path relative to working_folder. Highbay derives the list
+		// from base_commit. An empty list means no files in the assignment have this
+		// protection. The separate gen/ directory is always read-only.
+		HighbayGeneratedFiles []*string `json:"highbay_generated_files"`
 		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 		// this assignment is bound to.
 		BaseGeneration *int `json:"base_generation,omitempty"`
