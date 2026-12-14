@@ -129,7 +129,6 @@ interface TerminalPaneProps {
   restarting: boolean;
   showPaneLabel: boolean;
   labelledByTab: boolean;
-  toolbarLeading?: React.ReactNode;
   toolbarError?: string | null;
   showEscapeHint?: boolean;
   onConsumeAutoFocus: () => void;
@@ -153,7 +152,6 @@ export function TerminalPane({
   restarting,
   showPaneLabel,
   labelledByTab,
-  toolbarLeading,
   toolbarError,
   showEscapeHint = false,
   onConsumeAutoFocus,
@@ -545,17 +543,8 @@ export function TerminalPane({
       >
         {showPaneLabel ? (
           <div className="highbay-terminal-pane-title">
-            {toolbarLeading ?? (
-              <>
-                <span
-                  className="highbay-role-dot"
-                  data-tone={chip.tone}
-                  data-pulse={pulseWorking || undefined}
-                  aria-hidden="true"
-                />
-                <strong>{ROLE_TITLES[role]}</strong>
-              </>
-            )}
+            <span className="highbay-role-dot" data-tone={chip.tone} data-pulse={pulseWorking || undefined} aria-hidden="true" />
+            <strong>{ROLE_TITLES[role]}</strong>
           </div>
         ) : null}
         {toolbarError !== undefined && toolbarError !== null ? <p role="alert">{toolbarError}</p> : null}
@@ -610,17 +599,8 @@ export function TerminalPane({
       {showPaneLabel ? (
         <div className="highbay-terminal-pane-label">
           <div className="highbay-terminal-pane-title">
-            {toolbarLeading ?? (
-              <>
-                <span
-                  className="highbay-role-dot"
-                  data-tone={chip.tone}
-                  data-pulse={pulseWorking || undefined}
-                  aria-hidden="true"
-                />
-                <strong>{ROLE_TITLES[role]}</strong>
-              </>
-            )}
+            <span className="highbay-role-dot" data-tone={chip.tone} data-pulse={pulseWorking || undefined} aria-hidden="true" />
+            <strong>{ROLE_TITLES[role]}</strong>
             {chip.isActive || chip.needsAttention ? (
               <span className="highbay-terminal-pane-status">{chip.statusLabel}</span>
             ) : null}

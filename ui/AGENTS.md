@@ -43,7 +43,7 @@ on that wording.
 | Executing checks and reviewing the result | Verification, scenario, test, verification run, verification result, Evidence & runs, Try it live, Check again |
 | Accepting a passing result into the project branch | Approve and merge, approval, Merged |
 | Running work and actions waiting for the person | Activity panel, checklist, Details, Between steps, Needs you |
-| The agents and their controls | Architect, Skeptic, Builder, Tester, Agents, Project channel, Terminals, Models |
+| The agents and their controls | Architect, Skeptic, Builder, Tester, Agents, Project channel, Open terminal, Models |
 | Existing-repository setup | Repository readiness, baseline tests, migration, test repair |
 | Help and diagnostics | Reference, Support info |
 
@@ -82,8 +82,8 @@ happening, whether they need to do anything, and what they can do if they want t
    visible across momentary turn pauses until the assignment finishes or is
    replaced. Show each live status in one place. Keep the stage's reading
    position steady (`CLS = 0`) and keep active failures visible during recovery.
-   Anchor Activity above the dock. Use its opening height as a scroll ceiling,
-   and release space when rows leave. When an existing card moves across a
+   Keep the open Agents panel at its chosen height as roles arrive and leave.
+   When an existing card moves across a
    newly inserted card, reserve the new card's space and reveal it after the
    movement. For reduced motion or an explicit focus action, show the card
    immediately.
@@ -102,17 +102,18 @@ happening, whether they need to do anything, and what they can do if they want t
    - **Center Stage** holds the artifact across Work, Current design, Discover,
      Design, Build, and Validate. Keep tabs and reading positions fixed while
      activity changes. Put a reason the person cannot act beside that action.
-  - **Activity panel** holds the current work, the exact task or check, and
-    links to messages. Render it only in the workspace shell. It sits above
-    the dock; opening it makes room beside the stage on wide screens and
-    docks into the page flow on phones, so the primary action and any field
-    being edited stay uncovered, while activity arriving with the panel
-    already open never moves the stage.
+   - **Agents** opens one bottom panel with Activity and Project channel.
+     Activity shows work outside the current stage. Each agent card shows the
+     agent's state, checklist, and latest project message, with inline Reply
+     or Message. A reply keeps its original message as new posts arrive.
+     Open terminal shows the selected role's session inside the panel with a
+     switcher and All agents to go back. Models opens from the panel header.
+     The stage keeps its width and scrolls above the panel. On phones the
+     collapsed row is a shelf, and a virtual keyboard for a stage editor
+     hides the shelf while keeping the person's place.
    - **Detail pane** holds supporting material the person opened to read.
    - **Needs you** holds requests and actions that require the person,
      including unanswered messages, decisions, and approvals.
-   - **Bottom dock** holds Project channel, terminals, and models. A message
-     stays in Project channel. Other places link to it.
 8. **Honest agency & zero synthetic speech.** `Dismiss`, `Hide`, and close
    controls never post chat text to Chorus or wake an agent; silent dismissal
    uses the server-owned `dismiss_person_question` contract and persists across
@@ -213,7 +214,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Select`, `SelectOption` | Choose one option from a themed Radix combobox list. |
 | `useOpenListOrder` | Keep visible rows in place while a list is open, append new rows, and start from the current order when it opens again. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
-| `Dock`, `DockTabActive` | Open a tabbed companion view below the workspace bar and close portaled menus when their anchor becomes inactive. |
+| `Dock`, `DockTabActive` | Open the resizable Agents panel below the stage, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
 | `Popover` | Open a small set of choices beside their action. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
@@ -228,7 +229,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners and one shared mobile-breakpoint hook (`max-width: 900px`). |
 | `NeedsYouTray`, `NeedsYouTrayProps`, `ArrivalToast`, `ArrivalToastProps` | Render the top-bar `Needs you` anchored popover tray and 7 s auto-tucking arrival toast for inbound attention with silent server-owned `Dismiss` and pre-bound `Reply` without shifting layout. |
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
-| `ActivityPanel`, `ActivityPanelAction`, `ActivityPanelGroup`, `ActivityPanelRole`, `ActivityPanelRow` | Render the workspace shell’s one activity disclosure, a separate recovery action, and grouped observed work with links to Project channel. |
+| `ActivitySummary`, `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityPanelRow` | Show observed work in the collapsed Agents row and the Activity tab, with recovery actions and links to Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
 | `motionDuration` | Read a computed CSS duration token in milliseconds for Web Animations. |
 | `animateLiveLayout`, `finishLiveLayout` | Move existing rows together and reveal a new item after its space clears. Settle the movement before focusing a row. |

@@ -114,7 +114,6 @@ export function ProposalView({
   const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;
   const declineLabel = replacingBuild ? "Discard update" : "Decline proposal";
-  const hasDesignDoc = snapshot.design_docs.files.length > 0;
   const changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision"
     ? snapshot.changes.filter((change) => change.kind === "doc") : [];
   const findings = snapshot.skeptic_findings;
@@ -333,11 +332,11 @@ export function ProposalView({
   const receiptNotice = savedReceipt === null ? undefined : updateNotice;
 
   const metadataItems: React.ReactNode[] = [];
-  if (hasDesignDoc) {
-    metadataItems.push(
-      <LinkButton key="doc" variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton>,
-    );
-  }
+  const wholeFlowLink = (flowKey: string) => (
+    <WorkspaceLink variant="accent" address={designAddress({ kind: "overview", flowKey })} onNavigate={onNavigate}>
+      Read the whole flow <Icon name="arrow" />
+    </WorkspaceLink>
+  );
   if (earlier.length > 0 || answered.some((item) => !receiptChoices.has(item.key))) {
     metadataItems.push(
       <LinkButton key="answers" variant="text" onClick={() => setAnswersOpen(true)}>
@@ -502,6 +501,7 @@ export function ProposalView({
           <StageRail
             title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : undefined}
             label={previewOpen ? "Architecture impact" : questionFlow !== undefined ? "This is about" : "Submitted request"}
+            action={previewOpen || questionFlow === undefined ? undefined : wholeFlowLink(questionFlow.key)}
           >
             <DecisionImpactRail
               snapshot={snapshot}
@@ -639,7 +639,12 @@ export function ProposalView({
           ) : null}
           {snapshot.flows.length > 0 ? (
             <section className="proposal-section">
-              <h2>{flow?.title ?? "Flows"}</h2>
+              <div className="section-heading">
+                <h2>{flow?.title ?? "Flows"}</h2>
+                {flow === undefined ? null : (
+                  <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
+                )}
+              </div>
               {flow === undefined ? (
                 <Ledger label="Flows">
                   {snapshot.flows.map((item) => (
@@ -659,16 +664,13 @@ export function ProposalView({
                   ))}
                 </Ledger>
               ) : (
-                <>
-                  <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
-                  <ProposalFlow
-                    flow={flow}
-                    disabled={disabled}
-                    isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
-                    onToggleCorrection={toggleCorrection}
-                    renderCorrectionBox={renderCorrectionBox}
-                  />
-                </>
+                <ProposalFlow
+                  flow={flow}
+                  disabled={disabled}
+                  isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
+                  onToggleCorrection={toggleCorrection}
+                  renderCorrectionBox={renderCorrectionBox}
+                />
               )}
             </section>
           ) : null}
@@ -686,6 +688,7 @@ export function ProposalView({
           <StageRail
             title={previewOpen ? undefined : questionFlow === undefined ? "Your request" : "This is about"}
             label={previewOpen ? "Architecture impact" : questionFlow === undefined ? "Your request" : "This is about"}
+            action={previewOpen || questionFlow === undefined ? undefined : wholeFlowLink(questionFlow.key)}
           >
             <DecisionImpactRail
               snapshot={snapshot}

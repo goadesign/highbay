@@ -38,5 +38,5 @@ export { BuildScopeCard } from "./build-scope-card";
 export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
 
 export {
-  ActivityPanel, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
+  ActivityDetails, ActivitySummary, type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./activity-panel";

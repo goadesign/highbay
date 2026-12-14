@@ -1,5 +1,5 @@
-/* The open Agents dock reserves space below the workspace. */
-#highbay-workspace-view:has(> .ui-dock:not([data-state="closing"])) {
+/* The open Agents panel leaves the stage a separate scrollport above it. */
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) {
   --sticky-top: 0px;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
 }
@@ -7,20 +7,24 @@
 .ui-dock {
   position: relative;
   flex: none;
-  block-size: min(520px, 60dvh);
+  block-size: min(300px, 60dvh);
   min-block-size: 180px;
-  max-block-size: 75dvh;
+  max-block-size: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
   border-block-start: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: var(--shadow-dock);
   transition: transform var(--dur-panel) var(--ease-decel);
 }
 
+.ui-dock[hidden] { display: none; }
+
 .ui-dock[data-expanded="true"] {
-  flex: 1;
+  block-size: calc(100dvh - var(--topbar-h));
   min-block-size: 0;
   max-block-size: none;
 }
+
+.ui-dock[data-expanded="true"] .ui-dock-grip { visibility: hidden; }
 
 .ui-dock[data-state="closing"] {
   position: fixed;
@@ -44,31 +48,36 @@
 }
 
 .ui-dock-tabs {
-  height: 100%;
+  height: calc(100% - 6px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
 
 .ui-dock-grip {
-  position: absolute;
-  inset-block-start: 3px;
-  inset-inline-start: calc(50% - 20px);
+  display: grid;
+  place-items: center;
   inline-size: 40px;
-  block-size: 8px;
-  padding-block: 2px;
-  border-radius: var(--r-pill);
-  background: var(--surface-3) content-box;
+  block-size: 6px;
+  margin-inline: auto;
   cursor: ns-resize;
   touch-action: none;
+}
+
+.ui-dock-grip::before {
+  content: "";
+  inline-size: 36px;
+  block-size: 3px;
+  border-radius: var(--r-pill);
+  background: var(--border-strong);
 }
 
 .ui-dock-header {
   display: flex;
   align-items: center;
   gap: var(--s1);
-  min-block-size: 42px;
-  padding: 6px var(--s6) 0;
+  min-block-size: 40px;
+  padding: 0 10px 0 16px;
   border-block-end: 1px solid var(--border);
 }
 
@@ -95,14 +104,18 @@
 }
 
 .ui-dock-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   position: relative;
   border-radius: var(--r-sm) var(--r-sm) 0 0;
   border-bottom: 2px solid transparent;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .ui-dock-tab[data-state="active"] {
   color: var(--text);
+  font-weight: 650;
 }
 
 .ui-dock-tab::after {
@@ -136,6 +149,8 @@
   margin-block-end: 4px;
 }
 
+.ui-dock-extra > .ui-link-button { text-decoration: none; }
+
 .ui-dock-window {
   flex: none;
   min-width: 34px;
@@ -145,6 +160,11 @@
   display: inline-grid;
   place-items: center;
   margin-block-end: 4px;
+}
+
+.ui-dock-window > .icon {
+  inline-size: 14px;
+  block-size: 14px;
 }
 
 .ui-dock-content {
@@ -161,8 +181,9 @@
   padding-block: var(--s1) var(--s3);
 }
 
-.ui-dock[data-tab="terminals"] .ui-dock-content {
-  padding: var(--s2) var(--s4);
+.ui-dock[data-tab="activity"] .ui-dock-content {
+  overflow: hidden;
+  padding: 0;
 }
 
 .ui-dock-content[hidden] {
@@ -176,16 +197,12 @@
   .ui-dock-content:not([hidden]) { opacity: 0; }
 }
 
-@media (max-width: 640px) {
-  .ui-dock:not([data-expanded="true"], [data-state="closing"]) { block-size: min(520px, 72dvh); }
-}
-
 @media (max-width: 520px) {
-  .ui-dock-header { gap: 0; padding: 12px var(--s1) 0; }
+  .ui-dock-header { gap: 0; padding: 0 var(--s1); }
   .ui-dock-content { padding-inline: var(--s3); }
   .ui-dock-tab-list { flex-wrap: wrap; }
   .ui-dock-tab { padding-inline: var(--s1); }
-  .ui-dock-extra { display: none; }
+  .ui-dock-extra > .ui-link-button { padding-inline: var(--s1); }
 }
 
 @media (max-width: 360px) {

@@ -1,4 +1,4 @@
-/* Models tab and Launch Choices popover: copied directly from DDD assets/models.css
+/* Models dialog and Launch Choices popover use the design board's models.css
    using the shared DDD theme.css token names in tokens.css, with mock-only .play-strip selectors omitted. */
 
 .model-launch {

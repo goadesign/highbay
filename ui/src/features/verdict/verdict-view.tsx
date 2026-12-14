@@ -125,9 +125,19 @@ export function VerdictView({
     kind: "change", id: waiting.change_id, proposal: { revision: waiting.request_revision },
   };
   const agreements = merged?.merged_agreements ?? result.agreements;
+  const evidenceLink = (
+    <WorkspaceLink variant="accent" address={evidenceAddress} onNavigate={onNavigate}>
+      {result.state.type === "completed" && passed && result.state.value.report.counts.passed > 1
+        ? `See all ${result.state.value.report.counts.passed} passing scenarios`
+        : "See verification evidence"} <Icon name="chevron" />
+    </WorkspaceLink>
+  );
   const checksSummary = !checksOnly || story.state !== "recorded" ? null : (
     <section className="verification-record">
-      <h2 className="stage-eyebrow">What ran and passed</h2>
+      <div className="section-heading">
+        <h2 className="stage-eyebrow">What ran and passed</h2>
+        {evidenceLink}
+      </div>
       <Ledger label="Checked services">
         {story.checked_services.map((service) => (
           <LedgerRow key={service} icon="check" tone="ok">{service} checks and tests</LedgerRow>
@@ -339,7 +349,10 @@ export function VerdictView({
 
                 {agreedFlows.length > 0 ? (
                   <section className="verification-record" aria-label="Agreed flows verified">
-                    <h2 className="stage-eyebrow">Agreed flows</h2>
+                    <div className="section-heading">
+                      <h2 className="stage-eyebrow">Agreed flows</h2>
+                      {checksSummary === null ? evidenceLink : null}
+                    </div>
                     <Ledger label="Agreed flows">
                       {agreedFlows.map((flow) => (
                         <LedgerRow
@@ -404,27 +417,24 @@ export function VerdictView({
                   </section>
                 ) : null}
 
-                <div className="verdict-results-card">
-                  {checksSummary === null
-                    ? (!hasMappedFlows
-                      ? <VerificationGroups result={result} onNavigate={onNavigate} preview />
-                      : null)
-                    : (
-                      <>
-                        <p className="stage-subtitle">
-                          Highbay ran the existing package and scenario suites on this build. No new test cases were added.
-                        </p>
-                        {checksSummary}
-                      </>
+                {checksSummary !== null ? (
+                  <>
+                    <p className="stage-subtitle">
+                      Highbay ran the existing package and scenario suites on this build. No new test cases were added.
+                    </p>
+                    {checksSummary}
+                  </>
+                ) : hasMappedFlows ? null : (
+                  <section className="verification-record">
+                    {agreedFlows.length > 0 ? null : (
+                      <div className="section-heading">
+                        <h2 className="stage-eyebrow">Scenarios</h2>
+                        {evidenceLink}
+                      </div>
                     )}
-                  <div className="verdict-evidence-foot">
-                    <WorkspaceLink variant="accent" address={evidenceAddress} onNavigate={onNavigate}>
-                      {result.state.type === "completed" && passed && result.state.value.report.counts.passed > 1
-                        ? `See all ${result.state.value.report.counts.passed} passing scenarios`
-                        : "See verification evidence"} <Icon name="chevron" />
-                    </WorkspaceLink>
-                  </div>
-                </div>
+                    <VerificationGroups result={result} onNavigate={onNavigate} preview />
+                  </section>
+                )}
 
                 {environmentNote !== undefined || checksOnly ? (
                   <section className="verification-record">
@@ -483,7 +493,7 @@ export function VerdictView({
         )}
       </StageLead>
       <StageRail>
-        {merged !== undefined || (onMerge === undefined && liveTrial === undefined && previous === undefined && buildAddress === undefined) ? null : (
+        {merged !== undefined || (onMerge === undefined && previous === undefined && buildAddress === undefined) ? null : (
           <section
             className="verdict-decide surface-card"
             data-primary-decision={onMerge !== undefined || previous !== undefined || undefined}
@@ -498,11 +508,6 @@ export function VerdictView({
               {previous === undefined ? null : (
                 <Button variant="secondary" disabled={pending} onClick={() => setConfirmPrevious(previous)}>
                   Merge last verified result
-                </Button>
-              )}
-              {liveTrial === undefined ? null : (
-                <Button variant="secondary" onClick={() => onNavigate(tryAddress)}>
-                  Try it live
                 </Button>
               )}
               {buildAddress === undefined || onMerge !== undefined ? null : (

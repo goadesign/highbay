@@ -353,8 +353,6 @@
   pointer-events: none;
   animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.workspace-crew-faces { display: inline-flex; align-items: center; gap: 3px; }
-.workspace-crew-faces .role-avatar { inline-size: auto; min-inline-size: 20px; block-size: 20px; font-size: 9.5px; font-variant-numeric: tabular-nums; }
 .workspace-crew .icon { width: 13px; height: 13px; color: var(--muted); transition: transform var(--dur-micro) var(--ease-standard); }
 .workspace-crew[data-open="true"] .icon { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) {
@@ -521,46 +519,6 @@ button.workspace-link:disabled {
   width: min(100%, 1200px);
 }
 
-/* Activity reserve: while the person has the Activity panel open on a wide
-   screen, the stage gives the panel's place beside the column to the column
-   itself. The start margin absorbs the overlap first, so a centered column
-   slides by the full overlap; once the margin reaches zero the column
-   narrows instead. Agent activity arriving while the panel stays open never
-   re-runs this rule, so it never moves the stage. Phones dock the panel in
-   flow instead (styles/activity-panel.css). */
-/* Percentages here resolve against the shell (this element's containing
-   block), not the viewport, so a classic scrollbar cannot push the column
-   under the panel. The split rail's grid track resolves the same variable
-   against the stage's own width instead; above very wide viewports that
-   over-narrows the rail toward its floor, which is safe (the column's
-   right edge is set by the margin and inline-size in the reserved rules
-   below, never the rail). */
-
-#highbay-workspace-view > main {
-  --activity-overlap: max(0px, calc(var(--s6) + var(--activity-panel-w) -
-      max(0px, (100% - var(--activity-col-w)) / 2)));
-}
-
-.workspace-main[data-layout="project"] { --activity-col-w: 760px; }
-.workspace-main[data-layout="split"],
-.workspace-main[data-layout="wide"] { --activity-col-w: 1200px; }
-.workspace-main[data-layout="overview"] { --activity-col-w: 1520px; }
-
-@media (min-width: 601px) {
-  #highbay-workspace-view:has(> [data-activity-reserved="true"]) > main {
-    margin-inline-start: max(0px, calc((100% - var(--activity-col-w)) / 2 - var(--activity-overlap)));
-    inline-size: min(var(--activity-col-w), calc(100% - var(--s6) - var(--activity-panel-w)));
-  }
-}
-
-@media (min-width: 861px) {
-  /* The split rail gives way before the main column's text does. */
-  #highbay-workspace-view:has(> [data-activity-reserved="true"]) >
-    main[data-layout="split"] {
-    grid-template-columns: minmax(0, 1fr) max(240px, calc(372px - var(--activity-overlap)));
-  }
-}
-
 .workspace-main[data-layout="recovery"] {
   padding-top: clamp(32px, 9vh, 84px);
 }
@@ -578,6 +536,16 @@ button.workspace-link:disabled {
   gap: var(--s4);
   min-inline-size: 0;
 }
+
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s1) var(--s4);
+}
+
+.section-heading > :is(h2, h3) { margin: 0; }
 
 .stage-eyebrow {
   margin: 0 !important;
@@ -642,25 +610,18 @@ button.workspace-link:disabled {
   color: var(--muted);
 }
 
-#highbay-workspace-view:has(> .ui-dock:not([data-state="closing"])) {
+/* The open Agents panel reduces stage height while its widths and spacing
+   keep the same rules used with the panel collapsed. */
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
 
-#highbay-workspace-view:has(> .ui-dock:not([data-state="closing"])) > main {
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding-block: 36px 28px;
-}
-
-#highbay-workspace-view:has(> .ui-dock:not([data-state="closing"])) > main:where([data-layout="overview"], [data-layout="inspect"]) {
-  padding-block: 0 28px;
-}
-
-#highbay-workspace-view:has(> .ui-dock[data-expanded="true"]:not([data-state="closing"])) > main {
-  display: none;
 }
 
 /* Responsive Stage & Bar Breakpoints */
@@ -688,11 +649,6 @@ button.workspace-link:disabled {
   .workspace-main[data-layout="split"]:has([data-primary-decision="true"]) > .stage-rail { order: -1; }
   .workspace-main[data-question]:has(.focused-question-request) { row-gap: var(--s4); }
   .stage-rail:has(> .focused-question-request) { order: -1; }
-}
-
-@media (max-width: 720px) {
-  #highbay-workspace-view:has(> .ui-dock:not([data-state="closing"])) > main { padding: var(--s5) var(--s3); gap: var(--s5); }
-  #highbay-workspace-view:has(> .ui-dock:not([data-state="closing"])) > main:where([data-layout="overview"], [data-layout="inspect"]) { padding: 0 0 var(--s5); }
 }
 
 @media (max-width: 680px) {

@@ -98,7 +98,7 @@ export function WorkspaceBar({
             data-open={agentsOpen || undefined}
             data-attention={agentsAttention || undefined}
             data-working={crewTone === "working" || undefined}
-            aria-label={agentsAttention ? "Agents, needs attention" : crewTone === "working" ? "Agents, working" : undefined}
+            aria-describedby={crewTone === "working" || agentsAttention ? "highbay-agents-status" : undefined}
             aria-expanded={agentsOpen}
             aria-controls={agentsOpen ? "highbay-agents" : undefined}
             onClick={onAgents}
@@ -113,6 +113,11 @@ export function WorkspaceBar({
             <Icon name="caret" />
           </button>
         ) : null}
+        {!showAgents || (!agentsAttention && crewTone !== "working") ? null : (
+          <span id="highbay-agents-status" className="highbay-visually-hidden">
+            {agentsAttention ? "Needs attention" : "Agents are working"}
+          </span>
+        )}
         <button className="workspace-link workspace-help" type="button" aria-label="Reference"
           title="Reference" onClick={onReference}>?</button>
         <DropdownMenu
