@@ -25,8 +25,7 @@ type DesignPackageEdit struct {
 // ReadOnlyDesignPackages returns the agreed main-module package directories
 // inside a Builder's assigned service. It shares the dependency identity
 // that verification uses to detect changes to the agreed design.
-func ReadOnlyDesignPackages(deps map[string]string, service string) []string {
-	serviceDir := "services/" + service
+func ReadOnlyDesignPackages(deps map[string]string, serviceDir string) []string {
 	packages := projectDesignPackageDirs(deps)
 	return slices.DeleteFunc(packages, func(dir string) bool {
 		return dir != serviceDir && !strings.HasPrefix(dir, serviceDir+"/")
@@ -65,9 +64,9 @@ func ChangedBuildBasePackage(
 // load has no effect unless the agreed package embeds one of its files.
 func ChangedDesignPackage(
 	ctx context.Context, workDir string, base, candidate ModuleSource,
-	deps map[string]string, service string, changed []string,
+	deps map[string]string, serviceDir string, changed []string,
 ) (_ *DesignPackageEdit, retErr error) {
-	packages := ReadOnlyDesignPackages(deps, service)
+	packages := ReadOnlyDesignPackages(deps, serviceDir)
 	packages = slices.DeleteFunc(packages, func(dir string) bool {
 		return !slices.ContainsFunc(changed, func(file string) bool {
 			return strings.HasPrefix(file, dir+"/")

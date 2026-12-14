@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -155,7 +154,7 @@ func failGenerateFault(span trace.Span, message string, err error) error {
 }
 
 // generateStudioSliceExternalMocks refreshes only the assigned service's
-// generated external client mocks (services/<svc>/clients/<ext>/mocks/mock_gen.go)
+// generated external client mocks under the recorded implementation directory
 // using the immutable gen/highbay_imports.json inventory and go.mod/go.sum
 // recorded on the Studio build's current base generation commit. It reads the
 // slice through the held *os.Root, compiles inside designeval's isolated
@@ -257,22 +256,13 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		}
 		return nil, failGenerateFault(span, diag+"\nCorrect any reported local design or dependency problem, or ask the server operator to address compiler setup, storage, or dependency access. Then call generate_code again on the same server.", err)
 	}
-	allowed := make(map[string]bool, len(svcInv.ExternalClients))
-	for _, ext := range svcInv.ExternalClients {
-		allowed[path.Join("services", serviceKey, "clients", ext, "mocks/mock_gen.go")] = true
-	}
-	for p := range mocks {
-		if !allowed[p] {
-			return nil, failGenerateFault(span, "generated mock path fell outside the assigned service's external clients", fmt.Errorf("unexpected mock path %q for service %q", p, serviceKey))
-		}
-	}
 	if err := reportProgress(ctx, 2, 3, "Publishing external client mocks"); err != nil {
 		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
 	}
 	if err := c.serverCtx.Err(); err != nil {
 		return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)
 	}
-	published, err := genpublish.PublishExternalMocks(ctx, module, mocks)
+	published, err := genpublish.PublishExternalMocks(ctx, module, svcInv, mocks)
 	if err != nil {
 		if errors.Is(err, genpublish.ErrHandwrittenOutput) || errors.Is(err, genpublish.ErrInvalidOutputTarget) {
 			return nil, genhighbay.MakeUnprocessable(err)

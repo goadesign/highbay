@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/goadesign/highbay/internal/importguard"
+
 	mcpexpr "goa.design/goa-ai/expr/mcp"
 	"goa.design/goa/v3/codegen"
 	"goa.design/goa/v3/codegen/generator"
@@ -147,11 +149,34 @@ type Dependencies struct {
 }
 `
 
+// renderHighbayProject generates contracts and the composition of services
+// whose commands belong to Highbay.
+func (g *c4Generation) renderHighbayProject(
+	plan *generator.Plan, files []*codegen.File,
+) ([]*codegen.File, error) {
+	files, err := g.renderContracts(plan, files)
+	if err != nil {
+		return nil, err
+	}
+	topology, err := buildC4Topology(g, g.model)
+	if err != nil {
+		return nil, err
+	}
+	commands, err := g.serviceCommandFiles(plan, topology)
+	if err != nil {
+		return nil, err
+	}
+	return append(files, commands...), nil
+}
+
 // serviceCommandFiles selects Go declarations from the linked Goa transports
 // and emits the composition root and the owning business package's input type.
 func (g *c4Generation) serviceCommandFiles(plan *generator.Plan, topology *c4Topology) ([]*codegen.File, error) {
 	var files []*codegen.File
 	for _, node := range topology.services {
+		if g.locations[node.key].Composition != importguard.HighbayComposition {
+			continue
+		}
 		command, err := g.planServiceCommand(plan, node)
 		if err != nil {
 			return nil, fmt.Errorf("compose service %q: %w", node.key, err)

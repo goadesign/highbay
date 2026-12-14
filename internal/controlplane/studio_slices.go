@@ -19,6 +19,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -149,7 +150,17 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 	oldBase, targetBase, operation string,
 ) error {
 	sliceBranch := testwriter.SliceBranch(saved.Number, sl.ServiceKey)
-	outcome, _, facts, err := wc.RebaseSliceOntoBase(ctx, role, sliceBranch, oldBase, targetBase)
+	repo, prefix, err := resolveStarterRepo(ctx, c.activeWorkspaceDir)
+	if err != nil {
+		return err
+	}
+	location, err := readStudioServiceLocation(ctx, repo, prefix, targetBase, sl.ServiceKey)
+	if err != nil {
+		return err
+	}
+	outcome, _, facts, err := wc.RebaseSliceOntoBase(
+		ctx, role, sliceBranch, oldBase, targetBase, location.Implementation,
+	)
 	if err != nil {
 		return err
 	}
@@ -162,8 +173,8 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 		}
 		branch := sliceBranch
 		msg := fmt.Sprintf(
-			"Changes on %s prevent moving the Builder's copy to %s (%s). Highbay kept the copy. Commit your allowed handwritten changes under services/%s/ and keep other changes separate, then call %s when the copy is clean.",
-			sliceBranch, baseBranch, targetBase, sl.ServiceKey, operation,
+			"Changes on %s prevent moving the Builder's copy to %s (%s). Highbay kept the copy. Commit your allowed handwritten changes under %s/ and keep other changes separate, then call %s when the copy is clean.",
+			sliceBranch, baseBranch, targetBase, location.Implementation, operation,
 		)
 		if facts.Operation != "none" || facts.IndexLock != "" {
 			msg = fmt.Sprintf("Git is using the Builder's copy on %s. Highbay kept the copy. When the Git operation ends, call %s again.", sliceBranch, operation)
@@ -192,8 +203,8 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 		}
 		branch := sliceBranch
 		msg := fmt.Sprintf(
-			"Rebasing %s onto base %s (%s) conflicts in %s. Highbay kept the copy. Rebase your assigned branch onto that base, resolve conflicts within your handwritten files under services/%s/, then call %s again.",
-			sliceBranch, baseBranch, targetBase, paths, sl.ServiceKey, operation,
+			"Rebasing %s onto base %s (%s) conflicts in %s. Highbay kept the copy. Rebase your assigned branch onto that base, resolve conflicts within your handwritten files under %s/, then call %s again.",
+			sliceBranch, baseBranch, targetBase, paths, location.Implementation, operation,
 		)
 		return &genhighbay.CopyOffBranch{
 			Name:             "copy_off_branch",
@@ -497,7 +508,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	_, folder, _, err := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
+	repo, folder, copyRoot, err := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
 	if err != nil {
 		return builderAssignmentRead{}, recordBuildError(span, err, "read builder slot folder")
 	}
@@ -568,6 +579,20 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		}
 	}
 
+	prefix, err := filepath.Rel(copyRoot, folder)
+	if err != nil {
+		return builderAssignmentRead{}, recordBuildError(span, err, "resolve the Builder module")
+	}
+	baseCommit := owned.file.BaseCommits[rebasedGen]
+	location, err := readStudioServiceLocation(work, repo, prefix, baseCommit, sl.ServiceKey)
+	if err != nil {
+		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder service location")
+	}
+	generatedFiles, err := testwriter.SliceHighbayGeneratedFiles(work, repo, prefix, baseCommit, location)
+	if err != nil {
+		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder generated files")
+	}
+
 	c.mu.Lock()
 	held, err := c.workerOwnedBuild(principal, changeID)
 	if err != nil {
@@ -620,10 +645,15 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 
 	assignment := builderAssignmentResult(held, folder)
 	assignment.ServiceKey = &sl.ServiceKey
-	assignment.ReadOnlyPackages = designeval.ReadOnlyDesignPackages(held.file.DesignDeps, sl.ServiceKey)
+	assignment.ImplementationDir = &location.Implementation
+	if location.Composition == importguard.ProjectComposition {
+		assignment.WritableCommandDir = &location.Command
+	}
+	assignment.HighbayGeneratedFiles = generatedFiles
+	assignment.ReadOnlyPackages = designeval.ReadOnlyDesignPackages(held.file.DesignDeps, location.Implementation)
 	assignment.Branch = testwriter.SliceBranch(held.file.Number, sl.ServiceKey)
 	assignment.BaseGeneration = &curSlice.BaseGeneration
-	assignment.BaseCommit = held.file.BaseCommits[curSlice.BaseGeneration]
+	assignment.BaseCommit = baseCommit
 	assignment.Read = curSlice.Read && curSlice.PendingBaseGen == nil
 	assignment.Agreements = agreements
 	assignment.Findings = slices.Clone(curSlice.Findings)

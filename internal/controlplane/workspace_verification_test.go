@@ -74,7 +74,7 @@ var (
 var shopLayout = map[string]string{
 	"go.mod":                          "module example.com/shop\n\ngo 1.26\n",
 	"services/shop/cmd/shop/main.go":  "package main\n\nfunc main() {}\n",
-	importguard.InventoryPath:         `{"shop":{"service_package":"gen/shop","generated":[],"clients":[]}}`,
+	importguard.InventoryPath:         `{"shop":{"service_package":"gen/shop","composition":"highbay","implementation_dir":"services/shop","command_dir":"services/shop/cmd/shop","generated":[],"clients":[]}}`,
 	"eval/go.mod":                     "module example.com/shop/eval\n\ngo 1.26\n",
 	"eval/acceptance/hooks.go":        "package acceptance\n",
 	"eval/gen/cmd/shop-evals/main.go": "package main\n\nfunc main() {}\n",

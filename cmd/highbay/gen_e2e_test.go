@@ -27,6 +27,7 @@ import (
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verify"
@@ -106,6 +107,39 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 		assert.Contains(t, out.String(), "added: 0\nchanged: 0\nremoved: 0\n", module)
 	}
 	assert.Equal(t, created, files(t, dir, "."), "regenerating an untouched blank project changes no byte")
+
+	t.Run("archive a manifest written without file digests", func(t *testing.T) {
+		const (
+			manifest = "gen/highbay_manifest.json"
+			main     = "services/index/cmd/index/main.go"
+			deps     = "services/index/dependencies_gen.go"
+		)
+		manifestPath := filepath.Join(dir, manifest)
+		legacy := []byte("[\"diagram/design.json\"]\n")
+		require.NoError(t, os.WriteFile(manifestPath, legacy, 0o644))
+		before := files(t, dir, ".")
+		require.Contains(t, before, main)
+		require.Contains(t, before, deps)
+
+		err := runGen([]string{"-dir", dir}, io.Discard, io.Discard)
+		require.ErrorContains(t, err, "gen/highbay_manifest.json was written by an earlier Highbay version without file digests")
+		assert.ErrorContains(t, err, "Move it outside the project")
+		assert.Equal(t, before, files(t, dir, "."), "the refusal leaves the entire project intact")
+
+		archive := filepath.Join(workspace, "highbay_manifest.json")
+		require.NoError(t, os.Rename(manifestPath, archive))
+		require.NoError(t, runGen([]string{"-dir", dir}, io.Discard, io.Discard))
+		after := files(t, dir, ".")
+		assert.Equal(t, before[main], after[main])
+		assert.Equal(t, before[deps], after[deps])
+		archived, err := os.ReadFile(archive)
+		require.NoError(t, err)
+		assert.Equal(t, legacy, archived)
+		inventory, err := importguard.ParseInventory([]byte(after[importguard.InventoryPath]))
+		require.NoError(t, err)
+		assert.Equal(t, importguard.ProjectComposition, inventory["index"].Composition)
+		assert.Equal(t, "services/index/cmd/index", inventory["index"].Command)
+	})
 }
 
 // TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart creates a
