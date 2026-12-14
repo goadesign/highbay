@@ -619,7 +619,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   if (input.capture_directory && !selectedReady.timed_out) {
     const detailSpecs = [
       ["detail-answers", ["Design decisions", "answers", "answer"]],
-      ["detail-review", ["review fix", "Review record"]],
+      ["detail-review", ["Open review record"]],
       ["detail-checks", ["View design checks"]],
       ["detail-request", ["Read your request"]],
       ["detail-history", ["History"]],
@@ -649,6 +649,51 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       }
     }
     await views.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, views.sessionId);
+  }
+
+  // The seeded change carries an answered question, so its answers and
+  // review panes must open here; a missing opener fails loudly instead
+  // of being skipped like the unseeded proposal's details. The change
+  // list is unmounted while a change is open, so open the seeded change
+  // in a fresh tab by its URL, the way the obligations scenario opens
+  // its seeded proposals.
+  if (input.capture_directory && input.detail_change_id && !selectedReady.timed_out) {
+    const detailTab = await openTab(dt);
+    await navigate(detailTab, input.origin + "/views?change=" + input.detail_change_id);
+    if ((await until(detailTab, "document.querySelector('.proposal-split-body') !== null")).timed_out) {
+      throw new Error("detail-answers: the seeded proposal did not open");
+    }
+    const seededSpecs = [
+      ["detail-answers", ["answer", "Design decisions"]],
+      ["detail-review", ["Open review record"]],
+    ];
+    for (const [name, labels] of seededSpecs) {
+      const opener = `Array.from(document.querySelectorAll("main button")).find((el) => ${JSON.stringify(labels)}.some((label) => el.textContent.includes(label)))`;
+      if (!(await evaluate(detailTab, `Boolean(${opener})`))) {
+        throw new Error(name + ": the seeded proposal offers no opener (" + labels.join(", ") + ")");
+      }
+      await evaluate(detailTab, `(${opener}).focus(), (${opener}).click(), true`);
+      if ((await until(detailTab, "document.querySelector('.dp') !== null")).timed_out) {
+        throw new Error(name + ": detail pane did not open beside the proposal");
+      }
+      if ((await evaluate(detailTab, "document.querySelectorAll('dialog[open]').length")) !== 0) {
+        throw new Error(name + ": a modal dialog opened instead of the rail pane");
+      }
+      if ((await until(detailTab, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
+        throw new Error(name + ": opening the detail did not move focus to its heading");
+      }
+      await captureBriefScreens(detailTab, input.capture_directory, name);
+      await detailTab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+      }, detailTab.sessionId);
+      if ((await until(detailTab, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error(name + ": Escape did not close the detail pane");
+      }
+      if ((await until(detailTab, `document.activeElement === (${opener})`)).timed_out) {
+        throw new Error(name + ": Escape did not return focus to the opener");
+      }
+    }
+    await detailTab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, detailTab.sessionId);
   }
   const vAfterChange = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeChange + ")");
   facts.selected = {
