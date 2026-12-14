@@ -22,19 +22,26 @@ import (
 func bindPluginModel(design *mdl.Design) map[string]string {
 	cfg := pluginexpr.Root
 	diagramPackages := []string{ {{DIAGRAM_PACKAGES}} }
-	if !slices.Contains(diagramPackages, cfg.ModelPkgPath) || design == nil {
+	if !slices.Contains(diagramPackages, cfg.ModelPkgPath) {
 		return map[string]string{"diagram": fmt.Sprintf(
-			"The Goa Model plugin names package %q. Highbay could not link it to the authored diagram.",
+			"The Goa Model plugin names package %q. Highbay can bind services to a model in an importable package under diagram/.",
+			cfg.ModelPkgPath,
+		)}
+	}
+	if design == nil {
+		return map[string]string{"diagram": fmt.Sprintf(
+			"Model package %q did not register a C4 design.",
 			cfg.ModelPkgPath,
 		)}
 	}
 
-	containers := make(map[string][]*mdl.Container)
+	// Model validates unique container names within each software system.
+	containers := make(map[string]*mdl.Container)
 	native := make(map[string][]*mdl.Container)
 	for _, system := range design.Model.Systems {
 		for _, container := range system.Containers {
 			if system.Name == cfg.SystemName {
-				containers[container.Name] = append(containers[container.Name], container)
+				containers[container.Name] = container
 			}
 			if container.ServiceName != "" {
 				native[container.ServiceName] = append(native[container.ServiceName], container)
@@ -55,15 +62,15 @@ func bindPluginModel(design *mdl.Design) map[string]string {
 		if !explicit {
 			name = fmt.Sprintf(format, service.Name)
 		}
-		matches := containers[name]
-		if len(matches) != 1 {
+		container := containers[name]
+		if container == nil {
 			diagnostics[service.Name] = fmt.Sprintf(
-				"The Goa Model plugin binds service %q to container %q in system %q, which has %d matching containers.",
-				service.Name, name, cfg.SystemName, len(matches),
+				"The Goa Model plugin binds service %q to container %q in system %q. That container is missing from the evaluated diagram.",
+				service.Name, name, cfg.SystemName,
 			)
 			continue
 		}
-		proposed[matches[0]] = append(proposed[matches[0]], service.Name)
+		proposed[container] = append(proposed[container], service.Name)
 	}
 	for container, services := range proposed {
 		for _, service := range services {
@@ -76,7 +83,7 @@ func bindPluginModel(design *mdl.Design) map[string]string {
 				)
 			case len(owners) > 0 && (len(owners) != 1 || owners[0] != container):
 				diagnostics[service] = fmt.Sprintf(
-					"The Goa Model plugin assigns service %q to %q in system %q, but a C4 Container binds the service elsewhere. Choose one binding.",
+					"The Goa Model plugin assigns service %q to %q in system %q. The diagram assigns that service to a different container. Choose one binding.",
 					service, container.Name, cfg.SystemName,
 				)
 			case container.ServiceName != "" && container.ServiceName != service:

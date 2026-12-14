@@ -137,7 +137,7 @@ func prepareHarnessModule(
 		diagramPattern = input.suiteParent + "/diagram/..."
 	}
 	patterns := []string{"./design/..."}
-	if input.suiteParent == "" && len(input.contractPatterns) > 0 {
+	if input.suiteParent == "" && requireSystemMatrix && len(input.contractPatterns) > 0 {
 		patterns = input.contractPatterns
 	}
 	loaded, err := gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-load.log"),
@@ -164,7 +164,8 @@ func prepareHarnessModule(
 			return preparedHarness{}, fmt.Errorf("stage agreed checksums for eval: %w", err)
 		}
 	}
-	if loaded.modelPlugin && !slices.Contains(patterns, diagramPattern) {
+	if loaded.modelPlugin && slices.Contains(input.contractPatterns, diagramPattern) &&
+		!slices.Contains(patterns, diagramPattern) {
 		// A Model call names the diagram package without importing it.
 		// Resolve those packages with the same toolchain and module graph.
 		loaded, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-model.log"),

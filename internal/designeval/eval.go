@@ -602,7 +602,7 @@ func runProgram(
 		input.agreedDeps = execution.suiteBase.DesignDeps
 		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, parent)
 		input.moduleDir = filepath.Join("target", TestModuleDir)
-	} else if execution.requireSystemMatrix {
+	} else {
 		input.contractPatterns = authoredDesignPatterns(files, ".")
 	}
 	target, err := validateModuleSnapshot(files, input.suiteParent)
