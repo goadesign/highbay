@@ -539,7 +539,7 @@ export function buildPreparationSteps(target: BuildTargetProgress): readonly Bui
     { key: "prepare_base", label: "Generate service contracts and code" },
   ];
   if (target.previous_target !== undefined) {
-    steps.push({ key: "carry_work", label: "Carry checked service slices forward" });
+    steps.push({ key: "carry_work", label: "Bring checked services into this build" });
   }
   steps.push(
     { key: "prepare_workers", label: "Create isolated working copies" },

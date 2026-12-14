@@ -1,6 +1,6 @@
 // Verification evidence renders inside the Validate "Evidence & runs" tab
 // without leaving the originating verdict context.
-import React from "react";
+import React, { useState } from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
@@ -131,7 +131,7 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
       <Ledger label="Passing verification checks">
         {previewChecks.map(({ scenario, explanation }) => (
           <LedgerRow key={scenario.id} icon="check" tone="ok">
-            <span className="verdict-check-summary">{explanation ?? <code>{scenario.id}</code>}</span>
+            <span className="verdict-check-summary">{explanation ?? scenarioOutcome(scenario)}</span>
           </LedgerRow>
         ))}
       </Ledger>
@@ -168,7 +168,6 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
                 </div>
                 {preview ? null : (
                   <span className="evidence-case-meta">
-                    <code className="evidence-case-id">{scenario.id}</code>
                     <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
                       {scenarioOutcome(scenario)}
                     </Badge>
@@ -205,10 +204,9 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
               <span className="highbay-visually-hidden">{scenarioOutcome(scenario)}</span>
               <div className="evidence-case-copy">
                 <div className="evidence-case-line">
-                  <p>{detail ?? <code className="evidence-case-id">{scenario.id}</code>}</p>
+                  {detail === undefined ? null : <p>{detail}</p>}
                   {preview ? null : (
                     <span className="evidence-case-meta">
-                      {detail === undefined ? null : <code className="evidence-case-id">{scenario.id}</code>}
                       <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
                         {scenarioOutcome(scenario)}
                       </Badge>
@@ -228,34 +226,47 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
 }
 
 // VerificationRecord keeps the observed report's inputs separate from the
-// optional saved approval and the receipt's staged release artifacts.
+// optional saved approval and the receipt's staged release artifacts. Commit
+// and digest values are engineering detail, so they rest behind the Technical
+// details disclosure; the person sees what was verified, not its fingerprints.
 function VerificationRecord({ result }: { result: VerificationReviewResult }) {
   const { approval, binary_digests: digests } = result.review;
   const saved = approval.state === "recorded" ? approval : approval.state === "unverified" ? approval.approval : undefined;
   const completed = result.state.type === "completed" ? result.state.value : undefined;
+  const [detailsOpen, setDetailsOpen] = useState(false);
   return <>
     {saved === undefined ? null : <section className="verification-record surface-card">
       <h2>Approval on record</h2>
       {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : null}
     </section>}
-    <section className="verification-record surface-card">
+    {completed === undefined ? null : <section className="verification-record surface-card">
       <h2>What was verified</h2>
       <dl>
-        <dt>Check</dt><dd><code>{result.run_id}</code></dd>
-        <dt>Candidate commit</dt><dd><code>{result.candidate_commit}</code></dd>
-        <dt>{result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit"}</dt>
-        <dd><code>{result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit}</code></dd>
-        {completed === undefined ? null : <>
-          <dt>Environment</dt><dd>{formatVerificationEnvironment(completed.environment)}</dd>
-          <dt>Report digest</dt><dd><code>{completed.report.report_digest}</code></dd>
-        </>}
+        <dt>Environment</dt><dd>{formatVerificationEnvironment(completed.environment)}</dd>
       </dl>
-    </section>
-    {Object.keys(digests).length === 0 ? null : <section className="verification-record surface-card">
-      <h2>Service binaries (SHA-256)</h2>
-      <dl>{Object.entries(digests).map(([service, digest]) => <React.Fragment key={service}>
-        <dt>{service}</dt><dd><code>{digest}</code></dd>
-      </React.Fragment>)}</dl>
     </section>}
+    <section className="verification-record surface-card">
+      <h2>Technical details</h2>
+      <Button variant="ghost" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
+        {detailsOpen ? "Hide technical details" : "Show technical details"}
+      </Button>
+      {detailsOpen ? <>
+        <dl>
+          <dt>Check</dt><dd><code>{result.run_id}</code></dd>
+          <dt>Candidate commit</dt><dd><code>{result.candidate_commit}</code></dd>
+          <dt>{result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit"}</dt>
+          <dd><code>{result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit}</code></dd>
+          {completed === undefined ? null : <>
+            <dt>Report digest</dt><dd><code>{completed.report.report_digest}</code></dd>
+          </>}
+        </dl>
+        {Object.keys(digests).length === 0 ? null : <>
+          <h3>Service binaries</h3>
+          <dl>{Object.entries(digests).map(([service, digest]) => <React.Fragment key={service}>
+            <dt>{service}</dt><dd><code>{digest}</code></dd>
+          </React.Fragment>)}</dl>
+        </>}
+      </> : null}
+    </section>
   </>;
 }

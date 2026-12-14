@@ -220,7 +220,7 @@ export function cleanupStatusSummary(
       return {
         badgeVariant: "accent",
         badgeLabel: "Verifying migration Story",
-        detail: `Module tests passed on commit ${candidateShort ?? "latest"}. Now replaying the accepted migration Story and evaluation suite against the cleaned-up tree.`,
+        detail: `Module tests passed on commit ${candidateShort ?? "latest"}. Now replaying the accepted migration Story and test suite against the updated project.`,
       };
     case "ready_for_approval":
       if (cleanup.approval.type === "available") {
@@ -293,7 +293,7 @@ export function cleanupStoryCheckSummary(candidate: LegacyCleanupCandidate): Cle
       return {
         badgeVariant: "success",
         badgeLabel: "Passed",
-        detail: "The accepted migration Story and evaluation suite passed unchanged after retiring the legacy files.",
+        detail: "The accepted migration Story and test suite passed unchanged after the old files were retired.",
       };
     case "failed":
       return {

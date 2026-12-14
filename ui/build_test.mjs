@@ -11438,12 +11438,16 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(evidenceHtml.includes("Catalog discovery") && evidenceHtml.includes("Member loans") && evidenceHtml.includes("evidence-case-id"),
-    "Evidence & runs renders Story names and structured outcome badges alongside muted technical IDs");
+  assert.ok(evidenceHtml.includes("Catalog discovery") && evidenceHtml.includes("Member loans"),
+    "Evidence & runs renders Story names and structured outcome badges");
   assert.equal(evidenceHtml.includes("Scenario passed"), false,
     "Evidence & runs omits redundant Scenario passed boilerplate");
-  assert.match(evidenceHtml, /class="evidence-case-id">catalog_flow_1<\/code>(?:(?!<\/li>).)*>Did not run<\/span>/,
-    "Evidence & runs orders technical ID before the flush-right status badge");
+  assert.match(evidenceHtml, />Did not run<\/span>/,
+    "Evidence & runs shows the structured outcome badge");
+  assert.doesNotMatch(evidenceHtml, /catalog_flow_1/, "Evidence & runs shows scenarios by title, never raw IDs");
+  assert.doesNotMatch(evidenceHtml, /evidence-case-id/, "Evidence & runs renders no technical ID chips");
+  assert.ok(evidenceHtml.includes("Show technical details"), "commit and digest values rest behind Technical details");
+  assert.doesNotMatch(evidenceHtml, /fedcba0987654321|sha256:abc/, "no commit or digest values are visible at rest");
 
   // 5. buildServices surfaces active needs_attention on checked slices, buildBarStatus handles setup_blocked,
   //    and workspaceStageAddressesFor keeps Validate clickable on merged changes.
@@ -12359,4 +12363,61 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     Object.assign(globalThis, prevGlobals);
     dom.window.close();
   }
+});
+
+test("person-facing copy removes internal plumbing words", () => {
+  const loadDomain = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+    return module.exports;
+  };
+
+  const { buildPreparationSteps } = loadDomain("src/features/build/build-model.ts");
+  const steps = buildPreparationSteps({
+    setup: { progress: { state: "preparing", step: "carry_work" } },
+    previous_target: {},
+  });
+  assert.equal(
+    steps.find((step) => step.key === "carry_work")?.label,
+    "Bring checked services into this build",
+  );
+
+  const { contextualQuickPrompts } = loadDomain("src/domain/conversation.ts");
+  const prompts = contextualQuickPrompts("build", false);
+  assert.equal(
+    prompts.find((prompt) => prompt.label === "Implementation note")?.text,
+    "Quick note: ",
+  );
+
+  const { cleanupStatusSummary, cleanupStoryCheckSummary } = loadDomain("src/domain/migration.ts");
+  const verifying = cleanupStatusSummary({
+    state: "verifying_story",
+    base_commit: "1111111111111111111111111111111111111111",
+    candidate: { commit: "2222222222222222222222222222222222222222" },
+  }, "main");
+  assert.ok(!verifying.detail.includes("evaluation suite"), verifying.detail);
+  assert.ok(verifying.detail.includes("test suite"), verifying.detail);
+  const passed = cleanupStoryCheckSummary({ story_state: "passed" });
+  assert.ok(!passed.detail.includes("evaluation suite"), passed.detail);
+  assert.ok(passed.detail.includes("test suite passed"), passed.detail);
+
+  const readSource = (relative) => fs.readFileSync(path.join(dirname, relative), "utf8");
+  const repairPanel = readSource("src/features/project/test-repair-panel.tsx");
+  assert.ok(repairPanel.includes("This fix also changed the project's dependency list."));
+  assert.ok(!repairPanel.includes("Module manifest files changed"));
+  const buildDetail = readSource("src/features/build/build-detail.tsx");
+  assert.ok(buildDetail.includes("once the updated services are checked."));
+  assert.ok(!buildDetail.includes("updated slices are checked"));
+
+  const evidence = readSource("src/features/verdict/verification-evidence.tsx");
+  assert.ok(evidence.includes("Technical details"), "digests belong behind Technical details");
+  assert.ok(!evidence.includes("Service binaries (SHA-256)"));
+  assert.ok(!evidence.includes('className="evidence-case-id"'), "scenario IDs are not person-facing copy");
 });
