@@ -409,7 +409,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
               return true;
             },
           }}
-          viewportInsetRight={reviewOpen ? 432 : undefined}
+          overlayOpen={reviewOpen}
         />
       )}
     </>

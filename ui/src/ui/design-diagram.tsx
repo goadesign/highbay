@@ -42,7 +42,11 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   selection?: { key?: string; onChange: (key?: string) => void };
   focusSelection?: { token: number; onReturnFocus?: () => boolean };
   arrangement?: { saved: string; editing?: boolean; onChange?: (viewKey: string, layoutJson: string) => void };
-  viewportInsetRight?: number;
+  // True while the Independent review overlay pane covers the stage's
+  // right edge. Fits centre the diagram in the uncovered remainder,
+  // measured from the pane's own rectangle so the pane's CSS width is
+  // the only place that number lives.
+  overlayOpen?: boolean;
 }
 
 type RoleShape = "person" | "rounded" | "box" | "cylinder" | "pipe";
@@ -101,7 +105,7 @@ export function DesignDiagram(props: DesignDiagramProps) {
 }
 
 function FittedDiagram({
-  scope, embedded = false, headerControls, snapshot, address, onNavigate, onAskSelection, selection, focusSelection, arrangement, exportAgreed, viewportInsetRight = 0, ...props
+  scope, embedded = false, headerControls, snapshot, address, onNavigate, onAskSelection, selection, focusSelection, arrangement, exportAgreed, overlayOpen = false, ...props
 }: DesignDiagramProps) {
   const figure = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement | null>(null);
@@ -124,6 +128,28 @@ function FittedDiagram({
   const [resetting, setResetting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string>();
+  // Width of the stage the Independent review overlay pane covers,
+  // measured from the pane element so its CSS owns the number.
+  const [paneInsetRight, setPaneInsetRight] = useState(0);
+  const viewportInsetRight = overlayOpen ? paneInsetRight : 0;
+  useClientLayoutEffect(() => {
+    if (!overlayOpen) {
+      setPaneInsetRight(0);
+      return;
+    }
+    const measure = () => {
+      const stage = host.current;
+      if (stage === null) return;
+      const pane = stage.ownerDocument.querySelector<HTMLElement>('.dp[data-place="overlay"]');
+      if (pane === null) return;
+      const stageRect = stage.getBoundingClientRect();
+      const paneRect = pane.getBoundingClientRect();
+      setPaneInsetRight(Math.min(Math.max(stageRect.right - paneRect.left, 0), stageRect.width));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [overlayOpen]);
   const selectedKey = selection === undefined ? previewKey : selection.key;
   const select = selection === undefined ? setPreviewKey : selection.onChange;
   const record = selectedKey === undefined ? undefined : selectionRecord(snapshot.model_json, selectedKey, props.proposed);
