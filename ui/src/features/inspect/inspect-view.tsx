@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { designChangePosition, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, designChangePosition, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -60,17 +60,20 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
     ? { kind: "project-design", design }
     : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, saved, design } };
-  // Resolve the landing once, on arrival, by replacing the address with the
-  // chosen tab: snapshot updates after arrival must never move the reader to
-  // another tab, a reload keeps the chosen tab, and Back does not step
-  // through a landing entry. This view mounts only with a loaded design, so
-  // the snapshot at mount is the arrival snapshot and later snapshots never
-  // re-resolve.
+  // Resolve a landing address once, when it arrives, by replacing the
+  // address with the chosen tab: snapshot updates after arrival must never
+  // move the reader to another tab, a reload keeps the chosen tab, and Back
+  // does not step through a landing entry. The boolean dependencies refire
+  // when a landing address arrives on an already-mounted view (for example,
+  // clicking the Current design header link while already reading the
+  // design) and stay quiet across snapshot updates that keep the same
+  // address kind. This view mounts only with a loaded design, so the
+  // snapshot at arrival is the deciding one.
   useEffect(() => {
     if (position === undefined && subject === undefined) {
       onResolveLanding?.(address(firstContentDesignPosition(snapshot)));
     }
-  }, []);
+  }, [position === undefined, subject === undefined]);
   const back: WorkspaceAddress = subject === undefined ? { kind: "project" } :
     historical && subject.latestRevision !== undefined ? {
       kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: resolved },
@@ -233,15 +236,12 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   useEffect(() => {
     setEditing(false);
   }, [position.viewKey]);
-  const primaryViews = [
-    ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: "Design scope" }]),
-    ...snapshot.services_views.map((view, index) => ({
-      ...view, title: view.title ?? "Services", scope: index === 0 ? "Whole system" : view.title ?? view.view_key,
-    })),
-    ...snapshot.system_context_views.map((view) => ({ ...view, title: view.title ?? "System context", scope: "System context" })),
-  ];
-  const flowViews = embedded ? [] : snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
-    [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }]);
+  const listedViews = architectureViews(snapshot, embedded);
+  // The empty state reads the same content answer as the landing: the
+  // shared predicate normally, and the same underlying list when embedded
+  // (which excludes flow diagrams the predicate counts).
+  const architectureEmpty = position.viewKey === undefined &&
+    (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture"));
   // An exact link from a document can open a branch without filling the
   // Architecture picker with branches the reader did not select.
   const branchView = !embedded && position.viewKey !== undefined ? snapshot.flows.flatMap((flow) =>
@@ -249,7 +249,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
       view_key: branch.diagram_view_key, title: flow.title + " · " + branch.label, scope: branch.label,
     })),
   )[0] : undefined;
-  const views = [...primaryViews, ...flowViews, ...(branchView?.view_key === undefined ? [] :
+  const views = [...listedViews, ...(branchView?.view_key === undefined ? [] :
     [{ ...branchView, view_key: branchView.view_key }])];
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
   const key = position.selection;
@@ -357,7 +357,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
       )}
       {view === undefined ? (
         <>
-          <p>{position.viewKey === undefined ? "Architecture is available after the design includes an evaluated diagram." : "This diagram is unavailable in the selected design."}</p>
+          <p>{architectureEmpty ? "The architecture diagram appears once the Architect adds the system's services to the design." : "This diagram is unavailable in the selected design."}</p>
           {snapshot.service_contracts.length === 0 ? null : (
             <Ledger label="Services">
               {snapshot.service_contracts.map((item) => (

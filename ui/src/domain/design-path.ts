@@ -44,9 +44,8 @@ export function hasDesignComparison(snapshot: StudioSnapshot): boolean {
 // InspectView uses it to choose the landing tab, and each tab's own empty
 // state keys off the same answer, so the landing choice and the empty state
 // can never disagree (for example, the landing must not open All flows
-// while All flows had nothing to show). The architecture answer mirrors the
-// view lists InspectArchitecture renders: the proposal diagram, service
-// views, system context views, and flow diagrams. The document answer also
+// while All flows had nothing to show). The architecture answer reads the
+// same architectureViews list InspectArchitecture renders. The document answer also
 // counts the generated flows document that DesignDocument synthesizes from
 // evaluated flows when no authored flows document exists.
 export function tabHasContent(snapshot: StudioSnapshot, kind: DesignPosition["kind"]): boolean {
@@ -54,8 +53,7 @@ export function tabHasContent(snapshot: StudioSnapshot, kind: DesignPosition["ki
     case "overview":
       return snapshot.flows.length > 0;
     case "architecture":
-      return snapshot.proposal_view_key !== undefined || snapshot.services_views.length > 0 ||
-        snapshot.system_context_views.length > 0 || snapshot.flows.some((flow) => flow.diagram_view_key !== undefined);
+      return architectureViews(snapshot).length > 0;
     case "contracts":
       return snapshot.service_contracts.length > 0 || snapshot.pulse_streams.length > 0 || snapshot.pulse_pools.length > 0;
     case "source":
@@ -68,6 +66,23 @@ export function tabHasContent(snapshot: StudioSnapshot, kind: DesignPosition["ki
     case "changes":
       return snapshot.changes.length > 0;
   }
+}
+
+// architectureViews lists every diagram the Architecture tab can render
+// for a snapshot, in picker order: the proposal diagram, service views,
+// system context views, and (unless embedded) flow diagrams.
+// tabHasContent and InspectArchitecture both read this list, so the
+// landing choice and the Architecture empty state cannot drift apart.
+export function architectureViews(snapshot: StudioSnapshot, embedded = false) {
+  return [
+    ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: "Design scope" }]),
+    ...snapshot.services_views.map((view, index) => ({
+      ...view, title: view.title ?? "Services", scope: index === 0 ? "Whole system" : view.title ?? view.view_key,
+    })),
+    ...snapshot.system_context_views.map((view) => ({ ...view, title: view.title ?? "System context", scope: "System context" })),
+    ...(embedded ? [] : snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
+      [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }])),
+  ];
 }
 
 // firstContentDesignPosition chooses where the Current design landing opens:

@@ -12486,6 +12486,8 @@ test("first content tab follows tab order", () => {
   }
   assert.equal(tabHasContent(snap({ flows: [{}] }), "overview"), true);
   assert.equal(tabHasContent(snap({ flows: [{ diagram_view_key: "d" }] }), "architecture"), true);
+  assert.equal(tabHasContent(snap({ services_views: [{ view_key: "v" }] }), "architecture"), true);
+  assert.equal(tabHasContent(snap({ system_context_views: [{ view_key: "s" }] }), "architecture"), true);
   assert.equal(tabHasContent(snap({ pulse_streams: [{}] }), "contracts"), true);
   assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "b.go": "" }, markdown_files: {} } }), "source"), true);
   assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "notes.md": "" }, markdown_files: {} } }), "source"), false);
@@ -12645,5 +12647,69 @@ test("current design landing resolves once on arrival and does not follow later 
     }, { kind: "contracts" }));
     assert.equal(resolveCalls.length, 1, "no re-resolve after arrival");
     assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Contracts");
+  } finally { await cleanup(); }
+});
+
+test("current design landing resolves again when it arrives on a mounted view", async () => {
+  const resolveCalls = [];
+  const snapshotWithContracts = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [], refresh_state: "idle", stale: false,
+    embedded_design_changes: undefined,
+  };
+  const props = (snapshot, position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined,
+    onNavigate: () => {}, onResolveLanding: (next) => resolveCalls.push(next),
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props(snapshotWithContracts, { kind: "contracts" }),
+  );
+  try {
+    assert.equal(resolveCalls.length, 0, "an explicit tab does not resolve");
+    // The Current design header link clicked while this view is already
+    // mounted sends the landing address to the same instance.
+    await rerender(props(snapshotWithContracts, undefined));
+    assert.equal(resolveCalls.length, 1, "landing arrival on a mounted view resolves");
+    assert.deepEqual(JSON.parse(JSON.stringify(resolveCalls[0])),
+      { kind: "project-design", design: { kind: "contracts" } });
+    await rerender(props({
+      ...snapshotWithContracts,
+      flows: [{ key: "f1", story: "Ordering", title: "Place order", steps: [], branches: [], examples: [] }],
+    }, { kind: "contracts" }));
+    assert.equal(resolveCalls.length, 1, "no re-resolve after arrival");
+    assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Contracts");
+  } finally { await cleanup(); }
+});
+
+test("empty architecture tab shows one line and the services list", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{ service_key: "orders", title: "Orders" }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [], refresh_state: "idle", stale: false,
+    embedded_design_changes: undefined, subject_kind: "repository_head", trace_ticks: [],
+  };
+  const { text, rootElement, cleanup } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView",
+    {
+      snapshot, request: {}, onRefresh: () => {}, position: { kind: "architecture" },
+      subject: undefined, onNavigate: () => {},
+      onResolveLanding: () => { throw new Error("explicit tab must not resolve"); },
+    },
+  );
+  try {
+    assert.match(text, /The architecture diagram appears once the Architect adds the system's services to the design\./);
+    assert.doesNotMatch(text, /evaluated diagram/);
+    assert.match(text, /Orders/);
+    assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Architecture");
   } finally { await cleanup(); }
 });
