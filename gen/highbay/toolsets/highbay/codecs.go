@@ -23685,6 +23685,36 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Description: "Plain-English explanation and fix guidance.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements")},
+		JSONType:    "array",
+		Description: "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Key of the Goa service in the evaluated design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory of the implementation relative to the project module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Directory of the command relative to the project module. Omitted for an implementation with no command.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Whether the evaluated design uses existing code or reserves the location for new code.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
 		JSONType:    "string",
 		Description: "Safe failure or timeout diagnostic when state is failed; omitted otherwise.",
@@ -28974,6 +29004,36 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_contracts"), tools.DynamicField{}, tools.FixedField("doc_file")},
 		JSONType:    "string",
 		Description: "Path to docs/design/<service_key>.md when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("new_service_code")},
+		JSONType:    "array",
+		Description: "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("new_service_code"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("new_service_code"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Key of the Goa service in the evaluated design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("new_service_code"), tools.DynamicField{}, tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory of the implementation relative to the project module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("new_service_code"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Directory of the command relative to the project module. Omitted for an implementation with no command.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("new_service_code"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Whether the evaluated design uses existing code or reserves the location for new code.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("pulse_streams")},
@@ -38522,6 +38582,36 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Plain-English explanation and fix guidance.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements")},
+		JSONType:    "array",
+		Description: "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Key of the Goa service in the evaluated design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory of the implementation relative to the project module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Directory of the command relative to the project module. Omitted for an implementation with no command.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Whether the evaluated design uses existing code or reserves the location for new code.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
@@ -57676,6 +57766,14 @@ func MarshalGetStoryRefreshResult(v *GetStoryRefreshResult) ([]byte, error) {
 		}
 		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
 	}
+	out.ServicePlacements = make([]*toolhttp.ServicePlacementTransport, len(in.ServicePlacements))
+	for i, val := range in.ServicePlacements {
+		if val == nil {
+			out.ServicePlacements[i] = nil
+			continue
+		}
+		out.ServicePlacements[i] = encodeServicePlacementToServicePlacementTransport(val)
+	}
 	out.Decisions = make([]*toolhttp.DraftDecisionTransport, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
@@ -57739,6 +57837,14 @@ func UnmarshalGetStoryRefreshResult(data []byte) (*GetStoryRefreshResult, error)
 			continue
 		}
 		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
+	}
+	out.ServicePlacements = make([]*ServicePlacement, len(in.ServicePlacements))
+	for i, val := range in.ServicePlacements {
+		if val == nil {
+			out.ServicePlacements[i] = nil
+			continue
+		}
+		out.ServicePlacements[i] = decodeServicePlacementTransportToServicePlacement(val)
 	}
 	out.Decisions = make([]*DraftDecision, len(in.Decisions))
 	for i, val := range in.Decisions {
@@ -57938,6 +58044,14 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		}
 		out.ServiceContracts[i] = encodeStudioServiceContractToStudioServiceContractTransport(val)
 	}
+	out.NewServiceCode = make([]*toolhttp.ServicePlacementTransport, len(in.NewServiceCode))
+	for i, val := range in.NewServiceCode {
+		if val == nil {
+			out.NewServiceCode[i] = nil
+			continue
+		}
+		out.NewServiceCode[i] = encodeServicePlacementToServicePlacementTransport(val)
+	}
 	out.PulseStreams = make([]*toolhttp.StudioPulseStreamTransport, len(in.PulseStreams))
 	for i, val := range in.PulseStreams {
 		if val == nil {
@@ -58122,6 +58236,14 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.ServiceContracts[i] = decodeStudioServiceContractTransportToStudioServiceContract(val)
+	}
+	out.NewServiceCode = make([]*ServicePlacement, len(in.NewServiceCode))
+	for i, val := range in.NewServiceCode {
+		if val == nil {
+			out.NewServiceCode[i] = nil
+			continue
+		}
+		out.NewServiceCode[i] = decodeServicePlacementTransportToServicePlacement(val)
 	}
 	out.PulseStreams = make([]*StudioPulseStream, len(in.PulseStreams))
 	for i, val := range in.PulseStreams {
@@ -60097,6 +60219,14 @@ func MarshalRefreshStoryResult(v *RefreshStoryResult) ([]byte, error) {
 		}
 		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
 	}
+	out.ServicePlacements = make([]*toolhttp.ServicePlacementTransport, len(in.ServicePlacements))
+	for i, val := range in.ServicePlacements {
+		if val == nil {
+			out.ServicePlacements[i] = nil
+			continue
+		}
+		out.ServicePlacements[i] = encodeServicePlacementToServicePlacementTransport(val)
+	}
 	out.Decisions = make([]*toolhttp.DraftDecisionTransport, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
@@ -60160,6 +60290,14 @@ func UnmarshalRefreshStoryResult(data []byte) (*RefreshStoryResult, error) {
 			continue
 		}
 		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
+	}
+	out.ServicePlacements = make([]*ServicePlacement, len(in.ServicePlacements))
+	for i, val := range in.ServicePlacements {
+		if val == nil {
+			out.ServicePlacements[i] = nil
+			continue
+		}
+		out.ServicePlacements[i] = decodeServicePlacementTransportToServicePlacement(val)
 	}
 	out.Decisions = make([]*DraftDecision, len(in.Decisions))
 	for i, val := range in.Decisions {
@@ -71584,6 +71722,13 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "service_placements":
+			if err := validateRefreshStoryResultRootServicePlacementsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.",
+			); err != nil {
+				return err
+			}
 		case "snapshot_digest":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -71615,6 +71760,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 				"eval_outcome",
 				"message",
 				"op_id",
+				"service_placements",
 				"snapshot_digest",
 				"state",
 				"stories",
@@ -71992,6 +72138,90 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 				"line",
 				"message",
 				"target_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultRootServicePlacementsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultRootServicePlacementsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateRefreshStoryResultServicePlacementTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultServicePlacementTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultServicePlacementTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "code":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the evaluated design uses existing code or reserves the location for new code.",
+			); err != nil {
+				return err
+			}
+		case "command_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Directory of the command relative to the project module. Omitted for an implementation with no command.",
+			); err != nil {
+				return err
+			}
+		case "implementation_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Directory of the implementation relative to the project module.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the Goa service in the evaluated design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"code",
+				"command_dir",
+				"implementation_dir",
+				"service_key",
 			})
 		}
 	}
@@ -79762,6 +79992,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "new_service_code":
+			if err := validateRefreshStoryResultRootServicePlacementsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.",
+			); err != nil {
+				return err
+			}
 		case "proposal_flow_keys":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -79890,6 +80127,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"head_verified",
 				"layout_json",
 				"model_json",
+				"new_service_code",
 				"proposal_flow_keys",
 				"proposal_view_key",
 				"pulse_pools",
@@ -90305,6 +90543,16 @@ func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *toolhttp.S
 
 	return res
 }
+func decodeServicePlacementTransportToServicePlacement(v *toolhttp.ServicePlacementTransport) *ServicePlacement {
+	res := &ServicePlacement{
+		ServiceKey:        *v.ServiceKey,
+		ImplementationDir: *v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              *v.Code,
+	}
+
+	return res
+}
 func decodeDraftDecisionTransportToDraftDecision(v *toolhttp.DraftDecisionTransport) *DraftDecision {
 	res := &DraftDecision{
 		Key: *v.Key,
@@ -90410,6 +90658,16 @@ func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesi
 		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
+	}
+
+	return res
+}
+func encodeServicePlacementToServicePlacementTransport(v *ServicePlacement) *toolhttp.ServicePlacementTransport {
+	res := &toolhttp.ServicePlacementTransport{
+		ServiceKey:        &v.ServiceKey,
+		ImplementationDir: &v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              &v.Code,
 	}
 
 	return res

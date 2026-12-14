@@ -842,6 +842,9 @@ type (
 		// unresolved Story keys, missing C4 relationships, or compile errors); empty
 		// when none exist.
 		Diagnostics []*StudioDesignDiagnostic
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacement
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -934,6 +937,10 @@ type (
 		TraceTicks []*TraceTick
 		// Per-service Contract Sheet summaries.
 		ServiceContracts []*StudioServiceContract
+		// Locations the proposed design reserves for the Builder to write new service
+		// code. Empty when the proposal reserves none or the snapshot describes the
+		// current or agreed design.
+		NewServiceCode []*ServicePlacement
 		// Declared Pulse event streams.
 		PulseStreams []*StudioPulseStream
 		// Declared Pulse worker pools.
@@ -1429,6 +1436,9 @@ type (
 		// unresolved Story keys, missing C4 relationships, or compile errors); empty
 		// when none exist.
 		Diagnostics []*StudioDesignDiagnostic
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacement
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
 		// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -3616,6 +3626,19 @@ type (
 	SavedBrief = struct {
 		// Change Card identifier the saved brief belongs to.
 		ChangeID string
+	}
+	// ServicePlacement is a nested type used by the generated JSON contract.
+	ServicePlacement = struct {
+		// Key of the Goa service in the evaluated design.
+		ServiceKey string
+		// Directory of the implementation relative to the project module.
+		ImplementationDir string
+		// Directory of the command relative to the project module. Omitted for an
+		// implementation with no command.
+		CommandDir *string
+		// Whether the evaluated design uses existing code or reserves the location for
+		// new code.
+		Code string
 	}
 	// SkepticDissentResponse is a nested type used by the generated JSON contract.
 	SkepticDissentResponse = struct {

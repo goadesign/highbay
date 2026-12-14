@@ -3696,7 +3696,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -5097,7 +5097,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -7409,6 +7409,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [],
       waitingForProposals: false,
       onNavigate: () => {},
       onAgree: () => {},
@@ -7934,6 +7935,12 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [{
+        service_key: "refunds",
+        implementation_dir: "services/refudns-api",
+        command_dir: "services/refudns-api/cmd/run",
+        code: "new",
+      }],
       waitingForProposals: false,
       onNavigate: noop,
       onAgree: noop,
@@ -7949,6 +7956,9 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
     "Design Overview renders resizable SplitPane between flows and architecture");
+  assertAppearsBefore(proposalHtml, "New code in", "Agree and build", "the reserved folder is visible before Agreement");
+  assert.match(proposalHtml, /New code in <code[^>]*>services\/refudns-api<\/code>/);
+  assert.match(proposalHtml, /Command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
 
   const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
   const inspectHtml = renderToStaticMarkup(React.createElement(InspectView, {

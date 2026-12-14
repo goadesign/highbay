@@ -17794,6 +17794,57 @@ func ValidateGetStoryRefreshResultRecordedDecisionTransport(value *GetStoryRefre
 	return err
 }
 
+// GetStoryRefreshResultServicePlacementTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultServicePlacementTransport struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey *string `json:"service_key"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir *string `json:"implementation_dir"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `json:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code *string `json:"code"`
+}
+
+// ValidateGetStoryRefreshResultServicePlacementTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultServicePlacementTransport(value *GetStoryRefreshResultServicePlacementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ImplementationDir != nil {
+		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
+		}
+	}
+	if value.Code != nil {
+		if !(*value.Code == "existing" || *value.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	return err
+}
+
 // GetStoryRefreshResultStoryActorTransport stores JSON fields until they have been validated.
 type GetStoryRefreshResultStoryActorTransport struct {
 	// Story-scoped actor key.
@@ -18076,6 +18127,9 @@ type GetStoryRefreshResultTransport struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*GetStoryRefreshResultStudioDesignDiagnosticTransport `json:"diagnostics"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*GetStoryRefreshResultServicePlacementTransport `json:"service_placements"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -18102,6 +18156,9 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 	}
 	if value.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if value.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
 	}
 	if value.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
@@ -18135,6 +18192,13 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 	for _, e := range value.Diagnostics {
 		if e != nil {
 			if err2 := ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateGetStoryRefreshResultServicePlacementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -18795,6 +18859,57 @@ func ValidateGetStudioSnapshotResultRevisionOptionTransport(value *GetStudioSnap
 			if err2 := ValidateGetStudioSnapshotResultStudioProposedDeltaTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultServicePlacementTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultServicePlacementTransport struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey *string `json:"service_key"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir *string `json:"implementation_dir"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `json:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code *string `json:"code"`
+}
+
+// ValidateGetStudioSnapshotResultServicePlacementTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultServicePlacementTransport(value *GetStudioSnapshotResultServicePlacementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ImplementationDir != nil {
+		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
+		}
+	}
+	if value.Code != nil {
+		if !(*value.Code == "existing" || *value.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
 		}
 	}
 	return err
@@ -21326,6 +21441,10 @@ type GetStudioSnapshotResultTransport struct {
 	TraceTicks []*GetStudioSnapshotResultTraceTickTransport `json:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*GetStudioSnapshotResultStudioServiceContractTransport `json:"service_contracts"`
+	// Locations the proposed design reserves for the Builder to write new service
+	// code. Empty when the proposal reserves none or the snapshot describes the
+	// current or agreed design.
+	NewServiceCode []*GetStudioSnapshotResultServicePlacementTransport `json:"new_service_code"`
 	// Declared Pulse event streams.
 	PulseStreams []*GetStudioSnapshotResultStudioPulseStreamTransport `json:"pulse_streams"`
 	// Declared Pulse worker pools.
@@ -21421,6 +21540,9 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	}
 	if value.ServiceContracts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "body"))
+	}
+	if value.NewServiceCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("new_service_code", "body"))
 	}
 	if value.PulseStreams == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("pulse_streams", "body"))
@@ -21554,6 +21676,13 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	for _, e := range value.ServiceContracts {
 		if e != nil {
 			if err2 := ValidateGetStudioSnapshotResultStudioServiceContractTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.NewServiceCode {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultServicePlacementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -29262,6 +29391,57 @@ func ValidateRefreshStoryResultRecordedDecisionTransport(value *RefreshStoryResu
 	return err
 }
 
+// RefreshStoryResultServicePlacementTransport stores JSON fields until they have been validated.
+type RefreshStoryResultServicePlacementTransport struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey *string `json:"service_key"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir *string `json:"implementation_dir"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `json:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code *string `json:"code"`
+}
+
+// ValidateRefreshStoryResultServicePlacementTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultServicePlacementTransport(value *RefreshStoryResultServicePlacementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ImplementationDir != nil {
+		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
+		}
+	}
+	if value.Code != nil {
+		if !(*value.Code == "existing" || *value.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	return err
+}
+
 // RefreshStoryResultStoryActorTransport stores JSON fields until they have been validated.
 type RefreshStoryResultStoryActorTransport struct {
 	// Story-scoped actor key.
@@ -29544,6 +29724,9 @@ type RefreshStoryResultTransport struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*RefreshStoryResultStudioDesignDiagnosticTransport `json:"diagnostics"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*RefreshStoryResultServicePlacementTransport `json:"service_placements"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -29570,6 +29753,9 @@ func ValidateRefreshStoryResultTransport(value *RefreshStoryResultTransport) (er
 	}
 	if value.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if value.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
 	}
 	if value.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
@@ -29603,6 +29789,13 @@ func ValidateRefreshStoryResultTransport(value *RefreshStoryResultTransport) (er
 	for _, e := range value.Diagnostics {
 		if e != nil {
 			if err2 := ValidateRefreshStoryResultStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateRefreshStoryResultServicePlacementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -54684,6 +54877,14 @@ func EncodeGetStoryRefreshResult(in *highbay.StoryRefresh) ([]byte, error) {
 			}
 			body.Diagnostics[i] = encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTransport(val)
 		}
+		body.ServicePlacements = make([]*GetStoryRefreshResultServicePlacementTransport, len(in.ServicePlacements))
+		for i, val := range in.ServicePlacements {
+			if val == nil {
+				body.ServicePlacements[i] = nil
+				continue
+			}
+			body.ServicePlacements[i] = encodeServicePlacementToGetStoryRefreshResultServicePlacementTransport(val)
+		}
 		body.Decisions = make([]*GetStoryRefreshResultDraftDecisionTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
 			if val == nil {
@@ -54874,6 +55075,14 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 				continue
 			}
 			body.ServiceContracts[i] = encodeStudioServiceContractToGetStudioSnapshotResultStudioServiceContractTransport(val)
+		}
+		body.NewServiceCode = make([]*GetStudioSnapshotResultServicePlacementTransport, len(in.NewServiceCode))
+		for i, val := range in.NewServiceCode {
+			if val == nil {
+				body.NewServiceCode[i] = nil
+				continue
+			}
+			body.NewServiceCode[i] = encodeServicePlacementToGetStudioSnapshotResultServicePlacementTransport(val)
 		}
 		body.PulseStreams = make([]*GetStudioSnapshotResultStudioPulseStreamTransport, len(in.PulseStreams))
 		for i, val := range in.PulseStreams {
@@ -55851,6 +56060,14 @@ func EncodeRefreshStoryResult(in *highbay.StoryRefresh) ([]byte, error) {
 				continue
 			}
 			body.Diagnostics[i] = encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTransport(val)
+		}
+		body.ServicePlacements = make([]*RefreshStoryResultServicePlacementTransport, len(in.ServicePlacements))
+		for i, val := range in.ServicePlacements {
+			if val == nil {
+				body.ServicePlacements[i] = nil
+				continue
+			}
+			body.ServicePlacements[i] = encodeServicePlacementToRefreshStoryResultServicePlacementTransport(val)
 		}
 		body.Decisions = make([]*RefreshStoryResultDraftDecisionTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
@@ -70005,6 +70222,39 @@ func encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport2(v *highbay.S
 func encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport3(v *highbay.SavedBrief) *SubmitDesignReviewResultSavedBriefTransport {
 	res := &SubmitDesignReviewResultSavedBriefTransport{
 		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeServicePlacementToGetStoryRefreshResultServicePlacementTransport(v *highbay.ServicePlacement) *GetStoryRefreshResultServicePlacementTransport {
+	res := &GetStoryRefreshResultServicePlacementTransport{
+		ServiceKey:        &v.ServiceKey,
+		ImplementationDir: &v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              &v.Code,
+	}
+
+	return res
+}
+
+func encodeServicePlacementToGetStudioSnapshotResultServicePlacementTransport(v *highbay.ServicePlacement) *GetStudioSnapshotResultServicePlacementTransport {
+	res := &GetStudioSnapshotResultServicePlacementTransport{
+		ServiceKey:        &v.ServiceKey,
+		ImplementationDir: &v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              &v.Code,
+	}
+
+	return res
+}
+
+func encodeServicePlacementToRefreshStoryResultServicePlacementTransport(v *highbay.ServicePlacement) *RefreshStoryResultServicePlacementTransport {
+	res := &RefreshStoryResultServicePlacementTransport{
+		ServiceKey:        &v.ServiceKey,
+		ImplementationDir: &v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              &v.Code,
 	}
 
 	return res

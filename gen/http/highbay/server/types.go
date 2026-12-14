@@ -1679,6 +1679,9 @@ type RefreshStoryResponseBody struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*ServicePlacementResponseBody `form:"service_placements" json:"service_placements" xml:"service_placements"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -1723,6 +1726,9 @@ type GetStoryRefreshResponseBody struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*ServicePlacementResponseBody `form:"service_placements" json:"service_placements" xml:"service_placements"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -3234,6 +3240,10 @@ type GetStudioSnapshotResponseBody struct {
 	TraceTicks []*TraceTickResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts" json:"service_contracts" xml:"service_contracts"`
+	// Locations the proposed design reserves for the Builder to write new service
+	// code. Empty when the proposal reserves none or the snapshot describes the
+	// current or agreed design.
+	NewServiceCode []*ServicePlacementResponseBody `form:"new_service_code" json:"new_service_code" xml:"new_service_code"`
 	// Declared Pulse event streams.
 	PulseStreams []*StudioPulseStreamResponseBody `form:"pulse_streams" json:"pulse_streams" xml:"pulse_streams"`
 	// Declared Pulse worker pools.
@@ -12877,6 +12887,20 @@ type StudioDesignDiagnosticResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ServicePlacementResponseBody is used to define fields on response body types.
+type ServicePlacementResponseBody struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir string `form:"implementation_dir" json:"implementation_dir" xml:"implementation_dir"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `form:"command_dir,omitempty" json:"command_dir,omitempty" xml:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code string `form:"code" json:"code" xml:"code"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -30950,6 +30974,18 @@ func NewRefreshStoryResponseBody(res *highbay.StoryRefresh) *RefreshStoryRespons
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
 	}
+	if res.ServicePlacements != nil {
+		body.ServicePlacements = make([]*ServicePlacementResponseBody, len(res.ServicePlacements))
+		for i, val := range res.ServicePlacements {
+			if val == nil {
+				body.ServicePlacements[i] = nil
+				continue
+			}
+			body.ServicePlacements[i] = marshalHighbayServicePlacementToServicePlacementResponseBody(val)
+		}
+	} else {
+		body.ServicePlacements = []*ServicePlacementResponseBody{}
+	}
 	if res.Decisions != nil {
 		body.Decisions = make([]*DraftDecisionResponseBody, len(res.Decisions))
 		for i, val := range res.Decisions {
@@ -31012,6 +31048,18 @@ func NewGetStoryRefreshResponseBody(res *highbay.StoryRefresh) *GetStoryRefreshR
 		}
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
+	}
+	if res.ServicePlacements != nil {
+		body.ServicePlacements = make([]*ServicePlacementResponseBody, len(res.ServicePlacements))
+		for i, val := range res.ServicePlacements {
+			if val == nil {
+				body.ServicePlacements[i] = nil
+				continue
+			}
+			body.ServicePlacements[i] = marshalHighbayServicePlacementToServicePlacementResponseBody(val)
+		}
+	} else {
+		body.ServicePlacements = []*ServicePlacementResponseBody{}
 	}
 	if res.Decisions != nil {
 		body.Decisions = make([]*DraftDecisionResponseBody, len(res.Decisions))
@@ -34019,6 +34067,18 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.ServiceContracts = []*StudioServiceContractResponseBody{}
+	}
+	if res.NewServiceCode != nil {
+		body.NewServiceCode = make([]*ServicePlacementResponseBody, len(res.NewServiceCode))
+		for i, val := range res.NewServiceCode {
+			if val == nil {
+				body.NewServiceCode[i] = nil
+				continue
+			}
+			body.NewServiceCode[i] = marshalHighbayServicePlacementToServicePlacementResponseBody(val)
+		}
+	} else {
+		body.NewServiceCode = []*ServicePlacementResponseBody{}
 	}
 	if res.PulseStreams != nil {
 		body.PulseStreams = make([]*StudioPulseStreamResponseBody, len(res.PulseStreams))

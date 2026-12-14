@@ -12,15 +12,136 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestResolveProjectServiceLocationsReservesDeclaredProjectPaths proves that
+// the Architect can place a new service alongside a project-owned command.
+func TestResolveProjectServiceLocationsReservesDeclaredProjectPaths(t *testing.T) {
+	const orders = "example.com/project/gen/orders"
+	refunds := importguard.ServiceLocation{
+		Composition:    importguard.ProjectComposition,
+		Implementation: "services/refunds-api",
+		Command:        "services/refunds-api/cmd/refunds",
+	}
+	locations, newCode, issues := ResolveProjectServiceLocations(
+		map[string]string{"orders": orders, "refunds": "example.com/project/gen/refunds"},
+		ProjectServiceLayout{
+			Packages: []ProjectPackage{
+				{Path: "example.com/project/orders", Directory: "orders", Imports: []string{orders}},
+				{Name: "main", Directory: "cmd/orders", Imports: []string{orders, "example.com/project/orders"}},
+			},
+			Selections: map[string]ProjectServiceSelection{
+				"refunds": {Implementation: refunds.Implementation, Command: refunds.Command},
+			},
+		},
+	)
+	assert.Empty(t, issues)
+	assert.Equal(t, refunds, locations["refunds"])
+	assert.Equal(t, []string{"refunds"}, newCode)
+}
+
+// TestNewServicePlacementUsesPinnedCommandOwnership covers the ownership
+// table before any service package has been written.
+func TestNewServicePlacementUsesPinnedCommandOwnership(t *testing.T) {
+	const contract = "example.com/project/gen/orders"
+	const service = "refunds"
+	canonical := importguard.HighbayServiceLocation(service)
+	custom := ProjectServiceSelection{
+		Implementation: "services/refunds-api", Command: "services/refunds-api/cmd/run",
+	}
+	canonicalPair := ProjectServiceSelection{Implementation: canonical.Implementation, Command: canonical.Command}
+	project := ProjectServiceLayout{
+		Packages: []ProjectPackage{
+			{Path: "example.com/project/orders", Directory: "orders", Imports: []string{contract}},
+			{Name: "main", Directory: "cmd/orders", Imports: []string{contract, "example.com/project/orders"}},
+		},
+	}
+	for _, row := range []struct {
+		name       string
+		project    ProjectServiceLayout
+		selection  ProjectServiceSelection
+		want       importguard.Composition
+		diagnostic string
+	}{
+		{name: "unpublished design", project: ProjectServiceLayout{UnpublishedDesignOnly: true}, want: importguard.HighbayComposition},
+		{name: "managed repository", project: ProjectServiceLayout{Managed: map[string]bool{"orders": true}}, want: importguard.HighbayComposition},
+		{name: "managed canonical pair", project: ProjectServiceLayout{Managed: map[string]bool{"orders": true}}, selection: canonicalPair, want: importguard.HighbayComposition},
+		{name: "managed other paths", project: ProjectServiceLayout{Managed: map[string]bool{"orders": true}}, selection: custom, diagnostic: canonical.Command},
+		{name: "project canonical pair", project: project, selection: canonicalPair, want: importguard.ProjectComposition},
+		{name: "project other paths", project: project, selection: custom, want: importguard.ProjectComposition},
+		{name: "project no declaration", project: project, diagnostic: "orders uses implementation orders and command cmd/orders"},
+		{name: "populated without command", project: ProjectServiceLayout{Occupied: map[string]bool{"app.go": true}}, diagnostic: "Declare both"},
+		{name: "declared without command", project: ProjectServiceLayout{Occupied: map[string]bool{"app.go": true}}, selection: custom, want: importguard.ProjectComposition},
+		{name: "partial pair", project: project, selection: ProjectServiceSelection{Implementation: custom.Implementation}, diagnostic: "Declare both"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			row.project.Selections = map[string]ProjectServiceSelection{service: row.selection}
+			locations, keys, issues := ResolveProjectServiceLocations(
+				map[string]string{"orders": contract, service: "example.com/project/gen/refunds"}, row.project,
+			)
+			if row.diagnostic != "" {
+				assert.NotContains(t, locations, service)
+				assert.NotContains(t, keys, service)
+				assert.ErrorContains(t, issues[service], row.diagnostic)
+				return
+			}
+			assert.NotContains(t, issues, service)
+			assert.Contains(t, keys, service)
+			assert.Equal(t, row.want, locations[service].Composition)
+		})
+	}
+}
+
+// TestNewServicePlacementRefusesExistingOwnership protects the repository
+// entries a declared Builder location could otherwise absorb.
+func TestNewServicePlacementRefusesExistingOwnership(t *testing.T) {
+	const service = "refunds"
+	const dir = "services/refunds-api"
+	command := dir + "/cmd/run"
+	for _, row := range []struct {
+		name, implementation, command, diagnostic string
+		occupied                                  map[string]bool
+		published                                 map[string]importguard.ServiceLocation
+	}{
+		{name: "source exists", occupied: map[string]bool{dir + "/site.go": true}, diagnostic: "take over"},
+		{name: "symlink ancestor", occupied: map[string]bool{"services": false}, diagnostic: "blocked by services"},
+		{name: "nested module", occupied: map[string]bool{"services/go.mod": true}, diagnostic: "inside a nested module"},
+		{name: "generated root", command: "gen/refunds", diagnostic: "invalid directory"},
+		{name: "escapes module", implementation: "../refunds", diagnostic: "invalid directory"},
+		{name: "same package", command: dir, diagnostic: "separate implementation and command"},
+		{name: "published service", published: map[string]importguard.ServiceLocation{
+			service: {Composition: importguard.ProjectComposition, Implementation: "orders", Command: "cmd/orders"},
+		}, diagnostic: "published service"},
+		{name: "another service's command", command: "cmd/orders", published: map[string]importguard.ServiceLocation{
+			"orders": {Composition: importguard.ProjectComposition, Implementation: "orders", Command: "cmd/orders"},
+		}, diagnostic: "share command package"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			placement := ProjectServiceSelection{Implementation: dir, Command: command}
+			if row.implementation != "" {
+				placement.Implementation = row.implementation
+			}
+			if row.command != "" {
+				placement.Command = row.command
+			}
+			locations, pending, issues := ResolveProjectServiceLocations(
+				map[string]string{service: "example.com/project/gen/refunds"},
+				ProjectServiceLayout{Occupied: row.occupied, Published: row.published,
+					Selections: map[string]ProjectServiceSelection{service: placement}},
+			)
+			assert.Empty(t, locations)
+			assert.Empty(t, pending)
+			assert.ErrorContains(t, issues[service], row.diagnostic)
+		})
+	}
+}
+
 // TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand proves
 // that a prior Agreement cannot authorize regenerating a published service
 // once the package graph and command digests no longer establish ownership.
 func TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand(t *testing.T) {
 	const service = "orders"
 	contracts := map[string]string{service: "example.com/adopted/gen/orders"}
-	locations, issues := ResolveProjectServiceLocations(contracts, ProjectServiceLayout{
-		Published: map[string]bool{service: true},
-		Agreed:    map[string]importguard.ServiceLocation{service: importguard.HighbayServiceLocation(service)},
+	locations, _, issues := ResolveProjectServiceLocations(contracts, ProjectServiceLayout{
+		Published: map[string]importguard.ServiceLocation{service: importguard.HighbayServiceLocation(service)},
 	})
 	assert.Empty(t, locations)
 	assert.ErrorIs(t, issues[service], ErrServiceImplementationMissing)
@@ -135,7 +256,7 @@ func TestResolveProjectServiceLocationsRejectsUnassignableLayout(t *testing.T) {
 	const orders = "example.com/adopted/gen/orders"
 	const shipping = "example.com/adopted/gen/shipping"
 	t.Run("module root implementation", func(t *testing.T) {
-		locations, issues := ResolveProjectServiceLocations(map[string]string{"orders": orders}, ProjectServiceLayout{
+		locations, _, issues := ResolveProjectServiceLocations(map[string]string{"orders": orders}, ProjectServiceLayout{
 			Packages: []ProjectPackage{
 				{Path: "example.com/adopted", Directory: ".", Name: "orders", Imports: []string{orders}},
 			},
@@ -145,7 +266,7 @@ func TestResolveProjectServiceLocationsRejectsUnassignableLayout(t *testing.T) {
 	})
 	t.Run("shared command", func(t *testing.T) {
 		contracts := map[string]string{"orders": orders, "shipping": shipping}
-		locations, issues := ResolveProjectServiceLocations(contracts, ProjectServiceLayout{
+		locations, _, issues := ResolveProjectServiceLocations(contracts, ProjectServiceLayout{
 			Packages: []ProjectPackage{
 				{Path: "example.com/adopted/orders", Directory: "orders", Name: "orders", Imports: []string{orders}},
 				{Path: "example.com/adopted/shipping", Directory: "shipping", Name: "shipping", Imports: []string{shipping}},

@@ -968,6 +968,9 @@ type (
 		// unresolved Story keys, missing C4 relationships, or compile errors); empty
 		// when none exist.
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacementTransport `json:"service_placements"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
 		// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -1066,6 +1069,10 @@ type (
 		TraceTicks []*TraceTickTransport `json:"trace_ticks"`
 		// Per-service Contract Sheet summaries.
 		ServiceContracts []*StudioServiceContractTransport `json:"service_contracts"`
+		// Locations the proposed design reserves for the Builder to write new service
+		// code. Empty when the proposal reserves none or the snapshot describes the
+		// current or agreed design.
+		NewServiceCode []*ServicePlacementTransport `json:"new_service_code"`
 		// Declared Pulse event streams.
 		PulseStreams []*StudioPulseStreamTransport `json:"pulse_streams"`
 		// Declared Pulse worker pools.
@@ -1645,6 +1652,9 @@ type (
 		// unresolved Story keys, missing C4 relationships, or compile errors); empty
 		// when none exist.
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacementTransport `json:"service_placements"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
 		// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -4441,6 +4451,22 @@ type (
 	SavedBriefTransport struct {
 		// Change Card identifier the saved brief belongs to.
 		ChangeID *string `json:"change_id"`
+	}
+	// ServicePlacementTransport is the internal JSON transport type for ServicePlacementTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServicePlacementTransport struct {
+		// Key of the Goa service in the evaluated design.
+		ServiceKey *string `json:"service_key"`
+		// Directory of the implementation relative to the project module.
+		ImplementationDir *string `json:"implementation_dir"`
+		// Directory of the command relative to the project module. Omitted for an
+		// implementation with no command.
+		CommandDir *string `json:"command_dir,omitempty"`
+		// Whether the evaluated design uses existing code or reserves the location for
+		// new code.
+		Code *string `json:"code"`
 	}
 	// SkepticDissentResponseTransport is the internal JSON transport type for SkepticDissentResponseTransport.
 	// It lives in the toolset-local http package and is used only for JSON

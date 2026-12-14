@@ -290,14 +290,7 @@ func computeStudioAgreementReadiness(
 				d.Code, d.Message,
 			)
 			if d.Code == "service_location" {
-				serviceName := "this service"
-				for _, service := range base.systemEval.ServiceContracts {
-					if service.ServiceKey == derefStr(target) {
-						serviceName = service.Title
-						break
-					}
-				}
-				message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", serviceName)
+				message = serviceLocationMessage(base.systemEval.ServiceContracts, derefStr(target))
 			}
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind: "diagnostic", TargetKey: target, Message: message,
@@ -349,6 +342,19 @@ func computeStudioAgreementReadiness(
 		State:    "ready",
 		Blockers: []*genhighbay.StudioAgreementBlocker{},
 	}
+}
+
+// serviceLocationMessage gives the person the same next action in Design
+// checks and the Agreement blocker.
+func serviceLocationMessage(services []*genhighbay.StudioServiceContract, key string) string {
+	name := "this service"
+	for _, service := range services {
+		if service.ServiceKey == key {
+			name = service.Title
+			break
+		}
+	}
+	return fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", name)
 }
 
 // isExemptUnfinishedFlowDiagnostic reports whether d is an unbound Story draft

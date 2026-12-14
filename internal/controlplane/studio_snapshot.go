@@ -109,6 +109,7 @@ func buildStudioSnapshotFromEval(
 		DefectsToRecheck:    []string{},
 		TraceTicks:          []*genhighbay.TraceTick{},
 		ServiceContracts:    []*genhighbay.StudioServiceContract{},
+		NewServiceCode:      []*genhighbay.ServicePlacement{},
 		PulseStreams:        []*genhighbay.StudioPulseStream{},
 		PulsePools:          []*genhighbay.StudioPulsePool{},
 		DesignDocs:          emptyStudioDesignDocs(),
@@ -134,9 +135,20 @@ func buildStudioSnapshotFromEval(
 		res.DecisionRemovals = nonNilSlice(assessment.removals)
 		res.TraceTicks = nonNilSlice(sysEval.TraceTicks)
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
+		if subjectKind == "proposal" {
+			res.NewServiceCode = servicePlacements(sysEval, sysEval.NewServiceCode)
+		}
 		res.PulseStreams = nonNilSlice(sysEval.PulseStreams)
 		res.PulsePools = nonNilSlice(sysEval.PulsePools)
-		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
+		for _, diag := range sysEval.Diagnostics {
+			if diag.Code == "service_location" {
+				person := *diag
+				person.Message = serviceLocationMessage(sysEval.ServiceContracts, derefStr(diag.TargetKey))
+				res.Diagnostics = append(res.Diagnostics, &person)
+			} else {
+				res.Diagnostics = append(res.Diagnostics, diag)
+			}
+		}
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, authoredDecisions)
 	if subjectKind == "proposal" && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {

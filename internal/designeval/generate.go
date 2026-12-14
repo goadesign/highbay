@@ -4,6 +4,8 @@ package designeval
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -62,41 +64,55 @@ func (e *Evaluator) GenerateRepository(
 	if !snapshot.HasC4ServiceDesign() {
 		return e.Generate(ctx, snapshot)
 	}
-	managed, err := genpublish.ManagedServiceCommands(root)
+	managed, outputs, err := genpublish.ServiceOwnership(root)
 	if err != nil {
 		return nil, err
 	}
-	previous, err := publishedServiceKeys(root, snapshot.Files)
-	if err != nil {
+	raw, err := root.ReadFile(importguard.InventoryPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
+	}
+	var published map[string]importguard.ServiceLocation
+	if err == nil {
+		published, err = importguard.DecodeInventoryLocations(raw)
+		if err != nil {
+			return nil, err
+		}
 	}
 	packages, err := ReadProjectPackages(ctx, root.Name())
 	if err != nil {
 		return nil, err
 	}
-	locations := make(map[string]importguard.ServiceLocation, len(managed))
-	for key := range managed {
-		locations[key] = importguard.HighbayServiceLocation(key)
-	}
-	return e.generateSources(ctx, snapshot, studioGeneration{
-		composition: projectComposition, packages: packages, locations: locations, previous: previous,
+	occupied := make(map[string]bool)
+	err = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if entry.Name() == ".git" || entry.Name() == ".highbay" || entry.Name() == ".highbay-draft" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		occupied[name] = entry.Type().IsRegular()
+		return nil
 	})
-}
-
-// publishedServiceKeys reads the recorded service names without interpreting
-// an earlier inventory as proof of ownership. Before the first publication,
-// a module with application code may already implement its declared services.
-func publishedServiceKeys(root *os.Root, files map[string]string) (map[string]bool, error) {
-	keys, err := importguard.ReadInventoryKeys(root)
-	if err != nil || keys != nil {
-		return keys, err
+	if err != nil {
+		return nil, err
 	}
-	for name := range files {
-		if IsApplicationGoSource(name) {
-			return AuthoredServiceKeys(files), nil
+	designOnly := UnpublishedDesignOnly(occupied)
+	for name := range outputs {
+		if occupied[name] {
+			delete(occupied, name)
 		}
 	}
-	return map[string]bool{}, nil
+	return e.generateSources(ctx, snapshot, studioGeneration{
+		composition: projectComposition,
+		project: &ProjectServiceLayout{
+			Packages: packages, Managed: managed, Published: published,
+			Occupied: occupied, UnpublishedDesignOnly: designOnly,
+		},
+	})
 }
 
 // generateSources holds an evaluator slot until generation releases its staged inputs.

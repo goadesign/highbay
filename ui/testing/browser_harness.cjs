@@ -953,6 +953,7 @@ async function main() {
     };
     if (input.goa_source) await runGoaSourceScenario(dt, input, facts);
     else if (input.milestones) await runMilestonesScenario(dt, input, facts);
+    else if (input.service_placement) await runServicePlacementScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
@@ -964,6 +965,48 @@ async function main() {
   } finally {
     dt.close();
   }
+}
+
+// runServicePlacementScenario reads both placement states from saved
+// proposals and opens the person's Design checks in the unresolved case.
+async function runServicePlacementScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views" + input.choosing_url + "#link=" + input.link);
+  const showChecks = () => evaluate(tab, `Array.from(document.querySelectorAll("button"))
+    .find((button) => button.textContent.trim() === "View design checks")?.click()`);
+  if ((await until(tab, `Array.from(document.querySelectorAll("button"))
+    .some((button) => button.textContent.trim() === "View design checks")`)).timed_out) {
+    throw new Error("The proposal did not offer Design checks: " + await evaluate(tab, "document.body.innerText"));
+  }
+  await showChecks();
+  const personText = `(() => {
+    const text = document.querySelector("dialog[open]")?.innerText ?? "";
+    return text.includes("Refunds") && text.includes("The Architect") && !/implementationPackage|commandPackage|no committed implementation/.test(text);
+  })()`;
+  if ((await until(tab, personText)).timed_out) {
+    throw new Error("Design checks did not present the person's location diagnostic: " + await evaluate(tab, "document.body.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "service-placement-choosing", async () => {
+    if (!await evaluate(tab, 'Boolean(document.querySelector("dialog[open]"))')) await showChecks();
+  });
+  await navigate(tab, input.origin + "/views" + input.reserved_url);
+  const placement = `(() => {
+    const text = document.querySelector(".proposal-agreement")?.innerText ?? "";
+    return text.includes("New code in services/refudns-api") && text.includes("Command in services/refudns-api/cmd/run");
+  })()`;
+  if ((await until(tab, placement)).timed_out) {
+    throw new Error("The reserved service paths did not appear: " + await evaluate(tab, "document.body.innerText"));
+  }
+  for (const [width, height] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
+    if (!await evaluate(tab, "document.documentElement.scrollWidth <= innerWidth")) {
+      throw new Error("The reserved paths overflow at " + width + " pixels");
+    }
+  }
+  await captureBriefScreens(tab, input.capture_directory, "service-placement-reserved", async () => {
+    await evaluate(tab, 'document.querySelector("[aria-label=\\\"New service code\\\"]")?.scrollIntoView({ block: "center" })');
+  });
 }
 
 // runGoaSourceScenario follows a real Markdown link into the committed Go files.

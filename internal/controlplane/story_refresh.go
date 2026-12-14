@@ -22,7 +22,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
-	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -44,8 +43,6 @@ type (
 		architecture *savedArchitecture
 		// systemEval holds the evaluated 4-layer SystemEvaluation when evaluated.
 		systemEval *designeval.SystemEvaluation
-		// baseline is evaluated when an unmatched service needs a comparison.
-		baseline *proposalServiceBaseline
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
 		// revisions is the saved design order observed when evaluating the draft.
@@ -107,17 +104,12 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the evaluated 4-layer SystemEvaluation.
 		systemEval *designeval.SystemEvaluation
-		// baseline belongs to this pinned draft evaluation and can be reused
-		// when the Architect proposes its result.
-		baseline *proposalServiceBaseline
 		// listWrite identifies every persisted list change, including take recovery.
 		listWrite uint64
 		// madeFrom is the immutable list read alongside the evaluated draft.
 		madeFrom *madeFromSnapshot
 		// revisions preserves the exact earlier designs available at this refresh.
 		revisions []draftDesignRevision
-		// agreed records the last accepted service locations of the dropped build.
-		agreed map[string]importguard.ServiceLocation
 		// dropNote remains visible until a revision saves this generation.
 		dropNote bool
 		// diagnostic holds the safe failure or timeout message when state is
@@ -207,7 +199,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	c.storyRefreshMu.Lock()
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
-		slices.Equal(current.revisions, order.revisions) && maps.Equal(current.agreed, order.agreed) &&
+		slices.Equal(current.revisions, order) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
 		c.storyRefreshMu.Unlock()
@@ -237,8 +229,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		files:          files,
 		prepared:       prepared,
 		madeFrom:       &snapshot,
-		revisions:      order.revisions,
-		agreed:         order.agreed,
+		revisions:      order,
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
 	}
@@ -346,7 +337,6 @@ func (c *ControlPlane) runStoryRefresh(
 	authored, manifests := splitAuthoredAndManifests(files)
 	var repo, prefix string
 	var sysEval *designeval.SystemEvaluation
-	var baseline *proposalServiceBaseline
 	var err error
 	commit := op.madeFrom.Start.ProjectCommit
 	if commit != "" {
@@ -357,7 +347,7 @@ func (c *ControlPlane) runStoryRefresh(
 	}
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
-		baseline, err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), authored, sysEval, op.agreed)
+		err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), sysEval)
 	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
@@ -400,7 +390,6 @@ func (c *ControlPlane) runStoryRefresh(
 	op.state = storyRefreshStateSucceeded
 	op.evalOutcome = sysEval.Outcome
 	op.systemEval = sysEval
-	op.baseline = baseline
 	op.designDeps = maps.Clone(sysEval.DesignDeps)
 	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
@@ -471,7 +460,6 @@ func (c *ControlPlane) adoptStoryRefresh(
 		stories:      cloneStorySummaries(op.stories),
 		architecture: op.architecture,
 		systemEval:   op.systemEval,
-		baseline:     op.baseline,
 		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 		revisions:    slices.Clone(op.revisions),
 	}, nil
@@ -690,26 +678,28 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 	folder = filepath.Join(folder, draftFolderName)
 	if op == nil {
 		return &genhighbay.StoryRefresh{
-			State:            storyRefreshStateNone,
-			DraftFolder:      folder,
-			Stories:          []*genhighbay.StorySummary{},
-			Diagnostics:      []*genhighbay.StudioDesignDiagnostic{},
-			Decisions:        []*genhighbay.DraftDecision{},
-			DecisionRemovals: []*genhighbay.DecisionRemoval{},
-			Message:          "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
+			State:             storyRefreshStateNone,
+			DraftFolder:       folder,
+			Stories:           []*genhighbay.StorySummary{},
+			Diagnostics:       []*genhighbay.StudioDesignDiagnostic{},
+			ServicePlacements: []*genhighbay.ServicePlacement{},
+			Decisions:         []*genhighbay.DraftDecision{},
+			DecisionRemovals:  []*genhighbay.DecisionRemoval{},
+			Message:           "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
 		}
 	}
 	id := op.id
 	digest := op.snapshotDigest
 	res := &genhighbay.StoryRefresh{
-		OpID:             &id,
-		DraftFolder:      folder,
-		State:            op.state,
-		SnapshotDigest:   &digest,
-		Stories:          []*genhighbay.StorySummary{},
-		Diagnostics:      []*genhighbay.StudioDesignDiagnostic{},
-		Decisions:        []*genhighbay.DraftDecision{},
-		DecisionRemovals: []*genhighbay.DecisionRemoval{},
+		OpID:              &id,
+		DraftFolder:       folder,
+		State:             op.state,
+		SnapshotDigest:    &digest,
+		Stories:           []*genhighbay.StorySummary{},
+		Diagnostics:       []*genhighbay.StudioDesignDiagnostic{},
+		ServicePlacements: []*genhighbay.ServicePlacement{},
+		Decisions:         []*genhighbay.DraftDecision{},
+		DecisionRemovals:  []*genhighbay.DecisionRemoval{},
 	}
 	if op.evalOutcome != "" {
 		outcome := op.evalOutcome
@@ -725,6 +715,9 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			op.id, op.snapshotDigest,
 		)
 	case storyRefreshStateSucceeded:
+		if op.systemEval != nil {
+			res.ServicePlacements = servicePlacements(op.systemEval, slices.Sorted(maps.Keys(op.systemEval.ServiceLocations)))
+		}
 		res.Stories = storySummaryItems(op.stories)
 		if len(res.Stories) == 0 {
 			res.Message = fmt.Sprintf(

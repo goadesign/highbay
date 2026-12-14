@@ -383,7 +383,7 @@ func TestPublishPreservesEditedServiceComposition(t *testing.T) {
 	}
 	_, err = Publish(t.Context(), root, generated)
 	require.NoError(t, err)
-	managed, err := ManagedServiceCommands(root)
+	managed, _, err := ServiceOwnership(root)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]bool{"worker": true}, managed)
 
@@ -391,7 +391,7 @@ func TestPublishPreservesEditedServiceComposition(t *testing.T) {
 	require.NoError(t, root.WriteFile(main, mainBytes, 0o644))
 	depsBytes, err := root.ReadFile(dependencies)
 	require.NoError(t, err)
-	managed, err = ManagedServiceCommands(root)
+	managed, _, err = ServiceOwnership(root)
 	require.NoError(t, err)
 	assert.Empty(t, managed)
 
@@ -447,7 +447,7 @@ func TestPublishFinishesInitialServiceComposition(t *testing.T) {
 	require.NoError(t, writeManifest(root, ManifestPath, side.next))
 	require.NoError(t, writeSideFile(root, main, append([]byte(goMarker), generated[main]...)))
 
-	managed, err := ManagedServiceCommands(root)
+	managed, _, err := ServiceOwnership(root)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]bool{"worker": true}, managed)
 	_, err = Publish(t.Context(), root, generated)

@@ -20,53 +20,23 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
-// proposalServiceBaseline holds the committed design used to tell an added
-// service from a service whose repository binding needs repair.
-type proposalServiceBaseline struct {
-	evaluation *designeval.SystemEvaluation
-	design     preparedDesignCommit
-}
-
 // resolveProposalServices saves the locations the Architect can propose and
-// returns any baseline it read. The usual Agreement readiness check consumes
-// the same diagnostics the Architect sees while evaluating the draft.
+// the locations that need code. Agreement uses those same placements.
 func (c *ControlPlane) resolveProposalServices(
-	ctx context.Context, repo, prefix, commit string, authored map[string]string,
-	eval *designeval.SystemEvaluation, agreed map[string]importguard.ServiceLocation,
-) (*proposalServiceBaseline, error) {
+	ctx context.Context, repo, prefix, commit string, eval *designeval.SystemEvaluation,
+) error {
 	project := designeval.ProjectServiceLayout{UnpublishedDesignOnly: commit == ""}
-	var baseline *proposalServiceBaseline
 	if commit != "" {
 		var err error
 		project, err = c.readCommittedServicePackages(ctx, repo, prefix, commit, eval)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
 	project.Selections = eval.ServiceSelections
-	project.Agreed = agreed
-	locations, issues := designeval.ResolveProjectServiceLocations(eval.ServicePackages, project)
-	for _, issue := range issues {
-		if !errors.Is(issue, designeval.ErrServiceImplementationMissing) {
-			continue
-		}
-		previous, design, err := c.evaluateProjectCommitBaseline(ctx, commit)
-		if err != nil {
-			return nil, err
-		}
-		baseline = &proposalServiceBaseline{evaluation: previous, design: design}
-		var previousFiles map[string]string
-		if (previous == nil || previous.Outcome == designeval.OutcomeFailed) && design.commit != "" {
-			previousFiles, err = c.cards.readAuthoredDesign(ctx, design.commit)
-			if err != nil {
-				return nil, err
-			}
-		}
-		project.Added = addedServices(eval.ServicePackages, authored, previous, previousFiles)
-		locations, issues = designeval.ResolveProjectServiceLocations(eval.ServicePackages, project)
-		break
-	}
+	locations, newCode, issues := designeval.ResolveProjectServiceLocations(eval.ServicePackages, project)
 	eval.ServiceLocations = locations
+	eval.NewServiceCode = newCode
 	for _, key := range slices.Sorted(maps.Keys(issues)) {
 		eval.Diagnostics = append(eval.Diagnostics, &genhighbay.StudioDesignDiagnostic{
 			Code: "service_location", TargetKey: &key, Message: issues[key].Error(),
@@ -75,34 +45,29 @@ func (c *ControlPlane) resolveProposalServices(
 	if len(issues) > 0 {
 		eval.Outcome = designeval.OutcomeSucceededWithDiagnostics
 	}
-	return baseline, nil
+	return nil
 }
 
-// addedServices compares the proposed contracts with the project's earlier
-// design. If the earlier design could not be evaluated, an authored service
-// folder must show that the service is new.
-func addedServices(
-	contracts map[string]string, authored map[string]string,
-	previous *designeval.SystemEvaluation, previousFiles map[string]string,
-) map[string]bool {
-	prior := make(map[string]bool)
-	authoredOnly := len(previousFiles) != 0
-	if previous != nil && previous.Outcome != designeval.OutcomeFailed {
-		authoredOnly = false
-		for _, service := range previous.ServiceContracts {
-			prior[service.ServiceKey] = true
+// servicePlacements projects the evaluated locations and whether they need
+// source. Refresh includes every resolved service; a proposal includes only
+// those that reserve new source.
+func servicePlacements(eval *designeval.SystemEvaluation, keys []string) []*genhighbay.ServicePlacement {
+	placements := make([]*genhighbay.ServicePlacement, 0, len(keys))
+	for _, key := range keys {
+		location := eval.ServiceLocations[key]
+		code := "existing"
+		if slices.Contains(eval.NewServiceCode, key) {
+			code = "new"
 		}
-	} else if authoredOnly {
-		prior = designeval.AuthoredServiceKeys(previousFiles)
-	}
-	proposed := designeval.AuthoredServiceKeys(authored)
-	added := make(map[string]bool)
-	for key := range contracts {
-		if !prior[key] && (!authoredOnly || proposed[key]) {
-			added[key] = true
+		placement := &genhighbay.ServicePlacement{
+			ServiceKey: key, ImplementationDir: location.Implementation, Code: code,
 		}
+		if location.Command != "" {
+			placement.CommandDir = new(location.Command)
+		}
+		placements = append(placements, placement)
 	}
-	return added
+	return placements
 }
 
 // readCommittedServicePackages loads main-module packages that can name a
@@ -115,8 +80,12 @@ func (c *ControlPlane) readCommittedServicePackages(
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	if unpublishedDesignOnly(entries) {
-		return designeval.ProjectServiceLayout{UnpublishedDesignOnly: true}, nil
+	occupied := make(map[string]bool, len(entries))
+	for name, entry := range entries {
+		occupied[name] = entry.regular()
+	}
+	if designeval.UnpublishedDesignOnly(occupied) {
+		return designeval.ProjectServiceLayout{UnpublishedDesignOnly: true, Occupied: occupied}, nil
 	}
 	candidates, err := proposalPackageDirectories(ctx, repo, prefix, commit, eval.ServicePackages)
 	if err != nil {
@@ -127,15 +96,38 @@ func (c *ControlPlane) readCommittedServicePackages(
 			candidates[selection.Implementation] = true
 		}
 	}
-	if entry, found := entries[importguard.InventoryPath]; found && !entry.regular() {
-		return designeval.ProjectServiceLayout{}, fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath)
+	var published map[string]importguard.ServiceLocation
+	if entry, found := entries[importguard.InventoryPath]; found {
+		if !entry.regular() {
+			return designeval.ProjectServiceLayout{}, fmt.Errorf("committed %s must be a regular file", importguard.InventoryPath)
+		}
+		raw, _, err := readGitBlob(ctx, repo, commit, path.Join(cleanPrefixDir(prefix), importguard.InventoryPath))
+		if err != nil {
+			return designeval.ProjectServiceLayout{}, err
+		}
+		published, err = importguard.DecodeInventoryLocations(raw)
+		if err != nil {
+			return designeval.ProjectServiceLayout{}, err
+		}
 	}
 	evidence := map[string]bool{
 		genpublish.ManifestPath:        true,
 		genpublish.PendingManifestPath: true,
-		importguard.InventoryPath:      true,
 	}
+	services := make(map[string]bool, len(eval.ServicePackages)+len(published))
 	for key := range eval.ServicePackages {
+		services[key] = true
+		location := importguard.HighbayServiceLocation(key)
+		candidates[location.Implementation] = true
+		candidates[location.Command] = true
+	}
+	for key, location := range published {
+		services[key] = true
+		if location.Command != "" {
+			candidates[location.Command] = true
+		}
+	}
+	for key := range services {
 		location := importguard.HighbayServiceLocation(key)
 		evidence[path.Join(location.Implementation, "dependencies_gen.go")] = true
 		evidence[path.Join(location.Command, "main.go")] = true
@@ -167,11 +159,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 		return designeval.ProjectServiceLayout{}, err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	managed, err := genpublish.ManagedServiceCommands(root)
-	if err != nil {
-		return designeval.ProjectServiceLayout{}, err
-	}
-	published, err := importguard.ReadInventoryKeys(root)
+	managed, outputs, err := genpublish.ServiceOwnership(root)
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
@@ -179,24 +167,14 @@ func (c *ControlPlane) readCommittedServicePackages(
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	return designeval.ProjectServiceLayout{Packages: packages, Managed: managed, Published: published}, nil
-}
-
-// unpublishedDesignOnly proves the pinned module has no application files
-// that need preserving. A nested module does not implement its parent.
-func unpublishedDesignOnly(entries map[string]committedTreeEntry) bool {
-	if _, present := entries[importguard.InventoryPath]; present {
-		return false
-	}
-	nested := nestedModuleDirs(entries)
-	for name := range entries {
-		if designeval.IsApplicationGoSource(name) && !slices.ContainsFunc(nested, func(dir string) bool {
-			return strings.HasPrefix(name, dir+"/")
-		}) {
-			return false
+	for name := range outputs {
+		if occupied[name] {
+			delete(occupied, name)
 		}
 	}
-	return true
+	return designeval.ProjectServiceLayout{
+		Packages: packages, Managed: managed, Published: published, Occupied: occupied,
+	}, nil
 }
 
 // proposalPackageDirectories finds possible importers in the committed tree.

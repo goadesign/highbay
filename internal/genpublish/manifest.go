@@ -81,14 +81,15 @@ var ErrInvalidOutputTarget = errors.New("invalid output target")
 // errNonregularSideOutput distinguishes missing generation provenance from I/O faults.
 var errNonregularSideOutput = errors.New("not a regular file")
 
-// ManagedServiceCommands names the service keys for which the project still
-// has the exact main and dependencies files that Highbay published.
-func ManagedServiceCommands(root *os.Root) (map[string]bool, error) {
+// ServiceOwnership reads the generated output record and checks which
+// services still have the exact main and dependencies files Highbay wrote.
+func ServiceOwnership(root *os.Root) (map[string]bool, map[string]string, error) {
 	published, err := readPublishedOutputs(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return managedServiceCommands(root, published)
+	commands, err := managedServiceCommands(root, published)
+	return commands, published.files, err
 }
 
 // ReadManifest decodes the published output record from a pinned build base.

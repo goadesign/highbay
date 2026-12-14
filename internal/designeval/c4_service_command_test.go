@@ -105,7 +105,7 @@ var Alerts = Service("alerts", func() {
 		},
 	}
 	output, err := testEvaluator.generateSources(t.Context(), ModuleSnapshot{Files: files},
-		studioGeneration{composition: projectComposition, packages: packages})
+		studioGeneration{composition: projectComposition, project: &ProjectServiceLayout{Packages: packages}})
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)

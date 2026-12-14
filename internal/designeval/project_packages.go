@@ -11,7 +11,10 @@ import (
 	"io"
 	"io/fs"
 	"os/exec"
+	"path"
 	"path/filepath"
+
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 type (
@@ -25,6 +28,28 @@ type (
 		Error      *struct{ Err string }
 	}
 )
+
+// UnpublishedDesignOnly reports the bootstrap case before the project has
+// application source or a generated service inventory. Go code belonging to
+// a separately nested module does not implement the parent project.
+func UnpublishedDesignOnly(paths map[string]bool) bool {
+	if _, published := paths[importguard.InventoryPath]; published {
+		return false
+	}
+	for name := range paths {
+		if !IsApplicationGoSource(name) {
+			continue
+		}
+		dir := path.Dir(name)
+		for dir != "." && !paths[path.Join(dir, "go.mod")] {
+			dir = path.Dir(dir)
+		}
+		if dir == "." {
+			return false
+		}
+	}
+	return true
+}
 
 // ReadProjectPackages lists package metadata from a staged commit without
 // compiling or executing the project. The caller owns moduleDir for the

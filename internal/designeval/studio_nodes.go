@@ -12,8 +12,7 @@ type studioNode struct {
 	name string
 	// service names the Goa owner when this is a service-backed container.
 	service string
-	// servicePackages contains the Architect's selection when more than one
-	// repository package can serve the container.
+	// servicePackages names the service's authored implementation and command.
 	servicePackages ProjectServiceSelection
 	// systemID is the Model system that owns a container.
 	systemID string
@@ -25,8 +24,8 @@ type studioNode struct {
 	relationships []*mdl.Relationship
 }
 
-// ProjectServiceSelection names the repository packages selected by an
-// Architect. The resolver accepts only packages linked to the service.
+// ProjectServiceSelection names the Architect's implementation and command
+// directories. The resolver checks existing links and can reserve new paths.
 type ProjectServiceSelection struct {
 	Implementation string
 	Command        string

@@ -2003,6 +2003,7 @@ Builders use it to see the same design.
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
+| `new_service_code` | The implementation and command locations a proposal reserves for new source. The proposal shows the folders before Agreement. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
 | `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
@@ -2310,6 +2311,9 @@ diagnostics reports `state: succeeded` with `eval_outcome:
 succeeded_with_diagnostics` and the structured `diagnostics` (described under
 [design evaluation](#design-evaluation)), so the Architect sees them before it
 proposes or revises the change; `diagnostics` is empty when there are none.
+The `service_placements` list shows the implementation and command paths
+relative to the project module. Its `code` field is `existing` for a resolved
+package link or `new` for paths the proposal reserves for a Builder.
 A succeeded evaluation also reports each Decision's `assessment` and any
 `decision_removals` against the saved revisions in that draft. If the person
 answered on a proposal that still awaits Agreement, the refresh names that

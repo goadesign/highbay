@@ -91,6 +91,9 @@ type (
 		// ServiceLocations records the proposal's resolved service packages.
 		// The accepted revision supplies them to Build.
 		ServiceLocations map[string]importguard.ServiceLocation `json:"service_locations,omitempty"`
+		// NewServiceCode names the placements reserved for source not yet
+		// present in the project commit this evaluation read.
+		NewServiceCode []string `json:"new_service_code,omitempty"`
 
 		// PulseStreams lists declared story/pulse Streams and topic payload types.
 		PulseStreams []*genhighbay.StudioPulseStream `json:"pulse_streams,omitempty"`
@@ -314,7 +317,8 @@ func AffectedServices(
 
 // ChangedServices compares evaluated Builder inputs and the changed authored
 // paths between two revisions. A service with any evaluated or service DSL
-// change requires fresh evidence, even when its specification changed too.
+// change or a newly reserved project placement requires fresh evidence, even
+// when the contract was committed before the implementation was assigned.
 func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceChange {
 	if after == nil {
 		return nil
@@ -334,6 +338,13 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 	for svc, afterContract := range afterBySvc {
 		beforeContract, existed := beforeBySvc[svc]
 		if !existed || !sameServiceSliceInputs(before, beforeContract, after, afterContract) {
+			changes[svc] = ServiceChange{ServiceKey: svc}
+		}
+	}
+	for _, svc := range after.NewServiceCode {
+		location := after.ServiceLocations[svc]
+		if location.Composition == importguard.ProjectComposition &&
+			(before == nil || before.ServiceLocations[svc] != location) {
 			changes[svc] = ServiceChange{ServiceKey: svc}
 		}
 	}
@@ -358,18 +369,6 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 		result = append(result, changes[svc])
 	}
 	return result
-}
-
-// AuthoredServiceKeys identifies service folders when the design could not
-// be evaluated. The same folder rule identifies changed service design files.
-func AuthoredServiceKeys(files map[string]string) map[string]bool {
-	keys := make(map[string]bool)
-	for name := range files {
-		if key := authoredServiceKey(name); key != "" {
-			keys[key] = true
-		}
-	}
-	return keys
 }
 
 // authoredServiceKey returns the service named by a file in its design folder.
