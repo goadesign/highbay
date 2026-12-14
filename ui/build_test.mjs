@@ -3467,6 +3467,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
     export { TerminalPane } from "./src/ui/terminal.tsx";
     export { ProposalView, nextUnansweredDecisionKey } from "./src/features/proposal/proposal-view.tsx";
+    export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
     export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
@@ -3526,7 +3527,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     Intl,
   });
   const {
-    DesignDiagram, TerminalPane, ProposalView, AnswerReceipt, nextUnansweredDecisionKey,
+    DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, nextUnansweredDecisionKey,
     WorkspaceStageBody, createAdoptionController, React, renderToStaticMarkup,
   } = module.exports;
 
@@ -3770,6 +3771,60 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   }));
   assert.ok(failedHtml.includes("check the design. The Architect fixes the problem"), failedHtml);
   assert.equal(failedHtml.includes("compile error in design/refunds.go"), false);
+  // One table walks none → running → failed → succeeded and renders BOTH
+  // readers of the same snapshot — the Agreement evaluation blocker and
+  // the Contracts empty line — so the evaluation-kind split and #528's
+  // designChecked cannot drift apart.
+  const evaluationRows = [
+    {
+      refresh_state: "none",
+      blocker: { kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" },
+      person: "checked the design yet",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "running",
+      blocker: { kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" },
+      person: "Highbay is checking the design…",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "failed",
+      blocker: { kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" },
+      person: "check the design. The Architect fixes",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "succeeded",
+      blocker: { kind: "decision", target_key: "q1", message: "Answer q1" },
+      person: undefined,
+      contracts: "This design has no service contracts.",
+    },
+  ];
+  for (const row of evaluationRows) {
+    const rowSnapshot = {
+      ...proposalSnapshot,
+      refresh_state: row.refresh_state, stale: false,
+      service_contracts: [], pulse_streams: [], pulse_pools: [],
+      design_docs: { files: [], source_files: {}, markdown_files: {}, service_docs: {} },
+      agreement: { state: "blocked", blockers: [row.blocker] },
+    };
+    const rowProposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+      ...proposalBaseProps, snapshot: rowSnapshot, questionsToAnswer: new Set(),
+    }));
+    const rowContractsHtml = renderToStaticMarkup(React.createElement(ContractsView, {
+      snapshot: rowSnapshot, position: { kind: "contracts" }, address: addr, onNavigate: () => {},
+    }));
+    assert.ok(rowContractsHtml.includes(row.contracts), row.refresh_state + " contracts shows: " + row.contracts);
+    if (row.person === undefined) {
+      assert.equal(rowProposalHtml.includes("checking the design"), false, row.refresh_state + ": no checking line");
+      assert.equal(rowProposalHtml.includes("check the design. The Architect"), false, row.refresh_state + ": no failed-check line");
+      assert.equal(rowProposalHtml.includes("checked the design yet"), false, row.refresh_state + ": no unchecked line");
+    } else {
+      assert.ok(rowProposalHtml.includes(row.person), row.refresh_state + " agreement shows: " + row.person);
+      assert.equal(rowProposalHtml.includes(row.blocker.message), false, row.refresh_state + ": the server message never reaches the person");
+    }
+  }
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
