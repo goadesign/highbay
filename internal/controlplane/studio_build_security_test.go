@@ -156,16 +156,21 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 		shimDir := t.TempDir()
 		marker := filepath.Join(shimDir, "validating")
 		require.NoError(t, os.WriteFile(filepath.Join(shimDir, "git"), []byte(`#!/bin/sh
-case "$GIT_INDEX_FILE" in
-    */studio-closure-*/closure.index)
-        touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
-        exec sleep 5
+case " $* " in
+    *" cat-file --batch "*)
+        for stage in "$HIGHBAY_TEST_STUDIO_CARDS"/studio-closure-*; do
+            if [ -d "$stage/tree" ]; then
+                touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
+                exec sleep 5
+            fi
+        done
         ;;
 esac
 exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
 `), 0o700))
 		t.Setenv("HIGHBAY_TEST_STUDIO_REAL_GIT", realGit)
 		t.Setenv("HIGHBAY_TEST_STUDIO_GIT_MARKER", marker)
+		t.Setenv("HIGHBAY_TEST_STUDIO_CARDS", cp.cards.dir)
 		t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 		// Stop Git as validation exports the previous base, after the helper
