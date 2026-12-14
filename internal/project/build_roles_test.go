@@ -433,8 +433,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 }
 
 // TestFirstMessageNamesTheConversation checks that each launch names its
-// Chorus channel and handle, states the watcher lifecycle in one order, and
-// lets the join result explain how to run the watcher for the client.
+// Chorus channel and handle and leaves wake instructions to the join result.
 func TestFirstMessageNamesTheConversation(t *testing.T) {
 	const team = "refunds-0123456789ab"
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
@@ -448,9 +447,8 @@ func TestFirstMessageNamesTheConversation(t *testing.T) {
 			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
 			assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have unread work or a verdict"))
 			assert.Contains(t, message, "Follow the wake instructions in the join result.")
-			assert.Contains(t, message, "Keep one Chorus watcher running at all times")
-			assert.Contains(t, message, "call read, restart the watch at once, then act on what you read")
-			assert.NotContains(t, message, "chorus watch")
+			assert.NotContains(t, strings.ToLower(message), "chorus watch")
+			assert.NotContains(t, message, "restart the watch")
 		})
 	}
 }

@@ -250,8 +250,7 @@ func roleFirstMessage(role teamRole, team string) string {
 	join := "Use the Chorus tools. Join swarm '" + team + "', channel '#" + team + "', using handle '" +
 		role.Handle + "' and role '" + roleTitle(role.Role) + "'. This channel appears as Project channel in Highbay. " +
 		"Report your exact active model when joining. Use the assigned handle every time you join. If another session still holds it, wait for it to end and retry that handle. Never pick a suffix or call leave for that session. "
-	join += "Follow the wake instructions in the join result. Keep one Chorus watcher running at all times: " +
-		"when it exits after signalling new messages, call read, restart the watch at once, then act on what you read. "
+	join += "Follow the wake instructions in the join result. "
 	if role.Role != "guide" {
 		join += "Highbay messages you there when you have unread work or a verdict; then read it as the notice directs. " +
 			"If you cannot join Chorus or read its messages, do not stop and do not inspect, start, stop or reconfigure Chorus " +
