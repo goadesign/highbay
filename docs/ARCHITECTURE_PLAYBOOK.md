@@ -80,7 +80,9 @@ Build uses the agreed paths for Builder assignments and verification. When
 the project moves to another commit, Build checks the paths against that
 commit and asks the Architect for a revised agreement if the placement has
 changed.
-They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
+
+Build and `highbay gen` generate HTTP, JSON-RPC, MCP and gRPC transports.
+gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
 Files under `gen/` and files listed in Highbay's generation record are
 read-only for Builders. The

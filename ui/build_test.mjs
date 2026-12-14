@@ -5455,6 +5455,8 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     agreed_predecessors: [],
     based_on: [],
     proposal_flow_keys: ["place_order"],
+    service_placements: [],
+    new_service_code: [],
     changes: [],
     diagnostics: [],
     decisions: [],

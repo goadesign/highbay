@@ -64,8 +64,9 @@ func TestCommittedServicePackagesKeepThePublishedBytes(t *testing.T) {
 		command:                               []byte("package main\n\nfunc main() {}\n"),
 		"services/orders/dependencies_gen.go": []byte("package orders\n"),
 		importguard.InventoryPath: []byte(`{"orders":{
-			"composition":"highbay",
-			"implementation_dir":"services/orders","command_dir":"services/orders/cmd/orders"
+			"service_package":"gen/orders","composition":"highbay",
+			"implementation_dir":"services/orders","command_dir":"services/orders/cmd/orders",
+			"generated":[],"clients":[]
 		}}`),
 	})
 	require.NoError(t, root.Close())
