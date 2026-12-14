@@ -686,6 +686,59 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         throw new Error(name + ": opening the detail did not move focus to its heading");
       }
       await captureBriefScreens(detailTab, input.capture_directory, name);
+      // Geometry while the pane stays open (the measured-anchor cases):
+      // at rest its top sits flush below the Design tabs; scrolling the
+      // window travels its top flush under the app bar through the CSS
+      // scroll timeline on top (no scroll listener runs); resizing and
+      // toggling the dock re-record the resting top through the pane's
+      // ResizeObserver. Its bottom stays at the viewport bottom at
+      // every step.
+      await setViewport(detailTab, 1280, 820, false);
+      const paneGeometry = () => evaluate(detailTab, `(() => {
+        const pane = document.querySelector(".dp")?.getBoundingClientRect();
+        const tabs = document.querySelector(".overview-tabs")?.getBoundingClientRect();
+        const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+        return { top: pane.top, bottom: pane.bottom, tabsBottom: tabs.bottom, topbarH, innerHeight: window.innerHeight };
+      })()`);
+      const settled = () => evaluate(detailTab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+      const atRest = async (label) => {
+        const g = await paneGeometry();
+        if (!(g.top >= g.tabsBottom - 1 && g.top <= g.tabsBottom + 48)) {
+          throw new Error(name + ": " + label + " pane top " + g.top + " is not flush below the tabs (tabs bottom " + g.tabsBottom + ")");
+        }
+        if (Math.abs(g.bottom - g.innerHeight) > 2) {
+          throw new Error(name + ": " + label + " pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
+        }
+      };
+      const atScrolled = async (label) => {
+        const g = await paneGeometry();
+        if (Math.abs(g.top - g.topbarH) > 3) {
+          throw new Error(name + ": " + label + " scrolled pane top " + g.top + " is not flush under the app bar " + g.topbarH);
+        }
+        if (Math.abs(g.bottom - g.innerHeight) > 2) {
+          throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
+        }
+      };
+      await evaluate(detailTab, "window.scrollTo(0, 0), true");
+      await settled();
+      await atRest("resting");
+      await evaluate(detailTab, "window.scrollTo(0, 600), true");
+      await settled();
+      await atScrolled("window-scrolled");
+      await setViewport(detailTab, 1024, 768, false);
+      await settled();
+      await atScrolled("resized-while-scrolled");
+      await setViewport(detailTab, 1280, 820, false);
+      await evaluate(detailTab, "window.scrollTo(0, 0), true");
+      await settled();
+      await atRest("resized-back-at-rest");
+      await evaluate(detailTab, "document.getElementById('highbay-agents-toggle').click(), true");
+      if ((await until(detailTab, "document.querySelector('#highbay-agents [role=tab]') !== null")).timed_out) {
+        throw new Error(name + ": the dock did not open");
+      }
+      await settled();
+      await atRest("dock-open");
+      await evaluate(detailTab, "document.getElementById('highbay-agents-toggle').click(), window.scrollTo(0, 0), true");
       await detailTab.dt.send("Input.dispatchKeyEvent", {
         type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
       }, detailTab.sessionId);

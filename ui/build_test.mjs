@@ -3743,6 +3743,14 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
   assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
   assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
+  const restingHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    questionsToAnswer: new Set(),
+    snapshot: { ...proposalSnapshot, decisions: [] },
+  }));
+  assert.ok(restingHtml.includes('class="req-card"'), "overview rests the submitted request as a card in the rail column");
+  assert.ok(restingHtml.includes("<h3>Your request</h3>"), "the resting card carries the request heading");
+  assert.ok(!restingHtml.includes("Read your request"), "with the card resting, no link opens the request pane onto itself");
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
@@ -9861,6 +9869,14 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "Send shortcut keycap derives contrast from currentColor for light/dark WCAG AA");
   assert.equal(/\.channel-send-hint\{[^}]*opacity:\s*0\.85/.test(css), false,
     "Send shortcut hint does not dim below WCAG AA contrast");
+  assert.ok(/\.req-card\{[^}]*border-radius:var\(--r-lg\)/.test(css),
+    "resting request card carries the board card shape");
+  assert.ok(/\.dp,\.dp\[data-place=(?:"overlay"|overlay)\]\{[^}]*top:var\(--topbar-h\)\s*!important/.test(css),
+    "phone sheet top overrides the rail pane's measured inline top");
+  assert.ok(/@keyframes dp-rail-top/.test(css) && /animation-timeline:[^;]*scroll\(\)/.test(css),
+    "rail pane top travels from its resting position to the app bar on the window scroll timeline");
+  assert.ok(/--dp-overlay-width:\s*480px/.test(css),
+    "overlay place width is the 480px token hosts inset their canvases by");
 });
 
 test("DetailPane places derive the desktop close control from the place and always carry returnTo", () => {
@@ -9920,6 +9936,18 @@ test("DetailPane places derive the desktop close control from the place and alwa
   const sheet = render({ place: "sheet", title: "Your answers", returnTo: "Question 1 of 2", onClose: () => {} });
   assert.ok(sheet.includes('data-place="sheet"'), "sheet pane declares its place");
   assert.ok(sheet.includes('aria-label="Back to Question 1 of 2"'), "sheet back button is named from returnTo");
+
+  // A rail pane starts at the stage body's top edge, not the app bar: it
+  // measures its host column's resting top, and a pane hosted over the
+  // whole stage anchors to the first stage-body element below the design
+  // studio header.
+  const paneSource = fs.readFileSync(path.join(dirname, "src/ui/detail-pane.tsx"), "utf8");
+  assert.ok(paneSource.includes("restTop"), "rail pane measures the resting top of its host column");
+  assert.ok(paneSource.includes("new ResizeObserver"), "rail pane re-measures through a ResizeObserver on layout change");
+  assert.equal(paneSource.includes('addEventListener("scroll"'), false, "rail pane does no JavaScript work per scroll");
+  assert.ok(paneSource.includes('setProperty("--dp-rest-top"'), "rail pane records its resting top for the CSS scroll timeline");
+  assert.ok(paneSource.includes('querySelector(".design-studio-head")'),
+    "stage-hosted rail panes anchor below the design studio header");
 });
 
 test("Design reading scales diagrams into readable bounds, preserves zoom on resize, filters Flows, cleans Contracts, and docks Goa source", () => {

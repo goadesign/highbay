@@ -103,6 +103,12 @@
   --r-pill: 9999px;
   --topbar-h: 56px;
   --sticky-top: var(--topbar-h);
+  /* Detail pane geometry: --dp-rest-top is recorded inline by the rail
+     pane (its resting top below the stage header stack) and defaults to
+     the app bar before measurement; --dp-overlay-width is the overlay
+     place width hosts inset their canvases by. */
+  --dp-rest-top: var(--topbar-h);
+  --dp-overlay-width: 480px;
   --workspace-dock-h: 0px;
   --workspace-activity-h: 0px;
   --activity-panel-w: 384px;

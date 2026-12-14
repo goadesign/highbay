@@ -91,29 +91,69 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
   }, []);
 
   // A rail pane runs from its host column's left edge to the window's right
-  // edge. The host column is the pane's parent; when that parent already
-  // spans the window (a pane hosted over the whole stage), the pane docks at
-  // the right at history width instead.
+  // edge, and from the stage body's top edge down: it replaces the rail
+  // column inside the stage, below the change head, step bar and tabs, so
+  // those stay visible while the pane is open. The host column is the
+  // pane's parent. The pane records the column's resting top (its current
+  // top plus every scroll amount above it) in --dp-rest-top; CSS moves
+  // the fixed pane's top from that resting position up to the app bar as
+  // the window scrolls and the header stack scrolls away (a
+  // scroll-timeline animation in detail-pane.css, so JavaScript does no
+  // work per scroll). A ResizeObserver on the host column, the stage
+  // body, and the design studio header re-records the resting top only
+  // when layout moves it: window resized, header grew, dock toggled.
+  // When the parent already spans the window (a pane hosted over the
+  // whole stage, such as History), the pane takes both edges from the
+  // stage body below the design studio header: its top from that body's
+  // top edge and its left edge from the rail column resting there,
+  // docking at history width only when the stage shows no rail column.
   useLayoutEffect(() => {
     const aside = asideRef.current;
     if (aside === null || typeof window === "undefined") return;
+    const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+    const restTop = (el: Element) => {
+      let top = el.getBoundingClientRect().top;
+      for (let p = el.parentElement; p !== null && p !== document.documentElement; p = p.parentElement) {
+        top += p.scrollTop;
+      }
+      return Math.max(topbarH, top + (document.scrollingElement?.scrollTop ?? 0));
+    };
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => placeRail());
+    const observed = new Set<Element>();
+    const watch = (el: Element | null | undefined) => {
+      if (el === null || el === undefined || observer === null || observed.has(el)) return;
+      observed.add(el);
+      observer.observe(el);
+    };
     const placeRail = () => {
       const slot = aside.parentElement;
       if (slot === null) return;
       const rect = slot.getBoundingClientRect();
       if (rect.width <= 0) return;
       const viewportWidth = window.innerWidth;
+      const studioHead = document.querySelector(".design-studio-head");
+      watch(slot);
+      watch(studioHead);
+      watch(studioHead?.nextElementSibling);
       if (rect.width >= viewportWidth * 0.98) {
-        delete aside.dataset.measured;
-        aside.style.left = `${Math.max(0, viewportWidth - Math.min(520, viewportWidth))}px`;
+        const anchor = studioHead?.nextElementSibling ?? slot;
+        const railRect = anchor.querySelector(".stage-rail")?.getBoundingClientRect();
+        if (railRect !== undefined && railRect.width > 0 && railRect.width < viewportWidth * 0.98) {
+          aside.dataset.measured = "true";
+          aside.style.left = `${railRect.left}px`;
+        } else {
+          delete aside.dataset.measured;
+          aside.style.left = `${Math.max(0, viewportWidth - Math.min(520, viewportWidth))}px`;
+        }
+        aside.style.setProperty("--dp-rest-top", `${restTop(anchor)}px`);
       } else {
         aside.dataset.measured = "true";
         aside.style.left = `${rect.left}px`;
+        aside.style.setProperty("--dp-rest-top", `${restTop(slot)}px`);
       }
     };
     placeRail();
-    window.addEventListener("resize", placeRail);
-    return () => window.removeEventListener("resize", placeRail);
+    return () => observer?.disconnect();
   }, []);
 
   return (

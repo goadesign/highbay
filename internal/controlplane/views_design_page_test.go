@@ -360,12 +360,12 @@ const edit = await until(() => page.$('article button[aria-label="Edit paragraph
 edit.click();
 const editor = await until(() => page.$('textarea[aria-label="Edit paragraph"]'), "the paragraph editor did not open");
 page.type(editor, "Notify the customer after 10 minutes.");
-await until(() => page.text("main").includes("Design updates · 1 pending"), "the first accepted update did not appear");
+await until(() => page.text("main").includes("History · 1 pending"), "the first accepted update did not appear");
 const first = page.sent("POST", route)[0].body;
 expect(first.base.from.kind === "revision" && first.base.from.request_revision === input.revision &&
   first.markdown.includes(input.generated), "the first save changed its revision or generated words");
 page.type(editor, "Notify the customer after 15 minutes.");
-await until(() => page.text("main").includes("Design updates · 2 pending"), "the second accepted update did not appear");
+await until(() => page.text("main").includes("History · 2 pending"), "the second accepted update did not appear");
 const later = page.sent("POST", route)[1].body;
 expect(later.base.from.kind === "update" && later.base.from.update_id && first.idempotency_key !== later.idempotency_key &&
   later.markdown.includes("15 minutes"), "the second save did not build on the accepted edit");
@@ -374,18 +374,18 @@ await until(() => reopened.$('textarea[aria-label="Authored Markdown"]')?.value.
   "reopening did not read the accepted words");
 expect(reopened.text(".document-source pre").includes("Shipping service") &&
   !reopened.$('textarea[aria-label="Authored Markdown"]').value.includes("Shipping service"), "the generated block became editable");
-reopened.$$("main button").find((button) => button.textContent === "Design updates · 2 pending").click();
-const cancel = await until(() => reopened.$$('dialog[open] button').filter((button) => button.textContent === "Cancel update").at(-1),
+reopened.$$("main button").find((button) => button.textContent === "History · 2 pending").click();
+const cancel = await until(() => reopened.$$(".dp button").filter((button) => button.textContent === "Cancel update").at(-1),
   "a pending edit could not be cancelled");
 cancel.click();
-await until(() => reopened.text("dialog[open]").includes("Cancelled") && reopened.text("main").includes("Design updates · 1 pending"),
+await until(() => reopened.text(".dp").includes("Cancelled") && reopened.text("main").includes("History · 1 pending"),
   "the cancelled edit did not appear in history");
 await control(origin, "act", { key: "open-question" });
-await until(() => reopened.text("dialog[open]").includes("Question opened: " + input.prompt) &&
-  reopened.text("dialog[open]").includes("Answer →"),
+await until(() => reopened.text(".dp").includes("Question opened: " + input.prompt) &&
+  reopened.text(".dp").includes("Answer →"),
   "the opened-question design update did not render its server-owned prompt");
-reopened.$("#highbay-workspace-design-updates-close").click();
-await until(() => !reopened.$("dialog[open]"), "the design update history stayed open");
+reopened.$('.dp button[aria-label="Back to your request"]').click();
+await until(() => reopened.$(".dp") === null, "the design update history stayed open");
 const words = await until(() => reopened.$('textarea[aria-label="Authored Markdown"]'), "the editable text did not reopen");
 words.focus();
 reopened.type(words, "These words belong to the old link.");

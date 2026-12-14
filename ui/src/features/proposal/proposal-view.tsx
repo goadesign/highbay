@@ -582,12 +582,12 @@ export function ProposalView({
           {receiptNotice}
         </StageLead>
         {detail !== undefined ? (
-          <div className="dp-slot">{detailPane(questionFlow?.title ?? "Submitted request")}</div>
-        ) : removingQuestion ? null : (
+          <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionFlow?.title ?? "your request")}</div>
+        ) : removingQuestion ? null : previewOpen || questionFlow !== undefined ? (
           <StageRail
-            title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : "Submitted request"}
-            label={previewOpen ? "Architecture impact" : questionFlow !== undefined ? "This is about" : "Submitted request"}
-            action={previewOpen ? undefined : questionFlow === undefined ? submittedRequest : wholeFlowLink(questionFlow.key)}
+            title={previewOpen ? undefined : "This is about"}
+            label={previewOpen ? "Architecture impact" : "This is about"}
+            action={previewOpen || questionFlow === undefined ? undefined : wholeFlowLink(questionFlow.key)}
           >
             <DecisionImpactRail
               snapshot={snapshot}
@@ -600,6 +600,13 @@ export function ProposalView({
               onNavigate={onNavigate}
               fallback={null}
             />
+          </StageRail>
+        ) : (
+          <StageRail label="Your request">
+            <div className="req-card">
+              <h3>Your request</h3>
+              {original}
+            </div>
           </StageRail>
         )}
         {declineDialog}
@@ -632,6 +639,11 @@ export function ProposalView({
   </ProposalCarriedAnswers>;
 
   // Unified Design Studio header shared across walk-ready and in-progress states.
+  // The submitted-request link stands in the title row only on the ready
+  // walk, whose resting secondary is the diagram; in progress the request
+  // already rests as a card in the rail column, so the link would open a
+  // pane onto itself.
+  const walkHeader = readyToWalk && savedReceipt === null && stagedQuestion === undefined;
   const studioHeader = (
     <DesignStudioHeader
       title={revision.summary}
@@ -641,7 +653,7 @@ export function ProposalView({
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
-      titleAction={submittedRequest}
+      titleAction={walkHeader ? submittedRequest : undefined}
       actions={architectSummary === undefined && designUpdatesAction === undefined ? undefined : (
         <div className="proposal-header-tools">{architectSummary}{designUpdatesAction}</div>
       )}
@@ -667,7 +679,7 @@ export function ProposalView({
           boundary={boundary}
           actions={agreementBlock}
           architectWork={architectWork}
-          detailPane={detail === undefined ? undefined : detailPane("your request")}
+          detailPane={detail === undefined ? undefined : detailPane("the diagram")}
         />
         {declineDialog}
       </WorkspaceStage>
@@ -769,7 +781,7 @@ export function ProposalView({
           {questionRail ? null : architectWork}
         </StageLead>
         {detail !== undefined ? (
-          <div className="dp-slot">{detailPane("your request")}</div>
+          <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionRail && questionFlow !== undefined ? questionFlow.title : "your request")}</div>
         ) : questionRail ? (
           <StageRail
             title={previewOpen ? undefined : questionFlow === undefined ? "Your request" : "This is about"}
@@ -789,7 +801,14 @@ export function ProposalView({
             />
             {architectWork}
           </StageRail>
-        ) : null}
+        ) : (
+          <StageRail label="Your request">
+            <div className="req-card">
+              <h3>Your request</h3>
+              {original}
+            </div>
+          </StageRail>
+        )}
       </div>
       {declineDialog}
     </WorkspaceStage>

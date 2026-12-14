@@ -9,6 +9,26 @@
   min-width: 0;
 }
 
+/* The resting rail the panes replace: the submitted request as a card in
+   the rail column (the board's resting shape). Opening a pane swaps this
+   card for the pane; Back returns to it. */
+.req-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 20px;
+}
+
+.req-card h3 {
+  font: 650 15px/1.4 var(--font);
+  color: var(--text);
+}
+
+.req-card p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
 .dp {
   position: fixed;
   top: var(--topbar-h);
@@ -39,12 +59,35 @@
   }
 }
 
-/* Places: rail runs from its host column's left edge (set inline by the
-   pane) to the window's right edge; side docks 480 px at the right edge
-   with nothing under it; overlay lies over a canvas with a shadow; sheet
-   is the phone full-screen place under the top bar. */
+/* Places: rail runs from its host column's left edge and the stage body's
+   top edge (both set inline by the pane) to the window's right and bottom
+   edges; side docks 480 px at the right edge with nothing under it;
+   overlay lies over its host stage container's right edge from that
+   container's top (480 px, the --dp-overlay-width token below) with a
+   shadow; sheet is the phone full-screen place under the top bar. */
 .dp[data-place="rail"] {
   width: min(520px, 100vw);
+  /* The pane's top rests below the stage header stack, then travels up
+     flush under the app bar as the window scrolls and the stack scrolls
+     away: --dp-rest-top is measured by the pane (detail-pane.tsx) and
+     re-recorded on layout change only, while this scroll-timeline
+     animation moves top between the two positions with no JavaScript
+     per scroll. bottom: 0 keeps the pane's bottom at the viewport
+     bottom in both positions. */
+  top: var(--dp-rest-top, var(--topbar-h));
+  animation: highbay-pane-in var(--dur-panel) var(--ease-decel), dp-rail-top linear both;
+  animation-timeline: auto, scroll();
+  animation-range: normal, 0px max(0px, calc(var(--dp-rest-top, var(--topbar-h)) - var(--topbar-h)));
+}
+
+@keyframes dp-rail-top {
+  from {
+    top: var(--dp-rest-top, var(--topbar-h));
+  }
+
+  to {
+    top: var(--topbar-h);
+  }
 }
 
 /* Measured from its host column: stretch from the column's left edge to
@@ -57,13 +100,18 @@
   width: min(480px, 100vw);
 }
 
+/* Overlay anchors by layout, not measurement: the host renders the pane
+   inside the stage container it lies over (a positioned ancestor below
+   the Design tabs), and the pane fills that container's right edge from
+   its top. Hosts that inset their canvas by the pane read the width
+   from --dp-overlay-width so the two cannot drift. */
 .dp[data-place="overlay"] {
-  top: calc(var(--topbar-h) + 12px);
-  right: 12px;
-  bottom: 12px;
-  width: min(420px, 92vw);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(var(--dp-overlay-width), 92vw);
+  border-left: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
 }
 
@@ -369,13 +417,17 @@
 @media (max-width: 600px) {
   .dp,
   .dp[data-place="overlay"] {
-    top: var(--topbar-h);
+    top: var(--topbar-h) !important;
     right: 0;
     bottom: 0;
     left: 0 !important;
     width: auto;
     border: 0;
     border-radius: 0;
+  }
+
+  .dp[data-place="overlay"] {
+    position: fixed;
   }
 
   .dp .dp-close {
