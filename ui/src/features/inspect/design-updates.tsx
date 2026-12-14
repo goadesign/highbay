@@ -1,13 +1,16 @@
-// Design updates shows the saved edits and offers the actions their current state permits
-// using DDD's clean request-card layout (doc--updates.html).
+// Design history shows the saved edits beside the design they changed:
+// current work first, then earlier edits, each with the actions its state
+// permits. It opens in the rail detail pane, so the design stays readable
+// behind it; viewing an earlier version keeps the pane open beside that
+// version until the person goes back or opens the current one.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
-import type { WorkspaceAddress } from "../../domain/journey";
+import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel } from "../../workspace-route";
-import { Badge, Button, LinkButton, ModalDialog, WorkspaceLink, renderMessageMarkdown } from "../../ui";
+import { Button, DetailPane, LinkButton, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
 
@@ -21,6 +24,15 @@ interface DesignUpdatesProps {
   error: string | null;
   onClose: () => void;
   onNavigate: (next: WorkspaceAddress) => void;
+  // onViewVersion opens an earlier version while keeping this pane open
+  // beside it; when omitted, viewing navigates like any other link.
+  onViewVersion?: (next: WorkspaceAddress) => void;
+  // address is the stage address behind the pane. Viewing a version is
+  // the one navigation that keeps the pane open; any other address
+  // change calls onForceClose so the pane never lingers over the next
+  // stage. Both are optional for embedders without stage navigation.
+  address?: WorkspaceAddress;
+  onForceClose?: () => void;
   onCancel: (updateID: string) => void;
   onResolve: (updateID: string, resolution: ConflictChoice) => void;
   onUndo: (updateID: string) => void;
@@ -41,30 +53,67 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     row?.scrollIntoView({ block: "center" });
   }, [props.open, props.selected]);
 
+  const previousAddressRef = useRef(props.address);
+  const previewKeptRef = useRef(false);
+  useEffect(() => {
+    const previous = previousAddressRef.current;
+    previousAddressRef.current = props.address;
+    if (previous === undefined || props.address === undefined) return;
+    // Only leaving the stage closes the pane: a revision advancing under
+    // it (a saved edit applying, or a previewed version) is the same
+    // stage, and the pane follows the edit it is showing.
+    if (addressStageKey(previous) === addressStageKey(props.address)) return;
+    if (previewKeptRef.current) {
+      previewKeptRef.current = false;
+      return;
+    }
+    props.onForceClose?.();
+  }, [props.address]);
+  const viewVersion = (next: WorkspaceAddress) => {
+    previewKeptRef.current = true;
+    (props.onViewVersion ?? props.onNavigate)(next);
+  };
+
+  if (!props.open) return null;
   const current = props.updates.items.filter(isCurrentUpdate);
   const history = props.updates.items.filter((item) => !isCurrentUpdate(item)).reverse();
   // Both groups share one keyed list so a status change can move a row
   // without remounting its controls or closing its saved text.
   const rows = [
     ...(current.length === 0 ? [] : [
-      <h3 key="pending-heading">Pending ({current.length})</h3>,
-      ...current.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />),
+      <p className="hp-group" key="now-heading">Now</p>,
+      ...current.map((item) => <UpdateRow key={item.update_id} item={item} controls={{ ...props, onViewVersion: viewVersion }} />),
     ]),
     ...(history.length === 0 ? [] : [
-      <h3 key="earlier-heading">Earlier</h3>,
-      ...history.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />),
+      <p className="hp-group" key="earlier-heading">Earlier</p>,
+      ...history.map((item) => <UpdateRow key={item.update_id} item={item} controls={{ ...props, onViewVersion: viewVersion }} />),
     ]),
   ];
   return (
-    <ModalDialog id="highbay-workspace-design-updates" variant="sheet" open={props.open} title="Design updates"
-      onClose={props.onClose}>
-      {props.error === null ? null : <p role="alert">{props.error}</p>}
+    <DetailPane place="rail" title="History" returnTo="your request" onClose={props.onClose}>
+      {props.error === null ? null : <p className="dp-lead" role="alert">{props.error}</p>}
       {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
-        <p>This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p>No design updates yet.</p> : null}
-      {current.length === 0 ? null : <p>Pending updates must finish before you can agree.</p>}
-      {rows.length === 0 ? null : <div className="document-update-history">{rows}</div>}
-    </ModalDialog>
+        <p className="dp-lead">This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p className="dp-lead">No design updates yet.</p> : null}
+      {current.length === 0 ? null : <p className="dp-lead">Pending updates must finish before you can agree.</p>}
+      {rows}
+    </DetailPane>
   );
+}
+
+/** addressStageKey names the stage an address opens, ignoring revision and in-stage selection. */
+function addressStageKey(address: WorkspaceAddress): string {
+  const designKey = (design: DesignPosition | undefined) =>
+    [design?.kind ?? "", design?.kind === "document" || design?.kind === "source" ? design.file ?? "" : ""].join(":");
+  switch (address.kind) {
+    case "change":
+      return ["change", address.id, designKey(address.proposal?.design)].join(":");
+    case "project-design":
+      return ["project-design", designKey(address.design)].join(":");
+    case "verdict":
+      return ["verdict", address.id, address.runID].join(":");
+    default:
+      return address.kind;
+  }
 }
 
 /** isCurrentUpdate identifies edits that can still change the design. */
@@ -79,6 +128,23 @@ function formatUpdatePath(filePath: string): string {
   return words === "" ? filePath : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** statusPill maps an update's state to the board pill tone and words. */
+function statusPill({ status }: DesignUpdate): { tone: string; label: string; sub?: string } {
+  switch (status.state) {
+    case "applied": {
+      const sub = [status.changes.length === 0 ? "Wording only" : "Updated design",
+        status.reworded ? "Reworded by the Architect" : null].filter((part) => part !== null).join(" · ");
+      return { tone: "ok", label: "Applied", sub };
+    }
+    case "applying":
+      return { tone: "run", label: "Applying" };
+    case "needs_attention":
+      return { tone: "you", label: needsYouLabel };
+    default:
+      return { tone: "", label: STATUS[status.state] };
+  }
+}
+
 /** UpdateRow keeps the original input with the disposition the server recorded. */
 function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpdatesProps }) {
   const [readText, setReadText] = useState(false);
@@ -86,6 +152,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const focusedControl = useRef<HTMLElement | null>(null);
   const { input, source, status, update_id: id } = item;
   const current = isCurrentUpdate(item);
+  const pill = statusPill(item);
 
   // Moving a focused row or removing a completed action can drop DOM focus.
   // Restore it within this update while leaving focus elsewhere untouched.
@@ -105,98 +172,106 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const address = (revision: string): WorkspaceAddress => ({
     kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
   });
+  const viewVersion = controls.onViewVersion ?? controls.onNavigate;
+  const outside = source === "outside_file";
+  const showTextToggle = input.kind === "document_edit";
+  const showAppliedActions = status.state === "applied" && input.kind !== "resolve_question_answer";
+  const showActions = showTextToggle || canCancel || showAppliedActions;
   return (
-    <div className="request-card"
+    <article className="he" data-selected={id === controls.selected || undefined}
+      data-needs-you={status.state === "needs_attention" || undefined}
       onFocusCapture={(event) => { focusedControl.current = event.target; }}
       onBlurCapture={() => { focusedControl.current = null; }}>
-      {status.state === "needs_attention" ? <span className="conflict-label">{needsYouLabel}</span> : null}
-      <div className="request-card-head" id={"design-update-" + id} ref={heading} tabIndex={-1}
+      <span className="av" data-outside={outside || undefined} aria-hidden="true">{outside ? "D" : "Y"}</span>
+      <div className="he-top" id={"design-update-" + id} ref={heading} tabIndex={-1}
         data-jump-highlight={id === controls.selected || undefined}>
-        <strong title={path}>{title}</strong>
-        {status.state === "needs_attention" ? null : <Badge variant="outline">{STATUS[status.state]}</Badge>}
-      </div>
-      <div className="document-update-meta">
+        <b>{title}</b>
         <time dateTime={item.accepted_at}>{new Date(item.accepted_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
-        {source === "outside_file" ? <span>Changed on disk</span> : null}
-        {input.kind !== "document_edit" ? null : (
-          <LinkButton variant="text" aria-expanded={readText} onClick={() => setReadText(!readText)}>
-            {readText ? "Hide saved text" : "Read saved text"}
-          </LinkButton>
-        )}
       </div>
-      {input.kind === "answer" ? input.choices.map((choice) => (
-        <blockquote className="request-answer-quote" key={choice.decision_key}>
-          {renderMessageMarkdown(choice.answer, { softBreak: "space" })}
-        </blockquote>
-      )) : null}
+      {outside ? <p className="he-meta">Changed on disk</p> : null}
+      <span className="st" data-tone={pill.tone === "" ? undefined : pill.tone}>
+        {pill.label}
+        {pill.sub === undefined ? null : <small> · {pill.sub}</small>}
+      </span>
+      {input.kind === "answer" ? (
+        <div className="words">
+          {input.choices.map((choice) => (
+            <div key={choice.decision_key}>{renderMessageMarkdown(choice.answer, { softBreak: "space" })}</div>
+          ))}
+        </div>
+      ) : null}
       {input.kind !== "resolve_removal" ? null : (
-        <blockquote className="request-answer-quote">
+        <div className="words">
           <strong>{decisionRemovalLabel[input.action]}</strong> · {input.previous.option}
-        </blockquote>
+        </div>
       )}
       {input.kind !== "resolve_question_answer" ? null : (
-        <blockquote className="request-answer-quote">
+        <div className="words">
           {input.response.kind === "choose" ? renderMessageMarkdown(input.response.answer, { softBreak: "space" }) : (
             <><strong>{decisionRemovalLabel[input.response.kind]}</strong> · {input.previous.answer}</>
           )}
-        </blockquote>
+        </div>
       )}
       {input.kind !== "resolve_example_review" ? null : (
-        <blockquote className="request-answer-quote">
+        <div className="words">
           <strong>{input.response.kind === "keep" ? exampleReviewLabel.keep
             : input.current === undefined ? exampleReviewLabel.acceptRemoval : exampleReviewLabel.accept}</strong>
           {" · "}{input.previous.scenario}: {input.previous.expected_outcome}
-        </blockquote>
+        </div>
       )}
       {input.kind !== "resolve_preserved_review" ? null : (
-        <blockquote className="request-answer-quote">
+        <div className="words">
           <strong>{preservedReviewLabel[input.response.kind]}</strong> · {input.previous.text}
-        </blockquote>
+        </div>
       )}
       {item.reply === undefined ? null : (
-        <blockquote className="request-answer-quote">
-          {renderMessageMarkdown(item.reply.answer, { softBreak: "space" })}
-        </blockquote>
+        <div className="words">{renderMessageMarkdown(item.reply.answer, { softBreak: "space" })}</div>
       )}
-      {input.kind !== "document_edit" || !readText ? null : <pre tabIndex={0}><code>{input.markdown}</code></pre>}
+      {input.kind !== "document_edit" || !readText ? null : (
+        <div className="words"><pre tabIndex={0}><code>{input.markdown}</code></pre></div>
+      )}
       {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} id={id} controls={controls} /> : null}
-      {canCancel ? (
-        <div className="request-actions">
-          <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onCancel(id)}>Cancel update</Button>
-        </div>
-      ) : null}
-      {status.state === "applied" && input.kind !== "resolve_question_answer" ? (
-        <>
-          <div className="document-update-meta">
-            <span>Applied · {status.changes.length === 0 ? "Wording only" : "Updated design"}</span>
-            {status.reworded ? <span>Reworded by Architect</span> : null}
-          </div>
-          {status.changes.length === 0 ? null : (
-            <div className="document-update-result">
-              <strong>Also updated:</strong>
-              {status.changes.map((change) => (
-                <WorkspaceLink key={JSON.stringify([change.kind, change.parent_key, change.key])}
+      {showAppliedActions && status.changes.length > 0 ? (
+        <div className="what">
+          <div className="chips">
+            <em>Also updated</em>
+            {status.changes.map((change) => (
+              <span className="chip" key={JSON.stringify([change.kind, change.parent_key, change.key])}>
+                <WorkspaceLink
                   address={{
                     kind: "change", id: controls.changeID, proposal: {
                       revision: status.request_revision, design: designChangePosition(change),
                     },
                   }} onNavigate={controls.onNavigate}>{change.title}</WorkspaceLink>
-              ))}
-            </div>
-          )}
-          <div className="request-actions">
-            <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onUndo(id)}>Undo</Button>
-            <WorkspaceLink address={address(status.request_revision)} onNavigate={controls.onNavigate}>Open this version</WorkspaceLink>
-            {status.request_revision === controls.revision ? null : (
-              <span className="request-action-end">
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {!showActions ? null : (
+        <div className="he-acts">
+          {showTextToggle ? (
+            <LinkButton variant="text" aria-expanded={readText} onClick={() => setReadText(!readText)}>
+              {readText ? "Hide saved text" : "Read saved text"}
+            </LinkButton>
+          ) : null}
+          {canCancel ? (
+            <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onCancel(id)}>Cancel update</Button>
+          ) : null}
+          {!showAppliedActions ? null : (
+            <>
+              <WorkspaceLink variant="accent" address={address(status.request_revision)}
+                onNavigate={viewVersion}>View this version</WorkspaceLink>
+              <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onUndo(id)}>Undo</Button>
+              {status.request_revision === controls.revision ? null : (
                 <Button variant="ghost" disabled={controls.disabled}
                   onClick={() => controls.onRestore(status.request_revision)}>Restore this version</Button>
-              </span>
-            )}
-          </div>
-        </>
-      ) : null}
-    </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </article>
   );
 }
 

@@ -214,6 +214,14 @@ export function createCompanionController(host: CompanionControllerHost) {
     host.render();
   }
 
+  // toggleDesignUpdates opens the history pane, or closes it when the
+  // same change's pane is already open from the History button.
+  function toggleDesignUpdates(changeID: string) {
+    state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID };
+    state.designUpdateError = null;
+    host.render();
+  }
+
   async function changeDesignUpdate<K extends "cancel_design_update" | "resolve_design_update" | "undo_design_update" | "restore_design_revision">(
     operation: K,
     payload: Operations[K]["request"],
@@ -357,6 +365,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     closeDesignNote,
     sendDesignNote,
     showDesignUpdates,
+    toggleDesignUpdates,
     changeDesignUpdate,
     requestDesignAction,
     copyEditablePath,

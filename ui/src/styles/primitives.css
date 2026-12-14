@@ -296,6 +296,12 @@ summary:focus-visible {
   background: var(--hover);
   color: var(--text);
 }
+.ui-button[data-variant="ghost"][aria-pressed="true"],
+.ui-button[data-variant="ghost"][aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
 .ui-button[data-variant="step"] {
   position: relative;
   z-index: 1;

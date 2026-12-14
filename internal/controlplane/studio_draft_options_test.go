@@ -340,7 +340,8 @@ await until(() => page.$$("button").some(button => button.textContent.includes("
 const trigger = page.$$("button").find(button => button.textContent.includes("answer"));
 if (trigger === undefined) throw new Error("buttons: " + page.$$("button").map(button => JSON.stringify(button.textContent)).join(" | "));
 trigger.click();
-await until(() => page.$("#workspace-proposal-answers")?.open === true, "the recorded answers dialog did not open");
+await until(() => page.$(".dp") !== null && page.$(".dp h2")?.textContent === "Your answers", "the recorded answers pane did not open");
+expect(page.$("dialog[open]") === null, "the recorded answers opened as a modal dialog instead of a pane");
 expect(page.text("body").includes(input.chosen), "the chosen label was not shown");
 expect(page.text("body").includes("This draft promises: " + input.promise), "the finalized promise was not shown");
 expect(!page.text("body").includes("is now modeled in this draft"), "the settled choice reopened for confirmation");
