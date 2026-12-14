@@ -675,16 +675,6 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if (!(await evaluate(detailTab, `Boolean(${opener})`))) {
         throw new Error(name + ": the seeded proposal offers no opener (" + labels.join(", ") + ")");
       }
-      // The seeded proposal fits the viewport; a spacer makes the page
-      // scroller scrollable before the pane opens, so the pane's scroll
-      // timeline binds to it. Removed during the geometry steps below.
-      await evaluate(detailTab, `(() => {
-        const spacer = document.createElement("div");
-        spacer.id = "detail-geometry-spacer";
-        spacer.style.height = "900px";
-        document.getElementById("highbay-workspace-view").appendChild(spacer);
-        return true;
-      })()`);
       await evaluate(detailTab, `(${opener}).focus(), (${opener}).click(), true`);
       if ((await until(detailTab, "document.querySelector('.dp') !== null")).timed_out) {
         throw new Error(name + ": detail pane did not open beside the proposal");
@@ -696,6 +686,47 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         throw new Error(name + ": opening the detail did not move focus to its heading");
       }
       await captureBriefScreens(detailTab, input.capture_directory, name);
+      await detailTab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+      }, detailTab.sessionId);
+      if ((await until(detailTab, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error(name + ": Escape did not close the detail pane");
+      }
+      if ((await until(detailTab, `document.activeElement === (${opener})`)).timed_out) {
+        throw new Error(name + ": Escape did not return focus to the opener");
+      }
+    }
+    await detailTab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, detailTab.sessionId);
+  }
+  // Rail pane geometry (runs with or without captures): with the
+  // seeded answers pane open, scrolling the page scroller, resizing the
+  // viewport, and toggling the dock each keep the pane's top flush
+  // below the Design tabs at rest and under the app bar scrolled, with
+  // its bottom at the viewport bottom. The pane records its resting
+  // top through a ResizeObserver and CSS travels it on the named
+  // --dp-scroll timeline while scrolling; no scroll listener runs.
+  if (input.detail_change_id && !selectedReady.timed_out) {
+    const geometryTab = await openTab(dt);
+    await navigate(geometryTab, input.origin + "/views?change=" + input.detail_change_id);
+    if ((await until(geometryTab, "document.querySelector('.proposal-split-body') !== null")).timed_out) {
+      throw new Error("detail-geometry: the seeded proposal did not open");
+    }
+    // The seeded proposal fits the viewport; a spacer makes the page
+    // scroller scrollable before the pane opens, so its scroll timeline
+    // binds to the element that scrolls. Removed before closing.
+    await evaluate(geometryTab, `(() => {
+      const spacer = document.createElement("div");
+      spacer.id = "detail-geometry-spacer";
+      spacer.style.height = "900px";
+      document.getElementById("highbay-workspace-view").appendChild(spacer);
+      return true;
+    })()`);
+    const geometryOpener = `Array.from(document.querySelectorAll("main button")).find((el) => ["answer", "Design decisions"].some((label) => el.textContent.includes(label)))`;
+    await evaluate(geometryTab, `(${geometryOpener}).focus(), (${geometryOpener}).click(), true`);
+    if ((await until(geometryTab, "document.querySelector('.dp') !== null")).timed_out) {
+      throw new Error("detail-geometry: detail pane did not open beside the proposal");
+    }
+    const name = "detail-geometry";
       // Geometry while the pane stays open (the measured-anchor cases):
       // at rest its top sits flush below the Design tabs; scrolling the
       // window travels its top flush under the app bar through the CSS
@@ -703,14 +734,14 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       // toggling the dock re-record the resting top through the pane's
       // ResizeObserver. Its bottom stays at the viewport bottom at
       // every step.
-      await setViewport(detailTab, 1280, 820, false);
-      const paneGeometry = () => evaluate(detailTab, `(() => {
+      await setViewport(geometryTab, 1280, 820, false);
+      const paneGeometry = () => evaluate(geometryTab, `(() => {
         const pane = document.querySelector(".dp")?.getBoundingClientRect();
         const tabs = document.querySelector(".overview-tabs")?.getBoundingClientRect();
         const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
         return { top: pane.top, bottom: pane.bottom, tabsBottom: tabs.bottom, topbarH, innerHeight: window.innerHeight };
       })()`);
-      const settled = () => evaluate(detailTab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+      const settled = () => evaluate(geometryTab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
       const atRest = async (label) => {
         const g = await paneGeometry();
         if (!(g.top >= g.tabsBottom - 1 && g.top <= g.tabsBottom + 48)) {
@@ -729,38 +760,29 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
           throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
         }
       };
-      await evaluate(detailTab, "document.body.scrollTop = 0, true");
+      await evaluate(geometryTab, "document.body.scrollTop = 0, true");
       await settled();
       await atRest("resting");
-      await evaluate(detailTab, "document.body.scrollTop = 600, true");
+      await evaluate(geometryTab, "document.body.scrollTop = 600, true");
       await settled();
       await atScrolled("window-scrolled");
-      await setViewport(detailTab, 1024, 768, false);
+      await setViewport(geometryTab, 1024, 768, false);
       await settled();
       await atScrolled("resized-while-scrolled");
-      await setViewport(detailTab, 1280, 820, false);
-      await evaluate(detailTab, "document.body.scrollTop = 0, true");
+      await setViewport(geometryTab, 1280, 820, false);
+      await evaluate(geometryTab, "document.body.scrollTop = 0, true");
       await settled();
       await atRest("resized-back-at-rest");
-      await evaluate(detailTab, "document.getElementById('highbay-agents-toggle').click(), true");
-      if ((await until(detailTab, "document.querySelector('#highbay-agents [role=tab]') !== null")).timed_out) {
+      await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), true");
+      if ((await until(geometryTab, "document.querySelector('#highbay-agents [role=tab]') !== null")).timed_out) {
         throw new Error(name + ": the dock did not open");
       }
       await settled();
       await atRest("dock-open");
-      await evaluate(detailTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
-      await evaluate(detailTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
-      await detailTab.dt.send("Input.dispatchKeyEvent", {
-        type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
-      }, detailTab.sessionId);
-      if ((await until(detailTab, "document.querySelector('.dp') === null")).timed_out) {
-        throw new Error(name + ": Escape did not close the detail pane");
-      }
-      if ((await until(detailTab, `document.activeElement === (${opener})`)).timed_out) {
-        throw new Error(name + ": Escape did not return focus to the opener");
-      }
-    }
-    await detailTab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, detailTab.sessionId);
+      await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
+      await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
+    await evaluate(geometryTab, "window.scrollTo(0, 0), true");
+    await geometryTab.dt.send("Target.closeTarget", { targetId: geometryTab.targetId });
   }
   const vAfterChange = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeChange + ")");
   facts.selected = {
