@@ -436,13 +436,7 @@ export function DecisionImpactRail({
 
   return (
     <>
-      {questionFlow !== undefined ? (
-        <>
-          <FlowTimeline flow={questionFlow} activeStepKey={decision?.step_key} />
-          <WorkspaceLink variant="quiet" address={designAddress({ kind: "overview", flowKey: questionFlow.key })}
-            onNavigate={onNavigate}>Read the whole flow <Icon name="arrow" /></WorkspaceLink>
-        </>
-      ) : fallback}
+      {questionFlow === undefined ? fallback : <FlowTimeline flow={questionFlow} activeStepKey={decision?.step_key} />}
       <ModalDialog
         id="workspace-decision-preview"
         variant="sheet"

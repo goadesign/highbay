@@ -201,7 +201,7 @@ export function AnswerReceipt({
             <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
           ) : null}
           {applied !== undefined && links.length > 0 ? (
-            <div className="answer-receipt-links">
+            <nav className="answer-receipt-links" aria-label="Applied design changes">
               {visibleLinks.map((change) => {
                 const title = change.kind === "doc" ? formatChangedDocTitle(change.title) : change.title;
                 return <WorkspaceLink key={JSON.stringify([change.kind, change.parent_key, change.key])} title={title}
@@ -217,7 +217,7 @@ export function AnswerReceipt({
                   {remaining} more in Design updates
                 </Button>
               )}
-            </div>
+            </nav>
           ) : null}
         </div>
       ) : null}

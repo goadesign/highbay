@@ -14,6 +14,7 @@ export interface DesignStudioHeaderProps {
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   eyebrow?: React.ReactNode;
+  titleAction?: React.ReactNode;
   actions?: React.ReactNode;
   notices?: React.ReactNode;
 }
@@ -28,6 +29,7 @@ export function DesignStudioHeader({
   designAddress,
   onNavigate,
   eyebrow,
+  titleAction,
   actions,
   notices,
 }: DesignStudioHeaderProps) {
@@ -64,8 +66,9 @@ export function DesignStudioHeader({
     <header className="design-studio-head">
       {eyebrow === undefined ? null : <div className="design-studio-eyebrow">{eyebrow}</div>}
       <div className="design-studio-title-row">
-        <div className="design-studio-lead">
+        <div className="design-studio-lead section-heading">
           <h1>{title}</h1>
+          {titleAction}
         </div>
         {actions === undefined ? null : <div className="design-studio-actions">{actions}</div>}
       </div>
