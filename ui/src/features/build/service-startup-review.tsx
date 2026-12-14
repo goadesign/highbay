@@ -52,7 +52,7 @@ function startupValueText(value: StartupValue): string {
     switch (source.kind) {
       case "literal": return source.value;
       case "project_file": return source.value;
-      case "development_env": return `${source.value} from the launch environment`;
+      case "development_env": return `${source.value} from your launch environment`;
       case "service_address": return `assigned ${source.value.listener.toUpperCase()} ${source.value.format} for ${source.value.service_key}`;
       case "dependency_address": return `assigned ${source.value.format} for ${source.value.dependency_key}`;
     }
@@ -185,7 +185,12 @@ function StartupResourceDetails({ resource }: { resource: Resource }) {
     {dependencies.length === 0 ? null : <><dt>Needs</dt><dd>{dependencies.join(", ")}</dd></>}
     {Object.keys(launch.env).length === 0 ? null : <>
       <dt>Environment</dt><dd><ul>
-        {Object.entries(launch.env).map(([name, value]) => <li key={name}><code>{name}</code> · {startupValueText(value)}</li>)}
+        {Object.entries(launch.env).map(([name, value]) => {
+          const [first] = value;
+          const sameName = value.length === 1 && first.source.kind === "development_env" && first.source.value === name;
+          const description = sameName ? "from your launch environment" : startupValueText(value);
+          return <li key={name}><code>{name}</code> · {description}</li>;
+        })}
       </ul></dd>
     </>}
     <dt>Sources</dt><dd><ul>{launch.sources.map(({ file, section }, index) => {

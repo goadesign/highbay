@@ -116903,7 +116903,7 @@ return i.value;
 case "project_file":
 return i.value;
 case "development_env":
-return "".concat(i.value, " from the launch environment");
+return "".concat(i.value, " from your launch environment");
 case "service_address":
 return "assigned ".concat(i.value.listener.toUpperCase(), " ").concat(i.value.format, " for ").concat(i.value.service_key);
 case "dependency_address":
@@ -117029,11 +117029,14 @@ c.length === 0 ? null : /* @__PURE__ */ (0, Er.jsxs)(Er.Fragment, { children: [
 ] }),
 Object.keys(i.env).length === 0 ? null : /* @__PURE__ */ (0, Er.jsxs)(Er.Fragment, { children: [
 /* @__PURE__ */ (0, Er.jsx)("dt", { children: "Environment" }),
-/* @__PURE__ */ (0, Er.jsx)("dd", { children: /* @__PURE__ */ (0, Er.jsx)("ul", { children: Object.entries(i.env).map(([s, f]) => /* @__PURE__ */ (0, Er.jsxs)("li", { children: [
+/* @__PURE__ */ (0, Er.jsx)("dd", { children: /* @__PURE__ */ (0, Er.jsx)("ul", { children: Object.entries(i.env).map(([s, f]) => {
+let [b] = f, k = f.length === 1 && b.source.kind === "development_env" && b.source.value === s ? "from your launch environment" : Oen(f);
+return /* @__PURE__ */ (0, Er.jsxs)("li", { children: [
 /* @__PURE__ */ (0, Er.jsx)("code", { children: s }),
 " \xB7 ",
-Oen(f)
-] }, s)) }) })
+k
+] }, s);
+}) }) })
 ] }),
 /* @__PURE__ */ (0, Er.jsx)("dt", { children: "Sources" }),
 /* @__PURE__ */ (0, Er.jsx)("dd", { children: /* @__PURE__ */ (0, Er.jsx)("ul", { children: i.sources.map(({ file: s, section: f }, b) => {

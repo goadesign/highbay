@@ -104,7 +104,7 @@ func outsideDevelopmentName(r rune) bool {
 }
 
 // uncitedDevelopmentVariable finds the first request unsupported by any of
-// its own citations. Older proposals without the verified facts need review.
+// its own citations.
 func uncitedDevelopmentVariable(
 	claims []developmentVariableClaim, found map[string][]string,
 ) (developmentVariableClaim, bool) {
