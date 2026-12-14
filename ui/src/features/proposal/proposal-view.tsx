@@ -103,18 +103,15 @@ export function ProposalView({
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const submittedRequest = (
-    <div className="workspace-actions">
-      <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
-        Read your request
-      </LinkButton>
-    </div>
+    <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
+      Read your request
+    </LinkButton>
   );
   const overviewAddress: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } };
   const canAgree = snapshot.agreement?.state === "ready";
   const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;
   const declineLabel = replacingBuild ? "Discard update" : "Decline proposal";
-  const hasDesignDoc = snapshot.design_docs.files.length > 0;
   const changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision"
     ? snapshot.changes.filter((change) => change.kind === "doc") : [];
   const findings = snapshot.skeptic_findings;
@@ -333,11 +330,11 @@ export function ProposalView({
   const receiptNotice = savedReceipt === null ? undefined : updateNotice;
 
   const metadataItems: React.ReactNode[] = [];
-  if (hasDesignDoc) {
-    metadataItems.push(
-      <LinkButton key="doc" variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton>,
-    );
-  }
+  const wholeFlowLink = (flowKey: string) => (
+    <WorkspaceLink variant="accent" address={designAddress({ kind: "overview", flowKey })} onNavigate={onNavigate}>
+      Read the whole flow <Icon name="arrow" />
+    </WorkspaceLink>
+  );
   if (earlier.length > 0 || answered.some((item) => !receiptChoices.has(item.key))) {
     metadataItems.push(
       <LinkButton key="answers" variant="text" onClick={() => setAnswersOpen(true)}>
@@ -500,8 +497,9 @@ export function ProposalView({
         </StageLead>
         {removingQuestion ? null : (
           <StageRail
-            title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : undefined}
+            title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : "Submitted request"}
             label={previewOpen ? "Architecture impact" : questionFlow !== undefined ? "This is about" : "Submitted request"}
+            action={previewOpen ? undefined : questionFlow === undefined ? submittedRequest : wholeFlowLink(questionFlow.key)}
           >
             <DecisionImpactRail
               snapshot={snapshot}
@@ -512,9 +510,7 @@ export function ProposalView({
               onClosePreview={closePreview}
               designAddress={designAddress}
               onNavigate={onNavigate}
-              fallback={<div className="focused-question-request">
-                <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>Read your request</LinkButton>
-              </div>}
+              fallback={null}
             />
           </StageRail>
         )}
@@ -557,6 +553,7 @@ export function ProposalView({
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
+      titleAction={submittedRequest}
       actions={architectSummary === undefined && designUpdatesAction === undefined ? undefined : (
         <div className="proposal-header-tools">{architectSummary}{designUpdatesAction}</div>
       )}
@@ -580,7 +577,6 @@ export function ProposalView({
           renderCorrectionBox={renderCorrectionBox}
           metadata={metadataItems}
           boundary={boundary}
-          original={submittedRequest}
           actions={agreementBlock}
           architectWork={architectWork}
         />
@@ -639,7 +635,12 @@ export function ProposalView({
           ) : null}
           {snapshot.flows.length > 0 ? (
             <section className="proposal-section">
-              <h2>{flow?.title ?? "Flows"}</h2>
+              <div className="section-heading">
+                <h2>{flow?.title ?? "Flows"}</h2>
+                {flow === undefined ? null : (
+                  <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
+                )}
+              </div>
               {flow === undefined ? (
                 <Ledger label="Flows">
                   {snapshot.flows.map((item) => (
@@ -659,16 +660,13 @@ export function ProposalView({
                   ))}
                 </Ledger>
               ) : (
-                <>
-                  <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
-                  <ProposalFlow
-                    flow={flow}
-                    disabled={disabled}
-                    isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
-                    onToggleCorrection={toggleCorrection}
-                    renderCorrectionBox={renderCorrectionBox}
-                  />
-                </>
+                <ProposalFlow
+                  flow={flow}
+                  disabled={disabled}
+                  isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
+                  onToggleCorrection={toggleCorrection}
+                  renderCorrectionBox={renderCorrectionBox}
+                />
               )}
             </section>
           ) : null}
@@ -678,7 +676,6 @@ export function ProposalView({
               <div className="surface-card">{boundary}</div>
             </section>
           )}
-          {showInlineStepper && questionFlow === undefined ? null : submittedRequest}
           {receiptNotice === undefined ? agreementBlock : questionCard === null ? receiptNotice : null}
           {questionRail ? null : architectWork}
         </StageLead>
@@ -686,6 +683,7 @@ export function ProposalView({
           <StageRail
             title={previewOpen ? undefined : questionFlow === undefined ? "Your request" : "This is about"}
             label={previewOpen ? "Architecture impact" : questionFlow === undefined ? "Your request" : "This is about"}
+            action={previewOpen || questionFlow === undefined ? undefined : wholeFlowLink(questionFlow.key)}
           >
             <DecisionImpactRail
               snapshot={snapshot}
@@ -768,7 +766,7 @@ export function ProposalReadFallback({
 function ProposalPreview({
   snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
   isSubjectOpen, onToggleCorrection, renderCorrectionBox,
-  metadata, boundary, original, actions, architectWork,
+  metadata, boundary, actions, architectWork,
 }: {
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
@@ -782,7 +780,6 @@ function ProposalPreview({
   renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
   metadata: readonly React.ReactNode[];
   boundary?: React.ReactNode;
-  original: React.ReactNode;
   actions: React.ReactNode;
   architectWork?: React.ReactNode;
 }) {
@@ -909,7 +906,6 @@ function ProposalPreview({
             <div className="surface-card">{boundary}</div>
           </section>
         )}
-        {original}
         {actions}
           </div>
         }

@@ -540,6 +540,10 @@ const agents = await until(() => page.$$(".workspace-nav button").find((button) 
   "the project channel was unavailable");
 expect(page.sent("GET", "/team/conversation").length === 0, "the closed channel loaded its transcript");
 agents.click();
+await until(() => page.$('#highbay-agents [role="tab"][aria-controls*="channel"]'), "the channel tab did not open");
+page.$('#highbay-agents [role="tab"][aria-controls*="channel"]').dispatchEvent(
+  new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+);
 const messages = () => page.$$(".workspace-messages > li");
 await until(() => messages().length === 20, "opening a long channel did not start with the latest messages");
 expect(messages()[0].textContent.includes("221") && messages().at(-1).textContent.includes("240"), "the latest message window is wrong");
@@ -554,27 +558,28 @@ page.$(".workspace-transcript button").click();
 await until(() => messages().length === 40, "the earlier messages did not open");
 transcript.scrollTop = 160;
 transcript.dispatchEvent(new page.win.Event("scroll"));
-page.$('button[aria-label="Close Agents"]').click();
+page.$("#highbay-dock-close").click();
 await until(() => !page.$("#highbay-agents"), "the Agents dock did not close");
 agents.click();
+await until(() => page.$('#highbay-agents [role="tab"][aria-controls*="channel"]'), "the channel tab did not open");
+page.$('#highbay-agents [role="tab"][aria-controls*="channel"]').dispatchEvent(
+  new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+);
 await until(() => page.$(".workspace-transcript"), "the Project channel did not reopen");
 transcript = page.$(".workspace-transcript");
 measureTranscript(transcript);
 expect(transcript.scrollTop === 160 && messages()[0].textContent.includes("201"), "reopening the dock lost the reader's place");
 expect(page.$(".channel-jump button"), "the channel did not offer a way back to the latest message");
-expect(!page.$('button[aria-label="Agent terminals"]'), "Project channel must not duplicate the Terminals dock tab");
+expect(!page.$('button[aria-label="Switch terminal"]'), "Project channel keeps terminal switching in Activity");
 const conversationReads = () => page.sent("GET", "/team/conversation").length;
 const originalReadCount = conversationReads();
 await control(origin, "act", { key: "role-started" });
-const dockTab = (name) => page.$$("#highbay-agents [role=tab]").find((item) => item.textContent === name);
-dockTab("Terminals").focus();
-await until(() => dockTab("Terminals").getAttribute("aria-selected") === "true", "the Terminals tab did not open");
-const rosterItem = (name) => page.$$(".terminal-roster button").find((item) => item.textContent.trim() === name);
-await until(() => rosterItem("Skeptic"), "the updated Skeptic did not appear in the Terminals tab");
-expect(rosterItem("Builder · Billing"), "the Terminals tab did not show the Builder's current service");
+const dockTab = (name) => page.$('#highbay-agents [role=tab][aria-controls$="content-' + name + '"]');
+dockTab("activity").focus();
+await until(() => dockTab("activity").getAttribute("aria-selected") === "true", "Activity did not open");
 const overviewReads = page.sent("GET", "/workspace/overview").length;
-dockTab("Project channel").focus();
-await until(() => dockTab("Project channel").getAttribute("aria-selected") === "true" &&
+dockTab("channel").focus();
+await until(() => dockTab("channel").getAttribute("aria-selected") === "true" &&
   page.sent("GET", "/workspace/overview").length > overviewReads &&
   page.sent("GET", "/workspace/overview").at(-1)?.status === 200,
   "Project channel tab did not reopen and settle its refresh");
@@ -1211,8 +1216,11 @@ expect(flowNote.body.to === "guide" && flowNote.body.text.includes("Also log the
 // 1. Fresh composer first send: manual typed @Skeptic (without autocomplete) sends to:"team"
 //    so the server routes only to Skeptic without waking the Architect.
 page.$("#highbay-agents-toggle").click();
+const projectChannel = await until(() => page.$('#highbay-agents [role=tab][aria-controls$="content-channel"]'),
+  "Agents did not reveal the Project channel tab");
+projectChannel.focus();
 const composer = await until(() => page.$(".workspace-channel textarea"),
-  "opening Agents did not open Project channel");
+  "Project channel did not open the composer");
 expect(page.text(".channel-recipient-select").includes("To: Architect · Project channel"),
   "fresh Project channel composer did not start on To: Architect · Project channel");
 page.type(composer, "@Skeptic double-check the error rate");

@@ -373,11 +373,14 @@ export function BuildDetailPane({
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
   return <>
-    <div className="build-detail-head">
+    <div className="build-detail-head section-heading">
       <div className="build-detail-title">
         <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
         <h2 tabIndex={-1}>Verify</h2>
       </div>
+      {phase !== "review_ready" && verdict !== undefined && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
+        <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
+      ) : null}
       <Badge variant={selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
         {selectedRow.summary}
       </Badge>
@@ -454,11 +457,6 @@ export function BuildDetailPane({
           <Button variant="primary" disabled={busy} onClick={onVerifyNow}>Run verification now</Button>
         )}
       </Alert>
-    ) : null}
-    {phase !== "review_ready" && verdict !== undefined && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
-      <div className="workspace-actions">
-        <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
-      </div>
     ) : null}
     {!paused && phase !== "review_ready" && phase !== "verification_unreadable" &&
       latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (

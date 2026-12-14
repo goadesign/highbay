@@ -195,6 +195,13 @@ export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate 
     }
   }
   return <div className="agreed-design-rail">
+    <div className="section-heading">
+      <h3>Agreed design</h3>
+      <div className="agreed-design-links">
+        <WorkspaceLink variant="quiet" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
+        <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
+      </div>
+    </div>
     {visibleFlows.length === 0 ? null : groupByStory ? (
       <div className="agreed-flow-groups" aria-label="Agreed flows">
         {storyGroups.map((group) => (
@@ -218,10 +225,6 @@ export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate 
         All {flows.length} flows <Icon name="arrow" />
       </WorkspaceLink>
     ) : null}
-    <div className="agreed-design-links">
-      <WorkspaceLink variant="accent" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
-      <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
-    </div>
   </div>;
 }
 

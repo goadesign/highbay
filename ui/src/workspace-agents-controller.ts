@@ -4,10 +4,11 @@
 import { encodeAttachments } from "./domain/attachments";
 import {
   decodeRecipient, encodeRecipient, messageDeliveryStatus, replyRecipientForMessage,
-  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
+  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
+import { restoreAgentMessage, type AgentMessageDraft } from "./features/agents/message-draft";
 import {
   formatSenderName, isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
@@ -18,7 +19,7 @@ import type {
   WorkspaceAttention,
 } from "./types";
 import {
-  channelDraftKey, channelRecipientKey, channelReplyKey,
+  activityPreferenceKey, channelDraftKey, channelRecipientKey, channelReplyKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
 import { isNarrowEditableFocused } from "./ui";
@@ -63,12 +64,14 @@ export function createAgentsController(host: AgentsControllerHost) {
   let restartErrorServiceKey: string | undefined;
   let quickMessageRestoreFrame: number | null = null;
   let quickMessageRestoreOpener: HTMLElement | null = null;
+  let terminalOpener: HTMLElement | undefined;
   let hasInitializedWaiting = false;
   const knownMessageKeys = new Set<string>();
   const state = {
     open: false,
-    tab: "channel" as AgentsTab,
+    tab: "activity" as AgentsTab,
     opener: null as HTMLElement | null,
+    modelsOpener: null as HTMLButtonElement | null,
     needsYouOpen: false,
     activityFocusHandle: null as string | null,
     arrivalToastKey: null as string | null,
@@ -90,6 +93,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     channelReading,
     readConversationVersion: undefined as string | undefined,
     channelDraft: restoreChannelDraft(),
+    agentMessageDrafts: new Map<string, AgentMessageDraft>(),
+    agentComposerHandle: null as string | null,
     channelFiles: [] as File[],
     focusComposerSeq: 0,
     focusMessageID: null as string | null,
@@ -100,18 +105,17 @@ export function createAgentsController(host: AgentsControllerHost) {
     sendingMessage: false,
     channelError: null as string | null,
     channelReadError: null as string | null,
-    // The closed dock can finish drawing this selection before it unmounts.
     terminal: null as TeamRoleState | null,
+    terminalExpanded: false,
     get visibleTerminalHandle(): string | undefined {
-      return this.open && this.tab === "terminals" ? this.terminal?.handle : undefined;
+      return this.open && this.tab === "activity" ? this.terminal?.handle : undefined;
     },
-    terminalAutoFocus: false,
+    focusTerminalHandle: null as string | null,
     restartRole: false,
     restartingHandle: null as string | null,
     restartErrorHandle: null as string | null,
     restartErrorMessage: null as string | null,
-    terminalRevision: 0,
-    terminalError: null as string | null,
+    terminalRevisions: new Map<string, number>(),
   };
 
   function cancelQuickMessageRestore() {
@@ -181,9 +185,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false };
     state.readConversationVersion = undefined;
     state.channelReadError = null;
+    state.agentMessageDrafts.clear();
+    state.agentComposerHandle = null;
     state.restartingHandle = null;
     state.needsYouOpen = false;
+    state.modelsOpener = null;
     state.activityFocusHandle = null;
+    state.terminal = null;
+    state.terminalExpanded = false;
+    state.focusTerminalHandle = null;
+    state.terminalRevisions.clear();
     state.arrivalToastKey = null;
     state.dismissingQuestionIDs = new Set<string>();
     state.dismissQuestionError = null;
@@ -203,10 +214,17 @@ export function createAgentsController(host: AgentsControllerHost) {
   function discardDrafts() {
     updateChannelDraft(emptyChannelDraft);
     state.channelFiles = [];
+    for (const draft of state.agentMessageDrafts.values()) saveStoredValue(draft.storageKey, null);
+    state.agentMessageDrafts.clear();
+    state.agentComposerHandle = null;
   }
 
   function hasUnsavedDraft(): boolean {
-    return state.channelDraft.words.length > 0 || state.channelFiles.length > 0;
+    return state.channelDraft.words.length > 0 || state.channelFiles.length > 0 || agentDraftWords().length > 0;
+  }
+
+  function agentDraftWords(): string[] {
+    return Array.from(state.agentMessageDrafts.values()).map(({ words }) => words).filter(Boolean);
   }
 
   function rememberAcceptedMessage(message: TeamMessage) {
@@ -432,7 +450,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
-      if (tab !== "terminals") state.terminal = null;
+      if (tab === "channel") state.terminal = null;
       state.opener = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null);
@@ -453,14 +471,37 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  // The launch shortcut opens Models with focus in the dock. Closing the dock
-  // returns to the launch trigger, which outlives the settings popover.
-  function openModels(opener: HTMLButtonElement) {
-    reveal("models", opener);
-    state.opener = opener;
-    if (!state.optionsChecked) void refreshOptions();
+  // The floating summary opens the same Activity tab as the Agents control.
+  function openActivity(trigger?: HTMLElement) {
+    state.terminal = null;
+    state.terminalExpanded = false;
+    reveal("activity", trigger);
+    if (trigger === undefined) return;
+    saveStoredValue(activityPreferenceKey, "open");
     window.requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('#highbay-agents[data-tab="models"] [role="tab"][aria-selected="true"]')?.focus();
+      if (state.open && state.tab === "activity") {
+        document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  // Settings preserve the selected tab and the current terminal or channel.
+  function openModels(opener: HTMLButtonElement) {
+    state.modelsOpener = opener;
+    host.render();
+    if (!state.optionsChecked) void refreshOptions();
+  }
+
+  function closeModels() {
+    const opener = state.modelsOpener;
+    state.modelsOpener = null;
+    host.render();
+    window.requestAnimationFrame(() => {
+      if (state.modelsOpener !== null || opener === null) return;
+      opener.focus({ preventScroll: true });
+      if (document.activeElement === opener) return;
+      const selectedTab = document.querySelector<HTMLElement>('#highbay-agents[data-state="open"] [role="tab"][aria-selected="true"]');
+      (selectedTab ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
     });
   }
 
@@ -482,34 +523,36 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  function close(opener = state.opener) {
+  // Collapse can also follow a phone navigation while the destination owns focus.
+  function collapse() {
     state.open = false;
     state.opener = null;
-    state.terminalAutoFocus = false;
+    state.focusTerminalHandle = null;
+    terminalOpener = undefined;
+    saveStoredValue(activityPreferenceKey, "closed");
     host.render();
+  }
+
+  function close(opener = state.opener) {
+    collapse();
     window.requestAnimationFrame(() => {
       if (state.open) return;
-      if (opener?.isConnected) opener.focus();
-      else document.getElementById("highbay-agents-toggle")?.focus();
+      const renderedOpener = opener?.isConnected ? opener
+        : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null;
+      (renderedOpener ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
     });
   }
 
   function toggle() {
     if (state.open) close();
-    else openChannel();
+    else {
+      saveStoredValue(activityPreferenceKey, "open");
+      openActivity();
+    }
   }
 
   function selectTab(tab: AgentsTab) {
-    state.tab = tab;
-    if (tab === "models" && !state.optionsChecked) void refreshOptions();
-    if (tab === "channel") {
-      state.quickMessageOpen = false;
-      state.quickMessageOpener = null;
-      state.arrivalToastKey = null;
-      cancelQuickMessageRestore();
-      void host.refresh();
-    }
-    host.render();
+    reveal(tab);
   }
 
   function askArchitect(prefill?: { changeID: string | null; error: string }) {
@@ -534,7 +577,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       return !team.recent_messages.some((item) => teamMessageRefMatches(item, ref)) &&
         !state.conversation?.messages.some((item) => teamMessageRefMatches(item, ref));
     });
-    if ((!state.open || state.tab !== "channel") && !needsMessage) return true;
+    if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage) return true;
     if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status &&
       observed !== undefined && observed === state.readConversationVersion) {
       return true;
@@ -646,11 +689,103 @@ export function createAgentsController(host: AgentsControllerHost) {
     }
   }
 
+  function openAgentMessage(team: TeamSnapshot, role: TeamRoleState, message?: TeamMessage) {
+    const { handle } = role;
+    const storageKey = `highbay.agent-message.${JSON.stringify([team.team, handle])}`;
+    const saved = state.agentMessageDrafts.get(handle) ?? restoreAgentMessage(storageKey, team.channel);
+    const draft = saved !== undefined && saved.words !== "" ? saved : {
+      storageKey, words: "", parent: message === undefined ? undefined : teamMessageToRef(message), sending: false,
+    };
+    state.agentMessageDrafts.set(handle, draft);
+    state.agentComposerHandle = handle;
+    host.render();
+  }
+
+  function closeAgentMessage() {
+    const handle = state.agentComposerHandle;
+    const draft = handle === null ? undefined : state.agentMessageDrafts.get(handle);
+    if (handle !== null && draft !== undefined && !draft.sending) {
+      saveStoredValue(draft.storageKey, null);
+      state.agentMessageDrafts.delete(handle);
+    }
+    state.agentComposerHandle = null;
+    host.render();
+  }
+
+  function setAgentMessageWords(handle: string, words: string) {
+    const draft = state.agentMessageDrafts.get(handle);
+    if (draft === undefined || draft.sending) return;
+    const { storageKey, parent } = draft;
+    state.agentMessageDrafts.set(handle, { ...draft, words, error: undefined });
+    saveStoredValue(storageKey, words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]));
+    host.render();
+  }
+
+  async function sendAgentMessage(role: TeamRoleState) {
+    const { handle } = role;
+    const draft = state.agentMessageDrafts.get(handle);
+    if (draft === undefined || draft.sending || draft.words.trim() === "" || !host.canAct()) return;
+    const { parent, words, storageKey } = draft;
+    // The conversation read is a window. Chorus can still thread a reply to
+    // the saved parent after that message leaves the window.
+    const pending = { ...draft, sending: true, error: undefined };
+    state.agentMessageDrafts.set(handle, pending);
+    host.render();
+    const to = isConfigurableAgentRole(role.role) ? role.role : "team";
+    const result = await host.request("send_team_message", {
+      to,
+      service_key: to === "builder" ? role.service_key : undefined,
+      text: to === "team" ? `@${handle} ${words}` : words,
+      reply_to: parent?.seq,
+    });
+    if (state.agentMessageDrafts.get(handle) !== pending) return;
+    if (result.ok) {
+      rememberAcceptedMessage(result.result);
+      saveStoredValue(storageKey, null);
+      state.agentMessageDrafts.delete(handle);
+      if (state.agentComposerHandle === handle) state.agentComposerHandle = null;
+      void host.refresh();
+    } else {
+      state.agentMessageDrafts.set(handle, { ...draft, error: result.message });
+    }
+    host.render();
+  }
+
   function openTerminal(role: TeamRoleState, opener?: HTMLElement) {
-    state.terminalAutoFocus = role.has_terminal;
-    state.terminalError = null;
+    const trigger = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+      ? document.activeElement : undefined);
+    const switching = trigger?.closest(".workspace-terminal") != null;
+    if (!switching) {
+      terminalOpener = trigger;
+    }
+    if (!state.open || state.terminal === null) state.terminalExpanded = false;
     state.terminal = role;
-    reveal("terminals", opener);
+    state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null;
+    reveal("activity", trigger);
+    if (!switching && state.focusTerminalHandle === null && typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        if (state.visibleTerminalHandle === role.handle) {
+          document.getElementById("highbay-terminal-back")?.focus({ preventScroll: true });
+        }
+      });
+    }
+  }
+
+  function toggleTerminalSize() {
+    state.terminalExpanded = !state.terminalExpanded;
+    host.render();
+  }
+
+  function returnToAgents() {
+    openActivity();
+    const trigger = terminalOpener;
+    terminalOpener = undefined;
+    window.requestAnimationFrame(() => {
+      if (!state.open || state.tab !== "activity" || state.terminal !== null) return;
+      const back = trigger?.isConnected && trigger.closest("[hidden], [inert]") === null ? trigger : null;
+      (back ?? document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]'))
+        ?.focus({ preventScroll: true });
+    });
   }
 
   // A shortcut on the page closes only the terminal it shows and returns focus to that shortcut.
@@ -661,11 +796,15 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // focusActivityRole reveals the activity panel and transfers focus from Needs you.
   function focusActivityRole(handle: string) {
-    state.open = false;
-    state.opener = null;
-    state.terminalAutoFocus = false;
+    state.focusTerminalHandle = null;
     state.activityFocusHandle = handle;
-    host.render();
+    openActivity();
+  }
+
+  // Build owns the working copy check and its focus target.
+  function focusWorkingCopyReview(handle: string) {
+    state.activityFocusHandle = handle;
+    collapse();
   }
 
   function consumeActivityFocus() {
@@ -674,8 +813,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  function consumeTerminalAutoFocus() {
-    state.terminalAutoFocus = false;
+  function consumeTerminalAutoFocus(handle: string) {
+    if (state.focusTerminalHandle === handle) state.focusTerminalHandle = null;
   }
 
   async function createTerminalTicket(role: TeamRoleState, signal: AbortSignal) {
@@ -692,7 +831,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     const roleKind = role.role;
     state.restartRole = true;
     state.restartingHandle = role.handle;
-    state.terminalError = null;
     if (state.restartErrorHandle === role.handle) {
       clearRestartError();
     }
@@ -701,7 +839,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.restartRole = false;
     state.restartingHandle = null;
     if (out.ok) {
-      state.terminalRevision++;
+      state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1);
       if (state.restartErrorHandle === role.handle) {
         clearRestartError();
       }
@@ -711,8 +849,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.restartErrorMessage = out.message;
       restartErrorRole = roleKind;
       restartErrorServiceKey = role.service_key;
-      if (state.open && state.tab === "models") state.teamActionError = out.message;
-      else if (state.open && state.tab === "terminals") state.terminalError = out.message;
+      if (state.modelsOpener !== null) state.teamActionError = out.message;
     }
     host.render();
     void host.refresh();
@@ -773,6 +910,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     rememberChannelReading,
     discardDrafts,
     hasUnsavedDraft,
+    agentDraftWords,
     mergedMessages,
     deliveryTracker,
     setNeedsYouOpen,
@@ -785,10 +923,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusChannelMessage,
     mentionAgentInChannel,
     replyToPersonQuestion,
+    openActivity,
     openChannel,
     openModels,
+    closeModels,
     toggleChannel,
     replyToMessage,
+    collapse,
     close,
     toggle,
     selectTab,
@@ -801,9 +942,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     setChannelRecipient,
     forceChannelRefresh,
     sendChannelMessage,
+    openAgentMessage,
+    closeAgentMessage,
+    setAgentMessageWords,
+    sendAgentMessage,
     openTerminal,
+    toggleTerminalSize,
+    returnToAgents,
     toggleTerminal,
     focusActivityRole,
+    focusWorkingCopyReview,
     consumeActivityFocus,
     consumeTerminalAutoFocus,
     createTerminalTicket,

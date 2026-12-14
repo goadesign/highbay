@@ -93,10 +93,17 @@ export function StageLead({ label, children }: { label?: string; children: React
 }
 
 // StageRail holds supporting context beside StageLead (submitted brief, flow context, or agreed scope).
-export function StageRail({ title, label, children }: { title?: string; label?: string; children: React.ReactNode }) {
+export function StageRail({ title, label, action, children }: {
+  title?: string;
+  label?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <aside className="stage-rail" aria-label={label ?? title}>
-      {title === undefined ? null : <h2 className="stage-eyebrow">{title}</h2>}
+      {title === undefined ? null : action === undefined ? <h2 className="stage-eyebrow">{title}</h2> : (
+        <div className="section-heading"><h2 className="stage-eyebrow">{title}</h2>{action}</div>
+      )}
       {children}
     </aside>
   );

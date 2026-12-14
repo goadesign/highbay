@@ -65,5 +65,11 @@ export function selectStageActivity(
       if (actor.type === "highbay" && actor.value === "verification_running") displayed.add(actor);
     }
   }
-  return { buildWork, guideWork, backgroundWork: backgroundActivity(activity, displayed), working: workingAgentHandles(activity) };
+  const stageHandles = new Set(Array.from(displayed).flatMap((actor) =>
+    actor.type === "agent" && actor.value.state.type === "current" ? [actor.value.handle] : []));
+  return {
+    buildWork, guideWork, backgroundWork: backgroundActivity(activity, displayed),
+    stageAgents: roles.filter(({ handle }) => stageHandles.has(handle)),
+    working: workingAgentHandles(activity),
+  };
 }
