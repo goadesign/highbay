@@ -6,7 +6,7 @@ import {
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
-import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
+import { agreementCheckLines, designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type {
@@ -456,7 +456,10 @@ export function ProposalView({
     <ModalDialog id="workspace-design-checks" open={checksOpen} title="Design checks" onClose={() => setChecksOpen(false)}>
       {designChecks.length === 0 ? <p>The design checks have passed.</p> : (
         <Ledger label="Checks that need work">
-          {designChecks.map((item) => <LedgerRow key={item.kind + item.message}>{item.message}</LedgerRow>)}
+          {/* agreementCheckLines renders diagnostic blockers from the matching snapshot diagnostic; a blocker's own message is the Architect's text and never prints here. */}
+          {agreementCheckLines(designChecks, snapshot).map((line, index) => (
+            <LedgerRow key={`${designChecks[index].kind}-${designChecks[index].target_key ?? index}`}>{line}</LedgerRow>
+          ))}
         </Ledger>
       )}
     </ModalDialog>

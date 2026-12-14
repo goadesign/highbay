@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, dependencyUpdateNeeded, designChangePosition, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, dependencyUpdateNeeded, designChangePosition, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -8,7 +8,7 @@ import {
   renderMessageMarkdown, type AgreedDiagramExport,
 } from "../../ui";
 import type { Transport } from "../../transport";
-import type { EmbeddedDesignChanges, StudioChange, StudioSnapshot } from "../../types";
+import type { EmbeddedDesignChanges, StudioChange, StudioDesignDiagnostic, StudioSnapshot } from "../../types";
 import { ContractsView } from "./contracts-view";
 import { DesignDocument, type DocumentEditing } from "./design-document";
 import { FlowsView } from "./flows-view";
@@ -49,6 +49,16 @@ interface LayoutEditor {
   onSave: (viewKey: string) => void;
   saving: boolean;
   error: string | null;
+}
+
+// diagnosticLine renders one Design checks entry the way a person reads
+// it: the designCheckPersonText sentence, with the diagnostic's file and
+// line as plain context. The diagnostic's own message is the Architect's
+// text and never prints.
+function diagnosticLine(diagnostic: StudioDesignDiagnostic, snapshot: StudioSnapshot) {
+  const context = diagnostic.file === undefined ? "" :
+    ` (${diagnostic.file}${diagnostic.line === undefined ? "" : `:${diagnostic.line}`})`;
+  return <>{designCheckPersonText(diagnostic, "current_design", snapshot)}{context}</>;
 }
 
 const changeLabels: Record<StudioChange["change"], { label: string; variant: "success" | "accent" | "destructive" }> = {
@@ -157,7 +167,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           <h2>Design checks</h2>
           {explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
           {snapshot.diagnostics.length === 0 ? null : (
-            <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
+            <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{diagnosticLine(item, snapshot)}</li>)}</ul>
           )}
           {hasSourceFiles || hasDesignDocs ? (
             <div className="workspace-actions">
@@ -184,7 +194,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           {!evalFailed && snapshot.diagnostics.length > 0 ? (
             <div className="inspect-status surface-card">
               <h2>Design checks</h2>
-              <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
+              <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{diagnosticLine(item, snapshot)}</li>)}</ul>
             </div>
           ) : null}
           {resolved.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={resolved} onNavigate={onNavigate}

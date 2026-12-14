@@ -1,6 +1,6 @@
 // The selected case and branch identify the evaluated trace and diagram to show.
 import type { DesignPosition, WalkPath, WalkPosition } from "./journey";
-import type { StudioChange, StudioFlow, StudioSnapshot, TraceTick } from "../types";
+import type { StudioAgreementBlocker, StudioChange, StudioDesignDiagnostic, StudioFlow, StudioSnapshot, TraceTick } from "../types";
 
 // startFlow opens a flow at its first authored case, or at its main path.
 export function startFlow(flow: StudioFlow): Extract<WalkPosition, { kind: "flow" }> {
@@ -60,6 +60,91 @@ export function designChecked(snapshot: StudioSnapshot): boolean {
 export function dependencyUpdateNeeded(snapshot: StudioSnapshot): boolean {
   void snapshot;
   return false;
+}
+
+// serviceTitle names one service in a snapshot by its key, or undefined
+// when the snapshot declares no such service.
+function serviceTitle(snapshot: StudioSnapshot, key: string): string | undefined {
+  return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
+}
+
+// defaultDesignCheckText is the sentence for a check with no specific
+// person line: on Current design the Architect fixes it in the next
+// change; at Agreement the Architect is fixing it now.
+function defaultDesignCheckText(where: "current_design" | "agreement"): string {
+  return where === "agreement" ? "The Architect is fixing a design check before Agreement." :
+    "The Architect fixes this in your next change.";
+}
+
+// designCheckPersonText writes the sentence a person reads for one design
+// check, built from the diagnostic's typed fields. The diagnostic's own
+// message is the Architect's text (model readers such as the Skeptic read
+// the same snapshot), so no surface prints it. Callers keep file and line
+// visible as plain context beside the sentence.
+export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where: "current_design" | "agreement",
+    snapshot: StudioSnapshot): string {
+  const target = diagnostic.target_key;
+  switch (diagnostic.code) {
+    case "client_package_name": {
+      const names = diagnostic.client_package?.system_names ?? [];
+      if (names.length === 0) return "The Architect will name a client package before agreement.";
+      if (names.length === 1) return `The Architect will name the client package for ${names[0]} before agreement.`;
+      const list = names.length === 2 ? `${names[0]} and ${names[1]}` :
+        `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+      return `The Architect will name the client packages for ${list} before agreement.`;
+    }
+    case "service_location": {
+      const name = target === undefined ? undefined : serviceTitle(snapshot, target);
+      return `The Architect needs to confirm where ${name ?? "this service"} runs before Agreement.`;
+    }
+    case "missing_service_doc": {
+      if (target === undefined || target === "index") return "The design overview document is missing.";
+      const name = serviceTitle(snapshot, target);
+      return name === undefined ? "A specification document is missing." :
+        `The specification document for ${name} is missing.`;
+    }
+    case "missing_doc_anchor": {
+      const anchor = target?.startsWith("@") === true ? target.slice(1) : undefined;
+      const cut = anchor?.indexOf(":") ?? -1;
+      const name = anchor !== undefined && cut > 0 && anchor.slice(0, cut) === "service" ?
+        serviceTitle(snapshot, anchor.slice(cut + 1)) : undefined;
+      return name === undefined ? "A design document links to something that is not in the design yet." :
+        `A design document links to a section of ${name} that doesn't exist yet.`;
+    }
+    default:
+      return defaultDesignCheckText(where);
+  }
+}
+
+// agreementCheckLines writes the Agreement dialog line for each blocker in
+// order. Diagnostic and missing-specification blockers render from the
+// matching snapshot diagnostic, matched within their family by target in
+// snapshot order (blockers carry no diagnostic code); every other kind
+// keeps the server's own person line. A diagnostic blocker whose
+// diagnostic is absent falls back to the agreement default sentence, so
+// the dialog never prints a blocker's raw message.
+export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot): string[] {
+  const used = new Set<number>();
+  const match = (blocker: StudioAgreementBlocker, inFamily: (diagnostic: StudioDesignDiagnostic) => boolean) => {
+    const index = snapshot.diagnostics.findIndex((diagnostic, at) =>
+      !used.has(at) && inFamily(diagnostic) && diagnostic.target_key === blocker.target_key);
+    if (index < 0) return undefined;
+    used.add(index);
+    return snapshot.diagnostics[index];
+  };
+  return blockers.map((blocker) => {
+    if (blocker.kind === "missing_specification") {
+      const diagnostic = match(blocker, (item) => item.code === "missing_service_doc");
+      return diagnostic === undefined ? defaultDesignCheckText("agreement") :
+        designCheckPersonText(diagnostic, "agreement", snapshot);
+    }
+    if (blocker.kind === "diagnostic") {
+      const diagnostic = match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
+      return diagnostic === undefined ? defaultDesignCheckText("agreement") :
+        designCheckPersonText(diagnostic, "agreement", snapshot);
+    }
+    return blocker.message;
+  });
 }
 
 // tabHasContent reports whether one Current design tab has anything to show.

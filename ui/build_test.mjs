@@ -12467,8 +12467,10 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       }));
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
-      assert.ok(tabHtml.includes("unknown identifier OrderState"),
-        `InspectView failed-eval shows diagnostic message on ${tab.kind}`);
+      assert.ok(tabHtml.includes("The Architect fixes this in your next change."),
+        `InspectView failed-eval shows the person sentence for the check on ${tab.kind}`);
+      assert.equal(tabHtml.includes("unknown identifier OrderState"), false,
+        `InspectView failed-eval never prints the diagnostic's raw message on ${tab.kind}`);
       assert.ok(tabHtml.includes("Browse Goa source") && tabHtml.includes("Read Design doc"),
         `InspectView failed-eval offers Goa source and Design doc links on ${tab.kind}`);
       assert.equal(tabHtml.includes("Filter flows") || tabHtml.includes("The evaluation contains no flows"), false,
@@ -12994,7 +12996,7 @@ test("design checks card shows above every tab, not only All flows", async () =>
     areas: [], decisions: [], model_json: "{}",
     design_docs: { files: [], source_files: {}, markdown_files: {} },
     repository_documents: undefined,
-    diagnostics: [{ message: "service orders has no specification file at docs/design/orders.md" }],
+    diagnostics: [{ code: "missing_service_doc", target_key: "orders", file: "docs/design/orders.md", message: "service orders has no specification file at docs/design/orders.md" }],
     refresh_state: "succeeded", stale: false, embedded_design_changes: undefined,
   };
   const props = (position) => ({
@@ -13005,7 +13007,10 @@ test("design checks card shows above every tab, not only All flows", async () =>
   );
   try {
     assert.match(rootElement.textContent, /Design checks/);
-    assert.match(rootElement.textContent, /has no specification file/);
+    assert.match(rootElement.textContent, /specification document for Orders is missing/);
+    assert.match(rootElement.textContent, /docs\/design\/orders\.md/);
+    assert.doesNotMatch(rootElement.textContent, /has no specification file/,
+      "the diagnostic's own message is the Architect's text and never prints");
     await rerender(props({ kind: "source" }));
     assert.match(rootElement.textContent, /Design checks/);
     await rerender(props({ kind: "overview" }));
@@ -13044,4 +13049,73 @@ test("host design notices render above every tab, beside the failed-check line",
     await rerender(props({ kind: "contracts" }));
     assert.match(rootElement.textContent, /Typed dependency notice/);
   } finally { await cleanup(); }
+});
+
+test("design check person text is built from typed fields for every code", () => {
+  const { designCheckPersonText } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckPersonText, "function", "design-path exports the person-text writer");
+  const snapshot = {
+    service_contracts: [{ service_key: "orders", title: "Orders" }],
+    diagnostics: [],
+  };
+  const text = (diagnostic, where = "current_design") => designCheckPersonText(diagnostic, where, snapshot);
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["Payments Gateway"], calling_services: [] }, message: "raw" }),
+    "The Architect will name the client package for Payments Gateway before agreement.");
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B"], calling_services: [] }, message: "raw" }),
+    "The Architect will name the client packages for A and B before agreement.");
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B", "C"], calling_services: [] }, message: "raw" }),
+    "The Architect will name the client packages for A, B, and C before agreement.");
+  assert.equal(text({ code: "client_package_name", message: "raw" }),
+    "The Architect will name a client package before agreement.");
+  assert.equal(text({ code: "service_location", target_key: "orders", message: "raw" }),
+    "The Architect needs to confirm where Orders runs before Agreement.");
+  assert.equal(text({ code: "service_location", target_key: "gone", message: "raw" }),
+    "The Architect needs to confirm where this service runs before Agreement.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "index", message: "raw" }),
+    "The design overview document is missing.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "orders", message: "raw" }),
+    "The specification document for Orders is missing.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "gone", message: "raw" }),
+    "A specification document is missing.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:orders", message: "raw" }),
+    "A design document links to a section of Orders that doesn't exist yet.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "raw" }),
+    "A design document links to something that is not in the design yet.");
+  assert.equal(text({ code: "some_future_code", message: "raw" }),
+    "The Architect fixes this in your next change.");
+  assert.equal(text({ code: "some_future_code", message: "raw" }, "agreement"),
+    "The Architect is fixing a design check before Agreement.");
+  for (const line of [
+    text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "x references @service:payments, not declared in the evaluated design" }),
+    text({ code: "some_future_code", message: "raw evaluated text" }),
+  ]) {
+    assert.doesNotMatch(line, /@|evaluated/, "person text carries no anchor syntax or evaluator wording");
+  }
+});
+
+test("agreement dialog lines render diagnostics through person text, other kinds unchanged", () => {
+  const { agreementCheckLines } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof agreementCheckLines, "function", "design-path exports the dialog line resolver");
+  const snapshot = {
+    service_contracts: [{ service_key: "orders", title: "Orders" }],
+    diagnostics: [
+      { code: "client_package_name", target_key: "orders", client_package: { system_names: ["Payments"], calling_services: [] }, message: "RAW NAMING" },
+      { code: "missing_service_doc", target_key: "orders", message: "RAW DOC" },
+      { code: "missing_doc_anchor", target_key: "@service:orders", message: "RAW ANCHOR" },
+    ],
+  };
+  const blockers = [
+    { kind: "diagnostic", target_key: "orders", message: "RAW NAMING" },
+    { kind: "missing_specification", target_key: "orders", message: "RAW DOC" },
+    { kind: "diagnostic", target_key: "@service:orders", message: "RAW ANCHOR" },
+    { kind: "defect", target_key: "rev-1", message: "The Architect must repair it." },
+    { kind: "diagnostic", target_key: "orphan", message: "RAW ORPHAN" },
+  ];
+  assert.deepEqual(agreementCheckLines(blockers, snapshot), [
+    "The Architect will name the client package for Payments before agreement.",
+    "The specification document for Orders is missing.",
+    "A design document links to a section of Orders that doesn't exist yet.",
+    "The Architect must repair it.",
+    "The Architect is fixing a design check before Agreement.",
+  ]);
 });
