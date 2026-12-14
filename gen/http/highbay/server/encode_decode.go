@@ -16730,6 +16730,7 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 		InForce:           v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: v.RequiredTestCount,
+		Approval:          v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = marshalHighbayBuildTargetProgressToBuildTargetProgressResponseBody(v.TargetProgress)
@@ -16800,9 +16801,6 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 	}
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(v.EarlyAgreementReview)
-	}
-	if v.UnverifiedApproval != nil {
-		res.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(v.UnverifiedApproval)
 	}
 	if v.Taking.Kind() != "" {
 		switch string(v.Taking.Kind()) {

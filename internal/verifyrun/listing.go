@@ -81,13 +81,9 @@ func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, []Da
 	return runs, damagedForBuild(damaged, owner, number, startedAt), nil
 }
 
-// LatestTargetRequest returns the newest accepted request for the owner's
-// exact target without opening any report or worker result. A damaged record
-// fails the read only while it holds the target: its identity names this
-// owner and target and it is newer than the newest readable request for the
-// target (see the hold predicate). Damage naming another owner or target, damage
-// older than a readable run, and a record that is not valid JSON never fail
-// the read — approval proceeds on the readable evidence.
+// LatestTargetRequest returns the newest readable run's request for this owner
+// and target. It fails when a damaged request or result could be newer than
+// that run. Only the newest readable request needs its result inspected.
 func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	requests, damaged, err := publishedRequests(root, func(req Request) bool {
 		return req.Owner == owner && req.StoryContext.TargetID == targetID
@@ -95,22 +91,24 @@ func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	if err != nil {
 		return Request{}, false, err
 	}
-	if len(requests) == 0 {
-		for _, d := range damaged {
-			if d.Owner == owner && d.TargetID == targetID {
-				return Request{}, false, d.Err
-			}
+	damaged = slices.DeleteFunc(damaged, func(run DamagedRun) bool { return run.Owner != owner })
+	var runs []Run
+	if len(requests) > 0 {
+		req := slices.MinFunc(requests, newestFirst)
+		state, err := readState(filepath.Join(root, req.RunID), req)
+		if err != nil {
+			damaged = append(damaged, damagedRunOf(req, err))
+		} else {
+			runs = []Run{{Request: req, State: state}}
 		}
+	}
+	if damage := targetLatestDamage(runs, damaged, targetID); damage != nil {
+		return Request{}, false, damage.Err
+	}
+	if len(runs) == 0 {
 		return Request{}, false, nil
 	}
-	newest := slices.MinFunc(requests, newestFirst)
-	for _, d := range damaged {
-		if d.Owner == owner && d.TargetID == targetID &&
-			d.HoldsOver(newest.AcceptedAt, newest.RunID) {
-			return Request{}, false, d.Err
-		}
-	}
-	return newest, true, nil
+	return runs[0].Request, true, nil
 }
 
 // HoldsOver reports whether this damaged run is newer than a readable run
@@ -133,6 +131,12 @@ func (d DamagedRun) HoldsOver(newestAccepted time.Time, newestRunID string) bool
 // listing's runs and damaged records instead of a second scan. Damage
 // naming another target, or no target, never makes this target unknown.
 func TargetLatestUnknown(runs []Run, damaged []DamagedRun, targetID string) bool {
+	return targetLatestDamage(runs, damaged, targetID) != nil
+}
+
+// targetLatestDamage returns the damaging record when the target's latest result
+// is unknown. Approval and build projections use this same decision.
+func targetLatestDamage(runs []Run, damaged []DamagedRun, targetID string) *DamagedRun {
 	var newest *Run
 	for i := range runs {
 		if runs[i].Request.StoryContext.TargetID != targetID {
@@ -142,15 +146,16 @@ func TargetLatestUnknown(runs []Run, damaged []DamagedRun, targetID string) bool
 			newest = &runs[i]
 		}
 	}
-	for _, d := range damaged {
+	for i := range damaged {
+		d := &damaged[i]
 		if d.TargetID != targetID {
 			continue
 		}
 		if newest == nil || d.HoldsOver(newest.Request.AcceptedAt, newest.Request.RunID) {
-			return true
+			return d
 		}
 	}
-	return false
+	return nil
 }
 
 // LatestByChange returns, keyed by change ID, the newest saved run of each of

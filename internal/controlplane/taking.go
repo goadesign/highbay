@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -16,6 +15,10 @@ import (
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
+
+// unreadableVerificationRecovery is the owner's next step when a decision
+// needs readable verification evidence for the target.
+const unreadableVerificationRecovery = "The latest verification run couldn't be read. Check again."
 
 // eligibleBuildRuns returns each passing attempt the open build can still approve.
 func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, saved buildFile) ([]verifyrun.Run, error) {
@@ -37,10 +40,6 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 // read waits for verification to run again. Listings degrade per change
 // (see readProjectChanges) instead of failing the whole list on it.
 var errBuildRunsUnreadable = errors.New("saved verification records could not be read")
-
-// errLatestVerificationUnreadable distinguishes damage to a known target
-// from a failure to open its history. An intact target can be verified again.
-var errLatestVerificationUnreadable = fmt.Errorf("the latest result is unknown: %w", errBuildRunsUnreadable)
 
 // targetLatestUnknown reports whether the build's newest accepted
 // target's latest result is unknown in one build listing, with the same
@@ -105,7 +104,7 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 		}
 		span.SetStatus(codes.Error, "read build verification runs")
 		span.End()
-		return nil, errLatestVerificationUnreadable
+		return nil, errBuildRunsUnreadable
 	}
 	c.recordDamagedRuns(ctx, "highbay.controlplane.read_build_runs", saved.ChangeID, damaged)
 	return runs, nil

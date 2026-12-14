@@ -8433,6 +8433,7 @@ paths:
                                         - answer: Architecto suscipit et vero.
                                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                                           question: Suscipit est et.
+                                    approval: verified
                                     base_generation: 4566220966403765528
                                     builder:
                                         branch: Voluptate voluptas.
@@ -8776,33 +8777,6 @@ paths:
                                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                             state: accepted
-                                    unverified_approval:
-                                        approval:
-                                            agreements:
-                                                - change_id: d
-                                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                                  summary: sgu
-                                                - change_id: d
-                                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                                  summary: sgu
-                                            approved_by: Impedit illum sed unde vitae dolorem debitis.
-                                            artifacts:
-                                                Molestiae corrupti ipsum.: Reiciendis quaerat.
-                                                Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                                                Ut mollitia.: Enim ab assumenda sit eum.
-                                            candidate_commit: Iusto provident velit qui.
-                                            environment: Occaecati dolorum suscipit.
-                                            report_digest: Corporis numquam et impedit totam qui.
-                                            run_id: i
-                                            scenario_count: 3871930488446519287
-                                            suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                                            suite_id: Reprehenderit libero.
-                                            target_id: 592dfbd056af2253afdd30b581624d0a
-                                            test_source:
-                                                commit: Quidem eveniet doloremque numquam labore autem.
-                                                notice: Provident eum omnis.
-                                                source: written_tests
-                                        reason: Minima ea.
                                 change_id: Eos quam a.
                                 drafted_before_drop: true
                 "403":
@@ -8877,6 +8851,7 @@ paths:
                                         - answer: Architecto suscipit et vero.
                                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                                           question: Suscipit est et.
+                                    approval: verified
                                     base_generation: 4566220966403765528
                                     builder:
                                         branch: Voluptate voluptas.
@@ -9220,33 +9195,6 @@ paths:
                                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                             state: accepted
-                                    unverified_approval:
-                                        approval:
-                                            agreements:
-                                                - change_id: d
-                                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                                  summary: sgu
-                                                - change_id: d
-                                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                                  summary: sgu
-                                            approved_by: Impedit illum sed unde vitae dolorem debitis.
-                                            artifacts:
-                                                Molestiae corrupti ipsum.: Reiciendis quaerat.
-                                                Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                                                Ut mollitia.: Enim ab assumenda sit eum.
-                                            candidate_commit: Iusto provident velit qui.
-                                            environment: Occaecati dolorum suscipit.
-                                            report_digest: Corporis numquam et impedit totam qui.
-                                            run_id: i
-                                            scenario_count: 3871930488446519287
-                                            suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                                            suite_id: Reprehenderit libero.
-                                            target_id: 592dfbd056af2253afdd30b581624d0a
-                                            test_source:
-                                                commit: Quidem eveniet doloremque numquam labore autem.
-                                                notice: Provident eum omnis.
-                                                source: written_tests
-                                        reason: Minima ea.
                                 change_id: Ullam earum repellat sapiente velit.
                                 drafted_before_drop: true
                 "403":
@@ -9296,6 +9244,7 @@ paths:
                                         - answer: Architecto suscipit et vero.
                                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                                           question: Suscipit est et.
+                                    approval: verified
                                     base_generation: 4566220966403765528
                                     builder:
                                         branch: Voluptate voluptas.
@@ -9638,33 +9587,6 @@ paths:
                                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                             state: accepted
-                                    unverified_approval:
-                                        approval:
-                                            agreements:
-                                                - change_id: d
-                                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                                  summary: sgu
-                                                - change_id: d
-                                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                                  summary: sgu
-                                            approved_by: Impedit illum sed unde vitae dolorem debitis.
-                                            artifacts:
-                                                Molestiae corrupti ipsum.: Reiciendis quaerat.
-                                                Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                                                Ut mollitia.: Enim ab assumenda sit eum.
-                                            candidate_commit: Iusto provident velit qui.
-                                            environment: Occaecati dolorum suscipit.
-                                            report_digest: Corporis numquam et impedit totam qui.
-                                            run_id: i
-                                            scenario_count: 3871930488446519287
-                                            suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                                            suite_id: Reprehenderit libero.
-                                            target_id: 592dfbd056af2253afdd30b581624d0a
-                                            test_source:
-                                                commit: Quidem eveniet doloremque numquam labore autem.
-                                                notice: Provident eum omnis.
-                                                source: written_tests
-                                        reason: Minima ea.
                                 change_id: Voluptatem quae architecto a quia at.
                                 message: Saepe ipsum fugit debitis vitae et doloremque.
                                 name: Eum nesciunt consequatur alias similique.
@@ -50725,7 +50647,7 @@ components:
                             source: evaluator
                 unreadable_holds_approval:
                     type: boolean
-                    description: 'True when a damaged run of this build is newer than its change''s newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.'
+                    description: True when a damaged run for the requested target can be its latest accepted verification. Approve merge waits for the owner to verify that target again. Earlier damage and damage without a target do not hold approval.
                     example: true
                 unreadable_runs:
                     type: array
@@ -52890,6 +52812,7 @@ components:
                             - answer: Architecto suscipit et vero.
                               id: Laborum velit amet repellendus doloremque aliquid facilis.
                               question: Suscipit est et.
+                        approval: verified
                         base_generation: 4566220966403765528
                         builder:
                             branch: Voluptate voluptas.
@@ -53233,33 +53156,6 @@ components:
                                 commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                 not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                 state: accepted
-                        unverified_approval:
-                            approval:
-                                agreements:
-                                    - change_id: d
-                                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                      summary: sgu
-                                    - change_id: d
-                                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                      summary: sgu
-                                approved_by: Impedit illum sed unde vitae dolorem debitis.
-                                artifacts:
-                                    Molestiae corrupti ipsum.: Reiciendis quaerat.
-                                    Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                                    Ut mollitia.: Enim ab assumenda sit eum.
-                                candidate_commit: Iusto provident velit qui.
-                                environment: Occaecati dolorum suscipit.
-                                report_digest: Corporis numquam et impedit totam qui.
-                                run_id: i
-                                scenario_count: 3871930488446519287
-                                suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                                suite_id: Reprehenderit libero.
-                                target_id: 592dfbd056af2253afdd30b581624d0a
-                                test_source:
-                                    commit: Quidem eveniet doloremque numquam labore autem.
-                                    notice: Provident eum omnis.
-                                    source: written_tests
-                            reason: Minima ea.
                     anyOf:
                         - type: object
                           properties:
@@ -53290,6 +53186,14 @@ components:
                                     - answer: Architecto suscipit et vero.
                                       id: Laborum velit amet repellendus doloremque aliquid facilis.
                                       question: Suscipit est et.
+                            approval:
+                                type: string
+                                description: 'The current target''s recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.'
+                                example: evidence_unreadable
+                                enum:
+                                    - none
+                                    - verified
+                                    - evidence_unreadable
                             base_generation:
                                 type: integer
                                 description: Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.
@@ -53619,8 +53523,6 @@ components:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             test_writer:
                                 $ref: '#/components/schemas/TestWriterProgress'
-                            unverified_approval:
-                                $ref: '#/components/schemas/UnverifiedApproval'
                           example:
                             answers:
                                 - answer: Architecto suscipit et vero.
@@ -53635,6 +53537,7 @@ components:
                                 - answer: Architecto suscipit et vero.
                                   id: Laborum velit amet repellendus doloremque aliquid facilis.
                                   question: Suscipit est et.
+                            approval: evidence_unreadable
                             base_generation: 1315980732969343280
                             builder:
                                 branch: Voluptate voluptas.
@@ -53952,33 +53855,6 @@ components:
                                     commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                                     not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                                     state: accepted
-                            unverified_approval:
-                                approval:
-                                    agreements:
-                                        - change_id: d
-                                          request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                          summary: sgu
-                                        - change_id: d
-                                          request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                          summary: sgu
-                                    approved_by: Impedit illum sed unde vitae dolorem debitis.
-                                    artifacts:
-                                        Molestiae corrupti ipsum.: Reiciendis quaerat.
-                                        Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                                        Ut mollitia.: Enim ab assumenda sit eum.
-                                    candidate_commit: Iusto provident velit qui.
-                                    environment: Occaecati dolorum suscipit.
-                                    report_digest: Corporis numquam et impedit totam qui.
-                                    run_id: i
-                                    scenario_count: 3871930488446519287
-                                    suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                                    suite_id: Reprehenderit libero.
-                                    target_id: 592dfbd056af2253afdd30b581624d0a
-                                    test_source:
-                                        commit: Quidem eveniet doloremque numquam labore autem.
-                                        notice: Provident eum omnis.
-                                        source: written_tests
-                                reason: Minima ea.
                           required:
                             - request_revision
                             - started_at
@@ -53990,6 +53866,7 @@ components:
                             - answers
                             - examples
                             - coverage_statements
+                            - approval
                             - taking
                             - state
                         - type: object
@@ -54059,6 +53936,7 @@ components:
                         - answer: Architecto suscipit et vero.
                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                           question: Suscipit est et.
+                    approval: verified
                     base_generation: 4566220966403765528
                     builder:
                         branch: Voluptate voluptas.
@@ -54402,33 +54280,6 @@ components:
                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                             state: accepted
-                    unverified_approval:
-                        approval:
-                            agreements:
-                                - change_id: d
-                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                  summary: sgu
-                                - change_id: d
-                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                  summary: sgu
-                            approved_by: Impedit illum sed unde vitae dolorem debitis.
-                            artifacts:
-                                Molestiae corrupti ipsum.: Reiciendis quaerat.
-                                Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                                Ut mollitia.: Enim ab assumenda sit eum.
-                            candidate_commit: Iusto provident velit qui.
-                            environment: Occaecati dolorum suscipit.
-                            report_digest: Corporis numquam et impedit totam qui.
-                            run_id: i
-                            scenario_count: 3871930488446519287
-                            suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                            suite_id: Reprehenderit libero.
-                            target_id: 592dfbd056af2253afdd30b581624d0a
-                            test_source:
-                                commit: Quidem eveniet doloremque numquam labore autem.
-                                notice: Provident eum omnis.
-                                source: written_tests
-                        reason: Minima ea.
                 change_id: Ullam earum repellat sapiente velit.
                 drafted_before_drop: true
             required:
@@ -60320,7 +60171,7 @@ components:
                     example: Nemo esse exercitationem non.
                 verification_unreadable:
                     type: boolean
-                    description: True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Start verification again for this change (verify_change, or Check again in the views) to replace the unreadable record. False when the newest run's record reads normally or none was started.
+                    description: True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.
                     example: false
             description: One saved Change Card of the project as list_changes reports it.
             example:
@@ -64922,6 +64773,7 @@ components:
                         - answer: Architecto suscipit et vero.
                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                           question: Suscipit est et.
+                    approval: verified
                     base_generation: 4566220966403765528
                     builder:
                         branch: Voluptate voluptas.
@@ -65264,33 +65116,6 @@ components:
                             commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                             not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                             state: accepted
-                    unverified_approval:
-                        approval:
-                            agreements:
-                                - change_id: d
-                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                  summary: sgu
-                                - change_id: d
-                                  request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                                  summary: sgu
-                            approved_by: Impedit illum sed unde vitae dolorem debitis.
-                            artifacts:
-                                Molestiae corrupti ipsum.: Reiciendis quaerat.
-                                Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                                Ut mollitia.: Enim ab assumenda sit eum.
-                            candidate_commit: Iusto provident velit qui.
-                            environment: Occaecati dolorum suscipit.
-                            report_digest: Corporis numquam et impedit totam qui.
-                            run_id: i
-                            scenario_count: 3871930488446519287
-                            suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                            suite_id: Reprehenderit libero.
-                            target_id: 592dfbd056af2253afdd30b581624d0a
-                            test_source:
-                                commit: Quidem eveniet doloremque numquam labore autem.
-                                notice: Provident eum omnis.
-                                source: written_tests
-                        reason: Minima ea.
                 change_id: Voluptatem quae architecto a quia at.
                 message: Saepe ipsum fugit debitis vitae et doloremque.
                 name: Eum nesciunt consequatur alias similique.
@@ -72919,6 +72744,14 @@ components:
                         - answer: Architecto suscipit et vero.
                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                           question: Suscipit est et.
+                approval:
+                    type: string
+                    description: 'The current target''s recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.'
+                    example: verified
+                    enum:
+                        - none
+                        - verified
+                        - evidence_unreadable
                 base_generation:
                     type: integer
                     description: Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.
@@ -73273,8 +73106,6 @@ components:
                     $ref: '#/components/schemas/BuildTargetProgress'
                 test_writer:
                     $ref: '#/components/schemas/TestWriterProgress'
-                unverified_approval:
-                    $ref: '#/components/schemas/UnverifiedApproval'
             description: The usable build the user started for a change, with the builder's assignment and the test writer's progress when one is used. A build started with only the builder remains usable while stored verification settings supply its tests.
             example:
                 answers:
@@ -73287,6 +73118,7 @@ components:
                     - answer: Architecto suscipit et vero.
                       id: Laborum velit amet repellendus doloremque aliquid facilis.
                       question: Suscipit est et.
+                approval: verified
                 base_generation: 4566220966403765528
                 builder:
                     branch: Voluptate voluptas.
@@ -73629,33 +73461,6 @@ components:
                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                         state: accepted
-                unverified_approval:
-                    approval:
-                        agreements:
-                            - change_id: d
-                              request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                              summary: sgu
-                            - change_id: d
-                              request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
-                              summary: sgu
-                        approved_by: Impedit illum sed unde vitae dolorem debitis.
-                        artifacts:
-                            Molestiae corrupti ipsum.: Reiciendis quaerat.
-                            Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
-                            Ut mollitia.: Enim ab assumenda sit eum.
-                        candidate_commit: Iusto provident velit qui.
-                        environment: Occaecati dolorum suscipit.
-                        report_digest: Corporis numquam et impedit totam qui.
-                        run_id: i
-                        scenario_count: 3871930488446519287
-                        suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
-                        suite_id: Reprehenderit libero.
-                        target_id: 592dfbd056af2253afdd30b581624d0a
-                        test_source:
-                            commit: Quidem eveniet doloremque numquam labore autem.
-                            notice: Provident eum omnis.
-                            source: written_tests
-                    reason: Minima ea.
             required:
                 - request_revision
                 - started_at
@@ -73667,6 +73472,7 @@ components:
                 - answers
                 - examples
                 - coverage_statements
+                - approval
                 - taking
         StopForUpgradeRequestBody:
             type: object

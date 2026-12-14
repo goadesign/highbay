@@ -3617,7 +3617,7 @@ the current agreed revision, including its target and passed run.
 | `request_revision`, `started_at` | The revision built and when. |
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
 | `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
-| `unverified_approval` | A recorded approval whose run cannot be read, with the reason. The approval remains on record. |
+| `approval` | `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
 | `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
@@ -3644,8 +3644,9 @@ need no conversion; the server derives the list from their saved Story.
 When `taking.state` is `verification_unreadable`, the build remains open and
 its target stays available. Choose **Check again** in Build or call
 [`verify_build_target`](#verify_build_target) to run verification on that
-target's saved candidate. The damaged run remains in the history. The build
-reopens its usual actions when fresh evidence supports them.
+target's saved candidate. The damaged run remains in the history. If you
+already approved the unreadable run, approve the fresh passing run to
+restore `approval` to `verified`.
 
 `taking.state` becomes `merged` when the project folder's checked-out branch
 holds the commits of one passed run: the Builder's commit and, for written

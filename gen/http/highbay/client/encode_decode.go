@@ -21566,6 +21566,7 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 		InForce:           *v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: *v.RequiredTestCount,
+		Approval:          *v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v.TargetProgress)
@@ -21616,9 +21617,6 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 	}
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v.EarlyAgreementReview)
-	}
-	if v.UnverifiedApproval != nil {
-		res.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(v.UnverifiedApproval)
 	}
 	switch string(v.Taking.Kind()) {
 	case "building":

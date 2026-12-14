@@ -2992,12 +2992,10 @@ type (
 		// The Change Card's most recently accepted verification run; absent when none
 		// was started, and absent while verification_unreadable is true.
 		LatestVerification *VerificationRunSummaryTransport `json:"latest_verification,omitempty"`
-		// True when this Change Card has saved verification runs but the newest run's
-		// saved record cannot be read because it is damaged, so latest_verification is
-		// absent although verification was started. Start verification again for this
-		// change (verify_change, or Check again in the views) to replace the
-		// unreadable record. False when the newest run's record reads normally or none
-		// was started.
+		// True when Highbay cannot read this Change Card's latest verification or its
+		// verification history, so latest_verification is absent. Start verification
+		// again for this change to provide fresh evidence. False when the newest run
+		// reads normally or no run was started.
 		VerificationUnreadable *bool `json:"verification_unreadable"`
 		// The latest landing Highbay recorded for this change, if one exists. It may
 		// name an earlier request_revision. get_build reports the open build's own
@@ -4535,10 +4533,11 @@ type (
 		// The waiver and later review evidence for this build's agreement, when the
 		// agreement is still in force and the person waived review.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-		// The recorded approval whose saved verification run cannot be read back, with
-		// the reason. The approval stands as recorded; get_build never drops it
-		// silently. Absent when there is no recorded approval or its run still reads.
-		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The current target's recorded approval: none before approval, verified when
+		// the approved verification still supplies its recorded evidence, or
+		// evidence_unreadable when the approval stands but its verification evidence
+		// cannot be read or matched.
+		Approval *string `json:"approval"`
 		// Whether the user has taken this build: building until a verification passes,
 		// verification_unreadable when the latest result cannot be read, passed with
 		// the commits to merge, merged once the project's checked-out branch holds the

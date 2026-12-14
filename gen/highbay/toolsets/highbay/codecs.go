@@ -16413,292 +16413,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval")},
-		JSONType:    "object",
-		Description: "The recorded approval whose saved verification run cannot be read back, with the reason. The approval stands as recorded; get_build never drops it silently. Absent when there is no recorded approval or its run still reads.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval")},
-		JSONType:    "object",
-		Description: "Recorded promotion approval from the Change Card.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("approved_by")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("approval")},
 		JSONType:    "string",
-		Description: "User who approved the result.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
-		JSONType:    "string",
-		Description: "Exact verification run the owner approved.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
-		JSONType:    "string",
-		Description: "Target whose verification run the owner approved.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
-		JSONType:    "array",
-		Description: "Agreements included in the approved run, in design order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Agreements included in the approved run, in design order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
-		JSONType:    "string",
-		Description: "Summary the owner saw at Agreement.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Identifier of the Change Card.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Identifier of the exact saved revision.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
-		JSONType:    "string",
-		Description: "SHA-256 digest of the approved CP4 verification report.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("candidate_commit")},
-		JSONType:    "string",
-		Description: "Candidate commit the report was checked against.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("suite_id")},
-		JSONType:    "string",
-		Description: "Suite identifier the tests at suite_commit declared in the report (shown, not compared).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("suite_commit")},
-		JSONType:    "string",
-		Description: "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("environment")},
-		JSONType:    "string",
-		Description: "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("artifacts")},
-		JSONType:    "object",
-		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("artifacts"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("scenario_count")},
-		JSONType:    "integer",
-		Description: "Number of declared scenarios in the report, every one of which passed.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
-		JSONType: "string",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-		DiscriminatorValues: []string{
-			"evaluator",
-			"written_tests",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "evaluator",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source")},
-		JSONType:    "object",
-		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("notice")},
-		JSONType:    "string",
-		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("test_source"), tools.FixedField("source")},
-				Value:         "written_tests",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("unverified_approval"), tools.FixedField("reason")},
-		JSONType:    "string",
-		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
+		Description: "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -33265,7 +32982,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("verification_unreadable")},
 		JSONType:    "boolean",
-		Description: "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Start verification again for this change (verify_change, or Check again in the views) to replace the unreadable record. False when the newest run's record reads normally or none was started.",
+		Description: "True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
@@ -73063,7 +72780,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		case "verification_unreadable":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Start verification again for this change (verify_change, or Check again in the views) to replace the unreadable record. False when the newest run's record reads normally or none was started.",
+				typed[key], "True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.",
 			); err != nil {
 				return err
 			}
@@ -75187,6 +74904,13 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 			); err != nil {
 				return err
 			}
+		case "approval":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.",
+			); err != nil {
+				return err
+			}
 		case "base_generation":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -75285,16 +75009,10 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 			); err != nil {
 				return err
 			}
-		case "unverified_approval":
-			if err := validateProposeChangeResultUnverifiedApprovalTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The recorded approval whose saved verification run cannot be read back, with the reason. The approval stands as recorded; get_build never drops it silently. Absent when there is no recorded approval or its run still reads.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answers",
+				"approval",
 				"base_generation",
 				"builder",
 				"coverage_statements",
@@ -75309,7 +75027,6 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 				"taking",
 				"target_progress",
 				"test_writer",
-				"unverified_approval",
 			})
 		}
 	}
@@ -87582,6 +87299,7 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		InForce:           *v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: *v.RequiredTestCount,
+		Approval:          *v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = decodeBuildTargetProgressTransportToBuildTargetProgress(v.TargetProgress)
@@ -87632,9 +87350,6 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 	}
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v.EarlyAgreementReview)
-	}
-	if v.UnverifiedApproval != nil {
-		res.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(v.UnverifiedApproval)
 	}
 	switch string(v.Taking.Kind()) {
 	case "building":
@@ -88275,6 +87990,7 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		InForce:           &v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: &v.RequiredTestCount,
+		Approval:          &v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = encodeBuildTargetProgressToBuildTargetProgressTransport(v.TargetProgress)
@@ -88325,9 +88041,6 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 	}
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(v.EarlyAgreementReview)
-	}
-	if v.UnverifiedApproval != nil {
-		res.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(v.UnverifiedApproval)
 	}
 	var takingValue toolhttp.BuildDisposition
 	switch string(v.Taking.Kind()) {

@@ -216,7 +216,9 @@ var StartedBuild = Type("StartedBuild", func() {
 	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Examples saved when this build started; later revisions do not replace them.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.")
-	Attribute("unverified_approval", UnverifiedApproval, "The recorded approval whose saved verification run cannot be read back, with the reason. The approval stands as recorded; get_build never drops it silently. Absent when there is no recorded approval or its run still reads.")
+	Attribute("approval", String, "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.", func() {
+		Enum("none", "verified", "evidence_unreadable")
+	})
 	OneOf("taking", "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.", func() {
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
@@ -227,7 +229,7 @@ var StartedBuild = Type("StartedBuild", func() {
 		Attribute("merged", BuildMerged)
 		Attribute("dropped", BuildDropped)
 	})
-	Required("request_revision", "started_at", "in_force", "builder", "test_writer", "required_test_count", "required_tests", "answers", "examples", "coverage_statements", "taking")
+	Required("request_revision", "started_at", "in_force", "builder", "test_writer", "required_test_count", "required_tests", "answers", "examples", "coverage_statements", "approval", "taking")
 })
 
 // BuildNotStarted says the current agreement has neither an open nor a landed build.

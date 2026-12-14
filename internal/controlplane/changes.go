@@ -210,6 +210,7 @@ func (c *ControlPlane) readProjectChanges(
 	defer c.initGate.RUnlock()
 	var latest map[string]verifyrun.Run
 	var damagedChanges map[string]bool
+	var verificationHistoryUnreadable bool
 	if runsDir := c.runsDir; runsDir != "" {
 		var err error
 		var damaged []verifyrun.DamagedRun
@@ -217,7 +218,7 @@ func (c *ControlPlane) readProjectChanges(
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read verification runs")
-			return nil, errors.New("list changes: saved verification records could not be read")
+			verificationHistoryUnreadable = true
 		}
 		if len(damaged) > 0 {
 			span.RecordError(damaged[0].Err)
@@ -316,18 +317,6 @@ func (c *ControlPlane) readProjectChanges(
 	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
 		build, runs, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
-		if err != nil && errors.Is(err, errBuildRunsUnreadable) {
-			// If the history itself cannot be listed, keep the readable
-			// cards available. A known target with a damaged result uses
-			// a started build with unreadable verification instead.
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "read builds")
-			build = &genhighbay.ChangeBuild{
-				ChangeID: record.card.ChangeID, DraftedBeforeDrop: draftedBeforeDrop(record, provenance),
-				Build: genhighbay.NewChangeBuildStateNotStarted(&genhighbay.BuildNotStarted{}),
-			}
-			runs, err = nil, nil
-		}
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read builds")
@@ -363,7 +352,7 @@ func (c *ControlPlane) readProjectChanges(
 			Summary:                record.card.Summary,
 			Status:                 record.card.Status,
 			RequestRevision:        record.card.RequestRevision,
-			VerificationUnreadable: damagedChanges[record.card.ChangeID],
+			VerificationUnreadable: verificationHistoryUnreadable || damagedChanges[record.card.ChangeID],
 			SavedAt:                record.savedAt.UTC().Format(time.RFC3339Nano),
 		}
 		if run, ok := latest[record.card.ChangeID]; ok {

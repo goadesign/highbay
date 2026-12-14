@@ -7787,6 +7787,9 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 	if body.CoverageStatements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
 	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
 	if body.Taking == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("taking", "body"))
 	}
@@ -7867,9 +7870,9 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.UnverifiedApproval != nil {
-		if err2 := ValidateUnverifiedApprovalTransport(body.UnverifiedApproval); err2 != nil {
-			err = goa.MergeErrors(err, err2)
+	if body.Approval != nil {
+		if !(*body.Approval == "none" || *body.Approval == "verified" || *body.Approval == "evidence_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.approval", *body.Approval, []any{"none", "verified", "evidence_unreadable"}))
 		}
 	}
 	if body.Taking != nil {

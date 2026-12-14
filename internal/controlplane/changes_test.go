@@ -161,9 +161,19 @@ func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
 	user := asCaller("alice@example.com", CallerUser)
+	readBuild := func() *genhighbay.StartedBuild {
+		t.Helper()
+		got, err := f.cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
+		require.NoError(t, err)
+		started, ok := got.Build.AsStarted()
+		require.True(t, ok)
+		return started
+	}
+	assert.Equal(t, "none", readBuild().Approval)
 	approved, err := f.cp.ApproveMerge(user, reviewApprovalPayload(f))
 	require.NoError(t, err)
 	require.NotNil(t, approved.Approval)
+	assert.Equal(t, "verified", readBuild().Approval)
 	before, err := f.cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, before.OpenBuild)
@@ -186,15 +196,46 @@ func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
 			assert.Equal(t, "verification_unreadable", workspace.OpenBuild.TargetProgress.Phase)
 		}
 	}
+	started := readBuild()
+	assert.Equal(t, genhighbay.BuildDispositionKindVerificationUnreadable, started.Taking.Kind())
+	require.NotNil(t, started.TargetProgress)
+	assert.Equal(t, "verification_unreadable", started.TargetProgress.Phase)
+	assert.Equal(t, "evidence_unreadable", started.Approval)
+
+	newRun := writeTargetVerificationFixture(t, f.cp, mustOpenBuildFile(t, f.cp), f.report)
+	assert.Equal(t, "evidence_unreadable", readBuild().Approval, "the new run cannot replace the recorded approval")
+	request := reviewApprovalPayload(f)
+	request.RunID = newRun.RunID
+	reapproved, err := f.cp.ApproveMerge(user, request)
+	require.NoError(t, err)
+	require.NotNil(t, reapproved.Approval)
+	assert.Equal(t, newRun.RunID, reapproved.Approval.RunID)
+	assert.Equal(t, "verified", readBuild().Approval)
+}
+
+// TestOpenBuildRemainsVisibleWhenRunsCannotBeListed uses a file where the
+// runs directory belongs, so there is a portable read failure even as root.
+func TestOpenBuildRemainsVisibleWhenRunsCannotBeListed(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+	keptRuns := filepath.Join(t.TempDir(), "runs")
+	require.NoError(t, os.Rename(f.cfg.RunsDir, keptRuns))
+	require.NoError(t, os.WriteFile(f.cfg.RunsDir, []byte("not a directory"), 0o600))
+
+	workspace, err := f.cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.OpenBuild)
+	require.NotNil(t, workspace.OpenBuild.TargetProgress)
+	assert.Equal(t, f.req.StoryContext.TargetID, string(workspace.OpenBuild.TargetProgress.Target.ID))
+	assert.Equal(t, "verification_unreadable", workspace.OpenBuild.TargetProgress.Phase)
 	built, err := f.cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
 	require.NoError(t, err)
 	started, ok := built.Build.AsStarted()
 	require.True(t, ok)
 	assert.Equal(t, genhighbay.BuildDispositionKindVerificationUnreadable, started.Taking.Kind())
-	require.NotNil(t, started.TargetProgress)
-	assert.Equal(t, "verification_unreadable", started.TargetProgress.Phase)
-	require.NotNil(t, started.UnverifiedApproval)
-	assert.Equal(t, approved.Approval, started.UnverifiedApproval.Approval)
+	_, err = f.cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID)})
+	assert.ErrorContains(t, err, unreadableVerificationRecovery)
 }
 
 // TestListVerificationsMarksUnreadableRuns checks that list_verifications

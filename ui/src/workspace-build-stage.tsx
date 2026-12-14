@@ -106,7 +106,9 @@ export function WorkspaceBuildStage({
   const verifyNow = () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } });
   const verificationUnreadable = phase === "verification_unreadable";
   const recovery = verificationUnreadable ? {
-    reason: work.currentDetails?.unverified_approval?.reason ?? "Highbay couldn’t read the latest verification result.",
+    reason: work.currentDetails?.approval === "evidence_unreadable"
+      ? "Approved, but the verification run behind this approval can't be read. Verify again, then approve the new run."
+      : "Highbay couldn’t read the latest verification result.",
     action: "Check again",
     recover: verifyNow,
   } : missingAgreementTitle ? {

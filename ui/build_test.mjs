@@ -8287,12 +8287,16 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     ...stageProps,
     workspace: { ...stageProps.workspace, open_build: { ...openBuild, target_progress: unreadableTarget } },
     heading: buildModel.buildHeading(openBuild, unreadableTarget),
-    work: buildModel.buildStageWork(unreadableTarget, null, [], []),
+    work: {
+      ...buildModel.buildStageWork(unreadableTarget, null, [], []),
+      currentDetails: { approval: "evidence_unreadable", test_writer: { tests: { state: "accepted" } } },
+    },
     buildError: undefined,
   });
   const unreadableHTML = renderToStaticMarkup(unreadableStage);
   assert.match(unreadableHTML, /Verification result unavailable/);
   assert.match(unreadableHTML, />Check again<\/button>/);
+  assert.match(unreadableHTML, /Verify again, then approve the new run/);
   assert.doesNotMatch(unreadableHTML, /Verification is starting automatically|The build is no longer open/);
   unreadableStage.props.recovery.recover();
   assert.deepEqual(JSON.parse(JSON.stringify(sentBuildOps.at(-1))),

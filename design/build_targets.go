@@ -276,7 +276,7 @@ var BuildVerificationList = Type("BuildVerificationList", func() {
 	Attribute("mergeable_previous_target", VerifiedBuildTarget, "An earlier passed target the owner can explicitly approve and land while this build is open.")
 	Attribute("merged_branch", MergedBranch, "Branch, commit, and passed run of the selected target when Highbay can observe its exact merge.")
 	Attribute("unreadable_runs", ArrayOf(UnreadableRun), "Saved runs of this build whose records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.")
-	Attribute("unreadable_holds_approval", Boolean, "True when a damaged run of this build is newer than its change's newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.")
+	Attribute("unreadable_holds_approval", Boolean, "True when a damaged run for the requested target can be its latest accepted verification. Approve merge waits for the owner to verify that target again. Earlier damage and damage without a target do not hold approval.")
 	Required("runs", "unreadable_runs", "unreadable_holds_approval")
 })
 

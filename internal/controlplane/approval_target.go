@@ -62,10 +62,7 @@ func (c *ControlPlane) approvalTarget(
 		// A damaged newer run for this target may have superseded the
 		// selected passed run, so approval refuses rather than falling
 		// back to the older readable run.
-		return publishedBuildTarget{}, &studioRunReadError{err: err, message: fmt.Sprintf(
-			"Change %q cannot be approved yet because a newer saved verification run could not be read. Run verification again for this change (Check again in its Evidence & runs view, or verify_change), then review the new run before approving.",
-			last.ChangeID,
-		)}
+		return publishedBuildTarget{}, &studioRunReadError{err: err, changeID: last.ChangeID}
 	}
 	if !found || latest.RunID != req.RunID {
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("A newer verification was accepted for this target. Review that run before approving."))

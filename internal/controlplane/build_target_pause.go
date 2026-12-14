@@ -65,7 +65,7 @@ func (c *ControlPlane) buildAtTarget(
 		return buildFile{}, nil, buildTargetChanged(nil)
 	}
 	current, history, err := c.openTargetInProject(ctx, workspace, saved)
-	if err != nil && !errors.Is(err, errLatestVerificationUnreadable) {
+	if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
 		return buildFile{}, nil, err
 	}
 	if current != nil && current.ID == targetID {
@@ -86,7 +86,7 @@ func (c *ControlPlane) openTargetInProject(
 		return nil, nil, err
 	}
 	history, err := c.readBuildRuns(ctx, c.team.Owner, saved)
-	if errors.Is(err, errLatestVerificationUnreadable) {
+	if errors.Is(err, errBuildRunsUnreadable) {
 		return target, nil, genhighbay.MakeUnavailable(err)
 	}
 	if err != nil {

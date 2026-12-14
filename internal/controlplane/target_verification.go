@@ -91,15 +91,10 @@ func (c *ControlPlane) ListTargetVerifications(
 		}
 		list.UnreadableRuns = append(list.UnreadableRuns, row)
 	}
-	// Judge this target's results first. Approval's request-only read also
-	// catches damaged requests still naming the target whose build
-	// fields no longer allow attribution to this numbered history.
-	targetID := string(p.TargetID)
-	list.UnreadableHoldsApproval = verifyrun.TargetLatestUnknown(runs, damaged, targetID)
-	if !list.UnreadableHoldsApproval {
-		_, _, err := verifyrun.LatestTargetRequest(c.runsDir, principal.ID, targetID)
-		list.UnreadableHoldsApproval = err != nil
-	}
+	// Read the same target evidence that approval uses. A damaged request
+	// may name its target even when its build number cannot be recovered.
+	_, _, err = verifyrun.LatestTargetRequest(c.runsDir, principal.ID, string(p.TargetID))
+	list.UnreadableHoldsApproval = err != nil
 	if len(damaged) > 0 {
 		// The readable runs are listed; the damaged record stays off the
 		// list, named in unreadable_runs, and on this span.
@@ -154,7 +149,7 @@ func (c *ControlPlane) ListTargetVerifications(
 // one known to be closed. The caller holds the card lock.
 func (c *ControlPlane) buildTargetForVerification(ctx context.Context, workspace, targetID string) (buildFile, error) {
 	saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
-	if errors.Is(err, errLatestVerificationUnreadable) {
+	if errors.Is(err, errBuildRunsUnreadable) {
 		return saved, nil
 	}
 	return saved, err

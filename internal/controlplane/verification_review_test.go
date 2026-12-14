@@ -413,7 +413,7 @@ func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
 	require.Error(t, err, "a damaged newer run must refuse approval, not fall back to the older passed run")
 	assert.Contains(t, err.Error(), f.card.ChangeID, "the refusal names the change")
-	assert.Contains(t, err.Error(), "Run verification again", "the refusal names the recovery")
+	assert.Contains(t, err.Error(), unreadableVerificationRecovery, "the refusal names the recovery")
 	card, err := f.cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, card.Approval, "the refused approval persists nothing")
@@ -427,6 +427,15 @@ func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	approved, err := f.cp.ApproveMerge(user, reviewApprovalPayload(f))
 	require.NoError(t, err, "a torn record must never refuse approval")
 	require.NotNil(t, approved.Approval)
+
+	latest := writeTargetVerificationFixture(t, f.cp, mustOpenBuildFile(t, f.cp), f.report)
+	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, latest.RunID, "result.json"), []byte("{"), 0o600))
+	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	assert.ErrorContains(t, err, unreadableVerificationRecovery, "a damaged newer result offers the same recovery as a damaged request")
+	request := reviewApprovalPayload(f)
+	request.RunID = latest.RunID
+	_, err = f.cp.ApproveMerge(user, request)
+	assert.ErrorContains(t, err, unreadableVerificationRecovery, "direct approval of the damaged result offers the same recovery")
 }
 
 // TestListTargetVerificationsReportsUnreadableHoldsApproval checks that the

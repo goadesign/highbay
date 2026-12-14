@@ -53,6 +53,9 @@ func (c *ControlPlane) RunChecksAgain(
 		taking, err = c.startedBuildAt(work, principal.ID, heldBuild{
 			file: *current, storedEvaluator: c.storedEvaluator(),
 		}, commit)
+		if errors.Is(err, errBuildRunsUnreadable) {
+			return nil, genhighbay.MakeConflict(errors.New(unreadableVerificationRecovery))
+		}
 		if err != nil {
 			return nil, genhighbay.MakeUnavailable(err)
 		}
