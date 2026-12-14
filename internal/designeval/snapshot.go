@@ -5,8 +5,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"go/parser"
-	"go/token"
 	"io"
 	"io/fs"
 	"maps"
@@ -14,17 +12,14 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"unicode/utf8"
 
 	"golang.org/x/mod/modfile"
-)
 
-// reservedDir is the snapshot directory the evaluator owns; snapshots must not
-// use it.
-const reservedDir = "highbay_designeval"
+	"github.com/goadesign/highbay/internal/gomod"
+)
 
 var (
 	// ErrNotRegularFile marks a read refused because the path is not a
@@ -35,6 +30,42 @@ var (
 	// more bytes than the caller's limit.
 	ErrFileTooLarge = errors.New("larger than the read limit")
 )
+
+// rootModuleSource streams regular files from an opened local module.
+type rootModuleSource struct {
+	root *os.Root
+}
+
+// SourceFromRoot makes local replacement source available to the evaluator.
+// The caller closes root after the evaluator returns.
+func SourceFromRoot(root *os.Root) ModuleSource {
+	return rootModuleSource{root: root}
+}
+
+// OpenFile refuses links and special files, then streams the checked file.
+func (s rootModuleSource) OpenFile(name string) (io.ReadCloser, error) {
+	checked, err := checkRegularFile(s.root, name)
+	if err != nil {
+		return nil, err
+	}
+	return openCheckedFile(s.root, name, checked)
+}
+
+// ReadDir lists direct children without following links to directories.
+func (s rootModuleSource) ReadDir(name string) ([]gomod.Entry, error) {
+	if err := checkSnapshotDirs(s.root, name, name); err != nil {
+		return nil, err
+	}
+	entries, err := fs.ReadDir(s.root.FS(), name)
+	if err != nil {
+		return nil, err
+	}
+	children := make([]gomod.Entry, len(entries))
+	for i, entry := range entries {
+		children[i] = gomod.Entry{Name: entry.Name(), Type: entry.Type()}
+	}
+	return children, nil
+}
 
 // OpenModuleRoot opens dir as an os.Root after checking that dir is not a
 // symbolic link and that the opened directory is the one checked.
@@ -177,14 +208,34 @@ func ReadDesignFilesFromRoot(cleanDir string, root *os.Root) (map[string]string,
 // file of more than limit bytes wraps ErrFileTooLarge; any other error is a
 // failure to read.
 func ReadRegularFile(root *os.Root, rel string, limit int64) ([]byte, error) {
-	for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
+	checked, err := checkRegularFile(root, rel)
+	if err != nil {
+		return nil, err
+	}
+	return readCheckedFile(root, rel, checked, limit)
+}
+
+// checkSnapshotDirs verifies each path component inside the opened root.
+func checkSnapshotDirs(root *os.Root, dir, rel string) error {
+	if !fs.ValidPath(rel) || strings.ContainsAny(rel, "\\\x00") {
+		return fmt.Errorf("read %s: %w", rel, fs.ErrInvalid)
+	}
+	for ; dir != "."; dir = path.Dir(dir) {
 		info, err := root.Lstat(filepath.FromSlash(dir))
 		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", rel, err)
+			return fmt.Errorf("read %s: %w", rel, err)
 		}
 		if !info.IsDir() {
-			return nil, fmt.Errorf("read %s: %s is %w", rel, dir, ErrNotRegularFile)
+			return fmt.Errorf("read %s: %s is %w", rel, dir, ErrNotRegularFile)
 		}
+	}
+	return nil
+}
+
+// checkRegularFile records the original file for a read that refuses links.
+func checkRegularFile(root *os.Root, rel string) (fs.FileInfo, error) {
+	if err := checkSnapshotDirs(root, path.Dir(rel), rel); err != nil {
+		return nil, err
 	}
 	checked, err := root.Lstat(filepath.FromSlash(rel))
 	if err != nil {
@@ -195,7 +246,7 @@ func ReadRegularFile(root *os.Root, rel string, limit int64) ([]byte, error) {
 	if !checked.Mode().IsRegular() {
 		return nil, fmt.Errorf("read %s: %w", rel, ErrNotRegularFile)
 	}
-	return readCheckedFile(root, rel, checked, limit)
+	return checked, nil
 }
 
 // ValidateUTF8Snapshot checks that every file path and content in files is
@@ -261,6 +312,22 @@ func readSnapshotFileBytes(cleanDir string, root *os.Root, rel string) ([]byte, 
 // opened file is not checked, the file ReadRegularFile examined: rel was
 // replaced between that check and the open.
 func readCheckedFile(root *os.Root, rel string, checked fs.FileInfo, limit int64) ([]byte, error) {
+	f, err := openCheckedFile(root, rel, checked)
+	if err != nil {
+		return nil, err
+	}
+	b, readErr := io.ReadAll(io.LimitReader(f, limit+1))
+	if err := errors.Join(readErr, f.Close()); err != nil {
+		return nil, fmt.Errorf("read %s: %w", rel, err)
+	}
+	if int64(len(b)) > limit {
+		return nil, fmt.Errorf("read %s: %w of %d bytes", rel, ErrFileTooLarge, limit)
+	}
+	return b, nil
+}
+
+// openCheckedFile rejects a replacement between the path check and open.
+func openCheckedFile(root *os.Root, rel string, checked fs.FileInfo) (*os.File, error) {
 	f, err := openSnapshotFile(root, rel)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", rel, err)
@@ -272,14 +339,7 @@ func readCheckedFile(root *os.Root, rel string, checked fs.FileInfo, limit int64
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("read %s: %w", rel, err), f.Close())
 	}
-	b, readErr := io.ReadAll(io.LimitReader(f, limit+1))
-	if err := errors.Join(readErr, f.Close()); err != nil {
-		return nil, fmt.Errorf("read %s: %w", rel, err)
-	}
-	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("read %s: %w of %d bytes", rel, ErrFileTooLarge, limit)
-	}
-	return b, nil
+	return f, nil
 }
 
 // openSnapshotFile opens the file at slash-separated path rel inside root
@@ -303,19 +363,21 @@ func openSnapshotFile(root *os.Root, rel string) (*os.File, error) {
 
 // validateSnapshot checks a design snapshot and returns its parsed go.mod.
 //
-// A snapshot is the exact files of one Go module: every path is clean,
-// slash-separated and relative to the module root, names a .go file, the root
-// go.mod or the root go.sum, and stays out of the reserved evaluator
-// directory. go.mod, go.sum and at least one design/*.go file are required.
-// go.mod must declare a module path and may not replace a module with a local
-// directory, because the snapshot is the only source the evaluator reads.
+// The snapshot holds the module's Go files and manifests, plus the selected
+// packages and manifests of its in-module replacements. Every path is clean
+// and relative to the module root. go.mod, go.sum and at least one
+// design/*.go file are required.
 func validateSnapshot(files map[string]string) (*modfile.File, error) {
-	return validateModuleSnapshot(files, "")
+	return validateModuleSnapshot(files, nil)
 }
 
-// validateModuleSnapshot admits a complete Go design module. A suite may
-// replace only the root module that the compiler stages directly beside eval.
-func validateModuleSnapshot(files map[string]string, parentModule string) (*modfile.File, error) {
+// validateModuleSnapshot admits the main Go files. Directory replacements
+// live in the source that the evaluator streams into scratch.
+func validateModuleSnapshot(files map[string]string, parent *modfile.File) (*modfile.File, error) {
+	mod, err := parseSnapshotModule(files, parent)
+	if err != nil {
+		return nil, err
+	}
 	designFiles := 0
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		if err := validatePath(name); err != nil {
@@ -325,40 +387,10 @@ func validateModuleSnapshot(files map[string]string, parentModule string) (*modf
 			designFiles++
 		}
 	}
-	_, hasMod := files["go.mod"]
-	_, hasSum := files["go.sum"]
-	if designFiles == 0 && hasMod && hasSum {
+	if designFiles == 0 {
 		return nil, errors.New("design snapshot has no design/*.go file")
 	}
-	return parseSnapshotModule(files, parentModule)
-}
-
-// validateModelBinding checks the authored packages before design evaluation.
-// The standalone Goa validator needs to build the model as a second program.
-func validateModelBinding(files map[string]string) error {
-	positions := token.NewFileSet()
-	for _, name := range slices.Sorted(maps.Keys(files)) {
-		if !strings.HasSuffix(name, ".go") || !IsAuthoredDesignPath(name) {
-			continue
-		}
-		file, err := parser.ParseFile(positions, name, files[name], parser.ImportsOnly)
-		if err != nil {
-			// The Go compiler reports malformed files with their source locations.
-			continue
-		}
-		for _, entry := range file.Imports {
-			if imported, err := strconv.Unquote(entry.Path.Value); err == nil &&
-				imported == "goa.design/plugins/v3/model/dsl" {
-				return fmt.Errorf(
-					"%s imports %q. Remove the import and its Model and ModelContainer calls. "+
-						"Bind each Goa service in the diagram package using "+
-						"Container(service.Definition, ...) with a stable Key",
-					name, imported,
-				)
-			}
-		}
-	}
-	return nil
+	return mod, nil
 }
 
 // validateModuleManifests keeps separated module metadata from staging any
@@ -374,7 +406,7 @@ func validateModuleManifests(manifests map[string]string) error {
 
 // parseSnapshotModule validates manifests before staging. A parent replacement
 // has exactly one authorized module and a compiler-controlled location.
-func parseSnapshotModule(files map[string]string, parentModule string) (*modfile.File, error) {
+func parseSnapshotModule(files map[string]string, parent *modfile.File) (*modfile.File, error) {
 	if _, ok := files["go.mod"]; !ok {
 		return nil, errors.New("design snapshot has no go.mod: run init_project or create go.mod in the project before calling refresh_story")
 	}
@@ -388,28 +420,35 @@ func parseSnapshotModule(files map[string]string, parentModule string) (*modfile
 	if mod.Module == nil || mod.Module.Mod.Path == "" {
 		return nil, errors.New("snapshot go.mod declares no module path")
 	}
-	if parentModule != "" {
-		wantPath := parentModule + "/" + TestModuleDir
+	if parent != nil {
+		wantPath := parent.Module.Mod.Path + "/" + TestModuleDir
 		if mod.Module.Mod.Path != wantPath {
 			return nil, fmt.Errorf("suite go.mod must declare module %s; found %s", wantPath, mod.Module.Mod.Path)
 		}
 	}
 	parentReplaced := false
 	for _, r := range mod.Replace {
-		if parentModule != "" && r.Old.Path == parentModule {
-			if r.Old.Version != "" || r.New.Path != ".." || r.New.Version != "" {
-				return nil, fmt.Errorf("suite go.mod must replace %s with the agreed system at ..", parentModule)
+		if parent != nil {
+			if !AllowsSuiteReplacement(parent, r, "..") {
+				if r.Old.Path == parent.Module.Mod.Path {
+					return nil, fmt.Errorf("suite go.mod must replace %s with the agreed system at ..", r.Old.Path)
+				}
+				return nil, fmt.Errorf("suite go.mod replaces %s with %q; use the agreed system at .. or mirror its replacement directory",
+					r.Old.Path, r.New.Path)
 			}
-			parentReplaced = true
+			parentReplaced = parentReplaced || r.Old.Path == parent.Module.Mod.Path
 			continue
 		}
-		if r.New.Version == "" {
-			return nil, fmt.Errorf("snapshot go.mod replaces %s with local directory %q; only versioned replacements are supported",
+		if r.New.Version != "" {
+			continue
+		}
+		if _, inside := gomod.LocalReplacementDir(r.New.Path); !inside {
+			return nil, fmt.Errorf("snapshot go.mod replaces %s with local directory %q; Highbay reads only clean replacement paths inside this module",
 				r.Old.Path, r.New.Path)
 		}
 	}
-	if parentModule != "" && !parentReplaced {
-		return nil, fmt.Errorf("suite go.mod must declare replace %s => ..", parentModule)
+	if parent != nil && !parentReplaced {
+		return nil, fmt.Errorf("suite go.mod must declare replace %s => ..", parent.Module.Mod.Path)
 	}
 	return mod, nil
 }
@@ -421,12 +460,12 @@ func validatePath(name string) error {
 		return fmt.Errorf("snapshot path %q is not a clean relative path", name)
 	case name == ".." || strings.HasPrefix(name, "../"):
 		return fmt.Errorf("snapshot path %q leaves the module", name)
-	case name == reservedDir || strings.HasPrefix(name, reservedDir+"/"):
+	case name == gomod.EvaluatorDir || strings.HasPrefix(name, gomod.EvaluatorDir+"/"):
 		return fmt.Errorf("snapshot path %q uses the evaluator's reserved directory", name)
 	case name == "go.mod" || name == "go.sum":
 		return nil
 	case path.Base(name) == "go.mod" || path.Base(name) == "go.sum":
-		return fmt.Errorf("snapshot path %q is a nested module file; a snapshot holds one module", name)
+		return fmt.Errorf("snapshot path %q is a nested module file; replacement files come from the module source", name)
 	case !strings.HasSuffix(name, ".go"):
 		return fmt.Errorf("snapshot path %q is not a .go, go.mod or go.sum file", name)
 	}

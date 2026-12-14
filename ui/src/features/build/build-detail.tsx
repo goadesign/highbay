@@ -3,22 +3,21 @@
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
 import React from "react";
-import { agentActivityTone, lastAgentReportLine } from "../../domain/activity";
+import { agentActivityRestartLabel, agentActivityTone, lastAgentReportLine } from "../../domain/activity";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { Transport } from "../../transport";
 import {
-  agentActivityIsWorking, canRestartErroredRole, formatRelativeTime, formatRoleModelBadge, formatSenderName,
+  agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorkerBlocker, GetAgentTerminalOutputRequest, TeamRoleState, VerificationAttempt, WorkspaceAgentActivity,
+  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceAgentActivity,
 } from "../../types";
 import {
   describeWorkerBlocker,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
-  Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, TerminalOutputLine, WorkspaceLink,
+  Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, WorkspaceLink,
   useCheckSettling,
 } from "../../ui";
 
@@ -49,7 +48,6 @@ export interface BuildWorkerActions {
 export interface BuildDetailPaneProps {
   selectedRow?: BuildStageListItem;
   targetID?: string;
-  request?: Transport;
   workerActions?: BuildWorkerActions;
   phase: BuildTargetProgress["phase"];
   paused: boolean;
@@ -176,7 +174,7 @@ function filterServiceFailureReasons(
 
 // BuildDetailPane displays the selected stage row inside the fixed-height detail surface.
 export function BuildDetailPane({
-  selectedRow, targetID, request, workerActions, phase, paused, offline, busy, nowMs,
+  selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
@@ -308,11 +306,7 @@ export function BuildDetailPane({
       </>}
       {service.activity === undefined ? null : (
         <BuildWorkerProgress role={role} activity={service.activity} actions={workerActions}
-          label="Builder checklist" offline={offline} busy={busy} request={request}
-          targetID={targetID} serviceTitles={serviceTitles}
-          assignment={targetID === undefined ? undefined : {
-            type: "builder", value: { target_id: targetID, service_key: service.id },
-          }} />
+          label="Builder checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
       )}
     </>;
   }
@@ -362,9 +356,7 @@ export function BuildDetailPane({
       </>}
       {testerActivity === undefined ? null : (
         <BuildWorkerProgress role={role} activity={testerActivity} actions={workerActions}
-          label="Tester checklist" offline={offline} busy={busy} request={request}
-          targetID={targetID} serviceTitles={serviceTitles}
-          assignment={targetID === undefined ? undefined : { type: "tester", value: targetID }} />
+          label="Tester checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
       )}
     </>;
   }
@@ -373,11 +365,14 @@ export function BuildDetailPane({
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
   return <>
-    <div className="build-detail-head">
+    <div className="build-detail-head section-heading">
       <div className="build-detail-title">
         <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
         <h2 tabIndex={-1}>Verify</h2>
       </div>
+      {phase !== "review_ready" && verdict !== undefined && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
+        <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
+      ) : null}
       <Badge variant={selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
         {selectedRow.summary}
       </Badge>
@@ -455,11 +450,6 @@ export function BuildDetailPane({
         )}
       </Alert>
     ) : null}
-    {phase !== "review_ready" && verdict !== undefined && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
-      <div className="workspace-actions">
-        <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
-      </div>
-    ) : null}
     {!paused && phase !== "review_ready" && phase !== "verification_unreadable" &&
       latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
       <p className="build-detail-note">
@@ -476,22 +466,22 @@ export function BuildDetailPane({
 }
 
 // BuildWorkerProgress keeps the selected report and terminal with its own agent.
-function BuildWorkerProgress({ role, activity, actions, label, offline, busy, request, assignment, targetID, serviceTitles }: {
+function BuildWorkerProgress({ role, activity, actions, label, offline, busy, targetID, serviceTitles }: {
   role?: TeamRoleState;
   activity: WorkspaceAgentActivity;
   actions?: BuildWorkerActions;
   label: string;
   offline: boolean;
   busy: boolean;
-  request?: Transport;
-  assignment?: GetAgentTerminalOutputRequest["assignment"];
   targetID?: string;
   serviceTitles?: ReadonlyMap<string, string>;
 }) {
-  const restart = role !== undefined && canRestartErroredRole(role);
   const { state } = activity;
+  const restart = role === undefined ? undefined : agentActivityRestartLabel(
+    role, state, formatSenderName(role.role, role.service_key, serviceTitles),
+  );
   const working = agentActivityIsWorking(state);
-  const needsTerminal = !restart && agentActivityTone(state) === "you";
+  const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
   const disabled = offline || busy;
   const lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report,
     targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID },
@@ -500,9 +490,9 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, re
     {role === undefined || actions === undefined ? null : (
       <div className="workspace-actions">
         <Button variant="secondary" disabled={disabled} onClick={() => actions.message(role)}>Message</Button>
-        {restart ? (
+        {restart !== undefined ? (
           <Button variant="secondary" disabled={disabled || actions.restarting}
-            data-activity-recovery="" onClick={() => actions.restart(role)}>Restart</Button>
+            data-activity-recovery="" onClick={() => actions.restart(role)}>{restart}</Button>
         ) : null}
       </div>
     )}
@@ -516,9 +506,6 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, re
           {actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
         </Button>
       </div>
-    )}
-    {offline || !working || request === undefined || assignment === undefined || !role?.has_terminal ? null : (
-      <TerminalOutputLine call={request} request={{ agent_handle: role.handle, assignment }} />
     )}
   </>;
 }

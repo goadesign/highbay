@@ -5397,150 +5397,6 @@ func DecodeRestartTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
-// BuildGetAgentTerminalOutputRequest instantiates a HTTP request object with
-// method and path set to call the "highbay" service
-// "get_agent_terminal_output" endpoint
-func (c *Client) BuildGetAgentTerminalOutputRequest(ctx context.Context, v any) (*http.Request, error) {
-	var (
-		agentHandle string
-	)
-	{
-		p, ok := v.(*highbay.GetAgentTerminalOutputPayload)
-		if !ok {
-			return nil, goahttp.ErrInvalidType("highbay", "get_agent_terminal_output", "*highbay.GetAgentTerminalOutputPayload", v)
-		}
-		agentHandle = p.AgentHandle
-	}
-
-	rawPath := fmt.Sprintf("/team/agents/%v/terminal-output", url.PathEscape(fmt.Sprint(agentHandle)))
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetAgentTerminalOutputHighbayPath(agentHandle), RawPath: rawPath}
-	if prefix := path.Join("/", c.BasePath); prefix != "/" {
-		u.Path = prefix + u.Path
-		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
-	}
-	req, err := http.NewRequest("POST", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "get_agent_terminal_output", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// EncodeGetAgentTerminalOutputRequest returns an encoder for requests sent to
-// the highbay get_agent_terminal_output server.
-func EncodeGetAgentTerminalOutputRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.GetAgentTerminalOutputPayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "get_agent_terminal_output", "*highbay.GetAgentTerminalOutputPayload", v)
-		}
-		body := NewGetAgentTerminalOutputRequestBody(p)
-		if err := encoder(req).Encode(&body); err != nil {
-			return goahttp.ErrEncodingError("highbay", "get_agent_terminal_output", err)
-		}
-		return nil
-	}
-}
-
-// DecodeGetAgentTerminalOutputResponse returns a decoder for responses
-// returned by the highbay get_agent_terminal_output endpoint. restoreBody
-// controls whether the response body should be restored after having been read.
-// DecodeGetAgentTerminalOutputResponse may return the following errors:
-//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
-//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeGetAgentTerminalOutputResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body GetAgentTerminalOutputResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
-			}
-			err = ValidateGetAgentTerminalOutputResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
-			}
-			res := NewGetAgentTerminalOutputResultOK(&body)
-			return res, nil
-		case http.StatusNotFound:
-			var (
-				body GetAgentTerminalOutputNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
-			}
-			err = ValidateGetAgentTerminalOutputNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
-			}
-			return nil, NewGetAgentTerminalOutputNotFound(&body)
-		case http.StatusServiceUnavailable:
-			var (
-				body GetAgentTerminalOutputTeamUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
-			}
-			err = ValidateGetAgentTerminalOutputTeamUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
-			}
-			return nil, NewGetAgentTerminalOutputTeamUnavailable(&body)
-		case http.StatusForbidden:
-			var (
-				body GetAgentTerminalOutputForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
-			}
-			err = ValidateGetAgentTerminalOutputForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
-			}
-			return nil, NewGetAgentTerminalOutputForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "get_agent_terminal_output", resp.StatusCode, string(body))
-		}
-	}
-}
-
 // BuildCreateTerminalTicketRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "create_terminal_ticket"
 // endpoint
@@ -13914,6 +13770,152 @@ func DecodeReviewVerificationResponse(decoder func(*http.Response) goahttp.Decod
 	}
 }
 
+// BuildGetRepositoryDocumentRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "get_repository_document"
+// endpoint
+func (c *Client) BuildGetRepositoryDocumentRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetRepositoryDocumentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_repository_document", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetRepositoryDocumentRequest returns an encoder for requests sent to
+// the highbay get_repository_document server.
+func EncodeGetRepositoryDocumentRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetRepositoryDocumentPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_repository_document", "*highbay.GetRepositoryDocumentPayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("commit", string(p.Commit))
+		values.Add("path", p.Path)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetRepositoryDocumentResponse returns a decoder for responses returned
+// by the highbay get_repository_document endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeGetRepositoryDocumentResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetRepositoryDocumentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_repository_document", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetRepositoryDocumentResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			res := NewGetRepositoryDocumentResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetRepositoryDocumentNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetRepositoryDocumentConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetRepositoryDocumentUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentUnprocessable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetRepositoryDocumentForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_repository_document", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetStudioSnapshotRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "get_studio_snapshot" endpoint
 func (c *Client) BuildGetStudioSnapshotRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -19022,22 +19024,23 @@ func unmarshalDraftCorrectionResponseBodyToHighbayDraftCorrection(v *DraftCorrec
 // type *highbay.TeamRoleState from a value of type *TeamRoleStateResponseBody.
 func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateResponseBody) *highbay.TeamRoleState {
 	res := &highbay.TeamRoleState{
-		Availability:     highbay.RoleAvailability(*v.Availability),
-		Role:             *v.Role,
-		ServiceKey:       v.ServiceKey,
-		Handle:           *v.Handle,
-		HasTerminal:      *v.HasTerminal,
-		TerminalManaged:  *v.TerminalManaged,
-		State:            *v.State,
-		StateSince:       v.StateSince,
-		Attention:        *v.Attention,
-		Assignment:       *v.Assignment,
-		AttachedClient:   v.AttachedClient,
-		ActiveChangeID:   v.ActiveChangeID,
-		Activity:         v.Activity,
-		ActivitySince:    v.ActivitySince,
-		ObservedActivity: v.ObservedActivity,
-		ChannelReadSeq:   v.ChannelReadSeq,
+		Availability:          highbay.RoleAvailability(*v.Availability),
+		FirstTurnWithoutTools: *v.FirstTurnWithoutTools,
+		Role:                  *v.Role,
+		ServiceKey:            v.ServiceKey,
+		Handle:                *v.Handle,
+		HasTerminal:           *v.HasTerminal,
+		TerminalManaged:       *v.TerminalManaged,
+		State:                 *v.State,
+		StateSince:            v.StateSince,
+		Attention:             *v.Attention,
+		Assignment:            *v.Assignment,
+		AttachedClient:        v.AttachedClient,
+		ActiveChangeID:        v.ActiveChangeID,
+		Activity:              v.Activity,
+		ActivitySince:         v.ActivitySince,
+		ObservedActivity:      v.ObservedActivity,
+		ChannelReadSeq:        v.ChannelReadSeq,
 	}
 	if v.Choice != nil {
 		res.Choice = unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(v.Choice)
@@ -19408,41 +19411,6 @@ func unmarshalProjectTeamRoleResponseBodyToHighbayProjectTeamRole(v *ProjectTeam
 	return res
 }
 
-// marshalHighbayBuilderTerminalAssignmentToBuilderTerminalAssignmentRequestBody
-// builds a value of type *BuilderTerminalAssignmentRequestBody from a value of
-// type *highbay.BuilderTerminalAssignment.
-func marshalHighbayBuilderTerminalAssignmentToBuilderTerminalAssignmentRequestBody(v *highbay.BuilderTerminalAssignment) *BuilderTerminalAssignmentRequestBody {
-	res := &BuilderTerminalAssignmentRequestBody{
-		TargetID:   string(v.TargetID),
-		ServiceKey: v.ServiceKey,
-	}
-
-	return res
-}
-
-// marshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment
-// builds a value of type *highbay.BuilderTerminalAssignment from a value of
-// type *BuilderTerminalAssignmentRequestBody.
-func marshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment(v *BuilderTerminalAssignmentRequestBody) *highbay.BuilderTerminalAssignment {
-	res := &highbay.BuilderTerminalAssignment{
-		TargetID:   highbay.BuildTargetID(v.TargetID),
-		ServiceKey: v.ServiceKey,
-	}
-
-	return res
-}
-
-// unmarshalAgentTerminalLineResponseBodyToHighbayAgentTerminalLine builds a
-// value of type *highbay.AgentTerminalLine from a value of type
-// *AgentTerminalLineResponseBody.
-func unmarshalAgentTerminalLineResponseBodyToHighbayAgentTerminalLine(v *AgentTerminalLineResponseBody) *highbay.AgentTerminalLine {
-	res := &highbay.AgentTerminalLine{
-		Line: *v.Line,
-	}
-
-	return res
-}
-
 // unmarshalTerminalOutputFrameResponseBodyToHighbayTerminalOutputFrame builds
 // a value of type *highbay.TerminalOutputFrame from a value of type
 // *TerminalOutputFrameResponseBody.
@@ -19529,16 +19497,17 @@ func marshalHighbayTerminalCreditFrameToTerminalCreditFrameStreamingBody(v *high
 // *InstalledAgentOptionResponseBody.
 func unmarshalInstalledAgentOptionResponseBodyToHighbayInstalledAgentOption(v *InstalledAgentOptionResponseBody) *highbay.InstalledAgentOption {
 	res := &highbay.InstalledAgentOption{
-		Client:            *v.Client,
-		Program:           *v.Program,
-		Title:             *v.Title,
-		CatalogStatus:     *v.CatalogStatus,
-		SignInStatus:      *v.SignInStatus,
-		LoginCommand:      v.LoginCommand,
-		ModelSupported:    *v.ModelSupported,
-		ThinkingSupported: *v.ThinkingSupported,
-		YoloSupported:     *v.YoloSupported,
-		YoloEffect:        v.YoloEffect,
+		Client:              *v.Client,
+		Program:             *v.Program,
+		Title:               *v.Title,
+		CatalogStatus:       *v.CatalogStatus,
+		SignInStatus:        *v.SignInStatus,
+		LoginCommand:        v.LoginCommand,
+		LaunchOptionsStatus: *v.LaunchOptionsStatus,
+		ModelSupported:      *v.ModelSupported,
+		ThinkingSupported:   *v.ThinkingSupported,
+		YoloSupported:       *v.YoloSupported,
+		YoloEffect:          v.YoloEffect,
 	}
 	res.Models = make([]*highbay.InstalledAgentModel, len(v.Models))
 	for i, val := range v.Models {
@@ -21423,6 +21392,58 @@ func unmarshalRepositoryScopeResponseBodyToHighbayRepositoryScope(v *RepositoryS
 			u.SetNewService((*highbay.NewService)(obj))
 			res.Service = u
 		}
+	}
+
+	return res
+}
+
+// unmarshalRepositoryDocumentWindowResponseBodyToHighbayRepositoryDocumentWindow
+// builds a value of type *highbay.RepositoryDocumentWindow from a value of
+// type *RepositoryDocumentWindowResponseBody.
+func unmarshalRepositoryDocumentWindowResponseBodyToHighbayRepositoryDocumentWindow(v *RepositoryDocumentWindowResponseBody) *highbay.RepositoryDocumentWindow {
+	res := &highbay.RepositoryDocumentWindow{
+		Remaining:        *v.Remaining,
+		RemainingFolders: *v.RemainingFolders,
+	}
+	res.Catalog = unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog(v.Catalog)
+	res.Folders = make([]*highbay.RepositoryDocumentFolder, len(v.Folders))
+	for i, val := range v.Folders {
+		if val == nil {
+			res.Folders[i] = nil
+			continue
+		}
+		res.Folders[i] = unmarshalRepositoryDocumentFolderResponseBodyToHighbayRepositoryDocumentFolder(val)
+	}
+
+	return res
+}
+
+// unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog
+// builds a value of type *highbay.RepositoryDocumentCatalog from a value of
+// type *RepositoryDocumentCatalogResponseBody.
+func unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog(v *RepositoryDocumentCatalogResponseBody) *highbay.RepositoryDocumentCatalog {
+	res := &highbay.RepositoryDocumentCatalog{
+		State: *v.State,
+	}
+	if v.Commit != nil {
+		commit := highbay.RepositoryCommit(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+
+// unmarshalRepositoryDocumentFolderResponseBodyToHighbayRepositoryDocumentFolder
+// builds a value of type *highbay.RepositoryDocumentFolder from a value of
+// type *RepositoryDocumentFolderResponseBody.
+func unmarshalRepositoryDocumentFolderResponseBodyToHighbayRepositoryDocumentFolder(v *RepositoryDocumentFolderResponseBody) *highbay.RepositoryDocumentFolder {
+	res := &highbay.RepositoryDocumentFolder{
+		Folder: *v.Folder,
+		Count:  *v.Count,
 	}
 
 	return res
@@ -23855,6 +23876,40 @@ func unmarshalStudioDesignDocRefResponseBodyToHighbayStudioDesignDocRef(v *Studi
 		Line:   *v.Line,
 		Kind:   *v.Kind,
 		Target: *v.Target,
+	}
+
+	return res
+}
+
+// unmarshalEmbeddedDesignChangesResponseBodyToHighbayEmbeddedDesignChanges
+// builds a value of type *highbay.EmbeddedDesignChanges from a value of type
+// *EmbeddedDesignChangesResponseBody.
+func unmarshalEmbeddedDesignChangesResponseBodyToHighbayEmbeddedDesignChanges(v *EmbeddedDesignChangesResponseBody) *highbay.EmbeddedDesignChanges {
+	res := &highbay.EmbeddedDesignChanges{
+		Remaining: *v.Remaining,
+	}
+	res.Files = make([]*highbay.EmbeddedDesignChange, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = unmarshalEmbeddedDesignChangeResponseBodyToHighbayEmbeddedDesignChange(val)
+	}
+
+	return res
+}
+
+// unmarshalEmbeddedDesignChangeResponseBodyToHighbayEmbeddedDesignChange
+// builds a value of type *highbay.EmbeddedDesignChange from a value of type
+// *EmbeddedDesignChangeResponseBody.
+func unmarshalEmbeddedDesignChangeResponseBodyToHighbayEmbeddedDesignChange(v *EmbeddedDesignChangeResponseBody) *highbay.EmbeddedDesignChange {
+	res := &highbay.EmbeddedDesignChange{
+		Path:      *v.Path,
+		Change:    *v.Change,
+		SizeBytes: *v.SizeBytes,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res

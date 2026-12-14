@@ -158,9 +158,24 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	}
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
+	result, err := c.readBriefForRole(ctx, principal, p.ChangeID, adoption)
+	if err != nil {
+		return nil, err
+	}
+	if principal.Kind == CallerGuide {
+		result.RepositoryDocuments, err = c.briefRepositoryDocuments(ctx, c.activeWorkspaceDir, result.RepositoryScope)
+	}
+	return result, err
+}
+
+// readBriefForRole checks ownership and records delivery before the read-only
+// repository lookup. The workspace lock keeps its directory stable throughout.
+func (c *ControlPlane) readBriefForRole(
+	ctx context.Context, principal Principal, changeID string, adoption *genhighbay.WorkspaceAdoption,
+) (*genhighbay.ArchitectBrief, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	brief, found, err := c.cards.loadBrief(p.ChangeID)
+	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
 		return nil, err
 	}

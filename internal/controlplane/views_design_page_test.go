@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -77,6 +79,71 @@ expect(query.get("revision") === input.revision && query.get("branch") === "Appr
 expect(page.sent("POST", "/changes/confirm").length === 0, "reading the walk agreed to a proposal");
 const reopened = await openPage(origin, { search, storage: page.win.localStorage });
 await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
+reopened.close();
+page.close();
+`)
+}
+
+// TestViewsPageReviewsEmbeddedFiles opens the saved proposal and checks that
+// the same revision and asset previews are shown after reopening its review.
+func TestViewsPageReviewsEmbeddedFiles(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	files := map[string]string{
+		"go.mod": "module example.com/studio\n",
+		"design/stories/orders.go": `package stories
+
+import "embed"
+
+//go:embed policy.md lookup.data rules.yaml templates/*.txt
+var assets embed.FS
+`,
+	}
+	assets := t.TempDir()
+	assetFiles := map[string]string{
+		"design/stories/policy.md":   "Show the order number.\n",
+		"design/stories/lookup.data": "\x00\xff",
+		"design/stories/rules.yaml":  "policy:\n  include_order_number: true\n",
+	}
+	for index := range 13 {
+		assetFiles[fmt.Sprintf("design/stories/templates/reply-%02d.txt", index+1)] = "Include the order number.\n"
+	}
+	writeWorkspaceFiles(t, assets, assetFiles)
+	root, err := os.OpenRoot(assets)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, root.Close()) })
+	source := designeval.SourceFromRoot(root)
+	names, err := designeval.EmbeddedDesignPaths(t.Context(), files, source)
+	require.NoError(t, err)
+	prepared, err := cp.cards.prepareDesignTree(t.Context(), files, embeddedDesignInputs{names: names, source: source})
+	require.NoError(t, err)
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "embed", baseStudioSystemEval(), files)
+	ws, dev, ino := cp.currentWorkspaceTarget()
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes[storyRefreshKey{owner: pageOwner, workspaceDir: ws, workspaceDev: dev, workspaceIno: ino}].prepared = prepared
+	cp.storyRefreshMu.Unlock()
+	card, err := proposeWithBriefFixture(t, cp, guide, "Show the order number.", &genhighbay.ProposeChangePayload{
+		ChangeID: "order-number", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
+const review = await until(() => page.$$('nav[aria-label="Design studio"] a').find((entry) => entry.textContent.trim() === "Before and after"), "the first proposal did not offer the Before and after tab");
+review.click();
+await until(() => page.text("main").includes("design/stories/policy.md"), "Before and after did not list the Markdown file");
+expect(page.$('nav[aria-label="Design studio"] [aria-current="page"]')?.textContent.trim() === "Before and after", "the review tab was not selected");
+const files = page.$$(".change-card");
+expect(files.some((entry) => entry.textContent.includes("Show the order number.")), "the Markdown preview was missing");
+const yaml = files.find((entry) => entry.textContent.includes("design/stories/rules.yaml"));
+expect(yaml?.querySelector("pre")?.textContent.includes("\n  include_order_number: true"), "the YAML preview lost its indentation");
+expect(files.length === 16, "the review did not show all of the embedded files");
+const binary = files.find((entry) => entry.textContent.includes("design/stories/lookup.data"));
+expect(binary !== undefined && binary.textContent.includes("2 bytes") && !binary.querySelector(".change-card-body"), "the binary file should only show metadata");
+const reopened = await openPage(origin, { search: page.win.location.search, storage: page.win.localStorage });
+await until(() => reopened.text("main").includes("design/stories/policy.md"), "reloading lost the asset review");
+expect(new reopened.win.URLSearchParams(reopened.win.location.search).get("revision") === input.revision, "the asset review reopened on the wrong revision");
 reopened.close();
 page.close();
 `)

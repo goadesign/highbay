@@ -32,11 +32,26 @@ import (
 )
 
 type (
+	// ModuleSnapshot carries the selected main-module files and provides access
+	// to any local replacement named by go.mod. The source is only needed if
+	// a replacement points to a directory.
+	ModuleSnapshot struct {
+		Files  map[string]string
+		Source ModuleSource
+		// Embedded is the captured authored source when the draft or agreed
+		// tree differs from the module providing its replacement packages.
+		Embedded ModuleSource
+	}
+
 	// programOutput identifies files and the exact Go module used by the
 	// compiler. Collection runs before the staging directories are removed.
 	programOutput struct {
 		stateDir  string
 		targetDir string
+		// replacements can extend the staged module for external client mocks.
+		replacements *replacementStage
+		// targetFiles identifies the root packages already staged for generation.
+		targetFiles map[string]string
 		// moduleEnv allows Go to resolve SDK imports after generation using
 		// the same operator settings as the initial design dependency load.
 		moduleEnv []string
@@ -83,6 +98,8 @@ type (
 		Result
 		// ModelJSON is the Model serialization itself, with no Highbay envelope.
 		ModelJSON json.RawMessage `json:"model_json,omitempty"`
+		// ModelDiagnostics describes bindings Highbay could not reconcile.
+		ModelDiagnostics map[string]string `json:"model_diagnostics,omitempty"`
 		// StoryLayer captures causal Story declarations and Pulse contract names.
 		StoryLayer evaluatedStoryLayer `json:"story_layer"`
 		// Services contains the declared transports and their mounted operations.
@@ -231,7 +248,7 @@ type (
 
 	// harnessProgram returns the main package files by name for the target's
 	// loaded module set, with {{DESIGN_IMPORT}} and {{GEN_IMPORT}} placeholders.
-	harnessProgram func(loaded map[string]bool) map[string]string
+	harnessProgram func(loaded designLoad) map[string]string
 
 	// Evaluator evaluates design snapshots for one owner, such as a
 	// ControlPlane or one `highbay preview` or `highbay diff` command. Its
@@ -377,11 +394,11 @@ func NewEvaluatorWithCache(tempParentDir, buildCacheDir string) (*Evaluator, err
 // candidate.BuildModule, offline, and run with candidate.Run, each in its own
 // process group. The design's code runs as an ordinary process with the
 // user's file and network access.
-func (e *Evaluator) Evaluate(ctx context.Context, files map[string]string) (Result, error) {
+func (e *Evaluator) Evaluate(ctx context.Context, snapshot ModuleSnapshot) (Result, error) {
 	var res Result
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		var err error
-		res, err = evaluate(ctx, files, workDir, e.buildCacheDir)
+		res, err = evaluate(ctx, snapshot, workDir, e.buildCacheDir)
 		return err
 	})
 	return res, err
@@ -391,11 +408,11 @@ func (e *Evaluator) Evaluate(ctx context.Context, files map[string]string) (Resu
 // including files produced by finalizers. The design runs with the dependency
 // versions selected by the target module. A gRPC design asks the host-provided
 // ProtobufResolver for the pinned compiler before Goa runs its finalizers.
-func (e *Evaluator) Generate(ctx context.Context, files map[string]string) (map[string][]byte, error) {
+func (e *Evaluator) Generate(ctx context.Context, snapshot ModuleSnapshot) (map[string][]byte, error) {
 	var out map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		var err error
-		out, err = generate(ctx, files, workDir, e.buildCacheDir, e.protobufResolver)
+		out, err = generate(ctx, snapshot, workDir, e.buildCacheDir, e.protobufResolver)
 		return err
 	})
 	return out, err
@@ -452,20 +469,21 @@ func (e *stuckGroupError) Unwrap() error {
 // workDir as the build's TMPDIR and buildCacheDir as its package cache. It returns
 // generated files keyed by module-relative path.
 func generate(
-	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 	resolveProtobuf func(context.Context) (string, error),
 ) (map[string][]byte, error) {
 	var out map[string][]byte
-	patterns := authoredDesignPatterns(files, ".")
+	patterns := authoredDesignPatterns(snapshot.Files, ".")
 	studioDiagram := slices.Contains(patterns, "./diagram/...")
 	studioServices := slices.ContainsFunc(patterns, func(pattern string) bool {
 		return strings.HasPrefix(pattern, "./services/")
 	})
-	_, err := runProgram(ctx, files, workDir, buildCacheDir,
-		func(loaded map[string]bool) map[string]string {
-			model := studioDiagram && loaded[harnessModelModule]
+	_, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
+		func(loaded designLoad) map[string]string {
+			model := studioDiagram && loaded.modules[harnessModelModule]
 			return generateProgram(studioGeneration{
-				model: model, clients: model && studioServices, pulse: loaded[harnessStoryModule],
+				model: model, clients: model && studioServices, pulse: loaded.modules[harnessStoryModule],
+				legacyModel: loaded,
 			})
 		},
 		programExecution{
@@ -530,25 +548,20 @@ func readSources(stateDir string) (_ map[string][]byte, err error) {
 // evaluate runs one evaluation in a temporary directory of its own, with
 // workDir as the build's TMPDIR and buildCacheDir as its package cache.
 func evaluate(
-	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 ) (Result, error) {
-	res, _, err := evaluateWithMatrix(ctx, files, workDir, buildCacheDir, false)
+	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, false)
 	return res.Result, err
 }
 
 // evaluateWithMatrix runs evaluate and optionally enforces the 4-layer System
 // Studio minimum module matrix and generator API probe before compilation.
 func evaluateWithMatrix(
-	ctx context.Context, files map[string]string, workDir, buildCacheDir string, requireSystemMatrix bool,
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string, requireSystemMatrix bool,
 ) (evaluatedDesign, map[string]string, error) {
-	if err := validateModelBinding(files); err != nil {
-		return evaluatedDesign{}, nil, &phaseError{
-			phase: phaseCheckFiles, err: &snapshotValidationError{err: err},
-		}
-	}
 	var res evaluatedDesign
-	deps, err := runProgram(ctx, files, workDir, buildCacheDir,
-		func(loaded map[string]bool) map[string]string {
+	deps, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
+		func(loaded designLoad) map[string]string {
 			return evaluateProgram(loaded, requireSystemMatrix)
 		},
 		programExecution{
@@ -581,10 +594,11 @@ func evaluateWithMatrix(
 // scratch, or keeps it after a stuck build or program. It returns the resolved
 // Studio design dependencies and a *buildError when compilation fails.
 func runProgram(
-	ctx context.Context, files map[string]string, workDir, buildCacheDir string,
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 	program harnessProgram,
 	execution programExecution, collect func(programOutput) error,
 ) (_ map[string]string, err error) {
+	files := snapshot.Files
 	if buildCacheDir == "" {
 		buildCacheDir = filepath.Join(workDir, "gocache")
 	}
@@ -595,19 +609,22 @@ func runProgram(
 		}
 	}()
 	input := harnessTarget{moduleDir: "target"}
+	var parent *modfile.File
+	var replacements *replacementStage
 	if execution.suiteBase != nil {
-		parent, err := validateSuiteClosure(*execution.suiteBase)
+		var err error
+		parent, err = validateSuiteClosure(*execution.suiteBase)
 		if err != nil {
 			return nil, &snapshotValidationError{err: err}
 		}
-		input.suiteParent = parent
+		input.suiteParent = parent.Module.Mod.Path
 		input.agreedDeps = execution.suiteBase.DesignDeps
-		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, parent)
+		input.contractPatterns = authoredDesignPatterns(execution.suiteBase.Files, input.suiteParent)
 		input.moduleDir = filepath.Join("target", TestModuleDir)
-	} else if execution.requireSystemMatrix {
+	} else {
 		input.contractPatterns = authoredDesignPatterns(files, ".")
 	}
-	target, err := validateModuleSnapshot(files, input.suiteParent)
+	target, err := validateModuleSnapshot(files, parent)
 	if err != nil {
 		return nil, &snapshotValidationError{err: err}
 	}
@@ -653,14 +670,37 @@ func runProgram(
 		if err := stageSnapshot(baseDir, execution.suiteBase.Files); err != nil {
 			return nil, err
 		}
+		if err := stageRootEmbeddedFiles(ctx, baseDir, execution.suiteBase.Files, execution.suiteBase.Source); err != nil {
+			return nil, err
+		}
+		replacements, err = stageLocalReplacements(ctx, baseDir, parent, execution.suiteBase.Source,
+			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, "."))
+		if err != nil {
+			return nil, err
+		}
 	}
 	targetDir := filepath.Join(buildDir, input.moduleDir)
 	if err := stageSnapshot(targetDir, files); err != nil {
 		return nil, err
 	}
-	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
+	if parent == nil {
+		embedded := snapshot.Embedded
+		if embedded == nil {
+			embedded = snapshot.Source
+		}
+		if err := stageRootEmbeddedFiles(ctx, targetDir, files, embedded); err != nil {
+			return nil, err
+		}
+		replacements, err = stageLocalReplacements(ctx, targetDir, target, snapshot.Source,
+			files, authoredDesignPatterns(files, "."))
+		if err != nil {
+			return nil, err
+		}
+	}
+	input.replacements = replacements
+	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go"), modCache: tc.modCache}
 	phase = phaseLoadModules
-	_, deps, err := prepareHarnessModule(
+	prepared, err := prepareHarnessModule(
 		ctx, gocmd, buildDir, logDir, input, evalMod, program, execution.requireSystemMatrix,
 	)
 	if err != nil {
@@ -716,11 +756,19 @@ func runProgram(
 		return nil, fmt.Errorf("pin design evaluator binary: %w", err)
 	}
 	logPath := filepath.Join(tmpDir, "designeval.log")
+	// Suite declaration evaluation runs the DSL without invoking Goa generators.
+	legacyValidation := prepared.modelPlugin && (execution.suiteBase == nil || execution.isGeneration)
+	usesGo := execution.isGeneration || legacyValidation
 	// Run calls the runner only after admitting the artifact, so a failure
 	// before the program starts keeps the phase above.
 	evaluate := func(cmd *exec.Cmd) error {
 		phase = phaseEvaluateDSL
-		if execution.isGeneration {
+		if legacyValidation {
+			// The legacy validator resolves Model's import path relative to
+			// the staged module and runs Go inside this same process group.
+			cmd.Dir = targetDir
+		}
+		if usesGo {
 			// Like BuildModule, generation gives Go explicit working paths.
 			// Without HOME, its telemetry reporter cannot detach and write
 			// under the evaluation directory after we remove it.
@@ -733,6 +781,8 @@ func runProgram(
 	spec := candidate.Spec{Args: execution.args(stateDir), StateDir: stateDir, LogFile: logPath}
 	if execution.isGeneration {
 		spec.Args = append(spec.Args, "-module", targetDir)
+	}
+	if usesGo {
 		spec.Env = generatorEnv(tc, buildCacheDir, "")
 	}
 	runErr := candidate.Run(ctx, art, spec, evaluate)
@@ -766,14 +816,14 @@ func runProgram(
 		}
 	}
 	phase = "reading the generated output"
-	output := programOutput{stateDir: stateDir, targetDir: targetDir}
+	output := programOutput{stateDir: stateDir, targetDir: targetDir, replacements: replacements, targetFiles: files}
 	if execution.isGeneration {
 		output.moduleEnv = append(GoEnv(),
 			"PATH="+filepath.Join(tc.goroot, "bin"), "GOROOT="+tc.goroot,
 			"GOMODCACHE="+tc.modCache, "GOCACHE="+buildCacheDir, "GOENV=off",
 		)
 	}
-	return deps, collect(output)
+	return prepared.designDeps, collect(output)
 }
 
 // generatorEnv lets Goa locate the Go tool and the selected protobuf

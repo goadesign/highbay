@@ -33,6 +33,8 @@ type (
 		ProjectCommit string `json:"project_commit,omitempty"`
 		// Entries lists each file's distinct versions in entry order.
 		Entries map[string][]madeFromVersion `json:"entries"`
+		// Embedded records the project asset digests accepted into this draft.
+		Embedded map[string]string `json:"embedded,omitempty"`
 	}
 
 	// madeFromRecord is the guide draft's current provenance and recovery state.
@@ -46,6 +48,8 @@ type (
 		ProjectCommit string `json:"project_commit,omitempty"`
 		// Entries contains versions entered from the project, revisions or takes.
 		Entries map[string][]madeFromVersion `json:"entries"`
+		// Embedded records the project asset digests already copied or accepted.
+		Embedded map[string]string `json:"embedded,omitempty"`
 		// Taken records the outside version each file most recently incorporated;
 		// its Entered is the take time, not a later revision re-entry time.
 		Taken map[string]madeFromTake `json:"taken"`
@@ -164,6 +168,7 @@ func (r madeFromRecord) snapshot() madeFromSnapshot {
 		Start:         r.Start,
 		ProjectCommit: r.ProjectCommit,
 		Entries:       r.Entries,
+		Embedded:      r.Embedded,
 	}
 }
 
@@ -182,6 +187,11 @@ func validateMadeFromSnapshot(saved madeFromSnapshot) error {
 	for file, version := range saved.Start.FolderVersions {
 		if !validProvenancePath(file) || !validDesignVersion(version) {
 			return errors.New("design provenance has an invalid original folder version")
+		}
+	}
+	for file, digest := range saved.Embedded {
+		if !validEmbeddedDesignPath(file) || !cardFileDigestPattern.MatchString(digest) {
+			return fmt.Errorf("design provenance has an invalid embedded file version for %q", file)
 		}
 	}
 	if dropped := saved.Start.Dropped; dropped != nil {
@@ -491,6 +501,17 @@ func validProvenancePath(file string) bool {
 		}
 	}
 	return true
+}
+
+// validEmbeddedDesignPath confines recorded assets to an authored Go package.
+// A live file enters the record only when a Go embed directive selects it.
+func validEmbeddedDesignPath(file string) bool {
+	if !fs.ValidPath(file) || strings.ContainsRune(file, '\\') {
+		return false
+	}
+	parts := strings.Split(file, "/")
+	return len(parts) >= 2 && (parts[0] == "design" || parts[0] == "diagram") ||
+		len(parts) >= 4 && parts[0] == "services" && parts[2] == "design"
 }
 
 // utcMadeFromStart normalizes persisted time without mutating a shared snapshot.

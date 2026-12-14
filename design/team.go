@@ -156,7 +156,8 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Extend(RoleStatus)
 	Description("Current availability, terminal, activity, and assignment of one registered project role.")
 	Attribute("availability", RoleAvailability, "Current session available to act for this role, used to offer start, restart, or reconnect guidance.")
-	Required("availability")
+	Attribute("first_turn_without_tools", Boolean, "Whether a running managed role finished its first assigned turn before making an admitted Highbay tool call. A later tool call clears this observation.")
+	Required("availability", "first_turn_without_tools")
 })
 
 // TeamSnapshot is rebuilt in memory from the project registry, herdr-core, and Chorus.
@@ -425,31 +426,6 @@ var TerminalTicketResult = Type("TerminalTicketResult", func() {
 	Required("ticket", "expires_at")
 })
 
-// BuilderTerminalAssignment identifies the service and build target selected in Build.
-var BuilderTerminalAssignment = Type("BuilderTerminalAssignment", func() {
-	Description("The exact build target and service whose Builder terminal the workspace owner selected.")
-	Attribute("target_id", BuildTargetID, "The build target that owns the service assignment.")
-	Attribute("service_key", String, "The selected service slice in that target.", func() { MinLength(1) })
-	Required("target_id", "service_key")
-})
-
-// AgentTerminalLine presents one line observed in a coding agent's live terminal.
-var AgentTerminalLine = Type("AgentTerminalLine", func() {
-	Description("One plain-text line from the live terminal's current screen, for display in the selected agent's detail.")
-	Attribute("line", String, "Last printable screen line after dropping terminal controls and spinner-only lines and replacing registered handles.", func() {
-		MinLength(1)
-		MaxLength(120)
-		Pattern(nonBlank)
-	})
-	Required("line")
-})
-
-// AgentTerminalAbsence explains why an agent detail has no terminal output.
-var AgentTerminalAbsence = Type("AgentTerminalAbsence", String, func() {
-	Description("Reason the selected agent has no line to display. No terminal means none matched. Several terminals means more than one matching terminal is live. The agent may also have stopped, changed assignment, or have no printable output.")
-	Enum("stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output")
-})
-
 // TerminalResize carries terminal grid dimensions in columns and rows.
 var TerminalResize = Type("TerminalResize", func() {
 	Description("Terminal viewport dimensions in character cells.")
@@ -546,7 +522,7 @@ func teamMethods() {
 		Description("Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.")
 		Payload(SendTeamMessagePayload)
 		Result(TeamMessage)
-		Error("team_unavailable", ErrorResult, "Chorus or herdr-core could not accept the message or start an addressed design agent.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check the chosen client's launch options, accept the message in Chorus, or start the addressed design agent.")
 		Error("not_found", ErrorResult, "A revise_answers context names a change_id with no Change Card.")
 		Error("conflict", ErrorResult, "A revise_answers context names a request_revision that is not the change's latest revision (the waiting proposal's, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.")
 		Error("unprocessable", ErrorResult, "Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.")
@@ -583,7 +559,7 @@ func teamMethods() {
 			Attribute("choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Choices for missing roles; guide is accepted only when not running. Omitted and empty choices both use saved choices and installed defaults.")
 		})
 		Result(ProjectTeam)
-		Error("team_unavailable", ErrorResult, "The project team could not be prepared in herdr-core or Chorus.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check a chosen client's launch options or prepare the team in herdr-core or Chorus.")
 		Error("unprocessable", ErrorResult, "A selected client is not installed, does not support the requested options, or the supplied guide choice would replace a running guide.")
 		HTTP(func() {
 			POST("/team/agents")
@@ -602,7 +578,7 @@ func teamMethods() {
 		})
 		Error("conflict", ErrorResult, "The role is already running, attached, or the worker no longer has this assignment. Read the team again.")
 		Error("unprocessable", ErrorResult, "The role and service selection or the chosen client options are invalid.")
-		Error("team_unavailable", ErrorResult, "Highbay could not read the assignments or start the terminal.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check the chosen client's launch options, read the assignments, or start the terminal.")
 		HTTP(func() {
 			POST("/team/roles/{role}/start")
 			Param("service_key")
@@ -633,7 +609,7 @@ func teamMethods() {
 			Required("role", "choice")
 		})
 		Error("unprocessable", ErrorResult, "The choice names an unavailable client or an unsupported option.")
-		Error("team_unavailable", ErrorResult, "The project could not save the new launch preference.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check the chosen client's launch options or save the preference.")
 		HTTP(func() {
 			PUT("/team/roles/{role}/choice")
 			Response(StatusNoContent)
@@ -651,48 +627,13 @@ func teamMethods() {
 		})
 		Error("role_not_running", ErrorResult, "The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.")
 		Error("unprocessable", ErrorResult, "The selected coding-agent client is not installed or does not support the requested options.")
-		Error("team_unavailable", ErrorResult, "herdr-core or Chorus could not stop or start the role's terminal.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check the chosen client's launch options, stop its current terminal, or start its replacement.")
 		HTTP(func() {
 			POST("/team/roles/{role}/restart")
 			Param("service_key")
 			Response(StatusNoContent)
 			Response("role_not_running", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
-			Response("team_unavailable", StatusServiceUnavailable)
-		})
-	})
-	Method("get_agent_terminal_output", func() {
-		Description("Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.")
-		Payload(func() {
-			Attribute("agent_handle", String, "Exact registered handle from the selected workspace activity.", func() {
-				Pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
-			})
-			OneOf("assignment", "The exact assignment the selected detail represents.", func() {
-				TypeName("AgentTerminalAssignment")
-				Attribute("architect", String, "The change the Architect is working on.", func() {
-					MinLength(1)
-					MaxLength(128)
-				})
-				Attribute("builder", BuilderTerminalAssignment)
-				Attribute("tester", BuildTargetID, "The build target the Tester is working on.")
-			})
-			Required("agent_handle", "assignment")
-		})
-		Result(func() {
-			OneOf("reading", "The screen line or the reason no line is available.", func() {
-				TypeName("AgentTerminalOutput")
-				Attribute("output", AgentTerminalLine)
-				Attribute("no_output", AgentTerminalAbsence)
-			})
-			Required("reading")
-		})
-		Error("not_found", ErrorResult, "The project has no registered agent with that handle.")
-		Error("team_unavailable", ErrorResult, "Herdr could not complete the requested terminal read.")
-		HTTP(func() {
-			POST("/team/agents/{agent_handle}/terminal-output")
-			Param("agent_handle")
-			Response(StatusOK)
-			Response("not_found", StatusNotFound)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
@@ -742,7 +683,7 @@ func teamMethods() {
 		})
 	})
 	Method("list_team_agent_options", func() {
-		Description("Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.")
+		Description("List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.")
 		Result(func() {
 			Attribute("agents", ArrayOf(InstalledAgentOption), "Installed coding agents.")
 			Attribute("build_roles", ArrayOf(String, func() { Enum("builder", "test_writer") }), "Worker roles a new build uses with the project's current verification settings.", func() { MinLength(1); MaxLength(2) })

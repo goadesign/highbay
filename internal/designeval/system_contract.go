@@ -109,6 +109,19 @@ type (
 		// DesignDeps holds the agreed transitive design dependency graph
 		// ("<effective_version_or_replace>#<go_sum_digest>") compared before executing eval/ DSL.
 		DesignDeps map[string]string `json:"design_deps"`
+		// Source reads local replacements from the same agreed tree as Files.
+		Source ModuleSource `json:"-"`
+	}
+
+	// SystemSnapshot is the authored design and module inputs evaluated for a
+	// Studio revision. Source supplies directory replacements at the same commit.
+	SystemSnapshot struct {
+		Authored  map[string]string
+		Manifests map[string]string
+		Source    ModuleSource
+		// Embedded holds the authored assets if they come from a draft or an
+		// agreed tree instead of the commit supplying replacement packages.
+		Embedded ModuleSource
 	}
 
 	// SuiteScenario describes one repair or holdout scenario declared in eval/.
@@ -257,11 +270,12 @@ func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]str
 func AffectedServices(
 	before, after *SystemEvaluation,
 	beforeAuthored, afterAuthored map[string]string,
+	changedAssets []string,
 ) []string {
 	if after == nil {
 		return nil
 	}
-	var paths []string
+	paths := slices.Clone(changedAssets)
 	for path, content := range beforeAuthored {
 		if content != afterAuthored[path] {
 			paths = append(paths, path)
@@ -331,8 +345,9 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 // manifests). It returns the evaluated contracts and diagnostics for any
 // unresolved cross-layer references, or an error if the design cannot compile.
 func (e *Evaluator) EvaluateSystem(
-	ctx context.Context, authored, manifests map[string]string,
+	ctx context.Context, snapshot SystemSnapshot,
 ) (*SystemEvaluation, error) {
+	authored, manifests := snapshot.Authored, snapshot.Manifests
 	if err := validateModuleManifests(manifests); err != nil {
 		return nil, err
 	}
@@ -356,7 +371,8 @@ func (e *Evaluator) EvaluateSystem(
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		res, deps, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
+		module := ModuleSnapshot{Files: combined, Source: snapshot.Source, Embedded: snapshot.Embedded}
+		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true)
 		return err
 	}); err != nil {
 		return nil, err
@@ -548,6 +564,11 @@ func walkNoFollow(parent *os.File, relDir string, visit func(rel string, data []
 	entries, err := dir.ReadDir(-1)
 	if err != nil {
 		return fmt.Errorf("readdir %s: %w", relDir, err)
+	}
+	for _, entry := range entries {
+		if entry.Name() == "go.mod" && !entry.IsDir() {
+			return nil
+		}
 	}
 	slices.SortFunc(entries, func(a, b os.DirEntry) int {
 		return strings.Compare(a.Name(), b.Name())

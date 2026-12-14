@@ -295,13 +295,6 @@ type RestartTeamRoleRequestBody struct {
 	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 }
 
-// GetAgentTerminalOutputRequestBody is the type of the "highbay" service
-// "get_agent_terminal_output" endpoint HTTP request body.
-type GetAgentTerminalOutputRequestBody struct {
-	// The exact assignment the selected detail represents.
-	Assignment *AgentTerminalAssignmentRequestBody `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
-}
-
 // AttachRoleTerminalStreamingBody is the type of the "highbay" service
 // "attach_role_terminal" endpoint HTTP request body.
 type AttachRoleTerminalStreamingBody TerminalClientFrameStreamingBody
@@ -1840,13 +1833,6 @@ type StartTeamAgentsResponseBody struct {
 	Step string `form:"step" json:"step" xml:"step"`
 }
 
-// GetAgentTerminalOutputResponseBody is the type of the "highbay" service
-// "get_agent_terminal_output" endpoint HTTP response body.
-type GetAgentTerminalOutputResponseBody struct {
-	// The screen line or the reason no line is available.
-	Reading AgentTerminalOutputResponseBody `form:"reading" json:"reading" xml:"reading"`
-}
-
 // CreateTerminalTicketResponseBody is the type of the "highbay" service
 // "create_terminal_ticket" endpoint HTTP response body.
 type CreateTerminalTicketResponseBody struct {
@@ -2248,6 +2234,9 @@ type GetBriefResponseBody struct {
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
 	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *RepositoryDocumentWindowResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
@@ -3164,6 +3153,13 @@ type ReviewVerificationResponseBody struct {
 	TestSource VerificationTestSourceResponseBody `form:"test_source" json:"test_source" xml:"test_source"`
 }
 
+// GetRepositoryDocumentResponseBody is the type of the "highbay" service
+// "get_repository_document" endpoint HTTP response body.
+type GetRepositoryDocumentResponseBody struct {
+	// Committed UTF-8 Markdown for the selected file.
+	Markdown string `form:"markdown" json:"markdown" xml:"markdown"`
+}
+
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body.
 type GetStudioSnapshotResponseBody struct {
@@ -3182,6 +3178,9 @@ type GetStudioSnapshotResponseBody struct {
 	AgreedPredecessors []*BuildAgreementResponseBody `form:"agreed_predecessors" json:"agreed_predecessors" xml:"agreed_predecessors"`
 	// Repository HEAD commit when subject_kind is repository_head.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+	// Read-only repository Markdown paths at head_commit for the user in Current
+	// design.
+	RepositoryDocuments *RepositoryDocumentCatalogResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified bool `form:"head_verified" json:"head_verified" xml:"head_verified"`
@@ -3252,6 +3251,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChangeResponseBody `form:"changes" json:"changes" xml:"changes"`
+	// Changes to files used by Go embed in this design compared with the same
+	// baseline. Present when at least one embedded file changed.
+	EmbeddedDesignChanges *EmbeddedDesignChangesResponseBody `form:"embedded_design_changes,omitempty" json:"embedded_design_changes,omitempty" xml:"embedded_design_changes,omitempty"`
 }
 
 // GetStudioSourceIndexResponseBody is the type of the "highbay" service
@@ -6266,63 +6268,6 @@ type RestartTeamRoleTeamUnavailableResponseBody struct {
 // RestartTeamRoleForbiddenResponseBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP response body for the "forbidden" error.
 type RestartTeamRoleForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// GetAgentTerminalOutputNotFoundResponseBody is the type of the "highbay"
-// service "get_agent_terminal_output" endpoint HTTP response body for the
-// "not_found" error.
-type GetAgentTerminalOutputNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// GetAgentTerminalOutputTeamUnavailableResponseBody is the type of the
-// "highbay" service "get_agent_terminal_output" endpoint HTTP response body
-// for the "team_unavailable" error.
-type GetAgentTerminalOutputTeamUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// GetAgentTerminalOutputForbiddenResponseBody is the type of the "highbay"
-// service "get_agent_terminal_output" endpoint HTTP response body for the
-// "forbidden" error.
-type GetAgentTerminalOutputForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -10477,6 +10422,82 @@ type ReviewVerificationForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetRepositoryDocumentNotFoundResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "not_found" error.
+type GetRepositoryDocumentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryDocumentConflictResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "conflict" error.
+type GetRepositoryDocumentConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryDocumentUnprocessableResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetRepositoryDocumentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetRepositoryDocumentForbiddenResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "forbidden" error.
+type GetRepositoryDocumentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetStudioSnapshotNotFoundResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "not_found" error.
 type GetStudioSnapshotNotFoundResponseBody struct {
@@ -12928,6 +12949,10 @@ type TeamRoleStateResponseBody struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability string `form:"availability" json:"availability" xml:"availability"`
+	// Whether a running managed role finished its first assigned turn before
+	// making an admitted Highbay tool call. A later tool call clears this
+	// observation.
+	FirstTurnWithoutTools bool `form:"first_turn_without_tools" json:"first_turn_without_tools" xml:"first_turn_without_tools"`
 	// Registered role.
 	Role string `form:"role" json:"role" xml:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -13112,14 +13137,6 @@ type ProjectTeamRoleResponseBody struct {
 	Running bool `form:"running" json:"running" xml:"running"`
 }
 
-// AgentTerminalLineResponseBody is used to define fields on response body
-// types.
-type AgentTerminalLineResponseBody struct {
-	// Last printable screen line after dropping terminal controls and spinner-only
-	// lines and replacing registered handles.
-	Line string `form:"line" json:"line" xml:"line"`
-}
-
 // TerminalOutputFrameResponseBody is used to define fields on response body
 // types.
 type TerminalOutputFrameResponseBody struct {
@@ -13168,6 +13185,9 @@ type InstalledAgentOptionResponseBody struct {
 	SignInStatus string `form:"sign_in_status" json:"sign_in_status" xml:"sign_in_status"`
 	// The installed client's login command for the user to run in their terminal.
 	LoginCommand *string `form:"login_command,omitempty" json:"login_command,omitempty" xml:"login_command,omitempty"`
+	// Whether Highbay could read this executable's launch switches. An executable
+	// remains installed when its switches could not be read.
+	LaunchOptionsStatus string `form:"launch_options_status" json:"launch_options_status" xml:"launch_options_status"`
 	// Whether a model can be selected.
 	ModelSupported bool `form:"model_supported" json:"model_supported" xml:"model_supported"`
 	// Whether the client accepts a reasoning effort switch at launch.
@@ -14179,6 +14199,41 @@ type RepositoryScopeResponseBody struct {
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// RepositoryDocumentWindowResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentWindowResponseBody struct {
+	// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+	Catalog *RepositoryDocumentCatalogResponseBody `form:"catalog" json:"catalog" xml:"catalog"`
+	// Exact number of paths after the shown paths.
+	Remaining int `form:"remaining" json:"remaining" xml:"remaining"`
+	// Folders containing additional paths, up to 20 folders and 2 KiB in the
+	// serialized array.
+	Folders []*RepositoryDocumentFolderResponseBody `form:"folders" json:"folders" xml:"folders"`
+	// Number of additional folders omitted from the folder counts.
+	RemainingFolders int `form:"remaining_folders" json:"remaining_folders" xml:"remaining_folders"`
+}
+
+// RepositoryDocumentCatalogResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentCatalogResponseBody struct {
+	// Commit whose paths are listed. Omitted when Git could not identify a commit.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Whether Git completed the listing.
+	State string `form:"state" json:"state" xml:"state"`
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
+	Paths []string `form:"paths" json:"paths" xml:"paths"`
+}
+
+// RepositoryDocumentFolderResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentFolderResponseBody struct {
+	// Folder relative to the project folder, or . for the project folder itself.
+	Folder string `form:"folder" json:"folder" xml:"folder"`
+	// Additional paths directly in this folder.
+	Count int `form:"count" json:"count" xml:"count"`
 }
 
 // TestRepairProgressResponseBody is used to define fields on response body
@@ -15616,6 +15671,32 @@ type StudioDesignDocRefResponseBody struct {
 	Target string `form:"target" json:"target" xml:"target"`
 }
 
+// EmbeddedDesignChangesResponseBody is used to define fields on response body
+// types.
+type EmbeddedDesignChangesResponseBody struct {
+	// Files included in path order.
+	Files []*EmbeddedDesignChangeResponseBody `form:"files" json:"files" xml:"files"`
+	// Number of changed embedded files left out to keep this result within its
+	// byte budget.
+	Remaining int `form:"remaining" json:"remaining" xml:"remaining"`
+}
+
+// EmbeddedDesignChangeResponseBody is used to define fields on response body
+// types.
+type EmbeddedDesignChangeResponseBody struct {
+	// Path relative to the project's Go module.
+	Path string `form:"path" json:"path" xml:"path"`
+	// How the file changed relative to the design baseline.
+	Change string `form:"change" json:"change" xml:"change"`
+	// Size of the current file, or of the baseline file if it was removed.
+	SizeBytes int64 `form:"size_bytes" json:"size_bytes" xml:"size_bytes"`
+	// Complete UTF-8 text from the baseline when it fits within the preview budget.
+	Before *string `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// Complete UTF-8 text from the current design when it fits within the preview
+	// budget.
+	After *string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
+}
+
 // GoSourceSymbolResponseBody is used to define fields on response body types.
 type GoSourceSymbolResponseBody struct {
 	// Name of the declared Go identifier.
@@ -16068,15 +16149,6 @@ type LiveTargetTrialRefRequestBody struct {
 	// Full commit ID of the candidate to run or exercise.
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
 	// Service the owner chose when asking about one service.
-	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-}
-
-// BuilderTerminalAssignmentRequestBody is used to define fields on request
-// body types.
-type BuilderTerminalAssignmentRequestBody struct {
-	// The build target that owns the service assignment.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
-	// The selected service slice in that target.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
@@ -17436,354 +17508,6 @@ func (u *AgentReportSubjectResponseBody) UnmarshalJSON(data []byte) error {
 			string(AgentReportSubjectResponseBodyKindProject),
 			string(AgentReportSubjectResponseBodyKindRequest),
 			string(AgentReportSubjectResponseBodyKindBuild),
-		})
-	}
-	return nil
-}
-
-// AgentTerminalAssignmentRequestBody holds exactly one of its branch values.
-type AgentTerminalAssignmentRequestBody struct {
-	kind      AgentTerminalAssignmentRequestBodyKind
-	architect string
-	builder   *BuilderTerminalAssignmentRequestBody
-	tester    string
-}
-
-// AgentTerminalAssignmentRequestBodyKind records which AgentTerminalAssignmentRequestBody branch is selected.
-type AgentTerminalAssignmentRequestBodyKind string
-
-const (
-	// AgentTerminalAssignmentRequestBodyKindArchitect identifies the architect branch.
-	AgentTerminalAssignmentRequestBodyKindArchitect AgentTerminalAssignmentRequestBodyKind = "architect"
-	// AgentTerminalAssignmentRequestBodyKindBuilder identifies the builder branch.
-	AgentTerminalAssignmentRequestBodyKindBuilder AgentTerminalAssignmentRequestBodyKind = "builder"
-	// AgentTerminalAssignmentRequestBodyKindTester identifies the tester branch.
-	AgentTerminalAssignmentRequestBodyKindTester AgentTerminalAssignmentRequestBodyKind = "tester"
-)
-
-// Kind returns the selected branch.
-func (u AgentTerminalAssignmentRequestBody) Kind() AgentTerminalAssignmentRequestBodyKind {
-	return u.kind
-}
-
-// NewAgentTerminalAssignmentRequestBodyArchitect constructs AgentTerminalAssignmentRequestBody with the architect branch set.
-func NewAgentTerminalAssignmentRequestBodyArchitect(v string) AgentTerminalAssignmentRequestBody {
-	return AgentTerminalAssignmentRequestBody{
-		kind:      AgentTerminalAssignmentRequestBodyKindArchitect,
-		architect: v,
-	}
-}
-
-// AsArchitect returns the value when the architect branch is selected.
-func (u AgentTerminalAssignmentRequestBody) AsArchitect() (_ string, ok bool) {
-	if u.kind != AgentTerminalAssignmentRequestBodyKindArchitect {
-		return
-	}
-	return u.architect, true
-}
-
-// SetArchitect selects the architect branch and stores v.
-func (u *AgentTerminalAssignmentRequestBody) SetArchitect(v string) {
-	*u = AgentTerminalAssignmentRequestBody{
-		kind:      AgentTerminalAssignmentRequestBodyKindArchitect,
-		architect: v,
-	}
-}
-
-// NewAgentTerminalAssignmentRequestBodyBuilder constructs AgentTerminalAssignmentRequestBody with the builder branch set.
-func NewAgentTerminalAssignmentRequestBodyBuilder(v *BuilderTerminalAssignmentRequestBody) AgentTerminalAssignmentRequestBody {
-	return AgentTerminalAssignmentRequestBody{
-		kind:    AgentTerminalAssignmentRequestBodyKindBuilder,
-		builder: v,
-	}
-}
-
-// AsBuilder returns the value when the builder branch is selected.
-func (u AgentTerminalAssignmentRequestBody) AsBuilder() (_ *BuilderTerminalAssignmentRequestBody, ok bool) {
-	if u.kind != AgentTerminalAssignmentRequestBodyKindBuilder {
-		return
-	}
-	return u.builder, true
-}
-
-// SetBuilder selects the builder branch and stores v.
-func (u *AgentTerminalAssignmentRequestBody) SetBuilder(v *BuilderTerminalAssignmentRequestBody) {
-	*u = AgentTerminalAssignmentRequestBody{
-		kind:    AgentTerminalAssignmentRequestBodyKindBuilder,
-		builder: v,
-	}
-}
-
-// NewAgentTerminalAssignmentRequestBodyTester constructs AgentTerminalAssignmentRequestBody with the tester branch set.
-func NewAgentTerminalAssignmentRequestBodyTester(v string) AgentTerminalAssignmentRequestBody {
-	return AgentTerminalAssignmentRequestBody{
-		kind:   AgentTerminalAssignmentRequestBodyKindTester,
-		tester: v,
-	}
-}
-
-// AsTester returns the value when the tester branch is selected.
-func (u AgentTerminalAssignmentRequestBody) AsTester() (_ string, ok bool) {
-	if u.kind != AgentTerminalAssignmentRequestBodyKindTester {
-		return
-	}
-	return u.tester, true
-}
-
-// SetTester selects the tester branch and stores v.
-func (u *AgentTerminalAssignmentRequestBody) SetTester(v string) {
-	*u = AgentTerminalAssignmentRequestBody{
-		kind:   AgentTerminalAssignmentRequestBodyKindTester,
-		tester: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u AgentTerminalAssignmentRequestBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u AgentTerminalAssignmentRequestBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(AgentTerminalAssignmentRequestBodyKindArchitect),
-			string(AgentTerminalAssignmentRequestBodyKindBuilder),
-			string(AgentTerminalAssignmentRequestBodyKindTester),
-		})
-	case AgentTerminalAssignmentRequestBodyKindArchitect:
-		return u.architect, nil
-	case AgentTerminalAssignmentRequestBodyKindBuilder:
-		if u.builder == nil {
-			return nil, goa.MissingFieldError("value", "AgentTerminalAssignmentRequestBody")
-		}
-		return u.builder, nil
-	case AgentTerminalAssignmentRequestBodyKindTester:
-		return u.tester, nil
-	default:
-		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(AgentTerminalAssignmentRequestBodyKindArchitect),
-			string(AgentTerminalAssignmentRequestBodyKindBuilder),
-			string(AgentTerminalAssignmentRequestBodyKindTester),
-		})
-	}
-}
-
-// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u AgentTerminalAssignmentRequestBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{
-		Type:  string(u.kind),
-		Value: value,
-	})
-}
-
-// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *AgentTerminalAssignmentRequestBody) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "AgentTerminalAssignmentRequestBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(AgentTerminalAssignmentRequestBodyKindArchitect):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetArchitect(v)
-	case string(AgentTerminalAssignmentRequestBodyKindBuilder):
-		var v *BuilderTerminalAssignmentRequestBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetBuilder(v)
-	case string(AgentTerminalAssignmentRequestBodyKindTester):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetTester(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("type", "AgentTerminalAssignmentRequestBody")
-		}
-		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(AgentTerminalAssignmentRequestBodyKindArchitect),
-			string(AgentTerminalAssignmentRequestBodyKindBuilder),
-			string(AgentTerminalAssignmentRequestBodyKindTester),
-		})
-	}
-	return nil
-}
-
-// AgentTerminalOutputResponseBody holds exactly one of its branch values.
-type AgentTerminalOutputResponseBody struct {
-	kind     AgentTerminalOutputResponseBodyKind
-	output   *AgentTerminalLineResponseBody
-	noOutput string
-}
-
-// AgentTerminalOutputResponseBodyKind records which AgentTerminalOutputResponseBody branch is selected.
-type AgentTerminalOutputResponseBodyKind string
-
-const (
-	// AgentTerminalOutputResponseBodyKindOutput identifies the output branch.
-	AgentTerminalOutputResponseBodyKindOutput AgentTerminalOutputResponseBodyKind = "output"
-	// AgentTerminalOutputResponseBodyKindNoOutput identifies the no_output branch.
-	AgentTerminalOutputResponseBodyKindNoOutput AgentTerminalOutputResponseBodyKind = "no_output"
-)
-
-// Kind returns the selected branch.
-func (u AgentTerminalOutputResponseBody) Kind() AgentTerminalOutputResponseBodyKind {
-	return u.kind
-}
-
-// NewAgentTerminalOutputResponseBodyOutput constructs AgentTerminalOutputResponseBody with the output branch set.
-func NewAgentTerminalOutputResponseBodyOutput(v *AgentTerminalLineResponseBody) AgentTerminalOutputResponseBody {
-	return AgentTerminalOutputResponseBody{
-		kind:   AgentTerminalOutputResponseBodyKindOutput,
-		output: v,
-	}
-}
-
-// AsOutput returns the value when the output branch is selected.
-func (u AgentTerminalOutputResponseBody) AsOutput() (_ *AgentTerminalLineResponseBody, ok bool) {
-	if u.kind != AgentTerminalOutputResponseBodyKindOutput {
-		return
-	}
-	return u.output, true
-}
-
-// SetOutput selects the output branch and stores v.
-func (u *AgentTerminalOutputResponseBody) SetOutput(v *AgentTerminalLineResponseBody) {
-	*u = AgentTerminalOutputResponseBody{
-		kind:   AgentTerminalOutputResponseBodyKindOutput,
-		output: v,
-	}
-}
-
-// NewAgentTerminalOutputResponseBodyNoOutput constructs AgentTerminalOutputResponseBody with the no_output branch set.
-func NewAgentTerminalOutputResponseBodyNoOutput(v string) AgentTerminalOutputResponseBody {
-	return AgentTerminalOutputResponseBody{
-		kind:     AgentTerminalOutputResponseBodyKindNoOutput,
-		noOutput: v,
-	}
-}
-
-// AsNoOutput returns the value when the no_output branch is selected.
-func (u AgentTerminalOutputResponseBody) AsNoOutput() (_ string, ok bool) {
-	if u.kind != AgentTerminalOutputResponseBodyKindNoOutput {
-		return
-	}
-	return u.noOutput, true
-}
-
-// SetNoOutput selects the no_output branch and stores v.
-func (u *AgentTerminalOutputResponseBody) SetNoOutput(v string) {
-	*u = AgentTerminalOutputResponseBody{
-		kind:     AgentTerminalOutputResponseBodyKindNoOutput,
-		noOutput: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u AgentTerminalOutputResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u AgentTerminalOutputResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(AgentTerminalOutputResponseBodyKindOutput),
-			string(AgentTerminalOutputResponseBodyKindNoOutput),
-		})
-	case AgentTerminalOutputResponseBodyKindOutput:
-		if u.output == nil {
-			return nil, goa.MissingFieldError("value", "AgentTerminalOutputResponseBody")
-		}
-		return u.output, nil
-	case AgentTerminalOutputResponseBodyKindNoOutput:
-		return u.noOutput, nil
-	default:
-		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(AgentTerminalOutputResponseBodyKindOutput),
-			string(AgentTerminalOutputResponseBodyKindNoOutput),
-		})
-	}
-}
-
-// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u AgentTerminalOutputResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{
-		Type:  string(u.kind),
-		Value: value,
-	})
-}
-
-// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *AgentTerminalOutputResponseBody) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "AgentTerminalOutputResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(AgentTerminalOutputResponseBodyKindOutput):
-		var v *AgentTerminalLineResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOutput(v)
-	case string(AgentTerminalOutputResponseBodyKindNoOutput):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNoOutput(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("type", "AgentTerminalOutputResponseBody")
-		}
-		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(AgentTerminalOutputResponseBodyKindOutput),
-			string(AgentTerminalOutputResponseBodyKindNoOutput),
 		})
 	}
 	return nil
@@ -31472,33 +31196,6 @@ func NewStartTeamAgentsResponseBody(res *highbay.ProjectTeam) *StartTeamAgentsRe
 	return body
 }
 
-// NewGetAgentTerminalOutputResponseBody builds the HTTP response body from the
-// result of the "get_agent_terminal_output" endpoint of the "highbay" service.
-func NewGetAgentTerminalOutputResponseBody(res *highbay.GetAgentTerminalOutputResult) *GetAgentTerminalOutputResponseBody {
-	body := &GetAgentTerminalOutputResponseBody{}
-	if res.Reading.Kind() != "" {
-		switch string(res.Reading.Kind()) {
-		case "output":
-			actual, _ := res.Reading.AsOutput()
-			var obj *AgentTerminalLineResponseBody
-			if actual != nil {
-				obj = marshalHighbayAgentTerminalLineToAgentTerminalLineResponseBody(actual)
-			}
-			u := body.Reading
-			u.SetOutput((*AgentTerminalLineResponseBody)(obj))
-			body.Reading = u
-		case "no_output":
-			actual, _ := res.Reading.AsNoOutput()
-			obj := string(actual)
-
-			u := body.Reading
-			u.SetNoOutput((string)(obj))
-			body.Reading = u
-		}
-	}
-	return body
-}
-
 // NewCreateTerminalTicketResponseBody builds the HTTP response body from the
 // result of the "create_terminal_ticket" endpoint of the "highbay" service.
 func NewCreateTerminalTicketResponseBody(res *highbay.TerminalTicketResult) *CreateTerminalTicketResponseBody {
@@ -32171,6 +31868,9 @@ func NewGetBriefResponseBody(res *highbay.ArchitectBrief) *GetBriefResponseBody 
 	}
 	if res.RepositoryScope != nil {
 		body.RepositoryScope = marshalHighbayRepositoryScopeToRepositoryScopeResponseBody(res.RepositoryScope)
+	}
+	if res.RepositoryDocuments != nil {
+		body.RepositoryDocuments = marshalHighbayRepositoryDocumentWindowToRepositoryDocumentWindowResponseBody(res.RepositoryDocuments)
 	}
 	if res.Outcomes != nil {
 		body.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(res.Outcomes)
@@ -34100,6 +33800,15 @@ func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *R
 	return body
 }
 
+// NewGetRepositoryDocumentResponseBody builds the HTTP response body from the
+// result of the "get_repository_document" endpoint of the "highbay" service.
+func NewGetRepositoryDocumentResponseBody(res *highbay.GetRepositoryDocumentResult) *GetRepositoryDocumentResponseBody {
+	body := &GetRepositoryDocumentResponseBody{
+		Markdown: res.Markdown,
+	}
+	return body
+}
+
 // NewGetStudioSnapshotResponseBody builds the HTTP response body from the
 // result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSnapshotResponseBody {
@@ -34142,6 +33851,9 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.AgreedPredecessors = []*BuildAgreementResponseBody{}
+	}
+	if res.RepositoryDocuments != nil {
+		body.RepositoryDocuments = marshalHighbayRepositoryDocumentCatalogToRepositoryDocumentCatalogResponseBody(res.RepositoryDocuments)
 	}
 	if res.Diagnostics != nil {
 		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))
@@ -34332,6 +34044,9 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.Changes = []*StudioChangeResponseBody{}
+	}
+	if res.EmbeddedDesignChanges != nil {
+		body.EmbeddedDesignChanges = marshalHighbayEmbeddedDesignChangesToEmbeddedDesignChangesResponseBody(res.EmbeddedDesignChanges)
 	}
 	return body
 }
@@ -37754,51 +37469,6 @@ func NewRestartTeamRoleForbiddenResponseBody(res *goa.ServiceError) *RestartTeam
 	return body
 }
 
-// NewGetAgentTerminalOutputNotFoundResponseBody builds the HTTP response body
-// from the result of the "get_agent_terminal_output" endpoint of the "highbay"
-// service.
-func NewGetAgentTerminalOutputNotFoundResponseBody(res *goa.ServiceError) *GetAgentTerminalOutputNotFoundResponseBody {
-	body := &GetAgentTerminalOutputNotFoundResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewGetAgentTerminalOutputTeamUnavailableResponseBody builds the HTTP
-// response body from the result of the "get_agent_terminal_output" endpoint of
-// the "highbay" service.
-func NewGetAgentTerminalOutputTeamUnavailableResponseBody(res *goa.ServiceError) *GetAgentTerminalOutputTeamUnavailableResponseBody {
-	body := &GetAgentTerminalOutputTeamUnavailableResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewGetAgentTerminalOutputForbiddenResponseBody builds the HTTP response body
-// from the result of the "get_agent_terminal_output" endpoint of the "highbay"
-// service.
-func NewGetAgentTerminalOutputForbiddenResponseBody(res *goa.ServiceError) *GetAgentTerminalOutputForbiddenResponseBody {
-	body := &GetAgentTerminalOutputForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewCreateTerminalTicketTerminalUnavailableResponseBody builds the HTTP
 // response body from the result of the "create_terminal_ticket" endpoint of
 // the "highbay" service.
@@ -41077,6 +40747,66 @@ func NewReviewVerificationForbiddenResponseBody(res *goa.ServiceError) *ReviewVe
 	return body
 }
 
+// NewGetRepositoryDocumentNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_repository_document" endpoint of the "highbay"
+// service.
+func NewGetRepositoryDocumentNotFoundResponseBody(res *goa.ServiceError) *GetRepositoryDocumentNotFoundResponseBody {
+	body := &GetRepositoryDocumentNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryDocumentConflictResponseBody builds the HTTP response body
+// from the result of the "get_repository_document" endpoint of the "highbay"
+// service.
+func NewGetRepositoryDocumentConflictResponseBody(res *goa.ServiceError) *GetRepositoryDocumentConflictResponseBody {
+	body := &GetRepositoryDocumentConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryDocumentUnprocessableResponseBody builds the HTTP response
+// body from the result of the "get_repository_document" endpoint of the
+// "highbay" service.
+func NewGetRepositoryDocumentUnprocessableResponseBody(res *goa.ServiceError) *GetRepositoryDocumentUnprocessableResponseBody {
+	body := &GetRepositoryDocumentUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetRepositoryDocumentForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_repository_document" endpoint of the "highbay"
+// service.
+func NewGetRepositoryDocumentForbiddenResponseBody(res *goa.ServiceError) *GetRepositoryDocumentForbiddenResponseBody {
+	body := &GetRepositoryDocumentForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetStudioSnapshotNotFoundResponseBody builds the HTTP response body from
 // the result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotNotFoundResponseBody(res *goa.ServiceError) *GetStudioSnapshotNotFoundResponseBody {
@@ -42477,40 +42207,6 @@ func NewRestartTeamRolePayload(body *RestartTeamRoleRequestBody, role string, se
 	return v
 }
 
-// NewGetAgentTerminalOutputPayload builds a highbay service
-// get_agent_terminal_output endpoint payload.
-func NewGetAgentTerminalOutputPayload(body *GetAgentTerminalOutputRequestBody, agentHandle string) *highbay.GetAgentTerminalOutputPayload {
-	v := &highbay.GetAgentTerminalOutputPayload{}
-	switch string(body.Assignment.Kind()) {
-	case "architect":
-		actual, _ := body.Assignment.AsArchitect()
-		obj := highbay.AgentTerminalAssignmentBranchArchitect(actual)
-
-		u := v.Assignment
-		u.SetArchitect((highbay.AgentTerminalAssignmentBranchArchitect)(obj))
-		v.Assignment = u
-	case "builder":
-		actual, _ := body.Assignment.AsBuilder()
-		var obj *highbay.BuilderTerminalAssignment
-		if actual != nil {
-			obj = unmarshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment(actual)
-		}
-		u := v.Assignment
-		u.SetBuilder((*highbay.BuilderTerminalAssignment)(obj))
-		v.Assignment = u
-	case "tester":
-		actual, _ := body.Assignment.AsTester()
-		obj := highbay.BuildTargetID(actual)
-
-		u := v.Assignment
-		u.SetTester((highbay.BuildTargetID)(obj))
-		v.Assignment = u
-	}
-	v.AgentHandle = agentHandle
-
-	return v
-}
-
 // NewCreateTerminalTicketPayload builds a highbay service
 // create_terminal_ticket endpoint payload.
 func NewCreateTerminalTicketPayload(role string, agentHandle string, serviceKey *string) *highbay.CreateTerminalTicketPayload {
@@ -43175,6 +42871,16 @@ func NewRunChecksAgainPayload(targetID string) *highbay.RunChecksAgainPayload {
 func NewReviewVerificationPayload(runID string) *highbay.ReviewVerificationPayload {
 	v := &highbay.ReviewVerificationPayload{}
 	v.RunID = runID
+
+	return v
+}
+
+// NewGetRepositoryDocumentPayload builds a highbay service
+// get_repository_document endpoint payload.
+func NewGetRepositoryDocumentPayload(commit string, path string) *highbay.GetRepositoryDocumentPayload {
+	v := &highbay.GetRepositoryDocumentPayload{}
+	v.Commit = highbay.RepositoryCommit(commit)
+	v.Path = path
 
 	return v
 }
@@ -43863,43 +43569,6 @@ func ValidateRestartTeamRoleRequestBody(body *RestartTeamRoleRequestBody) (err e
 		if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
-	}
-	return
-}
-
-// ValidateGetAgentTerminalOutputRequestBody runs the validations defined on
-// GetAgentTerminalOutputRequestBody
-func ValidateGetAgentTerminalOutputRequestBody(body *GetAgentTerminalOutputRequestBody) (err error) {
-	if body.Assignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
-	}
-	if body.Assignment != nil {
-
-		if err2 := body.Assignment.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Assignment.Kind()) {
-			case "architect":
-				actual, _ := body.Assignment.AsArchitect()
-				if utf8.RuneCountInString(actual) < 1 {
-					err = goa.MergeErrors(err, goa.InvalidLengthError("body.assignment.value", actual, utf8.RuneCountInString(actual), 1, true))
-				}
-				if utf8.RuneCountInString(actual) > 128 {
-					err = goa.MergeErrors(err, goa.InvalidLengthError("body.assignment.value", actual, utf8.RuneCountInString(actual), 128, false))
-				}
-			case "builder":
-				actual, _ := body.Assignment.AsBuilder()
-				if actual != nil {
-					if err2 := validateBuilderTerminalAssignmentRequestBody(actual, "body.assignment.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "tester":
-				actual, _ := body.Assignment.AsTester()
-				err = goa.MergeErrors(err, goa.ValidatePattern("body.assignment.value", actual, "^[0-9a-f]{32}$"))
-			}
-		}
-
 	}
 	return
 }
@@ -46034,47 +45703,6 @@ func validateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody, 
 	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.ServiceKey != nil {
-		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
-	}
-	return
-}
-
-// ValidateBuilderTerminalAssignmentRequestBody runs the validations defined on
-// BuilderTerminalAssignment
-func ValidateBuilderTerminalAssignmentRequestBody(body *BuilderTerminalAssignmentRequestBody) (err error) {
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
-	if body.ServiceKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	if body.ServiceKey != nil {
-		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
-	}
-	return
-}
-
-// validateBuilderTerminalAssignmentRequestBody checks
-// BuilderTerminalAssignment and reports errors using the path supplied by its
-// caller
-func validateBuilderTerminalAssignmentRequestBody(body *BuilderTerminalAssignmentRequestBody, path string) (err error) {
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
-	}
-	if body.ServiceKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {

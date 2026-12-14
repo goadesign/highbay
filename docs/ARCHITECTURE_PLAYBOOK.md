@@ -456,8 +456,12 @@ managed role. Builder actions use the service's current assignment.
 
 `refresh_story` reads the Architect's draft: its `go.mod`, `go.sum` and the
 authored design files under `design/`, `services/<svc>/design/`, `diagram/` and
-`docs/design/`. Hidden paths, `testdata`, `*_test.go` and `*_gen.go` files are
-not design files. The control plane treats the draft as a Studio system when a
+`docs/design/`. The source scan excludes hidden paths, `testdata`,
+`*_test.go`, and `*_gen.go`. The evaluator uses Go embed patterns to select
+regular files relative to each authored package. The control plane captures
+those exact bytes with the evaluated revision and replays them into a build
+before generation. Studio reviews list changed files and include short
+text when it fits. The control plane treats the draft as a Studio system when a
 path starts with `services/`, `diagram/`, `docs/` or `design/stories/`, is
 `design/events.go`, or a `design/*.go` file uses `story/pulse`, `Area(`,
 `Trigger(` or `Decision(`. It then runs `EvaluateSystem`, which compiles the
@@ -617,7 +621,7 @@ The current build keeps these inputs and progress fields:
 | `report_number` | The Tester's latest report, 0 before the first |
 | `studio_build`, `attempt_id` | Marks a Studio build, and identifies this start across base advances |
 | `base_generation`, `base_commits`, `pending_base_gen` | The current base generation `k`, the commit of each `highbay/base-<n>-g<k>`, and an advance saved before its commit was published |
-| `design_deps` | The agreed design dependency versions, which must not change while the build lasts |
+| `design_deps` | The agreed archive versions and checksums, and content digests for the packages reached through local module replacements |
 | `worker_slots`, `slices` | Each Builder slot's handle, and each affected service's slice: its state, slot, base generation and checked commit |
 | `assembled_commit` | The candidate commit on `highbay/build-<n>` once every slice is checked; the first base commit on a Tester-only build |
 | `last_repaired_run_id` | The failed run that last reopened slices, so one run reopens them once |
@@ -864,12 +868,21 @@ the candidate-versus-base gate in
 [`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go)
 refuses it with `conflict` when it commits a `go.work` or `go.work.sum` file,
 when any design or contract file (`design/`, `services/*/design/`,
-`diagram/`, `docs/design/`, `gen/`) differs from the current base commit, when its
-`go.mod` and `go.sum` change a design dependency's version, or when the import
-guard reports a finding against the base commit's inventory. A run then builds
+`diagram/`, `docs/design/`, `gen/`) differs from the current base commit, when it
+changes a design dependency's archive or the contents of a local package the
+design imports, or when the import guard reports a finding against the base
+commit's inventory. A run then builds
 `./services/<svc>/cmd/<svc>` for every service in the base commit's
 `gen/highbay_imports.json`, and the test program `eval/gen/cmd/<system>-evals`
 from the tests commit.
+
+For a replacement such as `replace example.com/shared => ./shared`, the
+evaluator streams the replacement manifests, Go files, and embedded files of
+the selected packages from the repository snapshot into its build directory.
+It records a digest for each loaded replacement in `design_deps`. The Test
+Writer and verifier read the same files from the immutable build base when
+preparing the suite's parent.
+The suite can mirror the replacement as `replace example.com/shared => ../shared`.
 
 The build read returns `required_tests` for every caller, derived from its
 saved Story with `designeval.StoryScenarios`. Build, assignment and run-review

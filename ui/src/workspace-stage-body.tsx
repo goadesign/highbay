@@ -323,7 +323,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         buildBusy={buildBusy}
         disconnected={disconnected}
         agents={agents}
-        request={request}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
@@ -812,7 +811,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         snapshot={design.snapshot}
         architectSummary={guideWork === undefined ? undefined : <ArchitectWorkSummary work={guideWork} />}
         architectWork={guideWork === undefined ? undefined : (
-          <ArchitectWork work={guideWork} changeID={changeID} details={request}
+          <ArchitectWork work={guideWork} showChecklist
             onMessage={{ disabled: proposalDisabled, open: () => agents.openQuickMessage({ to: "guide" }) }}
             onTerminal={guideWork.role.has_terminal ? {
               open: agentsState.visibleTerminalHandle === guideWork.role.handle,
@@ -908,7 +907,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <WorkspaceBriefStage
         brief={selected.brief}
-        architectWork={guideWork === undefined ? undefined : <ArchitectWork work={guideWork} changeID={changeID} />}
+        architectWork={guideWork === undefined ? undefined : <ArchitectWork work={guideWork} />}
         designAddress={designRevision === undefined ? undefined : { kind: "change", id: changeID, proposal: { revision: designRevision } }}
         workspaceAdoption={workspaceAdoption}
         testRepair={workspace.test_repair}

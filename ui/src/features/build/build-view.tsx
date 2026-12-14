@@ -6,7 +6,6 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { unexpectedCopyFiles } from "../../domain/roles";
-import type { Transport } from "../../transport";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
   TeamRoleState, WorkspaceAgentActivity,
@@ -94,7 +93,6 @@ interface BuildViewProps {
   discarded?: { id: string; title: string };
   onNavigate: (address: WorkspaceAddress) => void;
   offline?: boolean;
-  request?: Transport;
   workerActions?: BuildWorkerActions;
   activityFocusHandle?: string;
   onActivityFocused?: () => void;
@@ -195,6 +193,13 @@ export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate 
     }
   }
   return <div className="agreed-design-rail">
+    <div className="section-heading">
+      <h3>Agreed design</h3>
+      <div className="agreed-design-links">
+        <WorkspaceLink variant="quiet" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
+        <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
+      </div>
+    </div>
     {visibleFlows.length === 0 ? null : groupByStory ? (
       <div className="agreed-flow-groups" aria-label="Agreed flows">
         {storyGroups.map((group) => (
@@ -218,10 +223,6 @@ export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate 
         All {flows.length} flows <Icon name="arrow" />
       </WorkspaceLink>
     ) : null}
-    <div className="agreed-design-links">
-      <WorkspaceLink variant="accent" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
-      <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
-    </div>
   </div>;
 }
 
@@ -345,7 +346,7 @@ export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
   included, waiting, proposals, discarded, onNavigate,
-  offline = false, request, workerActions, activityFocusHandle, onActivityFocused,
+  offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, copyReviews, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, onRetryRead, recovery, controls, busy,
@@ -674,7 +675,6 @@ export function BuildView({
           <BuildDetailPane
             key={selectedRow?.key}
             targetID={targetID}
-            request={request}
             workerActions={workerActions}
             selectedRow={selectedRow}
             phase={phase}

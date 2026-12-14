@@ -474,7 +474,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -496,57 +496,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -574,7 +524,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -596,7 +546,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -624,7 +574,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -646,7 +596,57 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: first_turn_without_tools
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -673,15 +673,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -1142,6 +1142,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -1211,6 +1212,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -1485,7 +1487,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1507,7 +1509,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1535,7 +1537,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1557,7 +1559,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -1584,15 +1586,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -2005,6 +2007,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -2074,6 +2077,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -2571,7 +2575,7 @@ paths:
                     description: |-
                         unavailable: The server could not accept the target. Review the saved agreements before retrying.
 
-                        team_unavailable: The selected worker preferences could not be saved before accepting the build.
+                        team_unavailable: Highbay could not check a selected worker client's launch options or save its preference before accepting the build.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -9847,7 +9851,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -9869,57 +9873,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -9947,7 +9901,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -9969,7 +9923,57 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: first_turn_without_tools
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -9996,15 +10000,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -10402,6 +10406,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -10471,6 +10476,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -16930,15 +16936,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -17141,7 +17147,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not save the supplied design agent preferences before accepting the brief.'
+                    description: 'team_unavailable: Highbay could not check a selected design client''s launch options or save its preference before accepting the brief.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -17283,15 +17289,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -17336,6 +17342,20 @@ paths:
                                               read_at: "1978-02-20T04:06:01Z"
                                         system_scope: foo
                                     revision: 9195167714726826265
+                                repository_documents:
+                                    catalog:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        paths:
+                                            - Ea saepe placeat et possimus sit.
+                                            - Facilis ea recusandae nihil ut consequatur quam.
+                                        state: unavailable
+                                    folders:
+                                        - count: 6063478571650003712
+                                          folder: Illo qui sed.
+                                        - count: 6063478571650003712
+                                          folder: Illo qui sed.
+                                    remaining: 8687821910758010362
+                                    remaining_folders: 1960303561975898359
                                 repository_scope:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     service:
@@ -17564,7 +17584,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: The project channel or the Architect could not be reached.'
+                    description: 'team_unavailable: Highbay could not check the Architect client''s launch options, reach the project channel, or wake the Architect.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -26450,15 +26470,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -36102,6 +36122,97 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /studio/repository-document:
+        get:
+            tags:
+                - highbay
+            summary: get_repository_document highbay
+            description: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.
+            operationId: highbay#get_repository_document
+            parameters:
+                - name: commit
+                  in: query
+                  description: Commit shown by Current design.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Commit shown by Current design.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: path
+                  in: query
+                  description: Path relative to the project folder selected from Repository docs.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Path relative to the project folder selected from Repository docs.
+                    example: "5"
+                    minLength: 1
+                  example: "5"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetRepositoryDocumentResponseBody'
+                            example:
+                                markdown: Veritatis voluptatem ut voluptas itaque dolores.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The path is not an eligible committed Markdown file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The repository has moved to a different commit. Refresh Current design and reopen the document.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The committed file exceeds the document read limit or is not UTF-8 text.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /studio/snapshot:
         get:
             tags:
@@ -36604,6 +36715,24 @@ paths:
                                       line: 8700192173967439402
                                       message: a
                                       target_key: Assumenda cum consequuntur quis.
+                                embedded_design_changes:
+                                    files:
+                                        - after: Libero sit.
+                                          before: Animi architecto.
+                                          change: added
+                                          path: hg
+                                          size_bytes: 6881766759038845024
+                                        - after: Libero sit.
+                                          before: Animi architecto.
+                                          change: added
+                                          path: hg
+                                          size_bytes: 6881766759038845024
+                                        - after: Libero sit.
+                                          before: Animi architecto.
+                                          change: added
+                                          path: hg
+                                          size_bytes: 6881766759038845024
+                                    remaining: 1073062100278895857
                                 flows:
                                     - branches:
                                         - diagram_view_key: 1r6
@@ -38147,6 +38276,12 @@ paths:
                                           type_key: p
                                       unbounded: true
                                 refresh_state: succeeded_with_diagnostics
+                                repository_documents:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    paths:
+                                        - Ea saepe placeat et possimus sit.
+                                        - Facilis ea recusandae nihil ut consequatur quam.
+                                    state: unavailable
                                 request_revision: Exercitationem modi iure qui.
                                 service_contracts:
                                     - agent_tools:
@@ -39656,6 +39791,7 @@ paths:
                                         program: f
                                         thinking: Sapiente vero ut impedit.
                                         yolo: true
+                                      first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
                                       launched:
@@ -39725,6 +39861,7 @@ paths:
                                         program: f
                                         thinking: Sapiente vero ut impedit.
                                         yolo: true
+                                      first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
                                       launched:
@@ -39794,6 +39931,7 @@ paths:
                                         program: f
                                         thinking: Sapiente vero ut impedit.
                                         yolo: true
+                                      first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
                                       launched:
@@ -39863,6 +40001,7 @@ paths:
                                         program: f
                                         thinking: Sapiente vero ut impedit.
                                         yolo: true
+                                      first_turn_without_tools: false
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
                                       launched:
@@ -39950,7 +40089,7 @@ paths:
             tags:
                 - highbay
             summary: list_team_agent_options highbay
-            description: Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.
+            description: List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.
             operationId: highbay#list_team_agent_options
             responses:
                 "200":
@@ -39967,6 +40106,7 @@ paths:
                                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                                         - Doloribus repudiandae voluptas non fuga facere.
                                         - Alias asperiores aut et sed sunt molestias.
+                                      launch_options_status: reported
                                       login_command: 45n
                                       model_supported: true
                                       models:
@@ -40000,6 +40140,7 @@ paths:
                                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                                         - Doloribus repudiandae voluptas non fuga facere.
                                         - Alias asperiores aut et sed sunt molestias.
+                                      launch_options_status: reported
                                       login_command: 45n
                                       model_supported: true
                                       models:
@@ -40149,87 +40290,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: The project team could not be prepared in herdr-core or Chorus.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: team_unavailable
-                                temporary: false
-                                timeout: false
-    /team/agents/{agent_handle}/terminal-output:
-        post:
-            tags:
-                - highbay
-            summary: get_agent_terminal_output highbay
-            description: Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.
-            operationId: highbay#get_agent_terminal_output
-            parameters:
-                - name: agent_handle
-                  in: path
-                  description: Exact registered handle from the selected workspace activity.
-                  required: true
-                  schema:
-                    type: string
-                    description: Exact registered handle from the selected workspace activity.
-                    example: H
-                    pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
-                  example: H
-            requestBody:
-                description: Request body for get_agent_terminal_output.
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: '#/components/schemas/GetAgentTerminalOutputRequestBody'
-                        example:
-                            assignment:
-                                type: architect
-                                value: r
-            responses:
-                "200":
-                    description: OK response.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/GetAgentTerminalOutputResponseBody'
-                            example:
-                                reading:
-                                    type: output
-                                    value:
-                                        line: "8"
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "404":
-                    description: 'not_found: The project has no registered agent with that handle.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_found
-                                temporary: false
-                                timeout: false
-                "503":
-                    description: 'team_unavailable: Herdr could not complete the requested terminal read.'
+                    description: 'team_unavailable: Highbay could not check a chosen client''s launch options or prepare the team in herdr-core or Chorus.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -40465,7 +40526,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Chorus or herdr-core could not accept the message or start an addressed design agent.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, accept the message in Chorus, or start the addressed design agent.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41035,7 +41096,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: The project could not save the new launch preference.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options or save the preference.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41136,7 +41197,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: herdr-core or Chorus could not stop or start the role''s terminal.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, stop its current terminal, or start its replacement.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41237,7 +41298,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not read the assignments or start the terminal.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, read the assignments, or start the terminal.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -42112,7 +42173,7 @@ paths:
                                 timeout: false
                 "503":
                     description: |-
-                        team_unavailable: Highbay could not save the supplied design role preferences.
+                        team_unavailable: Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 
                         unavailable: The project server is shutting down.
                     content:
@@ -44326,7 +44387,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -44348,7 +44409,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -44376,7 +44437,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -44398,7 +44459,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: first_turn_without_tools
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -44425,15 +44486,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -44814,6 +44875,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -44883,6 +44945,7 @@ paths:
                                             program: f
                                             thinking: Sapiente vero ut impedit.
                                             yolo: true
+                                          first_turn_without_tools: false
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
                                           launched:
@@ -48493,21 +48556,6 @@ components:
                 - reported_at
                 - steps
                 - subject
-        AgentTerminalLine:
-            type: object
-            properties:
-                line:
-                    type: string
-                    description: Last printable screen line after dropping terminal controls and spinner-only lines and replacing registered handles.
-                    example: "8"
-                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-                    minLength: 1
-                    maxLength: 120
-            description: One plain-text line from the live terminal's current screen, for display in the selected agent's detail.
-            example:
-                line: "8"
-            required:
-                - line
         AgreedChangeSummary:
             type: object
             properties:
@@ -49036,6 +49084,8 @@ components:
                     $ref: '#/components/schemas/BriefNextActionOutcome'
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
+                repository_documents:
+                    $ref: '#/components/schemas/RepositoryDocumentWindow'
                 repository_scope:
                     $ref: '#/components/schemas/RepositoryScope'
             description: The submitted words and files for one change, available to its project's Architect and Skeptic.
@@ -49053,15 +49103,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
@@ -49106,6 +49156,20 @@ components:
                               read_at: "1978-02-20T04:06:01Z"
                         system_scope: foo
                     revision: 9195167714726826265
+                repository_documents:
+                    catalog:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        paths:
+                            - Ea saepe placeat et possimus sit.
+                            - Facilis ea recusandae nihil ut consequatur quam.
+                        state: unavailable
+                    folders:
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                    remaining: 8687821910758010362
+                    remaining_folders: 1960303561975898359
                 repository_scope:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     service:
@@ -49731,15 +49795,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
@@ -50909,7 +50973,7 @@ components:
                             reason:
                                 type: string
                                 description: The request or condition observed in the session.
-                                example: permission
+                                example: error
                                 enum:
                                     - auth
                                     - permission
@@ -50917,9 +50981,10 @@ components:
                                     - silent
                                     - unknown
                                     - error
-                          description: A managed or attached session needs the owner. The worker's handle identifies the terminal to open.
+                                    - first_turn_without_tools
+                          description: A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.
                           example:
-                            reason: permission
+                            reason: error
                           required:
                             - reason
                             - kind
@@ -52268,26 +52333,6 @@ components:
                 - base_generation
                 - finding_count
                 - conflict_paths
-        BuilderTerminalAssignment:
-            type: object
-            properties:
-                service_key:
-                    type: string
-                    description: The selected service slice in that target.
-                    example: iis
-                    minLength: 1
-                target_id:
-                    type: string
-                    description: The build target that owns the service assignment.
-                    example: 592dfbd056af2253afdd30b581624d0a
-                    pattern: ^[0-9a-f]{32}$
-            description: The exact build target and service whose Builder terminal the workspace owner selected.
-            example:
-                service_key: iis
-                target_id: 592dfbd056af2253afdd30b581624d0a
-            required:
-                - target_id
-                - service_key
         BuilderVerificationReport:
             type: object
             properties:
@@ -60615,7 +60660,7 @@ components:
                 status:
                     type: string
                     description: Observed status. Between steps keeps the checklist while the role waits between turns.
-                    example: permission
+                    example: first_turn_without_tools
                     enum:
                         - starting
                         - waiting_to_open
@@ -60628,6 +60673,7 @@ components:
                         - silent
                         - error
                         - input
+                        - first_turn_without_tools
                 steps:
                     type: array
                     items:
@@ -60649,7 +60695,7 @@ components:
             description: A registered agent's current work, waiting state, or need for input.
             example:
                 headline: Deleniti repellendus.
-                status: permission
+                status: first_turn_without_tools
                 steps:
                     - detail: "12"
                       status: pending
@@ -62842,6 +62888,99 @@ components:
             required:
                 - editable_path
                 - base
+        EmbeddedDesignChange:
+            type: object
+            properties:
+                after:
+                    type: string
+                    description: Complete UTF-8 text from the current design when it fits within the preview budget.
+                    example: Libero sit.
+                before:
+                    type: string
+                    description: Complete UTF-8 text from the baseline when it fits within the preview budget.
+                    example: Animi architecto.
+                change:
+                    type: string
+                    description: How the file changed relative to the design baseline.
+                    example: added
+                    enum:
+                        - added
+                        - modified
+                        - removed
+                path:
+                    type: string
+                    description: Path relative to the project's Go module.
+                    example: hg
+                    minLength: 1
+                size_bytes:
+                    type: integer
+                    description: Size of the current file, or of the baseline file if it was removed.
+                    example: 6881766759038845024
+                    format: int64
+                    minimum: 0
+            description: An asset added, edited or removed between two saved designs. The review shows its path, byte size, and short text when it fits.
+            example:
+                after: Libero sit.
+                before: Animi architecto.
+                change: added
+                path: hg
+                size_bytes: 6881766759038845024
+            required:
+                - path
+                - change
+                - size_bytes
+        EmbeddedDesignChanges:
+            type: object
+            properties:
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EmbeddedDesignChange'
+                    description: Files included in path order.
+                    example:
+                        - after: Libero sit.
+                          before: Animi architecto.
+                          change: added
+                          path: hg
+                          size_bytes: 6881766759038845024
+                        - after: Libero sit.
+                          before: Animi architecto.
+                          change: added
+                          path: hg
+                          size_bytes: 6881766759038845024
+                        - after: Libero sit.
+                          before: Animi architecto.
+                          change: added
+                          path: hg
+                          size_bytes: 6881766759038845024
+                remaining:
+                    type: integer
+                    description: Number of changed embedded files left out to keep this result within its byte budget.
+                    example: 1073062100278895857
+                    format: int64
+                    minimum: 0
+            description: Changed embedded files in path order. The response fits its metadata and any short text previews within the result's byte budget.
+            example:
+                files:
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                remaining: 1073062100278895857
+            required:
+                - files
+                - remaining
         EmptyAgentReport:
             type: object
             description: Highbay has accepted no progress report for the stopped role.
@@ -63002,111 +63141,17 @@ components:
             required:
                 - files_written
                 - warnings
-        GetAgentTerminalOutputRequestBody:
+        GetRepositoryDocumentResponseBody:
             type: object
             properties:
-                assignment:
-                    type: object
-                    description: The exact assignment the selected detail represents.
-                    example:
-                        type: architect
-                        value: r
-                    anyOf:
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - architect
-                            value:
-                                type: string
-                                description: The change the Architect is working on.
-                                example: r
-                                minLength: 1
-                                maxLength: 128
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - builder
-                            value:
-                                $ref: '#/components/schemas/BuilderTerminalAssignment'
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - tester
-                            value:
-                                type: string
-                                description: The build target the Tester is working on.
-                                example: 592dfbd056af2253afdd30b581624d0a
-                                pattern: ^[0-9a-f]{32}$
-                          required:
-                            - type
-                            - value
-            description: Request body for get_agent_terminal_output.
+                markdown:
+                    type: string
+                    description: Committed UTF-8 Markdown for the selected file.
+                    example: Veritatis voluptatem ut voluptas itaque dolores.
             example:
-                assignment:
-                    type: architect
-                    value: r
+                markdown: Veritatis voluptatem ut voluptas itaque dolores.
             required:
-                - assignment
-        GetAgentTerminalOutputResponseBody:
-            type: object
-            properties:
-                reading:
-                    type: object
-                    description: The screen line or the reason no line is available.
-                    example:
-                        type: output
-                        value:
-                            line: "8"
-                    anyOf:
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - output
-                            value:
-                                $ref: '#/components/schemas/AgentTerminalLine'
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - no_output
-                            value:
-                                type: string
-                                description: Reason the selected agent has no line to display. No terminal means none matched. Several terminals means more than one matching terminal is live. The agent may also have stopped, changed assignment, or have no printable output.
-                                example: several_terminals
-                                enum:
-                                    - stopped
-                                    - no_terminal
-                                    - several_terminals
-                                    - assignment_changed
-                                    - no_printable_output
-                          required:
-                            - type
-                            - value
-            example:
-                reading:
-                    type: output
-                    value:
-                        line: "8"
-            required:
-                - reading
+                - markdown
         GoSourceLocation:
             type: object
             properties:
@@ -63457,6 +63502,13 @@ components:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                launch_options_status:
+                    type: string
+                    description: Whether Highbay could read this executable's launch switches. An executable remains installed when its switches could not be read.
+                    example: reported
+                    enum:
+                        - reported
+                        - unavailable
                 login_command:
                     type: string
                     description: The installed client's login command for the user to run in their terminal.
@@ -63526,6 +63578,7 @@ components:
                     - Nesciunt officia quae velit officiis reprehenderit maiores.
                     - Doloribus repudiandae voluptas non fuga facere.
                     - Alias asperiores aut et sed sunt molestias.
+                launch_options_status: reported
                 login_command: 45n
                 model_supported: true
                 models:
@@ -63561,6 +63614,7 @@ components:
                 - default_efforts
                 - catalog_status
                 - sign_in_status
+                - launch_options_status
                 - model_supported
                 - thinking_supported
                 - yolo_supported
@@ -63831,6 +63885,7 @@ components:
                             - Nesciunt officia quae velit officiis reprehenderit maiores.
                             - Doloribus repudiandae voluptas non fuga facere.
                             - Alias asperiores aut et sed sunt molestias.
+                          launch_options_status: reported
                           login_command: 45n
                           model_supported: true
                           models:
@@ -63864,6 +63919,7 @@ components:
                             - Nesciunt officia quae velit officiis reprehenderit maiores.
                             - Doloribus repudiandae voluptas non fuga facere.
                             - Alias asperiores aut et sed sunt molestias.
+                          launch_options_status: reported
                           login_command: 45n
                           model_supported: true
                           models:
@@ -63936,6 +63992,7 @@ components:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                      launch_options_status: reported
                       login_command: 45n
                       model_supported: true
                       models:
@@ -63969,6 +64026,7 @@ components:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                      launch_options_status: reported
                       login_command: 45n
                       model_supported: true
                       models:
@@ -70863,20 +70921,120 @@ components:
                 - finding_id
                 - outcome
                 - observation
+        RepositoryDocumentCatalog:
+            type: object
+            properties:
+                commit:
+                    type: string
+                    description: Commit whose paths are listed. Omitted when Git could not identify a commit.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                paths:
+                    type: array
+                    items:
+                        type: string
+                        example: Ea saepe placeat et possimus sit.
+                    description: Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.
+                    example:
+                        - Ea saepe placeat et possimus sit.
+                        - Facilis ea recusandae nihil ut consequatur quam.
+                state:
+                    type: string
+                    description: Whether Git completed the listing.
+                    example: unavailable
+                    enum:
+                        - listed
+                        - unavailable
+            description: Read-only Markdown references in the project folder and its docs/, outside the managed docs/design/ specification.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                paths:
+                    - Ea saepe placeat et possimus sit.
+                    - Facilis ea recusandae nihil ut consequatur quam.
+                state: unavailable
+            required:
+                - state
+                - paths
+        RepositoryDocumentFolder:
+            type: object
+            properties:
+                count:
+                    type: integer
+                    description: Additional paths directly in this folder.
+                    example: 6063478571650003712
+                    format: int64
+                    minimum: 1
+                folder:
+                    type: string
+                    description: Folder relative to the project folder, or . for the project folder itself.
+                    example: Illo qui sed.
+            description: Additional committed Markdown references in a directory, excluding files already shown.
+            example:
+                count: 6063478571650003712
+                folder: Illo qui sed.
+            required:
+                - folder
+                - count
+        RepositoryDocumentWindow:
+            type: object
+            properties:
+                catalog:
+                    $ref: '#/components/schemas/RepositoryDocumentCatalog'
+                folders:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/RepositoryDocumentFolder'
+                    description: Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.
+                    example:
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                remaining:
+                    type: integer
+                    description: Exact number of paths after the shown paths.
+                    example: 8687821910758010362
+                    format: int64
+                    minimum: 0
+                remaining_folders:
+                    type: integer
+                    description: Number of additional folders omitted from the folder counts.
+                    example: 1960303561975898359
+                    format: int64
+                    minimum: 0
+            description: Committed Markdown paths to read for context, relative to the project folder, with the commit the Architect reads.
+            example:
+                catalog:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    paths:
+                        - Ea saepe placeat et possimus sit.
+                        - Facilis ea recusandae nihil ut consequatur quam.
+                    state: unavailable
+                folders:
+                    - count: 6063478571650003712
+                      folder: Illo qui sed.
+                    - count: 6063478571650003712
+                      folder: Illo qui sed.
+                remaining: 8687821910758010362
+                remaining_folders: 1960303561975898359
+            required:
+                - catalog
+                - remaining
+                - folders
+                - remaining_folders
         RepositoryFinding:
             type: object
             properties:
                 code:
                     type: string
                     description: Stable name of the observed condition.
-                    example: unreadable_go_file
+                    example: local_replace
                     enum:
                         - no_git_head
                         - uncommitted_changes
                         - uncommitted_go_mod
                         - go_work_present
                         - local_replace
-                        - nested_go_modules
                         - no_serving_entrypoint
                         - legacy_goa
                         - custom_protoc_cmd
@@ -70909,7 +71067,7 @@ components:
                     example: Labore sed voluptatum et.
             description: A finding from inspection of the selected repository.
             example:
-                code: unreadable_go_file
+                code: local_replace
                 detail: Dolores dolorem nesciunt dicta.
                 severity: info
                 title: Labore sed voluptatum et.
@@ -70947,15 +71105,15 @@ components:
                         $ref: '#/components/schemas/RepositoryFinding'
                     description: Observed findings that affect the next step, in inspection order.
                     example:
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -70985,15 +71143,15 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 dirty: true
                 findings:
-                    - code: unreadable_go_file
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: unreadable_go_file
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: unreadable_go_file
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
@@ -83669,6 +83827,8 @@ components:
                           line: 8700192173967439402
                           message: a
                           target_key: Assumenda cum consequuntur quis.
+                embedded_design_changes:
+                    $ref: '#/components/schemas/EmbeddedDesignChanges'
                 flows:
                     type: array
                     items:
@@ -85258,6 +85418,8 @@ components:
                         - succeeded
                         - succeeded_with_diagnostics
                         - failed
+                repository_documents:
+                    $ref: '#/components/schemas/RepositoryDocumentCatalog'
                 request_revision:
                     type: string
                     description: Bound request_revision when subject_kind is proposal or confirmed.
@@ -86943,6 +87105,24 @@ components:
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
+                embedded_design_changes:
+                    files:
+                        - after: Libero sit.
+                          before: Animi architecto.
+                          change: added
+                          path: hg
+                          size_bytes: 6881766759038845024
+                        - after: Libero sit.
+                          before: Animi architecto.
+                          change: added
+                          path: hg
+                          size_bytes: 6881766759038845024
+                        - after: Libero sit.
+                          before: Animi architecto.
+                          change: added
+                          path: hg
+                          size_bytes: 6881766759038845024
+                    remaining: 1073062100278895857
                 flows:
                     - branches:
                         - diagram_view_key: 1r6
@@ -88486,6 +88666,12 @@ components:
                           type_key: p
                       unbounded: true
                 refresh_state: succeeded_with_diagnostics
+                repository_documents:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    paths:
+                        - Ea saepe placeat et possimus sit.
+                        - Facilis ea recusandae nihil ut consequatur quam.
+                    state: unavailable
                 request_revision: Exercitationem modi iure qui.
                 service_contracts:
                     - agent_tools:
@@ -90964,6 +91150,10 @@ components:
                     minimum: 0
                 choice:
                     $ref: '#/components/schemas/RoleAgentChoice'
+                first_turn_without_tools:
+                    type: boolean
+                    description: Whether a running managed role finished its first assigned turn before making an admitted Highbay tool call. A later tool call clears this observation.
+                    example: false
                 handle:
                     type: string
                     description: Registered Chorus handle.
@@ -91051,6 +91241,7 @@ components:
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
+                first_turn_without_tools: false
                 handle: Libero at velit sunt quae.
                 has_terminal: false
                 launched:
@@ -91108,6 +91299,7 @@ components:
                 terminal_managed: false
             required:
                 - availability
+                - first_turn_without_tools
                 - role
                 - handle
                 - has_terminal
@@ -91245,6 +91437,7 @@ components:
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
+                          first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
                           launched:
@@ -91314,6 +91507,7 @@ components:
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
+                          first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
                           launched:
@@ -91383,6 +91577,7 @@ components:
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
+                          first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
                           launched:
@@ -91452,6 +91647,7 @@ components:
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
+                          first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
                           launched:
@@ -91620,6 +91816,7 @@ components:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -91689,6 +91886,7 @@ components:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -91758,6 +91956,7 @@ components:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -91827,6 +92026,7 @@ components:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+                      first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
                       launched:
@@ -109133,7 +109333,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -109155,7 +109355,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -109186,7 +109386,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -109208,7 +109408,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -109239,7 +109439,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: first_turn_without_tools
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -109306,7 +109506,7 @@ components:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: first_turn_without_tools
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -109354,15 +109554,15 @@ components:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dirty: true
                     findings:
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -109389,7 +109589,7 @@ components:
                         type: current
                         value:
                             headline: Deleniti repellendus.
-                            status: permission
+                            status: first_turn_without_tools
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -109444,7 +109644,7 @@ components:
                     type: current
                     value:
                         headline: Deleniti repellendus.
-                        status: permission
+                        status: first_turn_without_tools
                         steps:
                             - detail: "12"
                               status: pending
@@ -109479,6 +109679,7 @@ components:
                         - silent
                         - unknown
                         - error
+                        - first_turn_without_tools
                 role:
                     type: string
                     description: Registered project role that needs the user's attention.
@@ -109926,7 +110127,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: first_turn_without_tools
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -109948,7 +110149,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: first_turn_without_tools
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -109976,7 +110177,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: first_turn_without_tools
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -109998,7 +110199,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: first_turn_without_tools
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -110279,7 +110480,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -110301,7 +110502,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -110329,7 +110530,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -110351,7 +110552,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: first_turn_without_tools
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -110378,15 +110579,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
@@ -110767,6 +110968,7 @@ components:
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
+                          first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
                           launched:
@@ -110836,6 +111038,7 @@ components:
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
+                          first_turn_without_tools: false
                           handle: Libero at velit sunt quae.
                           has_terminal: false
                           launched:

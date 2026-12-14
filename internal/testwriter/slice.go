@@ -199,21 +199,21 @@ func CheckSliceOwnedPaths(
 
 // CheckSliceWorkingTreePaths inspects every staged, unstaged, and untracked
 // path in copyRoot (without CopyFacts's 5-entry display cap) and returns the
-// sorted paths that violate slice ownership or introduce non-regular file types
-// (such as symlinks) relative to baseCommit for serviceKey.
+// sorted changed paths and the subset that violates slice ownership or adds
+// a non-regular file type relative to baseCommit for serviceKey.
 func CheckSliceWorkingTreePaths(
 	ctx context.Context, project, copyRoot, repoPrefix, baseCommit, serviceKey string,
-) ([]string, error) {
+) (changed, disallowed []string, err error) {
 	b, err := requireCommit(ctx, project, baseCommit)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out, err := readGit(ctx, copyRoot, "status", "--porcelain=v1", "-z", "-uall")
 	if err != nil {
-		return nil, fmt.Errorf("inspect working tree status: %w", err)
+		return nil, nil, fmt.Errorf("inspect working tree status: %w", err)
 	}
 	if out == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	cleanPrefix := cleanRepoPrefix(repoPrefix)
 	entries := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
@@ -230,20 +230,21 @@ func CheckSliceWorkingTreePaths(
 			rawPaths = append(rawPaths, entries[i])
 		}
 	}
-	var disallowed []string
 	for _, repoRel := range rawPaths {
 		if repoRel == "" {
 			continue
 		}
 		modRel, inPrefix := stripRepoPrefix(repoRel, cleanPrefix)
 		if !inPrefix {
+			changed = append(changed, repoRel)
 			disallowed = append(disallowed, repoRel)
 			continue
 		}
+		changed = append(changed, modRel)
 		diskPath := filepath.Join(copyRoot, filepath.FromSlash(repoRel))
 		info, statErr := os.Lstat(diskPath)
 		if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {
-			return nil, fmt.Errorf("stat working tree path %s: %w", repoRel, statErr)
+			return nil, nil, fmt.Errorf("stat working tree path %s: %w", repoRel, statErr)
 		}
 		if statErr == nil && !info.Mode().IsRegular() {
 			disallowed = append(disallowed, modRel)
@@ -251,14 +252,15 @@ func CheckSliceWorkingTreePaths(
 		}
 		allowed, aErr := isSlicePathAllowedInWorktree(ctx, project, copyRoot, b, cleanPrefix, serviceKey, modRel)
 		if aErr != nil {
-			return nil, aErr
+			return nil, nil, aErr
 		}
 		if !allowed {
 			disallowed = append(disallowed, modRel)
 		}
 	}
+	slices.Sort(changed)
 	slices.Sort(disallowed)
-	return slices.Compact(disallowed), nil
+	return slices.Compact(changed), slices.Compact(disallowed), nil
 }
 
 // IsSliceWritablePath reports whether slash-separated module-relative path rel

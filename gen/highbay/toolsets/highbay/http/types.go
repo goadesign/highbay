@@ -678,6 +678,9 @@ type (
 		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 		// The repository commit and any service the owner selected for this request.
 		RepositoryScope *RepositoryScopeTransport `json:"repository_scope,omitempty"`
+		// Committed Markdown references for the Architect, using the authorized
+		// repository scope when present.
+		RepositoryDocuments *RepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomesTransport `json:"outcomes,omitempty"`
 	}
@@ -1007,6 +1010,9 @@ type (
 		AgreedPredecessors []*BuildAgreementTransport `json:"agreed_predecessors"`
 		// Repository HEAD commit when subject_kind is repository_head.
 		HeadCommit *string `json:"head_commit,omitempty"`
+		// Read-only repository Markdown paths at head_commit for the user in Current
+		// design.
+		RepositoryDocuments *RepositoryDocumentCatalogTransport `json:"repository_documents,omitempty"`
 		// True when repository_head has a passed verification report; false shows
 		// Design read from repository · Not yet checked.
 		HeadVerified *bool `json:"head_verified"`
@@ -1077,6 +1083,9 @@ type (
 		// Added, changed, and removed items relative to compared_with (empty when
 		// compared_with is none or nothing changed).
 		Changes []*StudioChangeTransport `json:"changes"`
+		// Changes to files used by Go embed in this design compared with the same
+		// baseline. Present when at least one embedded file changed.
+		EmbeddedDesignChanges *EmbeddedDesignChangesTransport `json:"embedded_design_changes,omitempty"`
 	}
 	// GetTestRepairAssignmentPayloadTransport is the internal JSON transport type for GetTestRepairAssignmentPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3479,6 +3488,34 @@ type (
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFindingTransport `json:"late_findings"`
 	}
+	// EmbeddedDesignChangeTransport is the internal JSON transport type for EmbeddedDesignChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EmbeddedDesignChangeTransport struct {
+		// Path relative to the project's Go module.
+		Path *string `json:"path"`
+		// How the file changed relative to the design baseline.
+		Change *string `json:"change"`
+		// Size of the current file, or of the baseline file if it was removed.
+		SizeBytes *int64 `json:"size_bytes"`
+		// Complete UTF-8 text from the baseline when it fits within the preview budget.
+		Before *string `json:"before,omitempty"`
+		// Complete UTF-8 text from the current design when it fits within the preview
+		// budget.
+		After *string `json:"after,omitempty"`
+	}
+	// EmbeddedDesignChangesTransport is the internal JSON transport type for EmbeddedDesignChangesTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EmbeddedDesignChangesTransport struct {
+		// Files included in path order.
+		Files []*EmbeddedDesignChangeTransport `json:"files"`
+		// Number of changed embedded files left out to keep this result within its
+		// byte budget.
+		Remaining *int `json:"remaining"`
+	}
 	// EndedManagedWorkerTransport is the internal JSON transport type for EndedManagedWorkerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4133,6 +4170,44 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RepositoryCommitTransport string
+	// RepositoryDocumentCatalogTransport is the internal JSON transport type for RepositoryDocumentCatalogTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryDocumentCatalogTransport struct {
+		// Commit whose paths are listed. Omitted when Git could not identify a commit.
+		Commit *RepositoryCommitTransport `json:"commit,omitempty"`
+		// Whether Git completed the listing.
+		State *string `json:"state"`
+		// Paths relative to the project folder, ordered by directory depth, then path.
+		// Empty if there are none or the listing is unavailable.
+		Paths []string `json:"paths"`
+	}
+	// RepositoryDocumentFolderTransport is the internal JSON transport type for RepositoryDocumentFolderTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryDocumentFolderTransport struct {
+		// Folder relative to the project folder, or . for the project folder itself.
+		Folder *string `json:"folder"`
+		// Additional paths directly in this folder.
+		Count *int `json:"count"`
+	}
+	// RepositoryDocumentWindowTransport is the internal JSON transport type for RepositoryDocumentWindowTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepositoryDocumentWindowTransport struct {
+		// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+		Catalog *RepositoryDocumentCatalogTransport `json:"catalog"`
+		// Exact number of paths after the shown paths.
+		Remaining *int `json:"remaining"`
+		// Folders containing additional paths, up to 20 folders and 2 KiB in the
+		// serialized array.
+		Folders []*RepositoryDocumentFolderTransport `json:"folders"`
+		// Number of additional folders omitted from the folder counts.
+		RemainingFolders *int `json:"remaining_folders"`
+	}
 	// RepositoryFindingTransport is the internal JSON transport type for RepositoryFindingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

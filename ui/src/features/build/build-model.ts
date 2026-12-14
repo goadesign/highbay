@@ -1,7 +1,7 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import { agentReportStep } from "../../domain/activity";
 import {
-  ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, hasLiveManagedWork, needsYouLabel,
+  ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork, needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
 } from "../../domain/roles";
 import type {
@@ -133,6 +133,7 @@ export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: 
     case "unavailable":
       return `${name} is unavailable.`;
     case "needs_attention":
+      if (item.blocker.reason === "first_turn_without_tools") return firstTurnWithoutTools(name);
       return item.blocker.reason === "unknown" ? undefined : describeRoleAttention(item.blocker.reason) + ".";
     case "working_copy_review":
       return undefined;

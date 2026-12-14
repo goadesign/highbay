@@ -92,8 +92,6 @@ type teamServiceFixture struct {
 	validateChoices func(context.Context) error
 	// recordProgress lets tests observe ReportProgress forwarding.
 	recordProgress func(role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork)
-	// readScreen answers a terminal request and can change the fixture assignment during it.
-	readScreen func(context.Context, string) (genhighbay.AgentTerminalOutput, error)
 }
 
 const (
@@ -408,18 +406,6 @@ func (f *teamServiceFixture) CreateTerminalTicket(
 	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
 }
 
-// ReadAgentTerminalOutput records the selected agent and reads its scripted line.
-func (f *teamServiceFixture) ReadAgentTerminalOutput(ctx context.Context, handle string) (genhighbay.AgentTerminalOutput, error) {
-	f.mu.Lock()
-	f.calls = append(f.calls, "screen:"+handle)
-	read := f.readScreen
-	f.mu.Unlock()
-	if read != nil {
-		return read(ctx, handle)
-	}
-	return genhighbay.NewAgentTerminalOutputNoOutput("no_printable_output"), nil
-}
-
 // AttachTerminal records the viewer's request, then answers every input frame
 // with an output frame carrying the same bytes until the viewer closes the
 // stream, so a test sees frames cross in both directions.
@@ -491,13 +477,15 @@ func fixtureAgentOptions() []*genhighbay.InstalledAgentOption {
 	return []*genhighbay.InstalledAgentOption{
 		{Client: "codex", Program: "/fixture/codex", Title: "Codex", CatalogStatus: "reported", SignInStatus: "unknown",
 			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
-			ModelSupported: true, ThinkingSupported: true,
+			LaunchOptionsStatus: "reported",
+			ModelSupported:      true, ThinkingSupported: true,
 			YoloSupported: true, YoloEffect: &codexPermissions},
 		{Client: "claude", Program: "/fixture/claude", Title: "Claude Code", CatalogStatus: "reported", SignInStatus: "signed_out",
-			LoginCommand:   &login,
-			DefaultEfforts: []string{"low", "high"},
-			Models:         []*genhighbay.InstalledAgentModel{{ID: "default", DisplayName: "Default", Efforts: []string{"low", "high"}}},
-			ModelSupported: true, ThinkingSupported: true,
+			LoginCommand:        &login,
+			DefaultEfforts:      []string{"low", "high"},
+			Models:              []*genhighbay.InstalledAgentModel{{ID: "default", DisplayName: "Default", Efforts: []string{"low", "high"}}},
+			LaunchOptionsStatus: "reported",
+			ModelSupported:      true, ThinkingSupported: true,
 			YoloSupported: true, YoloEffect: &claudePermissions},
 	}
 }

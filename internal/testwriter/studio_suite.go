@@ -55,8 +55,16 @@ func readBaseContractClosure(
 	if err != nil {
 		return designeval.ContractFilesClosure{}, fmt.Errorf("list base contract closure at %s: %w", baseCommit, err)
 	}
+	entries := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+	nested := make(map[string]bool)
+	for _, entry := range entries {
+		_, name, found := strings.Cut(entry, "\t")
+		if found && name != path.Join(cleanPrefix, "go.mod") && path.Base(name) == "go.mod" {
+			nested[path.Dir(name)] = true
+		}
+	}
 	var specs []closureBlobSpec
-	for _, entry := range strings.Split(strings.TrimSuffix(out, "\x00"), "\x00") {
+	for _, entry := range entries {
 		if entry == "" {
 			continue
 		}
@@ -78,6 +86,16 @@ func readBaseContractClosure(
 			}
 		}
 		isManifest := rel == "go.mod" || rel == "go.sum"
+		insideNested := false
+		for dir := path.Dir(repoPath); dir != "." && dir != cleanPrefix; dir = path.Dir(dir) {
+			if nested[dir] {
+				insideNested = true
+				break
+			}
+		}
+		if insideNested {
+			continue
+		}
 		isClosure := designeval.IsContractClosurePath(rel)
 		if mode != "100644" && mode != "100755" && (isManifest || isClosure || designeval.IsContractClosureDirPath(rel)) {
 			return designeval.ContractFilesClosure{}, fmt.Errorf("base contract path %s must be a regular file", rel)
@@ -184,7 +202,7 @@ func findGoWorkInTree(dir string) (string, error) {
 // suite module from srcRoot at modulePath, excluding all services/*
 // implementations and internal packages so eval/ cannot compile against them.
 func stageStrippedStudioCompileRoot(
-	tmpDir, projectRel, modulePath string, closure designeval.ContractFilesClosure, srcRoot string,
+	ctx context.Context, tmpDir, projectRel, modulePath string, closure designeval.ContractFilesClosure, srcRoot string,
 ) (string, error) {
 	compileSrc := filepath.Join(tmpDir, "compile-src")
 	parentDst := filepath.Join(compileSrc, filepath.FromSlash(projectRel))
@@ -205,6 +223,9 @@ func stageStrippedStudioCompileRoot(
 		if err := os.WriteFile(dst, []byte(content), 0o600); err != nil {
 			return "", fmt.Errorf("stage contract file %s: %w", name, err)
 		}
+	}
+	if err := designeval.StageContractPackageInputs(ctx, parentDst, closure.Files, closure.Manifests, closure.Source); err != nil {
+		return "", fmt.Errorf("stage the agreed design replacements: %w", err)
 	}
 	suiteSrc := filepath.Join(srcRoot, filepath.FromSlash(modulePath))
 	suiteDst := filepath.Join(compileSrc, filepath.FromSlash(modulePath))

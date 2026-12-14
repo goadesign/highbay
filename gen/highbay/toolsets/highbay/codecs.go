@@ -13825,6 +13825,66 @@ var getBriefResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents")},
+		JSONType:    "object",
+		Description: "Committed Markdown references for the Architect, using the authorized repository scope when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("catalog")},
+		JSONType:    "object",
+		Description: "The first paths, up to 40 paths and 4 KiB in the serialized path array.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("catalog"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit whose paths are listed. Omitted when Git could not identify a commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("catalog"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Whether Git completed the listing.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("catalog"), tools.FixedField("paths")},
+		JSONType:    "array",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("catalog"), tools.FixedField("paths"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("remaining")},
+		JSONType:    "integer",
+		Description: "Exact number of paths after the shown paths.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("folders")},
+		JSONType:    "array",
+		Description: "Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("folders"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("folders"), tools.DynamicField{}, tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "Folder relative to the project folder, or . for the project folder itself.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("folders"), tools.DynamicField{}, tools.FixedField("count")},
+		JSONType:    "integer",
+		Description: "Additional paths directly in this folder.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("remaining_folders")},
+		JSONType:    "integer",
+		Description: "Number of additional folders omitted from the folder counts.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes")},
 		JSONType:    "object",
 		Description: "The saved design direction, returned to the Architect after they report it.",
@@ -14448,7 +14508,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
 		JSONType:    "object",
-		Description: "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.",
+		Description: "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -24248,6 +24308,31 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Repository HEAD commit when subject_kind is repository_head.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents")},
+		JSONType:    "object",
+		Description: "Read-only repository Markdown paths at head_commit for the user in Current design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit whose paths are listed. Omitted when Git could not identify a commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Whether Git completed the listing.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("paths")},
+		JSONType:    "array",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("paths"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("head_verified")},
 		JSONType:    "boolean",
 		Description: "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.",
@@ -29376,6 +29461,51 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
 		JSONType:    "string",
 		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes")},
+		JSONType:    "object",
+		Description: "Changes to files used by Go embed in this design compared with the same baseline. Present when at least one embedded file changed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "Files included in path order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Files included in path order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "How the file changed relative to the design baseline.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("size_bytes")},
+		JSONType:    "integer",
+		Description: "Size of the current file, or of the baseline file if it was removed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Complete UTF-8 text from the baseline when it fits within the preview budget.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Complete UTF-8 text from the current design when it fits within the preview budget.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("remaining")},
+		JSONType:    "integer",
+		Description: "Number of changed embedded files left out to keep this result within its byte budget.",
 	},
 }
 var getTestRepairAssignmentPayloadFields = []tools.FieldMetadata{
@@ -56083,6 +56213,9 @@ func MarshalGetBriefResult(v *GetBriefResult) ([]byte, error) {
 	if in.RepositoryScope != nil {
 		out.RepositoryScope = encodeRepositoryScopeToRepositoryScopeTransport(in.RepositoryScope)
 	}
+	if in.RepositoryDocuments != nil {
+		out.RepositoryDocuments = encodeRepositoryDocumentWindowToRepositoryDocumentWindowTransport(in.RepositoryDocuments)
+	}
 	if in.Outcomes != nil {
 		out.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport(in.Outcomes)
 	}
@@ -56129,6 +56262,9 @@ func UnmarshalGetBriefResult(data []byte) (*GetBriefResult, error) {
 	}
 	if in.RepositoryScope != nil {
 		out.RepositoryScope = decodeRepositoryScopeTransportToRepositoryScope(in.RepositoryScope)
+	}
+	if in.RepositoryDocuments != nil {
+		out.RepositoryDocuments = decodeRepositoryDocumentWindowTransportToRepositoryDocumentWindow(in.RepositoryDocuments)
 	}
 	if in.Outcomes != nil {
 		out.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(in.Outcomes)
@@ -57502,6 +57638,9 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		}
 		out.AgreedPredecessors[i] = encodeBuildAgreementToBuildAgreementTransport(val)
 	}
+	if in.RepositoryDocuments != nil {
+		out.RepositoryDocuments = encodeRepositoryDocumentCatalogToRepositoryDocumentCatalogTransport(in.RepositoryDocuments)
+	}
 	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticTransport, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
 		if val == nil {
@@ -57626,6 +57765,9 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		}
 		out.Changes[i] = encodeStudioChangeToStudioChangeTransport(val)
 	}
+	if in.EmbeddedDesignChanges != nil {
+		out.EmbeddedDesignChanges = encodeEmbeddedDesignChangesToEmbeddedDesignChangesTransport(in.EmbeddedDesignChanges)
+	}
 	return json.Marshal(out)
 }
 
@@ -57680,6 +57822,9 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.AgreedPredecessors[i] = decodeBuildAgreementTransportToBuildAgreement(val)
+	}
+	if in.RepositoryDocuments != nil {
+		out.RepositoryDocuments = decodeRepositoryDocumentCatalogTransportToRepositoryDocumentCatalog(in.RepositoryDocuments)
 	}
 	out.Diagnostics = make([]*StudioDesignDiagnostic, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
@@ -57804,6 +57949,9 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.Changes[i] = decodeStudioChangeTransportToStudioChange(val)
+	}
+	if in.EmbeddedDesignChanges != nil {
+		out.EmbeddedDesignChanges = decodeEmbeddedDesignChangesTransportToEmbeddedDesignChanges(in.EmbeddedDesignChanges)
 	}
 	return out, nil
 }
@@ -73927,6 +74075,13 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "repository_documents":
+			if err := validateGetBriefResultRepositoryDocumentWindowTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Committed Markdown references for the Architect, using the authorized repository scope when present.",
+			); err != nil {
+				return err
+			}
 		case "repository_scope":
 			if err := validateGetBriefResultRepositoryScopeTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -73942,6 +74097,7 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 				"change_id",
 				"next_action",
 				"outcomes",
+				"repository_documents",
 				"repository_scope",
 			})
 		}
@@ -74191,6 +74347,186 @@ func validateGetBriefResultBriefSourceReadTransportJSONValue(path string, value 
 				"locator",
 				"observed",
 				"read_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultRepositoryDocumentWindowTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultRepositoryDocumentWindowTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "catalog":
+			if err := validateGetBriefResultRepositoryDocumentCatalogTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The first paths, up to 40 paths and 4 KiB in the serialized path array.",
+			); err != nil {
+				return err
+			}
+		case "folders":
+			if err := validateGetBriefResultRepositoryDocumentWindowTransportFoldersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.",
+			); err != nil {
+				return err
+			}
+		case "remaining":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact number of paths after the shown paths.",
+			); err != nil {
+				return err
+			}
+		case "remaining_folders":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of additional folders omitted from the folder counts.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"catalog",
+				"folders",
+				"remaining",
+				"remaining_folders",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultRepositoryDocumentCatalogTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultRepositoryDocumentCatalogTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit whose paths are listed. Omitted when Git could not identify a commit.",
+			); err != nil {
+				return err
+			}
+		case "paths":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether Git completed the listing.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"paths",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultRepositoryDocumentWindowTransportFoldersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultRepositoryDocumentWindowTransportFoldersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBriefResultRepositoryDocumentFolderTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultRepositoryDocumentFolderTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultRepositoryDocumentFolderTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Additional paths directly in this folder.",
+			); err != nil {
+				return err
+			}
+		case "folder":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Folder relative to the project folder, or . for the project folder itself.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"count",
+				"folder",
 			})
 		}
 	}
@@ -76531,7 +76867,7 @@ func validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(path stri
 	case "ended_managed":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "needs_attention":
-		return validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
+		return validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
 	case "unavailable":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "working_copy_review":
@@ -79154,6 +79490,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "embedded_design_changes":
+			if err := validateGetStudioSnapshotResultEmbeddedDesignChangesTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Changes to files used by Go embed in this design compared with the same baseline. Present when at least one embedded file changed.",
+			); err != nil {
+				return err
+			}
 		case "flows":
 			if err := validateGetStudioSnapshotResultRootFlowsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -79221,6 +79564,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Latest system design evaluation state.",
+			); err != nil {
+				return err
+			}
+		case "repository_documents":
+			if err := validateGetBriefResultRepositoryDocumentCatalogTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Read-only repository Markdown paths at head_commit for the user in Current design.",
 			); err != nil {
 				return err
 			}
@@ -79304,6 +79654,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"defects_to_recheck",
 				"design_docs",
 				"diagnostics",
+				"embedded_design_changes",
 				"flows",
 				"head_commit",
 				"head_verified",
@@ -79314,6 +79665,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"pulse_pools",
 				"pulse_streams",
 				"refresh_state",
+				"repository_documents",
 				"request_revision",
 				"service_contracts",
 				"services_views",
@@ -80151,6 +80503,142 @@ func validateGetStudioSnapshotResultStudioDesignDocRefTransportJSONValue(path st
 				"kind",
 				"line",
 				"target",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultEmbeddedDesignChangesTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultEmbeddedDesignChangesTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "files":
+			if err := validateGetStudioSnapshotResultEmbeddedDesignChangesTransportFilesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Files included in path order.",
+			); err != nil {
+				return err
+			}
+		case "remaining":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of changed embedded files left out to keep this result within its byte budget.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"files",
+				"remaining",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultEmbeddedDesignChangesTransportFilesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultEmbeddedDesignChangesTransportFilesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultEmbeddedDesignChangeTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultEmbeddedDesignChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultEmbeddedDesignChangeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "after":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete UTF-8 text from the current design when it fits within the preview budget.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete UTF-8 text from the baseline when it fits within the preview budget.",
+			); err != nil {
+				return err
+			}
+		case "change":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the file changed relative to the design baseline.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path relative to the project's Go module.",
+			); err != nil {
+				return err
+			}
+		case "size_bytes":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Size of the current file, or of the baseline file if it was removed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"after",
+				"before",
+				"change",
+				"path",
+				"size_bytes",
 			})
 		}
 	}
@@ -87154,6 +87642,46 @@ func decodeNewServiceTransportToNewService(v *toolhttp.NewServiceTransport) *New
 
 	return res
 }
+func decodeRepositoryDocumentWindowTransportToRepositoryDocumentWindow(v *toolhttp.RepositoryDocumentWindowTransport) *RepositoryDocumentWindow {
+	res := &RepositoryDocumentWindow{
+		Remaining:        *v.Remaining,
+		RemainingFolders: *v.RemainingFolders,
+	}
+	res.Catalog = decodeRepositoryDocumentCatalogTransportToRepositoryDocumentCatalog(v.Catalog)
+	res.Folders = make([]*RepositoryDocumentFolder, len(v.Folders))
+	for i, val := range v.Folders {
+		if val == nil {
+			res.Folders[i] = nil
+			continue
+		}
+		res.Folders[i] = decodeRepositoryDocumentFolderTransportToRepositoryDocumentFolder(val)
+	}
+
+	return res
+}
+func decodeRepositoryDocumentCatalogTransportToRepositoryDocumentCatalog(v *toolhttp.RepositoryDocumentCatalogTransport) *RepositoryDocumentCatalog {
+	res := &RepositoryDocumentCatalog{
+		State: *v.State,
+	}
+	if v.Commit != nil {
+		commit := RepositoryCommit(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+func decodeRepositoryDocumentFolderTransportToRepositoryDocumentFolder(v *toolhttp.RepositoryDocumentFolderTransport) *RepositoryDocumentFolder {
+	res := &RepositoryDocumentFolder{
+		Folder: *v.Folder,
+		Count:  *v.Count,
+	}
+
+	return res
+}
 func decodeBriefOutcomesTransportToBriefOutcomes(v *toolhttp.BriefOutcomesTransport) *BriefOutcomes {
 	res := &BriefOutcomes{
 		Revision: *v.Revision,
@@ -87245,6 +87773,46 @@ func encodeExistingServiceToExistingServiceTransport(v *ExistingService) *toolht
 }
 func encodeNewServiceToNewServiceTransport(v *NewService) *toolhttp.NewServiceTransport {
 	res := &toolhttp.NewServiceTransport{}
+
+	return res
+}
+func encodeRepositoryDocumentWindowToRepositoryDocumentWindowTransport(v *RepositoryDocumentWindow) *toolhttp.RepositoryDocumentWindowTransport {
+	res := &toolhttp.RepositoryDocumentWindowTransport{
+		Remaining:        &v.Remaining,
+		RemainingFolders: &v.RemainingFolders,
+	}
+	res.Catalog = encodeRepositoryDocumentCatalogToRepositoryDocumentCatalogTransport(v.Catalog)
+	res.Folders = make([]*toolhttp.RepositoryDocumentFolderTransport, len(v.Folders))
+	for i, val := range v.Folders {
+		if val == nil {
+			res.Folders[i] = nil
+			continue
+		}
+		res.Folders[i] = encodeRepositoryDocumentFolderToRepositoryDocumentFolderTransport(val)
+	}
+
+	return res
+}
+func encodeRepositoryDocumentCatalogToRepositoryDocumentCatalogTransport(v *RepositoryDocumentCatalog) *toolhttp.RepositoryDocumentCatalogTransport {
+	res := &toolhttp.RepositoryDocumentCatalogTransport{
+		State: &v.State,
+	}
+	if v.Commit != nil {
+		commit := toolhttp.RepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+func encodeRepositoryDocumentFolderToRepositoryDocumentFolderTransport(v *RepositoryDocumentFolder) *toolhttp.RepositoryDocumentFolderTransport {
+	res := &toolhttp.RepositoryDocumentFolderTransport{
+		Folder: &v.Folder,
+		Count:  &v.Count,
+	}
 
 	return res
 }
@@ -90604,6 +91172,32 @@ func decodeStudioDesignDocRefTransportToStudioDesignDocRef(v *toolhttp.StudioDes
 
 	return res
 }
+func decodeEmbeddedDesignChangesTransportToEmbeddedDesignChanges(v *toolhttp.EmbeddedDesignChangesTransport) *EmbeddedDesignChanges {
+	res := &EmbeddedDesignChanges{
+		Remaining: *v.Remaining,
+	}
+	res.Files = make([]*EmbeddedDesignChange, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = decodeEmbeddedDesignChangeTransportToEmbeddedDesignChange(val)
+	}
+
+	return res
+}
+func decodeEmbeddedDesignChangeTransportToEmbeddedDesignChange(v *toolhttp.EmbeddedDesignChangeTransport) *EmbeddedDesignChange {
+	res := &EmbeddedDesignChange{
+		Path:      *v.Path,
+		Change:    *v.Change,
+		SizeBytes: *v.SizeBytes,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
 func encodeStudioModelViewToStudioModelViewTransport(v *StudioModelView) *toolhttp.StudioModelViewTransport {
 	res := &toolhttp.StudioModelViewTransport{
 		ViewKey: &v.ViewKey,
@@ -91513,6 +92107,32 @@ func encodeStudioDesignDocRefToStudioDesignDocRefTransport(v *StudioDesignDocRef
 		Line:   &v.Line,
 		Kind:   &v.Kind,
 		Target: &v.Target,
+	}
+
+	return res
+}
+func encodeEmbeddedDesignChangesToEmbeddedDesignChangesTransport(v *EmbeddedDesignChanges) *toolhttp.EmbeddedDesignChangesTransport {
+	res := &toolhttp.EmbeddedDesignChangesTransport{
+		Remaining: &v.Remaining,
+	}
+	res.Files = make([]*toolhttp.EmbeddedDesignChangeTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(val)
+	}
+
+	return res
+}
+func encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(v *EmbeddedDesignChange) *toolhttp.EmbeddedDesignChangeTransport {
+	res := &toolhttp.EmbeddedDesignChangeTransport{
+		Path:      &v.Path,
+		Change:    &v.Change,
+		SizeBytes: &v.SizeBytes,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res

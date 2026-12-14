@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
 
 // maxSuiteResultBytes bounds what the server allocates when reading one
@@ -195,7 +197,7 @@ func retainSuiteOutputs(_ *generator.Plan, files []*codegen.File) ([]*codegen.Fi
 const suiteTopologySetup = `
 	var topology *c4Topology
 	var generation *c4Generation
-	if model := evaluatedStudioModel(); model != nil {
+	if model, _ := evaluatedStudioModel(); model != nil {
 		{{SUITE_PULSE}}
 		generation, err = newC4Generation(goaexpr.Root, model.Model, {{SUITE_RESOURCES}})
 		if err != nil { fail(err) }
@@ -226,8 +228,8 @@ func (e *Evaluator) EvaluateSuite(
 ) (*SuiteEvaluation, error) {
 	var result SuiteEvaluation
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
-		deps, err := runProgram(ctx, files, workDir, e.buildCacheDir,
-			func(map[string]bool) map[string]string {
+		deps, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
+			func(designLoad) map[string]string {
 				return map[string]string{"main.go": suiteEvaluationSource}
 			},
 			programExecution{
@@ -264,9 +266,10 @@ func (e *Evaluator) GenerateSuite(
 	}
 	var result map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
-		_, err := runProgram(ctx, files, workDir, e.buildCacheDir,
-			func(loaded map[string]bool) map[string]string {
-				return suiteGenerationProgram(isC4Base && loaded[harnessModelModule], loaded[harnessStoryModule])
+		_, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
+			func(loaded designLoad) map[string]string {
+				return suiteGenerationProgram(isC4Base && loaded.modules[harnessModelModule],
+					loaded.modules[harnessStoryModule], loaded)
 			},
 			programExecution{
 				isGeneration:        true,
@@ -299,12 +302,14 @@ func (e *Evaluator) GenerateSuite(
 // suiteGenerationProgram extends the standalone Goa generator only for C4
 // systems. Loading the same embedded selection code keeps the two entry
 // points consistent even though the evaluator is a distinct Go module.
-func suiteGenerationProgram(c4, pulse bool) map[string]string {
+func suiteGenerationProgram(c4, pulse bool, loaded designLoad) map[string]string {
 	imports, setup, output := "", "", "retainSuiteOutputs"
 	native, validate := "false", ""
 	program := make(map[string]string)
 	if c4 {
-		program = generateProgram(studioGeneration{model: true, clients: true, pulse: pulse})
+		program = generateProgram(studioGeneration{
+			model: true, clients: true, pulse: pulse, legacyModel: loaded,
+		})
 		imports, output = `_ "goa.design/goa-ai/codegen/mcp"
 	goaexpr "goa.design/goa/v3/expr"`, suiteTopologyOutput
 		native = "needsExternalProtobuf(generation)"
@@ -352,28 +357,24 @@ func readSuiteResult(stateDir string, result *SuiteEvaluation) (err error) {
 
 // validateSuiteClosure admits only the saved contract and its manifests. It
 // returns the system module name for the one local replacement eval may use.
-func validateSuiteClosure(base ContractFilesClosure) (string, error) {
+func validateSuiteClosure(base ContractFilesClosure) (*modfile.File, error) {
 	if base.DesignDeps == nil {
-		return "", errors.New("the agreed system has no resolved design dependency inventory")
+		return nil, errors.New("the agreed system has no resolved design dependency inventory")
 	}
 	if err := validateModuleManifests(base.Manifests); err != nil {
-		return "", err
+		return nil, err
 	}
 	hasDesignPackage := false
 	for _, name := range slices.Sorted(maps.Keys(base.Files)) {
 		if !IsContractClosurePath(name) {
-			return "", fmt.Errorf("file %q is outside the agreed contract closure", name)
+			return nil, fmt.Errorf("file %q is outside the agreed contract closure", name)
 		}
 		if path.Dir(name) == "design" {
 			hasDesignPackage = true
 		}
 	}
 	if !hasDesignPackage {
-		return "", errors.New("the agreed contract closure has no design/*.go file")
+		return nil, errors.New("the agreed contract closure has no design/*.go file")
 	}
-	mod, err := parseSnapshotModule(base.Manifests, "")
-	if err != nil {
-		return "", err
-	}
-	return mod.Module.Mod.Path, nil
+	return parseSnapshotModule(base.Manifests, nil)
 }

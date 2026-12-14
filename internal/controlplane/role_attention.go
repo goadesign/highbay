@@ -149,6 +149,9 @@ func workspaceRoleAttention(role *genhighbay.TeamRoleState, ctx roleAttentionCon
 			return "silent", "No status reported yet in terminal", true
 		}
 	}
+	if !roleSuppressed(role, ctx) && role.FirstTurnWithoutTools {
+		return "first_turn_without_tools", "Finished the first turn without using Highbay's tools", true
+	}
 	if roleOwesErrorRecovery(role, ctx) {
 		return "error", "Agent session failed", true
 	}
@@ -169,14 +172,13 @@ func buildWorkerBlocker(
 	if team.EndedManagedWorkers[role.Handle] {
 		return genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{}), true
 	}
-	if reason, needs := roleNeedsUserInput(role, ctx); needs && role.HasTerminal {
-		return genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: reason}), true
-	}
-	if roleOwesErrorRecovery(role, ctx) {
+	if kind, _, needs := workspaceRoleAttention(role, ctx); needs {
 		if role.HasTerminal {
-			return genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: "error"}), true
+			return genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: kind}), true
 		}
-		return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
+		if kind == "error" {
+			return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
+		}
 	}
 	if role.State == "ended" || role.State == "not_started" {
 		return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
@@ -187,13 +189,16 @@ func buildWorkerBlocker(
 // projectStatusRoleAttention summarizes the first role needing user input or
 // error recovery for ProjectStatus.
 func projectStatusRoleAttention(role *genhighbay.TeamRoleState, ctx roleAttentionContext) string {
-	if _, needs := roleNeedsUserInput(role, ctx); needs {
+	switch kind, _, _ := workspaceRoleAttention(role, ctx); kind {
+	case "":
+		return ""
+	case "error":
+		return projectRoleErrorAttention(role.Role)
+	case "first_turn_without_tools":
+		return "Restart the managed agent that finished its first turn without using Highbay's tools."
+	default:
 		return projectRoleAttention(role.Role)
 	}
-	if roleOwesErrorRecovery(role, ctx) {
-		return projectRoleErrorAttention(role.Role)
-	}
-	return ""
 }
 
 // projectStatusPersonQuestionAttention summarizes the first open person

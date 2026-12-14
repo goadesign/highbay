@@ -116,6 +116,7 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("adoption", WorkspaceAdoption, "Current repository facts and the permitted next step during first-use repository setup.")
 	Attribute("next_action", BriefNextActionOutcome, "Who acts next for this brief's repository setup and the exact step, derived from the adoption and the saved repository scope. Present exactly when adoption is present (the Architect's read); the Skeptic's read carries neither.")
 	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request.")
+	Attribute("repository_documents", RepositoryDocumentWindow, "Committed Markdown references for the Architect, using the authorized repository scope when present.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Required("change_id", "brief", "attachments")
 })
@@ -139,7 +140,7 @@ func briefMethods() {
 		Result(SubmittedBrief)
 		Error("conflict", ErrorResult, "This submission key already saved different words or files.")
 		Error("unprocessable", ErrorResult, "A supplied design agent choice does not match a supported installed client and its options.")
-		Error("team_unavailable", ErrorResult, "Highbay could not save the supplied design agent preferences before accepting the brief.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check a selected design client's launch options or save its preference before accepting the brief.")
 		HTTP(func() {
 			POST("/changes/briefs")
 			Response(StatusCreated)
@@ -157,7 +158,7 @@ func briefMethods() {
 		Result(SubmittedBrief)
 		Error("conflict", ErrorResult, "The observed commit has changed or the submission key already saved different input.")
 		Error("unprocessable", ErrorResult, "The repository or a supplied agent choice is not ready to begin design.")
-		Error("team_unavailable", ErrorResult, "Highbay could not save the supplied design role preferences.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check a selected design client's launch options or save its preference before accepting the brief.")
 		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
 		Error("unavailable", ErrorResult, "The project server is shutting down.")
 		HTTP(func() {
@@ -226,7 +227,7 @@ func briefMethods() {
 			Required("change_id")
 		})
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
-		Error("team_unavailable", ErrorResult, "The project channel or the Architect could not be reached.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.")
 		Error("unprocessable", ErrorResult, "The Architect's selected client or permissions prevent starting it. The message explains how to recover.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/send")
@@ -258,7 +259,7 @@ func briefMethods() {
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
 		Error("unprocessable", ErrorResult, "The owner selected migration before this feature can be read for design.")
-		Tool("get_brief", "Read the person's original words and local attachment paths for a change.")
+		Tool("get_brief", "Read the person's original words, local attachment paths, and the Architect's committed repository Markdown references for a change.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)

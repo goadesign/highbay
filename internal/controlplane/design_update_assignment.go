@@ -13,6 +13,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/renameat"
 	"go.opentelemetry.io/otel/codes"
 	"golang.org/x/sys/unix"
@@ -79,7 +80,11 @@ func (c *ControlPlane) takeDesignUpdate(
 	}
 	var prepared string
 	if attention == nil {
-		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files)
+		commit := record.latest().designCommit
+		if restore, ok := update.Item.Input.AsRestore(); ok {
+			commit = record.designAtRevision(restore.TargetRevision)
+		}
+		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files, commit)
 		if err != nil {
 			return nil, err
 		}
@@ -309,7 +314,7 @@ func (s *cardStore) designUpdateInputPath(changeID, updateID, revision string) s
 
 // stageDesignUpdateInputs builds a complete source tree before it becomes visible.
 func (s *cardStore) stageDesignUpdateInputs(
-	ctx context.Context, update savedDesignUpdate, files map[string]string,
+	ctx context.Context, update savedDesignUpdate, files map[string]string, sourceCommit string,
 ) (_ string, retErr error) {
 	directory, err := os.MkdirTemp(s.dir, ".design-update-*")
 	if err != nil {
@@ -337,6 +342,17 @@ func (s *cardStore) stageDesignUpdateInputs(
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	authored, manifests := splitAuthoredAndManifests(files)
+	if sourceCommit != "" && len(authored) > 0 {
+		original, err := s.readAuthoredDesign(ctx, sourceCommit)
+		if err != nil {
+			return "", err
+		}
+		assets := gitread.NewModuleSource(ctx, filepath.Join(s.dir, designRepoName), "", sourceCommit)
+		defer func() { retErr = errors.Join(retErr, assets.Close()) }()
+		if err := writeDesignAssets(ctx, root, original, assets); err != nil {
+			return "", err
+		}
+	}
 	if err := writeBuildDesign(ctx, root, authored); err != nil {
 		return "", err
 	}

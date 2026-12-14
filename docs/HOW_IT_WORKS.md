@@ -63,9 +63,16 @@ For an existing Go module (plain Go, a Goa repository with a custom layout, or a
 Goa repository already following the Golden Path), **Discover** shows the
 observed repository class, module path, commit, and any readiness findings:
 
-- **Blockers** (such as no initial Git commit, `go.work`, local `replace`
-  directives, nested Go modules, or uncommitted `go.mod`/design files) pause
+- **Blockers** (such as no initial Git commit, `go.work`, or a `replace`
+  directive that points outside the selected Go module) pause
   starting until you resolve them and select **Check again**.
+- **Local Go dependencies** can live in the same repository. A root `go.mod`
+  directive such as `replace example.com/shared => ./shared` uses the
+  committed module in `shared/`. Discover allows independent nested modules.
+- An authored Go design can embed files from its own package. Highbay copies
+  the matching files to the Architect's draft and saves the exact bytes with
+  each evaluated version. Open **Before and after** to review changed files
+  and short text previews.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
   the observed commit inside the project server. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request
@@ -127,8 +134,9 @@ press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full
 dock. The Architect receives a plain note. Use `@Skeptic` or `@Tester` to
 address that agent, `@Builder(billing-v2)` to address the Builder for that
 service, or `@all` to address the whole channel. Clicking an agent's name
-focuses its latest message in **Project channel**; open **Agents** and choose
-**Terminals** when you want direct terminal access. When you reply to an
+focuses its latest message in **Project channel**. To see the live session,
+open **Activity** in **Agents** and choose **Open terminal** on the agent's
+card. When you reply to an
 Architect or Skeptic that stopped, Highbay starts a replacement to read the
 reply. Builders and Testers with a current assignment can be started from
 the delivery line. The browser keeps your reading position as messages
@@ -294,6 +302,11 @@ its architecture view, **Arrange layout** lets you move items, and **Save
 layout** writes the arrangement to `diagram/layout.json` when the working tree
 is clean.
 
+In **Design doc**, **Repository docs** lists the Markdown committed at the
+top of the project folder or under its `docs/`. Choose a file to read the committed text,
+even when the Goa design cannot be evaluated. The Architect gets the first
+paths and the folders with more documents when opening a saved request.
+
 You agree to one exact version of the proposal and its answers. If the
 Architect revises an agreed design, the new proposal waits alongside the
 agreed design. You can adopt the proposal or decline it. Your design decision
@@ -422,13 +435,20 @@ permission, questions, blocked terminal input, non-responding
 agents that owe work, failed active sessions, and questions agents asked
 you), and passing verifications. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
-to find Project channel, Terminals, and Models, or press `Command+J` (`Ctrl+J`)
-from any view to send a quick message. Selecting an agent focuses its latest
-message in **Project channel**; use **Terminals** under **Agents** (or **Open
-terminal** when an agent needs input) to open its terminal. An attached
+to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
+from any view to send a quick message. In Activity, the agent's card shows its
+latest project message. Choose **Reply** to answer on the card, or **Open in
+Project channel** to read the message in context. Choose **Open terminal** to
+see the live session and use the switcher to open another agent's terminal. An attached
 terminal opens read-only. Reply in the window where you started it. Use Models
 to save a choice for the next start or restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
+
+If a managed agent finishes its first assigned turn without using Highbay's
+tools, **Needs you** links to its restart action. For example, choose **Open
+activity**, then **Restart Architect**. The replacement receives the request
+if it still needs to be opened. A tool call from the current agent also
+clears the notice.
 
 For a question an agent asks you, **Needs you** shows the question. Open the
 message to read it in Project channel and reply in its thread; replying
@@ -436,6 +456,14 @@ records your answer for the asker and wakes them. The question clears when
 you reply, when you dismiss it, or when the asker withdraws it.
 
 ## Workspace reference
+
+Open **Agents** to see work happening outside the stage you are reading.
+**Activity** and **Project channel** share the panel below the stage. When you
+open Activity, the panel fits its cards. The panel keeps its opening height as
+work changes or you switch tabs. On desktop, drag the panel's top edge to choose
+more room, or choose **Expand** in a terminal. On a phone, **Open terminal**
+fills the screen. **All agents** returns to the Activity cards. For **Models**,
+use the desktop panel header or open **Design agents** while composing a request.
 
 Open **Reference** (`?`) in the top bar to see what the design terms mean. When
 you are reading a saved design, Reference includes examples from that revision.

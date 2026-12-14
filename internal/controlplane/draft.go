@@ -19,6 +19,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 // committedDesignCanonicalError preserves a failed canonicalization's actual
@@ -53,7 +54,7 @@ func (e *committedDesignCanonicalError) Unwrap() error { return e.cause }
 // through the same materialization and lock owner used by UpdateDraft.
 func (c *ControlPlane) readDraftSnapshot(
 	ctx context.Context, wsDir string, wsDev, wsIno uint64,
-) (files map[string]string, saved madeFromRecord, err error) {
+) (files map[string]string, saved madeFromRecord, prepared preparedDesignCommit, err error) {
 	err = c.withDraftSnapshot(ctx, wsDir, wsDev, wsIno, func(_ *os.Root, draft *os.Root, list madeFromRecord) error {
 		var readErr error
 		files, readErr = designversion.ReadDraft(filepath.Join(wsDir, draftFolderName), draft)
@@ -61,9 +62,20 @@ func (c *ControlPlane) readDraftSnapshot(
 		if readErr != nil {
 			return genhighbay.MakeUnprocessable(readErr)
 		}
+		source := designeval.SourceFromRoot(draft)
+		paths, readErr := designeval.EmbeddedDesignPaths(ctx, files, source)
+		if readErr != nil {
+			return genhighbay.MakeUnprocessable(readErr)
+		}
+		if len(paths) > 0 {
+			prepared, readErr = c.cards.prepareDesignTree(ctx, files, embeddedDesignInputs{names: paths, source: source})
+			if readErr != nil {
+				return readErr
+			}
+		}
 		return nil
 	})
-	return files, saved, err
+	return files, saved, prepared, err
 }
 
 // withDraftSnapshot owns materialization, workspace identity and the draft/list
@@ -153,8 +165,9 @@ func (c *ControlPlane) withDraftSnapshot(
 	if remake {
 		var restoredDesign map[string]string
 		var restoredHistory *madeFromSnapshot
+		var restoredCommit string
 		if !fromProject {
-			restoredDesign, restoredHistory, err = c.newestDraftDesign(ctx, list.Start, list.Entries)
+			restoredDesign, restoredHistory, restoredCommit, err = c.newestDraftDesign(ctx, list.Start, list.Entries)
 			if err != nil {
 				return err
 			}
@@ -198,7 +211,7 @@ func (c *ControlPlane) withDraftSnapshot(
 				))
 			}
 		}
-		if err := c.makeDraft(wsDir, project, &list, restoredDesign, restoredHistory, fromProject, commit, committed,
+		if err := c.makeDraft(ctx, wsDir, project, &list, restoredDesign, restoredHistory, restoredCommit, fromProject, commit, committed,
 			draftInfo, markerMissing); err != nil {
 			return genhighbay.MakeUnprocessable(err)
 		}
@@ -213,16 +226,17 @@ func (c *ControlPlane) withDraftSnapshot(
 // makeDraft prepares a complete module with its ignore written first, saves
 // all new blobs and one list write, then publishes the folder. draftMu is held.
 func (c *ControlPlane) makeDraft(
-	wsDir string, project *os.Root, list *madeFromRecord,
-	design map[string]string, restored *madeFromSnapshot, fromProject bool,
+	ctx context.Context, wsDir string, project *os.Root, list *madeFromRecord,
+	design map[string]string, restored *madeFromSnapshot, restoredCommit string, fromProject bool,
 	commit string, committed map[string]string,
 	draftInfo fs.FileInfo, markerMissing bool,
-) error {
+) (retErr error) {
 	var err error
 	if restored != nil {
 		cloned := cloneMadeFromSnapshot(restored)
 		list.ProjectCommit = cloned.ProjectCommit
 		list.Entries = cloned.Entries
+		list.Embedded = cloned.Embedded
 	}
 	var files map[string]string
 	usingProject := design == nil
@@ -284,6 +298,21 @@ func (c *ControlPlane) makeDraft(
 		}
 		_, writeErr := f.WriteString(staged[file])
 		if err := errors.Join(writeErr, f.Sync(), f.Close()); err != nil {
+			return errors.Join(err, stage.Close())
+		}
+	}
+	assetSource := designeval.SourceFromRoot(project)
+	if restoredCommit != "" {
+		source := gitread.NewModuleSource(ctx, filepath.Join(c.cards.dir, designRepoName), "", restoredCommit)
+		defer func() { retErr = errors.Join(retErr, source.Close()) }()
+		assetSource = source
+	}
+	if err := writeDesignAssets(ctx, stage, design, assetSource); err != nil {
+		return errors.Join(err, stage.Close())
+	}
+	if usingProject {
+		list.Embedded, err = embeddedDesignHashes(ctx, design, designeval.SourceFromRoot(stage))
+		if err != nil {
 			return errors.Join(err, stage.Close())
 		}
 	}
@@ -376,12 +405,12 @@ func (c *ControlPlane) enterDraftVersion(
 // and ignores declined revisions because the card owner no longer stores them.
 func (c *ControlPlane) newestDraftDesign(
 	ctx context.Context, start madeFromStart, entries map[string][]madeFromVersion,
-) (map[string]string, *madeFromSnapshot, error) {
+) (map[string]string, *madeFromSnapshot, string, error) {
 	c.mu.RLock()
 	records, err := c.cards.all()
 	c.mu.RUnlock()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	slices.SortStableFunc(records, func(a, b storedChangeCard) int { return b.savedAt.Compare(a.savedAt) })
 	for _, record := range records {
@@ -392,14 +421,14 @@ func (c *ControlPlane) newestDraftDesign(
 		for _, revision := range revisions {
 			design, matching, err := c.designInDraftHistory(ctx, revision, start, entries)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, "", err
 			}
 			if matching {
-				return design, revision.madeFrom, nil
+				return design, revision.madeFrom, revision.designCommit, nil
 			}
 		}
 	}
-	return nil, nil, nil
+	return nil, nil, "", nil
 }
 
 // designInDraftHistory reads a saved design only within the same draft

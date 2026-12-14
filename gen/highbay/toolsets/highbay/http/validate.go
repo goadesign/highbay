@@ -931,6 +931,11 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RepositoryDocuments != nil {
+		if err2 := ValidateRepositoryDocumentWindowTransport(body.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Outcomes != nil {
 		if err2 := ValidateBriefOutcomesTransport(body.Outcomes); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -1549,6 +1554,11 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 			}
 		}
 	}
+	if body.RepositoryDocuments != nil {
+		if err2 := ValidateRepositoryDocumentCatalogTransport(body.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.RefreshState != nil {
 		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
@@ -1678,6 +1688,11 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 			if err2 := ValidateStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.EmbeddedDesignChanges != nil {
+		if err2 := ValidateEmbeddedDesignChangesTransport(body.EmbeddedDesignChanges); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -4349,8 +4364,8 @@ func ValidateBuildWorkerBlockNeedsAttentionTransport(body *BuildWorkerBlockNeeds
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if body.Reason != nil {
-		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error" || *body.Reason == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return
@@ -5969,6 +5984,58 @@ func ValidateEarlyAgreementReviewTransport(body *EarlyAgreementReviewTransport) 
 	return
 }
 
+// ValidateEmbeddedDesignChangeTransport runs the validations defined on EmbeddedDesignChangeTransport.
+func ValidateEmbeddedDesignChangeTransport(body *EmbeddedDesignChangeTransport) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if body.SizeBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("size_bytes", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *body.Change, []any{"added", "modified", "removed"}))
+		}
+	}
+	if body.SizeBytes != nil {
+		if *body.SizeBytes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.size_bytes", *body.SizeBytes, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateEmbeddedDesignChangesTransport runs the validations defined on EmbeddedDesignChangesTransport.
+func ValidateEmbeddedDesignChangesTransport(body *EmbeddedDesignChangesTransport) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := ValidateEmbeddedDesignChangeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *body.Remaining, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateExistingServiceTransport runs the validations defined on ExistingServiceTransport.
 func ValidateExistingServiceTransport(body *ExistingServiceTransport) (err error) {
 	if body.PackageDir == nil {
@@ -7176,6 +7243,80 @@ func ValidateRepositoryCommitTransport(body RepositoryCommitTransport) (err erro
 	return
 }
 
+// ValidateRepositoryDocumentCatalogTransport runs the validations defined on RepositoryDocumentCatalogTransport.
+func ValidateRepositoryDocumentCatalogTransport(body *RepositoryDocumentCatalogTransport) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "listed" || *body.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryDocumentFolderTransport runs the validations defined on RepositoryDocumentFolderTransport.
+func ValidateRepositoryDocumentFolderTransport(body *RepositoryDocumentFolderTransport) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryDocumentWindowTransport runs the validations defined on RepositoryDocumentWindowTransport.
+func ValidateRepositoryDocumentWindowTransport(body *RepositoryDocumentWindowTransport) (err error) {
+	if body.Catalog == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog", "body"))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	if body.Folders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folders", "body"))
+	}
+	if body.RemainingFolders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_folders", "body"))
+	}
+	if body.Catalog != nil {
+		if err2 := ValidateRepositoryDocumentCatalogTransport(body.Catalog); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *body.Remaining, 0, true))
+		}
+	}
+	for _, e := range body.Folders {
+		if e != nil {
+			if err2 := ValidateRepositoryDocumentFolderTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.RemainingFolders != nil {
+		if *body.RemainingFolders < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_folders", *body.RemainingFolders, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateRepositoryFindingTransport runs the validations defined on RepositoryFindingTransport.
 func ValidateRepositoryFindingTransport(body *RepositoryFindingTransport) (err error) {
 	if body.Code == nil {
@@ -7191,8 +7332,8 @@ func ValidateRepositoryFindingTransport(body *RepositoryFindingTransport) (err e
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "nested_go_modules" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
 		}
 	}
 	if body.Severity != nil {

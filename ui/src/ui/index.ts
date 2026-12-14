@@ -5,7 +5,7 @@ export { useOpenListOrder } from "./open-list-order";
 export { DropdownItem, DropdownMenu } from "./dropdown";
 export { Dock, DockTabActive } from "./dock";
 export { Popover } from "./popover";
-export { AgentChoiceFields, LaunchChoicesBox } from "./launch-choices";
+export { AgentChoiceFields, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";
@@ -32,11 +32,10 @@ export {
   renderProseWithMentions,
 } from "./team-activity";
 export { TerminalPane } from "./terminal";
-export { TerminalOutputLine } from "./terminal-output-line";
 export { ProgressChecklist } from "./progress-checklist";
 export { BuildScopeCard } from "./build-scope-card";
 export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
 
 export {
-  ActivityPanel, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
+  ActivityDetails, ActivitySummary, type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./activity-panel";

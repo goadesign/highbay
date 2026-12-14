@@ -165,6 +165,13 @@ func readContractClosureFromDir(modDir string) (map[string]string, error) {
 			if strings.HasPrefix(d.Name(), ".") && full != modDir {
 				return filepath.SkipDir
 			}
+			if full != modDir {
+				if _, err := os.Lstat(filepath.Join(full, "go.mod")); err == nil {
+					return filepath.SkipDir
+				} else if !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+			}
 			return nil
 		}
 		rel, rErr := filepath.Rel(modDir, full)
@@ -595,13 +602,21 @@ func (c *ControlPlane) stopDependencyTarget(id, step string, failure error) erro
 // importguard and containerized tests under the new base generation.
 func (c *ControlPlane) verifyExportedSliceTest(
 	ctx context.Context, repo, prefix, baseCommit, sliceCommit, serviceKey string,
+	changed []string,
 ) (retErr error) {
 	if c.checker == nil || c.checkWorkDir == "" {
 		return errors.New("check_project is not configured on this server")
 	}
-	invBytes, goModBytes, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
+	invBytes, goModBytes, baseModules, err := readStudioBaseCheckInputs(ctx, repo, prefix, baseCommit, serviceKey)
 	if err != nil {
 		return err
+	}
+	replacementPackages, refusal, err := studioNestedChanges(goModBytes, baseModules, changed)
+	if err != nil {
+		return err
+	}
+	if refusal != "" {
+		return errors.New(refusal)
 	}
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-recheck-*")
 	if err != nil {
@@ -632,22 +647,24 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		return err
 	}
 	spec := checkHelperSpec{
-		Tool:                  checkToolProject,
-		OpID:                  op.id,
-		Dir:                   op.dir,
-		GrantRoot:             op.grantRoot,
-		WorkspaceRel:          op.workspaceRel,
-		WorkspaceDev:          op.workspaceID.dev,
-		WorkspaceIno:          op.workspaceID.ino,
-		GoProxyEnv:            c.goProxyEnv,
-		ModuleCacheDir:        c.checkModuleCacheDir,
-		BuildCacheDir:         c.checkBuildCacheDir,
-		CheckTimeout:          c.checkTimeout,
-		StoredEvaluator:       c.storedEvaluator(),
-		SliceServiceKey:       serviceKey,
-		StudioImportInventory: invBytes,
-		StudioBaseGoMod:       goModBytes,
-		TraceContext:          map[string]string{},
+		Tool:                      checkToolProject,
+		OpID:                      op.id,
+		Dir:                       op.dir,
+		GrantRoot:                 op.grantRoot,
+		WorkspaceRel:              op.workspaceRel,
+		WorkspaceDev:              op.workspaceID.dev,
+		WorkspaceIno:              op.workspaceID.ino,
+		GoProxyEnv:                c.goProxyEnv,
+		ModuleCacheDir:            c.checkModuleCacheDir,
+		BuildCacheDir:             c.checkBuildCacheDir,
+		CheckTimeout:              c.checkTimeout,
+		StoredEvaluator:           c.storedEvaluator(),
+		SliceServiceKey:           serviceKey,
+		StudioImportInventory:     invBytes,
+		StudioBaseGoMod:           goModBytes,
+		StudioBaseModules:         baseModules,
+		StudioReplacementPackages: replacementPackages,
+		TraceContext:              map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)
@@ -676,7 +693,7 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if err != nil {
 		return nil, err
 	}
-	evalAfter, err := c.evaluator.EvaluateSystem(ctx, agreedDesign, newManifests)
+	evalAfter, err := c.evaluateSystemAt(ctx, repo, prefix, prevBaseCommit, "", agreedDesign, newManifests)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
 			"updated dependencies failed system design evaluation: %w", err,
@@ -759,7 +776,7 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if err != nil {
 		return nil, err
 	}
-	generated, err := c.evaluator.Generate(ctx, snapFiles)
+	generated, err := c.evaluator.Generate(ctx, designeval.ModuleSnapshot{Files: snapFiles, Source: designeval.SourceFromRoot(modRoot)})
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("regenerate contracts under updated manifests: %w", err))
 	}

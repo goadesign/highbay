@@ -20,6 +20,13 @@ type CallerKind string
 // always returns a completion callback that the endpoint calls when work returns.
 type OperationObserver func(Principal) func()
 
+// mcpToolObserverKey identifies an observer to invoke after a decoded MCP
+// tool call passes the ordinary operation policy.
+type mcpToolObserverKey struct{}
+
+// mcpToolAdmissionKey carries the observer only while dispatching tools/call.
+type mcpToolAdmissionKey struct{}
+
 // BeginOperation implements the observation part of the transport service.
 func (observe OperationObserver) BeginOperation(principal Principal) func() {
 	return observe(principal)
@@ -115,7 +122,6 @@ var operationRoles = map[string][]CallerKind{
 	"set_parallel_builder_limit": {CallerUser},
 	"set_team_agent_choice":      {CallerUser},
 	"restart_team_role":          {CallerUser},
-	"get_agent_terminal_output":  {CallerUser},
 	"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
 	"get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 	"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
@@ -133,6 +139,7 @@ var operationRoles = map[string][]CallerKind{
 	"decline_revision":           {CallerUser},
 	"get_studio_snapshot":        {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"get_studio_source_index":    {CallerUser},
+	"get_repository_document":    {CallerUser},
 	"submit_design_update":       {CallerUser},
 	"open_design_document":       {CallerUser},
 	"cancel_design_update":       {CallerUser},
@@ -159,6 +166,13 @@ func OperationAllowed(kind CallerKind, operation string) bool {
 	return false
 }
 
+// WithMCPToolObserver observes admitted tools/call requests on this connection.
+// Resource reads and direct HTTP operations use the same policy, but do not
+// enter through the MCP tools/call endpoint.
+func WithMCPToolObserver(ctx context.Context, observe func(Principal)) context.Context {
+	return context.WithValue(ctx, mcpToolObserverKey{}, observe)
+}
+
 // authorizeOperation refuses before the operation touches domain state.
 func authorizeOperation(
 	name string, next goa.Endpoint, recorder trace.Tracer, begin operationActivity,
@@ -177,6 +191,9 @@ func authorizeOperation(
 		principal, ok := PrincipalFromContext(ctx)
 		if !ok || !OperationAllowed(principal.Kind, name) {
 			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
+		}
+		if admitted, ok := ctx.Value(mcpToolAdmissionKey{}).(func(Principal)); ok {
+			admitted(principal)
 		}
 		defer observe(principal)()
 		var accepted bool
@@ -265,12 +282,6 @@ func applyOperationPolicy(
 	e.StartTeamRole = wrap("start_team_role", e.StartTeamRole)
 	e.SetParallelBuilderLimit = wrap("set_parallel_builder_limit", e.SetParallelBuilderLimit)
 	e.SetTeamAgentChoice = wrap("set_team_agent_choice", e.SetTeamAgentChoice)
-	getTerminalOutput := wrap("get_agent_terminal_output", e.GetAgentTerminalOutput)
-	e.GetAgentTerminalOutput = func(ctx context.Context, req any) (any, error) {
-		// The typed assignment is sent in a request body. This read follows
-		// the same local diagnostics policy as the workspace's other reads.
-		return getTerminalOutput(context.WithValue(ctx, operationReadKey{}, true), req)
-	}
 	e.CreateTerminalTicket = wrap("create_terminal_ticket", e.CreateTerminalTicket)
 	e.AttachRoleTerminal = wrap("attach_role_terminal", e.AttachRoleTerminal)
 	e.StartTeamAgents = wrap("start_team_agents", e.StartTeamAgents)
@@ -301,6 +312,7 @@ func applyOperationPolicy(
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)
 	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
 	e.GetStudioSourceIndex = wrap("get_studio_source_index", e.GetStudioSourceIndex)
+	e.GetRepositoryDocument = wrap("get_repository_document", e.GetRepositoryDocument)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)
 	e.CancelDesignUpdate = wrap("cancel_design_update", e.CancelDesignUpdate)

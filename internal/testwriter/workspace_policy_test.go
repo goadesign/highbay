@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
@@ -79,7 +80,7 @@ func TestWrittenCheckUsesStandaloneModulePolicy(t *testing.T) {
 			}
 			t.Cleanup(func() { assert.NoError(t, candidate.RemoveStore(filepath.Join(tmp, "store"))) })
 			var keep bool
-			scenarios, findings, err := checker.listScenarios(t.Context(), wc, base, tmp, src, "eval", ".", nil, &keep)
+			scenarios, findings, err := checker.listScenarios(t.Context(), wc, base, tmp, src, "eval", ".", designeval.ContractFilesClosure{}, &keep)
 			require.NoError(t, err)
 			assert.False(t, keep)
 			if badDependency {

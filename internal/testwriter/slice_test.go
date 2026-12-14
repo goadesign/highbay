@@ -268,7 +268,7 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/correlator/z_escape.go":                      "package correlator\n",
 	})
 	require.NoError(t, os.Symlink("../../go.mod", filepath.Join(repo, "services/intake/z_link.go")))
-	dirtyDisallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, ".", base, "intake")
+	_, dirtyDisallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, repo, ".", base, "intake")
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{
 		"services/correlator/z_escape.go",

@@ -144,36 +144,6 @@
   max-inline-size: 640px;
 }
 
-.verdict-results-card {
-  display: grid;
-  gap: var(--s3);
-}
-.verdict-results-card:has(> .ui-ledger) {
-  gap: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-.verdict-results-card:has(> .ui-ledger) > .ui-ledger {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.verdict-results-card:has(> .ui-ledger) > .verdict-evidence-foot {
-  padding: 10px var(--s4);
-  background: var(--surface-2);
-  border-block-start: 1px solid var(--border);
-}
-.verdict-evidence-foot .workspace-link {
-  justify-content: space-between;
-  font-size: 13.5px;
-}
-.verdict-results-card:has(> .ui-ledger) > .verdict-evidence-foot .workspace-link {
-  inline-size: 100%;
-}
-
 .verdict-next-steps {
   margin: 0;
   padding: 0;

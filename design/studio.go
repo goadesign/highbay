@@ -612,6 +612,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.")
 	Attribute("agreed_predecessors", ArrayOf(BuildAgreement), "The first earlier designs whose current agreements keep the reviewed design and commitments. Stops before the first predecessor that has no matching agreement.")
 	Attribute("head_commit", String, "Repository HEAD commit when subject_kind is repository_head.")
+	Attribute("repository_documents", RepositoryDocumentCatalog, "Read-only repository Markdown paths at head_commit for the user in Current design.")
 	Attribute("head_verified", Boolean, "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.")
 	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
 		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
@@ -648,6 +649,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 		Pattern("^[0-9a-f]{40}$")
 	})
 	Attribute("changes", ArrayOf(StudioChange), "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).")
+	Attribute("embedded_design_changes", EmbeddedDesignChanges, "Changes to files used by Go embed in this design compared with the same baseline. Present when at least one embedded file changed.")
 	Required(
 		"subject_kind",
 		"based_on",
@@ -787,6 +789,8 @@ var WriteBaselineLayoutResult = Type("WriteBaselineLayoutResult", func() {
 
 // studioMethods declares the System Studio HTTP and MCP endpoints on Service("highbay").
 func studioMethods() {
+	repositoryDocumentMethod()
+
 	Method("get_studio_snapshot", func() {
 		Description("Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.")
 		Payload(func() {

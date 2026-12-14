@@ -40,6 +40,10 @@ import (
 	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/project"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type (
@@ -49,6 +53,10 @@ type (
 	stdioSession struct {
 		// role is derived from the working folder.
 		role controlplane.CallerKind
+		// terminal is the Herdr address inherited from the calling terminal.
+		terminal string
+		// tracer records relay phases when the operator configures OTLP export.
+		tracer trace.Tracer
 		// guideDiscovery answers discovery for an interactive guide before it binds.
 		guideDiscovery http.Handler
 		// checkManagedGuide reports on demand whether this session's terminal
@@ -153,7 +161,7 @@ var (
 // runStdio serves MCP on in and out for the coding agent that started
 // `highbay stdio` in its working folder, until in ends or the process gets
 // SIGINT or SIGTERM. Notices go to diagnostics, never to out.
-func runStdio(args []string, in io.Reader, out, diagnostics io.Writer, runtime projectRuntime) error {
+func runStdio(args []string, in io.Reader, out, diagnostics io.Writer, runtime projectRuntime) (err error) {
 	fs := flag.NewFlagSet("stdio", flag.ContinueOnError)
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -171,6 +179,22 @@ func runStdio(args []string, in io.Reader, out, diagnostics io.Writer, runtime p
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	if session.terminal != "" &&
+		(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" || os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") != "") {
+		provider, traceErr := newTraceProvider(ctx, diagnostics, os.Getenv)
+		if traceErr != nil {
+			if _, reportErr := fmt.Fprintln(diagnostics, traceErr); reportErr != nil {
+				return errors.Join(traceErr, reportErr)
+			}
+		} else {
+			session.tracer = provider.Tracer("highbay/stdio")
+			defer func() {
+				shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				err = errors.Join(err, provider.Shutdown(shutdown))
+			}()
+		}
+	}
 	return serveStdioLoop(ctx, in, out, session.dispatch)
 }
 
@@ -191,7 +215,7 @@ func newStdioSessionWithLineage(
 		return nil, fmt.Errorf("resolve the working folder: %w", err)
 	}
 	role, folder := stdioWorkerRole(physical)
-	session := &stdioSession{role: role}
+	session := &stdioSession{role: role, terminal: terminal}
 	if role == controlplane.CallerGuide {
 		session.guideDiscovery = newStdioGuideDiscovery()
 		if terminal != "" {
@@ -265,6 +289,13 @@ func (s *stdioSession) dispatch(
 	if method == "initialize" {
 		s.recordClient(raw.Params)
 	}
+	if s.tracer != nil && (method == "initialize" || method == "tools/list") {
+		var span trace.Span
+		ctx, span = s.tracer.Start(ctx, "highbay.mcp.relay",
+			trace.WithAttributes(attribute.String("herdr.terminal", s.terminal), attribute.String("mcp.method", method)))
+		defer span.End()
+	}
+	span := trace.SpanFromContext(ctx)
 	relay, wasManaged := s.relayAndManaged()
 	managed := wasManaged
 	if relay == nil && s.guideDiscovery != nil {
@@ -276,13 +307,22 @@ func (s *stdioSession) dispatch(
 	}
 	for attempt := 0; ; attempt++ {
 		if relay == nil {
+			start := time.Now()
 			var err error
-			if relay, err = s.bindRelay(ctx, managed); err != nil {
+			relay, err = s.bindRelay(ctx, managed)
+			span.AddEvent("mcp.bind", trace.WithAttributes(attribute.Int64("elapsed_us", time.Since(start).Microseconds())))
+			if err != nil {
+				recordStdioRelayError(ctx, span, err)
 				return stdioErrorResponse(raw, err), nil
 			}
 		}
-		status, body, err := relay.send(ctx, payload, raw, notify)
+		start := time.Now()
+		status, body, err := relay.send(ctx, s.terminal, payload, raw, notify)
+		span.AddEvent("mcp.relay.response", trace.WithAttributes(
+			attribute.Int64("elapsed_us", time.Since(start).Microseconds()),
+			attribute.Int("response.bytes", len(body)), attribute.Int("http.response.status_code", status)))
 		if ctx.Err() != nil {
+			recordStdioRelayError(ctx, span, ctx.Err())
 			return nil, ctx.Err()
 		}
 		if attempt == 0 && (status == http.StatusUnauthorized || errors.Is(err, syscall.ECONNREFUSED)) {
@@ -291,10 +331,26 @@ func (s *stdioSession) dispatch(
 			continue
 		}
 		if err != nil {
+			recordStdioRelayError(ctx, span, err)
 			return nil, err
 		}
-		return validateStdioHTTPResponse(status, body, relay.endpoint)
+		result, err := validateStdioHTTPResponse(status, body, relay.endpoint)
+		if err != nil {
+			recordStdioRelayError(ctx, span, err)
+		}
+		return result, err
 	}
+}
+
+// recordStdioRelayError records the origin of an interrupted relay exchange
+// without copying its request or response contents into telemetry.
+func recordStdioRelayError(ctx context.Context, span trace.Span, err error) {
+	if ctx.Err() != nil {
+		span.AddEvent("mcp.client_cancelled")
+		return
+	}
+	span.RecordError(err)
+	span.SetStatus(codes.Error, "MCP relay failed")
 }
 
 // recordClient keeps the attach_guide client named by initialize's
@@ -383,13 +439,16 @@ func (s *stdioSession) dropRelay(relay *stdioRelay) {
 // to notify as it arrives, such as the phases of init_project, and returns
 // the stream's one response.
 func (r *stdioRelay) send(
-	ctx context.Context, payload []byte, raw *jsonrpc.RawRequest, notify func([]byte),
+	ctx context.Context, terminal string, payload []byte, raw *jsonrpc.RawRequest, notify func([]byte),
 ) (status int, body []byte, err error) {
 	req, err := newStdioMCPRequest(ctx, r.endpoint, payload, raw)
 	if err != nil {
 		return 0, nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+r.credential)
+	if terminal != "" {
+		req.Header.Set(project.ManagedTerminalHeader, terminal)
+	}
 	if stdioAsksProgress(raw) {
 		req.Header.Set("Accept", "application/json, text/event-stream")
 	}

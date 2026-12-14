@@ -2,17 +2,15 @@
 import React from "react";
 import { agentReportStep } from "../../domain/activity";
 import { agentActivityIsWorking } from "../../domain/roles";
-import type { Transport } from "../../transport";
 import type { CurrentAgentActivity } from "../../types";
-import { Button, ProgressChecklist, RoleAvatar, TerminalOutputLine } from "../../ui";
+import { Button, ProgressChecklist, RoleAvatar } from "../../ui";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 
 // ArchitectWork shows a short status under the request. The Design overview
 // can also show the checklist and terminal for the same assignment.
-export function ArchitectWork({ work, changeID, details, onMessage, onTerminal }: {
+export function ArchitectWork({ work, showChecklist = false, onMessage, onTerminal }: {
   work: GuideStageWork;
-  changeID: string;
-  details?: Transport;
+  showChecklist?: boolean;
   onMessage?: { disabled: boolean; open: () => void };
   onTerminal?: { open: boolean; disabled: boolean; toggle: (trigger: HTMLButtonElement) => void };
 }) {
@@ -28,21 +26,16 @@ export function ArchitectWork({ work, changeID, details, onMessage, onTerminal }
         )}
       </div>
       <p>{architectStep(report)}</p>
-      {details === undefined ? null : <>
+      {showChecklist ? (
         <ProgressChecklist steps={report.steps} milestones={work.role.milestones} label="Architect checklist" animate={working} />
-        {onTerminal === undefined ? null : (
-          <div className="workspace-actions">
-            <Button variant="secondary" disabled={onTerminal.disabled} onClick={event => onTerminal.toggle(event.currentTarget)}>
-              {onTerminal.open ? "Close terminal" : "Open terminal"}
-            </Button>
-          </div>
-        )}
-        {working && work.role.has_terminal ? (
-          <TerminalOutputLine call={details} request={{
-            agent_handle: work.role.handle, assignment: { type: "architect", value: changeID },
-          }} />
-        ) : null}
-      </>}
+      ) : null}
+      {onTerminal === undefined ? null : (
+        <div className="workspace-actions">
+          <Button variant="secondary" disabled={onTerminal.disabled} onClick={event => onTerminal.toggle(event.currentTarget)}>
+            {onTerminal.open ? "Close terminal" : "Open terminal"}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

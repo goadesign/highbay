@@ -78,6 +78,13 @@
   padding-inline-start: 10px;
 }
 
+.doc-repository-folder {
+  margin: 6px 8px 0;
+  color: var(--muted);
+  font: 550 12px/1.35 var(--font);
+  overflow-wrap: anywhere;
+}
+
 .doc-outline {
   border-block-start: 1px solid var(--border);
   margin-block-start: 8px;
@@ -194,6 +201,7 @@
   background: transparent;
   padding: 0;
   font-size: 13px;
+  overflow-wrap: anywhere;
   color: var(--muted);
 }
 
@@ -603,6 +611,10 @@
 
   .doc-filebar {
     position: static;
+  }
+
+  .doc-filebar-info[data-repository] code {
+    display: none;
   }
 
   .doc-outline-links {

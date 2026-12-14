@@ -482,11 +482,13 @@ var _ = Service("orders", func() {})
 		assert.Contains(t, localRep.Detail, "example.com/shared => ../shared")
 	})
 
-	t.Run("nested non-eval go module is a blocker and cannot starve root AST parsing", func(t *testing.T) {
+	t.Run("in-module replacement and independent modules leave the root eligible", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFiles(t, dir, map[string]string{
-			"go.mod":                 "module example.com/root\n\ngo 1.24\n",
+			"go.mod":                 "module example.com/root\n\ngo 1.24\n\nreplace example.com/shared => ./shared\n",
 			"cmd/api/main.go":        "package main\nimport \"net/http\"\nfunc main() { _ = http.ListenAndServe(\":8080\", nil) }\n",
+			"shared/go.mod":          "module example.com/shared\n\ngo 1.24\n",
+			"shared/contract.go":     "package shared\n",
 			"sub/go.mod":             "module example.com/root/sub\n\ngo 1.24\n",
 			"sub/design/design_a.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = Service(\"sub_a\", func() {})\n",
 			"sub/design/design_b.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = Service(\"sub_b\", func() {})\n",
@@ -500,10 +502,8 @@ var _ = Service("orders", func() {})
 		assert.Equal(t, ClassGo, insp.Class)
 		assert.Equal(t, []string{"cmd/api"}, insp.Backend.ServingPackages)
 		assert.Empty(t, insp.Goa.V3DesignPackages)
-		f, ok := insp.FindingByCode(FindingNestedGoModules)
-		require.True(t, ok)
-		assert.Equal(t, SeverityBlocker, f.Severity)
-		assert.Contains(t, f.Detail, "sub/go.mod")
+		assert.False(t, insp.HasFinding(FindingLocalReplace))
+		assert.False(t, insp.HasFinding(FindingCode("nested_go_modules")))
 	})
 
 	t.Run("ancestor committed go.work flagged when inspecting nested module", func(t *testing.T) {

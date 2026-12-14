@@ -22,7 +22,7 @@ func TestEvaluateTreatsArchiveLookingTextAsPlainGo(t *testing.T) {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
 	design := strings.Replace(minimalDesign, `Service("orders"`, "Service(\"orders\", func() {\n\tDescription(`first line\n-- example.go --\nlast line`)\n})\n\nvar _ = Service(\"orders2\"", 1)
-	res, err := testEvaluator.Evaluate(t.Context(), testmodule.Snapshot(t, "", design))
+	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", design)})
 	require.NoError(t, err)
 	assert.Contains(t, res.Declarations, "Service:orders2/Method:get_order")
 }
@@ -30,7 +30,7 @@ func TestEvaluateTreatsArchiveLookingTextAsPlainGo(t *testing.T) {
 func TestEvaluateRejectsAnIncompleteModule(t *testing.T) {
 	files := testmodule.Snapshot(t, "", minimalDesign)
 	files["go.sum"] = ""
-	_, err := testEvaluator.Evaluate(t.Context(), files)
+	_, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "target module is incomplete or unresolvable")
 }
@@ -44,7 +44,7 @@ func TestEvaluateRefusesToUpgradeTheTargetsGenerator(t *testing.T) {
 		"design/design.go": minimalDesign,
 	})
 	require.Contains(t, files["go.mod"], "goa.design/goa/v3 "+old, "tidy keeps the target's own goa version")
-	_, err := testEvaluator.Evaluate(t.Context(), files)
+	_, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
 	require.Error(t, err, "goa %s is older than the evaluator needs, so evaluating it would upgrade goa", old)
 	assert.Contains(t, err.Error(), "goa.design/goa/v3: target selects "+old)
 }
@@ -56,7 +56,7 @@ func TestEvaluateKeepsTheTargetsOwnCoreVersions(t *testing.T) {
 	// A target pinned at an older goa than Highbay's own is evaluated with
 	// its own version, not upgraded to Highbay's and then rejected.
 	for _, goa := range []string{preCompleteSourcesGoa, ""} {
-		res, err := testEvaluator.Evaluate(t.Context(), testmodule.Snapshot(t, goa, minimalDesign))
+		res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, goa, minimalDesign)})
 		require.NoError(t, err, "goa %q", goa)
 		assert.Contains(t, res.Declarations, "Service:orders/Method:get_order", "goa %q", goa)
 	}
@@ -66,7 +66,7 @@ func TestEvaluateUsesTheTargetsOwnGeneratorVersion(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
-	res, err := testEvaluator.Evaluate(t.Context(), testmodule.Snapshot(t, "", minimalDesign))
+	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", minimalDesign)})
 	require.NoError(t, err)
 	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")
 }
@@ -96,7 +96,7 @@ func TestEvaluateUsesTheBuildToolchainToResolveModules(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(fakeBin, "go"), []byte(script), 0o700))
 	t.Setenv("PATH", fakeBin+":/usr/bin:/bin")
 
-	res, err := testEvaluator.Evaluate(t.Context(), files)
+	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")
 }

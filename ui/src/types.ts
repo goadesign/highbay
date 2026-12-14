@@ -43,10 +43,6 @@ export interface AgentReport {
   subject: ({ "type": "project"; "value": ProjectActivitySubject } | { "type": "request"; "value": string } | { "type": "build"; "value": AgentBuildReportSubject });
 }
 
-export interface AgentTerminalLine {
-  line: string;
-}
-
 export interface AgreedChangeSummary {
   change_id: string;
   request_revision: string;
@@ -217,7 +213,7 @@ export interface BuildWorker {
 }
 
 export interface BuildWorkerBlocker {
-  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
+  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" | "first_turn_without_tools" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
   worker: BuildWorker;
 }
 
@@ -242,11 +238,6 @@ export interface BuilderSliceProgress {
   state: "queued" | "active" | "checked" | "needs_changes";
   update_state?: "rechecking" | "updating" | "waiting" | "notified";
   worker_handle?: string;
-}
-
-export interface BuilderTerminalAssignment {
-  service_key: string;
-  target_id: string;
 }
 
 export interface BuilderVerificationReport {
@@ -346,7 +337,7 @@ export interface ConfirmedAnswer {
 
 export interface CurrentAgentActivity {
   headline?: string;
-  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "silent" | "error" | "input";
+  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "silent" | "error" | "input" | "first_turn_without_tools";
   steps: ProgressStep[];
 }
 
@@ -454,6 +445,19 @@ export interface EditableDesignDocument {
   editable_path: string;
 }
 
+export interface EmbeddedDesignChange {
+  after?: string;
+  before?: string;
+  change: "added" | "modified" | "removed";
+  path: string;
+  size_bytes: number;
+}
+
+export interface EmbeddedDesignChanges {
+  files: EmbeddedDesignChange[];
+  remaining: number;
+}
+
 export type EmptyAgentReport = Record<string, never>;
 
 export interface ExchangeBrowserLinkRequestBody {
@@ -475,12 +479,8 @@ export interface ExportAgreedDesignViewResponseBody {
   svg: string;
 }
 
-export interface GetAgentTerminalOutputRequestBody {
-  assignment: ({ "type": "architect"; "value": string } | { "type": "builder"; "value": BuilderTerminalAssignment } | { "type": "tester"; "value": string });
-}
-
-export interface GetAgentTerminalOutputResponseBody {
-  reading: ({ "type": "output"; "value": AgentTerminalLine } | { "type": "no_output"; "value": "stopped" | "no_terminal" | "several_terminals" | "assignment_changed" | "no_printable_output" });
+export interface GetRepositoryDocumentResponseBody {
+  markdown: string;
 }
 
 export interface GoSourceLocation {
@@ -531,6 +531,7 @@ export interface InstalledAgentOption {
   catalog_status: "reported" | "fallback" | "unavailable";
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   default_efforts: string[];
+  launch_options_status: "reported" | "unavailable";
   login_command?: string;
   model_supported: boolean;
   models: InstalledAgentModel[];
@@ -788,8 +789,14 @@ export interface RepairFileChange {
   path: string;
 }
 
+export interface RepositoryDocumentCatalog {
+  commit?: string;
+  paths: string[];
+  state: "listed" | "unavailable";
+}
+
 export interface RepositoryFinding {
-  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "nested_go_modules" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "custom_service_wiring" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
+  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "custom_service_wiring" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
   detail: string;
   severity: "blocker" | "warning" | "info";
   title: string;
@@ -1351,6 +1358,7 @@ export interface StudioSnapshot {
   defects_to_recheck: string[];
   design_docs: StudioDesignDocs;
   diagnostics: StudioDesignDiagnostic[];
+  embedded_design_changes?: EmbeddedDesignChanges;
   flows: StudioFlow[];
   head_commit?: string;
   head_verified: boolean;
@@ -1361,6 +1369,7 @@ export interface StudioSnapshot {
   pulse_pools: StudioPulsePool[];
   pulse_streams: StudioPulseStream[];
   refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
+  repository_documents?: RepositoryDocumentCatalog;
   request_revision?: string;
   service_contracts: StudioServiceContract[];
   services_views: StudioModelView[];
@@ -1494,6 +1503,7 @@ export interface TeamRoleState {
   availability: "running" | "connected" | "stopped" | "unknown";
   channel_read_seq?: number;
   choice?: RoleAgentChoice;
+  first_turn_without_tools: boolean;
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
@@ -1796,7 +1806,7 @@ export interface WorkspaceAgentActivity {
 
 export interface WorkspaceAgentRequest {
   handle: string;
-  kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error";
+  kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error" | "first_turn_without_tools";
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   summary: string;
@@ -2055,6 +2065,11 @@ export interface GetStudioSnapshotRequest {
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
 
+export interface GetRepositoryDocumentRequest {
+  "commit": string;
+  "path": string;
+}
+
 export type ExportAgreedDesignViewRequest = ExportAgreedDesignViewRequestBody;
 
 export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
@@ -2101,8 +2116,6 @@ export type SetParallelBuilderLimitRequest = SetParallelBuilderLimitRequestBody;
 export type SetTeamAgentChoiceRequest = SetTeamAgentChoiceRequestBody & { "role": "guide" | "skeptic" | "builder" | "test_writer" };
 
 export type ListTeamAgentOptionsRequest = Record<string, never>;
-
-export type GetAgentTerminalOutputRequest = GetAgentTerminalOutputRequestBody & { "agent_handle": string };
 
 export interface CreateTerminalTicketRequest {
   "agent_handle": string;
@@ -2177,6 +2190,7 @@ export interface Operations {
   configure_model: { request: ConfigureModelRequest; result: ModelConfig; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
   get_studio_source_index: { request: GetStudioSourceIndexRequest; result: StudioSourceIndex; failure: ServerError };
+  get_repository_document: { request: GetRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
@@ -2198,7 +2212,6 @@ export interface Operations {
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
   set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
   list_team_agent_options: { request: ListTeamAgentOptionsRequest; result: ListTeamAgentOptionsResponseBody; failure: ServerError };
-  get_agent_terminal_output: { request: GetAgentTerminalOutputRequest; result: GetAgentTerminalOutputResponseBody; failure: ServerError };
   create_terminal_ticket: { request: CreateTerminalTicketRequest; result: TerminalTicketResult; failure: ServerError };
   list_traces: { request: ListTracesRequest; result: TraceList; failure: ServerError };
 }
@@ -2475,6 +2488,14 @@ function encodeGetStudioSourceIndex(request: GetStudioSourceIndexRequest): Encod
   return { path: "/studio/source-index", body: JSON.stringify(request) };
 }
 
+function encodeGetRepositoryDocument(request: GetRepositoryDocumentRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("commit", String(request.commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/studio/repository-document" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
 function encodeExportAgreedDesignView(request: ExportAgreedDesignViewRequest): EncodedRequest {
   return { path: "/studio/diagram/export", body: JSON.stringify(request) };
 }
@@ -2578,11 +2599,6 @@ function encodeSetTeamAgentChoice(request: SetTeamAgentChoiceRequest): EncodedRe
 
 function encodeListTeamAgentOptions(_request: ListTeamAgentOptionsRequest): EncodedRequest {
   return { path: "/team/agent-options", body: undefined };
-}
-
-function encodeGetAgentTerminalOutput(request: GetAgentTerminalOutputRequest): EncodedRequest {
-  const { agent_handle: _agent_handle, ...payload } = request;
-  return { path: "/team/agents/" + encodeURIComponent(String(request.agent_handle)) + "/terminal-output", body: JSON.stringify(payload) };
 }
 
 function encodeCreateTerminalTicket(request: CreateTerminalTicketRequest): EncodedRequest {
@@ -2834,6 +2850,10 @@ function decodeGetStudioSourceIndexFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeGetRepositoryDocumentFailure(_status: number, value: unknown): value is Operations["get_repository_document"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeExportAgreedDesignViewFailure(_status: number, value: unknown): value is Operations["export_agreed_design_view"]["failure"] {
   return isServerError(value);
 }
@@ -2918,10 +2938,6 @@ function decodeListTeamAgentOptionsFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
-function decodeGetAgentTerminalOutputFailure(_status: number, value: unknown): value is Operations["get_agent_terminal_output"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeCreateTerminalTicketFailure(_status: number, value: unknown): value is Operations["create_terminal_ticket"]["failure"] {
   return isServerError(value);
 }
@@ -2985,6 +3001,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, decode: isModelConfig, decodeFailure: decodeConfigureModelFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
   get_studio_source_index: { method: "POST", success: 200, encode: encodeGetStudioSourceIndex, decode: isStudioSourceIndex, decodeFailure: decodeGetStudioSourceIndexFailure },
+  get_repository_document: { method: "GET", success: 200, encode: encodeGetRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRepositoryDocumentFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
@@ -3006,7 +3023,6 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
   set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
   list_team_agent_options: { method: "GET", success: 200, encode: encodeListTeamAgentOptions, decode: isListTeamAgentOptionsResponseBody, decodeFailure: decodeListTeamAgentOptionsFailure },
-  get_agent_terminal_output: { method: "POST", success: 200, encode: encodeGetAgentTerminalOutput, decode: isGetAgentTerminalOutputResponseBody, decodeFailure: decodeGetAgentTerminalOutputFailure },
   create_terminal_ticket: { method: "POST", success: 201, encode: encodeCreateTerminalTicket, decode: isTerminalTicketResult, decodeFailure: decodeCreateTerminalTicketFailure },
   list_traces: { method: "GET", success: 200, encode: encodeListTraces, decode: isTraceList, decodeFailure: decodeListTracesFailure },
 };
@@ -3266,18 +3282,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
-      }
-    },
-    "additionalProperties": false
-  },
-  "AgentTerminalLine": {
-    "type": "object",
-    "required": [
-      "line"
-    ],
-    "properties": {
-      "line": {
-        "type": "string"
       }
     },
     "additionalProperties": false
@@ -4091,7 +4095,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                   "question",
                   "silent",
                   "unknown",
-                  "error"
+                  "error",
+                  "first_turn_without_tools"
                 ]
               }
             },
@@ -4299,22 +4304,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "worker_handle": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "BuilderTerminalAssignment": {
-    "type": "object",
-    "required": [
-      "target_id",
-      "service_key"
-    ],
-    "properties": {
-      "service_key": {
-        "type": "string"
-      },
-      "target_id": {
         "type": "string"
       }
     },
@@ -5021,7 +5010,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "silent",
           "error",
-          "input"
+          "input",
+          "first_turn_without_tools"
         ]
       },
       "steps": {
@@ -6267,6 +6257,58 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "EmbeddedDesignChange": {
+    "type": "object",
+    "required": [
+      "path",
+      "change",
+      "size_bytes"
+    ],
+    "properties": {
+      "after": {
+        "type": "string"
+      },
+      "before": {
+        "type": "string"
+      },
+      "change": {
+        "type": "string",
+        "enum": [
+          "added",
+          "modified",
+          "removed"
+        ]
+      },
+      "path": {
+        "type": "string"
+      },
+      "size_bytes": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
+  "EmbeddedDesignChanges": {
+    "type": "object",
+    "required": [
+      "files",
+      "remaining"
+    ],
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EmbeddedDesignChange"
+        }
+      },
+      "remaining": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "EmptyAgentReport": {
     "type": "object",
     "additionalProperties": false
@@ -6335,132 +6377,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "GetAgentTerminalOutputRequestBody": {
+  "GetRepositoryDocumentResponseBody": {
     "type": "object",
     "required": [
-      "assignment"
+      "markdown"
     ],
     "properties": {
-      "assignment": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "architect"
-                ]
-              },
-              "value": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "builder"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/BuilderTerminalAssignment"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "tester"
-                ]
-              },
-              "value": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
-      }
-    },
-    "additionalProperties": false
-  },
-  "GetAgentTerminalOutputResponseBody": {
-    "type": "object",
-    "required": [
-      "reading"
-    ],
-    "properties": {
-      "reading": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "output"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/AgentTerminalLine"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "no_output"
-                ]
-              },
-              "value": {
-                "type": "string",
-                "enum": [
-                  "stopped",
-                  "no_terminal",
-                  "several_terminals",
-                  "assignment_changed",
-                  "no_printable_output"
-                ]
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
+      "markdown": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -6636,6 +6560,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "default_efforts",
       "catalog_status",
       "sign_in_status",
+      "launch_options_status",
       "model_supported",
       "thinking_supported",
       "yolo_supported"
@@ -6664,6 +6589,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      },
+      "launch_options_status": {
+        "type": "string",
+        "enum": [
+          "reported",
+          "unavailable"
+        ]
       },
       "login_command": {
         "type": "string"
@@ -8014,6 +7946,32 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RepositoryDocumentCatalog": {
+    "type": "object",
+    "required": [
+      "state",
+      "paths"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "paths": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "listed",
+          "unavailable"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RepositoryFinding": {
     "type": "object",
     "required": [
@@ -8031,7 +7989,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "uncommitted_go_mod",
           "go_work_present",
           "local_replace",
-          "nested_go_modules",
           "no_serving_entrypoint",
           "legacy_goa",
           "custom_protoc_cmd",
@@ -10579,6 +10536,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioDesignDiagnostic"
         }
       },
+      "embedded_design_changes": {
+        "$ref": "#/$defs/EmbeddedDesignChanges"
+      },
       "flows": {
         "type": "array",
         "items": {
@@ -10627,6 +10587,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "succeeded_with_diagnostics",
           "failed"
         ]
+      },
+      "repository_documents": {
+        "$ref": "#/$defs/RepositoryDocumentCatalog"
       },
       "request_revision": {
         "type": "string"
@@ -11229,6 +11192,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "availability",
+      "first_turn_without_tools",
       "role",
       "handle",
       "has_terminal",
@@ -11293,6 +11257,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "choice": {
         "$ref": "#/$defs/RoleAgentChoice"
+      },
+      "first_turn_without_tools": {
+        "type": "boolean"
       },
       "handle": {
         "type": "string"
@@ -13633,7 +13600,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "silent",
           "unknown",
-          "error"
+          "error",
+          "first_turn_without_tools"
         ]
       },
       "role": {
@@ -14359,9 +14327,9 @@ export function isExportAgreedDesignViewResponseBody(value: unknown): value is E
   return matchesSchema(value, { $ref: "#/$defs/ExportAgreedDesignViewResponseBody" });
 }
 
-// isGetAgentTerminalOutputResponseBody validates a parsed answer against the generated GetAgentTerminalOutputResponseBody schema.
-export function isGetAgentTerminalOutputResponseBody(value: unknown): value is GetAgentTerminalOutputResponseBody {
-  return matchesSchema(value, { $ref: "#/$defs/GetAgentTerminalOutputResponseBody" });
+// isGetRepositoryDocumentResponseBody validates a parsed answer against the generated GetRepositoryDocumentResponseBody schema.
+export function isGetRepositoryDocumentResponseBody(value: unknown): value is GetRepositoryDocumentResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/GetRepositoryDocumentResponseBody" });
 }
 
 // isLegacyCleanup validates a parsed answer against the generated LegacyCleanup schema.

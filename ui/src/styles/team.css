@@ -466,56 +466,36 @@
   background: var(--surface-2);
 }
 
-/* Terminals Tab */
+.workspace-terminal {
+  gap: 0;
+  padding: var(--s2) var(--s4) var(--s3);
+}
+
+.workspace-terminal-toolbar[data-dock-controls] {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 3px 8px;
+}
+
+.workspace-terminal-toolbar > .ui-button { flex: none; min-block-size: 30px; }
+.workspace-terminal-toolbar > .ui-select { min-inline-size: 0; max-inline-size: min(40vw, 460px); }
+.workspace-terminal-toolbar > .ui-link-button { flex: none; color: inherit; }
+.workspace-terminal-toolbar > strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 650 13.5px/1.3 var(--font);
+}
+
 .workspace-terminal .highbay-terminal-pane {
   flex: 1;
   min-height: 0;
 }
 
-.terminal-roster,
-.terminal-switcher {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.terminal-switcher .ui-button {
-  min-block-size: 24px;
-  padding: 1px 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.terminal-switcher .ui-button:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.terminal-switcher .ui-button[aria-pressed="true"] {
-  background: var(--surface-2);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.highbay-terminal-pane-label .terminal-switcher .ui-button {
-  color: var(--term-dim);
-}
-
-.highbay-terminal-pane-label .terminal-switcher .ui-button:hover,
-.highbay-terminal-pane-label .terminal-switcher .ui-button[aria-pressed="true"] {
-  background: var(--term-notice-bg);
-  color: var(--term-heading-fg);
-}
-
-.terminal-switcher .role-avatar {
-  inline-size: 16px;
-  min-inline-size: 16px;
-  block-size: 16px;
-  font-size: 8.5px;
+@media (max-width: 600px) {
+  .workspace-terminal-toolbar > .highbay-terminal-pane-title { display: none; }
 }
 
 .terminal-escape-hint {

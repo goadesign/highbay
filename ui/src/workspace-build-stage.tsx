@@ -16,7 +16,6 @@ import type {
   BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { Transport } from "./transport";
 import type { BuildOperation, ProposalArrival } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 
@@ -40,7 +39,6 @@ export interface WorkspaceBuildStageProps {
   buildBusy: boolean;
   disconnected: boolean;
   agents: AgentsController;
-  request: Transport;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
@@ -52,7 +50,7 @@ export interface WorkspaceBuildStageProps {
 export function WorkspaceBuildStage({
   workspace, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildBusy, disconnected, agents, request,
+  buildError, subjectError, buildBusy, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
@@ -255,7 +253,6 @@ export function WorkspaceBuildStage({
       waiting={waitingAgreements}
       onNavigate={onNavigate}
       offline={disconnected}
-      request={request}
       activityFocusHandle={agents.state.activityFocusHandle ?? undefined}
       onActivityFocused={agents.consumeActivityFocus}
       workerActions={{

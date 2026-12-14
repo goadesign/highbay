@@ -17,9 +17,9 @@ import (
 )
 
 func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
-	withoutStory := evaluateProgram(map[string]bool{
+	withoutStory := evaluateProgram(designLoad{modules: map[string]bool{
 		harnessGoaModule: true,
-	}, false)
+	}}, false)
 	require.Len(t, withoutStory, 1)
 	assert.Contains(t, withoutStory, "main.go")
 	assert.NotContains(t, withoutStory, "story.go")
@@ -28,10 +28,10 @@ func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
 	assert.NotContains(t, withoutStory["main.go"], "storySummary")
 	assert.NotContains(t, withoutStory["main.go"], "hadGoaAPI")
 
-	withStory := evaluateProgram(map[string]bool{
+	withStory := evaluateProgram(designLoad{modules: map[string]bool{
 		harnessGoaModule:   true,
 		harnessStoryModule: true,
-	}, false)
+	}}, false)
 	require.Len(t, withStory, 2)
 	assert.Contains(t, withStory["main.go"], "Stories       []storySummary")
 	assert.Contains(t, withStory["main.go"], "hadGoaAPI := goaexpr.Root.API != nil || len(goaexpr.Root.Services) > 0")
@@ -138,7 +138,7 @@ var _ = Story("Carrier Settlements", func() {
 `,
 		})
 
-		res, err := testEvaluator.Evaluate(ctx, files)
+		res, err := testEvaluator.Evaluate(ctx, ModuleSnapshot{Files: files})
 		require.NoError(t, err)
 		assert.Empty(t, res.SystemName, "Story-only design must not fabricate a Goa system name")
 		assert.Empty(t, res.Containers, "Story-only design declares no architecture containers")
@@ -336,7 +336,7 @@ var _ = Story("Order Lookup", func() {
 `,
 		})
 
-		res, err := testEvaluator.Evaluate(ctx, files)
+		res, err := testEvaluator.Evaluate(ctx, ModuleSnapshot{Files: files})
 		require.NoError(t, err)
 		assert.Equal(t, "orders", res.SystemName)
 		assert.Contains(t, res.Declarations, "API:orders")
@@ -347,14 +347,14 @@ var _ = Story("Order Lookup", func() {
 		assert.True(t, res.Stories[0].Flows[0].Complete)
 		assert.Equal(t, refunds, res.Stories[1:], "the consumer fixture matches the complete-source Goa profile too")
 
-		generated, err := testEvaluator.Generate(ctx, files)
+		generated, err := testEvaluator.Generate(ctx, ModuleSnapshot{Files: files})
 		require.NoError(t, err)
 		assert.Contains(t, generated, "gen/orders/service.go")
 	})
 
 	t.Run("architecture_only_without_story_preserves_model_and_goa_outputs", func(t *testing.T) {
 		goaFiles := testmodule.Snapshot(t, preCompleteSourcesGoa, minimalDesign)
-		goaRes, err := testEvaluator.Evaluate(ctx, goaFiles)
+		goaRes, err := testEvaluator.Evaluate(ctx, ModuleSnapshot{Files: goaFiles})
 		require.NoError(t, err)
 		assert.Equal(t, "orders", goaRes.SystemName)
 		assert.Contains(t, goaRes.Declarations, "API:orders")
@@ -374,10 +374,10 @@ var _ = Story("Order Lookup", func() {
 		require.NoError(t, stageSnapshot(filepath.Join(buildDir, "target"), goaFiles))
 		gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
 		input := harnessTarget{module: target, moduleDir: "target"}
-		selectedGoa, _, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, input, evalMod,
-			func(loaded map[string]bool) map[string]string { return evaluateProgram(loaded, false) }, false)
+		prepared, err := prepareHarnessModule(ctx, gocmd, buildDir, logDir, input, evalMod,
+			func(loaded designLoad) map[string]string { return evaluateProgram(loaded, false) }, false)
 		require.NoError(t, err)
-		assert.Equal(t, preCompleteSourcesGoa, selectedGoa.Version)
+		assert.Equal(t, preCompleteSourcesGoa, prepared.goa.Version)
 		_, storyErr := os.Stat(filepath.Join(buildDir, "story.go"))
 		assert.ErrorIs(t, storyErr, os.ErrNotExist)
 		harnessGoMod, err := os.ReadFile(filepath.Join(buildDir, "go.mod"))
@@ -397,7 +397,7 @@ var _ = m.Design("Architecture", "Model-only system", func() {
 	})
 })
 `
-		modelRes, err := testEvaluator.Evaluate(ctx, testmodule.Snapshot(t, "", modelSource))
+		modelRes, err := testEvaluator.Evaluate(ctx, ModuleSnapshot{Files: testmodule.Snapshot(t, "", modelSource)})
 		require.NoError(t, err)
 		assert.Equal(t, "API", modelRes.SystemName)
 		assert.Contains(t, modelRes.Declarations, "API:API")
@@ -473,7 +473,7 @@ var _ = Story("Returns", func() {
 			files := storySnapshot(t, preCompleteSourcesGoa, map[string]string{
 				"design/stories.go": tc.design,
 			})
-			_, err := testEvaluator.Evaluate(ctx, files)
+			_, err := testEvaluator.Evaluate(ctx, ModuleSnapshot{Files: files})
 			require.Error(t, err)
 			assert.ErrorContains(t, err, tc.wantErr)
 		})

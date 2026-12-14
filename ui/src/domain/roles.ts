@@ -40,6 +40,13 @@ export function canRestartErroredRole(
     (role.availability === "running" || role.availability === "stopped");
 }
 
+// canInspectTerminal keeps a role's live terminal or its recovery view reachable.
+export function canInspectTerminal(role: TeamRoleState): boolean {
+  return role.has_terminal || role.state === "ended" || role.state === "error" ||
+    role.state === "not_started" &&
+      (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
+}
+
 // ServerRoleAttentionKind names every non-message role attention decision
 // produced by the server in GetWorkspace.Waiting.
 export type ServerRoleAttentionKind = WorkspaceAgentRequest["kind"];
@@ -73,13 +80,13 @@ export function roleAttentionKind(
   return roleAttention.get(role.handle);
 }
 
-// roleOwesErrorRecovery reports whether GetWorkspace.Waiting flags role as an
-// errored session that still owes recovery.
-export function roleOwesErrorRecovery(
+// roleOwesRestart reports whether GetWorkspace.Waiting offers session recovery.
+export function roleOwesRestart(
   role: Pick<TeamRoleState, "handle">,
   roleAttention: RoleAttentionMap,
 ): boolean {
-  return roleAttention.get(role.handle) === "error";
+  const kind = roleAttention.get(role.handle);
+  return kind === "error" || kind === "first_turn_without_tools";
 }
 
 // roleNeedsUserInput reports whether GetWorkspace.Waiting flags role for human
@@ -89,7 +96,7 @@ export function roleNeedsUserInput(
   roleAttention: RoleAttentionMap,
 ): boolean {
   const kind = roleAttention.get(role.handle);
-  return kind !== undefined && kind !== "error";
+  return kind !== undefined && !roleOwesRestart(role, roleAttention);
 }
 
 // roleNeedsRecovery reports whether GetWorkspace.Waiting flags role for either
@@ -208,13 +215,6 @@ export const SENDER_INITIALS: Readonly<Record<KnownSenderRole, string>> = {
   service: "H",
 };
 
-// CrewFace represents an active role badge in the top workspace Agents pill.
-export interface CrewFace {
-  key: string;
-  role: AgentRole;
-  initial: string;
-}
-
 // RoleChipPresentation describes a role's status dot, label, and live activity.
 export interface RoleChipPresentation {
   role: AgentRole;
@@ -225,28 +225,6 @@ export interface RoleChipPresentation {
   isActive: boolean;
   needsAttention: boolean;
   hasTerminal: boolean;
-}
-
-// activeCrewFaces summarizes currently working or server-flagged team roles
-// for the workspace bar's Agents toggle pill (for example A, S, B×2, T).
-export function activeCrewFaces(
-  roles: readonly TeamRoleState[],
-  working: ReadonlySet<string>,
-  roleAttention: RoleAttentionMap = new Map(),
-): CrewFace[] {
-  const active = roles.filter((role) => roleNeedsUserInput(role, roleAttention) || working.has(role.handle));
-  const faces: CrewFace[] = [];
-  for (const kind of ["guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"] as const) {
-    const matching = active.filter((role) => role.role === kind);
-    if (matching.length === 0) continue;
-    const base = SENDER_INITIALS[kind];
-    faces.push({
-      key: kind,
-      role: kind,
-      initial: matching.length > 1 ? `${base}×${matching.length}` : base,
-    });
-  }
-  return faces;
 }
 
 // formatSenderName formats a live team role or mention with its human service
@@ -472,9 +450,17 @@ export function describeRoleAttention(
       return "Not responding";
     case "error":
       return "Stopped with error";
+    case "first_turn_without_tools":
+      return "First turn used no Highbay tools";
     default:
       return needsYouLabel;
   }
+}
+
+// firstTurnWithoutTools names the managed role whose first assigned turn ended
+// without an admitted Highbay tool call.
+export function firstTurnWithoutTools(name: string): string {
+  return `The ${name} finished its first turn without using Highbay’s tools.`;
 }
 
 // describeRoleChip computes the Studio header and terminal tab summary for a role.

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -57,7 +58,7 @@ var _ = Service("orders", func() {
 		t.Run(tc.name, func(t *testing.T) {
 			old := testmodule.Snapshot(t, "", tc.design)
 			updated := testmodule.Replace(t, old, "design/design.go", tc.old, tc.replacement)
-			report, err := Compare(t.Context(), testEvaluator, old, updated)
+			report, err := Compare(t.Context(), testEvaluator, designeval.ModuleSnapshot{Files: old}, designeval.ModuleSnapshot{Files: updated})
 			require.NoError(t, err)
 			assert.True(t, report.HasChanges)
 			assert.Contains(t, report.ModifiedDeclarations, tc.generated)
@@ -73,7 +74,7 @@ func TestCompareIdenticalCompiledSources(t *testing.T) {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
 	files := testmodule.Snapshot(t, "", resourceReaderDesign)
-	report, err := Compare(t.Context(), testEvaluator, files, files)
+	report, err := Compare(t.Context(), testEvaluator, designeval.ModuleSnapshot{Files: files}, designeval.ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	assert.False(t, report.HasChanges)
 	assert.Empty(t, report.AddedDeclarations)
@@ -91,7 +92,7 @@ func TestCompareKeepsAnOlderTargetsGoa(t *testing.T) {
 	// previews and diffs keep evaluating with that version.
 	old := testmodule.Snapshot(t, testmodule.StarterPreCompleteSourcesGoaVersion, grpcResultDesign)
 	updated := testmodule.Replace(t, old, "design/design.go", `Field(1, "value", String)`, `Field(1, "amount", String)`)
-	report, err := Compare(t.Context(), testEvaluator, old, updated)
+	report, err := Compare(t.Context(), testEvaluator, designeval.ModuleSnapshot{Files: old}, designeval.ModuleSnapshot{Files: updated})
 	require.NoError(t, err)
 	assert.True(t, report.HasChanges)
 }
@@ -102,7 +103,7 @@ func TestCompareTargetModulePathChangesGeneratedOutput(t *testing.T) {
 	}
 	old := testmodule.Snapshot(t, "", grpcResultDesign)
 	updated := testmodule.Replace(t, old, "go.mod", "module example.com/design", "module example.com/renamed")
-	report, err := Compare(t.Context(), testEvaluator, old, updated)
+	report, err := Compare(t.Context(), testEvaluator, designeval.ModuleSnapshot{Files: old}, designeval.ModuleSnapshot{Files: updated})
 	require.NoError(t, err)
 	assert.True(t, report.HasChanges)
 	assert.Contains(t, report.RemovedDeclarations, "Generated:gen/grpc/orders/pb/goagen_design_orders.proto")

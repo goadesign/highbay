@@ -19,6 +19,13 @@ import (
 )
 
 type (
+	// ReplacementPackage identifies a changed package in a specific nested
+	// module. The guard verifies Go resolves ImportPath to Directory.
+	ReplacementPackage struct {
+		Directory  string `json:"directory"`
+		ImportPath string `json:"import_path"`
+	}
+
 	// Finding describes an import or public type that crosses the service's
 	// declared boundary. Package is relative to the checked module.
 	Finding struct {
@@ -38,8 +45,8 @@ type (
 // external mocks to the agreed inventory across every service. Errors report
 // that Go could not load a package, so a caller cannot mistake incomplete
 // inspection for a clean check.
-func Check(ctx context.Context, dir string, inventory Inventory) ([]Finding, error) {
-	return checkPackages(ctx, dir, os.Environ(), inventory, "")
+func Check(ctx context.Context, dir string, inventory Inventory, replacements []ReplacementPackage) ([]Finding, error) {
+	return checkPackages(ctx, dir, os.Environ(), inventory, "", replacements)
 }
 
 // CheckService enforces all Studio source import boundaries across services/
@@ -47,11 +54,12 @@ func Check(ctx context.Context, dir string, inventory Inventory) ([]Finding, err
 // to serviceKey using env without changing go.mod, go.sum, or source.
 func CheckService(
 	ctx context.Context, dir string, env []string, inventory Inventory, serviceKey string,
+	replacements []ReplacementPackage,
 ) ([]Finding, error) {
 	if _, ok := inventory[serviceKey]; !ok {
 		return nil, fmt.Errorf("unknown Studio service %q in import inventory", serviceKey)
 	}
-	return checkPackages(ctx, dir, env, inventory, serviceKey)
+	return checkPackages(ctx, dir, env, inventory, serviceKey, replacements)
 }
 
 // checkPackages runs AST import checks across all services/ sources and loads
@@ -60,6 +68,7 @@ func CheckService(
 // signatures without mutating dir.
 func checkPackages(
 	ctx context.Context, dir string, env []string, inventory Inventory, scopeService string,
+	replacements []ReplacementPackage,
 ) (_ []Finding, retErr error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -67,10 +76,19 @@ func checkPackages(
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	symlinks := newSymlinkChecker(ctx, root)
-	findings, err := checkServiceSources(root, symlinks, inventory)
+	modules, err := readModuleImports(root)
 	if err != nil {
 		return nil, err
 	}
+	findings, err := checkServiceSources(root, symlinks, inventory, modules)
+	if err != nil {
+		return nil, err
+	}
+	localFindings, err := checkReplacementPackages(ctx, dir, env, root, modules, scopeService, inventory, replacements)
+	if err != nil {
+		return nil, err
+	}
+	findings = append(findings, localFindings...)
 
 	var serviceKeys []string
 	if scopeService != "" {

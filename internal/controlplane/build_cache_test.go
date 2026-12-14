@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -49,7 +50,7 @@ func TestProjectCompilerCacheOutlivesEvaluators(t *testing.T) {
 import . "goa.design/goa/v3/dsl"
 var _ = Service("orders", func() { Method("get", func() { Result(String) }) })
 `)
-	result, err := cp.evaluator.Evaluate(t.Context(), files)
+	result, err := cp.evaluator.Evaluate(t.Context(), designeval.ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	assert.NotEmpty(t, result.SystemName)
 	before, err := os.ReadDir(cache)
@@ -59,7 +60,7 @@ var _ = Service("orders", func() { Method("get", func() { Result(String) }) })
 	gen, err := cp.makeInitGenerator(parent)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, gen.Close()) })
-	generated, err := gen.Generate(t.Context(), files)
+	generated, err := gen.Generate(t.Context(), designeval.ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	assert.NotEmpty(t, generated)
 	require.NoError(t, gen.Close())

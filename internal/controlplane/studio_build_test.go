@@ -33,6 +33,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -800,9 +801,9 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		Happens("ping_recorded", "Ping outcome recorded", func() {`,
 		1,
 	)
-	flowOnlyEval, err := cp.evaluator.EvaluateSystem(t.Context(), flowOnlyFiles, baseManifests)
+	flowOnlyEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: flowOnlyFiles, Manifests: baseManifests})
 	require.NoError(t, err)
-	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles))
+	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles, nil))
 	flowCard := confirmStudioChange(t, cp, "chg-flow-only", day1Head, flowOnlyFiles, goMod, twoDeps, flowOnlyEval)
 
 	twRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
@@ -869,7 +870,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		`Expect("Alpha recorded item with updated assertion")`,
 		1,
 	)
-	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), smallFiles, baseManifests)
+	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: smallFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", suiteBase, smallFiles, goMod, twoDeps, smallEval)
 
@@ -895,7 +896,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.NoError(t, err)
 	specFiles := maps.Clone(twoFiles)
 	specFiles["docs/design/alpha.md"] += "\nUse the same status rule throughout the service.\n"
-	specEval, err := cp.evaluator.EvaluateSystem(t.Context(), specFiles, baseManifests)
+	specEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: specFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	spec := confirmStudioChange(t, cp, "chg-specification-only", suiteBase, specFiles, goMod, twoDeps, specEval)
 	specRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
@@ -942,7 +943,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		nextFiles["design/stories/flows.go"], `Expect("Alpha recorded item")`,
 		`Expect("Alpha recorded the item once")`, 1,
 	)
-	nextEval, err := cp.evaluator.EvaluateSystem(t.Context(), nextFiles, baseManifests)
+	nextEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: nextFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	next := confirmStudioChange(t, cp, "chg-example-update", suiteBase, nextFiles, goMod, twoDeps, nextEval)
 	nextTarget, err := cp.AddToBuild(userCtx, &genhighbay.AddToBuildPayload{
@@ -1060,13 +1061,13 @@ func initStudioBuildSeed(t *testing.T) {
 		}
 		manifests := map[string]string{"go.mod": studioBuildSeed.goMod, "go.sum": studioBuildSeed.goSum}
 		studioBuildSeed.twoSvcFiles = twoFiles
-		studioBuildSeed.twoSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), twoFiles, manifests)
+		studioBuildSeed.twoSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: manifests})
 		if studioBuildSeed.err != nil {
 			return
 		}
 		studioBuildSeed.twoSvcDeps = maps.Clone(studioBuildSeed.twoSvcEval.DesignDeps)
 		studioBuildSeed.fiveSvcFiles = fiveFiles
-		studioBuildSeed.fiveSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), fiveFiles, manifests)
+		studioBuildSeed.fiveSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), designeval.SystemSnapshot{Authored: fiveFiles, Manifests: manifests})
 		if studioBuildSeed.err != nil {
 			return
 		}
@@ -1359,8 +1360,17 @@ func confirmStudioChange(
 	if sum, ok := authored["go.sum"]; ok {
 		files["go.sum"] = sum
 	}
+	repo, prefix, _, err := currentProjectCommit(t.Context(), wsDir)
+	require.NoError(t, err)
+	source := gitread.NewModuleSource(t.Context(), repo, prefix, baseCommit)
+	defer func() { require.NoError(t, source.Close()) }()
+	assets, err := designeval.EmbeddedDesignPaths(t.Context(), files, source)
+	require.NoError(t, err)
+	prepared, err := cp.cards.prepareDesignTree(t.Context(), files, embeddedDesignInputs{names: assets, source: source})
+	require.NoError(t, err)
 	op := &storyRefreshOp{
 		id:             opID,
+		prepared:       prepared,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    sysEval.Outcome,
 		snapshotDigest: digest,

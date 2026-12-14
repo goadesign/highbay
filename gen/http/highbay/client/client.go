@@ -168,10 +168,6 @@ type Client struct {
 	// restart_team_role endpoint.
 	RestartTeamRoleDoer goahttp.Doer
 
-	// GetAgentTerminalOutput Doer is the HTTP client used to make requests to the
-	// get_agent_terminal_output endpoint.
-	GetAgentTerminalOutputDoer goahttp.Doer
-
 	// CreateTerminalTicket Doer is the HTTP client used to make requests to the
 	// create_terminal_ticket endpoint.
 	CreateTerminalTicketDoer goahttp.Doer
@@ -400,6 +396,10 @@ type Client struct {
 	// review_verification endpoint.
 	ReviewVerificationDoer goahttp.Doer
 
+	// GetRepositoryDocument Doer is the HTTP client used to make requests to the
+	// get_repository_document endpoint.
+	GetRepositoryDocumentDoer goahttp.Doer
+
 	// GetStudioSnapshot Doer is the HTTP client used to make requests to the
 	// get_studio_snapshot endpoint.
 	GetStudioSnapshotDoer goahttp.Doer
@@ -544,7 +544,6 @@ func NewClient(
 		SetParallelBuilderLimitDoer:     doer,
 		SetTeamAgentChoiceDoer:          doer,
 		RestartTeamRoleDoer:             doer,
-		GetAgentTerminalOutputDoer:      doer,
 		CreateTerminalTicketDoer:        doer,
 		AttachRoleTerminalDoer:          doer,
 		ListTeamAgentOptionsDoer:        doer,
@@ -602,6 +601,7 @@ func NewClient(
 		ListTargetVerificationsDoer:     doer,
 		RunChecksAgainDoer:              doer,
 		ReviewVerificationDoer:          doer,
+		GetRepositoryDocumentDoer:       doer,
 		GetStudioSnapshotDoer:           doer,
 		GetStudioSourceIndexDoer:        doer,
 		AnswerDecisionsDoer:             doer,
@@ -1462,30 +1462,6 @@ func (c *Client) RestartTeamRole() goa.Endpoint {
 		resp, err := c.RestartTeamRoleDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "restart_team_role", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// GetAgentTerminalOutput returns an endpoint that makes HTTP requests to the
-// highbay service get_agent_terminal_output server.
-func (c *Client) GetAgentTerminalOutput() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeGetAgentTerminalOutputRequest(c.encoder)
-		decodeResponse = DecodeGetAgentTerminalOutputResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildGetAgentTerminalOutputRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.GetAgentTerminalOutputDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "get_agent_terminal_output", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -2711,6 +2687,30 @@ func (c *Client) ReviewVerification() goa.Endpoint {
 		resp, err := c.ReviewVerificationDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "review_verification", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetRepositoryDocument returns an endpoint that makes HTTP requests to the
+// highbay service get_repository_document server.
+func (c *Client) GetRepositoryDocument() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetRepositoryDocumentRequest(c.encoder)
+		decodeResponse = DecodeGetRepositoryDocumentResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetRepositoryDocumentRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetRepositoryDocumentDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_repository_document", err)
 		}
 		return decodeResponse(resp)
 	}

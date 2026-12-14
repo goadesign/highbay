@@ -74,7 +74,7 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	manifests := map[string]string{"go.mod": module["go.mod"], "go.sum": module["go.sum"]}
 	delete(module, "go.mod")
 	delete(module, "go.sum")
-	system, err := evaluator.EvaluateSystem(t.Context(), module, manifests)
+	system, err := evaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: module, Manifests: manifests})
 	require.NoError(t, err)
 	require.NotEmpty(t, system.ModelJSON)
 	base := ContractFilesClosure{Files: module, Manifests: manifests, DesignDeps: system.DesignDeps}
@@ -129,7 +129,7 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	require.NoError(t, stageSnapshot(stagedSystem, candidateFiles))
 	require.NoError(t, os.WriteFile(filepath.Join(stagedSystem, "go.mod"), []byte(manifests["go.mod"]+highbayRequire), 0o600))
 	authoredRuntime := testmodule.WithFile(source, metricsPath, fixture.metricsClient)
-	candidateCode, err := evaluator.Generate(t.Context(), authoredRuntime)
+	candidateCode, err := evaluator.Generate(t.Context(), ModuleSnapshot{Files: authoredRuntime})
 	require.NoError(t, err)
 	require.Contains(t, candidateCode, "services/intake/cmd/intake/main.go")
 	project, err := os.OpenRoot(stagedSystem)

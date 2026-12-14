@@ -38,14 +38,15 @@ func (e *Evaluator) GenerateSystemSuite(
 	if err != nil {
 		return nil, fmt.Errorf("read the Studio system design: %w", err)
 	}
-	mod, err := parseSnapshotModule(manifests, "")
+	mod, err := parseSnapshotModule(manifests, nil)
 	if err != nil {
 		return nil, fmt.Errorf("read the Studio system module: %w", err)
 	}
 	if actual := mod.Module.Mod.Path; actual != parentModule {
 		return nil, fmt.Errorf("the module at .. is %q, but eval/go.mod names %q", actual, parentModule)
 	}
-	system, err := e.EvaluateSystem(ctx, authored, manifests)
+	source := SourceFromRoot(parent)
+	system, err := e.EvaluateSystem(ctx, SystemSnapshot{Authored: authored, Manifests: manifests, Source: source})
 	if err != nil {
 		return nil, fmt.Errorf("evaluate the Studio system design: %w", err)
 	}
@@ -69,7 +70,7 @@ func (e *Evaluator) GenerateSystemSuite(
 	maps.Copy(suiteFiles, files)
 	suiteFiles[StoryTestsPath] = string(table)
 	generated, err := e.GenerateSuite(ctx, ContractFilesClosure{
-		Files: closure, Manifests: manifests, DesignDeps: system.DesignDeps,
+		Files: closure, Manifests: manifests, DesignDeps: system.DesignDeps, Source: source,
 	}, suiteFiles)
 	if err != nil {
 		return nil, fmt.Errorf("generate the Studio evaluator: %w", err)

@@ -68,38 +68,13 @@ func TestValidateSnapshotRequiresACompleteModule(t *testing.T) {
 	versioned := testmodule.WithFile(valid, "go.mod", "module example.com/design\n\nreplace goa.design/goa/v3 => goa.design/goa/v3 v3.20.0\n")
 	_, err = validateSnapshot(versioned)
 	assert.NoError(t, err, "a versioned replacement is resolved like any requirement")
-}
 
-// TestEvaluateRefusesStandaloneModelBinding checks the authored API, service,
-// and diagram packages before evaluation tries to locate the Go compiler.
-func TestEvaluateRefusesStandaloneModelBinding(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	valid := map[string]string{
-		"go.mod":           "module example.com/design\n\ngo 1.27\n",
-		"go.sum":           "",
-		"design/design.go": minimalDesign,
-	}
-	const plugin = `package design
-import modeldsl "goa.design/plugins/v3/model/dsl"
-var _ = modeldsl.Model
-`
-	for _, name := range []string{"design/model.go", "services/orders/design/model.go", "diagram/model/model.go"} {
-		t.Run(name, func(t *testing.T) {
-			_, err := testEvaluator.Evaluate(t.Context(), testmodule.WithFile(valid, name, plugin))
-			require.Error(t, err)
-			diagnostic := GenerationDiagnostic(err)
-			assert.Contains(t, diagnostic, name)
-			assert.Contains(t, diagnostic, "Remove the import and its Model and ModelContainer calls")
-			assert.Contains(t, diagnostic, "Container(service.Definition, ...) with a stable Key")
-		})
-	}
-	err := validateModelBinding(testmodule.WithFile(valid, "design/model_test.go", plugin))
-	assert.NoError(t, err, "test-only imports are outside the authored design")
-	err = validateModelBinding(testmodule.WithFile(valid, "diagram/model/model.go", `package model
-import . "goa.design/model/dsl"
-var _ = Container
-`))
-	assert.NoError(t, err, "the native Model DSL remains valid")
+	local := testmodule.WithFile(valid, "go.mod", "module example.com/design\n\nreplace example.com/platform => ./platform\n")
+	_, err = validateSnapshot(local)
+	assert.NoError(t, err, "the in-module replacement is supplied by the module source")
+	local["independent/go.mod"] = "module example.com/independent\n"
+	_, err = validateSnapshot(local)
+	assert.ErrorContains(t, err, "independent/go.mod", "unrelated nested modules are outside the snapshot")
 }
 
 func TestStageSnapshotWritesExactBytesWithoutReadingHostPaths(t *testing.T) {

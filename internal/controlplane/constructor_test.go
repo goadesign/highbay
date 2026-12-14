@@ -63,7 +63,7 @@ func TestNewRefusesMissingOrInvalidProjectInputs(t *testing.T) {
 			team.mu.Lock()
 			assert.Nil(t, team.bound, "a refused construction must not bind the team")
 			team.mu.Unlock()
-			_, err = eval.Evaluate(t.Context(), nil)
+			_, err = eval.Evaluate(t.Context(), designeval.ModuleSnapshot{})
 			assert.ErrorContains(t, err, "design evaluator is closed")
 		})
 	}

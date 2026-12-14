@@ -323,9 +323,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 		})
 	})
 `+flow, 1)
-	eval, err := cp.evaluator.EvaluateSystem(t.Context(), files, map[string]string{
+	eval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{
 		"go.mod": module, "go.sum": studioBuildSeed.goSum,
-	})
+	}})
 	require.NoError(t, err)
 	agreed := confirmStudioChange(t, cp, "receipt-recipients", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, eval.DesignDeps, eval)
 	user := asCaller(studioOwner, CallerUser)

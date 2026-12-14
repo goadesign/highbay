@@ -10,9 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/modfile"
 )
 
 const suiteTestDesign = `package design
@@ -47,7 +49,19 @@ func TestEvaluateSuiteUsesAgreedContract(t *testing.T) {
 	root := testmodule.Module(t, "example.com/design", "", map[string]string{
 		"design/design.go": grpcTestDesign(),
 		"diagram/view.go": `package diagram
-import _ "github.com/kr/text"
+import (
+	_ "embed"
+	_ "github.com/kr/text"
+)
+
+//go:embed templates/*.md
+var DiagramTemplate string
+
+func init() {
+	if DiagramTemplate != "Shared diagram\n" {
+		panic("wrong embedded diagram input")
+	}
+}
 `,
 		"services/extra/design/design.go": `package design
 import _ "github.com/davecgh/go-spew/spew"
@@ -55,6 +69,38 @@ import _ "github.com/davecgh/go-spew/spew"
 	})
 	const diagramDependency = "github.com/kr/text"
 	const serviceDependency = "github.com/davecgh/go-spew"
+	const platformDependency = "example.com/design/platform"
+	root["go.mod"] += "\nrequire " + platformDependency + " v0.0.0\nreplace " + platformDependency + " => ./platform\n"
+	root["diagram/view.go"] = strings.Replace(root["diagram/view.go"],
+		"\n\t_ \"github.com/kr/text\"", "\n\t_ \"github.com/kr/text\"\n\t_ \""+platformDependency+"/contract\"", 1)
+	local := t.TempDir()
+	require.NoError(t, stageSnapshot(local, map[string]string{
+		"diagram/templates/shared.md": "Shared diagram\n",
+		"platform/go.mod":             "module " + platformDependency + "\n\ngo 1.24\n",
+		"platform/contract/contract.go": `package contract
+import _ "embed"
+//go:embed config.yaml
+var Configuration string
+
+func init() {
+	if Configuration != "enabled: true\n" {
+		panic("wrong embedded configuration")
+	}
+}
+`,
+		"platform/contract/optional_cgo.go": `//go:build cgo
+
+package contract
+import "C"
+
+var _ = C.this_symbol_does_not_exist
+`,
+		"platform/contract/config.yaml": "enabled: true\n",
+		"independent/go.mod":            "module example.com/independent\n",
+	}))
+	localRoot, err := os.OpenRoot(local)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, localRoot.Close()) })
 	base := ContractFilesClosure{
 		Files: map[string]string{
 			"design/design.go":                root["design/design.go"],
@@ -62,13 +108,16 @@ import _ "github.com/davecgh/go-spew/spew"
 			"services/extra/design/design.go": root["services/extra/design/design.go"],
 		},
 		Manifests: map[string]string{"go.mod": root["go.mod"], "go.sum": root["go.sum"]},
+		Source:    SourceFromRoot(localRoot),
 	}
-	system, err := testEvaluator.EvaluateSystem(t.Context(), base.Files, base.Manifests)
+	system, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: base.Files, Manifests: base.Manifests, Source: base.Source})
 	require.NoError(t, err)
 	base.DesignDeps = system.DesignDeps
 	require.Contains(t, base.DesignDeps, harnessGoaModule)
 	require.Contains(t, base.DesignDeps, diagramDependency)
 	require.Contains(t, base.DesignDeps, serviceDependency)
+	require.Contains(t, base.DesignDeps, platformDependency)
+	assert.True(t, strings.HasPrefix(base.DesignDeps[platformDependency], "local:"+platformDependency+"@v0.0.0#"))
 	assert.NotContains(t, base.DesignDeps, harnessGoaAIModule,
 		"the suite and compiler may load Goa-AI even when the authored design does not")
 
@@ -163,10 +212,23 @@ func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[str
 	files := testmodule.Snapshot(t, "", suiteTestDesign)
 	files["go.mod"] = strings.Replace(files["go.mod"], "module example.com/design\n", "module example.com/design/eval\n", 1) +
 		"\nrequire example.com/design v0.0.0\nreplace example.com/design => ..\n"
+	parent, err := parseSnapshotModule(base.Manifests, nil)
+	require.NoError(t, err)
+	manifest, err := modfile.Parse("go.mod", []byte(files["go.mod"]), nil)
+	require.NoError(t, err)
+	for _, replacement := range parent.Replace {
+		if dir, inside := gomod.LocalReplacementDir(replacement.New.Path); replacement.New.Version == "" && inside {
+			require.NoError(t, manifest.AddReplace(replacement.Old.Path, replacement.Old.Version, "../"+dir, ""))
+		}
+	}
+	formatted, err := manifest.Format()
+	require.NoError(t, err)
+	files["go.mod"] = string(formatted)
 	staged := t.TempDir()
 	suiteDir := filepath.Join(staged, "eval")
 	require.NoError(t, stageSnapshot(staged, base.Files))
 	require.NoError(t, stageSnapshot(staged, base.Manifests))
+	require.NoError(t, StageContractPackageInputs(t.Context(), staged, base.Files, base.Manifests, base.Source))
 	require.NoError(t, stageSnapshot(suiteDir, files))
 	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
 	tidy.Dir = suiteDir
@@ -187,6 +249,8 @@ func TestValidateSuiteGoModule(t *testing.T) {
 	t.Parallel()
 
 	const parent = "example.com/system"
+	parentMod, parseErr := parseSnapshotModule(map[string]string{"go.mod": "module " + parent + "\n", "go.sum": ""}, nil)
+	require.NoError(t, parseErr)
 	const replacement = "replace " + parent + " => ..\n"
 	for _, tc := range []struct {
 		name        string
@@ -211,7 +275,7 @@ func TestValidateSuiteGoModule(t *testing.T) {
 			if tc.invalidFile != "" {
 				files[tc.invalidFile] = "unused"
 			}
-			_, err := validateModuleSnapshot(files, parent)
+			_, err := validateModuleSnapshot(files, parentMod)
 			require.ErrorContains(t, err, tc.message)
 		})
 	}

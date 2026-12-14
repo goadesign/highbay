@@ -5,6 +5,8 @@ package designeval
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -63,7 +65,10 @@ func compileStudio(out *SystemEvaluation, design evaluatedDesign) error {
 	}
 	c.readServices(design.Services)
 	c.readPulse(design.StoryLayer)
-	if err := c.bindModel(design.ModelJSON); err != nil {
+	for _, subject := range slices.Sorted(maps.Keys(design.ModelDiagnostics)) {
+		c.diagnostic("unresolved_key", subject, design.ModelDiagnostics[subject])
+	}
+	if err := c.bindModel(design.ModelJSON, design.ModelDiagnostics); err != nil {
 		return err
 	}
 	c.recordClientPackages()

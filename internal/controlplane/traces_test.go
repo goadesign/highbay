@@ -816,9 +816,8 @@ func TestMCPTransportFailureAppearsInHistory(t *testing.T) {
 // the terminal stream's WebSocket upgrade, leaves the project's saved files
 // unchanged. The fixture holds a confirmed change whose
 // build has unread assignments, the state a read that records it was read
-// would save. Every request carries since, the only required query parameter
-// of a GET route the user may call; a route that cannot be decoded fails as
-// not run.
+// would save. Each GET request carries the query fields its route needs. A
+// route that cannot be decoded fails as not run.
 func TestUserGETRoutesOnlyRead(t *testing.T) {
 	t.Parallel()
 	workspace := t.TempDir()
@@ -868,7 +867,12 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 				return card.ChangeID
 			}
 		})
-		status, body := httpCall(t, srv.URL, "user", http.MethodGet, path+"?since=unread", "")
+		query := url.Values{"since": {"unread"}}
+		if operation == "get_repository_document" {
+			query.Set("commit", strings.Repeat("a", 40))
+			query.Set("path", "README.md")
+		}
+		status, body := httpCall(t, srv.URL, "user", http.MethodGet, path+"?"+query.Encode(), "")
 		assert.NotEqual(t, http.StatusBadRequest, status, "%s did not run: %s", operation, body)
 		assert.NotEqual(t, http.StatusForbidden, status, "%s refused the user: %s", operation, body)
 		assert.Equal(t, before, savedProjectFiles(t, cp.cards.dir, workspace), "the user's %s changed a saved file", operation)

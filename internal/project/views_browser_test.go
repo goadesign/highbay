@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -355,16 +356,23 @@ func quantity() int { é := defaultQuantity; return é }
 `,
 		"design/quantity.go":   "package design\n\nconst defaultQuantity = 1\n",
 		"docs/design/index.md": "# Orders\n\nRead how [orders are defined](../../design/orders.go).\n",
+		"docs/ARCHITECTURE.md": "# Order architecture\n\nThe order service owns its records.\n" +
+			"\n## Service ownership\n\nThe service stores orders.\n\n## Request handling\n\nThe service returns the order number.\n",
 	}
+	for i := range 45 {
+		files[fmt.Sprintf("docs/adr/decision-%02d.md", i+1)] = "# Architecture decision\n"
+	}
+	args := []string{"add", "--"}
 	for name, content := range files {
 		file := filepath.Join(repo, name)
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
 		require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+		args = append(args, name)
 	}
 	runBrowserGit(t, repo, "init", "--initial-branch=main")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
-	runBrowserGit(t, repo, "add", "go.mod", "design/orders.go", "design/quantity.go", "docs/design/index.md")
+	runBrowserGit(t, repo, args...)
 	runBrowserGit(t, repo, "commit", "-m", "Add order design")
 	vp := startViewsProject(t, controlplane.Options{WorkspaceDir: repo})
 	link, err := vp.link()
@@ -694,7 +702,86 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	require.NoError(t, err)
 	guide := vp.agent(t, "guide")
 	server := vp.server.Load()
+	server.BindArchitectTaskReader(vp.cp.Load().NextArchitectTask)
+	core, err := server.team.dependencies.DialTerminals(t.Context())
+	require.NoError(t, err)
+	terminalCore, ok := core.(*fakeCore)
+	require.True(t, ok, "the browser fixture must use a fake Herdr core")
+	terminalCore.mu.Lock()
+	// The real server uses wall-clock time to distinguish a fresh launch
+	// from one that has spent a minute without a status.
+	terminalCore.now = time.Now
+	terminalCore.mu.Unlock()
+	var firstTerminal atomic.Pointer[string]
+	upstream := *vp.handler.Load()
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/__test/finish-first-agent-turn" {
+			upstream.ServeHTTP(w, r)
+			return
+		}
+		terminals, err := server.listRoleTerminals(r.Context(), core, "guide")
+		if err != nil || len(terminals) != 1 {
+			http.Error(w, "expected one live managed Architect", http.StatusConflict)
+			return
+		}
+		terminal := terminals[0]
+		firstTerminal.Store(new(terminal.Address))
+		terminal.Status, terminal.Reported = &hc.Status{State: "done"}, true
+		terminalCore.change(terminal, hc.StatusChanged{Status: terminal.Status, Reported: true})
+		terminal.Turn = 1
+		terminalCore.change(terminal, hc.TurnEnded{Turn: terminal.Turn, State: "done"})
+		w.WriteHeader(http.StatusNoContent)
+	})
+	vp.handler.Store(&routed)
 	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, server.saveChoices(t.Context(), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "codex", Program: "/bin/codex", Yolo: true},
+	}))
+	// The first Codex launch check times out. Refresh and retry use the same
+	// installed executable through the real browser and project endpoints.
+	var probeRecovered atomic.Bool
+	discover := server.team.dependencies.DiscoverAgents
+	server.team.dependencies.DiscoverAgents = func(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		options, err := discover(ctx)
+		if err != nil || probeRecovered.Load() {
+			return options, err
+		}
+		result := make([]*genhighbay.InstalledAgentOption, 0, len(options))
+		for _, option := range options {
+			work := *option
+			work.YoloSupported = false
+			work.YoloEffect = nil
+			if work.Client == "codex" {
+				work.LaunchOptionsStatus = "unavailable"
+				work.ModelSupported = false
+			}
+			result = append(result, &work)
+		}
+		return result, nil
+	}
+	installed := server.team.dependencies.InstalledAgents
+	server.team.dependencies.InstalledAgents = func(ctx context.Context) ([]InstalledAgent, error) {
+		agents, err := installed(ctx)
+		for i := range agents {
+			if agents[i].Option.Client == "codex" {
+				option := *agents[i].Option
+				option.LaunchOptionsStatus = "unavailable"
+				agents[i].Option = &option
+			}
+		}
+		return agents, err
+	}
+	server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+		if agent.Option.Client != "codex" {
+			return agent, errors.New("unexpected option check for the browser fixture")
+		}
+		if !probeRecovered.Swap(true) {
+			return agent, context.DeadlineExceeded
+		}
+		agent.Option.LaunchOptionsStatus = "reported"
+		agent.Option.YoloSupported = true
+		return agent, nil
+	}
 	record, roles := server.currentTeam()
 	skeptic := server.skeptic(record, roles)
 	teamChorus, err := server.team.dependencies.ConnectChorus(t.Context())
@@ -721,6 +808,14 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	assert.True(t, facts.Brief.Files, "the file selection was not visible")
 	assert.True(t, facts.Brief.Saved, "acceptance did not open the saved brief")
 	assert.True(t, facts.Brief.Read, "the Architect read did not update the open brief")
+	terminals, err := server.listRoleTerminals(t.Context(), core, "guide")
+	require.NoError(t, err)
+	require.Len(t, terminals, 1)
+	require.NotNil(t, firstTerminal.Load())
+	assert.NotEqual(t, *firstTerminal.Load(), terminals[0].Address,
+		"Restart Architect must replace the exact managed terminal")
+	assert.Equal(t, controlplane.ArchitectBrief, parseLaunchTaskKey(terminals[0].Labels[labelLaunchTask]).Kind,
+		"the replacement must receive the still-unopened request")
 	browser.stopAndCheck(t)
 }
 

@@ -120,14 +120,11 @@ type (
 		// DirectGoaV3Version is the direct goa.design/goa/v3 version in go.mod,
 		// if declared directly (non-indirect).
 		DirectGoaV3Version string
-		// LocalReplaces lists go.mod replace directives pointing to local paths.
-		LocalReplaces []string
+		// InvalidLocalReplacements names replacements the module snapshot cannot load.
+		InvalidLocalReplacements []string
 		// GoWorkPaths lists committed or local go.work / go.work.sum paths found
 		// in Directory or ancestor directories up to GitRoot.
 		GoWorkPaths []string
-		// NestedModules lists relative directories of nested non-eval Go modules
-		// under Directory.
-		NestedModules []string
 	}
 
 	// GoaFacts captures authored Goa DSL and generated-tree facts in the target module.
@@ -261,10 +258,8 @@ const (
 	FindingUncommittedGoMod FindingCode = "uncommitted_go_mod"
 	// FindingGoWorkPresent flags committed or ancestor go.work / go.work.sum files.
 	FindingGoWorkPresent FindingCode = "go_work_present"
-	// FindingLocalReplace flags local filesystem replace directives in go.mod.
+	// FindingLocalReplace flags replacement directories the snapshot cannot read.
 	FindingLocalReplace FindingCode = "local_replace"
-	// FindingNestedGoModules flags nested non-eval Go modules inside the target.
-	FindingNestedGoModules FindingCode = "nested_go_modules"
 	// FindingNoServingEntrypoint flags Go code with no auto-detected server or
 	// worker entrypoint (for example a library or CLI).
 	FindingNoServingEntrypoint FindingCode = "no_serving_entrypoint"

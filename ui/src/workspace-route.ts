@@ -14,9 +14,10 @@ export const sessionKey = "highbay.session";
 export const channelDraftKey = "highbay.channel-draft";
 export const channelReplyKey = "highbay.channel-reply";
 export const channelRecipientKey = "highbay.channel-recipient";
+export const activityPreferenceKey = "highbay.activity-panel";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
-export type AgentsTab = "channel" | "terminals" | "models";
+export type AgentsTab = "activity" | "channel";
 export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 
 export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };

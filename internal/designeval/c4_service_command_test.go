@@ -61,7 +61,7 @@ var Alerts = Service(%q, func() {
 			intake := httpMCPFixture().design["services/intake/design/design.go"]
 			files := generatedC4Design("http", "", intake, alerts)
 			files = testmodule.Module(t, "example.com/design", "", files)
-			_, err := testEvaluator.Generate(t.Context(), files)
+			_, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 			assert.ErrorContains(t, err, test.want)
 		})
 	}

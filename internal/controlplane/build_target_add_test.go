@@ -9,6 +9,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -57,11 +58,11 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
 	defer unblock()
-	cp.studioGenerate = func(ctx context.Context, files map[string]string) (map[string][]byte, error) {
+	cp.studioGenerate = func(ctx context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
 		close(entered)
 		select {
 		case <-release:
-			return cp.evaluator.Generate(ctx, files)
+			return cp.evaluator.Generate(ctx, snapshot)
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}

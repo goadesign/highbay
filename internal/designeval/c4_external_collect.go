@@ -12,24 +12,23 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"slices"
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
 // GenerateExternalMocks stages files in an isolated temporary directory under
-// the evaluator's concurrency slot, validates go.mod (forbidding local replace
-// directives), pre-fetches dependencies without exposing module command stderr,
+// the evaluator's concurrency slot, streams pinned replacement packages,
+// pre-fetches dependencies without exposing module command stderr,
 // and renders only the external client mocks listed in inventory offline with
 // CGO_ENABLED=0, GOENV=off, GOWORK=off, GOPROXY=off, and the evaluator's build cache.
 func (e *Evaluator) GenerateExternalMocks(
-	ctx context.Context, files map[string]string, inventory importguard.Inventory,
+	ctx context.Context, snapshot ModuleSnapshot, inventory importguard.Inventory,
 ) (map[string][]byte, error) {
 	var out map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
 		var genErr error
-		out, genErr = generateExternalMocks(ctx, files, inventory, workDir, e.buildCacheDir)
+		out, genErr = generateExternalMocks(ctx, snapshot, inventory, workDir, e.buildCacheDir)
 		return genErr
 	})
 	return out, err
@@ -41,7 +40,7 @@ func (e *Evaluator) GenerateExternalMocks(
 // and scrubbed commandOutputError diagnostics.
 func generateExternalMocks(
 	ctx context.Context,
-	files map[string]string,
+	snapshot ModuleSnapshot,
 	inventory importguard.Inventory,
 	workDir, buildCacheDir string,
 ) (out map[string][]byte, retErr error) {
@@ -54,7 +53,8 @@ func generateExternalMocks(
 	if buildCacheDir == "" {
 		buildCacheDir = filepath.Join(workDir, "gocache")
 	}
-	if _, err := validateModuleSnapshot(files, ""); err != nil {
+	mod, err := validateModuleSnapshot(snapshot.Files, nil)
+	if err != nil {
 		return nil, &snapshotValidationError{err: err}
 	}
 	phase = "preparing the design compiler"
@@ -80,19 +80,23 @@ func generateExternalMocks(
 	if err := os.MkdirAll(targetDir, 0o750); err != nil {
 		return nil, fmt.Errorf("mkdir target: %w", err)
 	}
-	if err := stageSnapshot(targetDir, files); err != nil {
+	if err := stageSnapshot(targetDir, snapshot.Files); err != nil {
 		return nil, err
 	}
 
-	var patterns []string
-	for key, svc := range inventory {
-		for _, ext := range svc.ExternalClients {
-			patterns = append(patterns, "./"+path.Join("services", key, "clients", ext))
-		}
-	}
-	slices.Sort(patterns)
+	patterns := importguard.ExternalClientPatterns(inventory)
 	if len(patterns) == 0 {
 		return map[string][]byte{}, nil
+	}
+	embedded := snapshot.Embedded
+	if embedded == nil {
+		embedded = snapshot.Source
+	}
+	if err := stageRootEmbeddedFiles(ctx, targetDir, snapshot.Files, embedded); err != nil {
+		return nil, err
+	}
+	if _, err := stageLocalReplacements(ctx, targetDir, mod, snapshot.Source, snapshot.Files, patterns); err != nil {
+		return nil, err
 	}
 
 	// Pre-fetch required archives in phaseLoadModules using the operator's Go
@@ -166,6 +170,13 @@ func collectExternalMocks(ctx context.Context, output programOutput, sources map
 			if err := errors.Join(writeErr, file.Close()); err != nil {
 				return fmt.Errorf("stage external client %s: %w", name, err)
 			}
+		}
+	}
+	if output.replacements != nil {
+		// The selected clients use the same pinned source as the design. Their
+		// additional packages are staged after the design dependency digest.
+		if err := output.replacements.selectPackages(ctx, output.targetFiles, importguard.ExternalClientPatterns(inventory)); err != nil {
+			return err
 		}
 	}
 	mocks, err := importguard.ExternalMocks(ctx, output.targetDir, output.moduleEnv, inventory)

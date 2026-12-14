@@ -635,7 +635,7 @@ func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
 		server, fakes := teamServer(t)
 		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
 			return []InstalledAgent{{
-				Option: &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", ModelSupported: true},
+				Option: &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", ModelSupported: true, LaunchOptionsStatus: "reported"},
 			}}, nil
 		}
 		skepticSet := func(gens ...string) controlplane.TeamAssignments {

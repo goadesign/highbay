@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -320,6 +322,8 @@ func waitForStudioGitMarker(ctx context.Context, marker string) error {
 //     superseded g0 verification plans in verificationInputsCurrent.
 func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	installFakeDocker(t)
+	const platform = "example.com/studiobuild/platform"
+	const platformDir = "services/s1/platform"
 	var (
 		mu          sync.Mutex
 		failS1Test  bool
@@ -338,12 +342,8 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 				}
 			}
 		}
-		if failS1 && len(c.Args) >= 2 && c.Args[0] == "test" {
-			for _, arg := range c.Args[1:] {
-				if strings.Contains(arg, "services/s1/") {
-					return "", "FAIL example.com/studiobuild/services/s1: broken under g1\n", 1
-				}
-			}
+		if failS1 && len(c.Args) >= 2 && c.Args[0] == "test" && slices.Contains(c.Args[1:], platform) {
+			return "", "FAIL " + platform + ": broken under g1\n", 1
 		}
 		return "", "", 0
 	}
@@ -357,8 +357,17 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	scriptPath := filepath.Join(repo, "scripts", "check.sh")
 	require.NoError(t, os.MkdirAll(filepath.Dir(scriptPath), 0o700))
 	require.NoError(t, os.WriteFile(scriptPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
-	productionBuildGit(t, repo, "add", "scripts/check.sh")
-	productionBuildGit(t, repo, "commit", "-m", "Add executable script")
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, platformDir), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, platformDir, "go.mod"),
+		[]byte("module "+platform+"\n\ngo 1.24\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, platformDir, "platform.go"), []byte("package platform\n"), 0o600))
+	goModPath := filepath.Join(repo, "go.mod")
+	rawMod, err := os.ReadFile(goModPath)
+	require.NoError(t, err)
+	replacement := "\nrequire " + platform + " v0.0.0\nreplace " + platform + " => ./" + platformDir + "\n"
+	require.NoError(t, os.WriteFile(goModPath, append(rawMod, replacement...), 0o600))
+	productionBuildGit(t, repo, "add", "scripts/check.sh", "go.mod", platformDir+"/go.mod", platformDir+"/platform.go")
+	productionBuildGit(t, repo, "commit", "-m", "Add executable script and local platform")
 
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 
@@ -374,6 +383,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	assert.Contains(t, modeTree, "120000 blob", "commitStagedModuleTree must preserve symlinks")
 
 	fiveFiles, fiveEval, fiveDeps, goMod := studioFiveServiceDesign(t)
+	goMod += replacement
 	card := confirmStudioChange(t, cp, "chg-reopen", head, fiveFiles, goMod, fiveDeps, fiveEval)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
@@ -427,6 +437,11 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 		assigns[slot] = a
 	}
 	commitSliceWork(t, assigns[1].WorkingFolder, "s1", "important_work")
+	const addedTest = platformDir + "/platform_test.go"
+	require.NoError(t, os.WriteFile(filepath.Join(assigns[1].WorkingFolder, addedTest),
+		[]byte("package platform\n"), 0o600))
+	productionBuildGit(t, assigns[1].WorkingFolder, "add", addedTest)
+	productionBuildGit(t, assigns[1].WorkingFolder, "commit", "-m", "Check the local platform")
 	chk1, err := cp.CheckProject(bCtx(1))
 	require.NoError(t, err)
 	require.True(t, requireCheckCompleted(t, chk1).Passed)
@@ -580,9 +595,33 @@ func TestStudioSliceGenerateCodeRefreshesExternalMocksOnly(t *testing.T) {
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
 	repo, _, cp := newStudioBuildHarness(t)
+	const platform = "example.com/studiobuild/platform"
+	const platformDir = "services/alpha/platform"
+	const independentDir = "services/alpha/proof"
+	replacement := "\nrequire " + platform + " v0.0.0\nreplace " + platform + " => ./" + platformDir + "\n"
+	for name, content := range map[string]string{
+		platformDir + "/go.mod":           "module " + platform + "\n\ngo 1.24\n",
+		platformDir + "/platform.go":      "package platform\n",
+		platformDir + "/ledgerapi/api.go": "package ledgerapi\n",
+		independentDir + "/go.mod":        "module example.com/studio-proof\n\ngo 1.24\n",
+		independentDir + "/proof.go":      "package proof\n",
+		"services/alpha/platform_use.go":  "package alpha\nimport _ \"" + platform + "\"\n",
+	} {
+		filename := filepath.Join(repo, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(filename), 0o700))
+		require.NoError(t, os.WriteFile(filename, []byte(content), 0o600))
+	}
+	rootMod := filepath.Join(repo, "go.mod")
+	originalGoMod, err := os.ReadFile(rootMod)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(rootMod, append(originalGoMod, replacement...), 0o600))
+	productionBuildGit(t, repo, "add", "go.mod", platformDir+"/go.mod", platformDir+"/platform.go",
+		platformDir+"/ledgerapi/api.go", independentDir+"/go.mod", independentDir+"/proof.go", "services/alpha/platform_use.go")
+	productionBuildGit(t, repo, "commit", "-m", "Add the existing platform module and independent proof")
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 
 	twoFiles, _, _, goMod := studioTwoServiceDesign(t)
+	goMod += replacement
 	twoFiles["diagram/model/model.go"] = `package model
 
 import (
@@ -614,10 +653,13 @@ var _ = Design("Studio Build System", "Minimal 2-service Studio build design wit
 `
 	goSum, err := os.ReadFile(filepath.Join(repo, "go.sum"))
 	require.NoError(t, err)
-	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), twoFiles, map[string]string{
+	root, err := os.OpenRoot(repo)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: map[string]string{
 		"go.mod": goMod,
 		"go.sum": string(goSum),
-	})
+	}, Source: designeval.SourceFromRoot(root)})
 	require.NoError(t, err)
 	card := confirmStudioChange(t, cp, "chg-ext-mocks", head, twoFiles, goMod, sysEval.DesignDeps, sysEval)
 
@@ -634,6 +676,58 @@ var _ = Design("Studio Build System", "Minimal 2-service Studio build design wit
 	require.NoError(t, err)
 	require.NotNil(t, assign.ServiceKey)
 	require.Equal(t, "alpha", *assign.ServiceKey)
+
+	// A dirty edit in an independent module is refused before any build.
+	independentEdit := filepath.Join(assign.WorkingFolder, independentDir, "new.go")
+	require.NoError(t, os.WriteFile(independentEdit, []byte("package proof\n"), 0o600))
+	independentCheck, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	independentResult := requireCheckCompleted(t, independentCheck)
+	assert.False(t, independentResult.Passed)
+	assert.Contains(t, independentResult.Message, "independent Go module "+independentDir)
+	require.NoError(t, os.Remove(independentEdit))
+
+	// A forbidden dependency hidden in a replaced package is still an import
+	// violation, even though root go test ./... would skip that nested module.
+	ilegalImport := filepath.Join(assign.WorkingFolder, platformDir, "leak.go")
+	require.NoError(t, os.WriteFile(ilegalImport,
+		[]byte("package platform\nimport _ \"example.com/studiobuild/services/beta\"\n"), 0o600))
+	importCheck, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	importResult := requireCheckCompleted(t, importCheck)
+	assert.False(t, importResult.Passed)
+	assert.Contains(t, importResult.Message, "from another service")
+	require.NoError(t, os.Remove(ilegalImport))
+
+	// The fake container forwards this one selected package test to the real
+	// Go command in the exact copied source tree. Its failure reaches the slice.
+	brokenTest := filepath.Join(assign.WorkingFolder, platformDir, "platform_test.go")
+	require.NoError(t, os.WriteFile(brokenTest, []byte("package platform\nimport \"testing\"\nfunc TestPlatform(t *testing.T) { t.Fatal(\"changed platform test failed\") }\n"), 0o600))
+	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		if len(container.Args) == 0 || container.Args[0] != "test" || !slices.Contains(container.Args, platform) {
+			return "", "", 0
+		}
+		workRel, err := filepath.Rel(container.Mounts[0].Target, container.WorkDir)
+		if err != nil {
+			return "", err.Error(), 1
+		}
+		cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", platform)
+		cmd.Dir = filepath.Join(container.Mounts[0].Source, workRel)
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=readonly", "GOPROXY=off")
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			return "", string(output), 1
+		}
+		return string(output), "", 0
+	})
+	testCheck, err := cp.CheckProject(builderCtx)
+	daemon.setOnStart(nil)
+	require.NoError(t, err)
+	testResult := requireCheckCompleted(t, testCheck)
+	assert.False(t, testResult.Passed)
+	assert.Contains(t, testResult.Message, "changed platform test failed")
+	assert.Contains(t, daemon.lastTestArgs(), platform)
+	require.NoError(t, os.Remove(brokenTest))
 
 	manifestPath := filepath.Join(assign.WorkingFolder, "gen", "highbay_manifest.json")
 	mainPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "cmd", "alpha", "main.go")
@@ -654,16 +748,23 @@ var _ = Design("Studio Build System", "Minimal 2-service Studio build design wit
 	// verify updated mock + untouched gen/highbay_manifest.json and main.go.
 	updatedClient := `package ledger
 
-import "context"
+import (
+	"context"
+	_ "example.com/studiobuild/platform/ledgerapi"
+)
 
 // Client talks to the external Ledger system.
 type Client interface {
 	Fetch(ctx context.Context, id string) (string, error)
 }
+
 `
 	require.NoError(t, os.WriteFile(clientPath, []byte(updatedClient), 0o600))
+	localSDK := filepath.Join(assign.WorkingFolder, platformDir, "ledgerapi", "api.go")
+	require.NoError(t, os.WriteFile(localSDK, []byte("this working-tree copy must not be evaluated"), 0o600))
 	genRes, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
 	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(localSDK, []byte("package ledgerapi\n"), 0o600))
 	assert.Equal(t, []string{"services/alpha/clients/ledger/mocks/mock_gen.go"}, genRes.FilesWritten)
 
 	mockAfter, err := os.ReadFile(mockPath)
@@ -1004,10 +1105,10 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-q", "-m", "Include highbay runtime module")
 	head := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
 
-	sysEval, err := seedCP.evaluator.EvaluateSystem(t.Context(), twoFiles, map[string]string{
+	sysEval, err := seedCP.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: map[string]string{
 		"go.mod": tidied["go.mod"],
 		"go.sum": tidied["go.sum"],
-	})
+	}})
 	require.NoError(t, err)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
@@ -1405,4 +1506,40 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "target-2\n", string(updatedBaseFile))
 	})
+}
+
+// TestStudioCheckKeepsIndependentModulesOutOfRootTargets checks package
+// selection and the manifest-only download used by repository adoption.
+func TestStudioCheckKeepsIndependentModulesOutOfRootTargets(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	for name, content := range map[string]string{
+		"go.mod":                       "module example.com/shop\n\ngo 1.24\n\nrequire example.com/platform v0.0.0\nreplace example.com/platform => ./platform\n",
+		"internal/helper.go":           "package internal\n",
+		"platform/go.mod":              "module example.com/platform\n\ngo 1.24\n",
+		"platform/platform_test.go":    "package platform\n",
+		"scripts/independent/go.mod":   "module example.com/proof\n\ngo 1.24\n",
+		"scripts/independent/proof.go": "package proof\n",
+	} {
+		file := filepath.Join(root, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+		require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+	}
+	assert.Equal(t, []string{"./services/orders/...", "./internal/..."}, sliceTestTargets(root, "orders"))
+	rawMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	require.NoError(t, err)
+	targets, refusal, err := studioNestedChanges(rawMod, []string{"platform"}, []string{
+		"platform/platform_test.go", "platform/removed/only.go",
+	})
+	require.NoError(t, err)
+	require.Empty(t, refusal)
+	present, err := presentReplacementPackages(root, targets)
+	require.NoError(t, err)
+	require.Len(t, present, 1)
+	assert.Equal(t, "example.com/platform", present[0].ImportPath)
+	download := t.TempDir()
+	require.NoError(t, stageModuleManifest(t.Context(), root, download))
+	assert.FileExists(t, filepath.Join(download, "platform/go.mod"))
+	assert.NoFileExists(t, filepath.Join(download, "platform/platform_test.go"))
+	assert.NoDirExists(t, filepath.Join(download, "scripts"))
 }

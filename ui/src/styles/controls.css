@@ -228,31 +228,17 @@
   block-size: 15px;
 }
 
-.terminal-output {
-  display: grid;
-  gap: var(--s1);
-  min-inline-size: 0;
-  margin: 0;
+.ui-select-group-label {
+  padding: 6px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
 }
 
-.terminal-output figcaption,
-.terminal-output-status {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.terminal-output-line {
-  min-inline-size: 0;
-  margin: 0;
-  padding: var(--s2) var(--s3);
-  overflow: hidden;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  color: var(--muted);
-  font: 400 12px/1.5 var(--mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.ui-select-group-label[data-subgroup] {
+  padding-inline-start: 18px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .ui-select-item {

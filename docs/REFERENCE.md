@@ -1045,6 +1045,7 @@ all act for that owner.
 | [`decline_revision`](#decline_revision) | ✓ | | | | | | MCP tool and HTTP |
 | [`get_studio_snapshot`](#get_studio_snapshot) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`get_studio_source_index`](#get_studio_source_index) | ✓ | | | | | | HTTP |
+| [`get_repository_document`](#get_repository_document) | ✓ | | | | | | HTTP |
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
@@ -1094,7 +1095,6 @@ all act for that owner.
 | [`send_team_message`](#send_team_message) | ✓ | | | | | | HTTP |
 | [`dismiss_person_question`](#dismiss_person_question) | ✓ | | | | | | HTTP |
 | [`restart_team_role`](#role-controls) | ✓ | | | | | | HTTP |
-| [`get_agent_terminal_output`](#get_agent_terminal_output) | ✓ | | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | | HTTP |
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
@@ -1446,7 +1446,10 @@ paths. During first-use repository setup, the Architect also receives `adoption`
 including both commits when the saved commit is stale), and the request's
 `repository_scope`. The browser records delivery when the
 Architect first opens the brief once repository setup permits design work for
-that request. The Architect also receives any saved outcome report. The Skeptic
+that request. The Architect also receives any saved outcome report and a window
+of `repository_documents` from the saved repository scope or the current
+commit. The window gives the first 40 Markdown paths within 4 KiB and reports
+how many remain, including counts by folder. The Skeptic
 reviews the original request and attachments without advancing that delivery
 state. A missing or unowned brief returns `not_found`.
 
@@ -2005,6 +2008,8 @@ Builders use it to see the same design.
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
+| `embedded_design_changes` | Added, changed, and removed files matched by the design's Go embed directives. Shows paths, byte sizes, and complete short text previews where they fit. Includes a count of changed files beyond the response budget. |
+| `repository_documents` | For a committed repository design, the paths of regular Markdown files at the top of the project folder and under its `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
 
 | Refusal | When |
 | --- | --- |
@@ -2030,6 +2035,18 @@ same design), `services` (recognized Goa service and method calls), and `types`
 | --- | --- |
 | `not_found` (`404`) | No card has the requested `change_id`. |
 | `conflict` (`409`) | The saved revision is unavailable or repository `HEAD` has moved. |
+
+#### `get_repository_document`
+
+The browser sends `GET /studio/repository-document` with `commit` from Current
+design and a `path` relative to the project folder from `repository_documents`.
+Highbay reads the committed regular file and returns its `markdown`.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | The path is outside Repository docs or the commit has no regular Markdown file there. |
+| `conflict` (`409`) | Repository `HEAD` moved. Refresh Current design and select the document again. |
+| `unprocessable` (`422`) | The file exceeds the 1 MiB read limit or is not UTF-8 text. |
 
 #### `export_agreed_design_view`
 
@@ -2260,9 +2277,16 @@ Reads the Architect's draft Go module in `.highbay-draft`, computes its
 reads `go.mod`, `go.sum` when present, and the authored design files: the Go
 files under `design/` (including `design/stories/` and `design/events.go`),
 `services/<svc>/design/` and `diagram/`, plus the Markdown files under
-`docs/design/`. Test files, hidden, `vendor` and `testdata`
-folders and nested modules are left out; a system's evaluation also ignores
-`*_gen.go` files. On the first `refresh_story` after the
+`docs/design/`. The authored snapshot excludes test files and nested modules,
+along with hidden, `vendor`, and `testdata` folders. A system evaluation also
+excludes `*_gen.go` from its authored design. The evaluator also includes
+regular files matched by a selected Go file's `//go:embed` directives, relative
+to its package. The file contents and new matches under an existing pattern
+change `snapshot_digest`. Highbay saves the matching bytes with the design so
+agreement, restore, and build use the evaluated inputs. When `go.mod` has a replacement
+such as `replace example.com/shared => ./shared`, Highbay reads the referenced
+module's manifests and the packages the design imports from the draft's pinned
+repository commit. On the first `refresh_story` after the
 user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
@@ -2437,11 +2461,13 @@ Evaluation checks the parts against each other, in this order:
 1. **Contracts.** The Goa services, agents and tools of `services/<svc>/design/`.
 2. **Pulse.** Each stream's event payloads and each pool's job payloads name
    declared types, and relationships to streams and pools use them.
-3. **C4 model.** Each Goa service is bound to exactly one C4 container that
-   names it (the service passed to `Container(…)`; the container's key may
-   differ); each relationship with `Calls` names operations that service mounts
-   over the relationship's `Transport`, and a client relationship can be
-   generated (see [`highbay gen`](#highbay-gen)).
+3. **C4 model.** Each Goa service is bound to exactly one C4 container. Pass the
+   service to `Container(…)` in a new design. When an existing design uses the
+   Goa Model plugin, Highbay finds its container by the system and display
+   names from the plugin and uses the container's authored key. Highbay reports
+   conflicting bindings with the evaluated design. Each relationship with
+   `Calls` must name operations that the service mounts over the relationship's
+   `Transport` (see [`highbay gen`](#highbay-gen) for client generation).
 4. **Story.** Each Area's `InContainer` names a container; keys are unique;
    each step's `Calls`, `Publishes`, `Dispatches` and `Processes` name declared
    operations, streams and pools and have a C4 relationship; `ByAgent` and
@@ -2639,13 +2665,16 @@ entries or `go.mod` needs an update, call
    as it is.
 3. Before testing, it fails the check when `go.mod` differs from the base
    commit's (`go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.`),
-   when the module holds another `go.mod` outside `eval/`, a `go.work` or
+   when the slice adds a nested `go.mod` outside `eval/`, edits an independent
+   nested module, has a `go.work` or
    `go.work.sum`, or a symbolic link that leaves the module, dangles or
    loops, or points at Go source, module files, reserved Go folders or
    `.git` (a relative link that stays inside the module and points at other
    files is allowed).
 4. After downloading dependencies, it runs the [import check](#import-check)
-   for the slice's service against the base commit's inventory, then `go test`.
+   against the base commit's inventory, including changed packages in local
+   replacement modules. It then runs `go test` from the root module for the
+   slice's targets and those changed replacement packages.
 5. It records the verdict on the slice. The check also fails when the slice's
    commits change files the Builder does not own: only hand-written files
    under `services/<service_key>/` are its own, never
@@ -3995,34 +4024,6 @@ an Architect who did not receive it. Highbay handles one such message at a time.
 | `conflict` (`409`) | `revise_answers` names a `request_revision` that is not the change's latest revision, or another revision became the latest while the message was being posted; the message was then sent and no answer was recorded. |
 | `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. |
 
-### `get_agent_terminal_output`
-
-The project owner sends `POST /team/agents/{agent_handle}/terminal-output`
-with the registered handle and the exact assignment shown in the agent detail.
-The `assignment` object contains a `type` and a `value`. Use an
-`architect` change ID, a `builder` object with `target_id` and `service_key`,
-or a `tester` build target ID.
-
-When the assignment is current and one terminal is live, Highbay reads its
-screen once, without terminal history or input. Ordinary workspace reads do
-not request a screen. The `reading` object has a `type` of `output` with a
-`value.line` of up to 120 characters. This is the last printable line on the
-current screen. Saved progress comes from the agent's progress reports.
-
-A `no_output` reading has one of these values.
-
-| Value | Meaning |
-| --- | --- |
-| `stopped` | The terminal process stopped or the terminal disappeared during the read. |
-| `no_terminal` | Highbay found no terminal for the selected agent. |
-| `several_terminals` | More than one matching terminal is live, such as when the Highbay-managed Architect and an Architect session the owner attached are both running. Highbay does not choose a screen to read. |
-| `assignment_changed` | The selected assignment is no longer current or the terminal changed during the read. |
-| `no_printable_output` | The screen has no printable line after blank rows and spinner rows are skipped. |
-
-An unknown handle returns `404` (`not_found`). A failed read from Herdr, the
-terminal manager, returns `503` (`team_unavailable`). Failure to read the
-saved assignment returns a server error.
-
 <a id="show_team_pane"></a>
 ### Terminal stream
 
@@ -4049,6 +4050,8 @@ expired, or reused tickets return `422`.
 role with an optional `choice`. Include `service_key` for a Builder. If the
 agent has started, is attached, or no longer has that assignment, Highbay
 returns `conflict` and leaves the current terminal alone.
+When Highbay cannot check the chosen client's launch options, it returns
+`503` (`team_unavailable`) with the client name and a retry message.
 
 `PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves `choice` for
 the next launch. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
@@ -4064,8 +4067,8 @@ user-attached sessions are never replaced. It returns `204` on success, `409`
 (`role_not_running`) when the role runs in a session Highbay did not start or
 is a worker no build has registered, `422` (`unprocessable`) when the selected
 coding-agent client is not installed or does not support the requested options,
-or `503` (`team_unavailable`) when Herdr Core or Chorus cannot perform the
-restart.
+or `503` (`team_unavailable`) when Highbay cannot check the client's launch
+options or restart its terminal.
 
 ### `start_team_agents`
 
@@ -4098,7 +4101,10 @@ new launches with the installed clients.
 
 Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional
-`yolo_effect`. Each model in `models` includes an `id`, `display_name`, and
+`yolo_effect`. `launch_options_status` is `reported` when Highbay checked
+the executable's switches. If the check fails, the client stays in the list
+with status `unavailable`. Use Refresh installed to retry the check.
+Each model in `models` includes an `id`, `display_name`, and
 its own `efforts` list. A model can also report a `resolved_model` for an
 alias or a `default_effort`. The picker shows a listed model's efforts when
 the user selects it, or `default_efforts` when they leave the model blank.

@@ -60,7 +60,7 @@ func TestGenerateReturnsWhatGoaGenWrites(t *testing.T) {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
 	files := testmodule.Snapshot(t, completeSourcesGoa, minimalDesign)
-	out, err := testEvaluator.Generate(t.Context(), files)
+	out, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	require.Contains(t, out, "gen/orders/service.go")
 	assert.Contains(t, string(out["gen/goa.json"]), "goa_version", "the gen command's version file is included")
@@ -69,7 +69,7 @@ func TestGenerateReturnsWhatGoaGenWrites(t *testing.T) {
 		assert.True(t, strings.HasPrefix(p, "gen/") || p == "AGENTS_QUICKSTART.md", p)
 	}
 
-	res, err := testEvaluator.Evaluate(t.Context(), files)
+	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err, "evaluation of the same module is unchanged")
 	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")
 }
@@ -98,7 +98,7 @@ func init() {
 	}
 }
 `
-	_, err := testEvaluator.Generate(t.Context(), files)
+	_, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 }
 
@@ -114,7 +114,7 @@ func TestGenerateUsesTheEffectiveGoaVersion(t *testing.T) {
 		{completeSourcesGoa, preCompleteSourcesGoa},
 	} {
 		t.Run(tc.replaced, func(t *testing.T) {
-			out, err := testEvaluator.Generate(t.Context(), withGoaReplace(t, tc.required, tc.replaced))
+			out, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: withGoaReplace(t, tc.required, tc.replaced)})
 			require.NoError(t, err)
 			require.Contains(t, out, "gen/goa.json")
 			assert.Contains(t, out, "gen/orders/service.go")
@@ -178,7 +178,7 @@ var _ = Service("helpdesk", func() {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			files := testmodule.Snapshot(t, "", strings.Replace(design, "SUITE", tc.suite, 1))
-			out, err := testEvaluator.Generate(t.Context(), files)
+			out, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 			require.NoError(t, err)
 			guide := string(out[quickstartPath])
 			require.NotEmpty(t, guide)
@@ -573,7 +573,9 @@ var _ = Suite("second_suite", func() {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := generateWithTable(t, tc.files, tc.stories, testEvaluator.Generate)
+			_, err := generateWithTable(t, tc.files, tc.stories, func(ctx context.Context, files map[string]string) (map[string][]byte, error) {
+				return testEvaluator.Generate(ctx, ModuleSnapshot{Files: files})
+			})
 			require.Error(t, err)
 			for _, w := range tc.wantErr {
 				assert.ErrorContains(t, err, w)
@@ -668,11 +670,11 @@ func TestEvaluateAndGeneratePreserveGoaOnlyTargetWithGoModOnlyGoaAIChecksum(t *t
 	}
 	require.NotContains(t, files["go.sum"], zipPrefix)
 
-	res, err := testEvaluator.Evaluate(t.Context(), files)
+	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")
 
-	genFiles, err := testEvaluator.Generate(t.Context(), files)
+	genFiles, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	assert.Contains(t, genFiles, "gen/orders/service.go")
 
@@ -756,7 +758,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	parent := testmodule.Tidy(t, authored)
 	delete(authored, "go.mod")
 	manifests := map[string]string{"go.mod": parent["go.mod"], "go.sum": parent["go.sum"]}
-	system, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	system, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	require.Empty(t, system.Diagnostics)
 	closure := make(map[string]string)
@@ -768,7 +770,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	base := ContractFilesClosure{Files: closure, Manifests: manifests, DesignDeps: system.DesignDeps}
 	goSources := maps.Clone(closure)
 	maps.Copy(goSources, manifests)
-	contracts, err := testEvaluator.Generate(t.Context(), goSources)
+	contracts, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: goSources})
 	require.NoError(t, err)
 	// The eval package compiles the base's Go contracts, without building
 	// the candidate commands or importing implementation packages.

@@ -127,14 +127,24 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 			if err := c.applyDraftUpdate(draft, &list, update); err != nil {
 				return err
 			}
+			if update.write {
+				setUpdateText(nowDraft, update.pending.File, update.text, update.pending.Result)
+			}
+		}
+		embeddedChanged, err := updateDraftEmbedded(ctx, project, draft, nowProject, nowDraft, &list, result)
+		if err != nil {
+			return err
 		}
 		reconciled := head
 		if reconciled == list.Start.ProjectCommit {
 			reconciled = ""
 		}
-		if len(result.ToCorrect) == 0 && list.ProjectCommit != reconciled {
-			list.Write++
+		commitChanged := len(result.ToCorrect) == 0 && list.ProjectCommit != reconciled
+		if commitChanged {
 			list.ProjectCommit = reconciled
+		}
+		if embeddedChanged || commitChanged {
+			list.Write++
 			if err := c.cards.saveMadeFrom(list); err != nil {
 				return err
 			}
@@ -567,6 +577,7 @@ func setUpdateText(files map[string]string, file, text, version string) {
 func cloneDraftRecord(saved madeFromRecord) madeFromRecord {
 	copy := saved
 	copy.Entries = cloneMadeFromSnapshot(&madeFromSnapshot{Start: saved.Start, Entries: saved.Entries}).Entries
+	copy.Embedded = maps.Clone(saved.Embedded)
 	copy.Taken = maps.Clone(saved.Taken)
 	if saved.Pending != nil {
 		pending := *saved.Pending

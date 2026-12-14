@@ -199,11 +199,6 @@ func RestartTeamRoleHighbayPath(role string) string {
 	return fmt.Sprintf("/team/roles/%v/restart", role)
 }
 
-// GetAgentTerminalOutputHighbayPath returns the URL path to the highbay service get_agent_terminal_output HTTP endpoint.
-func GetAgentTerminalOutputHighbayPath(agentHandle string) string {
-	return fmt.Sprintf("/team/agents/%v/terminal-output", agentHandle)
-}
-
 // CreateTerminalTicketHighbayPath returns the URL path to the highbay service create_terminal_ticket HTTP endpoint.
 func CreateTerminalTicketHighbayPath(role string) string {
 	return fmt.Sprintf("/team/roles/%v/terminal-ticket", role)
@@ -487,6 +482,11 @@ func RunChecksAgainHighbayPath(targetID string) string {
 // ReviewVerificationHighbayPath returns the URL path to the highbay service review_verification HTTP endpoint.
 func ReviewVerificationHighbayPath(runID string) string {
 	return fmt.Sprintf("/verifications/%v/review", runID)
+}
+
+// GetRepositoryDocumentHighbayPath returns the URL path to the highbay service get_repository_document HTTP endpoint.
+func GetRepositoryDocumentHighbayPath() string {
+	return "/studio/repository-document"
 }
 
 // GetStudioSnapshotHighbayPath returns the URL path to the highbay service get_studio_snapshot HTTP endpoint.

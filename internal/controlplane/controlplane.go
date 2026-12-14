@@ -594,7 +594,7 @@ type (
 		// buildCopyFactory replaces the copy owner only in deterministic start tests.
 		buildCopyFactory func(context.Context, string, scaffold.Layout) (buildCopy, error)
 		// studioGenerate replaces g0 code generation only in deterministic Studio start tests.
-		studioGenerate func(context.Context, map[string]string) (map[string][]byte, error)
+		studioGenerate func(context.Context, designeval.ModuleSnapshot) (map[string][]byte, error)
 		// buildIdentityCheck replaces the host identity check in tests.
 		buildIdentityCheck func(context.Context, string) error
 		// builderCopyTurn reserves the builder's copy independently of test checks.
@@ -924,6 +924,13 @@ func NewHTTPHandler(svc ObservedService, auth RequestAuthenticator) http.Handler
 	})
 	mcpEndpoints := genmcpadapter.NewEndpoints(mcpAdapter)
 	filterMCPDiscovery(mcpEndpoints)
+	toolsCall := mcpEndpoints.ToolsCall
+	mcpEndpoints.ToolsCall = func(ctx context.Context, req any) (any, error) {
+		if observe, ok := ctx.Value(mcpToolObserverKey{}).(func(Principal)); ok {
+			ctx = context.WithValue(ctx, mcpToolAdmissionKey{}, observe)
+		}
+		return toolsCall(ctx, req)
+	}
 	mcpServer := genmcphighbay.New(
 		mcpEndpoints,
 		mux,
@@ -1091,8 +1098,8 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		card.SkepticStatus = &s
 		card.SkepticFindings = []*genhighbay.SkepticFinding{}
 	}
-	var design preparedDesignCommit
-	if p.StoryRefreshOpID != nil {
+	design := snapshot.prepared
+	if p.StoryRefreshOpID != nil && design.commit == "" {
 		design, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
 		if err != nil {
 			return nil, err
@@ -1396,7 +1403,8 @@ func (c *ControlPlane) Diff(ctx context.Context, p *genhighbay.DiffPayload) (*ge
 	if p == nil {
 		return nil, errors.New("diff payload is required")
 	}
-	rep, err := diff.Compare(ctx, c.evaluator, p.Old.Files, p.New.Files)
+	rep, err := diff.Compare(ctx, c.evaluator,
+		designeval.ModuleSnapshot{Files: p.Old.Files}, designeval.ModuleSnapshot{Files: p.New.Files})
 	if err != nil {
 		return nil, err
 	}

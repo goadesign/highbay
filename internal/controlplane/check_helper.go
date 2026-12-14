@@ -45,6 +45,8 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
@@ -98,6 +100,12 @@ type (
 		// StudioBaseGoMod carries the immutable go.mod bytes from the Studio
 		// build's active base generation commit.
 		StudioBaseGoMod []byte `json:"studio_base_go_mod,omitempty"`
+		// StudioBaseModules names nested modules already present at the base.
+		StudioBaseModules []string `json:"studio_base_modules,omitempty"`
+		// StudioReplacementPackages names changed packages tested from the root.
+		StudioReplacementPackages []importguard.ReplacementPackage `json:"studio_replacement_packages,omitempty"`
+		// StudioNestedRefusal names an edit outside the root's module graph.
+		StudioNestedRefusal string `json:"studio_nested_refusal,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
 		// so the helper's spans are its children.
 		TraceContext map[string]string `json:"trace_context"`
@@ -310,22 +318,25 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		return nil, nil, fmt.Errorf("descriptor %d is not the verified workspace", checkHelperWorkspaceFD)
 	}
 	op := &checkOperation{
-		id:                    spec.OpID,
-		dir:                   spec.Dir,
-		grantRoot:             spec.GrantRoot,
-		grantFD:               checkHelperGrantFD,
-		workspaceFD:           checkHelperWorkspaceFD,
-		workspaceID:           fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
-		workspaceRel:          spec.WorkspaceRel,
-		checker:               runner,
-		checkTimeout:          spec.CheckTimeout,
-		goProxyEnv:            spec.GoProxyEnv,
-		moduleCacheDir:        spec.ModuleCacheDir,
-		buildCacheDir:         spec.BuildCacheDir,
-		storedEvaluator:       spec.StoredEvaluator,
-		sliceServiceKey:       spec.SliceServiceKey,
-		studioImportInventory: spec.StudioImportInventory,
-		studioBaseGoMod:       spec.StudioBaseGoMod,
+		id:                        spec.OpID,
+		dir:                       spec.Dir,
+		grantRoot:                 spec.GrantRoot,
+		grantFD:                   checkHelperGrantFD,
+		workspaceFD:               checkHelperWorkspaceFD,
+		workspaceID:               fileID{dev: spec.WorkspaceDev, ino: spec.WorkspaceIno},
+		workspaceRel:              spec.WorkspaceRel,
+		checker:                   runner,
+		checkTimeout:              spec.CheckTimeout,
+		goProxyEnv:                spec.GoProxyEnv,
+		moduleCacheDir:            spec.ModuleCacheDir,
+		buildCacheDir:             spec.BuildCacheDir,
+		storedEvaluator:           spec.StoredEvaluator,
+		sliceServiceKey:           spec.SliceServiceKey,
+		studioImportInventory:     spec.StudioImportInventory,
+		studioBaseGoMod:           spec.StudioBaseGoMod,
+		studioBaseModules:         spec.StudioBaseModules,
+		studioReplacementPackages: spec.StudioReplacementPackages,
+		studioNestedRefusal:       spec.StudioNestedRefusal,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
 }
@@ -407,12 +418,18 @@ func newCheckHelperError(err error) *checkHelperError {
 	return e
 }
 
-// stageModuleManifest copies only go.mod (required) and go.sum (optional) as
-// regular files into dstDir so `go mod download` never sees or mutates srcDir.
-func stageModuleManifest(srcDir, dstDir string) error {
+// stageModuleManifest copies the root and replacement manifests into dstDir
+// so the dependency download uses a writable module without source code.
+func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr error) {
+	root, err := os.OpenRoot(srcDir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	if err := os.MkdirAll(dstDir, 0o700); err != nil {
 		return fmt.Errorf("create manifest staging directory: %w", err)
 	}
+	var goMod string
 	for _, name := range []string{"go.mod", "go.sum"} {
 		src := filepath.Join(srcDir, name)
 		info, err := os.Lstat(src)
@@ -432,8 +449,11 @@ func stageModuleManifest(srcDir, dstDir string) error {
 		if err := os.WriteFile(filepath.Join(dstDir, name), raw, 0o600); err != nil {
 			return fmt.Errorf("stage %s for dependency download: %w", name, err)
 		}
+		if name == "go.mod" {
+			goMod = string(raw)
+		}
 	}
-	return nil
+	return designeval.StageContractPackageInputs(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
 }
 
 // Unwrap gives transports the service error they encode.
@@ -556,6 +576,9 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	if sliceSnap != nil {
 		spec.StudioImportInventory = sliceSnap.importInventory
 		spec.StudioBaseGoMod = sliceSnap.baseGoMod
+		spec.StudioBaseModules = sliceSnap.baseModules
+		spec.StudioReplacementPackages = sliceSnap.replacementPackages
+		spec.StudioNestedRefusal = sliceSnap.nestedRefusal
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)
@@ -752,8 +775,8 @@ func (op *checkOperation) prepareContainerWork() (string, string, error) {
 }
 
 // downloadModuleManifest populates the shared module cache by running
-// `go mod download` (without `all`) against disposable copies of only go.mod
-// and optional go.sum inside the container's writable work directory. That
+// `go mod download` (without `all`) against disposable root and replacement
+// manifests inside the container's writable work directory. That
 // leaves the exported source snapshot unmounted and untouched, avoids EROFS
 // when Go loads pruned Go 1.17+ module graphs, and does not parse Go source or
 // test files (so broken tests still reach `go test` as tests_failed or
@@ -769,7 +792,7 @@ func (op *checkOperation) downloadModuleManifest(
 		return moduleOutcome{}, false, err
 	}
 	srcModDir := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
-	if err := stageModuleManifest(srcModDir, filepath.Join(work, "mod")); err != nil {
+	if err := stageModuleManifest(ctx, srcModDir, filepath.Join(work, "mod")); err != nil {
 		return moduleOutcome{}, false, err
 	}
 	mounts := []candidate.Mount{

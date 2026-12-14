@@ -76,6 +76,7 @@ const PAGE_OPERATIONS = [
   "highbay#configure_model",
   "highbay#get_studio_snapshot",
   "highbay#get_studio_source_index",
+  "highbay#get_repository_document",
   "highbay#export_agreed_design_view",
   "highbay#save_diagram_layout",
   "highbay#write_baseline_layout",
@@ -97,7 +98,6 @@ const PAGE_OPERATIONS = [
   "highbay#set_parallel_builder_limit",
   "highbay#set_team_agent_choice",
   "highbay#list_team_agent_options",
-  "highbay#get_agent_terminal_output",
   "highbay#create_terminal_ticket",
   "highbay#list_traces",
 ];
