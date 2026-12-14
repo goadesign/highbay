@@ -4148,8 +4148,8 @@ type (
 		Commit *RepositoryCommitTransport `json:"commit,omitempty"`
 		// Whether Git completed the listing.
 		State *string `json:"state"`
-		// Repository-relative paths ordered by directory depth, then path. Empty if
-		// there are none or the listing is unavailable.
+		// Paths relative to the project folder, ordered by directory depth, then path.
+		// Empty if there are none or the listing is unavailable.
 		Paths []string `json:"paths"`
 	}
 	// RepositoryDocumentFolderTransport is the internal JSON transport type for RepositoryDocumentFolderTransport.
@@ -4157,7 +4157,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RepositoryDocumentFolderTransport struct {
-		// Repository-relative folder, or . for the repository root.
+		// Folder relative to the project folder, or . for the project folder itself.
 		Folder *string `json:"folder"`
 		// Additional paths directly in this folder.
 		Count *int `json:"count"`

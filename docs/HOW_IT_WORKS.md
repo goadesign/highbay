@@ -295,7 +295,7 @@ layout** writes the arrangement to `diagram/layout.json` when the working tree
 is clean.
 
 In **Design doc**, **Repository docs** lists the Markdown committed at the
-repository root or under `docs/`. Choose a file to read the committed text,
+top of the project folder or under its `docs/`. Choose a file to read the committed text,
 even when the Goa design cannot be evaluated. The Architect gets the first
 paths and the folders with more documents when opening a saved request.
 

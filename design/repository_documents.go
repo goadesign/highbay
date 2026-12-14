@@ -5,26 +5,26 @@ import . "goa.design/goa/v3/dsl"
 
 // RepositoryDocumentCatalog tells a reader which Markdown paths the commit contains.
 var RepositoryDocumentCatalog = Type("RepositoryDocumentCatalog", func() {
-	Description("Read-only Markdown references from the Git repository root and docs/, outside the managed docs/design/ specification.")
+	Description("Read-only Markdown references in the project folder and its docs/, outside the managed docs/design/ specification.")
 	Attribute("commit", RepositoryCommit, "Commit whose paths are listed. Omitted when Git could not identify a commit.")
 	Attribute("state", String, "Whether Git completed the listing.", func() {
 		Enum("listed", "unavailable")
 	})
-	Attribute("paths", ArrayOf(String), "Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.")
+	Attribute("paths", ArrayOf(String), "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.")
 	Required("state", "paths")
 })
 
 // RepositoryDocumentFolder counts unlisted Markdown in one repository folder.
 var RepositoryDocumentFolder = Type("RepositoryDocumentFolder", func() {
 	Description("Additional committed Markdown references in a directory, excluding files already shown.")
-	Attribute("folder", String, "Repository-relative folder, or . for the repository root.")
+	Attribute("folder", String, "Folder relative to the project folder, or . for the project folder itself.")
 	Attribute("count", Int, "Additional paths directly in this folder.", func() { Minimum(1) })
 	Required("folder", "count")
 })
 
 // RepositoryDocumentWindow gives the Architect a bounded view of the same paths the user reads.
 var RepositoryDocumentWindow = Type("RepositoryDocumentWindow", func() {
-	Description("Committed Markdown paths to read for context. Use the repository-relative paths and commit together when opening these references.")
+	Description("Committed Markdown paths to read for context, relative to the project folder, with the commit the Architect reads.")
 	Attribute("catalog", RepositoryDocumentCatalog, "The first paths, up to 40 paths and 4 KiB in the serialized path array.")
 	Attribute("remaining", Int, "Exact number of paths after the shown paths.", func() { Minimum(0) })
 	Attribute("folders", ArrayOf(RepositoryDocumentFolder), "Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.")
@@ -35,10 +35,10 @@ var RepositoryDocumentWindow = Type("RepositoryDocumentWindow", func() {
 // repositoryDocumentMethod lets the browser read one path selected from Current design.
 func repositoryDocumentMethod() {
 	Method("get_repository_document", func() {
-		Description("Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected repository-relative path. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.")
+		Description("Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.")
 		Payload(func() {
 			Attribute("commit", RepositoryCommit, "Commit shown by Current design.")
-			Attribute("path", String, "Repository-relative path selected from Repository docs.", func() { MinLength(1) })
+			Attribute("path", String, "Path relative to the project folder selected from Repository docs.", func() { MinLength(1) })
 			Required("commit", "path")
 		})
 		Result(func() {

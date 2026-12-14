@@ -21,14 +21,16 @@ import (
 )
 
 // TestRepositoryDocuments reads the same committed names through Current design
-// and the Architect's first tool call, even when the authored design fails.
+// and the Architect's first tool call for a nested project with an invalid design.
 func TestRepositoryDocuments(t *testing.T) {
 	t.Parallel()
 	repo := realTempDir(t)
 	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	const prefix = "services/shop/"
+	project := filepath.Join(repo, prefix)
 	files := map[string]string{
 		"ARCHITECTURE.md":            "# Repository architecture\n\nThe queue owns its entries.\n",
-		"docs/overview.md":           "# Committed overview\n",
+		"docs/overview.md":           "# Orders project overview\n",
 		"docs/design/index.md":       "# Managed design\n",
 		"internal/implementation.md": "# Outside the catalog\n",
 		"design/broken.go":           "package design\nfunc (\n",
@@ -37,19 +39,23 @@ func TestRepositoryDocuments(t *testing.T) {
 	for i := range 45 {
 		files[fmt.Sprintf("docs/adr/%02d.md", i)] = "# Architecture decision\n"
 	}
+	staged := []string{"add", "--"}
 	for name, text := range files {
-		file := filepath.Join(repo, name)
+		file := filepath.Join(project, name)
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
 		require.NoError(t, os.WriteFile(file, []byte(text), 0o600))
-		productionBuildGit(t, repo, "add", "--", name)
+		staged = append(staged, prefix+name)
 	}
-	require.NoError(t, os.Symlink("../ARCHITECTURE.md", filepath.Join(repo, "docs/link.md")))
-	productionBuildGit(t, repo, "add", "--", "docs/link.md")
+	require.NoError(t, os.Mkdir(filepath.Join(repo, "docs"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "README.md"), []byte("# Repository readme\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "docs/overview.md"), []byte("# Repository overview\n"), 0o600))
+	require.NoError(t, os.Symlink("../ARCHITECTURE.md", filepath.Join(project, "docs/link.md")))
+	productionBuildGit(t, repo, append(staged, "README.md", "docs/overview.md", prefix+"docs/link.md")...)
 	productionBuildGit(t, repo, "commit", "-m", "Commit existing docs and an invalid Goa design")
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "ARCHITECTURE.md"), []byte("# Uncommitted words\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "docs/new.md"), []byte("# Untracked\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(project, "ARCHITECTURE.md"), []byte("# Uncommitted words\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(project, "docs/new.md"), []byte("# Untracked\n"), 0o600))
 
-	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	user := Principal{ID: cp.team.Owner, CallerID: "browser", Kind: CallerUser}
 	guide := Principal{ID: cp.team.Owner, CallerID: "architect", Kind: CallerGuide}
 	auth := fixtureCredentials(map[string]Principal{"user": user, "guide": guide})
@@ -107,14 +113,17 @@ func TestRepositoryDocuments(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.Contains(t, response.Body.String(), "The queue owns its entries.")
 	assert.NotContains(t, response.Body.String(), "Uncommitted words")
-	for _, file := range []string{"go.mod", "internal/implementation.md", "docs/design/index.md", "docs/link.md", "docs/new.md"} {
+	overview := read("user", string(commit), "docs/overview.md")
+	require.Equal(t, http.StatusOK, overview.Code, overview.Body.String())
+	assert.Contains(t, overview.Body.String(), "Orders project overview")
+	for _, file := range []string{"README.md", "go.mod", "internal/implementation.md", "docs/design/index.md", "docs/link.md", "docs/new.md"} {
 		rejected := read("user", string(commit), file)
 		assert.Equal(t, http.StatusNotFound, rejected.Code, "%s: %s", file, rejected.Body.String())
 	}
 	forbidden := read("guide", string(commit), "ARCHITECTURE.md")
 	assert.Equal(t, http.StatusForbidden, forbidden.Code)
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "docs/not-text.md"), []byte{0xff}, 0o600))
-	productionBuildGit(t, repo, "add", "--", "ARCHITECTURE.md", "docs/not-text.md")
+	require.NoError(t, os.WriteFile(filepath.Join(project, "docs/not-text.md"), []byte{0xff}, 0o600))
+	productionBuildGit(t, repo, "add", "--", prefix+"ARCHITECTURE.md", prefix+"docs/not-text.md")
 	productionBuildGit(t, repo, "commit", "-m", "Update architecture reference")
 	assert.Equal(t, http.StatusConflict, read("user", string(commit), "ARCHITECTURE.md").Code)
 	_, _, newer, err := currentProjectCommit(t.Context(), repo)

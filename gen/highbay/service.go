@@ -734,9 +734,9 @@ type Service interface {
 	// Agents use get_verification instead.
 	ReviewVerification(context.Context, *ReviewVerificationPayload) (res *VerificationReviewResult, err error)
 	// Read one repository Markdown reference shown in Current design. The browser
-	// supplies the displayed commit and the selected repository-relative path.
-	// Highbay reads only that regular file from the commit, within the 1 MiB
-	// document read limit.
+	// supplies the displayed commit and the selected path relative to the project
+	// folder. Highbay reads only that regular file from the commit, within the 1
+	// MiB document read limit.
 	GetRepositoryDocument(context.Context, *GetRepositoryDocumentPayload) (res *GetRepositoryDocumentResult, err error)
 	// Return the evaluated design for repository HEAD or an exact saved revision
 	// of a change, including previously applied Design updates.
@@ -3125,7 +3125,7 @@ type GetLegacyCleanupDiffPayload struct {
 type GetRepositoryDocumentPayload struct {
 	// Commit shown by Current design.
 	Commit RepositoryCommit
-	// Repository-relative path selected from Repository docs.
+	// Path relative to the project folder selected from Repository docs.
 	Path string
 }
 
@@ -4405,29 +4405,29 @@ type ReportedSkepticRecheck struct {
 // Full Git commit ID of the inspected or tested snapshot.
 type RepositoryCommit string
 
-// Read-only Markdown references from the Git repository root and docs/,
-// outside the managed docs/design/ specification.
+// Read-only Markdown references in the project folder and its docs/, outside
+// the managed docs/design/ specification.
 type RepositoryDocumentCatalog struct {
 	// Commit whose paths are listed. Omitted when Git could not identify a commit.
 	Commit *RepositoryCommit
 	// Whether Git completed the listing.
 	State string
-	// Repository-relative paths ordered by directory depth, then path. Empty if
-	// there are none or the listing is unavailable.
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
 	Paths []string
 }
 
 // Additional committed Markdown references in a directory, excluding files
 // already shown.
 type RepositoryDocumentFolder struct {
-	// Repository-relative folder, or . for the repository root.
+	// Folder relative to the project folder, or . for the project folder itself.
 	Folder string
 	// Additional paths directly in this folder.
 	Count int
 }
 
-// Committed Markdown paths to read for context. Use the repository-relative
-// paths and commit together when opening these references.
+// Committed Markdown paths to read for context, relative to the project
+// folder, with the commit the Architect reads.
 type RepositoryDocumentWindow struct {
 	// The first paths, up to 40 paths and 4 KiB in the serialized path array.
 	Catalog *RepositoryDocumentCatalog
@@ -17967,8 +17967,8 @@ type jsonRepositoryDocumentCatalogTransport struct {
 	Commit *jsonRepositoryCommitTransport `json:"commit,omitempty"`
 	// Whether Git completed the listing.
 	State *string `json:"state"`
-	// Repository-relative paths ordered by directory depth, then path. Empty if
-	// there are none or the listing is unavailable.
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
 	Paths []string `json:"paths"`
 }
 
@@ -17996,7 +17996,7 @@ func validatejsonRepositoryDocumentCatalogTransport(value *jsonRepositoryDocumen
 
 // jsonRepositoryDocumentFolderTransport stores JSON fields until they have been validated.
 type jsonRepositoryDocumentFolderTransport struct {
-	// Repository-relative folder, or . for the repository root.
+	// Folder relative to the project folder, or . for the project folder itself.
 	Folder *string `json:"folder"`
 	// Additional paths directly in this folder.
 	Count *architectBriefIntTransport `json:"count"`
@@ -111117,7 +111117,7 @@ func validateArchitectBriefJSONValue17(path string, value any, description strin
 		case "paths":
 			if err := validateArchitectBriefJSONValue18(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+				typed[key], "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 			); err != nil {
 				return err
 			}
@@ -111220,7 +111220,7 @@ func validateArchitectBriefJSONValue20(path string, value any, description strin
 		case "folder":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative folder, or . for the repository root.",
+				typed[key], "Folder relative to the project folder, or . for the project folder itself.",
 			); err != nil {
 				return err
 			}

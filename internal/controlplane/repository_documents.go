@@ -53,14 +53,14 @@ func (c *ControlPlane) GetRepositoryDocument(
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
 	dir, _, _ := c.currentWorkspaceTarget()
-	repo, _, commit, err := currentProjectCommit(ctx, dir)
+	repo, prefix, commit, err := currentProjectCommit(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
 	if string(p.Commit) != commit {
 		return nil, genhighbay.MakeConflict(errors.New("the committed design changed; refresh Current design"))
 	}
-	text, found, err := readGitBlob(ctx, repo, commit, p.Path)
+	text, found, err := readGitBlob(ctx, repo, commit, prefix+p.Path)
 	if errors.Is(err, errGitReadOutputLimit) {
 		return nil, genhighbay.MakeUnprocessable(errors.New("the repository document is larger than 1 MiB"))
 	}
@@ -78,13 +78,13 @@ func (c *ControlPlane) GetRepositoryDocument(
 
 // studioRepositoryDocuments lists references at the same commit as Current design.
 func (c *ControlPlane) studioRepositoryDocuments(
-	ctx context.Context, repo, commit string,
+	ctx context.Context, repo, prefix, commit string,
 ) *genhighbay.RepositoryDocumentCatalog {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.list_repository_documents")
 	defer span.End()
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	catalog, err := repositoryDocumentCatalog(ctx, repo, commit)
+	catalog, err := repositoryDocumentCatalog(ctx, repo, prefix, commit)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "list committed Markdown")
@@ -102,20 +102,20 @@ func (c *ControlPlane) briefRepositoryDocuments(
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 
-	var repo, commit string
+	var repo, prefix, commit string
 	var err error
 	if scope == nil {
-		repo, _, commit, err = currentProjectCommit(ctx, dir)
+		repo, prefix, commit, err = currentProjectCommit(ctx, dir)
 		if err == nil && commit == "" {
 			return nil, nil
 		}
 	} else {
 		commit = string(scope.Commit)
-		repo, _, err = resolveStarterRepo(ctx, dir)
+		repo, prefix, err = resolveStarterRepo(ctx, dir)
 	}
 	var catalog *genhighbay.RepositoryDocumentCatalog
 	if err == nil {
-		catalog, err = repositoryDocumentCatalog(ctx, repo, commit)
+		catalog, err = repositoryDocumentCatalog(ctx, repo, prefix, commit)
 	} else {
 		catalog = unavailableRepositoryDocuments(commit)
 	}
@@ -127,17 +127,21 @@ func (c *ControlPlane) briefRepositoryDocuments(
 }
 
 // repositoryDocumentCatalog lists file names only. Two Git queries bound the
-// scan to the repository root and docs tree, with the normal Git output limit
+// scan to the project folder and its docs tree, with the normal Git output limit
 // on each. A failed scan never looks like a complete or empty listing.
 func repositoryDocumentCatalog(
-	ctx context.Context, repo, commit string,
+	ctx context.Context, repo, prefix, commit string,
 ) (*genhighbay.RepositoryDocumentCatalog, error) {
 	catalog := unavailableRepositoryDocuments(commit)
-	root, err := runGitRead(ctx, repo, "ls-tree", "-z", "--full-tree", commit)
+	tree := commit
+	if prefix != "" {
+		tree += ":" + strings.TrimSuffix(prefix, "/")
+	}
+	root, err := runGitRead(ctx, repo, "ls-tree", "-z", "--full-tree", tree)
 	if err != nil {
 		return catalog, err
 	}
-	docs, err := runGitRead(ctx, repo, "ls-tree", "-rz", "--full-tree", commit, "--", "docs")
+	docs, err := runGitRead(ctx, repo, "ls-tree", "-rz", "--full-tree", tree, "--", "docs")
 	if err != nil {
 		return catalog, err
 	}

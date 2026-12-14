@@ -5137,7 +5137,7 @@ paths:
             tags:
                 - highbay
             summary: get_repository_document highbay
-            description: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected repository-relative path. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.
+            description: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.
             operationId: highbay#get_repository_document
             parameters:
                 - name: commit
@@ -5148,7 +5148,7 @@ paths:
                   pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 - name: path
                   in: query
-                  description: Repository-relative path selected from Repository docs.
+                  description: Path relative to the project folder selected from Repository docs.
                   required: true
                   type: string
                   minLength: 1
@@ -50524,7 +50524,7 @@ definitions:
                 items:
                     type: string
                     example: Ea saepe placeat et possimus sit.
-                description: Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.
+                description: Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.
                 example:
                     - Ea saepe placeat et possimus sit.
                     - Facilis ea recusandae nihil ut consequatur quam.
@@ -50535,7 +50535,7 @@ definitions:
                 enum:
                     - listed
                     - unavailable
-        description: Read-only Markdown references from the Git repository root and docs/, outside the managed docs/design/ specification.
+        description: Read-only Markdown references in the project folder and its docs/, outside the managed docs/design/ specification.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             paths:
@@ -50557,7 +50557,7 @@ definitions:
                 minimum: 1
             folder:
                 type: string
-                description: Repository-relative folder, or . for the repository root.
+                description: Folder relative to the project folder, or . for the project folder itself.
                 example: Illo qui sed.
         description: Additional committed Markdown references in a directory, excluding files already shown.
         example:
@@ -50594,7 +50594,7 @@ definitions:
                 example: 1960303561975898359
                 format: int64
                 minimum: 0
-        description: Committed Markdown paths to read for context. Use the repository-relative paths and commit together when opening these references.
+        description: Committed Markdown paths to read for context, relative to the project folder, with the commit the Architect reads.
         example:
             catalog:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

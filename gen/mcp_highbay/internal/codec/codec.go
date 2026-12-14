@@ -10403,8 +10403,8 @@ type GetBriefResultRepositoryDocumentCatalogTransport struct {
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit,omitempty"`
 	// Whether Git completed the listing.
 	State *string `json:"state"`
-	// Repository-relative paths ordered by directory depth, then path. Empty if
-	// there are none or the listing is unavailable.
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
 	Paths []string `json:"paths"`
 }
 
@@ -10432,7 +10432,7 @@ func ValidateGetBriefResultRepositoryDocumentCatalogTransport(value *GetBriefRes
 
 // GetBriefResultRepositoryDocumentFolderTransport stores JSON fields until they have been validated.
 type GetBriefResultRepositoryDocumentFolderTransport struct {
-	// Repository-relative folder, or . for the repository root.
+	// Folder relative to the project folder, or . for the project folder itself.
 	Folder *string `json:"folder"`
 	// Additional paths directly in this folder.
 	Count *int `json:"count"`
@@ -18519,8 +18519,8 @@ type GetStudioSnapshotResultRepositoryDocumentCatalogTransport struct {
 	Commit *GetStudioSnapshotResultRepositoryCommitTransport `json:"commit,omitempty"`
 	// Whether Git completed the listing.
 	State *string `json:"state"`
-	// Repository-relative paths ordered by directory depth, then path. Empty if
-	// there are none or the listing is unavailable.
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
 	Paths []string `json:"paths"`
 }
 

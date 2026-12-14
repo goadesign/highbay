@@ -13847,12 +13847,12 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("catalog"), tools.FixedField("paths")},
 		JSONType:    "array",
-		Description: "Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("catalog"), tools.FixedField("paths"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("remaining")},
@@ -13872,7 +13872,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("folders"), tools.DynamicField{}, tools.FixedField("folder")},
 		JSONType:    "string",
-		Description: "Repository-relative folder, or . for the repository root.",
+		Description: "Folder relative to the project folder, or . for the project folder itself.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("folders"), tools.DynamicField{}, tools.FixedField("count")},
@@ -24325,12 +24325,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("paths")},
 		JSONType:    "array",
-		Description: "Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("paths"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+		Description: "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("head_verified")},
@@ -74392,7 +74392,7 @@ func validateGetBriefResultRepositoryDocumentCatalogTransportJSONValue(path stri
 		case "paths":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative paths ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
+				typed[key], "Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.",
 			); err != nil {
 				return err
 			}
@@ -74468,7 +74468,7 @@ func validateGetBriefResultRepositoryDocumentFolderTransportJSONValue(path strin
 		case "folder":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Repository-relative folder, or . for the repository root.",
+				typed[key], "Folder relative to the project folder, or . for the project folder itself.",
 			); err != nil {
 				return err
 			}

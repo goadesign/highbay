@@ -1845,7 +1845,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    list-target-verifications: List the selected numbered build's verification runs by exact target, including historical runs after a target changes or a build ends.`)
 	fmt.Fprintln(os.Stderr, `    run-checks-again: Start a checks-only build for the exact merged target whose agreements changed no service. Highbay reads the current checked-out project commit and keeps the earlier merge in the project record.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
-	fmt.Fprintln(os.Stderr, `    get-repository-document: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected repository-relative path. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
+	fmt.Fprintln(os.Stderr, `    get-repository-document: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-source-index: Read definitions and references in the authored Go files of the exact design already open in the browser.`)
 	fmt.Fprintln(os.Stderr, `    answer-decisions: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.`)
@@ -3621,7 +3621,7 @@ func highbayGetRepositoryDocumentUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected repository-relative path. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
+	fmt.Fprintln(os.Stderr, `Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -commit STRING: `)

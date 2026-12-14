@@ -971,9 +971,9 @@ async function runGoaSourceScenario(dt, input, facts) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views?view=document#link=" + input.link);
-  const reference = `Array.from(document.querySelectorAll(".doc-desktop-nav a"))
-    .find(link => link.textContent.trim() === "docs/ARCHITECTURE.md")`;
+  const reference = `document.querySelector('section[aria-label="Repository docs"] a[title="docs/ARCHITECTURE.md"]')`;
   if ((await until(tab, `Boolean(${reference})`)).timed_out) {
+    await captureBriefScreens(tab, input.capture_directory, "repository-doc-main");
     throw new Error("Design doc did not list the committed repository Markdown");
   }
   const readReferences = () => tab.requests.filter((entry) => new URL(entry.url).pathname === "/studio/repository-document");
@@ -984,6 +984,26 @@ async function runGoaSourceScenario(dt, input, facts) {
   if (readReferences().length !== 1 || !new URL(readReferences()[0].url).searchParams.get("commit") ||
       await evaluate(tab, `Boolean(document.querySelector('.doc-paper [aria-label="Edit paragraph"]'))`)) {
     throw new Error("Repository Markdown must load once at the displayed commit and be read-only");
+  }
+  const groups = await evaluate(tab, `Array.from(document.querySelectorAll('section[aria-label="Repository docs"] h3'),
+    heading => [heading.textContent.trim(), heading.parentElement.querySelectorAll("a").length])`);
+  if (JSON.stringify(groups) !== JSON.stringify([["docs", 1], ["docs/adr", 45]])) {
+    throw new Error("Repository docs lost paths or did not group them by folder");
+  }
+  for (const [width, height, mobile] of [[1280, 820, false], [1440, 900, false], [390, 844, true]]) {
+    await setViewport(tab, width, height, mobile);
+    const outline = await until(tab, `(() => {
+      const block = document.querySelector(".doc-outline");
+      const picker = document.querySelector('button[aria-label="Repository docs"]');
+      const list = document.querySelector('section[aria-label="Repository docs"]');
+      const item = ${mobile} ? block?.querySelector('button[aria-label="In this document"]')
+        : block?.querySelector('a[title="Service ownership"]');
+      if (!block || !item) return false;
+      const bounds = item.getBoundingClientRect();
+      return bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight &&
+        Boolean(block.compareDocumentPosition(${mobile} ? picker : list) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })()`);
+    if (outline.timed_out) throw new Error(`The document outline was obscured by the repository list at ${width}px`);
   }
   await captureBriefScreens(tab, input.capture_directory, "repository-doc");
   await setViewport(tab, 1440, 900);

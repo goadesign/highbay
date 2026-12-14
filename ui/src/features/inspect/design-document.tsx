@@ -291,6 +291,14 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   ];
   const hasSelectedDocOption = file !== undefined && mobileDocOptions.some((opt) => opt.value === file);
   const repositoryOptions = referencePaths.map((item) => ({ value: item, label: item }));
+  const repositoryFolders = new Map<string, { path: string; name: string }[]>();
+  for (const path of referencePaths) {
+    const separator = path.lastIndexOf("/");
+    const folder = separator < 0 ? "." : path.slice(0, separator);
+    const entries = repositoryFolders.get(folder) ?? [];
+    entries.push({ path, name: path.slice(separator + 1) });
+    repositoryFolders.set(folder, entries);
+  }
   const sourceHeading = headings.find(({ id }) => id === position.section);
   const systemDiagram = position.format === undefined && file === "docs/design/index.md" &&
     !renderedSystemContext && snapshot.system_context_views.length > 0
@@ -377,16 +385,6 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
             </label>
           </div>
         ) : null}
-        {repositoryOptions.length > 0 ? (
-          <div className="doc-mobile-picker">
-            <label className="doc-mobile-field">
-              Repository docs
-              <Select aria-label="Repository docs" value={repositoryPath ?? ""}
-                options={[{ value: "", label: "Choose a repository document", disabled: true }, ...repositoryOptions]}
-                onValueChange={(nextFile) => { if (nextFile !== "") onNavigate(view(nextFile)); }} />
-            </label>
-          </div>
-        ) : null}
         <div className="doc-desktop-nav">
           {firstDocument === undefined ? null : (
             <WorkspaceLink address={view(firstDocument)} current={firstDocument === file} onNavigate={onNavigate}>
@@ -422,22 +420,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
               </div>
             </div>
           )}
-          {referencePaths.length === 0 ? null : (
-            <div className="doc-service-nav">
-              <h2>Repository docs</h2>
-              <div className="doc-service-links">
-                {referencePaths.map((item) => (
-                  <WorkspaceLink key={item} address={view(item)} current={item === file} onNavigate={onNavigate}>
-                    {item}
-                  </WorkspaceLink>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
-        {repositoryDocs?.state === "unavailable" ? (
-          <p role="status">Repository docs could not be listed. <Button variant="ghost" onClick={onRefresh}>Try again</Button></p>
-        ) : null}
         {outlineHeadings.length > 0 ? (
           <div className="doc-outline">
             <h2>In this document</h2>
@@ -493,6 +476,36 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
               })}
             </div>
           </div>
+        ) : null}
+        {repositoryOptions.length > 0 ? (
+          <>
+            <section className="doc-desktop-nav" aria-label="Repository docs">
+              <h2>Repository docs</h2>
+              {Array.from(repositoryFolders, ([folder, entries]) => (
+                <div className="doc-service-nav" key={folder}>
+                  <h3 className="doc-repository-folder">{folder === "." ? "Project folder" : folder}</h3>
+                  <div className="doc-service-links">
+                    {entries.map((item) => (
+                      <WorkspaceLink key={item.path} title={item.path} address={view(item.path)} current={item.path === file} onNavigate={onNavigate}>
+                        {item.name}
+                      </WorkspaceLink>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </section>
+            <div className="doc-mobile-picker">
+              <label className="doc-mobile-field">
+                Repository docs
+                <Select aria-label="Repository docs" value={repositoryPath ?? ""}
+                  options={[{ value: "", label: "Choose a repository document", disabled: true }, ...repositoryOptions]}
+                  onValueChange={(nextFile) => { if (nextFile !== "") onNavigate(view(nextFile)); }} />
+              </label>
+            </div>
+          </>
+        ) : null}
+        {repositoryDocs?.state === "unavailable" ? (
+          <p role="status">Repository docs could not be listed. <Button variant="ghost" onClick={onRefresh}>Try again</Button></p>
         ) : null}
           </nav>
         }

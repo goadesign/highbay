@@ -2009,7 +2009,7 @@ Builders use it to see the same design.
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
-| `repository_documents` | For a committed repository design, the paths of regular Markdown files at the repository root and under `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
+| `repository_documents` | For a committed repository design, the paths of regular Markdown files at the top of the project folder and under its `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
 
 | Refusal | When |
 | --- | --- |
@@ -2039,7 +2039,7 @@ same design), `services` (recognized Goa service and method calls), and `types`
 #### `get_repository_document`
 
 The browser sends `GET /studio/repository-document` with `commit` from Current
-design and a repository-relative `path` from `repository_documents`.
+design and a `path` relative to the project folder from `repository_documents`.
 Highbay reads the committed regular file and returns its `markdown`.
 
 | Refusal | When |

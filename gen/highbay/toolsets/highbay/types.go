@@ -3389,13 +3389,13 @@ type (
 		Commit *RepositoryCommit
 		// Whether Git completed the listing.
 		State string
-		// Repository-relative paths ordered by directory depth, then path. Empty if
-		// there are none or the listing is unavailable.
+		// Paths relative to the project folder, ordered by directory depth, then path.
+		// Empty if there are none or the listing is unavailable.
 		Paths []string
 	}
 	// RepositoryDocumentFolder is a nested type used by the generated JSON contract.
 	RepositoryDocumentFolder = struct {
-		// Repository-relative folder, or . for the repository root.
+		// Folder relative to the project folder, or . for the project folder itself.
 		Folder string
 		// Additional paths directly in this folder.
 		Count int

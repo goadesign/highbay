@@ -278,7 +278,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	}
 	var repositoryDocs *genhighbay.RepositoryDocumentCatalog
 	if principal.Kind == CallerUser {
-		repositoryDocs = c.studioRepositoryDocuments(ctx, repo, commit)
+		repositoryDocs = c.studioRepositoryDocuments(ctx, repo, prefix, commit)
 	}
 
 	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)

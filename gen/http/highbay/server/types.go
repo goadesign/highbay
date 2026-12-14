@@ -14291,15 +14291,15 @@ type RepositoryDocumentCatalogResponseBody struct {
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// Whether Git completed the listing.
 	State string `form:"state" json:"state" xml:"state"`
-	// Repository-relative paths ordered by directory depth, then path. Empty if
-	// there are none or the listing is unavailable.
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
 	Paths []string `form:"paths" json:"paths" xml:"paths"`
 }
 
 // RepositoryDocumentFolderResponseBody is used to define fields on response
 // body types.
 type RepositoryDocumentFolderResponseBody struct {
-	// Repository-relative folder, or . for the repository root.
+	// Folder relative to the project folder, or . for the project folder itself.
 	Folder string `form:"folder" json:"folder" xml:"folder"`
 	// Additional paths directly in this folder.
 	Count int `form:"count" json:"count" xml:"count"`
