@@ -39,7 +39,7 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision, false); err != nil {
 		return fmt.Errorf("review library design: %w", err)
 	}
 	agreement, err := invoke[genhighbay.ChangeCard](ctx, ws.user.ConfirmIntent(),
@@ -90,7 +90,10 @@ func (ws *workspace) proposeLibraryChange(
 }
 
 // reviewProposal reads and reports on the exact proposal as its Skeptic.
-func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision string) error {
+// With withFindings it also records one checked finding and one dissent
+// the Architect keeps as designed, both aimed at flows in the snapshot it
+// just read, so a scenario can show the recorded review on the page.
+func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision string, withFindings bool) error {
 	var handle string
 	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		for _, role := range view.Team.Roles {
@@ -110,22 +113,78 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 	if err := ws.setTerminalStatus(handle, "working"); err != nil {
 		return err
 	}
-	if _, err := invoke[genhighbay.StudioSnapshot](ctx, api.GetStudioSnapshot(),
+	snapshot, err := invoke[genhighbay.StudioSnapshot](ctx, api.GetStudioSnapshot(),
 		&genhighbay.GetStudioSnapshotPayload{
 			ChangeID: &changeID, RequestRevision: &revision,
-		}); err != nil {
+		})
+	if err != nil {
 		return err
+	}
+	findings := []*genhighbay.ReportedSkepticFinding{}
+	if withFindings {
+		var targets []string
+		for _, flow := range snapshot.Flows {
+			if flow != nil && flow.Key != "" {
+				targets = append(targets, flow.Key)
+			}
+		}
+		if len(targets) == 0 {
+			return errors.New("the reviewed proposal has no flow a finding can target")
+		}
+		dissentTarget := targets[0]
+		if len(targets) > 1 {
+			dissentTarget = targets[1]
+		}
+		findings = []*genhighbay.ReportedSkepticFinding{
+			{
+				TargetKey: targets[0], Kind: "reviewed",
+				Title:       "Unclaimed reservations expire",
+				SkepticView: "Checked the expiry path: a reservation nobody collects returns its copy to the catalog after three days, so another member can borrow it.",
+			},
+			{
+				TargetKey: dissentTarget, Kind: "dissent",
+				Title:       "Staff approval for every reservation",
+				SkepticView: "Requiring staff to approve each reservation would slow the desk down, but it would also stop members holding books they never collect.",
+			},
+		}
 	}
 	if _, err := api.SubmitDesignReview()(ctx, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: changeID, ReviewedRevision: revision,
-		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		Findings: findings, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}); err != nil {
 		return err
+	}
+	if withFindings {
+		card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+			&genhighbay.GetChangePayload{ChangeID: changeID})
+		if err != nil {
+			return err
+		}
+		var dissentID string
+		for _, finding := range card.SkepticFindings {
+			if finding.Title == "Staff approval for every reservation" {
+				dissentID = finding.ID
+			}
+		}
+		if dissentID == "" {
+			return errors.New("the recorded dissent is missing from the saved proposal")
+		}
+		if _, err := invoke[genhighbay.SkepticFinding](ctx, ws.guide.RecordDissentResponse(),
+			&genhighbay.RecordDissentResponsePayload{
+				ChangeID: changeID, RequestRevision: revision, FindingID: dissentID,
+				Reason: "Reservations expire on their own after three days, so staff approval would only delay the desk without changing who can hold a book.",
+			}); err != nil {
+			return err
+		}
 	}
 	if err := ws.setTerminalStatus(handle, "idle"); err != nil {
 		return err
 	}
-	_, _, err = ws.postAndObserve(ctx, handle, "I reviewed the reservation design and found no issues that need a change.")
+	message := "I reviewed the reservation design and found no issues that need a change."
+	if withFindings {
+		message = "I reviewed the reservation design and recorded two findings for the Architect."
+	}
+	_, _, err = ws.postAndObserve(ctx, handle, message)
 	return err
 }
 
@@ -382,7 +441,7 @@ func proposeAdditionalBuildChange(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision, false); err != nil {
 		return err
 	}
 	ws.run.summary = summary
@@ -444,7 +503,7 @@ func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) erro
 		return errors.New("the build update did not produce a replacement proposal")
 	}
 	revision := updated.ProposedRevision.RequestRevision
-	if err := ws.reviewProposal(ctx, card.ChangeID, revision); err != nil {
+	if err := ws.reviewProposal(ctx, card.ChangeID, revision, false); err != nil {
 		return err
 	}
 	overview, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)

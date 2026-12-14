@@ -651,8 +651,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     await views.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, views.sessionId);
   }
 
-  // The seeded change carries an answered question, so its answers and
-  // review panes must open here; a missing opener fails loudly instead
+  // The seeded change carries an answered question, so its answers
+  // pane must open here; a missing opener fails loudly instead
   // of being skipped like the unseeded proposal's details. The change
   // list is unmounted while a change is open, so open the seeded change
   // in a fresh tab by its URL, the way the obligations scenario opens
@@ -663,9 +663,12 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     if ((await until(detailTab, "document.querySelector('.proposal-split-body') !== null")).timed_out) {
       throw new Error("detail-answers: the seeded proposal did not open");
     }
+    // The review pane's capture lives in the build-turn-pause UX
+    // scenario, whose scripted Skeptic files real findings through the
+    // service; this seeded CP1 proposal has no evaluated design for
+    // findings to target.
     const seededSpecs = [
       ["detail-answers", ["answer", "Design decisions"]],
-      ["detail-review", ["Open review record"]],
     ];
     for (const [name, labels] of seededSpecs) {
       const opener = `Array.from(document.querySelectorAll("main button")).find((el) => ${JSON.stringify(labels)}.some((label) => el.textContent.includes(label)))`;
