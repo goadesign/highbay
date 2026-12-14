@@ -172,7 +172,7 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	require.NoError(t, root.WriteFile("proof/client_test.go", []byte(c4HTTPConsumer), 0o600))
 	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=mod", "./services/...", "./proof")
 	compile.Dir = dir
-	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	compile.Env = append(GoEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	build, err := compile.CombinedOutput()
 	require.NoError(t, err, "%s", build)
 	findings, err := importguard.Check(t.Context(), dir, inventory, nil)

@@ -103,7 +103,7 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 		"acceptance/hooks.go": fixture.hooks,
 	}))
 	binary := filepath.Join(dir, "evaluator")
-	tidyEnv := append(goEnv(), "GOWORK=off", "GOCACHE="+testmodule.CompilerCache(t))
+	tidyEnv := append(GoEnv(), "GOWORK=off", "GOCACHE="+testmodule.CompilerCache(t))
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", binary, "./gen/cmd/design-evals")
 	build.Dir = dir
 	build.Env = append(slices.Clone(tidyEnv), "GOPROXY=off")

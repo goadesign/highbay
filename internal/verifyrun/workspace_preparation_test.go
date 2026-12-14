@@ -15,6 +15,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/eval"
@@ -69,7 +70,7 @@ func TestModulePreparationKeepsDownloadSettingsOutOfWrittenTests(t *testing.T) {
 		"mod) [ \"$*\" = 'mod download' ]; [ \"$GOENV\" = " + shquote.Quote(config) + " ]; " +
 		"[ \"$GOFLAGS\" = " + shquote.Quote("-tags="+flagsMarker) + " ] ;;\n" +
 		"env) [ \"$*\" = 'env GOROOT GOMODCACHE' ]; printf '%s\\n%s\\n' " + shquote.Quote(goroot) + " " + shquote.Quote(cache) + ";;\n" +
-		"build) [ \"$GOPROXY\" = off ]; [ \"$GOFLAGS\" = -mod=readonly ]; [ -z \"${GOENV+x}${GOAUTH+x}\" ]; " +
+		"build) [ \"$GOPROXY\" = off ]; [ \"$GOFLAGS\" = " + shquote.Quote("-mod=readonly "+candidate.CompileGOFLAGS) + " ]; [ -z \"${GOENV+x}${GOAUTH+x}\" ]; " +
 		"out=''; while [ \"$#\" -gt 0 ]; do if [ \"$1\" = -o ]; then shift; out=$1; fi; shift; done; " +
 		"case \"$PWD\" in */eval) cp " + shquote.Quote(suiteFile) + " \"$out\" ;; *) printf '%s' " + shquote.Quote(artifactBytes) + " > \"$out\" ;; esac; chmod 700 \"$out\" ;;\n*) exit 9 ;;\nesac\n"
 	require.NoError(t, os.WriteFile(filepath.Join(goroot, "bin", "go"), []byte(script), 0o700))
@@ -155,7 +156,7 @@ func TestModuleDownloadKeepsSavedFailuresPrivate(t *testing.T) {
 				}
 				script := "#!/bin/sh\nset -eu\ncase \"$1\" in\n" +
 					"env) [ \"$*\" = 'env GOROOT GOMODCACHE' ]; printf '%s\\n%s\\n' " + shquote.Quote(goroot) + " " + shquote.Quote(cache) + ";;\n" +
-					"build) [ \"$GOPROXY\" = off ]; [ \"$GOFLAGS\" = -mod=readonly ]; out=''; while [ \"$#\" -gt 0 ]; do if [ \"$1\" = -o ]; then shift; out=$1; fi; shift; done; printf 'placeholder, never executed' > \"$out\" ;;\n" +
+					"build) [ \"$GOPROXY\" = off ]; [ \"$GOFLAGS\" = " + shquote.Quote("-mod=readonly "+candidate.CompileGOFLAGS) + " ]; out=''; while [ \"$#\" -gt 0 ]; do if [ \"$1\" = -o ]; then shift; out=$1; fi; shift; done; printf 'placeholder, never executed' > \"$out\" ;;\n" +
 					"mod) [ \"$*\" = 'mod download' ]; [ \"$GOWORK\" = off ]; [ \"$GOPROXY\" = " + shquote.Quote(proxy) + " ]; [ \"$GOFLAGS\" = " + shquote.Quote(flags) + " ]; " +
 					"if [ \"${PWD##*/}\" != " + shquote.Quote(module) + " ]; then exit 0; fi; " +
 					"printf '%s\\n' " + shquote.Quote(diagnostic) + "; printf '%s\\n' " + shquote.Quote(diagnostic) + " >&2; exit 7 ;;\n*) exit 9 ;;\nesac\n"

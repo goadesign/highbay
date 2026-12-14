@@ -10,6 +10,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/codes"
@@ -52,7 +53,7 @@ func TestModuleDownloadKeepsDiagnosticsOutOfSpans(t *testing.T) {
 					wantStage = verify.StageCompile
 				}
 				script := "#!/bin/sh\nset -eu\ncase \"$1\" in\nenv) [ \"$*\" = 'env GOROOT GOMODCACHE' ]; printf '%s\\n%s\\n' " + shquote.Quote(goroot) + " " + shquote.Quote(cache) + ";;\n" +
-					"build) [ \"$GOPROXY\" = off ]; [ \"$GOFLAGS\" = -mod=readonly ]; out=''; while [ \"$#\" -gt 0 ]; do if [ \"$1\" = -o ]; then shift; out=$1; fi; shift; done; printf 'placeholder, never executed' > \"$out\" ;;\n" +
+					"build) [ \"$GOPROXY\" = off ]; [ \"$GOFLAGS\" = " + shquote.Quote("-mod=readonly "+candidate.CompileGOFLAGS) + " ]; out=''; while [ \"$#\" -gt 0 ]; do if [ \"$1\" = -o ]; then shift; out=$1; fi; shift; done; printf 'placeholder, never executed' > \"$out\" ;;\n" +
 					"mod) [ \"$*\" = 'mod download' ]; [ \"$GOWORK\" = off ]; " +
 					"if [ \"${PWD##*/}\" != " + shquote.Quote(module) + " ]; then exit 0; fi; printf '%s\\n' " + shquote.Quote(diagnostic) + "; printf '%s\\n' " + shquote.Quote(diagnostic) + " >&2; exit 7 ;;\n*) exit 9 ;;\nesac\n"
 				require.NoError(t, os.WriteFile(filepath.Join(goroot, "bin", "go"), []byte(script), 0o700))

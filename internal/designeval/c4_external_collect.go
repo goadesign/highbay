@@ -106,7 +106,7 @@ func generateExternalMocks(
 	loadArgs := append([]string{"list", "-mod=readonly", "-e", "-deps", "-f", ""}, patterns...)
 	loadCmd := exec.CommandContext(ctx, filepath.Join(tc.goroot, "bin", "go"), loadArgs...)
 	loadCmd.Dir = targetDir
-	loadCmd.Env = append(goEnv(),
+	loadCmd.Env = append(GoEnv(),
 		"PATH="+filepath.Join(tc.goroot, "bin"), "GOROOT="+tc.goroot,
 		"GOMODCACHE="+tc.modCache, "GOCACHE="+buildCacheDir, "GOENV=off",
 	)

@@ -50,7 +50,11 @@ func TestBuildModuleWorkspacePolicy(t *testing.T) {
 				}
 				assert.Equal(t, []string{"GOWORK=off"}, workspace)
 				assert.Contains(t, cmd.Env, "GOPROXY=off")
-				assert.Contains(t, cmd.Env, "GOFLAGS=-mod=readonly")
+				assert.Contains(t, cmd.Env, "GOFLAGS=-mod=readonly "+CompileGOFLAGS)
+				for _, arg := range cmd.Args {
+					assert.NotEqual(t, "-trimpath", arg)
+					assert.NotEqual(t, "-buildvcs=false", arg)
+				}
 				// Full checkout contents stay available even with workspaces off.
 				assert.FileExists(t, filepath.Join(cmd.Dir, "..", "lib", "lib.go"))
 				for i, arg := range cmd.Args {

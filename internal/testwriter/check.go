@@ -624,30 +624,14 @@ func runInGroup(stuck *bool) func(*exec.Cmd) error {
 	}
 }
 
-// goEnv is the environment of the go commands a check runs to download
-// modules: the user's module download settings, with cgo, workspaces,
-// toolchain switching and injected go flags turned off.
-func goEnv() []string {
-	env := []string{
-		"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"),
-		"CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=",
-	}
-	for _, name := range []string{"GOPATH", "GOMODCACHE", "GOPROXY", "GOSUMDB", "GOPRIVATE", "GONOPROXY", "GONOSUMDB"} {
-		if v, ok := os.LookupEnv(name); ok {
-			env = append(env, name+"="+v)
-		}
-	}
-	return env
-}
-
-// downloadDependencies runs go mod download with the go command goBin in the
-// module at dir with goEnv, so with the user's module
-// download settings. Its output is discarded and never reaches a finding or a
-// reason: it may print those settings, a proxy's address and credentials
-// among them.
+// downloadDependencies runs go mod download with the go command goBin in
+// the module at dir under designeval.GoEnv: the user's module download
+// settings, with cgo, workspaces, toolchain switching and inherited GOFLAGS
+// off. Its output is discarded and never reaches a finding or a reason: it
+// may print those settings, a proxy's address and credentials among them.
 func downloadDependencies(ctx context.Context, goBin, dir string) error {
 	cmd := exec.CommandContext(ctx, goBin, "mod", "download")
-	cmd.Dir, cmd.Env = dir, goEnv()
+	cmd.Dir, cmd.Env = dir, designeval.GoEnv()
 	return cmd.Run()
 }
 
@@ -807,7 +791,7 @@ func decodeDeclaration(out []byte) (suite.Declaration, error) {
 // toolchain.
 func resolveToolchain(ctx context.Context, dir string) (toolchain, error) {
 	cmd := exec.CommandContext(ctx, "go", "env", "GOROOT", "GOMODCACHE")
-	cmd.Dir, cmd.Env = dir, goEnv()
+	cmd.Dir, cmd.Env = dir, designeval.GoEnv()
 	out, err := cmd.Output()
 	if err != nil {
 		return toolchain{}, fmt.Errorf("resolve go env GOROOT GOMODCACHE: %w", err)

@@ -109,7 +109,7 @@ var _ = Design("Order system", func() {
 	assert.Contains(t, string(model), `"key":"order_api"`)
 	compile := exec.CommandContext(t.Context(), "go", "build", "-mod=mod", "./gen/grpc/orders/pb")
 	compile.Dir = module
-	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	compile.Env = append(GoEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	output, err := compile.CombinedOutput()
 	require.NoError(t, err, "%s", output)
 
@@ -263,7 +263,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	require.NoError(t, target.WriteFile("proof/clients_test.go", []byte(c4NativeConsumers), 0o600))
 	require.NoError(t, target.WriteFile("proof/pulse_test.go", []byte(c4NativePulseConsumer), 0o600))
 	// Resolve dependencies from the generated sources before the offline build.
-	tidyEnv := append(goEnv(), "GOCACHE="+testmodule.CompilerCache(t))
+	tidyEnv := append(GoEnv(), "GOCACHE="+testmodule.CompilerCache(t))
 	tidyC4Fixture(t, dir, tidyEnv)
 	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=readonly", "-v", "-timeout=45s", "./services/...", "./proof")
 	compile.Dir = dir

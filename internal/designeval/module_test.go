@@ -3,6 +3,7 @@ package designeval
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/goadesign/highbay"
 	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/verify/candidate"
 )
 
 func TestEvaluateTreatsArchiveLookingTextAsPlainGo(t *testing.T) {
@@ -218,7 +220,7 @@ func TestGoEnvForwardsGOPATHWhenGOMODCACHEIsUnset(t *testing.T) {
 	t.Setenv("GOMODCACHE", "")
 	require.NoError(t, os.Unsetenv("GOMODCACHE"))
 
-	assert.Contains(t, goEnv(), "GOPATH="+gopath)
+	assert.Contains(t, GoEnv(), "GOPATH="+gopath)
 
 	resolved, err := resolveToolchainEnv(t.Context())
 	require.NoError(t, err)
@@ -231,4 +233,48 @@ func TestGoEnvForwardsGOPATHWhenGOMODCACHEIsUnset(t *testing.T) {
 	got, err := os.ReadFile(outPath)
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(gopath, "pkg", "mod"), strings.TrimSpace(string(got)))
+}
+
+// TestGoEnvSharesCandidateCacheEntries proves the environment designeval
+// runs Go commands with selects the same build-cache entries as a
+// verify/candidate build of the same module: candidate.Build primes a
+// fresh cache, then building the module again under goEnv must compile
+// zero packages. The two environments must carry the same compile flags
+// (candidate.CompileGOFLAGS); when they differ, the second build
+// recompiles the whole module graph.
+func TestGoEnvSharesCandidateCacheEntries(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the same module twice with a cold cache; the full suite covers it")
+	}
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod":     "module example.com/cacheprobe\n\ngo 1.23\n",
+		"main.go":    "package main\n\nimport (\"fmt\"; \"example.com/cacheprobe/sub\")\n\nfunc main() { fmt.Println(sub.V()) }\n",
+		"sub/sub.go": "package sub\n\nfunc V() int { return 1 }\n",
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+	}
+	tc, err := resolveToolchainEnv(t.Context())
+	require.NoError(t, err)
+	cache := filepath.Join(t.TempDir(), "cache")
+	modCache := filepath.Join(t.TempDir(), "modcache")
+	require.NoError(t, os.MkdirAll(modCache, 0o750))
+	spec := candidate.BuildSpec{
+		SourceDir: dir, ModuleDir: dir, Package: ".",
+		Out: filepath.Join(t.TempDir(), "bin"), GOROOT: tc.goroot,
+		ModCache: modCache, WorkDir: t.TempDir(),
+		BuildCacheDir: cache, LogFile: filepath.Join(t.TempDir(), "build.log"),
+	}
+	require.NoError(t, candidate.Build(t.Context(), spec, runInGroup))
+
+	cmd := exec.CommandContext(t.Context(), filepath.Join(tc.goroot, "bin", "go"), "build", "-x", "-o", filepath.Join(t.TempDir(), "bin2"), ".")
+	cmd.Dir = dir
+	cmd.Env = append(GoEnv(), "GOCACHE="+cache, "GOPROXY=off")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	assert.Zero(t, strings.Count(string(out), "compile -o"),
+		"building under goEnv recompiled packages candidate already built:\n%s", out)
 }

@@ -789,7 +789,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	require.NoError(t, stageSnapshot(evalDir, map[string]string{
 		"go.mod": fullTree["go.mod"], "design/design.go": fullTree["design/design.go"],
 	}))
-	tidyC4Fixture(t, evalDir, goEnv())
+	tidyC4Fixture(t, evalDir, GoEnv())
 	input := map[string]string{
 		"design/design.go": fullTree["design/design.go"], "acceptance/acceptance.go": fullTree["acceptance/acceptance.go"],
 	}
@@ -821,7 +821,7 @@ func prepareStarterEvalModule(t *testing.T) starterEvalFixture {
 	const runtimeModule = "github.com/goadesign/highbay"
 	require.NoError(t, os.WriteFile(filepath.Join(evalDir, "go.mod"),
 		[]byte(input["go.mod"]+"\nrequire "+runtimeModule+" "+testmodule.StudioHighbayVersion+"\n"), 0o600))
-	tidyC4Fixture(t, evalDir, goEnv())
+	tidyC4Fixture(t, evalDir, GoEnv())
 	for _, name := range []string{"go.mod", "go.sum"} {
 		raw, err := os.ReadFile(filepath.Join(evalDir, name))
 		require.NoError(t, err)
