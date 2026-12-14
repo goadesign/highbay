@@ -2318,6 +2318,7 @@ proposal and its saved revision.
 | Refusal | When |
 | --- | --- |
 | `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced; a draft file is not valid UTF-8 or cannot be parsed as Go; a Go file imports a package of the project that the draft does not hold (`…: imports <package>, which the draft does not hold: of the project's packages, a design imports only those under design/, services/*/design/ or diagram/, outside hidden, vendor and testdata folders and nested modules`); or `.highbay-draft` is a link or a file, not a folder. |
+| `not_implemented` (`501`) | Starting the draft would create the adopted project's first `eval/` module, and the running Highbay has no exact published version to pin. Follow the [starter generation recovery](#init_project), then call `refresh_story` again. |
 | `unavailable` (`503`) | The server is stopping. |
 
 #### `get_story_refresh`
@@ -2420,6 +2421,7 @@ calls `update_draft` again until `to_correct` is empty, then calls
 | --- | --- |
 | `unprocessable` (`422`) | The project folder was replaced; `.highbay-draft` is a link or a file rather than a folder, its `.gitignore` has no Highbay draft marker, or its provenance is missing; the draft or provenance changed while Highbay first made the draft; the draft's or project folder's `go.mod` is missing, or a `go.mod`, `go.sum` or design file there is not regular, cannot be read or is not valid UTF-8; or a design file in the project's current commit cannot be parsed as Go or is a link or submodule. The message names the file or folder and who corrects it. The Architect corrects its draft, or asks the user to correct the project file (and commit a correction to committed design), then calls again. |
 | `conflict` (`409`) | The project's commit, the draft, the project files or the design provenance changed while preparing the update (`The project's commit changed while preparing the draft update; call update_draft again.` or `The draft, project files or design provenance changed while preparing the update; call update_draft again.`). |
+| `not_implemented` (`501`) | Starting the draft needs its first test module and the running Highbay has no exact published version. Follow the [starter generation recovery](#init_project), then call `update_draft` again. |
 | `unavailable` (`503`) | The server is stopping. |
 
 <a id="design-evaluation"></a>
