@@ -2349,6 +2349,16 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "adoption-output-pane");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  // Expanding the docked output takes the sheet place over the page:
+  // capture that place too before Escape closes it.
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('[data-baseline-output] .dp-expand')).find((b) => b.textContent.trim() === 'Expand')?.click(), true`);
+  if ((await until(tab, `document.querySelector('[data-baseline-output] .dp[data-place="sheet"]') !== null`)).timed_out) {
+    throw new Error("Expanding the baseline output did not open the sheet place");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-output-sheet");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
   }, tab.sessionId);

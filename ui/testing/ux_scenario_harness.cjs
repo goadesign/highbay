@@ -5143,7 +5143,9 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
           const pane = document.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
           const bar = document.querySelector('.workspace-bar')?.getBoundingClientRect();
           const head = document.querySelector('.design-studio-head')?.getBoundingClientRect();
-          const dock = document.querySelector('.workspace-activity-panel:not([hidden])')?.getBoundingClientRect();
+          const docks = [document.querySelector('.workspace-activity-panel:not([hidden])'), document.querySelector('.ui-dock:not([hidden])')]
+            .filter((el) => el !== null).map((el) => el.getBoundingClientRect()).filter((rect) => rect.height > 0);
+          const dock = docks.length ? { top: Math.min(...docks.map((rect) => rect.top)) } : undefined;
           return { paneTop: pane?.top, paneBottom: pane?.bottom, barBottom: bar?.bottom, headBottom: head?.bottom, dockTop: dock?.top };
         })()`);
         if (geometry.paneTop === undefined || geometry.barBottom === undefined || geometry.paneTop < geometry.barBottom ||
