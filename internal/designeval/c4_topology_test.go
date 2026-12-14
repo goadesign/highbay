@@ -74,7 +74,9 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	manifests := map[string]string{"go.mod": module["go.mod"], "go.sum": module["go.sum"]}
 	delete(module, "go.mod")
 	delete(module, "go.sum")
+	done := b78Phase(t, "c4 EvaluateSystem")
 	system, err := evaluator.EvaluateSystem(t.Context(), module, manifests)
+	done()
 	require.NoError(t, err)
 	require.NotEmpty(t, system.ModelJSON)
 	base := ContractFilesClosure{Files: module, Manifests: manifests, DesignDeps: system.DesignDeps}
@@ -83,7 +85,9 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 		files["design/externals.go"] = fixture.external
 		require.NoError(t, stageSnapshot(dir, map[string]string{"design/externals.go": fixture.external}))
 	}
+	done = b78Phase(t, "c4 GenerateSuite")
 	generated, err := evaluator.GenerateSuite(t.Context(), base, files)
+	done()
 	require.NoError(t, err)
 	const launcher = "gen/topology/cluster_gen.go"
 	require.Contains(t, generated, launcher)
@@ -107,8 +111,12 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", binary, "./gen/cmd/design-evals")
 	build.Dir = dir
 	build.Env = append(slices.Clone(tidyEnv), "GOPROXY=off")
+	done = b78Phase(t, "c4 tidy evaluator module")
 	tidyC4Fixture(t, dir, tidyEnv)
+	done()
+	done = b78Phase(t, "c4 build evaluator binary")
 	out, err := build.CombinedOutput()
+	done()
 	require.NoError(t, err, "%s", out)
 	describe := exec.CommandContext(t.Context(), binary, "--describe")
 	describe.Env = []string{}
@@ -129,7 +137,9 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	require.NoError(t, stageSnapshot(stagedSystem, candidateFiles))
 	require.NoError(t, os.WriteFile(filepath.Join(stagedSystem, "go.mod"), []byte(manifests["go.mod"]+highbayRequire), 0o600))
 	authoredRuntime := testmodule.WithFile(source, metricsPath, fixture.metricsClient)
+	done = b78Phase(t, "c4 candidate Generate")
 	candidateCode, err := evaluator.Generate(t.Context(), authoredRuntime)
+	done()
 	require.NoError(t, err)
 	require.Contains(t, candidateCode, "services/intake/cmd/intake/main.go")
 	project, err := os.OpenRoot(stagedSystem)
@@ -137,23 +147,42 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	t.Cleanup(func() { assert.NoError(t, project.Close()) })
 	_, err = genpublish.Publish(t.Context(), project, candidateCode)
 	require.NoError(t, err)
+	done = b78Phase(t, "c4 tidy candidate module")
 	tidyC4Fixture(t, stagedSystem, tidyEnv)
+	done()
 	// Compile the shared dependency graph once for both commands.
 	candidateBuild := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "-o", dir,
 		"./services/intake/cmd/intake", "./services/alerts/cmd/alerts")
 	candidateBuild.Dir, candidateBuild.Env = stagedSystem, build.Env
+	done = b78Phase(t, "c4 build candidate commands")
 	out, err = candidateBuild.CombinedOutput()
+	done()
 	require.NoError(t, err, "%s", out)
 	args := []string{"--artifact", "intake=" + filepath.Join(dir, "intake"), "--artifact", "alerts=" + filepath.Join(dir, "alerts")}
 	run := exec.CommandContext(t.Context(), binary, args...)
 	run.Env = fixture.env
+	done = b78Phase(t, "c4 run evaluator (temporal)")
 	out, err = run.CombinedOutput()
+	done()
 	require.NoError(t, err, "%s", out)
 	var report eval.Report
 	require.NoError(t, json.Unmarshal(out, &report))
 	assert.True(t, report.Passed)
 	require.Len(t, report.Scenarios, 2)
+	done = b78Phase(t, "c4 live assert")
 	assertGeneratedC4Live(t, binary, args, fixture)
+	done()
+}
+
+// b78Phase times one step of the generated-C4 or protobuf incident
+// verification. Temporary B78 measurement tooling: deleted before the PR.
+func b78Phase(t *testing.T, name string) func() {
+	t.Helper()
+	start := time.Now()
+	return func() {
+		t.Helper()
+		t.Logf("B78PHASE %-30s %v", name, time.Since(start))
+	}
 }
 
 // tidyC4Fixture prepares only the private test module. Builds thereafter use
