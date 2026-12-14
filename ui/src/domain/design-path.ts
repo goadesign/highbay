@@ -68,52 +68,68 @@ function serviceTitle(snapshot: StudioSnapshot, key: string): string | undefined
   return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
 }
 
-// defaultDesignCheckText is the sentence for a check with no specific
-// person line: on Current design the Architect fixes it in the next
-// change; at Agreement the Architect is fixing it now.
-function defaultDesignCheckText(where: "current_design" | "agreement"): string {
-  return where === "agreement" ? "The Architect is fixing a design check before Agreement." :
-    "The Architect fixes this in your next change.";
+// designCheckActorLine closes every person sentence by saying who acts:
+// on Current design the Architect fixes it in the next change; at
+// Agreement the Architect is fixing it now.
+function designCheckActorLine(where: "current_design" | "agreement"): string {
+  return where === "agreement" ? "The Architect is fixing it before Agreement." :
+    "The Architect fixes it in your next change.";
 }
 
+// unknownCheckSentence describes a check with no specific person line.
+const unknownCheckSentence = "This design has a check that needs attention.";
+
 // designCheckPersonText writes the sentence a person reads for one design
-// check, built from the diagnostic's typed fields. The diagnostic's own
-// message is the Architect's text (model readers such as the Skeptic read
-// the same snapshot), so no surface prints it. Callers keep file and line
-// visible as plain context beside the sentence.
+// check, built from the diagnostic's typed fields and closed by the actor
+// line for the place it renders. The diagnostic's own message is the
+// Architect's text (model readers such as the Skeptic read the same
+// snapshot), so no surface prints it. Callers keep file and line visible
+// as plain context beside the sentence.
 export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where: "current_design" | "agreement",
     snapshot: StudioSnapshot): string {
   const target = diagnostic.target_key;
+  let sentence: string;
   switch (diagnostic.code) {
     case "client_package_name": {
       const names = diagnostic.client_package?.system_names ?? [];
-      if (names.length === 0) return "The Architect will name a client package before agreement.";
-      if (names.length === 1) return `The Architect will name the client package for ${names[0]} before agreement.`;
-      const list = names.length === 2 ? `${names[0]} and ${names[1]}` :
-        `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
-      return `The Architect will name the client packages for ${list} before agreement.`;
+      if (names.length === 0) sentence = "The Architect will name a client package.";
+      else if (names.length === 1) sentence = `The Architect will name the client package for ${names[0]}.`;
+      else {
+        const list = names.length === 2 ? `${names[0]} and ${names[1]}` :
+          `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+        sentence = `The Architect will name the client packages for ${list}.`;
+      }
+      break;
     }
     case "service_location": {
       const name = target === undefined ? undefined : serviceTitle(snapshot, target);
-      return `The Architect needs to confirm where ${name ?? "this service"} runs before Agreement.`;
+      sentence = `The Architect needs to confirm where ${name ?? "this service"} runs.`;
+      break;
     }
     case "missing_service_doc": {
-      if (target === undefined || target === "index") return "The design overview document is missing.";
-      const name = serviceTitle(snapshot, target);
-      return name === undefined ? "A specification document is missing." :
-        `The specification document for ${name} is missing.`;
+      if (target === undefined || target === "index") sentence = "The design overview document is missing.";
+      else {
+        const name = serviceTitle(snapshot, target);
+        sentence = name === undefined ? "A specification document is missing." :
+          `The specification document for ${name} is missing.`;
+      }
+      break;
     }
     case "missing_doc_anchor": {
       const anchor = target?.startsWith("@") === true ? target.slice(1) : undefined;
       const cut = anchor?.indexOf(":") ?? -1;
-      const name = anchor !== undefined && cut > 0 && anchor.slice(0, cut) === "service" ?
-        serviceTitle(snapshot, anchor.slice(cut + 1)) : undefined;
-      return name === undefined ? "A design document links to something that is not in the design yet." :
-        `A design document links to a section of ${name} that doesn't exist yet.`;
+      const anchoredID = anchor !== undefined && cut > 0 && anchor.slice(0, cut) === "service" ?
+        anchor.slice(cut + 1) : undefined;
+      const name = anchoredID === undefined ? undefined : serviceTitle(snapshot, anchoredID);
+      sentence = name !== undefined ? `A design document links to a section of ${name} that doesn't exist yet.` :
+        anchoredID !== undefined ? `A design document links to ${anchoredID}, which isn't in the design yet.` :
+        "A design document links to something that isn't in the design yet.";
+      break;
     }
     default:
-      return defaultDesignCheckText(where);
+      sentence = unknownCheckSentence;
   }
+  return `${sentence} ${designCheckActorLine(where)}`;
 }
 
 // agreementCheckLines writes the Agreement dialog line for each blocker in
@@ -135,12 +151,12 @@ export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[],
   return blockers.map((blocker) => {
     if (blocker.kind === "missing_specification") {
       const diagnostic = match(blocker, (item) => item.code === "missing_service_doc");
-      return diagnostic === undefined ? defaultDesignCheckText("agreement") :
+      return diagnostic === undefined ? `${unknownCheckSentence} ${designCheckActorLine("agreement")}` :
         designCheckPersonText(diagnostic, "agreement", snapshot);
     }
     if (blocker.kind === "diagnostic") {
       const diagnostic = match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
-      return diagnostic === undefined ? defaultDesignCheckText("agreement") :
+      return diagnostic === undefined ? `${unknownCheckSentence} ${designCheckActorLine("agreement")}` :
         designCheckPersonText(diagnostic, "agreement", snapshot);
     }
     return blocker.message;

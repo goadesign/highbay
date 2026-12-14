@@ -12467,7 +12467,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       }));
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
-      assert.ok(tabHtml.includes("The Architect fixes this in your next change."),
+      assert.ok(tabHtml.includes("The Architect fixes it in your next change."),
         `InspectView failed-eval shows the person sentence for the check on ${tab.kind}`);
       assert.equal(tabHtml.includes("unknown identifier OrderState"), false,
         `InspectView failed-eval never prints the diagnostic's raw message on ${tab.kind}`);
@@ -13060,31 +13060,33 @@ test("design check person text is built from typed fields for every code", () =>
   };
   const text = (diagnostic, where = "current_design") => designCheckPersonText(diagnostic, where, snapshot);
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["Payments Gateway"], calling_services: [] }, message: "raw" }),
-    "The Architect will name the client package for Payments Gateway before agreement.");
+    "The Architect will name the client package for Payments Gateway. The Architect fixes it in your next change.");
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B"], calling_services: [] }, message: "raw" }),
-    "The Architect will name the client packages for A and B before agreement.");
+    "The Architect will name the client packages for A and B. The Architect fixes it in your next change.");
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B", "C"], calling_services: [] }, message: "raw" }),
-    "The Architect will name the client packages for A, B, and C before agreement.");
+    "The Architect will name the client packages for A, B, and C. The Architect fixes it in your next change.");
   assert.equal(text({ code: "client_package_name", message: "raw" }),
-    "The Architect will name a client package before agreement.");
+    "The Architect will name a client package. The Architect fixes it in your next change.");
   assert.equal(text({ code: "service_location", target_key: "orders", message: "raw" }),
-    "The Architect needs to confirm where Orders runs before Agreement.");
+    "The Architect needs to confirm where Orders runs. The Architect fixes it in your next change.");
   assert.equal(text({ code: "service_location", target_key: "gone", message: "raw" }),
-    "The Architect needs to confirm where this service runs before Agreement.");
+    "The Architect needs to confirm where this service runs. The Architect fixes it in your next change.");
   assert.equal(text({ code: "missing_service_doc", target_key: "index", message: "raw" }),
-    "The design overview document is missing.");
+    "The design overview document is missing. The Architect fixes it in your next change.");
   assert.equal(text({ code: "missing_service_doc", target_key: "orders", message: "raw" }),
-    "The specification document for Orders is missing.");
+    "The specification document for Orders is missing. The Architect fixes it in your next change.");
   assert.equal(text({ code: "missing_service_doc", target_key: "gone", message: "raw" }),
-    "A specification document is missing.");
+    "A specification document is missing. The Architect fixes it in your next change.");
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:orders", message: "raw" }),
-    "A design document links to a section of Orders that doesn't exist yet.");
+    "A design document links to a section of Orders that doesn't exist yet. The Architect fixes it in your next change.");
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "raw" }),
-    "A design document links to something that is not in the design yet.");
+    "A design document links to payments, which isn't in the design yet. The Architect fixes it in your next change.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@method:orders.authorize", message: "raw" }),
+    "A design document links to something that isn't in the design yet." + " The Architect fixes it in your next change.");
   assert.equal(text({ code: "some_future_code", message: "raw" }),
-    "The Architect fixes this in your next change.");
+    "This design has a check that needs attention. The Architect fixes it in your next change.");
   assert.equal(text({ code: "some_future_code", message: "raw" }, "agreement"),
-    "The Architect is fixing a design check before Agreement.");
+    "This design has a check that needs attention. The Architect is fixing it before Agreement.");
   for (const line of [
     text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "x references @service:payments, not declared in the evaluated design" }),
     text({ code: "some_future_code", message: "raw evaluated text" }),
@@ -13112,10 +13114,10 @@ test("agreement dialog lines render diagnostics through person text, other kinds
     { kind: "diagnostic", target_key: "orphan", message: "RAW ORPHAN" },
   ];
   assert.deepEqual(agreementCheckLines(blockers, snapshot), [
-    "The Architect will name the client package for Payments before agreement.",
-    "The specification document for Orders is missing.",
-    "A design document links to a section of Orders that doesn't exist yet.",
+    "The Architect will name the client package for Payments. The Architect is fixing it before Agreement.",
+    "The specification document for Orders is missing. The Architect is fixing it before Agreement.",
+    "A design document links to a section of Orders that doesn't exist yet. The Architect is fixing it before Agreement.",
     "The Architect must repair it.",
-    "The Architect is fixing a design check before Agreement.",
+    "This design has a check that needs attention. The Architect is fixing it before Agreement.",
   ]);
 });
