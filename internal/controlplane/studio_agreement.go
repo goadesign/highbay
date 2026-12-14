@@ -871,7 +871,11 @@ func (c *ControlPlane) studioComparisonBaseline(
 	// whose rule belongs to checkStudioFlowOrExampleChange. With no
 	// evaluation, saved authored sources (when present) are the baseline.
 	state := baselineStateOf(eval, src)
-	if commitIDPattern.MatchString(commit) {
+	// comparedWith follows Flow completeness, as the first-walkthrough
+	// presentation settled earlier: a baseline with no complete Flow
+	// presents the proposal as a first walkthrough ("none", no changes),
+	// while its evaluated services still drive the affected comparison.
+	if hasCompleteStudioFlow(eval) && commitIDPattern.MatchString(commit) {
 		return studioBaseline{state: state, comparedWith: "base_commit", projectCommit: commit, evaluation: eval, designCommit: src}, nil
 	}
 	return studioBaseline{state: state, comparedWith: "none", evaluation: eval, designCommit: src}, nil
