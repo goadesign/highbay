@@ -130,7 +130,7 @@ type (
 const (
 	// RebuildOutdatedSuite tells the owner how to update a reused suite when
 	// the accepted build has no Tester to report it.
-	RebuildOutdatedSuite = "This Build started before the upgrade. Rebuild it from scratch."
+	RebuildOutdatedSuite = "This Build reuses tests written for an earlier Highbay. Rebuild it so the Tester updates them."
 	// liveRequestFile, liveWorkDir and liveTmpDir are entries of a live
 	// directory.
 	liveRequestFile = "live.json"

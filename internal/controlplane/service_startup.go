@@ -36,6 +36,8 @@ type (
 		TargetID string `json:"target_id"`
 		// Setup holds the pinned sources and proposed service inputs.
 		Setup verify.ServiceStartup `json:"setup"`
+		// DevelopmentSources records the named references found in each cited blob.
+		DevelopmentSources map[string][]string `json:"development_sources,omitempty"`
 	}
 
 	// serviceStartupInputs identifies the project commands and source commit
@@ -75,23 +77,29 @@ var (
 // The caller rechecks the Build target before publishing the prepared proposal.
 func prepareServiceStartup(
 	ctx context.Context, inputs serviceStartupInputs, launch suite.LaunchSetup,
-) (verify.ServiceStartup, error) {
+) (startupProposal, error) {
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
 	citations, err := launch.SourceFiles()
 	if err != nil {
-		return verify.ServiceStartup{}, fmt.Errorf("%w: %w", errInvalidStartupSetup, err)
+		return startupProposal{}, fmt.Errorf("%w: %w", errInvalidStartupSetup, err)
 	}
 	files, err := startupSourceBlobs(ctx, inputs.repo, inputs.prefix, inputs.sourceCommit, citations)
 	if err != nil {
-		return verify.ServiceStartup{}, err
+		return startupProposal{}, err
 	}
 	setup := verify.ServiceStartup{
 		ID: verifyrun.NewRunID(), SourceCommit: inputs.sourceCommit, SourceBlobs: files,
 		Commands: inputs.commands, Launch: launch,
 	}
 	if err := setup.Validate(); err != nil {
-		return verify.ServiceStartup{}, fmt.Errorf("%w: %w", errInvalidStartupSetup, err)
+		return startupProposal{}, fmt.Errorf("%w: %w", errInvalidStartupSetup, err)
 	}
-	return setup, nil
+	sources, err := readStartupDevelopmentSources(ctx, inputs.repo, files, startupDevelopmentClaims(launch))
+	if err != nil {
+		return startupProposal{}, err
+	}
+	return startupProposal{TargetID: inputs.targetID, Setup: setup, DevelopmentSources: sources}, nil
 }
 
 // runReadiness refuses a target that needs a rebuild before asking the owner
@@ -203,6 +211,9 @@ func (c *ControlPlane) verificationReadinessAt(
 // A different commit is compatible when all of those inputs match.
 func (inputs serviceStartupInputs) matches(ctx context.Context, proposal *startupProposal) (bool, error) {
 	if proposal == nil || !maps.Equal(inputs.commands, proposal.Setup.Commands) {
+		return false, nil
+	}
+	if _, missing := uncitedDevelopmentVariable(startupDevelopmentClaims(proposal.Setup.Launch), proposal.DevelopmentSources); missing {
 		return false, nil
 	}
 	return startupSourcesCurrent(ctx, inputs.repo, inputs.prefix, inputs.candidateCommit, proposal.Setup)

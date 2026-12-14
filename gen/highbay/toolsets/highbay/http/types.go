@@ -4578,6 +4578,9 @@ type (
 		SourceCommit *string `json:"source_commit"`
 		// Cited files in that commit, relative to the Go module.
 		SourceFiles []*string `json:"source_files"`
+		// For each cited file, the development variable names Highbay found there and
+		// used in a binding. Only files with matches appear.
+		DevelopmentSources map[string][]*string `json:"development_sources"`
 		// Reviewed command package locations relative to the Go module by service key.
 		Commands map[string]string `json:"commands"`
 		// Instructions for starting the services and local dependencies.

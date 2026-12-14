@@ -21171,6 +21171,19 @@ func unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v *S
 	for i, val := range v.SourceFiles {
 		res.SourceFiles[i] = *val
 	}
+	res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]string, len(val))
+		for i, val := range val {
+			tv[i] = *val
+		}
+		res.DevelopmentSources[tk] = tv
+	}
 	res.Commands = make(map[string]string, len(v.Commands))
 	for key, val := range v.Commands {
 		tk := key

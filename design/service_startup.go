@@ -46,7 +46,7 @@ var StartupValuePart = Type("StartupValuePart", func() {
 		Attribute("service_address", StartupServiceAddress, "Address of an endpoint of a project-owned service.")
 		Attribute("dependency_address", StartupDependencyAddress, "Address of a local dependency.")
 		Attribute("project_file", String, "A cited path relative to the candidate's Go module.")
-		Attribute("development_env", String, "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.")
+		Attribute("development_env", String, "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.")
 	})
 	Required("source")
 })
@@ -147,9 +147,10 @@ var ServiceStartupReview = Type("ServiceStartupReview", func() {
 	Attribute("target_id", BuildTargetID, "Accepted target on which the Tester prepared the setup.")
 	Attribute("source_commit", String, "Exact commit the Tester read for this proposal.")
 	Attribute("source_files", ArrayOfRequired(String), "Cited files in that commit, relative to the Go module.")
+	Attribute("development_sources", MapOf(String, ArrayOfRequired(String)), "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.")
 	Attribute("commands", MapOf(String, String), "Reviewed command package locations relative to the Go module by service key.")
 	Attribute("setup", ServiceStartupSetup, "Instructions for starting the services and local dependencies.")
-	Required("version", "target_id", "source_commit", "source_files", "commands", "setup")
+	Required("version", "target_id", "source_commit", "source_files", "development_sources", "commands", "setup")
 })
 
 // ServiceStartupPreparing means the Tester is preparing a valid proposal.
@@ -220,9 +221,9 @@ func serviceStartupMethods() {
 		})
 		Result(ServiceStartupSubmission)
 		Error("conflict", ErrorResult, "The target changed or has no project-owned service commands.")
-		Error("unprocessable", ErrorResult, "The setup does not match the assigned services, its bindings are invalid, or a cited file does not exist at the target's commit.")
+		Error("unprocessable", ErrorResult, "The setup does not match the assigned services, a binding is invalid, a cited file is missing from the target commit, or none of an entry's cited files names its development variable.")
 		Error("unavailable", ErrorResult, "Highbay could not read the committed source or save the proposal.")
-		Tool("propose_service_startup", "Submit the launch setup for the assigned target. Name all assigned services by their keys. Cite the committed module-relative files you used. Pass development variable names in environment bindings. Highbay returns the saved version for owner review.")
+		Tool("propose_service_startup", "Submit the launch setup for the assigned target. Name all assigned services by their keys. For each service or dependency, cite the committed module-relative files you used. Every development variable in an environment binding must be named in a file cited for that entry. Highbay returns the saved version for owner review.")
 		HTTP(func() {
 			POST("/build/target/{target_id}/service-startup/propose")
 			Response(StatusOK)

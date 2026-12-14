@@ -889,7 +889,19 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute},
 	})
 	card := buildableChange(t, cp, "chg-worktree-collision")
-	g0 := strings.Repeat("1", 40)
+	inventory := make(importguard.Inventory)
+	for _, key := range []string{"intake", "triage", "audit"} {
+		inventory[key] = importguard.Service{
+			ServiceLocation: importguard.HighbayServiceLocation(key),
+			ServicePackage:  "gen/" + key,
+			Generated:       []string{},
+			Clients:         []string{},
+		}
+	}
+	inventoryJSON, err := json.Marshal(inventory)
+	require.NoError(t, err)
+	projectBase := productionBuildGit(t, cp.currentWorkspaceDir(), "rev-parse", "HEAD")
+	g0 := writeAssignmentInventoryFixture(t, cp, projectBase, string(inventoryJSON))
 	assembled := strings.Repeat("2", 40)
 	testsCommit := strings.Repeat("3", 40)
 	startedAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)

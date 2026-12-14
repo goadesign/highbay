@@ -12228,6 +12228,9 @@ type GetBuildResultServiceStartupReviewTransport struct {
 	SourceCommit *string `json:"source_commit"`
 	// Cited files in that commit, relative to the Go module.
 	SourceFiles []*string `json:"source_files"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]*string `json:"development_sources"`
 	// Reviewed command package locations relative to the Go module by service key.
 	Commands map[string]string `json:"commands"`
 	// Instructions for starting the services and local dependencies.
@@ -12251,6 +12254,9 @@ func ValidateGetBuildResultServiceStartupReviewTransport(value *GetBuildResultSe
 	if value.SourceFiles == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
 	}
+	if value.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
+	}
 	if value.Commands == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
 	}
@@ -12266,6 +12272,13 @@ func ValidateGetBuildResultServiceStartupReviewTransport(value *GetBuildResultSe
 	for _, e := range value.SourceFiles {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
+		}
+	}
+	for _, v := range value.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.development_sources[key]", "[*]"))
+			}
 		}
 	}
 	if value.Setup != nil {
@@ -73876,6 +73889,21 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport(v *
 		transformed = val
 		res.SourceFiles[i] = &transformed
 	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
+	}
 	res.Commands = make(map[string]string, len(v.Commands))
 	for key, val := range v.Commands {
 		tk := key
@@ -73900,6 +73928,21 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport2(v 
 		var transformed string
 		transformed = val
 		res.SourceFiles[i] = &transformed
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
 	}
 	res.Commands = make(map[string]string, len(v.Commands))
 	for key, val := range v.Commands {
@@ -73926,6 +73969,21 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport3(v 
 		transformed = val
 		res.SourceFiles[i] = &transformed
 	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
+	}
 	res.Commands = make(map[string]string, len(v.Commands))
 	for key, val := range v.Commands {
 		tk := key
@@ -73950,6 +74008,21 @@ func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport4(v 
 		var transformed string
 		transformed = val
 		res.SourceFiles[i] = &transformed
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
 	}
 	res.Commands = make(map[string]string, len(v.Commands))
 	for key, val := range v.Commands {

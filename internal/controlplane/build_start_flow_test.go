@@ -421,7 +421,7 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 				if stopServer {
 					failure, ok := got.result.Work.AsCouldNotRun()
 					require.True(t, ok)
-					reopened := newBuildControlPlane(t, Options{CardsDir: cards})
+					reopened := newBuildControlPlane(t, Options{CardsDir: cards, WorkspaceDir: cp.currentWorkspaceDir()})
 					persisted := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
 					saved, ok := persisted.TestWriter.Tests.AsCouldNotRun()
 					require.True(t, ok)

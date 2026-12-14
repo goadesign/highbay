@@ -844,6 +844,7 @@ paths:
                             - target_id
                             - source_commit
                             - source_files
+                            - development_sources
                             - commands
                             - setup
                 "403":
@@ -938,7 +939,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The setup does not match the assigned services, its bindings are invalid, or a cited file does not exist at the target''s commit.'
+                    description: 'unprocessable: The setup does not match the assigned services, a binding is invalid, a cited file is missing from the target commit, or none of an entry''s cited files names its development variable.'
                     schema:
                         $ref: '#/definitions/HighbayProposeServiceStartupUnprocessableResponseBody'
                     examples:
@@ -52713,6 +52714,34 @@ definitions:
                 additionalProperties:
                     type: string
                     example: Qui culpa.
+            development_sources:
+                type: object
+                description: For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.
+                example:
+                    Consequatur sit sit voluptatem sint.:
+                        - Sit corporis ea fuga.
+                        - Laudantium ad mollitia laborum et aperiam.
+                        - Nemo magni quod.
+                        - Provident autem ut fugit corporis soluta dignissimos.
+                    Cum voluptatibus ut voluptatem sint sint quia.:
+                        - Rem quos.
+                        - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                        - Corporis sit facere.
+                    Itaque placeat inventore.:
+                        - Suscipit magni optio aut.
+                        - Aliquam illo error ut voluptas non.
+                        - Inventore delectus vel omnis.
+                        - Harum natus.
+                additionalProperties:
+                    type: array
+                    items:
+                        type: string
+                        example: Sit corporis ea fuga.
+                    example:
+                        - Sit corporis ea fuga.
+                        - Laudantium ad mollitia laborum et aperiam.
+                        - Nemo magni quod.
+                        - Provident autem ut fugit corporis soluta dignissimos.
             setup:
                 $ref: '#/definitions/ServiceStartupSetup'
             source_commit:
@@ -52746,6 +52775,21 @@ definitions:
                 Aut et voluptas nam aut sint.: Qui culpa.
                 Nesciunt hic qui est magni est earum.: Ut ipsam iste.
                 Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+            development_sources:
+                Consequatur sit sit voluptatem sint.:
+                    - Sit corporis ea fuga.
+                    - Laudantium ad mollitia laborum et aperiam.
+                    - Nemo magni quod.
+                    - Provident autem ut fugit corporis soluta dignissimos.
+                Cum voluptatibus ut voluptatem sint sint quia.:
+                    - Rem quos.
+                    - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                    - Corporis sit facere.
+                Itaque placeat inventore.:
+                    - Suscipit magni optio aut.
+                    - Aliquam illo error ut voluptas non.
+                    - Inventore delectus vel omnis.
+                    - Harum natus.
             setup:
                 dependencies:
                     Ipsam quisquam harum ut cum quas.:
@@ -52849,6 +52893,7 @@ definitions:
             - target_id
             - source_commit
             - source_files
+            - development_sources
             - commands
             - setup
     ServiceStartupSetup:

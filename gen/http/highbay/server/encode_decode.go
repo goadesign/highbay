@@ -16303,6 +16303,21 @@ func marshalHighbayServiceStartupReviewToServiceStartupReviewResponseBody(v *hig
 	} else {
 		res.SourceFiles = []string{}
 	}
+	if v.DevelopmentSources != nil {
+		res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
+		for key, val := range v.DevelopmentSources {
+			tk := key
+			if val == nil {
+				res.DevelopmentSources[tk] = nil
+				continue
+			}
+			tv := make([]string, len(val))
+			for i, val := range val {
+				tv[i] = val
+			}
+			res.DevelopmentSources[tk] = tv
+		}
+	}
 	if v.Commands != nil {
 		res.Commands = make(map[string]string, len(v.Commands))
 		for key, val := range v.Commands {

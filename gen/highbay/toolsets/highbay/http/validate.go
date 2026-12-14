@@ -7959,6 +7959,9 @@ func ValidateServiceStartupReviewTransport(body *ServiceStartupReviewTransport) 
 	if body.SourceFiles == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
 	}
+	if body.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
+	}
 	if body.Commands == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
 	}
@@ -7974,6 +7977,13 @@ func ValidateServiceStartupReviewTransport(body *ServiceStartupReviewTransport) 
 	for _, e := range body.SourceFiles {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
+		}
+	}
+	for _, v := range body.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.development_sources[key]", "[*]"))
+			}
 		}
 	}
 	if body.Setup != nil {

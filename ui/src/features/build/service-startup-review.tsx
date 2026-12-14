@@ -6,19 +6,26 @@ import type {
 } from "../../types";
 import { Badge, Button, DetailPane, Icon, LinkButton } from "../../ui";
 
-type Resource =
+type Resource = (
   | { kind: "service"; key: string; launch: ServiceLaunch; command: string }
-  | { kind: "dependency"; key: string; launch: LocalDependencyLaunch };
+  | { kind: "dependency"; key: string; launch: LocalDependencyLaunch }
+) & { developmentSources: ServiceStartupReview["development_sources"] };
 
 type StartupReview = Extract<ServiceStartupStatus["progress"], { state: "first_review" | "update_review" }>;
 
 // startupResources puts service commands before the local dependencies they use.
 function startupResources(review: ServiceStartupReview): Resource[] {
+  const developmentSources = (launch: Resource["launch"]): Resource["developmentSources"] => {
+    const names = new Set(Object.values(launch.env).flatMap((parts) =>
+      parts.flatMap(({ source }) => source.kind === "development_env" ? [source.value] : [])));
+    return Object.fromEntries(launch.sources.map(({ file }) =>
+      [file, (review.development_sources[file] ?? []).filter((name) => names.has(name))]));
+  };
   const services: Resource[] = Object.entries(review.setup.services).map(([key, launch]) => ({
-    kind: "service", key, launch, command: review.commands[key],
+    kind: "service", key, launch, command: review.commands[key], developmentSources: developmentSources(launch),
   }));
   for (const [key, launch] of Object.entries(review.setup.dependencies)) {
-    services.push({ kind: "dependency", key, launch });
+    services.push({ kind: "dependency", key, launch, developmentSources: developmentSources(launch) });
   }
   return services;
 }
@@ -157,7 +164,7 @@ export function ServiceStartupReviewCard({
 // StartupResourceDetails states the reviewed inputs and cited configuration for
 // one service or dependency.
 function StartupResourceDetails({ resource }: { resource: Resource }) {
-  const { launch } = resource;
+  const { launch, developmentSources } = resource;
   const dependencies = resourceDependencies(resource);
   return <dl className="startup-resource-details">
     {resource.kind === "service" ? <>
@@ -181,8 +188,11 @@ function StartupResourceDetails({ resource }: { resource: Resource }) {
         {Object.entries(launch.env).map(([name, value]) => <li key={name}><code>{name}</code> · {startupValueText(value)}</li>)}
       </ul></dd>
     </>}
-    <dt>Sources</dt><dd><ul>{launch.sources.map(({ file, section }, index) => (
-      <li key={index}><code>{file}</code> · {section}</li>
-    ))}</ul></dd>
+    <dt>Sources</dt><dd><ul>{launch.sources.map(({ file, section }, index) => {
+      const names = developmentSources[file] ?? [];
+      return <li key={index}><code>{file}</code> · {section}
+        {names.map((name) => <React.Fragment key={name}> · <code>{name}</code></React.Fragment>)}
+      </li>;
+    })}</ul></dd>
   </dl>;
 }

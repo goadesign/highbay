@@ -15730,6 +15730,51 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("commands")},
 		JSONType:    "object",
 		Description: "Reviewed command package locations relative to the Go module by service key.",
@@ -16059,7 +16104,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -16330,7 +16375,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -16867,7 +16912,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -17138,7 +17183,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -17320,6 +17365,51 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("commands")},
 		JSONType:    "object",
 		Description: "Reviewed command package locations relative to the Go module by service key.",
@@ -17649,7 +17739,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -17920,7 +18010,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18457,7 +18547,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18728,7 +18818,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18883,6 +18973,51 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_files"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Cited files in that commit, relative to the Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -19224,7 +19359,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -19495,7 +19630,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20032,7 +20167,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20303,7 +20438,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20473,6 +20608,51 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_files"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Cited files in that commit, relative to the Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20814,7 +20994,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21085,7 +21265,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21622,7 +21802,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -21893,7 +22073,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -45251,7 +45431,7 @@ var proposeServiceStartupPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
@@ -45392,7 +45572,7 @@ var proposeServiceStartupPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
@@ -45633,7 +45813,7 @@ var proposeServiceStartupPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
@@ -45774,7 +45954,7 @@ var proposeServiceStartupPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
 		JSONType:    "string",
-		Description: "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
@@ -85422,6 +85602,13 @@ func validateGetBuildResultServiceStartupReviewTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "development_sources":
+			if err := validateGetBuildResultServiceStartupReviewTransportDevelopmentSourcesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+			); err != nil {
+				return err
+			}
 		case "setup":
 			if err := validateGetBuildResultServiceStartupSetupTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -85460,12 +85647,42 @@ func validateGetBuildResultServiceStartupReviewTransportJSONValue(path string, v
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commands",
+				"development_sources",
 				"setup",
 				"source_commit",
 				"source_files",
 				"target_id",
 				"version",
 			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupReviewTransportDevelopmentSourcesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupReviewTransportDevelopmentSourcesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -85741,7 +85958,7 @@ func validateGetBuildResultStartupValuePartTransportSourceJSONValue(path string,
 	case "project_file":
 		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "A cited path relative to the candidate's Go module.")
 	case "development_env":
-		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.")
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"literal", "service_address", "dependency_address", "project_file", "development_env"})
 	}
@@ -98393,6 +98610,19 @@ func decodeServiceStartupReviewTransportToServiceStartupReview(v *toolhttp.Servi
 	for i, val := range v.SourceFiles {
 		res.SourceFiles[i] = *val
 	}
+	res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]string, len(val))
+		for i, val := range val {
+			tv[i] = *val
+		}
+		res.DevelopmentSources[tk] = tv
+	}
 	res.Commands = make(map[string]string, len(v.Commands))
 	for key, val := range v.Commands {
 		tk := key
@@ -99427,6 +99657,21 @@ func encodeServiceStartupReviewToServiceStartupReviewTransport(v *ServiceStartup
 		var transformed string
 		transformed = val
 		res.SourceFiles[i] = &transformed
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
 	}
 	res.Commands = make(map[string]string, len(v.Commands))
 	for key, val := range v.Commands {

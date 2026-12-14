@@ -937,6 +937,7 @@ export interface ServiceLaunch {
 
 export interface ServiceStartupReview {
   commands: Record<string, string>;
+  development_sources: Record<string, string[]>;
   setup: ServiceStartupSetup;
   source_commit: string;
   source_files: string[];
@@ -8769,6 +8770,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "target_id",
       "source_commit",
       "source_files",
+      "development_sources",
       "commands",
       "setup"
     ],
@@ -8777,6 +8779,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "object",
         "additionalProperties": {
           "type": "string"
+        }
+      },
+      "development_sources": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "setup": {

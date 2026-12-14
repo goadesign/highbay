@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +23,9 @@ import (
 // when the Tester has startup work even though the Build has its own tests.
 func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	const owner = "alice@example.com"
-	const source = "dev.env.example"
+	const source = ".env.example"
+	const compose = "compose.yaml"
+	const cacheSource = "cache.env.example"
 	executable, err := os.Executable()
 	require.NoError(t, err)
 	cp := newBuildControlPlane(t, Options{
@@ -33,14 +36,16 @@ func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	})
 	repo := cp.currentWorkspaceDir()
 	writeWorkspaceFiles(t, repo, map[string]string{
-		source:                            "SHOP_LISTEN=127.0.0.1:8443\n",
+		source:                            "SHOP_LISTEN=127.0.0.1:8443\nDATABASE_URL=\n",
+		compose:                           "services:\n  shop:\n    environment: [ANTHROPIC_API_KEY_SUFFIX]\n",
+		cacheSource:                       "ANTHROPIC_API_KEY=\nCACHE_MODE=development\n",
 		"cmd/shop/main.go":                "package main\nfunc main() {}\n",
 		"eval/go.mod":                     "module example.com/shop/eval\n\ngo 1.27.3\n\nrequire github.com/goadesign/highbay v0.4.1\n",
 		"eval/gen/cmd/shop-evals/main.go": "package main\nfunc main() {}\n",
 		"gen/highbay_imports.json": `{"shop":{"service_package":"gen/shop","composition":"project",
 			"implementation_dir":"services/shop","command_dir":"cmd/shop","generated":[],"clients":[]}}`,
 	})
-	productionBuildGit(t, repo, "add", "--", source, "gen/highbay_imports.json",
+	productionBuildGit(t, repo, "add", "--", source, compose, cacheSource, "gen/highbay_imports.json",
 		"cmd/shop/main.go", "eval/go.mod", "eval/gen/cmd/shop-evals/main.go")
 	productionBuildGit(t, repo, "commit", "-m", "Record the project command and development configuration")
 	card := buildableChange(t, cp, "startup")
@@ -69,21 +74,41 @@ func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, team.TestWriterHasWork)
 
-	setup := launchSetupResult(suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{
-		"shop": {
-			Env: map[string]suite.LaunchValue{"SHOP_LISTEN": {{Endpoint: &suite.LaunchEndpoint{
-				Service: "shop", Listener: suite.HTTPListener, Format: suite.EndpointAddress,
-			}}}},
-			Listeners: []suite.ListenerKind{suite.HTTPListener},
-			Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
-			Sources:   []suite.StartupCitation{{File: source, Section: "SHOP_LISTEN"}},
+	setup := launchSetupResult(suite.LaunchSetup{
+		Services: map[string]suite.ServiceLaunch{
+			"shop": {
+				Env: map[string]suite.LaunchValue{
+					"SHOP_LISTEN": {{Endpoint: &suite.LaunchEndpoint{
+						Service: "shop", Listener: suite.HTTPListener, Format: suite.EndpointAddress,
+					}}},
+					"DATABASE_URL": {{DevelopmentEnv: "DATABASE_URL"}},
+				},
+				Listeners: []suite.ListenerKind{suite.HTTPListener},
+				Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+				Sources: []suite.StartupCitation{
+					{File: source, Section: "development variables"}, {File: compose, Section: "services.shop"},
+				},
+			},
 		},
-	}})
+		Dependencies: map[string]suite.DependencyLaunch{
+			"cache": {
+				Image: "redis@sha256:" + strings.Repeat("a", 64), Port: 6379, DataDir: "/data",
+				Env:     map[string]suite.LaunchValue{"MODE": {{DevelopmentEnv: "CACHE_MODE"}}},
+				Sources: []suite.StartupCitation{{File: cacheSource, Section: "development variables"}},
+			},
+		},
+	})
 	request := &genhighbay.ProposeServiceStartupPayload{
 		TargetID: assignment.TargetID, Setup: setup,
 	}
 	_, err = cp.ProposeServiceStartup(user, request)
 	assertRefusalSays(t, err, "forbidden", "assigned Tester")
+	shop := setup.Services["shop"]
+	shop.Env["UNRELATED_VALUE"] = startupValueResult(suite.LaunchValue{{DevelopmentEnv: "ANTHROPIC_API_KEY"}})
+	_, err = cp.ProposeServiceStartup(tester, request)
+	assertRefusalSays(t, err, "unprocessable", "ANTHROPIC_API_KEY isn't named in .env.example or compose.yaml.")
+	delete(shop.Env, "UNRELATED_VALUE")
+
 	proposal, err := cp.ProposeServiceStartup(tester, request)
 	require.NoError(t, err)
 	assert.Equal(t, "awaiting_review", proposal.State)
@@ -98,6 +123,9 @@ func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, proposal.Version, startupReview.Proposal.Version)
 	assert.Equal(t, setup, startupReview.Proposal.Setup)
+	assert.Equal(t, map[string][]string{
+		source: {"DATABASE_URL"}, cacheSource: {"CACHE_MODE"},
+	}, startupReview.Proposal.DevelopmentSources)
 	team, err = cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.False(t, team.TestWriterHasWork)
@@ -132,7 +160,7 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	const source = "config/dev[1].env.example"
 	const inventory = "gen/highbay_imports.json"
 	writeWorkspaceFiles(t, repo, map[string]string{
-		source:   "SHOP_CONFIG=development\n",
+		source:   "SHOP_CONFIG=development\nLOCAL_SHOP_KEY=\n",
 		"go.mod": "module example.com/shop\n",
 		inventory: `{"shop":{"service_package":"gen/shop","composition":"project",
 			"implementation_dir":"services/shop","command_dir":"cmd/shop","generated":[],"clients":[]}}`,
@@ -149,16 +177,18 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 			Sources:   []suite.StartupCitation{{File: source, Section: "SHOP_CONFIG"}},
 		},
 	}}
-	inputs := serviceStartupInputs{repo: repo, sourceCommit: base, commands: map[string]string{"shop": "cmd/shop"}}
+	inputs := serviceStartupInputs{
+		targetID: "first-target", repo: repo, sourceCommit: base, commands: map[string]string{"shop": "cmd/shop"},
+	}
 	first, err := prepareServiceStartup(t.Context(), inputs, launch)
 	require.NoError(t, err)
-	assert.Equal(t, productionBuildGit(t, repo, "rev-parse", base+":"+source), first.SourceBlobs[source])
+	assert.Equal(t, productionBuildGit(t, repo, "rev-parse", base+":"+source), first.Setup.SourceBlobs[source])
 
 	cardsDir := filepath.Join(t.TempDir(), "cards")
 	store, err := openCardStore(cardsDir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.close()) })
-	record := serviceStartupRecord{Pending: &startupProposal{TargetID: "first-target", Setup: first}}
+	record := serviceStartupRecord{Pending: &first}
 	require.NoError(t, store.saveServiceStartup(record))
 	require.NoError(t, store.close())
 
@@ -168,9 +198,15 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	record, err = cp.cards.loadServiceStartup()
 	require.NoError(t, err)
 	require.NotNil(t, record.Pending)
-	assert.ErrorIs(t, record.approve("later-target", first.ID), errStartupReviewChanged)
+	assert.ErrorIs(t, record.approve("later-target", first.Setup.ID), errStartupReviewChanged)
 	assert.ErrorIs(t, record.approve("first-target", "superseded"), errStartupReviewChanged)
-	require.NoError(t, record.approve("first-target", first.ID))
+	require.NoError(t, record.approve("first-target", first.Setup.ID))
+	previous := first
+	previous.DevelopmentSources = nil
+	record.Approved = &previous
+	require.NoError(t, cp.cards.saveServiceStartup(record))
+	assert.ErrorIs(t, bindStartupForTest(t.Context(), cp, repo, build, &plan), errStartupReviewNeeded)
+	record.Approved = &first
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 
 	writeWorkspaceFiles(t, repo, map[string]string{"README.md": "Unrelated documentation.\n"})
@@ -178,11 +214,11 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Update documentation")
 	plan.CandidateCommit = productionBuildGit(t, repo, "rev-parse", "HEAD")
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &plan))
-	assert.Equal(t, &first, plan.Startup)
+	assert.Equal(t, &first.Setup, plan.Startup)
 	assert.Equal(t, map[string]string{"shop": "./cmd/shop"}, plan.Binaries)
 	require.NoError(t, cp.checkStartupApproval(plan.Startup))
 
-	writeWorkspaceFiles(t, repo, map[string]string{source: "SHOP_CONFIG=alternate\n"})
+	writeWorkspaceFiles(t, repo, map[string]string{source: "SHOP_CONFIG=alternate\nLOCAL_SHOP_KEY=\n"})
 	productionBuildGit(t, repo, "--literal-pathspecs", "add", "--", source)
 	productionBuildGit(t, repo, "commit", "-m", "Change the development configuration")
 	changed := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -190,17 +226,18 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	assert.ErrorContains(t, bindStartupForTest(t.Context(), cp, repo, build, &changedPlan), "Review service startup")
 
 	inputs.sourceCommit = changed
+	inputs.targetID = "second-target"
 	second, err := prepareServiceStartup(t.Context(), inputs, launch)
 	require.NoError(t, err)
-	record.Pending = &startupProposal{TargetID: "second-target", Setup: second}
+	record.Pending = &second
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	require.NoError(t, cp.checkStartupApproval(plan.Startup))
-	require.NoError(t, record.approve("second-target", second.ID))
+	require.NoError(t, record.approve("second-target", second.Setup.ID))
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &changedPlan))
-	assert.Equal(t, &second, changedPlan.Startup)
+	assert.Equal(t, &second.Setup, changedPlan.Startup)
 	assert.ErrorContains(t, cp.checkStartupApproval(plan.Startup), "approved launch setup changed")
-	assert.Equal(t, &first, plan.Startup, "the accepted plan retains its own startup snapshot")
+	assert.Equal(t, &first.Setup, plan.Startup, "the accepted plan retains its own startup snapshot")
 
 	writeWorkspaceFiles(t, repo, map[string]string{inventory: `{
 		"shop":{"service_package":"gen/shop","composition":"project",
@@ -217,24 +254,25 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	assert.ErrorIs(t, bindStartupForTest(t.Context(), cp, repo, build, &planWithBilling), errStartupReviewNeeded)
 
 	inputs.sourceCommit = withBilling
+	inputs.targetID = "third-target"
 	inputs.commands = map[string]string{"shop": "cmd/shop", "billing": "cmd/billing"}
 	launch.Services = maps.Clone(launch.Services)
 	launch.Services["billing"] = launch.Services["shop"]
 	third, err := prepareServiceStartup(t.Context(), inputs, launch)
 	require.NoError(t, err)
-	record.Pending = &startupProposal{TargetID: "third-target", Setup: third}
+	record.Pending = &third
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	ready, err := cp.verificationReadinessAt(t.Context(), repo, build, withBilling, record)
 	require.NoError(t, err)
 	assert.Nil(t, ready.approved)
 	require.NotNil(t, ready.pending)
-	assert.Equal(t, third.ID, ready.pending.Setup.ID)
+	assert.Equal(t, third.Setup.ID, ready.pending.Setup.ID)
 	assert.ErrorIs(t, bindStartupForTest(t.Context(), cp, repo, build, &planWithBilling), errStartupReviewNeeded)
 
-	require.NoError(t, record.approve("third-target", third.ID))
+	require.NoError(t, record.approve("third-target", third.Setup.ID))
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &planWithBilling))
-	assert.Equal(t, &third, planWithBilling.Startup)
+	assert.Equal(t, &third.Setup, planWithBilling.Startup)
 	assert.Equal(t, map[string]string{"shop": "./cmd/shop", "billing": "./cmd/billing"}, planWithBilling.Binaries)
 }
 

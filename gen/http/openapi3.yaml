@@ -3746,6 +3746,19 @@ paths:
                             example:
                                 commands:
                                     Excepturi qui.: Et recusandae molestias non.
+                                development_sources:
+                                    Laudantium est nihil.:
+                                        - Deleniti aliquam expedita ipsum.
+                                        - At sit odio modi accusamus at.
+                                    Nisi repudiandae quos ipsa ut placeat.:
+                                        - Eum mollitia provident sapiente atque.
+                                        - Quia qui occaecati corporis.
+                                        - Atque dolor natus.
+                                        - Consectetur aliquid vel.
+                                    Nulla velit fugiat quas unde optio quia.:
+                                        - Quasi adipisci.
+                                        - Incidunt ullam modi distinctio ipsam.
+                                        - Ducimus voluptas voluptatem.
                                 setup:
                                     dependencies:
                                         Ipsam quisquam harum ut cum quas.:
@@ -4035,7 +4048,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The setup does not match the assigned services, its bindings are invalid, or a cited file does not exist at the target''s commit.'
+                    description: 'unprocessable: The setup does not match the assigned services, a binding is invalid, a cited file is missing from the target commit, or none of an entry''s cited files names its development variable.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -73844,6 +73857,34 @@ components:
                     additionalProperties:
                         type: string
                         example: Qui culpa.
+                development_sources:
+                    type: object
+                    description: For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.
+                    example:
+                        Consequatur sit sit voluptatem sint.:
+                            - Sit corporis ea fuga.
+                            - Laudantium ad mollitia laborum et aperiam.
+                            - Nemo magni quod.
+                            - Provident autem ut fugit corporis soluta dignissimos.
+                        Cum voluptatibus ut voluptatem sint sint quia.:
+                            - Rem quos.
+                            - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                            - Corporis sit facere.
+                        Itaque placeat inventore.:
+                            - Suscipit magni optio aut.
+                            - Aliquam illo error ut voluptas non.
+                            - Inventore delectus vel omnis.
+                            - Harum natus.
+                    additionalProperties:
+                        type: array
+                        items:
+                            type: string
+                            example: Sit corporis ea fuga.
+                        example:
+                            - Sit corporis ea fuga.
+                            - Laudantium ad mollitia laborum et aperiam.
+                            - Nemo magni quod.
+                            - Provident autem ut fugit corporis soluta dignissimos.
                 setup:
                     $ref: '#/components/schemas/ServiceStartupSetup'
                 source_commit:
@@ -73877,6 +73918,21 @@ components:
                     Aut et voluptas nam aut sint.: Qui culpa.
                     Nesciunt hic qui est magni est earum.: Ut ipsam iste.
                     Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+                development_sources:
+                    Consequatur sit sit voluptatem sint.:
+                        - Sit corporis ea fuga.
+                        - Laudantium ad mollitia laborum et aperiam.
+                        - Nemo magni quod.
+                        - Provident autem ut fugit corporis soluta dignissimos.
+                    Cum voluptatibus ut voluptatem sint sint quia.:
+                        - Rem quos.
+                        - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                        - Corporis sit facere.
+                    Itaque placeat inventore.:
+                        - Suscipit magni optio aut.
+                        - Aliquam illo error ut voluptas non.
+                        - Inventore delectus vel omnis.
+                        - Harum natus.
                 setup:
                     dependencies:
                         Ipsam quisquam harum ut cum quas.:
@@ -73980,6 +74036,7 @@ components:
                 - target_id
                 - source_commit
                 - source_files
+                - development_sources
                 - commands
                 - setup
         ServiceStartupSetup:
@@ -74211,6 +74268,21 @@ components:
                                     Aut et voluptas nam aut sint.: Qui culpa.
                                     Nesciunt hic qui est magni est earum.: Ut ipsam iste.
                                     Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+                                development_sources:
+                                    Consequatur sit sit voluptatem sint.:
+                                        - Sit corporis ea fuga.
+                                        - Laudantium ad mollitia laborum et aperiam.
+                                        - Nemo magni quod.
+                                        - Provident autem ut fugit corporis soluta dignissimos.
+                                    Cum voluptatibus ut voluptatem sint sint quia.:
+                                        - Rem quos.
+                                        - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                                        - Corporis sit facere.
+                                    Itaque placeat inventore.:
+                                        - Suscipit magni optio aut.
+                                        - Aliquam illo error ut voluptas non.
+                                        - Inventore delectus vel omnis.
+                                        - Harum natus.
                                 setup:
                                     dependencies:
                                         Ipsam quisquam harum ut cum quas.:
@@ -74328,6 +74400,21 @@ components:
                                     Aut et voluptas nam aut sint.: Qui culpa.
                                     Nesciunt hic qui est magni est earum.: Ut ipsam iste.
                                     Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+                                development_sources:
+                                    Consequatur sit sit voluptatem sint.:
+                                        - Sit corporis ea fuga.
+                                        - Laudantium ad mollitia laborum et aperiam.
+                                        - Nemo magni quod.
+                                        - Provident autem ut fugit corporis soluta dignissimos.
+                                    Cum voluptatibus ut voluptatem sint sint quia.:
+                                        - Rem quos.
+                                        - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                                        - Corporis sit facere.
+                                    Itaque placeat inventore.:
+                                        - Suscipit magni optio aut.
+                                        - Aliquam illo error ut voluptas non.
+                                        - Inventore delectus vel omnis.
+                                        - Harum natus.
                                 setup:
                                     dependencies:
                                         Ipsam quisquam harum ut cum quas.:
@@ -74431,6 +74518,21 @@ components:
                                     Aut et voluptas nam aut sint.: Qui culpa.
                                     Nesciunt hic qui est magni est earum.: Ut ipsam iste.
                                     Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+                                development_sources:
+                                    Consequatur sit sit voluptatem sint.:
+                                        - Sit corporis ea fuga.
+                                        - Laudantium ad mollitia laborum et aperiam.
+                                        - Nemo magni quod.
+                                        - Provident autem ut fugit corporis soluta dignissimos.
+                                    Cum voluptatibus ut voluptatem sint sint quia.:
+                                        - Rem quos.
+                                        - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                                        - Corporis sit facere.
+                                    Itaque placeat inventore.:
+                                        - Suscipit magni optio aut.
+                                        - Aliquam illo error ut voluptas non.
+                                        - Inventore delectus vel omnis.
+                                        - Harum natus.
                                 setup:
                                     dependencies:
                                         Ipsam quisquam harum ut cum quas.:
@@ -74547,6 +74649,21 @@ components:
                                     Aut et voluptas nam aut sint.: Qui culpa.
                                     Nesciunt hic qui est magni est earum.: Ut ipsam iste.
                                     Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+                                development_sources:
+                                    Consequatur sit sit voluptatem sint.:
+                                        - Sit corporis ea fuga.
+                                        - Laudantium ad mollitia laborum et aperiam.
+                                        - Nemo magni quod.
+                                        - Provident autem ut fugit corporis soluta dignissimos.
+                                    Cum voluptatibus ut voluptatem sint sint quia.:
+                                        - Rem quos.
+                                        - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                                        - Corporis sit facere.
+                                    Itaque placeat inventore.:
+                                        - Suscipit magni optio aut.
+                                        - Aliquam illo error ut voluptas non.
+                                        - Inventore delectus vel omnis.
+                                        - Harum natus.
                                 setup:
                                     dependencies:
                                         Ipsam quisquam harum ut cum quas.:
@@ -76316,7 +76433,7 @@ components:
                                     - development_env
                             value:
                                 type: string
-                                description: Name of a variable already set in the project server's launch environment. Use only in environment bindings. Highbay stores the name.
+                                description: Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.
                                 example: Quis ex quae.
                           required:
                             - kind

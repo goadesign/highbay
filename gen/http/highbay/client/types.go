@@ -3196,6 +3196,9 @@ type ApproveServiceStartupResponseBody struct {
 	SourceCommit *string `form:"source_commit,omitempty" json:"source_commit,omitempty" xml:"source_commit,omitempty"`
 	// Cited files in that commit, relative to the Go module.
 	SourceFiles []*string `form:"source_files,omitempty" json:"source_files,omitempty" xml:"source_files,omitempty"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]*string `form:"development_sources,omitempty" json:"development_sources,omitempty" xml:"development_sources,omitempty"`
 	// Reviewed command package locations relative to the Go module by service key.
 	Commands map[string]string `form:"commands,omitempty" json:"commands,omitempty" xml:"commands,omitempty"`
 	// Instructions for starting the services and local dependencies.
@@ -14101,6 +14104,9 @@ type ServiceStartupReviewResponseBody struct {
 	SourceCommit *string `form:"source_commit,omitempty" json:"source_commit,omitempty" xml:"source_commit,omitempty"`
 	// Cited files in that commit, relative to the Go module.
 	SourceFiles []*string `form:"source_files,omitempty" json:"source_files,omitempty" xml:"source_files,omitempty"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]*string `form:"development_sources,omitempty" json:"development_sources,omitempty" xml:"development_sources,omitempty"`
 	// Reviewed command package locations relative to the Go module by service key.
 	Commands map[string]string `form:"commands,omitempty" json:"commands,omitempty" xml:"commands,omitempty"`
 	// Instructions for starting the services and local dependencies.
@@ -41518,6 +41524,19 @@ func NewApproveServiceStartupServiceStartupReviewOK(body *ApproveServiceStartupR
 	for i, val := range body.SourceFiles {
 		v.SourceFiles[i] = *val
 	}
+	v.DevelopmentSources = make(map[string][]string, len(body.DevelopmentSources))
+	for key, val := range body.DevelopmentSources {
+		tk := key
+		if val == nil {
+			v.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]string, len(val))
+		for i, val := range val {
+			tv[i] = *val
+		}
+		v.DevelopmentSources[tk] = tv
+	}
 	v.Commands = make(map[string]string, len(body.Commands))
 	for key, val := range body.Commands {
 		tk := key
@@ -49226,6 +49245,9 @@ func ValidateApproveServiceStartupResponseBody(body *ApproveServiceStartupRespon
 	if body.SourceFiles == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
 	}
+	if body.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
+	}
 	if body.Commands == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
 	}
@@ -49241,6 +49263,13 @@ func ValidateApproveServiceStartupResponseBody(body *ApproveServiceStartupRespon
 	for _, e := range body.SourceFiles {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
+		}
+	}
+	for _, v := range body.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.development_sources[key]", "[*]"))
+			}
 		}
 	}
 	if body.Setup != nil {
@@ -70779,6 +70808,9 @@ func ValidateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	if body.SourceFiles == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", "body"))
 	}
+	if body.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
+	}
 	if body.Commands == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
 	}
@@ -70794,6 +70826,13 @@ func ValidateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	for _, e := range body.SourceFiles {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.source_files", "[*]"))
+		}
+	}
+	for _, v := range body.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.development_sources[key]", "[*]"))
+			}
 		}
 	}
 	if body.Setup != nil {
@@ -70819,6 +70858,9 @@ func validateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	if body.SourceFiles == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source_files", path))
 	}
+	if body.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", path))
+	}
 	if body.Commands == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commands", path))
 	}
@@ -70834,6 +70876,13 @@ func validateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponse
 	for _, e := range body.SourceFiles {
 		if e == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError(path+".source_files", "[*]"))
+		}
+	}
+	for _, v := range body.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".development_sources[key]", "[*]"))
+			}
 		}
 	}
 	if body.Setup != nil {

@@ -902,8 +902,10 @@ startup commands.
 
 For project-owned commands, the Tester cites the files that define how to
 start the service and proposed dependencies. The owner approves that setup in
-Build. Verify and Try it live pin the approved version and check its cited
-files against the assembled commit. The suite starts services and dependencies,
+Build. The control plane checks that every development variable name appears
+in a file cited by the service or dependency using it. It records the matching
+paths for the review. Verify and Try it live pin the approved version and
+check its cited files against the assembled commit. The suite starts services and dependencies,
 waits for readiness, and receives selected development values separately from
 model settings. Highbay-generated commands use their generated listeners.
 

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"maps"
 	"os"
 	"path/filepath"
@@ -113,12 +114,8 @@ func StartupDockerConfigDir(workDir string) string {
 func (s LaunchSetup) DevelopmentEnvironment() []string {
 	names := make(map[string]struct{})
 	collect := func(env map[string]LaunchValue) {
-		for _, value := range env {
-			for _, part := range value {
-				if part.DevelopmentEnv != "" {
-					names[part.DevelopmentEnv] = struct{}{}
-				}
-			}
+		for name := range DevelopmentVariables(env) {
+			names[name] = struct{}{}
 		}
 	}
 	for _, service := range s.Services {
@@ -128,6 +125,20 @@ func (s LaunchSetup) DevelopmentEnvironment() []string {
 		collect(dependency.Env)
 	}
 	return slices.Sorted(maps.Keys(names))
+}
+
+// DevelopmentVariables yields the variable names referenced in one command's
+// environment bindings. Repeated references yield the name each time.
+func DevelopmentVariables(env map[string]LaunchValue) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, value := range env {
+			for _, part := range value {
+				if part.DevelopmentEnv != "" && !yield(part.DevelopmentEnv) {
+					return
+				}
+			}
+		}
+	}
 }
 
 // Check verifies that a reported startup problem uses only known resource and

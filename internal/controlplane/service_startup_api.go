@@ -42,13 +42,14 @@ func (c *ControlPlane) ProposeServiceStartup(
 		return nil, genhighbay.MakeConflict(errors.New("The current target has no service startup assignment."))
 	}
 	launch := launchSetupFromAPI(p.Setup)
-	setup, err := prepareServiceStartup(ctx, ready.inputs, launch)
+	proposal, err := prepareServiceStartup(ctx, ready.inputs, launch)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errInvalidStartupSetup) {
 			return nil, genhighbay.MakeUnprocessable(err)
 		}
 		return nil, recordBuildError(span, genhighbay.MakeUnavailable(err), "read cited startup files")
 	}
+	setup := proposal.Setup
 	submission := &genhighbay.ServiceStartupSubmission{
 		Version: genhighbay.ServiceStartupVersion(setup.ID), State: "awaiting_review",
 	}
@@ -63,8 +64,7 @@ func (c *ControlPlane) ProposeServiceStartup(
 			return submission, nil
 		}
 	}
-	proposal := &startupProposal{TargetID: string(p.TargetID), Setup: setup}
-	matches, err := ready.inputs.matches(ctx, proposal)
+	matches, err := ready.inputs.matches(ctx, &proposal)
 	if err != nil {
 		return nil, recordBuildError(span, genhighbay.MakeUnavailable(err), "compare candidate startup files")
 	}
@@ -73,7 +73,7 @@ func (c *ControlPlane) ProposeServiceStartup(
 			"The candidate changed files cited for startup. Ask the person to build again from the updated project files.",
 		))
 	}
-	record.Pending = proposal
+	record.Pending = &proposal
 	if err := c.cards.saveServiceStartup(record); err != nil {
 		return nil, recordBuildError(span, genhighbay.MakeUnavailable(err), "save proposed service startup")
 	}
@@ -241,10 +241,13 @@ func startupValueFromAPI(value genhighbay.StartupValue) suite.LaunchValue {
 // startupReviewResult presents a version's commands, sources and references
 // so the owner can see the configuration they are being asked to approve.
 func startupReviewResult(proposal *startupProposal) *genhighbay.ServiceStartupReview {
+	sources := make(map[string][]string, len(proposal.DevelopmentSources))
+	maps.Copy(sources, proposal.DevelopmentSources)
 	return &genhighbay.ServiceStartupReview{
 		TargetID: genhighbay.BuildTargetID(proposal.TargetID), Version: genhighbay.ServiceStartupVersion(proposal.Setup.ID),
 		SourceCommit: proposal.Setup.SourceCommit, SourceFiles: slices.Sorted(maps.Keys(proposal.Setup.SourceBlobs)),
-		Commands: proposal.Setup.Commands, Setup: launchSetupResult(proposal.Setup.Launch),
+		DevelopmentSources: sources,
+		Commands:           proposal.Setup.Commands, Setup: launchSetupResult(proposal.Setup.Launch),
 	}
 }
 

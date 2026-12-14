@@ -3045,6 +3045,21 @@ started with.
 
 ### Verification and approval
 
+#### Development values for service startup
+
+For each service command or local dependency, the Tester cites committed
+development files and may reference launch-environment values by name. Highbay
+refuses a proposal unless each `development_env` name appears as a whole name
+in a file cited by that same service or dependency. For example, the refusal
+“DATABASE_URL isn't named in .env.example or compose.yaml.” names the variable
+and the files checked. The review shows where Highbay found each name.
+
+This check controls which of the project server's launch-environment values
+Highbay passes to a development service. A production key exported in the
+operator's shell reaches that service through this mechanism only when its
+cited development configuration names it and the owner approves the setup.
+Candidate processes run with the operator's ordinary file and network access.
+
 #### Go workspace policy
 
 | Built source | Workspace selection for toolchain lookup, dependency download and compilation |

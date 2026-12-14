@@ -398,10 +398,12 @@ export function BuildDetailPane({
     ) : null}
     {runtimeUpdate === undefined || startupReview !== undefined ? null : (
       <Alert variant="warning" role="alert">
-        <strong>{needsRebuild ? "This Build started before the upgrade" : "Test suite needs an update"}</strong>
-        {needsRebuild ? null : <p>{runtimeUpdate.required === undefined
+        <strong>Test suite needs an update</strong>
+        <p>{needsRebuild
+          ? "This Build reuses tests written for an earlier Highbay. Rebuild it so the Tester updates them."
+          : runtimeUpdate.required === undefined
           ? "The Tester needs to rebuild the same test suite with this version of Highbay."
-          : `The Tester needs to update the test suite to Highbay ${runtimeUpdate.required} and report it again.`}</p>}
+          : `The Tester needs to update the test suite to Highbay ${runtimeUpdate.required} and report it again.`}</p>
         {needsRebuild ? (onRebuild === undefined ? null : (
           <Button variant="primary" disabled={busy || offline} onClick={onRebuild}>Rebuild from scratch</Button>
         )) : onMessageTester === undefined || paused ? null : (

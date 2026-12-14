@@ -3196,6 +3196,9 @@ type ApproveServiceStartupResponseBody struct {
 	SourceCommit string `form:"source_commit" json:"source_commit" xml:"source_commit"`
 	// Cited files in that commit, relative to the Go module.
 	SourceFiles []string `form:"source_files" json:"source_files" xml:"source_files"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]string `form:"development_sources" json:"development_sources" xml:"development_sources"`
 	// Reviewed command package locations relative to the Go module by service key.
 	Commands map[string]string `form:"commands" json:"commands" xml:"commands"`
 	// Instructions for starting the services and local dependencies.
@@ -14101,6 +14104,9 @@ type ServiceStartupReviewResponseBody struct {
 	SourceCommit string `form:"source_commit" json:"source_commit" xml:"source_commit"`
 	// Cited files in that commit, relative to the Go module.
 	SourceFiles []string `form:"source_files" json:"source_files" xml:"source_files"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]string `form:"development_sources" json:"development_sources" xml:"development_sources"`
 	// Reviewed command package locations relative to the Go module by service key.
 	Commands map[string]string `form:"commands" json:"commands" xml:"commands"`
 	// Instructions for starting the services and local dependencies.
@@ -35516,6 +35522,21 @@ func NewApproveServiceStartupResponseBody(res *highbay.ServiceStartupReview) *Ap
 		}
 	} else {
 		body.SourceFiles = []string{}
+	}
+	if res.DevelopmentSources != nil {
+		body.DevelopmentSources = make(map[string][]string, len(res.DevelopmentSources))
+		for key, val := range res.DevelopmentSources {
+			tk := key
+			if val == nil {
+				body.DevelopmentSources[tk] = nil
+				continue
+			}
+			tv := make([]string, len(val))
+			for i, val := range val {
+				tv[i] = val
+			}
+			body.DevelopmentSources[tk] = tv
+		}
 	}
 	if res.Commands != nil {
 		body.Commands = make(map[string]string, len(res.Commands))

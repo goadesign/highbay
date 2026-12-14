@@ -1791,7 +1791,7 @@ func (c *Client) RunChecksAgain(ctx context.Context, p *RunChecksAgainPayload) (
 // "highbay" service.
 // ProposeServiceStartup may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The target changed or has no project-owned service commands.
-//   - "unprocessable" (type *goa.ServiceError): The setup does not match the assigned services, its bindings are invalid, or a cited file does not exist at the target's commit.
+//   - "unprocessable" (type *goa.ServiceError): The setup does not match the assigned services, a binding is invalid, a cited file is missing from the target commit, or none of an entry's cited files names its development variable.
 //   - "unavailable" (type *goa.ServiceError): Highbay could not read the committed source or save the proposal.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

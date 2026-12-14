@@ -35,6 +35,8 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: fixture}})
 		card := buildableChange(t, cp, "refunds")
 		build := numberedTargetFixture(t, cp, card, 1)
+		base := writeAssignmentInventoryFixture(t, cp, build.Base, shopInventoryFixture)
+		build.BaseCommits[0], build.Targets[0].BaseCommit = base, base
 		build.Paused = paused
 		build.TargetSetup = buildTargetSetup{State: "ready"}
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
