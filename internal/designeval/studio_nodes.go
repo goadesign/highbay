@@ -8,10 +8,16 @@ import "goa.design/model/mdl"
 type studioNode struct {
 	// id is Model's endpoint identity and key is its stable viewer identity.
 	id, key string
+	// keyDeclared records whether the author wrote Key() explicitly, which
+	// distinguishes a declared key from the generated ID used as fallback.
+	keyDeclared bool
 	// name is the displayed title of the Model element.
 	name string
 	// service names the Goa owner when this is a service-backed container.
 	service string
+	// servicePackages contains the Architect's selection when more than one
+	// repository package can serve the container.
+	servicePackages ProjectServiceSelection
 	// systemID is the Model system that owns a container.
 	systemID string
 	// description and technology are authored container facts.
@@ -20,6 +26,13 @@ type studioNode struct {
 	kind string
 	// relationships lists the edges Model declares on this source element.
 	relationships []*mdl.Relationship
+}
+
+// ProjectServiceSelection names the repository packages selected by an
+// Architect. The resolver accepts only packages linked to the service.
+type ProjectServiceSelection struct {
+	Implementation string
+	Command        string
 }
 
 // modelKey uses Model's stable authored key with its own ID as the fallback.
@@ -36,7 +49,7 @@ func indexModel(model *mdl.Model) []studioNode {
 	var nodes []studioNode
 	for _, actor := range model.People {
 		nodes = append(nodes, studioNode{
-			id: actor.ID, key: modelKey(actor.Key, actor.ID), name: actor.Name,
+			id: actor.ID, key: modelKey(actor.Key, actor.ID), keyDeclared: actor.Key != "", name: actor.Name,
 			description: actor.Description, relationships: actor.Relationships,
 		})
 	}
@@ -47,7 +60,7 @@ func indexModel(model *mdl.Model) []studioNode {
 			kind = "external"
 		}
 		nodes = append(nodes, studioNode{
-			id: system.ID, key: key, name: system.Name, kind: kind, description: system.Description, relationships: system.Relationships,
+			id: system.ID, key: key, keyDeclared: system.Key != "", name: system.Name, kind: kind, description: system.Description, relationships: system.Relationships,
 		})
 		for _, container := range system.Containers {
 			key := modelKey(container.Key, container.ID)
@@ -56,9 +69,13 @@ func indexModel(model *mdl.Model) []studioNode {
 				kind = "service"
 			}
 			nodes = append(nodes, studioNode{
-				id: container.ID, key: key, name: container.Name,
+				id: container.ID, key: key, keyDeclared: container.Key != "", name: container.Name,
 				kind: kind, service: container.ServiceName, systemID: system.ID, description: container.Description,
 				technology: container.Technology, relationships: container.Relationships,
+				servicePackages: ProjectServiceSelection{
+					Implementation: container.Properties["implementationPackage"],
+					Command:        container.Properties["commandPackage"],
+				},
 			})
 		}
 	}

@@ -273,8 +273,12 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	sl sliceAssignment,
 	designDeps map[string]string,
 ) transplantedSliceOutcome {
+	location, err := readStudioServiceLocation(ctx, repo, prefix, nextBaseCommit, sl.ServiceKey)
+	if err != nil {
+		return transplantedSliceOutcome{finding: fmt.Sprintf("Read the service's new build assignment: %v", err)}
+	}
 	newCommit, conflict, err := testwriter.TransplantServiceOntoBase(
-		ctx, repo, prefix, sl.ServiceKey, prevBaseCommit, nextBaseCommit, sl.SliceCommit,
+		ctx, repo, prefix, location.Implementation, prevBaseCommit, nextBaseCommit, sl.SliceCommit,
 	)
 	if err != nil || len(conflict) > 0 {
 		msg := "Transplant onto updated base_generation conflicted; rebase and re-run check_project."
@@ -283,14 +287,14 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		}
 		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}
 	}
-	changed, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey)
+	changed, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, location)
 	if err != nil || len(disallowed) > 0 {
 		return transplantedSliceOutcome{finding: "Transplanted slice violated owned path rules."}
 	}
 	outcome := transplantedSliceOutcome{sliceCommit: newCommit, treeDigest: treeDigest}
 	base := gitread.NewModuleSource(ctx, repo, prefix, nextBaseCommit)
 	candidate := gitread.NewModuleSource(ctx, repo, prefix, newCommit)
-	refusal, err := c.changedSliceDesignPackage(ctx, base, candidate, designDeps, sl.ServiceKey, changed)
+	refusal, err := c.changedSliceDesignPackage(ctx, base, candidate, designDeps, location.Implementation, changed)
 	if err := errors.Join(err, base.Close(), candidate.Close()); err != nil {
 		outcome.finding = fmt.Sprintf("Check the transplanted slice's agreed design inputs: %v", err)
 		return outcome

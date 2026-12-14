@@ -19,21 +19,22 @@ The [Incidents example](../examples/incidents/README.md) follows every rule on t
 ### 1. Design Is the Single Source of Truth (`design/`, `services/<svc>/design/`, `diagram/` → `highbay gen`)
 
 A Highbay **system** is one repository and one Go module holding one or more
-**services** under `services/<svc>/`. A system with one service is still a
-system with `services/<svc>/`. Before any service code exists, the design
-declares four connected parts:
+**services**. Service designs live in `services/<svc>/design/`. New
+Highbay-managed implementations live alongside their designs. An adopted
+service keeps the implementation and command in its repository. Before any
+service code exists, the design declares four connected parts:
 
 | Part | Where it lives | What it declares |
 | --- | --- | --- |
 | Story | `design/stories/*.go`, written with `github.com/goadesign/highbay/story/dsl` | **Areas** (groups of business rules, each placed in one service with `InContainer`) and **flows**: what triggers each one, what happens, and how the system reacts |
 | C4 model | `diagram/**/*.go`, written with `goa.design/model` | The people, systems and containers, and the relationships between them, each with its transport and the operations it calls |
 | Contracts | `design/` for the root API and shared types, `services/<svc>/design/` for each service's Goa service, Goa-AI agents and MCP servers, and `design/events.go` for Pulse streams and worker pools written with `github.com/goadesign/highbay/story/pulse` | Every method, payload, error, agent, toolset, stream and job |
-| Design doc | `docs/design/index.md`, `docs/design/<svc>.md`, `docs/design/decisions/<key>.md` | The prose design: an overview, one specification per service and one note per decision, bound to the design by anchors such as `@service:<svc>`, `@method:<svc>.<op>`, `@event:<stream>.<topic>`, `@client:<caller>.<pkg>` and `@flow:<flow_key>` |
+| Design doc | `docs/design/index.md`, `docs/design/<svc>.md`, `docs/design/decisions/<key>.md` | The prose design: an overview, one specification per service (Agreement requires it only for services a change affects), and one note per decision, bound to the design by anchors such as `@service:<svc>`, `@method:<svc>.<op>`, `@event:<stream>.<topic>`, `@client:<caller>.<pkg>` and `@flow:<flow_key>` |
 
 Highbay's design evaluator reads the four parts together and reports every
 reference that does not resolve (see [the design evaluator](#the-design-evaluator)).
-Generation compiles the Go parts of the design. A system is laid out as
-follows; generation writes, without a model, the entries marked generated:
+Generation compiles the Go parts of the design. In a new Highbay-managed
+system, it writes the entries marked generated:
 
 ```text
 go.mod, go.sum                         the system's module
@@ -44,7 +45,7 @@ diagram/design.json                    generated: the evaluated model as JSON
 diagram/layout.json                    saved diagram layout
 docs/design/                           design doc
 gen/                                   generated: Goa transports and types
-gen/highbay_imports.json               generated: which packages each service may import
+gen/highbay_imports.json               generated: service locations and allowed imports
 services/<svc>/design/                 the service's contract
 services/<svc>/cmd/<svc>/main.go       generated: the service's command
 services/<svc>/dependencies_gen.go     generated: the Dependencies handed to New
@@ -54,9 +55,27 @@ eval/                                  separate evaluation module (the Tester's)
 ```
 
 `highbay gen` and the base commits Highbay makes for a build produce the same generated files.
+For an adopted service, generation places clients under the existing
+implementation directory. Design evaluation reads the project's pinned Go
+package imports to locate the implementation and command before Agreement.
+For a starter that only serves health checks, the command imports the
+implementation and Highbay's listener package.
+When a project module has only design source and no earlier service inventory,
+Highbay can generate its service commands even if the design is already committed.
+When package imports leave a service unresolved, the Architect selects its
+implementation or command in the service's Model container and evaluates
+again. For example, `Prop("implementationPackage", "services/orders")`
+can name a package that a main imports together with the exact Goa service
+contract. `Prop("commandPackage", "cmd/order-api")` selects an existing
+command when several match. The build uses those locations for Builders and
+verification and checks them again if the project moves to another commit.
+After the user drops a build, a service that was agreed for Highbay
+generation can still receive a generated command if the pinned project's
+inventory omits it and there is no existing package link.
 They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
-Files under `gen/` and every `*_gen.go` file are never edited by hand. The
+Files under `gen/` and files listed in Highbay's generation record are
+read-only for Builders. The
 [Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop) gives the
 rules agents follow around generation, and [`highbay gen`](REFERENCE.md#highbay-gen)
 gives the command's contract.
@@ -126,7 +145,7 @@ flowchart LR
   eval["Design evaluator<br/>outcome and diagnostics"] --> snapshot["Evaluated design<br/>get_studio_snapshot"]
   contracts --> gen["Generation"]
   model --> gen
-  gen --> out["gen/, clients, service commands,<br/>import inventory, diagram/design.json"]
+  gen --> out["gen/, clients, Highbay-owned service commands,<br/>import inventory, diagram/design.json"]
   story --> tests["Required tests<br/>eval/design/story_tests.go"]
 ```
 
@@ -485,7 +504,8 @@ and a plain-English fix:
 | `missing_c4_edge` | A step calls an operation, or publishes to a stream, that no model relationship connects. |
 | `option_mismatch` | The control plane adds it, not the evaluator, when a revision does not make the structural change that the chosen Decision option declared; it turns `succeeded` into `succeeded_with_diagnostics`. |
 | `missing_doc_anchor` | A `@kind:target` anchor in `docs/design/` names nothing the design declares. |
-| `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. |
+| `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. The evaluator reports this for every service; the person's Design checks card and Agreement gate require it only for affected services (changed relative to the committed baseline — by evaluated contract comparison, or by changed authored files when the committed design does not evaluate; every service of a new system), and the index only when some service is affected. |
+| `client_package_name` | An external system a service calls cannot give its client a valid Go package name: the derived name is not a valid identifier, a `clientPackage` Prop is empty, or two called systems derive the same package name in one caller. An external system with no declared `Key()` takes its package name from its display name. Failures coalesce to one diagnostic per system (or per colliding pair), carrying the system names, calling services, and attempted package; the Architect reads the design-DSL instruction, while the person reads which system the Architect will name. |
 
 The Architect and Skeptic read the design evaluation through
 `get_studio_snapshot`. Its `agreement` field gives the readiness and blockers.
@@ -501,7 +521,7 @@ that baseline. Each blocker has a kind:
 | `decision` | Every Decision on a finished flow has an authorized choice, and every proposed removal of a previously accepted choice has been resolved |
 | `review_note` | Every current review note that needs a decision is dismissed with a reason, or is addressed by a Decision whose answer is confirmed |
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
-| `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic shows as `missing_specification` |
+| `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic for an affected service (or the index, when any service is affected) shows as `missing_specification`; a `client_package_name` diagnostic shows its person-worded message |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
 | `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
 
@@ -645,7 +665,7 @@ agreement revisions and the build state shown on the page.
 1. takes every Builder slot's copy turn and the Tester's working-copy turn without waiting; while another start, an assignment read, one of the Builder's tools or a report check holds one, the start is refused with `working_copy_busy` and nothing is saved;
 2. checks that the observed project has no open build, the selected agreements form the ready prefix, and the agreed design can build on the checked-out project commit. It checks the Story's scenario names, test layout and Git identity before assigning the build number;
 3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
-4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes the generated contracts, clients, service commands and import inventory, and creates a minimal `services/<svc>/service.go` for each service that needs one. The base commit keeps the project's existing `eval/` module. The Tester's preparation and report check regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
+4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes generated contracts and clients and pins each service's implementation, command and composition owner in the import inventory. Highbay generates a command and initial service code for the services it composes. An adopted service keeps its existing command, constructors and interceptors. Highbay reads the pinned project's package imports to find the implementation used by its command. The base commit keeps the project's existing `eval/` module. The Tester's preparation and report check regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
 5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;
 6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), makes any missing working copy, registers the roles, releases the turns and asks the server to start the missing workers.
 
@@ -658,11 +678,13 @@ agreement revisions and the build state shown on the page.
 The work under the turns has one five-minute limit; starting the agents has its own 45-second limit. Accepted work belongs to the server and survives the page closing.
 
 **Slices.** A Builder reads its slice with `get_builder_assignment`, which
-joins its copy to the slice branch, and implements the hand-written files
-under `services/<service_key>/`. It may not change that service's design,
-its generated command, its internal generated clients or any `*_gen.go`
-file. `generate_code` only refreshes the mocks of the service's external
-clients; it never writes `eval/`, which the Tester owns.
+joins its copy to the slice branch. The Builder edits the service's
+project-owned files under `implementation_dir` and, when assigned,
+`writable_command_dir`. For example, the Builder can maintain an existing
+command package's `wire_gen.go` if the project owns it. The agreed design,
+Go module files and Highbay's generated files are read-only.
+`generate_code` refreshes the external client mocks. The Tester owns
+`eval/`.
 
 When a Builder has uncommitted files on a different branch or a detached
 checkout, the control plane can save a review on the active assignment.
@@ -686,7 +708,7 @@ sequenceDiagram
     H-->>B: Notify the same assignment when the check passes
 ~~~
 
-`check_project` tests `./services/<service_key>/...` and the root module's
+`check_project` tests the assigned implementation directory and the root module's
 other packages (not those under `services/`, `eval/`, `design/`, `diagram/`,
 `docs/`, `skills/` or `ui/`), runs the import
 guard for that service, and checks that the slice changed only the paths it
@@ -871,10 +893,12 @@ when any design or contract file (`design/`, `services/*/design/`,
 `diagram/`, `docs/design/`, `gen/`) differs from the current base commit, when it
 changes a design dependency's archive or the contents of a local package the
 design imports, or when the import guard reports a finding against the base
-commit's inventory. A run then builds
-`./services/<svc>/cmd/<svc>` for every service in the base commit's
-`gen/highbay_imports.json`, and the test program `eval/gen/cmd/<system>-evals`
-from the tests commit.
+commit's inventory. A run that uses the project's Highbay test suite builds
+the command packages recorded in the base commit's `gen/highbay_imports.json`
+and the test program `eval/gen/cmd/<system>-evals` from the tests commit.
+For example, a service whose existing main is in `services/orders-api/cmd/run`
+keeps that command path. A configured evaluator supplies its own build and
+startup commands.
 
 When authored Goa code imports a repository package outside the draft, the
 evaluator streams its Go and embedded files from the pinned project commit.

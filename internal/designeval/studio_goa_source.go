@@ -30,6 +30,7 @@ import (
 type (
 	studioService struct {
 		ServiceKey, Title string
+		ContractImport string
 		Description *string
 		Transports []string
 		Methods []studioMethod
@@ -79,6 +80,7 @@ func init() {
 					if err != nil {
 						return fmt.Errorf("resolve Studio service package for %q: %w", svc.Name, err)
 					}
+					authoredStudioServices[i].ContractImport = svcImp.Path
 					var mcpPkg string
 					if mcpexpr.Root.GetMCP(svc) != nil {
 						if mcpIdx >= len(attachedMCP) {

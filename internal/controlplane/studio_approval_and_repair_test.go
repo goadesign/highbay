@@ -23,6 +23,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -231,6 +232,15 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				StoryContext: verifyrun.StoryContext{
 					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
 					TargetID: targetID, BaseGeneration: &gen1, Stories: stories,
+					StudioBuild: true, CheckedServices: []string{"intake", "triage", "audit"},
+					ServiceLocations: map[string]importguard.ServiceLocation{
+						"intake": importguard.HighbayServiceLocation("intake"),
+						"triage": {
+							Composition: importguard.ProjectComposition, Implementation: "apps/triage-api",
+							Command: "cmd/triage",
+						},
+						"audit": importguard.HighbayServiceLocation("audit"),
+					},
 				},
 			},
 			State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
@@ -262,7 +272,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	mixedUnattributed := makeMixedRun(strings.Repeat("1", 32), startedAt.Add(4*time.Minute), []eval.ScenarioReport{
 		{
 			ID: "triage_panic", StartedAt: startedAt.Add(4 * time.Minute), Passed: false,
-			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "services/triage/service.go returned 500"}}},
+			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "apps/triage-api/service.go returned 500"}}},
 		},
 		{
 			ID: "custom_intake_http", StartedAt: startedAt.Add(4 * time.Minute), Passed: false,
@@ -294,7 +304,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	mixedConclusive := makeMixedRun(strings.Repeat("2", 32), startedAt.Add(5*time.Minute), []eval.ScenarioReport{
 		{
 			ID: "triage_panic", StartedAt: startedAt.Add(5 * time.Minute), Passed: false,
-			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "services/triage/service.go returned 500"}}},
+			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "apps/triage-api/service.go returned 500"}}},
 		},
 		{
 			ID: "intake_accepts_alert", StartedAt: startedAt.Add(5 * time.Minute), Passed: false,
@@ -318,7 +328,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, "active", reopenedNarrow.Slices[0].State, "intake must reopen via Story flow ownership")
-	assert.Equal(t, "active", reopenedNarrow.Slices[1].State, "triage must reopen via services/triage/ path")
+	assert.Equal(t, "active", reopenedNarrow.Slices[1].State, "triage must reopen via its recorded implementation path")
 	assert.Equal(t, "checked", reopenedNarrow.Slices[2].State, "unrelated clean audit stays checked")
 
 	// Case 3: Unpathed failure on a Story flow that publishes a Pulse event
@@ -342,7 +352,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	unboundRun := makeMixedRun(strings.Repeat("4", 32), startedAt.Add(7*time.Minute), []eval.ScenarioReport{
 		{
 			ID: "triage_panic", StartedAt: startedAt.Add(7 * time.Minute), Passed: false,
-			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "services/triage/service.go returned 500"}}},
+			Result: &eval.Result{Checks: []eval.Check{{Name: "triage", Passed: false, Diagnostic: "apps/triage-api/service.go returned 500"}}},
 		},
 		{
 			ID: "unbound_flow", StartedAt: startedAt.Add(7 * time.Minute), Passed: false,
@@ -362,7 +372,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		{
 			ID: "end_to_end_http", StartedAt: startedAt.Add(8 * time.Minute), Passed: false,
 			Result: &eval.Result{Checks: []eval.Check{
-				{Name: "triage check", Passed: false, Diagnostic: "services/triage/service.go returned 500"},
+				{Name: "triage check", Passed: false, Diagnostic: "apps/triage-api/service.go returned 500"},
 				{Name: "intake check", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"},
 			}},
 		},

@@ -15,7 +15,7 @@ names the code that owns each step.
 
 | Term | Meaning |
 | --- | --- |
-| System | One repository holding one or more services under `services/<svc>/`. A system with one service is still a system. |
+| System | One repository holding one or more services. Each service's design lives under `services/<svc>/design/`. |
 | Story | Go source in `design/stories/`, part of the system's design, that describes what happens in the business: its actors, Areas and flows. |
 | Area | A group of business rules inside one service, declared with `Area` and placed in that service's C4 container with `InContainer`. |
 | Flow | One causal path through a Story: what triggers it, what happens, and how the system reacts, ending in an outcome. For example, a paging alert opens an incident, an agent proposes a rollback, and an on-call engineer confirms it. |
@@ -30,7 +30,7 @@ names the code that owns each step.
 | The Architect's draft | The folder `.highbay-draft` in the project folder: the copy of the design that the Architect edits. `refresh_story` returns its path as `draft_folder`. |
 | The Skeptic | An independent coding agent (`skeptic`) that reviews the evaluated design. Its instructions and tool permissions make it read-only; like every agent, it runs as the user and is not sandboxed. The Studio calls its findings review notes. |
 | A Builder | A coding agent (`builder`) that writes one service's hand-written code at a time in its own working copy. |
-| Slice | One affected service's share of a build: its hand-written code under `services/<svc>/`, on the branch `highbay/build-<n>-<svc>`. |
+| Slice | One affected service's hand-written implementation, assigned to a Builder on the branch `highbay/build-<n>-<svc>`. |
 | The Tester | The coding agent (`test_writer`) that writes one test per finished flow in its own working copy, `.highbay-tests`. |
 | Open build | The project's one saved build: a change at one agreed revision, with a number `n` and a base. A project has one open build at a time. |
 | Base | The commit checked out in the project folder when the build started, or the open build's own base when the user builds that change again. Every branch of the build descends from it. |
@@ -388,10 +388,11 @@ the first target, the server:
    contract, C4 container, client inputs, flow examples or
    `docs/design/<svc>.md` changed. Each affected service is one slice.
 4. **Makes the first base commit**, `highbay/base-<n>-g0`: the base with the
-   agreed design and `go.mod` written in, the generated contracts, clients,
-   service commands and import inventory, and a minimal
-   `services/<svc>/service.go` for each service that has no hand-written Go
-   file yet. The start writes nothing under `eval/`.
+   agreed design and `go.mod` written in, plus generated contracts, clients
+   and the inventory of service locations and imports. For a Highbay-managed
+   service this includes the generated command and, if it has no handwritten
+   code yet, its initial `services/<svc>/service.go`. An adopted service
+   keeps the command from its repository.
 5. **Saves the build**, by one rename, with its number and base, the agreed
    revision's Story, design source and `go.mod`, the confirmed answers,
    examples and preserved behaviors, its slices and its Builder slots. A new
@@ -510,16 +511,14 @@ Tester's next report.
 
 ### Builders' slices
 
-A Builder implements the hand-written files under `services/<svc>/` of its
-slice. It may not change the service's design, its generated command
-`services/<svc>/cmd/<svc>/main.go`, its internal generated clients or any
-`*_gen.go` file; another service's code, the design and `eval/` belong to
-others. `generate_code` only refreshes the mocks of the service's external
-clients. `check_project` checks one slice: it
-tests `./services/<svc>/...` and the root module's other packages (not those
-under `services/`, `eval/`, `design/`, `diagram/`, `docs/`, `skills/` or
-`ui/`), runs Highbay's import guard for the service, and checks that the
-slice's commits and uncommitted files change only paths the slice owns.
+A Builder changes project-owned files under its assignment's
+`implementation_dir`. An assignment with `writable_command_dir` also lets
+the Builder edit that package's project-owned files for the service's
+existing command. Highbay's generated files are read-only. `generate_code`
+refreshes the mocks for the assigned service's external clients.
+`check_project` tests the assigned implementation, its command and shared
+packages. It checks service imports and reports changes outside the paths
+the slice owns.
 
 A check that passes on a clean commit of the slice branch records that commit
 as the slice's proof and marks the slice `checked`. A check that starts with
@@ -722,11 +721,10 @@ chooses the tests, for a run and for its [approval](#approval) alike, and
 
 - With stored verification settings, every run uses the suite they name, at
   the commit they name. No Tester is used.
-- Otherwise the build's tests must be accepted. The run builds
-  `./services/<svc>/cmd/<svc>` from the candidate commit for every service in
-  the base commit's `gen/highbay_imports.json`, and runs the test program
-  `eval/gen/cmd/<system>-evals` generated at the tests commit: the commit of
-  the accepted tests on `highbay/tests-<n>`.
+- Otherwise the build's tests must be accepted. The run builds the command
+  packages named in the base commit's `gen/highbay_imports.json` from the
+  candidate commit. It runs `eval/gen/cmd/<system>-evals` from the accepted
+  tests commit on `highbay/tests-<n>`.
 
 Without stored verification settings, the choice and the plan refuse too:
 

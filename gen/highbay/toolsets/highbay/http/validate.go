@@ -4526,6 +4526,9 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 	if body.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if body.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", "body"))
+	}
 	if body.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
 	}
@@ -4587,6 +4590,26 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*body.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *body.WritableCommandDir, utf8.RuneCountInString(*body.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range body.HighbayGeneratedFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.highbay_generated_files", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.highbay_generated_files[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	if body.BaseGeneration != nil {
@@ -5127,6 +5150,17 @@ func ValidateChooseServiceTransport(body *ChooseServiceTransport) (err error) {
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateClientPackageNamingTransport runs the validations defined on ClientPackageNamingTransport.
+func ValidateClientPackageNamingTransport(body *ClientPackageNamingTransport) (err error) {
+	if body.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if body.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
 	}
 	return
 }
@@ -8607,8 +8641,8 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -8619,6 +8653,11 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 	if body.FlowKey != nil {
 		if utf8.RuneCountInString(*body.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.ClientPackage != nil {
+		if err2 := ValidateClientPackageNamingTransport(body.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Message != nil {

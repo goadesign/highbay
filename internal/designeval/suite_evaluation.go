@@ -308,7 +308,7 @@ func suiteGenerationProgram(c4, pulse bool, loaded designLoad) map[string]string
 	program := make(map[string]string)
 	if c4 {
 		program = generateProgram(studioGeneration{
-			model: true, clients: true, pulse: pulse, legacyModel: loaded,
+			model: true, clients: true, pulse: pulse, legacyModel: loaded, composition: highbayComposition,
 		})
 		imports, output = `_ "goa.design/goa-ai/codegen/mcp"
 	goaexpr "goa.design/goa/v3/expr"`, suiteTopologyOutput

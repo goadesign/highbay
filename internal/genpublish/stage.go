@@ -367,7 +367,7 @@ func (s *genStage) keepUserFiles(root *os.Root, generated map[string][]byte) err
 	}
 	for _, e := range entries {
 		p := "gen/" + e.Name()
-		if !e.Type().IsRegular() || p == ownedManifest {
+		if !e.Type().IsRegular() || p == ManifestPath {
 			continue
 		}
 		if _, ok := generated[p]; ok {

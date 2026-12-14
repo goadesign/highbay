@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
+
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 // TestPublishReportsWrittenFilesAndChanges checks the facts returned to CLI
@@ -29,7 +31,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	result, err := Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	assert.Equal(t, []string{quickstartGuide, "gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	assert.Equal(t, []string{ownedManifest}, result.Added)
+	assert.Equal(t, []string{ManifestPath}, result.Added)
 	assert.Equal(t, []string{"gen/orders/service.go"}, result.Changed)
 	assert.Equal(t, []string{"gen/stale/old.go"}, result.Removed)
 	assert.Empty(t, result.Warnings)
@@ -38,7 +40,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/orders/service.go": "package orders\n", "gen/NOTES.md": "mine\n",
 		"gen/goa.json": "{\"goa_version\": \"test\"}\n", quickstartGuide: markdownMarker + "new guide\n",
-		ownedManifest: "[\"AGENTS_QUICKSTART.md\"]\n",
+		ManifestPath: `{"AGENTS_QUICKSTART.md":""}` + "\n",
 	}, files(t, dir, "."))
 }
 
@@ -183,7 +185,7 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 	const partial = "services/orders/clients/partial/client_gen.go"
 	layout(t, dir, map[string]string{
 		"gen/orders/service.go":                 "interrupted\n",
-		PendingManifestPath:                     "[\"" + old + "\",\"" + partial + "\"]\n",
+		PendingManifestPath:                     `{"` + old + `":"","` + partial + `":""}` + "\n",
 		old:                                     goMarker + "package old\n",
 		partial:                                 goMarker + "package partial\n",
 		"services/orders/clients/old/client.go": "package old\n",
@@ -193,7 +195,7 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(dir, old))
 	assert.NoFileExists(t, filepath.Join(dir, partial))
 	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
-	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
+	assert.NoFileExists(t, filepath.Join(dir, ManifestPath))
 	assert.FileExists(t, filepath.Join(dir, "services/orders/clients/old/client.go"))
 	assert.Equal(t, "package orders\n", files(t, dir, "gen")["gen/orders/service.go"])
 }
@@ -204,7 +206,7 @@ func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
 	dir, root := moduleRoot(t)
 	const linked = "services/orders/clients/old/client_gen.go"
 	layout(t, dir, map[string]string{
-		ownedManifest:  `["` + linked + `","` + quickstartGuide + `"]` + "\n",
+		ManifestPath:   `{"` + linked + `":"","` + quickstartGuide + `":""}` + "\n",
 		"mine/README":  "my guide\n",
 		"mine/side.go": goMarker + "package mine\n",
 	})
@@ -215,7 +217,7 @@ func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
 
 	_, err := Publish(t.Context(), root, generatedFiles)
 	require.NoError(t, err)
-	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
+	assert.NoFileExists(t, filepath.Join(dir, ManifestPath))
 	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
 	assert.FileExists(t, filepath.Join(dir, linked))
 	assert.FileExists(t, filepath.Join(dir, "mine/side.go"))
@@ -258,37 +260,49 @@ func TestPublishExternalClientScaffoldOnlyCreates(t *testing.T) {
 // refuses to overwrite a handwritten mock lacking Highbay provenance.
 func TestPublishExternalMocks(t *testing.T) {
 	dir, root := moduleRoot(t)
-	const mock = "services/orders/clients/payments/mocks/mock_gen.go"
+	const mock = "apps/orders/clients/payments/mocks/mock_gen.go"
+	service := importguard.Service{
+		ServiceLocation: importguard.ServiceLocation{Implementation: "apps/orders"},
+		ExternalClients: []string{"payments"},
+	}
+	publishMocks := func(ctx context.Context, mocks map[string][]byte) (Result, error) {
+		return PublishExternalMocks(ctx, root, service, mocks)
+	}
 	initial := maps.Clone(generatedFiles)
+	initial[importguard.InventoryPath] = []byte(`{"orders":{
+		"service_package":"gen/orders","composition":"project",
+		"implementation_dir":"apps/orders","command_dir":"cmd/orders",
+		"generated":[],"clients":["payments"],"external_clients":["payments"]
+	}}`)
 	initial[mock] = []byte("package mocks\n\n// v1\n")
 	_, err := Publish(t.Context(), root, initial)
 	require.NoError(t, err)
 	beforeAll := files(t, dir, ".")
 
 	// 1. Updating a generated mock leaves gen/ and gen/highbay_manifest.json untouched.
-	res, err := PublishExternalMocks(t.Context(), root, map[string][]byte{
+	res, err := publishMocks(t.Context(), map[string][]byte{
 		mock: []byte("package mocks\n\n// v2\n"),
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{mock}, res.WrittenFiles)
 	afterAll := files(t, dir, ".")
 	assert.Equal(t, goMarker+"package mocks\n\n// v2\n", afterAll[mock])
-	assert.Equal(t, beforeAll[ownedManifest], afterAll[ownedManifest])
+	assert.Equal(t, beforeAll[ManifestPath], afterAll[ManifestPath])
 	assert.Equal(t, beforeAll["gen/service.go"], afterAll["gen/service.go"])
 
 	// 2. Non-mock paths are rejected before touching disk.
-	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+	_, err = publishMocks(t.Context(), map[string][]byte{
 		"gen/service.go": []byte("package gen\n"),
 	})
 	require.ErrorContains(t, err, "outside generated external client mock paths")
-	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+	_, err = publishMocks(t.Context(), map[string][]byte{
 		"services/orders/clients/payments/client.go": []byte("package payments\n"),
 	})
 	require.ErrorContains(t, err, "outside generated external client mock paths")
 
 	// 3. Handwritten mock lacking Highbay provenance marker is refused.
 	require.NoError(t, root.WriteFile(mock, []byte("package mocks\n\n// handwritten\n"), 0o600))
-	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+	_, err = publishMocks(t.Context(), map[string][]byte{
 		mock: []byte("package mocks\n\n// v3\n"),
 	})
 	require.ErrorIs(t, err, ErrHandwrittenOutput)
@@ -301,7 +315,7 @@ func TestPublishExternalMocks(t *testing.T) {
 	require.NoError(t, os.WriteFile(outside, []byte(goMarker+"package secret\n"), 0o600))
 	require.NoError(t, root.Remove(mock))
 	require.NoError(t, os.Symlink(outside, filepath.Join(dir, filepath.FromSlash(mock))))
-	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+	_, err = publishMocks(t.Context(), map[string][]byte{
 		mock: []byte("package mocks\n\n// symlink-overwrite\n"),
 	})
 	require.ErrorIs(t, err, ErrInvalidOutputTarget)
@@ -310,17 +324,134 @@ func TestPublishExternalMocks(t *testing.T) {
 	assert.Equal(t, goMarker+"package secret\n", string(outsideAfter))
 	require.NoError(t, root.Remove(mock))
 	require.NoError(t, root.Mkdir(mock, 0o700))
-	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+	_, err = publishMocks(t.Context(), map[string][]byte{
 		mock: []byte("package mocks\n\n// dir-overwrite\n"),
 	})
 	require.ErrorIs(t, err, ErrInvalidOutputTarget)
 
 	// 5. Empty map returns cleanly; canceled context is refused even on empty map.
-	emptyRes, err := PublishExternalMocks(t.Context(), root, map[string][]byte{})
+	emptyRes, err := publishMocks(t.Context(), map[string][]byte{})
 	require.NoError(t, err)
 	assert.Empty(t, emptyRes.WrittenFiles)
 	canceledCtx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err = PublishExternalMocks(canceledCtx, root, map[string][]byte{})
+	_, err = publishMocks(canceledCtx, map[string][]byte{})
 	require.ErrorIs(t, err, context.Canceled)
+}
+
+// TestPublishClientsInAdoptedDirectory checks that declared clients publish
+// beside their implementation and cannot use a different directory.
+func TestPublishClientsInAdoptedDirectory(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const linked = "apps/orders/clients/payments/client_gen.go"
+	const elsewhere = "apps/billing/clients/payments/client_gen.go"
+	generated := maps.Clone(generatedFiles)
+	generated["gen/highbay_imports.json"] = []byte(`{"orders":{
+		"service_package":"gen/orders","composition":"project",
+		"implementation_dir":"apps/orders","command_dir":"cmd/orders",
+		"generated":[],"clients":["payments"]
+	}}`)
+	generated[linked] = []byte("package payments\n")
+	generated[elsewhere] = []byte("package payments\n")
+	_, err := Publish(t.Context(), root, generated)
+	require.ErrorContains(t, err, elsewhere)
+	assert.NoFileExists(t, filepath.Join(dir, linked))
+
+	delete(generated, elsewhere)
+	_, err = Publish(t.Context(), root, generated)
+	require.NoError(t, err)
+	assert.Equal(t, goMarker+"package payments\n", files(t, dir, ".")[linked])
+
+	delete(generated, linked)
+	_, err = Publish(t.Context(), root, generated)
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, linked))
+}
+
+// TestPublishPreservesEditedServiceComposition proves that changing a main
+// transfers the command and its dependencies to the project.
+func TestPublishPreservesEditedServiceComposition(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, root.Close()) })
+
+	main, dependencies := compositionFiles("worker")
+	generated := map[string][]byte{
+		main:         []byte("package main\nfunc main() {}\n"),
+		dependencies: []byte("package worker\ntype Dependencies struct{}\n"),
+	}
+	_, err = Publish(t.Context(), root, generated)
+	require.NoError(t, err)
+	managed, err := ManagedServiceCommands(root)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{"worker": true}, managed)
+
+	mainBytes := []byte(goMarker + "package main\nfunc main() {}\n// Use the project's wiring.\n")
+	require.NoError(t, root.WriteFile(main, mainBytes, 0o644))
+	depsBytes, err := root.ReadFile(dependencies)
+	require.NoError(t, err)
+	managed, err = ManagedServiceCommands(root)
+	require.NoError(t, err)
+	assert.Empty(t, managed)
+
+	_, err = Publish(t.Context(), root, generated)
+	assert.ErrorIs(t, err, ErrHandwrittenOutput)
+	_, err = Publish(t.Context(), root, map[string][]byte{"gen/worker/service.go": []byte("package worker\n")})
+	require.NoError(t, err)
+
+	actualMain, err := root.ReadFile(main)
+	require.NoError(t, err)
+	actualDeps, err := root.ReadFile(dependencies)
+	require.NoError(t, err)
+	assert.Equal(t, mainBytes, actualMain)
+	assert.Equal(t, depsBytes, actualDeps)
+}
+
+// TestPublishFinishesPruningServiceComposition resumes an interrupted
+// publication that had proved ownership and removed one composition file.
+func TestPublishFinishesPruningServiceComposition(t *testing.T) {
+	dir, root := moduleRoot(t)
+	main, dependencies := compositionFiles("worker")
+	_, err := Publish(t.Context(), root, map[string][]byte{
+		main:         []byte("package main\nfunc main() {}\n"),
+		dependencies: []byte("package worker\ntype Dependencies struct{}\n"),
+	})
+	require.NoError(t, err)
+	next := map[string][]byte{"gen/orders/service.go": []byte("package orders\n")}
+	side, err := planSidePublication(root, next)
+	require.NoError(t, err)
+	require.NoError(t, side.prepare(root))
+	require.NoError(t, root.Remove(ManifestPath))
+	require.NoError(t, root.Remove(dependencies))
+
+	_, err = Publish(t.Context(), root, next)
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, main))
+	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
+}
+
+// TestPublishFinishesInitialServiceComposition resumes a generation that
+// published its plan and wrote one of two new composition files.
+func TestPublishFinishesInitialServiceComposition(t *testing.T) {
+	dir, root := moduleRoot(t)
+	main, dependencies := compositionFiles("worker")
+	generated := map[string][]byte{
+		main:         []byte("package main\nfunc main() {}\n"),
+		dependencies: []byte("package worker\ntype Dependencies struct{}\n"),
+	}
+	side, err := planSidePublication(root, generated)
+	require.NoError(t, err)
+	require.NoError(t, side.prepare(root))
+	require.NoError(t, root.MkdirAll("gen", 0o700))
+	require.NoError(t, writeManifest(root, ManifestPath, side.next))
+	require.NoError(t, writeSideFile(root, main, append([]byte(goMarker), generated[main]...)))
+
+	managed, err := ManagedServiceCommands(root)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{"worker": true}, managed)
+	_, err = Publish(t.Context(), root, generated)
+	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(dir, dependencies))
+	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
 }

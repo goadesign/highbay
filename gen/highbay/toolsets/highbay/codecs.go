@@ -17436,7 +17436,51 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Goa service assigned to this Builder in a system build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files")},
+		JSONType:    "array",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -17992,7 +18036,51 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Goa service assigned to this Builder in a system build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files")},
+		JSONType:    "array",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18548,7 +18636,51 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Goa service assigned to this Builder in a system build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files")},
+		JSONType:    "array",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -23548,6 +23680,36 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package")},
+		JSONType:    "object",
+		Description: "Structured naming failure; present exactly when code is client_package_name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names")},
+		JSONType:    "array",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services")},
+		JSONType:    "array",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("attempted_package")},
+		JSONType:    "string",
+		Description: "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Plain-English explanation and fix guidance.",
@@ -24447,6 +24609,36 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package")},
+		JSONType:    "object",
+		Description: "Structured naming failure; present exactly when code is client_package_name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names")},
+		JSONType:    "array",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services")},
+		JSONType:    "array",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("attempted_package")},
+		JSONType:    "string",
+		Description: "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
@@ -38385,6 +38577,36 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package")},
+		JSONType:    "object",
+		Description: "Structured naming failure; present exactly when code is client_package_name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names")},
+		JSONType:    "array",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services")},
+		JSONType:    "array",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("attempted_package")},
+		JSONType:    "string",
+		Description: "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
@@ -71810,6 +72032,13 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "client_package":
+			if err := validateRefreshStoryResultClientPackageNamingTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structured naming failure; present exactly when code is client_package_name.",
+			); err != nil {
+				return err
+			}
 		case "code":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -71854,12 +72083,65 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"client_package",
 				"code",
 				"file",
 				"flow_key",
 				"line",
 				"message",
 				"target_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultClientPackageNamingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultClientPackageNamingTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attempted_package":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
+			); err != nil {
+				return err
+			}
+		case "calling_services":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Sorted keys of the services that call the named systems.",
+			); err != nil {
+				return err
+			}
+		case "system_names":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Display names of the external systems whose client package could not be named or collides.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attempted_package",
+				"calling_services",
+				"system_names",
 			})
 		}
 	}
@@ -77599,6 +77881,20 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 			); err != nil {
 				return err
 			}
+		case "highbay_generated_files":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+			); err != nil {
+				return err
+			}
+		case "implementation_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+			); err != nil {
+				return err
+			}
 		case "in_force":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -77637,7 +77933,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "service_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+				typed[key], "Goa service assigned to this Builder in a system build.",
 			); err != nil {
 				return err
 			}
@@ -77645,6 +77941,13 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
+			); err != nil {
+				return err
+			}
+		case "writable_command_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
 			); err != nil {
 				return err
 			}
@@ -77665,6 +77968,8 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 				"change_id",
 				"examples",
 				"findings",
+				"highbay_generated_files",
+				"implementation_dir",
 				"in_force",
 				"preserved_behaviors",
 				"read",
@@ -77672,6 +77977,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 				"request_revision",
 				"service_key",
 				"working_folder",
+				"writable_command_dir",
 				"written_tests",
 			})
 		}
@@ -89349,15 +89655,17 @@ func decodeBuilderAssignedTransportToBuilderAssigned(v *toolhttp.BuilderAssigned
 }
 func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssignmentTransport) *BuilderAssignment {
 	res := &BuilderAssignment{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		InForce:         *v.InForce,
-		Read:            *v.Read,
-		WorkingFolder:   *v.WorkingFolder,
-		Branch:          *v.Branch,
-		BaseCommit:      *v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           *v.ChangeID,
+		RequestRevision:    *v.RequestRevision,
+		InForce:            *v.InForce,
+		Read:               *v.Read,
+		WorkingFolder:      *v.WorkingFolder,
+		Branch:             *v.Branch,
+		BaseCommit:         *v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
@@ -89415,6 +89723,10 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssi
 	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = *val
+	}
+	res.HighbayGeneratedFiles = make([]string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		res.HighbayGeneratedFiles[i] = *val
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
@@ -89513,15 +89825,17 @@ func encodeBuilderAssignedToBuilderAssignedTransport(v *BuilderAssigned) *toolht
 }
 func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *toolhttp.BuilderAssignmentTransport {
 	res := &toolhttp.BuilderAssignmentTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		InForce:         &v.InForce,
-		Read:            &v.Read,
-		WorkingFolder:   &v.WorkingFolder,
-		Branch:          &v.Branch,
-		BaseCommit:      &v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue toolhttp.AcceptedTestSnapshot
 	switch string(v.WrittenTests.Kind()) {
@@ -89583,6 +89897,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		var transformed string
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
+	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
@@ -90132,6 +90452,24 @@ func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *toolhttp.S
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
 	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = decodeClientPackageNamingTransportToClientPackageNaming(v.ClientPackage)
+	}
+
+	return res
+}
+func decodeClientPackageNamingTransportToClientPackageNaming(v *toolhttp.ClientPackageNamingTransport) *ClientPackageNaming {
+	res := &ClientPackageNaming{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
 
 	return res
 }
@@ -90240,6 +90578,24 @@ func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesi
 		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
+	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToClientPackageNamingTransport(v.ClientPackage)
+	}
+
+	return res
+}
+func encodeClientPackageNamingToClientPackageNamingTransport(v *ClientPackageNaming) *toolhttp.ClientPackageNamingTransport {
+	res := &toolhttp.ClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
 	}
 
 	return res

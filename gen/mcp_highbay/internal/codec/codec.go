@@ -13252,10 +13252,19 @@ type GetBuilderAssignmentResultBuilderAssignmentTransport struct {
 	Examples []*GetBuilderAssignmentResultAcceptanceExampleTransport `json:"examples"`
 	// Behaviors the agreed build must preserve.
 	PreservedBehaviors []*string `json:"preserved_behaviors"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
+	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `json:"service_key,omitempty"`
+	// Directory relative to working_folder where the Builder edits the assigned
+	// service's implementation files.
+	ImplementationDir *string `json:"implementation_dir,omitempty"`
+	// Package directory relative to working_folder whose project-owned service
+	// command files the Builder can edit.
+	WritableCommandDir *string `json:"writable_command_dir,omitempty"`
+	// Read-only Highbay-generated files in the assigned implementation or command
+	// package, sorted by path relative to working_folder. Highbay derives the list
+	// from base_commit. An empty list means no files in the assignment have this
+	// protection. The separate gen/ directory is always read-only.
+	HighbayGeneratedFiles []*string `json:"highbay_generated_files"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `json:"base_generation,omitempty"`
@@ -13309,6 +13318,9 @@ func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuil
 	}
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", "body"))
 	}
 	if value.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
@@ -13371,6 +13383,26 @@ func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuil
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ImplementationDir != nil {
+		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*value.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *value.WritableCommandDir, utf8.RuneCountInString(*value.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range value.HighbayGeneratedFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.highbay_generated_files", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.highbay_generated_files[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	if value.BaseGeneration != nil {
@@ -17528,6 +17560,32 @@ func ValidateGetStoryRefreshResultChangeRevisionTransport(value *GetStoryRefresh
 	return err
 }
 
+// GetStoryRefreshResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateGetStoryRefreshResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultClientPackageNamingTransport(value *GetStoryRefreshResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return err
+}
+
 // GetStoryRefreshResultDecisionAssessmentTransport stores JSON fields until they have been validated.
 type GetStoryRefreshResultDecisionAssessmentTransport struct {
 	// How a Decision stands in this design.
@@ -17976,6 +18034,8 @@ type GetStoryRefreshResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *GetStoryRefreshResultClientPackageNamingTransport `json:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -17992,8 +18052,8 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -18004,6 +18064,11 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateGetStoryRefreshResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Message != nil {
@@ -18255,6 +18320,32 @@ func ValidateGetStudioSnapshotResultChangeRevisionTransport(value *GetStudioSnap
 	}
 	if value.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultClientPackageNamingTransport(value *GetStudioSnapshotResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
 	}
 	return err
 }
@@ -19698,6 +19789,8 @@ type GetStudioSnapshotResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *GetStudioSnapshotResultClientPackageNamingTransport `json:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -19714,8 +19807,8 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticTransport(value *GetSt
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -19726,6 +19819,11 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticTransport(value *GetSt
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateGetStudioSnapshotResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Message != nil {
@@ -28996,6 +29094,32 @@ func ValidateRefreshStoryResultChangeRevisionTransport(value *RefreshStoryResult
 	return err
 }
 
+// RefreshStoryResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type RefreshStoryResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateRefreshStoryResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultClientPackageNamingTransport(value *RefreshStoryResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return err
+}
+
 // RefreshStoryResultDecisionAssessmentTransport stores JSON fields until they have been validated.
 type RefreshStoryResultDecisionAssessmentTransport struct {
 	// How a Decision stands in this design.
@@ -29444,6 +29568,8 @@ type RefreshStoryResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *RefreshStoryResultClientPackageNamingTransport `json:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -29460,8 +29586,8 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -29472,6 +29598,11 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateRefreshStoryResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Message != nil {
@@ -59395,15 +59526,17 @@ func encodeBuilderAssignedToGetBuilderAssignmentResultBuilderAssignedTransport(v
 
 func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
 	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		InForce:         &v.InForce,
-		Read:            &v.Read,
-		WorkingFolder:   &v.WorkingFolder,
-		Branch:          &v.Branch,
-		BaseCommit:      &v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {
@@ -59466,6 +59599,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
 	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -59484,15 +59623,17 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 
 func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport2(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
 	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		InForce:         &v.InForce,
-		Read:            &v.Read,
-		WorkingFolder:   &v.WorkingFolder,
-		Branch:          &v.Branch,
-		BaseCommit:      &v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {
@@ -59555,6 +59696,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
 	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -59573,15 +59720,17 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 
 func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport3(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
 	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		InForce:         &v.InForce,
-		Read:            &v.Read,
-		WorkingFolder:   &v.WorkingFolder,
-		Branch:          &v.Branch,
-		BaseCommit:      &v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {
@@ -59643,6 +59792,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 		var transformed string
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
+	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
@@ -60925,6 +61080,54 @@ func encodeChooseServiceToGetBriefResultChooseServiceTransport(v *highbay.Choose
 	res := &GetBriefResultChooseServiceTransport{}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+
+func encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *GetStoryRefreshResultClientPackageNamingTransport {
+	res := &GetStoryRefreshResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
+func encodeClientPackageNamingToGetStudioSnapshotResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *GetStudioSnapshotResultClientPackageNamingTransport {
+	res := &GetStudioSnapshotResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
+func encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *RefreshStoryResultClientPackageNamingTransport {
+	res := &RefreshStoryResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
 
 	return res
 }
@@ -74864,6 +75067,9 @@ func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTr
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTransport(v.ClientPackage)
+	}
 
 	return res
 }
@@ -74877,6 +75083,9 @@ func encodeStudioDesignDiagnosticToGetStudioSnapshotResultStudioDesignDiagnostic
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToGetStudioSnapshotResultClientPackageNamingTransport(v.ClientPackage)
+	}
 
 	return res
 }
@@ -74889,6 +75098,9 @@ func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTrans
 		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
+	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v.ClientPackage)
 	}
 
 	return res

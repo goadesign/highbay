@@ -14116,6 +14116,36 @@ func marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(v 
 		TargetKey: v.TargetKey,
 		Message:   v.Message,
 	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = marshalHighbayClientPackageNamingToClientPackageNamingResponseBody(v.ClientPackage)
+	}
+
+	return res
+}
+
+// marshalHighbayClientPackageNamingToClientPackageNamingResponseBody builds a
+// value of type *ClientPackageNamingResponseBody from a value of type
+// *highbay.ClientPackageNaming.
+func marshalHighbayClientPackageNamingToClientPackageNamingResponseBody(v *highbay.ClientPackageNaming) *ClientPackageNamingResponseBody {
+	res := &ClientPackageNamingResponseBody{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	if v.SystemNames != nil {
+		res.SystemNames = make([]string, len(v.SystemNames))
+		for i, val := range v.SystemNames {
+			res.SystemNames[i] = val
+		}
+	} else {
+		res.SystemNames = []string{}
+	}
+	if v.CallingServices != nil {
+		res.CallingServices = make([]string, len(v.CallingServices))
+		for i, val := range v.CallingServices {
+			res.CallingServices[i] = val
+		}
+	} else {
+		res.CallingServices = []string{}
+	}
 
 	return res
 }
@@ -17264,15 +17294,17 @@ func marshalHighbayBuilderAssignedToBuilderAssignedResponseBody(v *highbay.Build
 // *highbay.BuilderAssignment.
 func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.BuilderAssignment) *BuilderAssignmentResponseBody {
 	res := &BuilderAssignmentResponseBody{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-		InForce:         v.InForce,
-		Read:            v.Read,
-		WorkingFolder:   v.WorkingFolder,
-		Branch:          v.Branch,
-		BaseCommit:      v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           v.ChangeID,
+		RequestRevision:    v.RequestRevision,
+		InForce:            v.InForce,
+		Read:               v.Read,
+		WorkingFolder:      v.WorkingFolder,
+		Branch:             v.Branch,
+		BaseCommit:         v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	if v.WrittenTests.Kind() != "" {
 		switch string(v.WrittenTests.Kind()) {
@@ -17348,6 +17380,14 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 		}
 	} else {
 		res.PreservedBehaviors = []string{}
+	}
+	if v.HighbayGeneratedFiles != nil {
+		res.HighbayGeneratedFiles = make([]string, len(v.HighbayGeneratedFiles))
+		for i, val := range v.HighbayGeneratedFiles {
+			res.HighbayGeneratedFiles[i] = val
+		}
+	} else {
+		res.HighbayGeneratedFiles = []string{}
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))

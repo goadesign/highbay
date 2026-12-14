@@ -4,6 +4,7 @@ package designeval
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -29,6 +30,7 @@ func (c *studioCompiler) bindModel(raw json.RawMessage, diagnostics map[string]s
 		// Relationships use Model's resolved ID, which remains distinct from
 		// the exposed view key for a renamed element.
 		byID[node.id] = node
+		c.systemNames[node.key] = node.name
 		if node.kind != "" {
 			c.recordContainer(node.key, node.kind, node.name, node.description, node.technology)
 		}
@@ -52,6 +54,12 @@ func (c *studioCompiler) bindModel(raw json.RawMessage, diagnostics map[string]s
 		}
 		node := matches[0]
 		c.out.Bindings.ServiceContainers[item.ServiceKey] = node.key
+		if node.servicePackages != (ProjectServiceSelection{}) {
+			if c.out.ServiceSelections == nil {
+				c.out.ServiceSelections = make(map[string]ProjectServiceSelection)
+			}
+			c.out.ServiceSelections[item.ServiceKey] = node.servicePackages
+		}
 		item.ContainerKey, item.Title = &node.key, node.name
 		for _, method := range item.Methods {
 			if method.Kind != "mcp_resource" {
@@ -90,11 +98,17 @@ func (c *studioCompiler) bindRelation(from, target studioNode, relation *mdl.Rel
 		var err error
 		kind, defaultPackage, err = rpcClientContract(relation, target, pulse)
 		if err != nil {
-			code := "missing_c4_edge"
-			if pkg, present := relation.Properties["clientPackage"]; present && pkg == "" {
-				code = "unresolved_key"
+			// An empty clientPackage Prop is a naming failure the compiler
+			// coalesces per target system, not a per-relationship error.
+			var failure *clientPackageNameError
+			if errors.As(err, &failure) {
+				failure.caller = from.service
+				if !c.recordClientPackageFailure(failure) {
+					c.emitClientPackageFailure(failure)
+				}
+				return
 			}
-			c.diagnostic(code, edgeKey, err.Error()+".")
+			c.diagnostic("missing_c4_edge", edgeKey, err.Error()+".")
 			return
 		}
 	}
@@ -169,13 +183,23 @@ func (c *studioCompiler) bindCall(from, target studioNode, transport, operation,
 	return true
 }
 
-// addClient turns a conflicting package declaration into a Studio diagnostic.
+// addClient coalesces package naming failures per system and turns any
+// other conflicting package declaration into a Studio diagnostic.
 func (c *studioCompiler) addClient(
 	caller, target, kind, transport, override, defaultPackage, action string, ops []string,
 ) {
-	if id, err := c.clients.add(caller, target, kind, transport, override, defaultPackage, action, ops); err != nil {
-		c.diagnostic("unresolved_key", id, err.Error()+".")
+	id, err := c.clients.add(caller, target, kind, transport, override, defaultPackage, action, ops)
+	if err == nil {
+		return
 	}
+	var failure *clientPackageNameError
+	if errors.As(err, &failure) {
+		if !c.recordClientPackageFailure(failure) {
+			c.emitClientPackageFailure(failure)
+		}
+		return
+	}
+	c.diagnostic("unresolved_key", id, err.Error()+".")
 }
 
 // recordClientPackages publishes each client once, with its callable operations

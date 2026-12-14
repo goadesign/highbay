@@ -116,6 +116,13 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   one call. Poll `get_story_refresh` only while `state` is `running`. Pass the
   succeeded refresh's `op_id` as `story_refresh_op_id` to `propose_change` or
   `revise_change`.
+- If evaluation cannot locate an existing service, inspect its wiring.
+  In its Model `Container`, use `Prop("implementationPackage", "services/orders")`
+  for an implementation that imports the contract or that a main imports
+  together with the contract. Use `Prop("commandPackage", "cmd/order-api")`
+  when several commands match. The paths are relative to the project module.
+  Refresh before submitting the proposal. If services share a command,
+  resolve their ownership before asking the person to agree.
 - Keep `prompt` grounded in what the user asked for and the answers they chose,
   without adding unconfirmed capabilities or environment assumptions; on a
   revision, `prompt` restates that complete request as it now stands, and
@@ -215,9 +222,10 @@ Read `highbay://golden-path` for the review rules and
 - In a system design's build, Highbay synthesizes a shared generated base
   commit (`highbay/base-<n>-g0`), assigns each affected service slice
   (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
-  the Tester alone when only Flows or Examples changed), enforces slice
-  ownership under `services/<service_key>/` (locking `design/`,
-  `services/<service_key>/cmd/<service_key>/main.go`, and `*_gen.go`), advances
+  the Tester alone when only Flows or Examples changed). Edit project-owned
+  files under the assignment's `implementation_dir` and, when present,
+  `writable_command_dir`. Leave `gen/` and the files listed in
+  `highbay_generated_files` to Highbay. Highbay advances
   `base_generation` cleanly on `update_dependencies`, and assembles the combined
   candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
 - `list_verifications` and `get_verification` read the verification runs

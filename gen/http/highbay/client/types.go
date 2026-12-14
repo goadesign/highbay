@@ -12875,8 +12875,23 @@ type StudioDesignDiagnosticResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *ClientPackageNamingResponseBody `form:"client_package,omitempty" json:"client_package,omitempty" xml:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ClientPackageNamingResponseBody is used to define fields on response body
+// types.
+type ClientPackageNamingResponseBody struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `form:"system_names,omitempty" json:"system_names,omitempty" xml:"system_names,omitempty"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `form:"calling_services,omitempty" json:"calling_services,omitempty" xml:"calling_services,omitempty"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `form:"attempted_package,omitempty" json:"attempted_package,omitempty" xml:"attempted_package,omitempty"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -14582,10 +14597,19 @@ type BuilderAssignmentResponseBody struct {
 	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// Behaviors the agreed build must preserve.
 	PreservedBehaviors []*string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
+	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Directory relative to working_folder where the Builder edits the assigned
+	// service's implementation files.
+	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
+	// Package directory relative to working_folder whose project-owned service
+	// command files the Builder can edit.
+	WritableCommandDir *string `form:"writable_command_dir,omitempty" json:"writable_command_dir,omitempty" xml:"writable_command_dir,omitempty"`
+	// Read-only Highbay-generated files in the assigned implementation or command
+	// package, sorted by path relative to working_folder. Highbay derives the list
+	// from base_commit. An empty list means no files in the assignment have this
+	// protection. The separate gen/ directory is always read-only.
+	HighbayGeneratedFiles []*string `form:"highbay_generated_files,omitempty" json:"highbay_generated_files,omitempty" xml:"highbay_generated_files,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
@@ -63946,8 +63970,8 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -63958,6 +63982,11 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 	if body.FlowKey != nil {
 		if utf8.RuneCountInString(*body.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.ClientPackage != nil {
+		if err2 := validateClientPackageNamingResponseBody(body.ClientPackage, "body.client_package"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Message != nil {
@@ -63978,8 +64007,8 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -63992,10 +64021,39 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
 		}
 	}
+	if body.ClientPackage != nil {
+		if err2 := validateClientPackageNamingResponseBody(body.ClientPackage, path+".client_package"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Message != nil {
 		if utf8.RuneCountInString(*body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateClientPackageNamingResponseBody runs the validations defined on
+// ClientPackageNaming
+func ValidateClientPackageNamingResponseBody(body *ClientPackageNamingResponseBody) (err error) {
+	if body.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if body.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return
+}
+
+// validateClientPackageNamingResponseBody checks ClientPackageNaming and
+// reports errors using the path supplied by its caller
+func validateClientPackageNamingResponseBody(body *ClientPackageNamingResponseBody, path string) (err error) {
+	if body.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", path))
+	}
+	if body.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", path))
 	}
 	return
 }
@@ -71409,6 +71467,9 @@ func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) 
 	if body.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if body.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", "body"))
+	}
 	if body.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
 	}
@@ -71472,6 +71533,26 @@ func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) 
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*body.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *body.WritableCommandDir, utf8.RuneCountInString(*body.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range body.HighbayGeneratedFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.highbay_generated_files", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.highbay_generated_files[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
 	if body.BaseGeneration != nil {
 		if *body.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
@@ -71528,6 +71609,9 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 	}
 	if body.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", path))
+	}
+	if body.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", path))
 	}
 	if body.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", path))
@@ -71590,6 +71674,26 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*body.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".writable_command_dir", *body.WritableCommandDir, utf8.RuneCountInString(*body.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range body.HighbayGeneratedFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".highbay_generated_files", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError(path+".highbay_generated_files[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	if body.BaseGeneration != nil {

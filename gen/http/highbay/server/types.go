@@ -12875,8 +12875,23 @@ type StudioDesignDiagnosticResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *ClientPackageNamingResponseBody `form:"client_package,omitempty" json:"client_package,omitempty" xml:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ClientPackageNamingResponseBody is used to define fields on response body
+// types.
+type ClientPackageNamingResponseBody struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `form:"system_names" json:"system_names" xml:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `form:"calling_services" json:"calling_services" xml:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `form:"attempted_package,omitempty" json:"attempted_package,omitempty" xml:"attempted_package,omitempty"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -14582,10 +14597,19 @@ type BuilderAssignmentResponseBody struct {
 	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Behaviors the agreed build must preserve.
 	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
+	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Directory relative to working_folder where the Builder edits the assigned
+	// service's implementation files.
+	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
+	// Package directory relative to working_folder whose project-owned service
+	// command files the Builder can edit.
+	WritableCommandDir *string `form:"writable_command_dir,omitempty" json:"writable_command_dir,omitempty" xml:"writable_command_dir,omitempty"`
+	// Read-only Highbay-generated files in the assigned implementation or command
+	// package, sorted by path relative to working_folder. Highbay derives the list
+	// from base_commit. An empty list means no files in the assignment have this
+	// protection. The separate gen/ directory is always read-only.
+	HighbayGeneratedFiles []string `form:"highbay_generated_files" json:"highbay_generated_files" xml:"highbay_generated_files"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
