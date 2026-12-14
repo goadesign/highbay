@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -11,7 +12,14 @@ import (
 	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/gitread"
 )
+
+// designAssetEntry pairs the selected committed object with its review size.
+type designAssetEntry struct {
+	committedTreeEntry
+	size int64
+}
 
 // embeddedReviewBytes reserves 4 KiB of the proposal result for asset metadata.
 const embeddedReviewBytes = 4 << 10
@@ -20,7 +28,7 @@ const embeddedReviewBytes = 4 << 10
 // It reads a bounded set of metadata and selectively reads short text files.
 func (s *cardStore) embeddedChanges(
 	ctx context.Context, before, after string,
-) (*genhighbay.EmbeddedDesignChanges, error) {
+) (_ *genhighbay.EmbeddedDesignChanges, retErr error) {
 	changed, err := s.changedDesignPaths(ctx, before, after)
 	if err != nil {
 		return nil, err
@@ -43,34 +51,38 @@ func (s *cardStore) embeddedChanges(
 	if count == 0 {
 		return nil, nil
 	}
-	newSizes, err := s.designAssetSizes(ctx, after, selected)
+	newEntries, err := s.designAssetEntries(ctx, after, selected)
 	if err != nil {
 		return nil, err
 	}
-	oldSizes, err := s.designAssetSizes(ctx, before, selected)
+	oldEntries, err := s.designAssetEntries(ctx, before, selected)
 	if err != nil {
 		return nil, err
 	}
+	repo := filepath.Join(s.dir, designRepoName)
+	blobs := gitread.NewBlobReader(ctx, repo)
+	defer func() { retErr = errors.Join(retErr, blobs.Close()) }()
 	files := make([]*genhighbay.EmbeddedDesignChange, 0, len(selected))
 	for _, name := range selected {
-		size, exists := newSizes[name]
-		oldSize, existed := oldSizes[name]
+		newEntry, exists := newEntries[name]
+		oldEntry, existed := oldEntries[name]
+		size := newEntry.size
 		change := "modified"
 		switch {
 		case !exists && existed:
-			change, size = "removed", oldSize
+			change, size = "removed", oldEntry.size
 		case exists && !existed:
 			change = "added"
 		case !exists:
 			return nil, fmt.Errorf("embedded design file %q is missing from both recorded revisions", name)
 		}
 		file := &genhighbay.EmbeddedDesignChange{Path: name, Change: change, SizeBytes: size}
-		if oldSize <= int64(budget) && newSizes[name] <= int64(budget) {
-			file.Before, err = s.embeddedReviewText(ctx, before, name, existed)
+		if oldEntry.size <= int64(budget) && newEntry.size <= int64(budget) {
+			file.Before, err = embeddedReviewText(blobs, before, name, oldEntry, existed)
 			if err != nil {
 				return nil, err
 			}
-			file.After, err = s.embeddedReviewText(ctx, after, name, exists)
+			file.After, err = embeddedReviewText(blobs, after, name, newEntry, exists)
 			if err != nil {
 				return nil, err
 			}
@@ -88,19 +100,18 @@ func (s *cardStore) embeddedChanges(
 
 // embeddedReviewText reads one previously sized blob as text. Binary blobs
 // and absent versions have no review text.
-func (s *cardStore) embeddedReviewText(
-	ctx context.Context, commit, name string, exists bool,
+func embeddedReviewText(
+	blobs *gitread.BlobReader, commit, name string, entry designAssetEntry, exists bool,
 ) (*string, error) {
 	if !exists {
 		return nil, nil
 	}
-	repo := filepath.Join(s.dir, designRepoName)
-	raw, found, err := readGitBlob(ctx, repo, commit, name)
-	if err != nil {
-		return nil, err
+	if !entry.regular() {
+		return nil, fmt.Errorf("recorded embedded file %q is not regular in revision %s", name, commit)
 	}
-	if !found {
-		return nil, fmt.Errorf("recorded embedded file %q disappeared from revision %s", name, commit)
+	raw, err := readGitBlobByID(blobs, entry.oid)
+	if err != nil {
+		return nil, fmt.Errorf("read recorded embedded file %q in revision %s: %w", name, commit, err)
 	}
 	if !utf8.Valid(raw) {
 		return nil, nil
@@ -122,13 +133,14 @@ func embeddedReviewTextCost(text *string) int {
 	return len(strconv.QuoteToASCII(*text)) + 16
 }
 
-// designAssetSizes reads the selected blob sizes without opening the assets.
-func (s *cardStore) designAssetSizes(
+// designAssetEntries reads the selected objects and sizes without opening
+// their contents. The review uses the sizes to choose which text to read.
+func (s *cardStore) designAssetEntries(
 	ctx context.Context, commit string, names []string,
-) (map[string]int64, error) {
-	sizes := make(map[string]int64, len(names))
+) (map[string]designAssetEntry, error) {
+	entries := make(map[string]designAssetEntry, len(names))
 	if commit == "" || len(names) == 0 {
-		return sizes, nil
+		return entries, nil
 	}
 	repo := filepath.Join(s.dir, designRepoName)
 	args := append([]string{"ls-tree", "-r", "-l", "-z", commit, "--"}, names...)
@@ -149,7 +161,7 @@ func (s *cardStore) designAssetSizes(
 		if err != nil || size < 0 {
 			return nil, fmt.Errorf("invalid recorded embedded design size for %q", name)
 		}
-		sizes[name] = size
+		entries[name] = designAssetEntry{committedTreeEntry: committedTreeEntry{mode: fields[0], oid: fields[2]}, size: size}
 	}
-	return sizes, nil
+	return entries, nil
 }

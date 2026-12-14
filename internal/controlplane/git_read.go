@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -33,6 +34,14 @@ type (
 
 	// gitEntryKind is what a committed path is.
 	gitEntryKind int
+
+	// committedTreeEntry records the Git mode and object ID of a listed path.
+	committedTreeEntry struct {
+		// mode is the 6-digit Git tree mode (for example "100644" or "100755").
+		mode string
+		// oid identifies the object listed for the path.
+		oid string
+	}
 )
 
 // errNoRepository is resolveStarterRepo's error for a folder outside any git
@@ -63,6 +72,11 @@ const (
 	// gitOther is anything else at the path: a link, a submodule.
 	gitOther
 )
+
+// regular reports whether the entry can supply file contents.
+func (e committedTreeEntry) regular() bool {
+	return e.mode == "100644" || e.mode == "100755"
+}
 
 // Write appends p, or records the overflow and fails when p would take the
 // stream past limit, so the git command stops instead of producing output
@@ -195,6 +209,49 @@ func readGitBlob(ctx context.Context, repoRoot, commit, treePath string) (conten
 			" check out that commit there first so git fetches them)", treePath, commit, err)
 	}
 	return content, true, nil
+}
+
+// readGitBlobByID reads an object already selected as a regular file by a
+// tree walk. If the read fails or overflows, the caller closes the batch.
+func readGitBlobByID(reader *gitread.BlobReader, oid string) ([]byte, error) {
+	blob, err := reader.Open(oid)
+	if err != nil {
+		return nil, err
+	}
+	data := &cappedBuffer{limit: gitReadMaxOutput}
+	if _, err := io.Copy(data, blob); err != nil {
+		if data.overflow {
+			return nil, errGitReadOutputLimit
+		}
+		return nil, err
+	}
+	if err := blob.Close(); err != nil {
+		return nil, err
+	}
+	return data.buf.Bytes(), nil
+}
+
+// parseCommittedTreeEntries keeps the mode and blob or submodule ID from a
+// NUL-delimited ls-tree response. Only paths below prefix belong to the result.
+func parseCommittedTreeEntries(out []byte, prefix string) (map[string]committedTreeEntry, error) {
+	entries := make(map[string]committedTreeEntry)
+	for rec := range strings.SplitSeq(string(out), "\x00") {
+		if rec == "" {
+			continue
+		}
+		meta, name, ok := strings.Cut(rec, "\t")
+		if !ok {
+			return nil, errors.New("git ls-tree returned an invalid tree entry")
+		}
+		fields := strings.Fields(meta)
+		if len(fields) != 3 {
+			return nil, errors.New("git ls-tree returned an incomplete tree entry")
+		}
+		if rel, ok := strings.CutPrefix(name, prefix); ok {
+			entries[rel] = committedTreeEntry{mode: fields[0], oid: fields[2]}
+		}
+	}
+	return entries, nil
 }
 
 // gitEntry returns what <commit>:<treePath> is in repoRoot. An error means
