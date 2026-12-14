@@ -293,6 +293,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 			"option_mismatch",
 			"missing_doc_anchor",
 			"missing_service_doc",
+			"service_location",
 		)
 	})
 	Attribute("file", String, "Repository-relative file path when known.")

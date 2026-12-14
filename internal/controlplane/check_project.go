@@ -91,9 +91,9 @@ type (
 		// sliceServiceKey scopes root-module check_project targets to the owned
 		// service slice and shared non-service packages on a Studio slice build.
 		sliceServiceKey string
-		// studioImportInventory holds immutable gen/highbay_imports.json bytes
+		// studioImportInventory holds the decoded gen/highbay_imports.json
 		// from the active Studio base generation for read-only importguard checks.
-		studioImportInventory []byte
+		studioImportInventory importguard.Inventory
 		// studioBaseGoMod holds immutable go.mod bytes from the active Studio
 		// base generation for verifying working-tree go.mod before package load.
 		studioBaseGoMod []byte
@@ -418,7 +418,7 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 			downloadEnv := op.goProxyEnv
 			testEnv := []string{"GOPROXY=off"}
 			if op.sliceServiceKey != "" && mod == "." {
-				targets = sliceTestTargets(modRoot, op.sliceServiceKey)
+				targets = sliceTestTargets(modRoot, op.sliceServiceKey, op.studioImportInventory)
 				packages, err := presentReplacementPackages(modRoot, op.studioReplacementPackages)
 				if err != nil {
 					return nil, op.finish(err)

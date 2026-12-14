@@ -9,11 +9,13 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/renameat"
 )
 
@@ -53,11 +55,8 @@ var (
 func Publish(
 	ctx context.Context, root *os.Root, generated map[string][]byte,
 ) (result Result, err error) {
-	for p := range generated {
-		if !sideOutput(p) && !externalScaffold(p) &&
-			(!fs.ValidPath(p) || !strings.HasPrefix(p, "gen/") || p == ownedManifest) {
-			return result, fmt.Errorf("refusing to write %q: outside Highbay's generated paths", p)
-		}
+	if err := checkGeneratedPaths(generated); err != nil {
+		return result, err
 	}
 	module, err := root.Open(".")
 	if err != nil {
@@ -90,7 +89,7 @@ func Publish(
 		return result, err
 	}
 	if len(side.next) > 0 {
-		if err := writeManifest(stage.dir, ownedManifest, side.next); err != nil {
+		if err := writeManifest(stage.dir, ManifestPath, side.next); err != nil {
 			return result, err
 		}
 	}
@@ -98,7 +97,7 @@ func Publish(
 		return result, err
 	}
 	for _, name := range slices.Sorted(maps.Keys(generated)) {
-		if externalScaffold(name) {
+		if _, output, client := clientOutput(name); client && output == "client.go" {
 			if err := publishSideFile(root, name, generated[name], noReplace); err != nil {
 				return result, fmt.Errorf("create external scaffold %s: %w; rerun generation to read the existing client", name, err)
 			}
@@ -132,17 +131,19 @@ func Publish(
 	return result, nil
 }
 
-// PublishExternalMocks writes only generated external client mocks under
-// services/<svc>/clients/<ext>/mocks/mock_gen.go through the module's held
-// root without touching gen/ or gen/highbay_manifest.json. It holds the same
-// exclusive module lock and enforces the same generated-provenance and
-// no-symlink checks as Publish.
+// PublishExternalMocks replaces mocks for the external clients of the
+// assigned service without touching gen or its manifest. It holds the same
+// module lock and checks the output's provenance like Publish.
 func PublishExternalMocks(
-	ctx context.Context, root *os.Root, mocks map[string][]byte,
+	ctx context.Context, root *os.Root, service importguard.Service, mocks map[string][]byte,
 ) (result Result, err error) {
+	allowed := make(map[string]bool, len(service.ExternalClients))
+	for _, client := range service.ExternalClients {
+		allowed[path.Join(service.Implementation, "clients", client, "mocks/mock_gen.go")] = true
+	}
 	names := slices.Sorted(maps.Keys(mocks))
 	for _, p := range names {
-		if !externalMockOutput(p) {
+		if !allowed[p] {
 			return result, fmt.Errorf("refusing to write %q: outside generated external client mock paths", p)
 		}
 	}
@@ -228,14 +229,38 @@ func RemoveLeftoverStages(root *os.Root) error {
 	return errors.Join(errs...)
 }
 
-// externalMockOutput reports whether name is a generated external client mock
-// path of the form services/<svc>/clients/<ext>/mocks/mock_gen.go.
-func externalMockOutput(name string) bool {
-	if !fs.ValidPath(name) {
-		return false
+// checkGeneratedPaths protects the module before publication changes any
+// files. A client outside the standard Highbay layout needs an exact
+// generating service and package in the new inventory.
+func checkGeneratedPaths(generated map[string][]byte) error {
+	clientDirs := make(map[string]bool)
+	raw, hasInventory := generated[importguard.InventoryPath]
+	if hasInventory {
+		inventory, err := importguard.ParseInventory(raw)
+		if err != nil {
+			return err
+		}
+		for _, service := range inventory {
+			for _, client := range service.Clients {
+				clientDirs[path.Join(service.Implementation, "clients", client)] =
+					slices.Contains(service.ExternalClients, client)
+			}
+		}
 	}
-	parts := strings.Split(name, "/")
-	return len(parts) == 6 && parts[0] == "services" && parts[1] != "" &&
-		parts[2] == "clients" && parts[3] != "" &&
-		parts[4] == "mocks" && parts[5] == "mock_gen.go"
+	for _, name := range slices.Sorted(maps.Keys(generated)) {
+		if dir, output, client := clientOutput(name); client {
+			external, allowed := clientDirs[dir]
+			if allowed && (output != "client.go" || external) {
+				continue
+			}
+			if !hasInventory && strings.HasPrefix(dir, "services/") && strings.Count(dir, "/") == 3 {
+				continue
+			}
+		} else if sideOutput(name) ||
+			(fs.ValidPath(name) && strings.HasPrefix(name, "gen/") && name != ManifestPath) {
+			continue
+		}
+		return fmt.Errorf("refusing to write %q: outside Highbay's generated paths", name)
+	}
+	return nil
 }

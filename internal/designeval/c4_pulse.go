@@ -44,8 +44,9 @@ type (
 const c4PulseCloseGraceSeconds = 22
 
 // planC4Pulse reserves the package and its types before rendering.
-func planC4Pulse(g *codegen.Generation, client *studioClient, resource c4PulseResource) (*c4Pulse, error) {
-	dir := path.Join("services", client.Caller, "clients", client.Package)
+func planC4Pulse(
+	g *codegen.Generation, client *studioClient, resource c4PulseResource, dir string,
+) (*c4Pulse, error) {
 	pkg, err := g.ClaimOutputPackage(path.Join(path.Dir(g.GenPkg()), dir), dir)
 	if err != nil {
 		return nil, err

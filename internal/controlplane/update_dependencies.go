@@ -109,7 +109,8 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 			// go mod tidy would prune runtime dependencies added by other slices.
 			// Resolve additively with go list -mod=mod -deps -test so this slice's
 			// new imports update go.mod/go.sum while preserving sibling requirements.
-			targets := sliceTestTargets(filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod))), op.sliceServiceKey)
+			modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+			targets := sliceTestTargets(modRoot, op.sliceServiceKey, op.studioImportInventory)
 			listArgs := append([]string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`}, targets...)
 			if f, ok, err := op.runGo(ctx, mod, "resolve", "bridge", false, op.goProxyEnv, listArgs...); err != nil {
 				return checkHelperResult{}, op.finish(err)

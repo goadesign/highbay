@@ -279,7 +279,7 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 
 	// The project starts a second build with the published evaluator from a
 	// previous generation already committed, including the owned Story table.
-	tidyTree["eval/gen/highbay_manifest.json"] = "[\"design/story_tests.go\"]"
+	tidyTree["eval/gen/highbay_manifest.json"] = `{"design/story_tests.go":""}`
 	repo, _ := newProject(t, tidyTree)
 	wc, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), "HEAD")
 	require.NoError(t, err)
