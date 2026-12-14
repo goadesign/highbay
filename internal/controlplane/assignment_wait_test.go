@@ -448,3 +448,53 @@ func TestCancelledBuilderReadNeverMarksClosureRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuilderWorkKindDropped, outcome.Work.Kind())
 }
+
+// TestCancelledTestWriterMaterialReadNeverMarksRead proves the material
+// read obeys the same invariant: joining the working copy and serving an
+// assigned outcome to a cancelled caller fails with the context error
+// and records no read. The preparation runs under a server-owned context,
+// so without the recheck at the marking write this call succeeds and
+// consumes the assignment for a caller that never stayed to receive it.
+func TestCancelledTestWriterMaterialReadNeverMarksRead(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	principal, _ := PrincipalFromContext(agreedTestWriter)
+	snap, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.True(t, snap.carriesAssignment())
+	require.False(t, snap.cycle.read)
+
+	cancelled, cancel := context.WithCancel(agreedTestWriter)
+	cancel()
+	_, err = cp.serveTestWriterWork(cancelled, principal, snap)
+	require.ErrorIs(t, err, context.Canceled)
+	after, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.False(t, after.cycle.read, "a cancelled material read marked the assignment read")
+}
+
+// TestCancelledBuilderMaterialReadNeverMarksRead proves the Builder's
+// material read records no delivery for a cancelled caller.
+func TestCancelledBuilderMaterialReadNeverMarksRead(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	makeBuildFixtureBuilderCopy(t, cp)
+	principal := Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}
+	builder := WithPrincipal(t.Context(), principal)
+	work, err := cp.deriveBuilderWork(builder, principal)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.BuilderWorkKindAssigned, work.kind)
+	require.False(t, work.held.file.Builder.Read)
+
+	cancelled, cancel := context.WithCancel(builder)
+	cancel()
+	_, err = cp.serveBuilderWork(cancelled, principal, work)
+	require.ErrorIs(t, err, context.Canceled)
+	after, err := cp.deriveBuilderWork(builder, principal)
+	require.NoError(t, err)
+	require.False(t, after.held.file.Builder.Read, "a cancelled material read marked the assignment read")
+}
