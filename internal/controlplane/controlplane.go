@@ -924,6 +924,13 @@ func NewHTTPHandler(svc ObservedService, auth RequestAuthenticator) http.Handler
 	})
 	mcpEndpoints := genmcpadapter.NewEndpoints(mcpAdapter)
 	filterMCPDiscovery(mcpEndpoints)
+	toolsCall := mcpEndpoints.ToolsCall
+	mcpEndpoints.ToolsCall = func(ctx context.Context, req any) (any, error) {
+		if observe, ok := ctx.Value(mcpToolObserverKey{}).(func(Principal)); ok {
+			ctx = context.WithValue(ctx, mcpToolAdmissionKey{}, observe)
+		}
+		return toolsCall(ctx, req)
+	}
 	mcpServer := genmcphighbay.New(
 		mcpEndpoints,
 		mux,

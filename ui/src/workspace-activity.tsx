@@ -1,10 +1,10 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { agentActivityTone, agentReportStep, lastAgentReportLine, selectActivityRows } from "./domain/activity";
+import { agentActivityRestartLabel, agentActivityTone, agentReportStep, lastAgentReportLine, selectActivityRows } from "./domain/activity";
 import type { MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
-  canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole, needsYouLabel,
+  canStartRoleSession, firstTurnWithoutTools, formatSenderName, isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
   TeamRoleState, WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
@@ -308,11 +308,13 @@ function describeAgent(
     id: "recovery", label: "Start", disabled: disabled || agents.state.teamActionPending,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
   } : undefined;
-  const restart = canRestartErroredRole(role) ? {
-    id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : "Restart",
+  const { state } = work;
+  const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
+  const restartLabel = agentActivityRestartLabel(role, state, name);
+  const restart = restartLabel !== undefined ? {
+    id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
     disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
-  const { state } = work;
   const stopped = state.type === "stopped";
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
@@ -328,12 +330,13 @@ function describeAgent(
     question: "Waiting for you in terminal",
     silent: "Not responding",
     error: "Stopped with an error",
+    first_turn_without_tools: firstTurnWithoutTools(name),
     input: needsYouLabel,
   }[state.value.status];
   const tone = agentActivityTone(state);
   const action = tone === "you" ? terminal : undefined;
   const recovery = state.type === "stopped" ? restart ?? start
-    : state.type === "current" && state.value.status === "error" ? restart : undefined;
+    : firstTurnRecovery || (state.type === "current" && state.value.status === "error") ? restart : undefined;
 
   // A browser send can report immediate delivery before the next workspace read.
   const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
@@ -372,7 +375,7 @@ function describeAgent(
   return {
     row: {
       title: name,
-      detail: sent ?? (tone === "working" ? step?.title ?? detail : detail),
+      detail: firstTurnRecovery ? "First turn used no Highbay tools" : sent ?? (tone === "working" ? step?.title ?? detail : detail),
       tone, count: step?.count, action: recovery ?? action,
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,

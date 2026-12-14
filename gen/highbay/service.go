@@ -1603,7 +1603,7 @@ type BuildWorker struct {
 }
 
 // A managed or attached session needs the owner. The worker's handle
-// identifies the terminal to open.
+// identifies the session that needs input or recovery.
 type BuildWorkerBlockBranchNeedsAttention struct {
 	// The request or condition observed in the session.
 	Reason string
@@ -6302,6 +6302,10 @@ type TeamRoleState struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability RoleAvailability
+	// Whether a running managed role finished its first assigned turn before
+	// making an admitted Highbay tool call. A later tool call clears this
+	// observation.
+	FirstTurnWithoutTools bool
 	// Registered role.
 	Role string
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -10240,8 +10244,8 @@ func validatejsonBuildWorkerBlockBranchNeedsAttentionTransport(value *jsonBuildW
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if value.Reason != nil {
-		if !(*value.Reason == "auth" || *value.Reason == "permission" || *value.Reason == "question" || *value.Reason == "silent" || *value.Reason == "unknown" || *value.Reason == "error") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+		if !(*value.Reason == "auth" || *value.Reason == "permission" || *value.Reason == "question" || *value.Reason == "silent" || *value.Reason == "unknown" || *value.Reason == "error" || *value.Reason == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return err
@@ -12375,8 +12379,8 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "silent" || *value.Status == "error" || *value.Status == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
+		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "silent" || *value.Status == "error" || *value.Status == "input" || *value.Status == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "first_turn_without_tools"}))
 		}
 	}
 	for _, e := range value.Steps {
@@ -23216,6 +23220,10 @@ type jsonTeamRoleStateTransport struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *jsonRoleAvailabilityTransport `json:"availability"`
+	// Whether a running managed role finished its first assigned turn before
+	// making an admitted Highbay tool call. A later tool call clears this
+	// observation.
+	FirstTurnWithoutTools *bool `json:"first_turn_without_tools"`
 	// Registered role.
 	Role *string `json:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -23281,6 +23289,9 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	}
 	if value.Availability == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("availability", "body"))
+	}
+	if value.FirstTurnWithoutTools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("first_turn_without_tools", "body"))
 	}
 	if value.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
@@ -26877,8 +26888,8 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 		}
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "silent" || *value.Kind == "unknown" || *value.Kind == "error") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "silent" || *value.Kind == "unknown" || *value.Kind == "error" || *value.Kind == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return err
@@ -29197,8 +29208,8 @@ func validateBuildWorkerBlockerOriginal(value *BuildWorkerBlocker) (err error) {
 
 // validateBuildWorkerBlockBranchNeedsAttentionOriginal checks the original typed value before JSON conversion.
 func validateBuildWorkerBlockBranchNeedsAttentionOriginal(value *BuildWorkerBlockBranchNeedsAttention) (err error) {
-	if !(value.Reason == "auth" || value.Reason == "permission" || value.Reason == "question" || value.Reason == "silent" || value.Reason == "unknown" || value.Reason == "error") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+	if !(value.Reason == "auth" || value.Reason == "permission" || value.Reason == "question" || value.Reason == "silent" || value.Reason == "unknown" || value.Reason == "error" || value.Reason == "first_turn_without_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
 	}
 	return err
 }
@@ -31473,8 +31484,8 @@ func validateCurrentAgentActivityOriginal(value *CurrentAgentActivity) (err erro
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "value"))
 	}
-	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "silent" || value.Status == "error" || value.Status == "input") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
+	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "silent" || value.Status == "error" || value.Status == "input" || value.Status == "first_turn_without_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "first_turn_without_tools"}))
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -35734,8 +35745,8 @@ func validateWorkspaceAgentRequestOriginal(value *WorkspaceAgentRequest) (err er
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
-	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "silent" || value.Kind == "unknown" || value.Kind == "error") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "silent" || value.Kind == "unknown" || value.Kind == "error" || value.Kind == "first_turn_without_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
 	}
 	return err
 }
@@ -83269,20 +83280,21 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
-			Role:             &in.Role,
-			ServiceKey:       in.ServiceKey,
-			Handle:           &in.Handle,
-			HasTerminal:      &in.HasTerminal,
-			TerminalManaged:  &in.TerminalManaged,
-			State:            &in.State,
-			StateSince:       in.StateSince,
-			Attention:        &in.Attention,
-			Assignment:       &in.Assignment,
-			AttachedClient:   in.AttachedClient,
-			ActiveChangeID:   in.ActiveChangeID,
-			Activity:         in.Activity,
-			ActivitySince:    in.ActivitySince,
-			ObservedActivity: in.ObservedActivity,
+			FirstTurnWithoutTools: &in.FirstTurnWithoutTools,
+			Role:                  &in.Role,
+			ServiceKey:            in.ServiceKey,
+			Handle:                &in.Handle,
+			HasTerminal:           &in.HasTerminal,
+			TerminalManaged:       &in.TerminalManaged,
+			State:                 &in.State,
+			StateSince:            in.StateSince,
+			Attention:             &in.Attention,
+			Assignment:            &in.Assignment,
+			AttachedClient:        in.AttachedClient,
+			ActiveChangeID:        in.ActiveChangeID,
+			Activity:              in.Activity,
+			ActivitySince:         in.ActivitySince,
+			ObservedActivity:      in.ObservedActivity,
 		}
 		availability := jsonRoleAvailabilityTransport(in.Availability)
 		body.Availability = &availability
@@ -83338,20 +83350,21 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
-			Role:             &in.Role,
-			ServiceKey:       in.ServiceKey,
-			Handle:           &in.Handle,
-			HasTerminal:      &in.HasTerminal,
-			TerminalManaged:  &in.TerminalManaged,
-			State:            &in.State,
-			StateSince:       in.StateSince,
-			Attention:        &in.Attention,
-			Assignment:       &in.Assignment,
-			AttachedClient:   in.AttachedClient,
-			ActiveChangeID:   in.ActiveChangeID,
-			Activity:         in.Activity,
-			ActivitySince:    in.ActivitySince,
-			ObservedActivity: in.ObservedActivity,
+			FirstTurnWithoutTools: &in.FirstTurnWithoutTools,
+			Role:                  &in.Role,
+			ServiceKey:            in.ServiceKey,
+			Handle:                &in.Handle,
+			HasTerminal:           &in.HasTerminal,
+			TerminalManaged:       &in.TerminalManaged,
+			State:                 &in.State,
+			StateSince:            in.StateSince,
+			Attention:             &in.Attention,
+			Assignment:            &in.Assignment,
+			AttachedClient:        in.AttachedClient,
+			ActiveChangeID:        in.ActiveChangeID,
+			Activity:              in.Activity,
+			ActivitySince:         in.ActivitySince,
+			ObservedActivity:      in.ObservedActivity,
 		}
 		availability := jsonRoleAvailabilityTransport(in.Availability)
 		body.Availability = &availability
@@ -83411,21 +83424,22 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 	}
 	{
 		out = &TeamRoleState{
-			Availability:     RoleAvailability(*body.Availability),
-			Role:             *body.Role,
-			ServiceKey:       body.ServiceKey,
-			Handle:           *body.Handle,
-			HasTerminal:      *body.HasTerminal,
-			TerminalManaged:  *body.TerminalManaged,
-			State:            *body.State,
-			StateSince:       body.StateSince,
-			Attention:        *body.Attention,
-			Assignment:       *body.Assignment,
-			AttachedClient:   body.AttachedClient,
-			ActiveChangeID:   body.ActiveChangeID,
-			Activity:         body.Activity,
-			ActivitySince:    body.ActivitySince,
-			ObservedActivity: body.ObservedActivity,
+			Availability:          RoleAvailability(*body.Availability),
+			FirstTurnWithoutTools: *body.FirstTurnWithoutTools,
+			Role:                  *body.Role,
+			ServiceKey:            body.ServiceKey,
+			Handle:                *body.Handle,
+			HasTerminal:           *body.HasTerminal,
+			TerminalManaged:       *body.TerminalManaged,
+			State:                 *body.State,
+			StateSince:            body.StateSince,
+			Attention:             *body.Attention,
+			Assignment:            *body.Assignment,
+			AttachedClient:        body.AttachedClient,
+			ActiveChangeID:        body.ActiveChangeID,
+			Activity:              body.Activity,
+			ActivitySince:         body.ActivitySince,
+			ObservedActivity:      body.ObservedActivity,
 		}
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
@@ -99101,21 +99115,22 @@ func decodeTeamRoleProgressTransportToTeamRoleProgress(v *jsonTeamRoleProgressTr
 
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
-		Availability:     RoleAvailability(*v.Availability),
-		Role:             *v.Role,
-		ServiceKey:       v.ServiceKey,
-		Handle:           *v.Handle,
-		HasTerminal:      *v.HasTerminal,
-		TerminalManaged:  *v.TerminalManaged,
-		State:            *v.State,
-		StateSince:       v.StateSince,
-		Attention:        *v.Attention,
-		Assignment:       *v.Assignment,
-		AttachedClient:   v.AttachedClient,
-		ActiveChangeID:   v.ActiveChangeID,
-		Activity:         v.Activity,
-		ActivitySince:    v.ActivitySince,
-		ObservedActivity: v.ObservedActivity,
+		Availability:          RoleAvailability(*v.Availability),
+		FirstTurnWithoutTools: *v.FirstTurnWithoutTools,
+		Role:                  *v.Role,
+		ServiceKey:            v.ServiceKey,
+		Handle:                *v.Handle,
+		HasTerminal:           *v.HasTerminal,
+		TerminalManaged:       *v.TerminalManaged,
+		State:                 *v.State,
+		StateSince:            v.StateSince,
+		Attention:             *v.Attention,
+		Assignment:            *v.Assignment,
+		AttachedClient:        v.AttachedClient,
+		ActiveChangeID:        v.ActiveChangeID,
+		Activity:              v.Activity,
+		ActivitySince:         v.ActivitySince,
+		ObservedActivity:      v.ObservedActivity,
 	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
@@ -107199,20 +107214,21 @@ func encodeTeamRoleProgressToTeamRoleProgressTransport(v *TeamRoleProgress) *jso
 
 func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRoleStateTransport {
 	res := &jsonTeamRoleStateTransport{
-		Role:             &v.Role,
-		ServiceKey:       v.ServiceKey,
-		Handle:           &v.Handle,
-		HasTerminal:      &v.HasTerminal,
-		TerminalManaged:  &v.TerminalManaged,
-		State:            &v.State,
-		StateSince:       v.StateSince,
-		Attention:        &v.Attention,
-		Assignment:       &v.Assignment,
-		AttachedClient:   v.AttachedClient,
-		ActiveChangeID:   v.ActiveChangeID,
-		Activity:         v.Activity,
-		ActivitySince:    v.ActivitySince,
-		ObservedActivity: v.ObservedActivity,
+		FirstTurnWithoutTools: &v.FirstTurnWithoutTools,
+		Role:                  &v.Role,
+		ServiceKey:            v.ServiceKey,
+		Handle:                &v.Handle,
+		HasTerminal:           &v.HasTerminal,
+		TerminalManaged:       &v.TerminalManaged,
+		State:                 &v.State,
+		StateSince:            v.StateSince,
+		Attention:             &v.Attention,
+		Assignment:            &v.Assignment,
+		AttachedClient:        v.AttachedClient,
+		ActiveChangeID:        v.ActiveChangeID,
+		Activity:              v.Activity,
+		ActivitySince:         v.ActivitySince,
+		ObservedActivity:      v.ObservedActivity,
 	}
 	availability := jsonRoleAvailabilityTransport(v.Availability)
 	res.Availability = &availability
@@ -114144,7 +114160,7 @@ func validateBuildTargetProgressJSONValue8(path string, value any, description s
 	case "ended_managed":
 		return validateBuildTargetProgressJSONValue9(path, branch, "")
 	case "needs_attention":
-		return validateBuildTargetProgressJSONValue10(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
+		return validateBuildTargetProgressJSONValue10(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
 	case "unavailable":
 		return validateBuildTargetProgressJSONValue11(path, branch, "")
 	case "working_copy_review":
@@ -137600,6 +137616,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "first_turn_without_tools":
+			if err := validateAgentBuildReportSubjectJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether a running managed role finished its first assigned turn before making an admitted Highbay tool call. A later tool call clears this observation.",
+			); err != nil {
+				return err
+			}
 		case "handle":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -137688,6 +137711,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"availability",
 				"channel_read_seq",
 				"choice",
+				"first_turn_without_tools",
 				"handle",
 				"has_terminal",
 				"launched",

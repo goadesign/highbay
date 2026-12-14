@@ -14508,7 +14508,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
 		JSONType:    "object",
-		Description: "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.",
+		Description: "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -76816,7 +76816,7 @@ func validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(path stri
 	case "ended_managed":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "needs_attention":
-		return validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
+		return validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
 	case "unavailable":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "working_copy_review":

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -615,7 +616,10 @@ func (s *Server) runRole(
 		labels[labelLaunchEffort] = *choice.Thinking
 	}
 	if role.Role == "guide" {
+		started := time.Now()
 		guideLock, lockErr := s.state.LockGuideLaunch(ctx)
+		trace.SpanFromContext(ctx).AddEvent("agent.guide_launch_lock",
+			trace.WithAttributes(attribute.Int64("elapsed_us", time.Since(started).Microseconds())))
 		if lockErr != nil {
 			return userTeamError(stateUnavailable(ctx, "register_guide", lockErr))
 		}
@@ -626,6 +630,14 @@ func (s *Server) runRole(
 		}()
 	}
 	s.team.observed.clearWorkerActivity(role)
+	var observedAddress string
+	switch role.Role {
+	case "guide", "skeptic", "builder", "test_writer":
+		tasked := role.Role != "guide" || (launch.firstTask != nil && launch.firstTask.instruction != "")
+		finish := s.team.observed.beginManagedLaunch(role, tasked)
+		defer func() { finish(observedAddress) }()
+	}
+	started := time.Now()
 	created, err := client.Run(ctx, hc.RunRequest{
 		Argv:          argv,
 		Cwd:           role.Folder,
@@ -640,6 +652,10 @@ func (s *Server) runRole(
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
+	trace.SpanFromContext(ctx).AddEvent("agent.terminal_started",
+		trace.WithAttributes(attribute.String("herdr.terminal", created.Address),
+			attribute.String("team.role", role.Role), attribute.Int64("elapsed_us", time.Since(started).Microseconds())))
+	started = time.Now()
 	if bindErr := s.state.bindAgentSession(role.Handle, created.Address); bindErr != nil {
 		return userTeamError(stateUnavailable(ctx, "bind_agent",
 			errors.Join(s.recordWriteFailure(bindErr), s.removeTerminal(ctx, client, created))))
@@ -647,6 +663,10 @@ func (s *Server) runRole(
 	if role.Role == "guide" {
 		s.team.observed.guideBegan(choice.Client)
 	}
+	observedAddress = created.Address
+	trace.SpanFromContext(ctx).AddEvent("agent.terminal_bound",
+		trace.WithAttributes(attribute.String("herdr.terminal", observedAddress),
+			attribute.Int64("elapsed_us", time.Since(started).Microseconds())))
 	return nil
 }
 

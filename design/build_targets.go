@@ -187,9 +187,9 @@ var BuildWorkerBlocker = Type("BuildWorkerBlocker", func() {
 		Meta("oneof:type:field", "kind")
 		Attribute("ended_managed", EndedManagedWorker)
 		Attribute("needs_attention", func() {
-			Description("A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
+			Description("A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
 			Attribute("reason", String, "The request or condition observed in the session.", func() {
-				Enum("auth", "permission", "question", "silent", "unknown", "error")
+				Enum("auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools")
 			})
 			Required("reason")
 		})

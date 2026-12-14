@@ -290,6 +290,11 @@ func (s *Server) Handler(application http.Handler) http.Handler {
 			mux.ServeHTTP(w, r)
 			return
 		}
+		if address := r.Header.Get(ManagedTerminalHeader); validTerminalAddress(address) {
+			r = r.WithContext(controlplane.WithMCPToolObserver(r.Context(), func(principal controlplane.Principal) {
+				s.team.observed.managedToolAdmitted(principal.CallerID, address)
+			}))
+		}
 		application.ServeHTTP(w, r)
 	})
 }

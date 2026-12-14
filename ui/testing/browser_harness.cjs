@@ -1573,6 +1573,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Designing your request' && location.search.startsWith('?change=')");
   const savedHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
+  await checkFirstManagedTurnRecovery(tab, input);
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
   let opened = false;
   if (id) {
@@ -1824,6 +1825,50 @@ async function runFirstBriefScenario(dt, input, facts) {
   }
   facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: opened && !read.timed_out };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkFirstManagedTurnRecovery uses the first request's actual managed
+// launch and restarts it through the workspace before the Architect opens it.
+async function checkFirstManagedTurnRecovery(tab, input) {
+  const completion = await fetch(input.origin + "/__test/finish-first-agent-turn", { method: "POST" });
+  if (!completion.ok) throw new Error("Could not report the managed Architect's first completed turn");
+  const needsYou = 'document.getElementById("highbay-needs-you-toggle")';
+  const restart = `Array.from(document.querySelectorAll(".workspace-activity-panel [data-activity-recovery]"))
+    .find((button) => button.textContent.trim() === "Restart Architect")`;
+  const openTray = async () => {
+    if (!(await evaluate(tab, 'document.getElementById("highbay-needs-you-tray") !== null'))) {
+      await evaluate(tab, `(${needsYou}).click(), true`);
+    }
+    if ((await until(tab, 'document.getElementById("highbay-needs-you-tray")?.textContent.includes("Finished the first turn without using Highbay")')).timed_out) {
+      throw new Error("Needs you did not show the Architect's completed turn");
+    }
+  };
+  if ((await until(tab, `(${needsYou}) !== null &&
+    document.querySelector("main")?.textContent.includes("The Architect hasn’t opened this request")`)).timed_out) {
+    throw new Error("The first turn without Highbay tools did not ask for recovery");
+  }
+  await openTray();
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-needs-you", openTray);
+  const beforeReload = await evaluate(tab, "performance.timeOrigin");
+  await tab.dt.send("Page.reload", {}, tab.sessionId);
+  if ((await until(tab, `performance.timeOrigin !== ${beforeReload} && (${needsYou}) !== null`)).timed_out) {
+    throw new Error("The recovery notice disappeared when the request reopened");
+  }
+  await openTray();
+  await evaluate(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray button"))
+    .find((button) => button.textContent.trim() === "Open activity").click(), true`);
+  if ((await until(tab, `(${restart}) !== undefined && document.activeElement === (${restart}) &&
+    document.querySelector(".workspace-activity-panel")?.textContent.includes("The Architect finished its first turn without using Highbay")`)).timed_out) {
+    throw new Error("Open activity did not reveal and focus Restart Architect");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-recovery");
+  await evaluate(tab, `(${restart}).click(), true`);
+  if ((await until(tab, `(${restart}) === undefined && (${needsYou}) === null`)).timed_out) {
+    const details = await evaluate(tab, 'document.querySelector(".workspace-activity-panel")?.innerText');
+    throw new Error("Restart Architect did not clear the recovery notice. " + details);
+  }
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-restarted");
+  await setViewport(tab, 1440, 900);
 }
 
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository

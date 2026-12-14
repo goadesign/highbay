@@ -52,6 +52,8 @@ type (
 		notices map[assignmentNoticeKey]assignmentDelivery
 		// requests records the activity of authenticated assignment recipients.
 		requests map[string]roleRequests
+		// launches follows the first assigned turn of each current managed session.
+		launches map[string]*managedLaunch
 		// processes is the latest OS process snapshot by process ID, and
 		// children its parent-to-children index. processesKnown is false
 		// when the last snapshot could not be taken; the snapshot then says
@@ -68,6 +70,9 @@ type (
 	observedTerminal struct {
 		hc.Terminal
 		statusObservedAt time.Time
+		// completedTurn is the last turn that ended with Herdr's done status.
+		// Other turn endings can mean a permission pause, interruption, or exit.
+		completedTurn uint64
 	}
 	// roleActivity binds the step to its worker assignment when observed.
 	roleActivity struct {
@@ -139,16 +144,20 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 		case hc.Created:
 			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Restarted:
+			o.finishManagedLaunch(update.Terminal)
 			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Lost:
+			o.finishManagedLaunch(update.Terminal)
 			terminal.Reason, terminal.ExitCode, terminal.Signal = change.End.Reason, change.End.ExitCode, change.End.Signal
 			terminal.PID, terminal.Foreground = 0, nil
 			terminal.StatusMS, terminal.statusObservedAt = 0, time.Time{}
 		case hc.Finished:
+			o.finishManagedLaunch(update.Terminal)
 			terminal.State, terminal.FinishedMS = hc.StateFinished, change.End.FinishedMS
 			terminal.Reason, terminal.ExitCode, terminal.Signal = change.End.Reason, change.End.ExitCode, change.End.Signal
 			terminal.Foreground = nil
 		case hc.Removed:
+			o.finishManagedLaunch(update.Terminal)
 			delete(o.terminals, update.Terminal)
 			return
 		case hc.StatusChanged:
@@ -159,6 +168,9 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			o.clearGuideActivityIfWaiting(terminal.Terminal)
 		case hc.TurnEnded:
 			terminal.Turn = change.Turn
+			if change.State == "done" {
+				terminal.completedTurn = change.Turn
+			}
 		case hc.TitleChanged:
 			terminal.Title = change.Title
 		case hc.LabelsChanged:
@@ -167,6 +179,7 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			}
 			terminal.Labels = change.Labels
 			if change.Labels[labelProject] != project {
+				o.finishManagedLaunch(update.Terminal)
 				delete(o.terminals, update.Terminal)
 				return
 			}
@@ -183,9 +196,17 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 
 // replaceTerminals installs a whole snapshot. o.mu is held.
 func (o *teamObservation) replaceTerminals(terminals []hc.Terminal) {
+	previous := o.terminals
 	o.terminals = make(map[string]observedTerminal, len(terminals))
 	for _, terminal := range terminals {
-		o.terminals[terminal.Address] = observedTerminal{Terminal: terminal}
+		observed := observedTerminal{Terminal: terminal}
+		if turn := previous[terminal.Address].completedTurn; turn <= terminal.Turn {
+			observed.completedTurn = turn
+		}
+		if terminal.State == hc.StateLive && statusWord(terminal.Status) == "done" {
+			observed.completedTurn = terminal.Turn
+		}
+		o.terminals[terminal.Address] = observed
 		o.clearGuideActivityIfWaiting(terminal)
 	}
 	o.terminalsKnown = true
@@ -520,6 +541,7 @@ func (o *teamObservation) observeRole(
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
 		if state.TerminalManaged {
 			state.Launched = readManagedLaunch(live[0].Labels)
+			state.FirstTurnWithoutTools = state.Availability == "running" && o.needsManagedToolRecovery(role, live[0])
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)

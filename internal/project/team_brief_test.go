@@ -3,8 +3,11 @@ package project
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -13,6 +16,102 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestArchitectFirstAssignedTurn follows a manually started Architect through
+// delivery of a saved brief, terminal events, and real MCP request admission.
+func TestArchitectFirstAssignedTurn(t *testing.T) {
+	server, fakes := teamServer(t)
+	ctx := userContext(server.state)
+	require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}))
+	observeCore(t, server, fakes)
+	finishTurn := func(turn uint64, state string) {
+		terminal, known := fakes.core.record("t1")
+		require.True(t, known)
+		terminal.Turn = max(terminal.Turn, turn)
+		terminal.Status, terminal.Reported = &hc.Status{State: state}, true
+		fakes.core.change(terminal, hc.StatusChanged{Status: terminal.Status, Reported: true})
+		fakes.core.change(terminal, hc.TurnEnded{Turn: turn, State: state})
+		require.Eventually(t, func() bool {
+			observed := &server.team.observed
+			observed.mu.RLock()
+			defer observed.mu.RUnlock()
+			return observed.terminals["t1"].Turn == turn
+		}, 3*time.Second, 10*time.Millisecond, "the supervisor did not observe the turn")
+	}
+	cp, err := newControlPlaneFixture(controlplane.Options{
+		CardsDir: server.state.CardsDir(), WorkspaceDir: server.state.Record.Directory,
+		Team:              &controlplane.TeamBinding{Owner: server.state.Record.Owner, Service: server},
+		OperationObserver: server.BeginOperation,
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, cp.Close()) })
+	warning := func() bool {
+		workspace, err := cp.GetWorkspace(ctx)
+		require.NoError(t, err)
+		for _, waiting := range workspace.Waiting {
+			if request, ok := waiting.Request.AsAgent(); ok && request.Kind == "first_turn_without_tools" {
+				return true
+			}
+		}
+		return false
+	}
+	finishTurn(1, "done")
+	assert.False(t, warning(), "an idle manual start should not ask for recovery")
+
+	handler := server.Handler(controlplane.NewHTTPHandler(cp, server.Authenticate))
+	token, err := readCredential(server.state.AgentFile(roleOf(t, server, "guide").Handle))
+	require.NoError(t, err)
+	frame := func(body, launch string) string {
+		request := httptest.NewRequest(http.MethodPost, server.state.Origin()+"/mcp", strings.NewReader(body))
+		request.Header.Set("Authorization", "Bearer "+token)
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("MCP-Protocol-Version", "2025-11-25")
+		request.Header.Set("X-Highbay-Terminal", launch)
+		reply := httptest.NewRecorder()
+		handler.ServeHTTP(reply, request)
+		return reply.Body.String()
+	}
+	launch := "t1"
+	const listChanges = `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_changes","arguments":{}}}`
+	assert.Contains(t, frame(listChanges, launch), `"structuredContent"`, "an unrelated tool call preceded the brief")
+
+	require.NoError(t, server.WakeArchitect(ctx, "change-1", nil))
+	finishTurn(1, "done")
+	finishTurn(2, "blocked")
+	assert.False(t, warning(), "an old completion or a permission pause should not ask for restart")
+
+	assert.Contains(t, frame(`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"highbay://golden-path"}}`, launch), `"contents"`)
+	assert.Contains(t, frame(listChanges, "t99"), `"structuredContent"`)
+	finishTurn(3, "done")
+	assert.True(t, warning(), "the delivered brief's first completed turn used only an MCP resource")
+	assert.Contains(t, frame(listChanges, launch), `"structuredContent"`)
+	assert.False(t, warning(), "a later admitted call from the same launch clears recovery")
+}
+
+// TestManagedToolCallBeforeRunReturns checks the first tool call even if
+// the request arrives before Herdr returns the terminal's address.
+func TestManagedToolCallBeforeRunReturns(t *testing.T) {
+	role := teamRole{Role: "builder", Handle: "builder"}
+	terminal := observedTerminal{
+		Terminal: hc.Terminal{Address: "t2"}, completedTurn: 1,
+	}
+	for _, test := range []struct {
+		name    string
+		caller  string
+		warning bool
+	}{
+		{name: "the newly launched terminal used Highbay", caller: "t2"},
+		{name: "a superseded terminal used Highbay", caller: "t1", warning: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var observed teamObservation
+			finish := observed.beginManagedLaunch(role, true)
+			observed.managedToolAdmitted(role.Handle, test.caller)
+			finish(terminal.Address)
+			assert.Equal(t, test.warning, observed.needsManagedToolRecovery(role, terminal))
+		})
+	}
+}
 
 // TestWakeArchitect delivers a saved brief through the first task of a new
 // Architect or one channel notice to an attached Architect.

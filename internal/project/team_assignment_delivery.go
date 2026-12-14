@@ -216,14 +216,21 @@ func (o *teamObservation) finishRoleRequest(handle string, now time.Time) {
 	o.requests[handle] = requests
 }
 
-// retainRoleRequests forgets activity after a recipient leaves the project
-// roster. An admitted request can still finish under an older role binding.
-func (o *teamObservation) retainRoleRequests(guide string, roles []teamRole) {
+// retainAssignmentRecipients forgets launch and request activity after a
+// recipient leaves the project roster. An admitted request can still finish
+// under an older role binding.
+func (o *teamObservation) retainAssignmentRecipients(guide string, roles []teamRole) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	maps.DeleteFunc(o.requests, func(handle string, requests roleRequests) bool {
-		return requests.active == 0 && handle != guide && !slices.ContainsFunc(roles, func(role teamRole) bool {
+	retired := func(handle string) bool {
+		return handle != guide && !slices.ContainsFunc(roles, func(role teamRole) bool {
 			return role.Handle == handle
 		})
+	}
+	maps.DeleteFunc(o.requests, func(handle string, requests roleRequests) bool {
+		return requests.active == 0 && retired(handle)
+	})
+	maps.DeleteFunc(o.launches, func(handle string, _ *managedLaunch) bool {
+		return retired(handle)
 	})
 }

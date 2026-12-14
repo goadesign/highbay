@@ -20,6 +20,13 @@ type CallerKind string
 // always returns a completion callback that the endpoint calls when work returns.
 type OperationObserver func(Principal) func()
 
+// mcpToolObserverKey identifies an observer to invoke after a decoded MCP
+// tool call passes the ordinary operation policy.
+type mcpToolObserverKey struct{}
+
+// mcpToolAdmissionKey carries the observer only while dispatching tools/call.
+type mcpToolAdmissionKey struct{}
+
 // BeginOperation implements the observation part of the transport service.
 func (observe OperationObserver) BeginOperation(principal Principal) func() {
 	return observe(principal)
@@ -160,6 +167,13 @@ func OperationAllowed(kind CallerKind, operation string) bool {
 	return false
 }
 
+// WithMCPToolObserver observes admitted tools/call requests on this connection.
+// Resource reads and direct HTTP operations use the same policy, but do not
+// enter through the MCP tools/call endpoint.
+func WithMCPToolObserver(ctx context.Context, observe func(Principal)) context.Context {
+	return context.WithValue(ctx, mcpToolObserverKey{}, observe)
+}
+
 // authorizeOperation refuses before the operation touches domain state.
 func authorizeOperation(
 	name string, next goa.Endpoint, recorder trace.Tracer, begin operationActivity,
@@ -178,6 +192,9 @@ func authorizeOperation(
 		principal, ok := PrincipalFromContext(ctx)
 		if !ok || !OperationAllowed(principal.Kind, name) {
 			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
+		}
+		if admitted, ok := ctx.Value(mcpToolAdmissionKey{}).(func(Principal)); ok {
+			admitted(principal)
 		}
 		defer observe(principal)()
 		var accepted bool

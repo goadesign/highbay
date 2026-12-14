@@ -28,6 +28,7 @@ const agentRequestLabels: Readonly<Record<WorkspaceAgentRequest["kind"], string>
   silent: "Not responding",
   unknown: "Input needed",
   error: "Recovery",
+  first_turn_without_tools: "Recovery",
 };
 
 export interface NeedsYouTrayProps {
@@ -268,8 +269,8 @@ export function NeedsYouTray({
                     const role = roles.find((item) => item.handle === req.handle);
                     const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
 
-                    if (req.kind === "error") {
-                      const detail = role?.activity !== undefined && role.activity !== ""
+                    if (req.kind === "error" || req.kind === "first_turn_without_tools") {
+                      const detail = req.kind === "error" && role?.activity !== undefined && role.activity !== ""
                         ? role.activity
                         : req.summary;
                       return (
@@ -277,7 +278,7 @@ export function NeedsYouTray({
                           <div className="needs-you-tray-meta">
                             <RoleAvatar role={req.role} />
                             <strong>{name}</strong>
-                            <Badge variant="warning">{agentRequestLabels.error}</Badge>
+                            <Badge variant="warning">{agentRequestLabels[req.kind]}</Badge>
                           </div>
                           <p className="needs-you-tray-detail">{detail}</p>
                           <div className="needs-you-tray-actions">

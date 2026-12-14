@@ -9,7 +9,7 @@ import {
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
-  formatSenderName, isConfigurableAgentRole, roleOwesErrorRecovery, serverRoleAttentionByHandle,
+  formatSenderName, isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
@@ -136,7 +136,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (state.restartErrorHandle !== null) {
       const roleAttention = serverRoleAttentionByHandle(waiting);
       const matching = roles.find((item) => item.handle === state.restartErrorHandle);
-      if (matching === undefined || !roleOwesErrorRecovery(matching, roleAttention)) {
+      if (matching === undefined || !roleOwesRestart(matching, roleAttention)) {
         clearRestartError();
       }
     }
