@@ -24,6 +24,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitenv"
+	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
@@ -32,6 +33,8 @@ type (
 	studioListedModule struct {
 		// Path is the module import path.
 		Path string
+		// Dir is the resolved directory of a local replacement.
+		Dir string
 		// Version is the resolved module version; empty for the main module.
 		Version string
 		// Sum is the h1 checksum of the resolved module archive.
@@ -155,6 +158,11 @@ func stageContractClosureParent(baseModuleDir, dstDir, suiteRel string) error {
 			if d.Name() == ".git" || slashRel == suiteRel {
 				return filepath.SkipDir
 			}
+			if _, err := os.Lstat(filepath.Join(full, "go.mod")); err == nil {
+				return filepath.SkipDir
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
 			return nil
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
@@ -215,11 +223,8 @@ func stageSuiteModuleTree(srcModuleDir, dstModuleDir string) error {
 	})
 }
 
-// validateStudioSuiteManifest ensures stagedParentDir/go.mod contains no local
-// directory replace directives, and suiteModuleDir/go.mod replaces the parent
-// module only with expectedParentRel (typically "..") whenever it requires the
-// parent module, with no versioned override of the parent module and no other
-// local directory replace directive that could escape the stripped parent.
+// validateStudioSuiteManifest admits only directory replacements staged in the
+// agreed parent and the path from this suite to that parent.
 func validateStudioSuiteManifest(stagedParentDir, suiteModuleDir, expectedParentRel string) error {
 	parentRaw, err := os.ReadFile(filepath.Join(stagedParentDir, "go.mod"))
 	if err != nil {
@@ -232,8 +237,10 @@ func validateStudioSuiteManifest(stagedParentDir, suiteModuleDir, expectedParent
 	parentPath := parentMod.Module.Mod.Path
 	for _, rep := range parentMod.Replace {
 		if rep.New.Version == "" {
-			return fmt.Errorf("stripped parent go.mod replaces %s with local path %q, which is not permitted",
-				rep.Old.Path, rep.New.Path)
+			if _, inside := gomod.LocalReplacementDir(rep.New.Path); !inside {
+				return fmt.Errorf("stripped parent go.mod replaces %s with local path %q outside its module",
+					rep.Old.Path, rep.New.Path)
+			}
 		}
 	}
 
@@ -247,19 +254,11 @@ func validateStudioSuiteManifest(stagedParentDir, suiteModuleDir, expectedParent
 	}
 	hasParentReplace := false
 	for _, rep := range suiteMod.Replace {
-		if rep.Old.Path == parentPath {
-			if rep.Old.Version == "" && rep.New.Version == "" && path.Clean(filepath.ToSlash(rep.New.Path)) == expectedParentRel {
-				hasParentReplace = true
-				continue
-			}
-			return fmt.Errorf("suite go.mod replaces %s with %q %q; only replace %s => %s is permitted",
-				rep.Old.Path, rep.New.Path, rep.New.Version, parentPath, expectedParentRel)
+		if !designeval.AllowsSuiteReplacement(parentMod, rep, expectedParentRel) {
+			return fmt.Errorf("suite go.mod replaces %s with %q; only replace %s => %s and the agreed system's mirrored replacements are permitted",
+				rep.Old.Path, rep.New.Path, parentPath, expectedParentRel)
 		}
-		if rep.New.Version != "" {
-			continue
-		}
-		return fmt.Errorf("suite go.mod replaces %s with local path %q; only replace %s => %s is permitted",
-			rep.Old.Path, rep.New.Path, parentPath, expectedParentRel)
+		hasParentReplace = hasParentReplace || rep.Old.Path == parentPath
 	}
 	for _, req := range suiteMod.Require {
 		if req.Mod.Path == parentPath && !hasParentReplace {
@@ -389,7 +388,7 @@ func listStudioModules(ctx context.Context, tc buildToolchain, dir string) (map[
 func studioModuleIdentity(m studioListedModule) (string, error) {
 	if m.Replace != nil {
 		if m.Replace.Version == "" {
-			return "local:" + filepath.ToSlash(m.Replace.Path), nil
+			return "local:" + m.Version + "#" + filepath.ToSlash(m.Replace.Dir), nil
 		}
 		if m.Replace.Sum == "" {
 			return "", fmt.Errorf("module %s replacement %s@%s has no archive checksum", m.Path, m.Replace.Path, m.Replace.Version)
@@ -518,6 +517,9 @@ func (r *runner) prepareWrittenStudioSuite(
 	if err := stageContractClosureParent(baseModuleDir, stagedParentDir, slashRelSuite); err != nil {
 		return "", stageError(StageCompile, "Staging the agreed contract closure for the suite failed.", err)
 	}
+	if err := stageSuiteBaseReplacements(ctx, baseModuleDir, stagedParentDir); err != nil {
+		return "", stageError(StageCompile, "Staging the agreed local design dependencies failed.", err)
+	}
 	if err := stageSuiteModuleTree(suiteRawModuleDir, suiteModuleDir); err != nil {
 		return "", stageError(StageCompile, "Staging the evaluator suite module failed.", err)
 	}
@@ -553,4 +555,19 @@ func (r *runner) prepareWrittenStudioSuite(
 			fmt.Errorf("build suite: %w%s", err, excerptFile(suiteLog, "build output")))
 	}
 	return suiteBin, nil
+}
+
+// stageSuiteBaseReplacements streams selected packages from the immutable
+// base checkout into the stripped parent used by both Go module graphs.
+func stageSuiteBaseReplacements(ctx context.Context, baseDir, dest string) (err error) {
+	root, err := os.OpenRoot(baseDir)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	files, manifests, err := designeval.ReadSystemDesignFromRoot(root)
+	if err != nil {
+		return err
+	}
+	return designeval.StageContractReplacements(ctx, dest, files, manifests, designeval.SourceFromRoot(root))
 }

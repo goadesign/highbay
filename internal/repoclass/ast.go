@@ -8,7 +8,6 @@ import (
 	"go/parser"
 	"go/token"
 	"path"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -643,16 +642,6 @@ func isLegacyGoaDSLImport(impPath string) bool {
 		impPath == "goa.design/goa/http/dsl" ||
 		impPath == "goa.design/goa/grpc/design" ||
 		impPath == "goa.design/goa/grpc/dsl"
-}
-
-// isLocalReplacePath reports whether a go.mod replace target refers to a local
-// filesystem path rather than a versioned module path.
-func isLocalReplacePath(target string) bool {
-	return strings.HasPrefix(target, "./") ||
-		strings.HasPrefix(target, "../") ||
-		target == "." ||
-		target == ".." ||
-		filepath.IsAbs(target)
 }
 
 // hasGeneratedGoHeader checks the Go convention (`// Code generated ... DO NOT EDIT.`)

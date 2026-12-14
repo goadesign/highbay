@@ -137,7 +137,7 @@ func TestGenerationDiagnosticPreservesSnapshotValidationDetail(t *testing.T) {
 		{name: "missing checksum file", omitSum: true, want: "run `GOWORK=off go mod tidy`"},
 		{name: "malformed module", mod: "module (\n", want: "parse snapshot go.mod"},
 		{name: "missing design", omitDesign: true, want: "design snapshot has no design/*.go file"},
-		{name: "local replacement", mod: "module example.com/design\ngo 1.24\nreplace example.com/local => ./local\n", want: "only versioned replacements are supported"},
+		{name: "replacement outside the module", mod: "module example.com/design\ngo 1.24\nreplace example.com/local => ../local\n", want: "Highbay reads only clean replacement paths inside this module"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			files := validSnapshotStub()
@@ -152,7 +152,7 @@ func TestGenerationDiagnosticPreservesSnapshotValidationDetail(t *testing.T) {
 			}
 			ev := NewEvaluatorInDir(t.TempDir())
 			t.Cleanup(func() { assert.NoError(t, ev.Close()) })
-			_, err := ev.Generate(t.Context(), files)
+			_, err := ev.Generate(t.Context(), ModuleSnapshot{Files: files})
 			require.Error(t, err)
 			var validation *snapshotValidationError
 			require.ErrorAs(t, err, &validation)
@@ -187,7 +187,7 @@ func TestGenerationUsesPhysicalOperatorPaths(t *testing.T) {
 	require.NoError(t, err)
 	ev.finish(nil)
 	require.NoError(t, os.WriteFile(filepath.Join(work, "gocache"), []byte("a file prevents cache setup\n"), 0o600))
-	_, err = ev.Generate(t.Context(), files)
+	_, err = ev.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.ErrorContains(t, err, "create build cache directory")
 	var output *commandOutputError
 	require.ErrorAs(t, err, &output)

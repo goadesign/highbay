@@ -159,6 +159,11 @@ func lsCommittedTreeEntries(
 // (symlinks or submodules) at those closure ancestor roots.
 func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []string {
 	isImmutableTreePath := func(rel string) bool {
+		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
+			if file := base[path.Join(dir, "go.mod")]; file.mode == "100644" || file.mode == "100755" {
+				return false
+			}
+		}
 		if strings.HasPrefix(rel, "design/") ||
 			strings.HasPrefix(rel, "diagram/") ||
 			strings.HasPrefix(rel, "gen/") ||
@@ -200,6 +205,18 @@ func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []stri
 	}
 	slices.Sort(diffs)
 	return diffs
+}
+
+// nestedModuleDirs finds committed module roots below the selected module.
+func nestedModuleDirs(entries map[string]committedTreeEntry) []string {
+	var dirs []string
+	for name, file := range entries {
+		if name != "go.mod" && path.Base(name) == "go.mod" && (file.mode == "100644" || file.mode == "100755") {
+			dirs = append(dirs, path.Dir(name))
+		}
+	}
+	slices.Sort(dirs)
+	return dirs
 }
 
 // diffDesignDeps returns sorted module paths whose effective DesignDeps digest
@@ -389,6 +406,30 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 			candidateCommit, baseCommit,
 		))
 	}
+	var nestedChanges []string
+	baseNested := nestedModuleDirs(baseEntries)
+	for _, dir := range nestedModuleDirs(candEntries) {
+		if dir != designeval.TestModuleDir && !slices.Contains(baseNested, dir) {
+			return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s adds %s/go.mod; remove the new nested module and check the slice again", candidateCommit, dir))
+		}
+	}
+	for rel, entry := range candEntries {
+		if baseEntries[rel] != entry {
+			nestedChanges = append(nestedChanges, rel)
+		}
+	}
+	for rel := range baseEntries {
+		if _, present := candEntries[rel]; !present {
+			nestedChanges = append(nestedChanges, rel)
+		}
+	}
+	replacementPackages, refusal, err := studioNestedChanges(goModBytes, baseNested, nestedChanges)
+	if err != nil {
+		return err
+	}
+	if refusal != "" {
+		return genhighbay.MakeConflict(errors.New(refusal))
+	}
 	goSumBytes, hasSum, sumErr := readGitBlob(work, repo, candidateCommit, path.Join(cleanPrefix, "go.sum"))
 	if sumErr != nil {
 		return sumErr
@@ -415,10 +456,10 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		return fmt.Errorf("parse Studio base %s at %s: %w", invPath, baseCommit, err)
 	}
 
-	// 5. Verify go.mod (no local replace) and DesignDeps identity under GOWORK=off.
+	// 5. Verify DesignDeps identity against the candidate under GOWORK=off.
 	compileCtx, compileCancel := context.WithTimeout(gateCtx, studioGateCompileTimeout)
 	defer compileCancel()
-	evalRes, evalErr := c.evaluator.EvaluateSystem(compileCtx, expected, map[string]string{
+	evalRes, evalErr := c.evaluateSystemAt(compileCtx, repo, prefix, candidateCommit, expected, map[string]string{
 		"go.mod": string(goModBytes),
 		"go.sum": string(goSumBytes),
 	})
@@ -460,7 +501,11 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		return fmt.Errorf("export candidate commit %s for import boundary check: %w", candidateCommit, err)
 	}
 	modDir := filepath.Join(treeDir, filepath.FromSlash(prefix))
-	findings, err := importguard.Check(compileCtx, modDir, inv)
+	replacementPackages, err = presentReplacementPackages(modDir, replacementPackages)
+	if err != nil {
+		return fmt.Errorf("list changed replacement packages in candidate commit: %w", err)
+	}
+	findings, err := importguard.Check(compileCtx, modDir, inv, replacementPackages)
 	if err != nil {
 		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
 			return fmt.Errorf("Studio import boundary inspection interrupted: %w", err)

@@ -540,10 +540,10 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	day2Files["design/stories/flows.go"] = day2Stories
 	goSumBytes, err := os.ReadFile(filepath.Join(repo1, "go.sum"))
 	require.NoError(t, err)
-	day2Eval, err := cp1.evaluator.EvaluateSystem(t.Context(), day2Files, map[string]string{
+	day2Eval, err := cp1.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: day2Files, Manifests: map[string]string{
 		"go.mod": goMod,
 		"go.sum": string(goSumBytes),
-	})
+	}})
 	require.NoError(t, err)
 
 	day2Confirmed := confirmStudioChange(t, cp1, "chg-day2", day2Base, day2Files, goMod, twoDeps, day2Eval)

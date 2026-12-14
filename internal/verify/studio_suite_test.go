@@ -285,10 +285,11 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 
 		id, err = studioModuleIdentity(studioListedModule{
 			Path:    "example.com/parent",
-			Replace: &studioListedModule{Path: ".."},
+			Version: "v0.0.0",
+			Replace: &studioListedModule{Path: "..", Dir: "/fixtures/parent"},
 		})
 		require.NoError(t, err)
-		assert.Equal(t, "local:..", id)
+		assert.Equal(t, "local:v0.0.0#/fixtures/parent", id)
 
 		_, err = studioModuleIdentity(studioListedModule{Path: "example.com/a", Version: "v1.2.3"})
 		require.ErrorContains(t, err, "archive checksum")

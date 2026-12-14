@@ -18,6 +18,7 @@ import (
 	"golang.org/x/mod/modfile"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
 type (
@@ -472,11 +473,15 @@ func parseRootModule(
 			}
 		}
 		for _, rep := range rootModFile.Replace {
-			if rep.New.Version == "" || isLocalReplacePath(rep.New.Path) {
-				mf.LocalReplaces = append(mf.LocalReplaces, fmt.Sprintf("%s => %s", rep.Old.Path, rep.New.Path))
+			if rep.New.Version != "" {
+				continue
+			}
+			dir, inside := gomod.LocalReplacementDir(rep.New.Path)
+			if !inside || !idx.nestedModDirs[dir].Regular {
+				mf.InvalidLocalReplacements = append(mf.InvalidLocalReplacements, fmt.Sprintf("%s => %s", rep.Old.Path, rep.New.Path))
 			}
 		}
-		slices.Sort(mf.LocalReplaces)
+		slices.Sort(mf.InvalidLocalReplacements)
 		insp.Module = mf
 	} else if idx.hasHugoConfig && len(idx.rootNonTestGo) == 0 {
 		idx.nonGoEcoSet["hugo"] = true
@@ -502,9 +507,6 @@ func inspectNestedModules(
 			insp.GoldenPath.HasEvalModule = true
 			continue
 		}
-		if insp.Module != nil {
-			insp.Module.NestedModules = append(insp.Module.NestedModules, modDir)
-		}
 		if !rootIsValidGo {
 			goFiles := idx.nestedGoFiles[modDir]
 			if len(goFiles) > 0 && modPath != "" {
@@ -517,9 +519,6 @@ func inspectNestedModules(
 				})
 			}
 		}
-	}
-	if insp.Module != nil {
-		slices.Sort(insp.Module.NestedModules)
 	}
 	sort.Slice(insp.CandidateModules, func(i, j int) bool {
 		if insp.CandidateModules[i].HasServingSignal != insp.CandidateModules[j].HasServingSignal {
@@ -823,19 +822,10 @@ func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 			"Committed Go workspace file present",
 			fmt.Sprintf("Found %s; Highbay Studio builds require module isolation without committed go.work files.", strings.Join(insp.Module.GoWorkPaths, ", ")))
 	}
-	if insp.Module != nil && len(insp.Module.LocalReplaces) > 0 {
+	if insp.Module != nil && len(insp.Module.InvalidLocalReplacements) > 0 {
 		addFinding(insp, FindingLocalReplace, SeverityBlocker,
-			"Local filesystem replace directives in go.mod",
-			fmt.Sprintf("go.mod declares local replace directive(s) (%s); Highbay's design evaluator only supports versioned replacements—remove or version them before generating designs or building.", strings.Join(insp.Module.LocalReplaces, ", ")))
-	}
-	if insp.Module != nil && len(insp.Module.NestedModules) > 0 {
-		modFiles := make([]string, 0, len(insp.Module.NestedModules))
-		for _, modDir := range insp.Module.NestedModules {
-			modFiles = append(modFiles, modDir+"/go.mod")
-		}
-		addFinding(insp, FindingNestedGoModules, SeverityBlocker,
-			"Nested non-eval Go modules found",
-			fmt.Sprintf("Found nested Go module(s) (%s); Highbay Studio builds allow only root go.mod and eval/go.mod inside the selected module—open Highbay in one module or fold nested modules into root go.mod before Build.", strings.Join(modFiles, ", ")))
+			"Local replacement cannot be read inside this module",
+			fmt.Sprintf("These go.mod replacements need a clean relative directory with its own go.mod inside the selected module: %s.", strings.Join(insp.Module.InvalidLocalReplacements, ", ")))
 	}
 	if insp.Class == ClassGo && len(insp.Backend.ServingPackages) == 0 {
 		addFinding(insp, FindingNoServingEntrypoint, SeverityWarning,

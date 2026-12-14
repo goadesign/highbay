@@ -91,21 +91,21 @@ var _ = Design("Architecture", func() {
 	authored := maps.Clone(files)
 	delete(authored, "go.mod")
 	delete(authored, "go.sum")
-	evaluated, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	evaluated, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"orders": "orders_http"}, evaluated.Bindings.ServiceContainers)
 	assert.Contains(t, evaluated.Declarations, "Service:orders/Agent:order_summary")
 	assert.True(t, evaluated.Bindings.Operations[contractOperationKey("call", "orders_http", "get_order")])
 	assert.Contains(t, evaluated.DesignDeps["goa.design/plugins/v3"], testmodule.ModelPluginVersion+"#")
 
-	generated, err := testEvaluator.Generate(t.Context(), files)
+	generated, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	require.Contains(t, generated, "diagram/design.json")
 	assert.JSONEq(t, evaluated.ModelJSON, string(generated["diagram/design.json"]))
 
 	// The package named by Model is part of the agreement's authored inputs.
 	edited := testmodule.Replace(t, authored, modelPath, `Key("orders_http")`, `Key("orders_read")`)
-	refreshed, err := testEvaluator.EvaluateSystem(t.Context(), edited, manifests)
+	refreshed, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: edited, Manifests: manifests})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"orders": "orders_read"}, refreshed.Bindings.ServiceContainers)
 
@@ -153,7 +153,7 @@ var _ = Service("allocation", func() {
 	Method("reserve", func() { Result(String) })
 })
 `
-		result, err := testEvaluator.EvaluateSystem(t.Context(), conflicting, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: conflicting, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Equal(t, OutcomeSucceededWithDiagnostics, result.Outcome)
 		assert.Equal(t, map[string]string{
@@ -172,7 +172,7 @@ var _ = Service("allocation", func() {
 			"example.com/store/diagram/architecture", "example.com/store/design/architecture")
 		outside["design/architecture/model.go"] = outside[modelPath]
 		delete(outside, modelPath)
-		result, err := testEvaluator.EvaluateSystem(t.Context(), outside, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: outside, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Equal(t, OutcomeSucceededWithDiagnostics, result.Outcome)
 		assert.Contains(t, result.Declarations, "Service:orders/Method:get_order")
@@ -184,7 +184,7 @@ var _ = Service("allocation", func() {
 	t.Run("plugin validation failure reaches the caller", func(t *testing.T) {
 		rejected := testmodule.Replace(t, authored, "design/design.go",
 			`ModelContainer("Order API")`, `ModelContainer("Unwritten API")`)
-		result, err := testEvaluator.EvaluateSystem(t.Context(), rejected, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: rejected, Manifests: manifests})
 		require.Error(t, err)
 		assert.Nil(t, result)
 		assert.Contains(t, GenerationDiagnostic(err), "service orders has no corresponding container in the model")
@@ -238,7 +238,7 @@ var _ = m.Design("Architecture", "Scoped relationships", func() {
 	})
 })
 `, destination)
-			result, err := testEvaluator.Evaluate(context.Background(), testmodule.Snapshot(t, "", source))
+			result, err := testEvaluator.Evaluate(context.Background(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", source)})
 			require.NoError(t, err)
 			require.Len(t, result.Containers, 6)
 			require.Len(t, result.Edges, 2)

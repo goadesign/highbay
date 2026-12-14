@@ -33,7 +33,7 @@ func TestEvaluateSystemEnforcesMinimumModuleMatrixBeforeRunningDSL(t *testing.T)
 	validSnap := testmodule.Snapshot(t, "", minimalDesign)
 	authored := map[string]string{"design/design.go": validSnap["design/design.go"]}
 	manifests := map[string]string{"go.mod": validSnap["go.mod"], "go.sum": validSnap["go.sum"]}
-	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	assert.Contains(t, sysEval.Declarations, "Service:orders/Method:get_order")
 
@@ -56,8 +56,7 @@ var _ = API("orders", func() {})
 `)
 	_, err = testEvaluator.EvaluateSystem(
 		t.Context(),
-		map[string]string{"design/design.go": oldSnap["design/design.go"]},
-		map[string]string{"go.mod": oldSnap["go.mod"], "go.sum": oldSnap["go.sum"]},
+		SystemSnapshot{Authored: map[string]string{"design/design.go": oldSnap["design/design.go"]}, Manifests: map[string]string{"go.mod": oldSnap["go.mod"], "go.sum": oldSnap["go.sum"]}},
 	)
 	require.Error(t, err)
 	assert.True(t, FailedOnModule(err))

@@ -58,7 +58,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 		"go.sum": tidied["go.sum"],
 	}
 
-	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	for _, diagnostic := range sysEval.Diagnostics {
 		t.Errorf("%s: %s", diagnostic.Code, diagnostic.Message)
@@ -232,7 +232,7 @@ var _ = Story("An early incident draft", func() {
 })
 `,
 		}
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Equal(t, OutcomeSucceededWithDiagnostics, result.Outcome)
 		assert.Empty(t, result.ModelJSON)
@@ -260,7 +260,7 @@ var _ = Story("Early intake draft", func() {
 	})
 })
 `
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Equal(t, sysEval.ModelJSON, result.ModelJSON)
 		assert.Len(t, result.ServiceContracts, 3)
@@ -280,7 +280,7 @@ var _ = Story("Early intake draft", func() {
 		const edgeCall = `Calls("read_error_spans")`
 		require.Contains(t, draft[path], edgeCall)
 		draft[path] = strings.Replace(draft[path], edgeCall, "", 1)
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Equal(t, OutcomeSucceededWithDiagnostics, result.Outcome)
 		require.Len(t, result.Flows, 1)
@@ -298,7 +298,7 @@ var _ = Story("Early intake draft", func() {
 			Key("incident_archive")
 		})
 		Correlator = Container(`)
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Empty(t, VerifyOptionTransition("new-containers", OptionExpectation{
 			OptionLabel: "Add the incident containers",
@@ -328,7 +328,7 @@ var _ = Story("Early intake draft", func() {
 		t.Run("container changed by "+tc.name, func(t *testing.T) {
 			draft := maps.Clone(authored)
 			draft[tc.path] = replaceFixture(t, draft[tc.path], tc.before, tc.after)
-			result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+			result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 			require.NoError(t, err)
 			assert.Empty(t, VerifyOptionTransition("change-intake", OptionExpectation{
 				OptionLabel: "Change the intake container",
@@ -345,7 +345,7 @@ var _ = Story("Early intake draft", func() {
 		const path = "diagram/model/model.go"
 		draft[path] = replaceFixture(t, draft[path], `Calls("ingest_alert", "stream_timeline")`, `Calls("stream_timeline")`)
 		draft[path] = replaceFixture(t, draft[path], "Key(\"watch_timeline\")\n\t\t\tTransport(\"http\")", `Key("watch_timeline")`)
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Empty(t, result.Diagnostics, "a visual Person relationship needs no client transport")
 		assert.Contains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "intake", "stream_timeline")], "watch_timeline")
@@ -356,7 +356,7 @@ var _ = Story("Early intake draft", func() {
 		draft[path] = replaceFixture(t, draft[path], `Key("intake")`, `Key("gateway")`)
 		const storyPath = "design/stories/incidents.go"
 		draft[storyPath] = replaceFixture(t, draft[storyPath], `InContainer("intake")`, `InContainer("gateway")`)
-		result, err = testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err = testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.Empty(t, result.Diagnostics)
 		assert.Contains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "gateway", "stream_timeline")], "watch_timeline")
@@ -366,7 +366,7 @@ var _ = Story("Early intake draft", func() {
 		draft := maps.Clone(authored)
 		const path = "diagram/model/model.go"
 		draft[path] = replaceFixture(t, draft[path], "Key(\"watch_timeline\")\n\t\t\tTransport(\"http\")", "Key(\"watch_timeline\")\n\t\t\tTransport(\"grpc\")")
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnostic) bool {
 			return item.Code == "unresolved_key" && studioValue(item.TargetKey) == "watch_timeline"
@@ -378,7 +378,7 @@ var _ = Story("Early intake draft", func() {
 		draft := maps.Clone(authored)
 		const path = "diagram/model/model.go"
 		draft[path] = replaceFixture(t, draft[path], "Key(\"deploy_controller\")\n\t\tExternal()", `Key("deploy_controller")`)
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.True(t, slices.ContainsFunc(result.Diagnostics, func(item *genhighbay.StudioDesignDiagnostic) bool {
 			return item.Code == "unresolved_key" && studioValue(item.TargetKey) == "exec_rollback"
@@ -390,7 +390,7 @@ var _ = Story("Early intake draft", func() {
 		const path = "services/intake/design/design.go"
 		draft[path] = replaceFixture(t, draft[path], `StreamingResult(TimelineEvent)`, `Result(String)
 		StreamingResult(TimelineEvent)`)
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		const declaration = "Service:intake/Method:stream_timeline"
 		assert.Contains(t, result.Declarations[declaration], `"streaming_result"`)
@@ -403,7 +403,7 @@ var _ = Story("Early intake draft", func() {
 		mcpRouteDraft := maps.Clone(authored)
 		const intakePath = "services/intake/design/design.go"
 		mcpRouteDraft[intakePath] = replaceFixture(t, mcpRouteDraft[intakePath], `POST("/mcp")`, `POST("/v2/mcp")`)
-		mcpRouteEval, err := testEvaluator.EvaluateSystem(t.Context(), mcpRouteDraft, manifests)
+		mcpRouteEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: mcpRouteDraft, Manifests: manifests})
 		require.NoError(t, err)
 		assert.NotEmpty(t, sysEval.Declarations["ServiceGenerated:intake"])
 		assert.NotEqual(t, sysEval.Declarations["ServiceGenerated:intake"], mcpRouteEval.Declarations["ServiceGenerated:intake"])
@@ -450,7 +450,7 @@ var _ = Service("logs", func() {
 })
 `,
 		}
-		baseCollisionEval, err := testEvaluator.EvaluateSystem(t.Context(), collisionBase, manifests)
+		baseCollisionEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: collisionBase, Manifests: manifests})
 		require.NoError(t, err)
 		for _, svc := range []string{"orders", "payments", "mcp logs", "logs"} {
 			assert.NotEmpty(t, baseCollisionEval.Declarations["ServiceGenerated:"+svc], "missing ServiceGenerated:%s", svc)
@@ -461,7 +461,7 @@ var _ = Service("logs", func() {
 		paymentsEdited := map[string]string{
 			"design/design.go": replaceFixture(t, collisionBase["design/design.go"], `POST("/payments/v1")`, `POST("/payments/v2")`),
 		}
-		paymentsEval, err := testEvaluator.EvaluateSystem(t.Context(), paymentsEdited, manifests)
+		paymentsEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: paymentsEdited, Manifests: manifests})
 		require.NoError(t, err)
 		assert.NotEqual(t, baseCollisionEval.Declarations["ServiceGenerated:payments"], paymentsEval.Declarations["ServiceGenerated:payments"])
 		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:orders"], paymentsEval.Declarations["ServiceGenerated:orders"], "server-scoped CLI must not contaminate orders")
@@ -472,7 +472,7 @@ var _ = Service("logs", func() {
 		logsEdited := map[string]string{
 			"design/design.go": replaceFixture(t, collisionBase["design/design.go"], `POST("/logs/mcp/v1")`, `POST("/logs/mcp/v2")`),
 		}
-		logsEval, err := testEvaluator.EvaluateSystem(t.Context(), logsEdited, manifests)
+		logsEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: logsEdited, Manifests: manifests})
 		require.NoError(t, err)
 		assert.NotEqual(t, baseCollisionEval.Declarations["ServiceGenerated:logs"], logsEval.Declarations["ServiceGenerated:logs"])
 		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:mcp logs"], logsEval.Declarations["ServiceGenerated:mcp logs"], "MCP service logs must not collide with HTTP service mcp logs")
@@ -482,7 +482,7 @@ var _ = Service("logs", func() {
 		mcpLogsEdited := map[string]string{
 			"design/design.go": replaceFixture(t, collisionBase["design/design.go"], `GET("/logs/http")`, `GET("/logs/http/v2")`),
 		}
-		mcpLogsEval, err := testEvaluator.EvaluateSystem(t.Context(), mcpLogsEdited, manifests)
+		mcpLogsEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: mcpLogsEdited, Manifests: manifests})
 		require.NoError(t, err)
 		assert.NotEqual(t, baseCollisionEval.Declarations["ServiceGenerated:mcp logs"], mcpLogsEval.Declarations["ServiceGenerated:mcp logs"])
 		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:logs"], mcpLogsEval.Declarations["ServiceGenerated:logs"], "HTTP service mcp logs must not contaminate MCP service logs")
@@ -508,7 +508,7 @@ var _ = Story("A handoff in progress", func() {
 })
 `,
 		}
-		result, err := testEvaluator.EvaluateSystem(t.Context(), draft, manifests)
+		result, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
 		require.NoError(t, err)
 		require.Len(t, result.Flows, 2)
 		require.Len(t, result.Flows[0].Steps, 3)

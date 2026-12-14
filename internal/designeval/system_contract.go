@@ -109,6 +109,16 @@ type (
 		// DesignDeps holds the agreed transitive design dependency graph
 		// ("<effective_version_or_replace>#<go_sum_digest>") compared before executing eval/ DSL.
 		DesignDeps map[string]string `json:"design_deps"`
+		// Source reads local replacements from the same agreed tree as Files.
+		Source ModuleSource `json:"-"`
+	}
+
+	// SystemSnapshot is the authored design and module inputs evaluated for a
+	// Studio revision. Source supplies directory replacements at the same commit.
+	SystemSnapshot struct {
+		Authored  map[string]string
+		Manifests map[string]string
+		Source    ModuleSource
 	}
 
 	// SuiteScenario describes one repair or holdout scenario declared in eval/.
@@ -331,8 +341,9 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 // manifests). It returns the evaluated contracts and diagnostics for any
 // unresolved cross-layer references, or an error if the design cannot compile.
 func (e *Evaluator) EvaluateSystem(
-	ctx context.Context, authored, manifests map[string]string,
+	ctx context.Context, snapshot SystemSnapshot,
 ) (*SystemEvaluation, error) {
+	authored, manifests := snapshot.Authored, snapshot.Manifests
 	if err := validateModuleManifests(manifests); err != nil {
 		return nil, err
 	}
@@ -356,7 +367,8 @@ func (e *Evaluator) EvaluateSystem(
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		res, deps, err = evaluateWithMatrix(ctx, combined, workDir, e.buildCacheDir, true)
+		module := ModuleSnapshot{Files: combined, Source: snapshot.Source}
+		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true)
 		return err
 	}); err != nil {
 		return nil, err
@@ -548,6 +560,11 @@ func walkNoFollow(parent *os.File, relDir string, visit func(rel string, data []
 	entries, err := dir.ReadDir(-1)
 	if err != nil {
 		return fmt.Errorf("readdir %s: %w", relDir, err)
+	}
+	for _, entry := range entries {
+		if entry.Name() == "go.mod" && !entry.IsDir() {
+			return nil
+		}
 	}
 	slices.SortFunc(entries, func(a, b os.DirEntry) int {
 		return strings.Compare(a.Name(), b.Name())

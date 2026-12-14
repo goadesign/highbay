@@ -21,6 +21,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/verify"
 )
@@ -85,7 +86,7 @@ func TestBoundControlPlaneDefaultEvaluatorAndGeneratorIgnoreWorkspaceTMPDIRAndCl
 	})
 	require.NoError(t, err)
 
-	_, err = cp.evaluator.Evaluate(context.Background(), map[string]string{})
+	_, err = cp.evaluator.Evaluate(context.Background(), designeval.ModuleSnapshot{Files: map[string]string{}})
 	require.Error(t, err)
 
 	physCards, err := abspath.Eval(cardsDir)
@@ -99,7 +100,7 @@ func TestBoundControlPlaneDefaultEvaluatorAndGeneratorIgnoreWorkspaceTMPDIRAndCl
 
 	initGen, err := cp.makeInitGenerator(evalParent)
 	require.NoError(t, err)
-	_, err = initGen.Generate(context.Background(), map[string]string{})
+	_, err = initGen.Generate(context.Background(), designeval.ModuleSnapshot{Files: map[string]string{}})
 	require.Error(t, err)
 	entriesDuringInitGen, err := os.ReadDir(evalParent)
 	require.NoError(t, err)

@@ -19,6 +19,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -165,7 +166,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 	span trace.Span,
 	module *os.Root,
 	moduleDir, serviceKey, baseCommit string,
-) (*genhighbay.GenerateCodeResult, error) {
+) (_ *genhighbay.GenerateCodeResult, resultErr error) {
 	if baseCommit == "" {
 		return nil, genhighbay.MakeConflict(errors.New(
 			"The open Studio build has no base generation commit; start the build again from the views page.",
@@ -243,7 +244,9 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		return nil, failGenerateFault(span, "could not report code-generation progress; call again", err)
 	}
 	singleInv := importguard.Inventory{serviceKey: svcInv}
-	mocks, err := c.evaluator.GenerateExternalMocks(ctx, files, singleInv)
+	source := gitread.NewModuleSource(ctx, repo, prefix, baseCommit)
+	defer func() { resultErr = errors.Join(resultErr, source.Close()) }()
+	mocks, err := c.evaluator.GenerateExternalMocks(ctx, designeval.ModuleSnapshot{Files: files, Source: source}, singleInv)
 	if err != nil {
 		if c.serverCtx.Err() != nil || ctx.Err() != nil {
 			return nil, failGenerateFault(span, "code generation was canceled; call again on a running server", err)

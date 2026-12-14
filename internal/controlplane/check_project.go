@@ -36,6 +36,8 @@ import (
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/traceview"
 	"github.com/goadesign/highbay/verify/candidate"
+
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 type (
@@ -95,6 +97,12 @@ type (
 		// studioBaseGoMod holds immutable go.mod bytes from the active Studio
 		// base generation for verifying working-tree go.mod before package load.
 		studioBaseGoMod []byte
+		// studioBaseModules names nested modules present in the immutable base.
+		studioBaseModules []string
+		// studioReplacementPackages names the changed packages tested from root.
+		studioReplacementPackages []importguard.ReplacementPackage
+		// studioNestedRefusal names an independent nested module edit.
+		studioNestedRefusal string
 		// engine is the operation's resolved local Docker engine.
 		engine *candidate.Engine
 		// out captures every container's output.
@@ -369,7 +377,7 @@ func readCheckOperationOwner(dir, id string) (checkOwner, bool, error) {
 
 // checkProject runs check_project's operation inside the check helper: it
 // prepares the operation, enforces Studio slice root preflight (base go.mod,
-// no nested modules, no go.work, validated in-root non-Go symlinks) and read-only
+// no new nested modules, no go.work, validated in-root non-Go symlinks) and read-only
 // importguard checks on Studio builds, leaves out the starter test module eval when the project's
 // tests belong to the test writer, runs go list -deps -test then go test for
 // every remaining module with GOWORK=off, and finishes the
@@ -411,6 +419,14 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 			testEnv := []string{"GOPROXY=off"}
 			if op.sliceServiceKey != "" && mod == "." {
 				targets = sliceTestTargets(modRoot, op.sliceServiceKey)
+				packages, err := presentReplacementPackages(modRoot, op.studioReplacementPackages)
+				if err != nil {
+					return nil, op.finish(err)
+				}
+				op.studioReplacementPackages = packages
+				for _, pkg := range op.studioReplacementPackages {
+					targets = append(targets, pkg.ImportPath)
+				}
 			}
 			// Preparation needs no package listing: it can bury Go's earlier
 			// diagnostics outside the bounded failure message.

@@ -772,7 +772,8 @@ type fakeGenerator struct {
 }
 
 // Generate records files and returns the configured result.
-func (g *fakeGenerator) Generate(_ context.Context, files map[string]string) (map[string][]byte, error) {
+func (g *fakeGenerator) Generate(_ context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
+	files := snapshot.Files
 	g.inputs = append(g.inputs, files)
 	if g.onGenerate != nil {
 		g.onGenerate(len(g.inputs))
@@ -806,7 +807,7 @@ func (g *fakeGenerator) GenerateSystemSuite(
 	ctx context.Context, _, _ *os.Root, files map[string]string, parentModule string,
 ) (map[string][]byte, error) {
 	g.suiteParent = parentModule
-	return g.Generate(ctx, files)
+	return g.Generate(ctx, designeval.ModuleSnapshot{Files: files})
 }
 
 // Close counts the call and returns closeErr.

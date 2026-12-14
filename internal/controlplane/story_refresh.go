@@ -326,7 +326,16 @@ func (c *ControlPlane) runStoryRefresh(
 
 	started := time.Now()
 	authored, manifests := splitAuthoredAndManifests(files)
-	sysEval, err := c.evaluator.EvaluateSystem(spanCtx, authored, manifests)
+	var repo, prefix string
+	var sysEval *designeval.SystemEvaluation
+	var err error
+	commit := op.madeFrom.Start.ProjectCommit
+	if commit != "" {
+		repo, prefix, _, err = currentProjectCommit(spanCtx, key.workspaceDir)
+	}
+	if err == nil {
+		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, authored, manifests)
+	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
 	if sysEval != nil && sysEval.ModelJSON == "" && len(sysEval.ServiceContracts) == 0 {

@@ -63,9 +63,12 @@ For an existing Go module (plain Go, a Goa repository with a custom layout, or a
 Goa repository already following the Golden Path), **Discover** shows the
 observed repository class, module path, commit, and any readiness findings:
 
-- **Blockers** (such as no initial Git commit, `go.work`, local `replace`
-  directives, nested Go modules, or uncommitted `go.mod`/design files) pause
+- **Blockers** (such as no initial Git commit, `go.work`, or a `replace`
+  directive that points outside the selected Go module) pause
   starting until you resolve them and select **Check again**.
+- **Local Go dependencies** can live in the same repository. A root `go.mod`
+  directive such as `replace example.com/shared => ./shared` uses the
+  committed module in `shared/`. Discover allows independent nested modules.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
   the observed commit inside the project server. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request
