@@ -988,9 +988,12 @@ async function runDependencyUpdateScenario(dt, input) {
     throw new Error("Discover allowed design to start before updating its dependencies");
   }
   await captureBriefScreens(tab, input.capture_directory, "dependency-update-discover");
-  await navigate(tab, input.origin + "/views?view=overview");
+  await navigate(tab, input.origin + "/views?view=current");
   if ((await until(tab, showsBlock)).timed_out) throw new Error("Current design did not show one dependency update action");
   await captureBriefScreens(tab, input.capture_directory, "dependency-update-current");
+  await navigate(tab, input.origin + "/views?view=source");
+  const visibleSource = `Boolean(document.querySelector('.goa-source-code')?.textContent.includes('API')) && ${showsBlock}`;
+  if ((await until(tab, visibleSource)).timed_out) throw new Error("Goa source was unavailable while the dependency update was needed");
   await evaluate(tab, `${getButton}[0].click(), true`);
   const active = `document.querySelector('.repair-card h2')?.textContent === "Dependency update" && ${getButton}.length === 0`;
   if ((await until(tab, active)).timed_out) throw new Error("Starting the update did not show its isolated repair");

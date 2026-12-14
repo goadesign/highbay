@@ -1,6 +1,7 @@
 // SourceView reads the saved text immediately and links it only to a source
 // index that identifies those same bytes.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { tabHasContent } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { Transport } from "../../transport";
 import type { GoSourceLocation, StudioSnapshot, StudioSourceIndex, StudioSourceSelection } from "../../types";
@@ -47,7 +48,7 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
       return { type: "revision", value: { change_id: change, request_revision: revision } };
     }
   }, [head, change, revision]);
-  const hasSource = fileNames.length > 0;
+  const hasSource = tabHasContent(snapshot, "source");
   const key = JSON.stringify(target);
   const activeRead = read?.key === key ? read : undefined;
   const index = activeRead !== undefined && "index" in activeRead ? activeRead.index : undefined;
