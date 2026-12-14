@@ -159,6 +159,25 @@ export function findingBadge(severity: RepositoryFinding["severity"]): { variant
   }
 }
 
+// baselineNotReadyDetail names why the baseline cannot run yet, from the
+// server-returned facts only: the next_action gate, the repository class and
+// the blocker findings listed above the baseline card. It never invites
+// checking now, because the server refuses the check until next_action is
+// run_baseline.
+function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
+  const { repository } = adoption;
+  const blockers = repository.findings.filter((finding) => finding.severity === "blocker");
+  if (blockers.length > 0) {
+    return blockers.length === 1
+      ? "Resolve the blocker above, then check the baseline tests."
+      : "Resolve the blockers above, then check the baseline tests.";
+  }
+  if (!isGoRepositoryClass(repository.class)) {
+    return "There are no Go tests to check in this repository.";
+  }
+  return "Highbay hasn't finished reading this repository yet. Once the read finishes, check the baseline tests.";
+}
+
 // baselineSummary explains the latest baseline check, keeping earlier-commit
 // evidence distinct from the current commit and setup failures distinct from test failures.
 export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = false): BaselineSummary {
@@ -172,7 +191,9 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
       heading: "Baseline tests",
       detail: currentShort === undefined
         ? "Create an initial Git commit before running baseline tests."
-        : "Highbay runs your existing tests when you start designing, or you can check them now.",
+        : adoption.next_action === "run_baseline"
+          ? "Highbay runs your existing tests when you start designing, or you can check them now."
+          : baselineNotReadyDetail(adoption),
       stale: false,
     };
   }
@@ -192,7 +213,9 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
       heading: "Baseline tests",
       detail: currentShort === undefined
         ? prior
-        : `${prior} Baseline tests will run on commit ${currentShort} when you start designing, or you can check it now.`,
+        : adoption.next_action === "run_baseline"
+          ? `${prior} Baseline tests will run on commit ${currentShort} when you start designing, or you can check it now.`
+          : `${prior} ${baselineNotReadyDetail(adoption)}`,
       stale: true,
     };
   }

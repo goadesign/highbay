@@ -857,6 +857,54 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
     "Setup failed",
   );
 
+  // Baseline copy follows the same next_action predicate that admits the check:
+  // only run_baseline may invite checking now, and a blocked state names its cause.
+  assert.ok(baselineSummary(ambiguousGo).detail.includes("check them now"));
+  assert.ok(staleSummary.detail.includes("check it now"));
+  const oneBlocker = {
+    code: "missing_go_mod",
+    severity: "blocker",
+    title: "No Go module",
+    detail: "Add a go.mod.",
+  };
+  const blockedNotChecked = baselineSummary({
+    ...ambiguousGo,
+    next_action: "resolve_findings",
+    repository: { ...ambiguousGo.repository, findings: [oneBlocker] },
+  });
+  assert.equal(blockedNotChecked.detail, "Resolve the blocker above, then check the baseline tests.");
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next_action: "resolve_findings",
+      repository: { ...ambiguousGo.repository, findings: [oneBlocker, { ...oneBlocker, code: "other_blocker" }] },
+    }).detail,
+    "Resolve the blockers above, then check the baseline tests.",
+  );
+  const blockedStale = baselineSummary({
+    ...staleBaseline,
+    next_action: "resolve_findings",
+    repository: { ...staleBaseline.repository, findings: [oneBlocker] },
+  });
+  assert.ok(blockedStale.detail.includes("passed"));
+  assert.equal(blockedStale.detail, "Earlier commit 1111111 passed. Resolve the blocker above, then check the baseline tests.");
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next_action: "resolve_findings",
+      repository: { ...ambiguousGo.repository, findings: [] },
+    }).detail,
+    "Highbay hasn't finished reading this repository yet. Once the read finishes, check the baseline tests.",
+  );
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next_action: "resolve_findings",
+      repository: { ...ambiguousGo.repository, class: "not_go", findings: [] },
+    }).detail,
+    "There are no Go tests to check in this repository.",
+  );
+
   // Designing-band labels follow the server-projected action before state.
   assert.equal(
     deliveryRowLabel(
