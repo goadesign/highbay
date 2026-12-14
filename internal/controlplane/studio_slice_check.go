@@ -486,11 +486,16 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	allDisallowed := append(slices.Clone(disallowedCommitted), disallowedDirty...)
 	slices.Sort(allDisallowed)
 	allDisallowed = slices.Compact(allDisallowed)
+	changeScope := "under " + snap.location.Implementation + "/"
+	if snap.location.Composition == importguard.ProjectComposition &&
+		!strings.HasPrefix(snap.location.Command, snap.location.Implementation+"/") {
+		changeScope += " and in handwritten Go files under " + snap.location.Command + "/"
+	}
 	if len(allDisallowed) > 0 {
 		check.Passed = false
 		check.Message = fmt.Sprintf(
-			"Slice ownership check failed for service %q. The checked work must contain only allowed changes under %s/. Preserve the existing work and submit an in-scope commit based on %s. Disallowed modified paths: %s.",
-			svc, snap.location.Implementation,
+			"Slice ownership check failed for service %q. The checked work must contain only allowed changes %s. Preserve the existing work and submit an in-scope commit based on %s. Disallowed modified paths: %s.",
+			svc, changeScope,
 			testwriter.BaseBranch(ready.build.file.Number, baseGen),
 			strings.Join(allDisallowed, ", "),
 		)
@@ -510,8 +515,8 @@ func (c *ControlPlane) recordStudioSliceCheck(
 			return saveErr
 		}
 		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Working-tree check passed for slice %s, but uncommitted files were present when check_project started. Commit your changes under %s/ on %s and call check_project again on a clean tree so Highbay verifies and seals the immutable commit.",
-			svc, snap.location.Implementation, sliceBranch,
+			" Working-tree check passed for slice %s, but uncommitted files were present when check_project started. Commit your changes %s on %s and call check_project again on a clean tree so Highbay verifies and seals the immutable commit.",
+			svc, changeScope, sliceBranch,
 		)
 		return nil
 	}

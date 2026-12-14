@@ -290,7 +290,14 @@ func computeStudioAgreementReadiness(
 				d.Code, d.Message,
 			)
 			if d.Code == "service_location" {
-				message = fmt.Sprintf("Ask the Architect to resolve the service's repository location before Agreement. %s", d.Message)
+				serviceName := "this service"
+				for _, service := range base.systemEval.ServiceContracts {
+					if service.ServiceKey == derefStr(target) {
+						serviceName = service.Title
+						break
+					}
+				}
+				message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", serviceName)
 			}
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind: "diagnostic", TargetKey: target, Message: message,
