@@ -7,6 +7,9 @@ inputs:
   cold:
     description: Give this job empty Go caches and skip both archive restores.
     default: 'false'
+  prime-fixtures:
+    description: "Prime the module cache on an exact-key miss. Jobs that never run hermetic fixture tidies (generation freshness, profile builds) pass 'false' and keep the pre-priming behavior: restored archives plus ordinary downloads for their own commands."
+    default: 'true'
   reuse-compatible:
     description: Restore an earlier build archive for the same Go toolchain and platform when the exact archive is missing. The module archive prefix restore is unconditional (the priming step tops it up); this input now gates only the build archive.
     default: 'false'
@@ -115,7 +118,7 @@ runs:
     # Cold jobs skip every restore, so their cache-hit outputs are empty and
     # they prime the same way.
     - name: Prime the module cache on an exact-key miss
-      if: steps.module-reader.outputs.cache-hit != 'true'
+      if: inputs.prime-fixtures == 'true' && steps.module-reader.outputs.cache-hit != 'true'
       shell: bash
       working-directory: ${{ github.workspace }}
       run: go run ./.github/scripts/modprime </dev/null

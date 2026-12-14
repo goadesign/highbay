@@ -237,11 +237,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # No hermetic fixture tidies run here, so no priming (see the Linux
+      # generated-contracts job in ci.yml).
       - uses: ./.github/actions/go-cache
         id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          prime-fixtures: 'false'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
@@ -330,7 +333,9 @@ jobs:
     runs-on: ubuntu-24.04
     # Runs the real-Chrome layout, overlap, contrast, focus, and session checks
     # on every pull request as well as pushes and scheduled runs.
-    timeout-minutes: 10
+    # 30m: on an exact-key miss this job primes the full fixture cache
+    # before the browser run.
+    timeout-minutes: 30
     env:
       BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestRealBrowserEndsWithItsTest|TestViewsPageMilestonesInARealBrowser)$'
     steps:
@@ -373,7 +378,9 @@ jobs:
       fail-fast: false
       matrix:
         group: [build-and-channel, verify-and-reopen, activity-and-design]
-    timeout-minutes: 15
+    # 30m: on an exact-key miss this job primes the full fixture cache
+    # before the scenario run.
+    timeout-minutes: 30
     env:
       HIGHBAY_UX_SCENARIO_GROUP: ${{ matrix.group }}
     steps:
