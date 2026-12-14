@@ -9871,7 +9871,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
       function Harness({ place }) {
         const [open, setOpen] = React.useState(false);
-        return React.createElement(React.Fragment, null,
+        return React.createElement("div", {
+          ref: (slot) => {
+            if (slot !== null) {
+              slot.getBoundingClientRect = () => ({ left: 320, top: 120, width: 480 });
+            }
+          },
+        },
           React.createElement("button", { id: "pane-opener", onClick: () => setOpen(true) }, "Open detail"),
           open ? React.createElement(DetailPane, {
             place, title: "Your answers", returnTo: "your request",
@@ -9886,6 +9892,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
         React.act(() => opener.click());
         const pane = host.querySelector(".dp");
         assert.ok(pane !== null, `${place} pane renders beside the work`);
+        assert.equal(pane.style.left, place === "rail" ? "320px" : "",
+          "only the rail pane takes its horizontal position from the host column");
         assert.equal(host.querySelector("dialog"), null, `${place} pane is not a modal dialog`);
         const heading = pane.querySelector("h2");
         assert.equal(dom.window.document.activeElement, heading,
@@ -10013,6 +10021,17 @@ test("DetailPane places derive the desktop close control from the place and alwa
   const sheet = render({ place: "sheet", title: "Your answers", returnTo: "Question 1 of 2", onClose: () => {} });
   assert.ok(sheet.includes('data-place="sheet"'), "sheet pane declares its place");
   assert.ok(sheet.includes('aria-label="Back to Question 1 of 2"'), "sheet back button is named from returnTo");
+
+  const page = fs.readFileSync(path.join(dirname, "../internal/controlplane/views.html"), "utf8");
+  const css = postcss.parse(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
+  const hiddenBackAt = [];
+  css.walkRules((rule) => {
+    if (rule.selectors.some((selector) => /\.dp\[data-place=(?:"side"|side)\] \.dp-back$/.test(selector)) &&
+        rule.nodes.some((node) => node.type === "decl" && node.prop === "display" && node.value === "none")) {
+      hiddenBackAt.push(rule.parent.type === "atrule" && rule.parent.name === "media" ? rule.parent.params.replaceAll(" ", "") : "all widths");
+    }
+  });
+  assert.deepEqual(hiddenBackAt, ["(width>600px)"], "the side pane hides Back only above the phone breakpoint");
 
   // A rail pane starts at the stage body's top edge, not the app bar: it
   // measures its host column's resting top, and a pane hosted over the
