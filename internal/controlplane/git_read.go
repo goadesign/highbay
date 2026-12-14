@@ -39,6 +39,9 @@ type (
 // repository.
 var errNoRepository = errors.New("not inside a git repository")
 
+// errGitReadOutputLimit marks a read whose standard output could not fit in memory.
+var errGitReadOutputLimit = errors.New("printed more output than a layout read allows")
+
 const (
 	// layoutReadTimeout bounds all the git queries one verification plan or
 	// live start makes together, so an unresponsive repository is refused
@@ -230,8 +233,11 @@ func runGitRead(ctx context.Context, dir string, args ...string) ([]byte, error)
 	if strings.Contains(stderr.buf.String(), "unknown option: --no-lazy-fetch") {
 		return nil, errors.New("Highbay needs Git 2.45 or newer (for --no-lazy-fetch, so its reads never download objects)")
 	}
-	if stdout.overflow || stderr.overflow {
-		return nil, fmt.Errorf("git %s printed more output than a layout read allows", args[0])
+	if stdout.overflow {
+		return nil, fmt.Errorf("git %s %w", args[0], errGitReadOutputLimit)
+	}
+	if stderr.overflow {
+		return nil, fmt.Errorf("git %s printed more diagnostics than a layout read allows", args[0])
 	}
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {

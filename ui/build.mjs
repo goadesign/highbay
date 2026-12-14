@@ -76,6 +76,7 @@ const PAGE_OPERATIONS = [
   "highbay#configure_model",
   "highbay#get_studio_snapshot",
   "highbay#get_studio_source_index",
+  "highbay#get_repository_document",
   "highbay#export_agreed_design_view",
   "highbay#save_diagram_layout",
   "highbay#write_baseline_layout",

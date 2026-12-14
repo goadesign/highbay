@@ -931,6 +931,11 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RepositoryDocuments != nil {
+		if err2 := ValidateRepositoryDocumentWindowTransport(body.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Outcomes != nil {
 		if err2 := ValidateBriefOutcomesTransport(body.Outcomes); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -1547,6 +1552,11 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 			if err2 := ValidateBuildAgreementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.RepositoryDocuments != nil {
+		if err2 := ValidateRepositoryDocumentCatalogTransport(body.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.RefreshState != nil {
@@ -7173,6 +7183,80 @@ func ValidateReportedSkepticRecheckTransport(body *ReportedSkepticRecheckTranspo
 // ValidateRepositoryCommitTransport runs the validations defined on RepositoryCommitTransport.
 func ValidateRepositoryCommitTransport(body RepositoryCommitTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return
+}
+
+// ValidateRepositoryDocumentCatalogTransport runs the validations defined on RepositoryDocumentCatalogTransport.
+func ValidateRepositoryDocumentCatalogTransport(body *RepositoryDocumentCatalogTransport) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "listed" || *body.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryDocumentFolderTransport runs the validations defined on RepositoryDocumentFolderTransport.
+func ValidateRepositoryDocumentFolderTransport(body *RepositoryDocumentFolderTransport) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryDocumentWindowTransport runs the validations defined on RepositoryDocumentWindowTransport.
+func ValidateRepositoryDocumentWindowTransport(body *RepositoryDocumentWindowTransport) (err error) {
+	if body.Catalog == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog", "body"))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	if body.Folders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folders", "body"))
+	}
+	if body.RemainingFolders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_folders", "body"))
+	}
+	if body.Catalog != nil {
+		if err2 := ValidateRepositoryDocumentCatalogTransport(body.Catalog); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *body.Remaining, 0, true))
+		}
+	}
+	for _, e := range body.Folders {
+		if e != nil {
+			if err2 := ValidateRepositoryDocumentFolderTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.RemainingFolders != nil {
+		if *body.RemainingFolders < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_folders", *body.RemainingFolders, 0, true))
+		}
+	}
 	return
 }
 

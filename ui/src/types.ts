@@ -483,6 +483,10 @@ export interface GetAgentTerminalOutputResponseBody {
   reading: ({ "type": "output"; "value": AgentTerminalLine } | { "type": "no_output"; "value": "stopped" | "no_terminal" | "several_terminals" | "assignment_changed" | "no_printable_output" });
 }
 
+export interface GetRepositoryDocumentResponseBody {
+  markdown: string;
+}
+
 export interface GoSourceLocation {
   column: number;
   file: string;
@@ -787,6 +791,12 @@ export interface RepairFileChange {
   category: "production" | "test" | "manifest";
   change: "added" | "modified" | "deleted";
   path: string;
+}
+
+export interface RepositoryDocumentCatalog {
+  commit?: string;
+  paths: string[];
+  state: "listed" | "unavailable";
 }
 
 export interface RepositoryFinding {
@@ -1362,6 +1372,7 @@ export interface StudioSnapshot {
   pulse_pools: StudioPulsePool[];
   pulse_streams: StudioPulseStream[];
   refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
+  repository_documents?: RepositoryDocumentCatalog;
   request_revision?: string;
   service_contracts: StudioServiceContract[];
   services_views: StudioModelView[];
@@ -2056,6 +2067,11 @@ export interface GetStudioSnapshotRequest {
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
 
+export interface GetRepositoryDocumentRequest {
+  "commit": string;
+  "path": string;
+}
+
 export type ExportAgreedDesignViewRequest = ExportAgreedDesignViewRequestBody;
 
 export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
@@ -2178,6 +2194,7 @@ export interface Operations {
   configure_model: { request: ConfigureModelRequest; result: ModelConfig; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
   get_studio_source_index: { request: GetStudioSourceIndexRequest; result: StudioSourceIndex; failure: ServerError };
+  get_repository_document: { request: GetRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
@@ -2474,6 +2491,14 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
 
 function encodeGetStudioSourceIndex(request: GetStudioSourceIndexRequest): EncodedRequest {
   return { path: "/studio/source-index", body: JSON.stringify(request) };
+}
+
+function encodeGetRepositoryDocument(request: GetRepositoryDocumentRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("commit", String(request.commit));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/studio/repository-document" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeExportAgreedDesignView(request: ExportAgreedDesignViewRequest): EncodedRequest {
@@ -2835,6 +2860,10 @@ function decodeGetStudioSourceIndexFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeGetRepositoryDocumentFailure(_status: number, value: unknown): value is Operations["get_repository_document"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeExportAgreedDesignViewFailure(_status: number, value: unknown): value is Operations["export_agreed_design_view"]["failure"] {
   return isServerError(value);
 }
@@ -2986,6 +3015,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, decode: isModelConfig, decodeFailure: decodeConfigureModelFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
   get_studio_source_index: { method: "POST", success: 200, encode: encodeGetStudioSourceIndex, decode: isStudioSourceIndex, decodeFailure: decodeGetStudioSourceIndexFailure },
+  get_repository_document: { method: "GET", success: 200, encode: encodeGetRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRepositoryDocumentFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
@@ -6466,6 +6496,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "GetRepositoryDocumentResponseBody": {
+    "type": "object",
+    "required": [
+      "markdown"
+    ],
+    "properties": {
+      "markdown": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "GoSourceLocation": {
     "type": "object",
     "required": [
@@ -8019,6 +8061,32 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "path": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryDocumentCatalog": {
+    "type": "object",
+    "required": [
+      "state",
+      "paths"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "paths": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "listed",
+          "unavailable"
+        ]
       }
     },
     "additionalProperties": false
@@ -10636,6 +10704,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "succeeded_with_diagnostics",
           "failed"
         ]
+      },
+      "repository_documents": {
+        "$ref": "#/$defs/RepositoryDocumentCatalog"
       },
       "request_revision": {
         "type": "string"
@@ -14371,6 +14442,11 @@ export function isExportAgreedDesignViewResponseBody(value: unknown): value is E
 // isGetAgentTerminalOutputResponseBody validates a parsed answer against the generated GetAgentTerminalOutputResponseBody schema.
 export function isGetAgentTerminalOutputResponseBody(value: unknown): value is GetAgentTerminalOutputResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/GetAgentTerminalOutputResponseBody" });
+}
+
+// isGetRepositoryDocumentResponseBody validates a parsed answer against the generated GetRepositoryDocumentResponseBody schema.
+export function isGetRepositoryDocumentResponseBody(value: unknown): value is GetRepositoryDocumentResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/GetRepositoryDocumentResponseBody" });
 }
 
 // isLegacyCleanup validates a parsed answer against the generated LegacyCleanup schema.

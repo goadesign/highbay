@@ -294,6 +294,11 @@ its architecture view, **Arrange layout** lets you move items, and **Save
 layout** writes the arrangement to `diagram/layout.json` when the working tree
 is clean.
 
+In **Design doc**, **Repository docs** lists the Markdown committed at the
+top of the project folder or under its `docs/`. Choose a file to read the committed text,
+even when the Goa design cannot be evaluated. The Architect gets the first
+paths and the folders with more documents when opening a saved request.
+
 You agree to one exact version of the proposal and its answers. If the
 Architect revises an agreed design, the new proposal waits alongside the
 agreed design. You can adopt the proposal or decline it. Your design decision

@@ -356,16 +356,23 @@ func quantity() int { é := defaultQuantity; return é }
 `,
 		"design/quantity.go":   "package design\n\nconst defaultQuantity = 1\n",
 		"docs/design/index.md": "# Orders\n\nRead how [orders are defined](../../design/orders.go).\n",
+		"docs/ARCHITECTURE.md": "# Order architecture\n\nThe order service owns its records.\n" +
+			"\n## Service ownership\n\nThe service stores orders.\n\n## Request handling\n\nThe service returns the order number.\n",
 	}
+	for i := range 45 {
+		files[fmt.Sprintf("docs/adr/decision-%02d.md", i+1)] = "# Architecture decision\n"
+	}
+	args := []string{"add", "--"}
 	for name, content := range files {
 		file := filepath.Join(repo, name)
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
 		require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+		args = append(args, name)
 	}
 	runBrowserGit(t, repo, "init", "--initial-branch=main")
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
-	runBrowserGit(t, repo, "add", "go.mod", "design/orders.go", "design/quantity.go", "docs/design/index.md")
+	runBrowserGit(t, repo, args...)
 	runBrowserGit(t, repo, "commit", "-m", "Add order design")
 	vp := startViewsProject(t, controlplane.Options{WorkspaceDir: repo})
 	link, err := vp.link()
