@@ -539,22 +539,6 @@ function WorkspaceTerminals({
   const name = formatSenderName(terminalRole.role, terminalRole.service_key, serviceTitles, singleServiceKey);
   return (
     <section className="workspace-terminal" aria-label={name + " terminal"}>
-      <div className="workspace-terminal-toolbar">
-        <LinkButton id="highbay-terminal-back" variant="text" onClick={agents.returnToAgents}>← All agents</LinkButton>
-        {eligibleTerminals.length < 2 ? <strong title={name}>{name}</strong> : (
-          <Select size="sm" aria-label="Switch terminal" triggerRef={switcher} value={terminalRole.handle}
-            options={eligibleTerminals.map((item) => ({ value: item.handle,
-              label: formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey) }))}
-            onValueChange={(handle) => {
-              const role = eligibleTerminals.find((item) => item.handle === handle);
-              if (role !== undefined) agents.openTerminal(role, switcher.current ?? undefined);
-            }} />
-        )}
-        <Button variant="secondary" aria-label={agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal"}
-          onClick={agents.toggleTerminalSize}>
-          {agentsState.terminalExpanded ? "Restore" : "Expand"}
-        </Button>
-      </div>
       <TerminalPane
         key={terminalRole.handle}
         role={terminalRole.role}
@@ -570,6 +554,24 @@ function WorkspaceTerminals({
         labelledByTab={false}
         toolbarError={agentsState.restartErrorHandle === terminalRole.handle ? agentsState.restartErrorMessage : undefined}
         showEscapeHint
+        dockControls={{
+          navigation: <>
+            <LinkButton id="highbay-terminal-back" variant="text" onClick={agents.returnToAgents}>← All agents</LinkButton>
+            {eligibleTerminals.length < 2 ? <strong title={name}>{name}</strong> : (
+              <Select size="sm" aria-label="Switch terminal" triggerRef={switcher} value={terminalRole.handle}
+                options={eligibleTerminals.map((item) => ({ value: item.handle,
+                  label: formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey) }))}
+                onValueChange={(handle) => {
+                  const role = eligibleTerminals.find((item) => item.handle === handle);
+                  if (role !== undefined) agents.openTerminal(role, switcher.current ?? undefined);
+                }} />
+            )}
+          </>,
+          resize: <Button variant="secondary" aria-label={agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal"}
+            onClick={agents.toggleTerminalSize}>
+            {agentsState.terminalExpanded ? "Restore" : "Expand"}
+          </Button>,
+        }}
         onConsumeAutoFocus={() => agents.consumeTerminalAutoFocus(terminalRole.handle)}
         onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
         onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}

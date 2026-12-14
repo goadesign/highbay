@@ -300,7 +300,8 @@ func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
 const panel = '#live-trial-panel';
-const open = await until(() => button("Try it live"), "the passed verdict did not offer to try its result");
+const open = await until(() => page.$$(".verdict-tabs a").find(link => link.textContent.trim() === "Try it live"),
+  "the passed verdict did not offer to try its result");
 open.click();
 await until(() => page.$(panel) && page.text(panel).includes("A different result is running."), "the different running candidate was not distinguished");
 expect(!page.text(panel).includes("127.0.0.1") && !button("Stop running result", panel), "the trial exposed another candidate");
@@ -383,7 +384,8 @@ func TestViewsPageLiveTrialRefusesUnassignedBuilderService(t *testing.T) {
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
 const panel = '#live-trial-panel';
-(await until(() => button("Try it live"), "Try it live button missing")).click();
+(await until(() => page.$$(".verdict-tabs a").find(link => link.textContent.trim() === "Try it live"),
+  "Try it live tab missing")).click();
 const service = await until(() => page.$(panel + ' .trial-form [role="combobox"][aria-label="Service"]'), "Service selector missing");
 service.focus();
 service.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
@@ -438,7 +440,8 @@ func TestViewsPageRecognizesAnEarlierRunningCandidate(t *testing.T) {
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
 const panel = '#live-trial-panel';
-const open = await until(() => button("Try it live"), "the earlier passed verdict did not offer a trial");
+const open = await until(() => page.$$(".verdict-tabs a").find(link => link.textContent.trim() === "Try it live"),
+  "the earlier passed verdict did not offer a trial");
 open.click();
 await until(() => page.$(panel) && (page.text(panel).includes("http://127.0.0.1:8103") ||
   page.text(panel).includes("A different result is running.")), "the browser never observed the running candidate");

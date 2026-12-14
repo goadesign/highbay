@@ -717,19 +717,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  async function sendAgentMessage(role: TeamRoleState, team: TeamSnapshot) {
+  async function sendAgentMessage(role: TeamRoleState) {
     const { handle } = role;
     const draft = state.agentMessageDrafts.get(handle);
     if (draft === undefined || draft.sending || draft.words.trim() === "" || !host.canAct()) return;
     const { parent, words, storageKey } = draft;
-    if (parent !== undefined && !mergedMessages(team).some((message) =>
-      message.sender === handle && teamMessageRefMatches(message, parent))) {
-      state.agentMessageDrafts.set(handle, {
-        ...draft, error: "This message is no longer in Project channel. Copy your reply before opening a new message.",
-      });
-      host.render();
-      return;
-    }
+    // The conversation read is a window. Chorus can still thread a reply to
+    // the saved parent after that message leaves the window.
     const pending = { ...draft, sending: true, error: undefined };
     state.agentMessageDrafts.set(handle, pending);
     host.render();

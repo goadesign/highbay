@@ -424,8 +424,7 @@
 }
 
 @container activity-view (max-height: 270px) {
-  .activity-panel-checklist[data-compact] > li:not([data-near-current]),
-  .activity-panel-role[data-status]:not([data-status="working"]) .activity-panel-checklist[data-reported] {
+  .activity-panel-checklist[data-compact] > li:not([data-near-current]) {
     display: none;
   }
 }

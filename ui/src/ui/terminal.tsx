@@ -131,6 +131,7 @@ interface TerminalPaneProps {
   labelledByTab: boolean;
   toolbarError?: string | null;
   showEscapeHint?: boolean;
+  dockControls?: { navigation: React.ReactNode; resize: React.ReactNode };
   onConsumeAutoFocus: () => void;
   onCreateTicket: (role: AgentRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
   onRestart?: (role: AgentRole) => void;
@@ -154,6 +155,7 @@ export function TerminalPane({
   labelledByTab,
   toolbarError,
   showEscapeHint = false,
+  dockControls,
   onConsumeAutoFocus,
   onCreateTicket,
   onRestart,
@@ -520,6 +522,31 @@ export function TerminalPane({
         "aria-label": ROLE_TITLES[role] + " terminal",
       };
 
+  const header = !showPaneLabel ? null : (
+    <div className="highbay-terminal-pane-label workspace-terminal-toolbar" data-dock-controls={dockControls !== undefined || undefined}>
+      {dockControls?.navigation}
+      <div className="highbay-terminal-pane-title">
+        <span className="highbay-role-dot" data-tone={chip.tone} data-pulse={pulseWorking || undefined} aria-hidden="true" />
+        {dockControls === undefined ? <strong>{ROLE_TITLES[role]}</strong> : null}
+        {hasTerminal && (chip.isActive || chip.needsAttention) ? (
+          <span className="highbay-terminal-pane-status">{chip.statusLabel}</span>
+        ) : null}
+        {hasTerminal && status === "connecting" ? (
+          <span className="highbay-terminal-pane-status">Connecting…</span>
+        ) : null}
+      </div>
+      <div className="highbay-terminal-pane-end">
+        {toolbarError !== undefined && toolbarError !== null ? <span role="alert">{toolbarError}</span> : null}
+        {hasTerminal && showEscapeHint ? (
+          <span className="terminal-escape-hint" aria-hidden="true">
+            <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd> page focus
+          </span>
+        ) : null}
+      </div>
+      {dockControls?.resize}
+    </div>
+  );
+
   if (!hasTerminal) {
     const isUnknown = roleState?.state === "unknown";
     const canStart =
@@ -541,13 +568,8 @@ export function TerminalPane({
         data-role={role}
         data-status="unavailable"
       >
-        {showPaneLabel ? (
-          <div className="highbay-terminal-pane-title">
-            <span className="highbay-role-dot" data-tone={chip.tone} data-pulse={pulseWorking || undefined} aria-hidden="true" />
-            <strong>{ROLE_TITLES[role]}</strong>
-          </div>
-        ) : null}
-        {toolbarError !== undefined && toolbarError !== null ? <p role="alert">{toolbarError}</p> : null}
+        {header}
+        {!showPaneLabel && toolbarError !== undefined && toolbarError !== null ? <p role="alert">{toolbarError}</p> : null}
         <p className="highbay-muted">
           {isUnknown
             ? `Status is currently unavailable for ${ROLE_TITLES[role]}.`
@@ -596,28 +618,7 @@ export function TerminalPane({
       data-role={role}
       data-status={status}
     >
-      {showPaneLabel ? (
-        <div className="highbay-terminal-pane-label">
-          <div className="highbay-terminal-pane-title">
-            <span className="highbay-role-dot" data-tone={chip.tone} data-pulse={pulseWorking || undefined} aria-hidden="true" />
-            <strong>{ROLE_TITLES[role]}</strong>
-            {chip.isActive || chip.needsAttention ? (
-              <span className="highbay-terminal-pane-status">{chip.statusLabel}</span>
-            ) : null}
-            {status === "connecting" ? (
-              <span className="highbay-terminal-pane-status">Connecting…</span>
-            ) : null}
-          </div>
-          <div className="highbay-terminal-pane-end">
-            {toolbarError !== undefined && toolbarError !== null ? <span role="alert">{toolbarError}</span> : null}
-            {showEscapeHint ? (
-              <span className="terminal-escape-hint" aria-hidden="true">
-                <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd> page focus
-              </span>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      {header}
 
       {needsInput ? (
         <div

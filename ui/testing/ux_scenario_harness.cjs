@@ -2337,6 +2337,7 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     throw new Error("verify-repair-recovery: Approve and merge button did not appear on Validate");
   }
   await waitForPaint(tab);
+  await checkStageLinkRows(tab, "Validate", "main .stage-lead");
   const { viewportMetrics, captures } = await measureAndCaptureViewports(
     tab,
     captureDir,
@@ -2715,7 +2716,13 @@ async function verifyDockPreference(tab, viewports, theme) {
       Number(document.querySelector(${grip}).getAttribute("aria-valuenow")) === ${expected}`);
     if (sized.timed_out) throw new Error("the keyboard resize or separator value did not match the dock");
   }
-  const preferred = await evaluate(tab, pixels);
+  const preferred = await evaluate(tab, `(() => {
+    const grip = document.querySelector(${grip});
+    const maximum = Number(grip.getAttribute("aria-valuemax"));
+    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+    return maximum;
+  })()`);
+  if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("End did not set the maximum dock height");
   await closeAgentsDock(tab);
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("closing the dock lost the chosen height");
@@ -2730,15 +2737,18 @@ async function verifyDockPreference(tab, viewports, theme) {
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("reloading lost the chosen dock height");
   await setViewportAndTheme(tab, phone, theme);
-  const clamped = await evaluate(tab, `(() => {
+  const clamp = `(() => {
     const size = document.querySelector(${grip});
     return { actual: ${pixels}, maximum: Number(size.getAttribute("aria-valuemax")) };
-  })()`);
-  if (clamped.actual !== clamped.maximum || clamped.actual >= preferred) {
-    throw new Error("the small viewport did not clamp the displayed dock");
+  })()`;
+  if ((await until(tab, `(() => {
+    const current = ${clamp};
+    return current.actual === current.maximum && current.actual < ${preferred};
+  })()`)).timed_out) {
+    throw new Error(`The small viewport did not clamp the displayed dock: ${JSON.stringify(await evaluate(tab, clamp))}`);
   }
   await setViewportAndTheme(tab, laptop, theme);
-  if ((await evaluate(tab, pixels)) !== preferred) throw new Error("a small viewport overwrote the chosen dock height");
+  if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("a small viewport overwrote the chosen dock height");
   await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
   const reset = await until(tab, `${pixels} === ${initial}`);
   if (reset.timed_out) throw new Error("double-click did not reset the dock to its default");
@@ -3755,20 +3765,22 @@ async function openActivityReader(tab, dt, origin, viewport, theme, motion) {
 
 // testerActivityOffset measures the surviving Activity row before and after a Builder finishes.
 const testerActivityOffset = `Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) [data-activity-role]"))
-  .find(row => row.querySelector(".activity-panel-role-title")?.textContent.startsWith("Tester"))?.offsetTop`;
+  .find(row => row.querySelector(".activity-panel-role-title")?.textContent.startsWith("Tester"))?.parentElement.offsetTop`;
 
 // focusedActivityPosition measures the exact action the reader was on.
 const focusedActivityPosition = `(() => {
   const list = document.querySelector(".activity-panel-details:not([hidden])");
   const rows = Array.from(list.querySelectorAll("[data-activity-role]"));
   const action = window.__focusedActivityAction;
-  const { x, y, bottom } = action.getBoundingClientRect();
+  const { x, y, right, bottom } = action.getBoundingClientRect();
   const bounds = list.getBoundingClientRect();
   return {
     focused: document.activeElement === action,
     index: rows.indexOf(action.closest("[data-activity-role]")),
-    subject: Array.from(list.children).indexOf(action.closest("[data-activity-subject]")),
-    visible: y >= bounds.top && bottom <= bounds.bottom,
+    subject: Array.from(new Set(rows.map(row => row.parentElement.dataset.activitySubject)))
+      .indexOf(action.closest("[data-activity-subject]").dataset.activitySubject),
+    visible: x >= bounds.left - 1 && right <= bounds.right + 1 && y >= bounds.top - 1 && bottom <= bounds.bottom + 1,
+    cueHeight: document.querySelector("[data-activity-above]")?.parentElement.offsetHeight ?? 0,
     scroll: list.scrollTop,
     x,
     y,
@@ -4194,9 +4206,7 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       await setQuestionActivity(target, true);
       const ready = await until(target, `document.querySelectorAll(".activity-panel-checklist").length === 1`);
       if (ready.timed_out) throw new Error("Activity overflow requires one visible Builder checklist");
-      const settled = await until(target, `document.querySelector(".activity-panel-details").getAnimations()
-        .every(animation => animation.playState !== "running")`);
-      if (settled.timed_out) throw new Error("Activity overflow did not finish opening the panel");
+      await waitForFiniteAnimations(target, "document.getAnimations()", "Activity overflow opening");
       before.push(await evaluate(target, measure));
     }
     await advanceStep(origin, scenario + "/tester-joins");
@@ -4209,6 +4219,13 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         const after = await evaluate(target, measure);
         await capture(target, `${size}-tester-arrived-${theme}`);
         const opened = before[index];
+        if (!viewport.mobile) {
+          if (!after.testerVisible || after.cue || Math.abs(opened.top - after.top) > 1 ||
+              opened.panelHeight !== after.panelHeight || after.unreachable.length !== 0) {
+            throw new Error(`Activity (${size}, ${theme}) must show the Tester beside the Builder: ${JSON.stringify({ opened, after })}`);
+          }
+          continue;
+        }
         if (!after.testerBelow || !after.cue || after.footerHeight === 0 ||
             Math.abs(opened.top - after.top) > 1 || opened.panelHeight !== after.panelHeight ||
             Math.abs(opened.height - after.height - after.footerHeight) > 1 ||
@@ -4218,6 +4235,7 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
             before ${JSON.stringify(before[index])}; after ${JSON.stringify(after)}`);
         }
       }
+      if (!viewport.mobile) continue;
       await setViewportAndTheme(target, viewport, themes[0]);
       // A moving row becomes the title's offset parent. Scrolling during that
       // move must still count a Tester whose title lies below the viewport.
@@ -4272,8 +4290,10 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       await setQuestionActivity(target, false);
       await setQuestionActivity(target, true);
       const reopened = await until(target,
-        `(() => { const state = ${measure}; return state.height > ${before[index].height} && state.testerVisible && !state.cue; })()`);
-      if (reopened.timed_out) throw new Error(`Activity overflow (${size}) changed the panel height on reopening`);
+        `(() => { const state = ${measure}; return state.panelHeight === ${before[index].panelHeight} && (state.testerVisible || state.cue); })()`);
+      if (reopened.timed_out) {
+        throw new Error(`Activity overflow (${size}) lost the Tester on reopening: ${JSON.stringify(await evaluate(target, measure))}`);
+      }
       await capture(target, size + "-reopened");
     }
     // A later Tester report must not move the checklist the reader focused.
@@ -4590,6 +4610,39 @@ function stageActivityGeometry(cards) {
   })()`;
 }
 
+// Section actions should share the row with the content they open. Check the
+// rendered width of the link's wrapper so an inline link in its own row fails too.
+async function checkStageLinkRows(tab, stage, scope) {
+  const detached = await evaluate(tab, `(() => {
+    const visible = element => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.width > 2 && bounds.height > 2 && getComputedStyle(element).visibility !== "hidden";
+    };
+    const onlyChild = (parent, child) => Array.from(parent.childNodes).every(node =>
+      node === child || (node.nodeType === Node.ELEMENT_NODE ? !visible(node) : !node.textContent?.trim()));
+    const problems = [];
+    for (const section of document.querySelectorAll(${JSON.stringify(scope)})) {
+      for (const action of section.querySelectorAll("a.workspace-link, button.ui-link-button")) {
+        if (!visible(action) || action.closest("li, nav, [role=tablist], .section-heading")) continue;
+        let row = action;
+        while (row.parentElement !== section && onlyChild(row.parentElement, row)) row = row.parentElement;
+        const parent = row.parentElement;
+        const bounds = row.getBoundingClientRect();
+        const style = getComputedStyle(parent);
+        const width = parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const sharesRow = Array.from(parent.children).some(peer => {
+          if (peer === row || !visible(peer)) return false;
+          const other = peer.getBoundingClientRect();
+          return other.top < bounds.bottom - 1 && bounds.top < other.bottom - 1;
+        });
+        if (!sharesRow && bounds.width >= width - 2) problems.push(action.textContent.trim());
+      }
+    }
+    return problems;
+  })()`);
+  if (detached.length > 0) throw new Error(`${stage} has links sitting on their own full-width row: ${detached.join(", ")}`);
+}
+
 // checkBuildActivityControls opens Build without a saved disclosure preference,
 // then checks desktop dismissal and phone selection in the separate reader.
 async function checkBuildActivityControls(tab, origin, viewports, theme, captureDir) {
@@ -4617,6 +4670,7 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     if (clear.timed_out) {
       throw new Error(`Resting Activity covered the Build cards: ${JSON.stringify(await evaluate(reader, geometry))}`);
     }
+    await checkStageLinkRows(reader, "Build", "main .agreed-design-rail");
     await evaluate(reader, `(${disclosure}).focus(), (${disclosure}).click()`);
     const opened = await until(reader, 'document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button") !== null');
     if (opened.timed_out) throw new Error("the Architect's background activity did not expand");
@@ -4811,13 +4865,9 @@ async function checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDi
       if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", "activity-design-ownership-failed.png"));
       throw new Error(`Design did not move the Architect into the stage beside the Skeptic: ${JSON.stringify(state)}`);
     }
-    const links = await evaluate(tab, `(() => {
-      const flow = Array.from(document.querySelectorAll("main a, main button"))
-        .find(link => link.textContent.includes("Read the whole flow"));
-      return flow?.closest(".section-heading")?.querySelector("h2")?.textContent === "This is about" &&
-        document.querySelector('nav[aria-label="Design details"]')?.textContent.includes("Design doc") !== true;
-    })()`);
-    if (!links) throw new Error("Design left a standalone flow link or a shortcut duplicating the Design doc tab");
+    await checkStageLinkRows(tab, "Design", "main .proposal-section, main .stage-rail");
+    const duplicateDoc = await evaluate(tab, `document.querySelector('nav[aria-label="Design details"]')?.textContent.includes("Design doc") === true`);
+    if (duplicateDoc) throw new Error("Design duplicated the Design doc tab");
   }
 
   await checkDesignOwnership();
@@ -4833,7 +4883,9 @@ async function checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDi
   await evaluate(tab, `${link}.click()`);
   await checkDesignOwnership();
   const after = await evaluate(tab, stageGeometry);
-  if (after.panelHeight !== before.panelHeight) throw new Error("Moving the Architect into Design resized Activity");
+  if (before.panelHeight === undefined || after.panelHeight === undefined || Math.abs(after.panelHeight - before.panelHeight) > 1) {
+    throw new Error(`Moving the Architect into Design resized Activity: ${JSON.stringify({ before, after })}`);
+  }
   await checkStage("design");
   await evaluate(tab, 'document.querySelector(".workspace-where > a").click()');
   const returned = await until(tab, 'document.querySelector("main[data-view=project]") !== null');
@@ -5284,17 +5336,14 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (savedBrief.timed_out) {
       throw new Error("The reopened project lost the saved brief");
     }
-    const disclosure = ".workspace-activity-panel .activity-panel-header button[aria-expanded]";
-    const reportControl = await until(tab, `document.querySelector(${JSON.stringify(disclosure)}) !== null`);
-    if (reportControl.timed_out) throw new Error("The reopened project lost the stopped Architect's Activity");
-    await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click()`);
+    await setQuestionActivity(tab, true);
     const report = await until(tab, `Array.from(document.querySelectorAll(".activity-panel-role")).some(role =>
       role.getClientRects().length > 0 && /Stopped · Last report.+Compare expiry options \\(2 of 2\\)/s.test(role.innerText) &&
       !role.hasAttribute("data-activity-working") && !role.querySelector(".activity-panel-checklist") &&
       !Array.from(role.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal"))`);
     if (report.timed_out) throw new Error("The stopped Architect must show the saved step and count as past work, without a terminal");
     await measureAndCaptureViewports(tab, captureDir, scenarioName, "stopped-report", viewports, themes);
-    await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click()`);
+    await setQuestionActivity(tab, false);
     await verifyDockTabs(tab, viewports, primaryTheme, false, captureDir);
   }
 
@@ -5428,14 +5477,14 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await waitForRenderedVersion(work, origin, "workers between turns on Work");
         await setQuestionActivity(work, true);
         const activity = await evaluate(work, `(() => ({
-          headline: document.querySelector(".activity-panel-line")?.innerText ?? "",
-          roles: Array.from(document.querySelectorAll(".activity-panel-role-title"), (row) => row.textContent),
+          headline: document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.innerText ?? "",
+          statuses: Array.from(document.querySelectorAll(".activity-panel-role [data-checklist-status]"), row => row.innerText),
           working: document.querySelector("#highbay-agents-toggle")?.dataset.working === "true",
           checklists: Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) .activity-panel-checklist"),
             list => list.querySelectorAll("li").length),
         }))()`);
-        if (activity.working || activity.headline.includes("agents working") ||
-          activity.roles.filter((role) => role.includes("Between steps")).length !== 2 ||
+        if (activity.working || /\b\d+ working\b/.test(activity.headline) ||
+          activity.statuses.filter(status => status.includes("Between steps")).length !== 2 ||
           JSON.stringify(activity.checklists) !== "[6,6]") {
           throw new Error(`build-turn-pause: two idle roles must keep their checklists without claiming work: ${JSON.stringify(activity)}`);
         }
@@ -5464,7 +5513,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
     if (scenarioName === "build-turn-pause" && state.step_name === "tester-reports-first") {
       activityReader = await openActivityReader(tab, dt, origin, primaryVP, primaryTheme);
-      reducedBuildReader = await openActivityReader(tab, dt, origin, primaryVP, primaryTheme, "reduce");
+      const phone = viewports.find(viewport => viewport.mobile) ?? primaryVP;
+      reducedBuildReader = await openActivityReader(tab, dt, origin, phone, primaryTheme, "reduce");
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       const testerOnly = await until(activityReader, `(() => {
         const roles = document.querySelectorAll(
@@ -5502,7 +5552,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       if (!architectAfter.focused || architectAfter.subject !== architectBefore.subject ||
           architectAfter.index !== architectBefore.index + 1 || !architectAfter.visible ||
           Math.round(architectAfter.x) !== Math.round(architectBefore.x) ||
-          Math.round(architectAfter.y) !== Math.round(architectBefore.y)) {
+          Math.abs(architectAfter.y - architectBefore.y) > architectAfter.cueHeight + 1) {
         throw new Error(`an earlier subject grew and moved the Architect: ${JSON.stringify({ architectBefore, architectAfter })}`);
       }
       const revealed = await until(reducedBuildReader, `(() => {
@@ -5676,8 +5726,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
       await waitForRenderedVersion(reducedBuildReader, origin, "workers finished in reduced motion");
       const reducedAfter = await evaluate(reducedBuildReader, testerActivityOffset);
-      if (typeof reducedBefore !== "number" || typeof reducedAfter !== "number" || reducedBefore === reducedAfter) {
-        throw new Error(`build-turn-pause: the Tester row did not move in reduced motion: ${reducedBefore} → ${reducedAfter}`);
+      if (typeof reducedBefore !== "number" || typeof reducedAfter !== "number" || reducedBefore !== reducedAfter) {
+        throw new Error(`build-turn-pause: finishing the Builder moved the Tester's earlier row: ${reducedBefore} → ${reducedAfter}`);
       }
       await navigate(reducedBuildReader, await evaluate(tab, "location.href"));
       await waitForRenderedVersion(reducedBuildReader, origin, "completed workers in the phone Build reader");
@@ -5922,6 +5972,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
     const applied = await until(tab, showsApplied);
     if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
+    sameAnchors(answerBefore, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
+    sameAnchors(answerDetailsBefore, await elementAnchors(tab, ".walk-foot", viewports, themes), "Design details");
+    const activityWasOpen = await evaluate(tab, `Boolean(document.querySelector('#highbay-agents[data-state=open][data-tab=activity]'))`);
+    await setQuestionActivity(tab, true);
     const simultaneous = await evaluate(tab, `(() => {
       const receipt = document.querySelector(".answer-receipt")?.dataset.answerUpdate;
       return Array.from(document.querySelectorAll(".workspace-activity-panel [data-activity-update], #highbay-agents[data-tab=activity] [data-activity-update]"))
@@ -5933,8 +5987,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (!simultaneous.some(item => item.label.startsWith("More saved answers"))) {
       throw new Error(`the other queued answers need a separate label: ${JSON.stringify(simultaneous)}`);
     }
-    sameAnchors(answerBefore, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
-    sameAnchors(answerDetailsBefore, await elementAnchors(tab, ".walk-foot", viewports, themes), "Design details");
+    if (!activityWasOpen) await setQuestionActivity(tab, false);
     if (await evaluate(tab, 'document.querySelector(".proposal-agreement-note")?.textContent.includes("when the Architect finishes")')) {
       throw new Error("answer-receipt: the applied receipt still says the Architect must finish");
     }

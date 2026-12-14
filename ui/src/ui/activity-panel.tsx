@@ -31,6 +31,7 @@ export interface ActivityPanelRole {
   summary?: string;
   status?: ActivityPanelRow["tone"];
   stateDetail?: string;
+  checklistStatus?: string;
   working?: boolean;
   // Settled marks a role carrying only completed rows: it has finished
   // its work, so leaving the panel later is completion, not lost work.
@@ -198,6 +199,16 @@ export function ActivityDetails({
 
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
+    const focus = document.activeElement;
+    if (!active || aboveLabel === undefined || viewport === null || focus === null || !viewport.contains(focus)) return;
+    // The jump control takes room below the reader. Move only far enough
+    // to keep the focused action reachable after the new footer appears.
+    const clipped = focus.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom;
+    if (clipped > 0) viewport.scrollTop += Math.ceil(clipped) + 1;
+  }, [active, aboveLabel]);
+
+  useIsomorphicLayoutEffect(() => {
+    const viewport = list.current;
     if (!active || viewport === null || viewport.getClientRects().length === 0) return;
     const before = rowPositions.current;
     const after = new Map<HTMLElement, number>();
@@ -256,14 +267,6 @@ export function ActivityDetails({
 
   return (
     <div className="activity-panel-content" hidden={hidden}>
-      {aboveLabel === undefined ? null : (
-        <div className="activity-panel-overflow">
-          <Button ref={arrivalAboveButton} variant="secondary" aria-controls={details} data-activity-above=""
-            onClick={() => focusRow(arrivalAbove.current)}>
-            {aboveLabel} <Icon name="arrow" />
-          </Button>
-        </div>
-      )}
       <div className="activity-panel-details" id={details} ref={list} tabIndex={-1}
         onScroll={(event) => {
           if (!active) return;
@@ -275,6 +278,14 @@ export function ActivityDetails({
         {cards.map(card => <ActivityCard key={card.role.handle} {...card} />)}
         {terminalEntry === undefined ? null : <div className="activity-panel-terminal-entry">{terminalEntry}</div>}
       </div>
+      {aboveLabel === undefined ? null : (
+        <div className="activity-panel-overflow">
+          <Button ref={arrivalAboveButton} variant="secondary" aria-controls={details} data-activity-above=""
+            onClick={() => focusRow(arrivalAbove.current)}>
+            {aboveLabel} <Icon name="arrow" />
+          </Button>
+        </div>
+      )}
       {moreWorking === null ? null : (
         <div ref={overflowFooter} className="activity-panel-overflow ui-scroll-jump">
           <Button ref={moreWorkingButton} variant="secondary" aria-controls={details}
@@ -306,12 +317,13 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
         <p className="activity-panel-role-title">
           <strong>{role.title}</strong>
           {role.subject ?? (title === undefined ? null : <span title={title}>{title}</span>)}
-          {!role.working || steps.length === 0 ? null : <span className="activity-panel-step-count">
-            {inProgress >= 0 ? inProgress + 1 : done} of {steps.length} steps
+          {steps.length === 0 || !role.working && role.checklistStatus === undefined ? null : <span className="activity-panel-step-count"
+            data-checklist-status={role.checklistStatus !== undefined || undefined}>
+            {role.checklistStatus ?? `${inProgress >= 0 ? inProgress + 1 : done} of ${steps.length} steps`}
           </span>}
         </p>
         <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
-          {role.summary === undefined || role.working && steps.length > 0 ? null : (
+          {role.summary === undefined || steps.length > 0 && (role.working || role.checklistStatus !== undefined) ? null : (
             <p className="activity-panel-state" data-agent={role.status !== undefined || undefined}>
               {role.summary}
               {role.stateDetail === undefined ? null : <span>{role.stateDetail}</span>}

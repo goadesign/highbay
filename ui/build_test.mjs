@@ -3587,7 +3587,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onCreateTicket: async () => ({ ok: false, message: "unused" }),
     onFocusEscape: () => {},
   }));
-  assert.ok(termHtml.includes('class="highbay-terminal-pane-label"'));
+  assert.match(termHtml, /class="highbay-terminal-pane-label\b/);
   assert.ok(termHtml.includes('class="terminal-escape-hint"'), "escape hint must live inside terminal pane label");
   assert.equal(termHtml.includes("Close terminal"), false, "terminal pane must not duplicate dock close button");
 
@@ -4713,21 +4713,23 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     controller.openAgentMessage(team, role, parent);
     controller.setAgentMessageWords(role.handle, "Does this apply to refunds?");
 
-    transcript = [...transcript, latest];
+    transcript = [...recent, latest];
     const updated = { ...team, recent_messages: [...recent.slice(1), latest], conversation_version: "8" };
     controller.selectTab("channel");
     await controller.refreshConversationIfNeeded(updated, [], signal);
     controller.selectTab("activity");
     assert.equal(controller.mergedMessages(updated).at(-1).id, latest.id);
+    assert.ok(!controller.mergedMessages(updated).some(({ id }) => id === parent.id),
+      "a busy channel can move the reply parent beyond the window Activity reads");
     assert.equal(controller.state.agentComposerHandle, role.handle);
     assert.equal(controller.state.channelDraft.words, "Unsent channel note");
 
-    await controller.sendAgentMessage(role, updated);
+    await controller.sendAgentMessage(role);
     const failed = controller.state.agentMessageDrafts.get(role.handle);
     assert.equal(failed.error, "Project channel disconnected");
     assert.equal(failed.words, "Does this apply to refunds?");
     controller.openAgentMessage(updated, role, latest);
-    await controller.sendAgentMessage(role, updated);
+    await controller.sendAgentMessage(role);
     assert.deepEqual(JSON.parse(JSON.stringify(sends)), Array.from({ length: 2 }, () => ({
       to: "builder", service_key: "billing", text: "Does this apply to refunds?", reply_to: parent.seq,
     })));
@@ -9441,6 +9443,50 @@ test("Project channel and live workspace rows preserve reading and focus", async
       roster.map(({ handle }) => handle), "a warning from an arriving agent appends without moving the visible cards");
     assert.equal(dom.window.document.activeElement, message, "adding a card keeps the reader's focused action");
     assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Open terminal");
+
+    await t.test("a new phone question takes precedence over the saved open Activity panel", () => {
+      const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts", domGlobals);
+      const preference = "highbay.activity-panel";
+      dom.window.localStorage.setItem(preference, "open");
+      let hasQuestion = false;
+      let hasBackgroundWork = false;
+      const team = { team: "proj", channel: "#proj", roles: [roster[0]], recent_messages: [] };
+      const agents = createAgentsController({
+        render: renderQuestionStage,
+        refresh: async () => true,
+      });
+      function renderQuestionStage() {
+        root.render(React.createElement(React.Fragment, null,
+          React.createElement("main", null, hasQuestion ? React.createElement("section", {
+            "data-activity-question": "expiry-on-saved-revision",
+          }) : null),
+          React.createElement(WorkspaceActivity, {
+            key: "new-phone-question",
+            observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
+              work: [agentActivityFixture(roster[0].handle, "working")] }] : [],
+            workspace: { team }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
+            agents, disabled: false, disconnected: false,
+          }),
+        ));
+      }
+      React.act(renderQuestionStage);
+      assert.equal(agents.state.open, false);
+      assert.equal(dom.window.localStorage.getItem(preference), "open");
+      hasQuestion = true;
+      hasBackgroundWork = true;
+      React.act(renderQuestionStage);
+      assert.equal(agents.state.open, false, "the newly visible question wins over the saved disclosure");
+      assert.equal(dom.window.localStorage.getItem(preference), "closed");
+
+      React.act(() => agents.toggle());
+      assert.equal(agents.state.open, true, "the person can reopen Activity on this question");
+      hasQuestion = false;
+      React.act(renderQuestionStage);
+      hasQuestion = true;
+      React.act(renderQuestionStage);
+      assert.equal(agents.state.open, true, "refreshing the same question leaves the reopened Activity panel open");
+      dom.window.localStorage.removeItem(preference);
+    });
     delete dom.window.matchMedia;
 
     const longMessages = Array.from({ length: 24 }, (_, i) => ({

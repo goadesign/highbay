@@ -43,9 +43,11 @@ func TestViewsPageRestoresChannelDraft(t *testing.T) {
 const composer = (page) => page.$(".workspace-channel textarea");
 const recipient = '.channel-recipient-select button[role="combobox"]';
 const openChannel = async (page) => {
-  const button = await until(() => page.$("#highbay-agents-toggle"), "Agents did not appear");
-  button.click();
-  return await until(() => composer(page), "Project channel did not open");
+  const channel = () => page.$$("#highbay-agents [role=tab]").find(tab => tab.textContent.trim() === "Project channel");
+  if (!channel()) (await until(() => page.$("#highbay-agents-toggle"), "Agents did not appear")).click();
+  const tab = await until(channel, "Project channel did not appear in Agents");
+  tab.focus();
+  return await until(() => tab.getAttribute("aria-selected") === "true" && composer(page), "Project channel did not open");
 };
 const reopen = async (page) => {
   const reopened = await openPage(origin, { storage: page.win.localStorage });

@@ -9,7 +9,7 @@ import {
   canInspectTerminal, canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
-  TeamMessage, TeamRoleState, TeamSnapshot,
+  TeamMessage, TeamRoleState,
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
@@ -250,23 +250,25 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }));
   // Stage-owned and idle agents can be missing from Activity and still have a terminal.
   const terminalEntry = details.some(({ role }) => role.actions?.some(({ id }) => id === "terminal"))
-    ? undefined : workspace.team.roles.find(canInspectTerminal);
+    ? undefined : workspace.team.roles.find((role) => role.has_terminal);
   useLayoutEffect(() => {
     // A refresh can temporarily remove the question without leaving the same address.
     const question = document.querySelector<HTMLElement>("[data-activity-question]")?.dataset.activityQuestion;
-    if (questionVisit.address === url && (question === undefined || question === questionVisit.question)) return;
-    if (question !== undefined && expanded && tab === "activity" && !terminalSelected &&
+    const newVisit = questionVisit.address !== url || question !== undefined && question !== questionVisit.question;
+    if (newVisit) setQuestionVisit({ address: url, question });
+    // The first background row can arrive with the first question. Fold before
+    // restoring a saved open panel so the question is reachable on that frame.
+    if (newVisit && question !== undefined && (expanded || restoreActivity.current) &&
+        tab === "activity" && !terminalSelected &&
         focusHandle === null && window.matchMedia(phoneQuery).matches) {
+      restoreActivity.current = false;
       agents.collapse();
+      return;
     }
-    // Commit the new visit together with the folded shelf before paint.
-    setQuestionVisit({ address: url, question });
-  });
-  useEffect(() => {
     if (!restoreActivity.current || row === undefined) return;
     restoreActivity.current = false;
-    if (storedValue(activityPreferenceKey) === "open" && !agents.state.open) agents.openActivity();
-  }, [agents, row]);
+    if (!expanded && storedValue(activityPreferenceKey) === "open") agents.openActivity();
+  });
   function acknowledgeResult(runID: string) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);
@@ -359,7 +361,8 @@ function describeAgent(
 ): ActivityPresentation {
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-  const canOpen = canInspectTerminal(role);
+  const stopped = work.state.type === "stopped";
+  const canOpen = canInspectTerminal(role) && (!stopped || role.has_terminal);
   const terminal: ActivityPanelAction & { id: string } | undefined = canOpen ? {
     id: "terminal", label: "Open terminal", disabled,
     onClick: (event) => agents.openTerminal(role, event.currentTarget),
@@ -374,7 +377,6 @@ function describeAgent(
     disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
   const { state } = work;
-  const stopped = state.type === "stopped";
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
     : state.type === "idle" ? "Finished"
@@ -409,6 +411,8 @@ function describeAgent(
   const step = state.type === "current" ? agentReportStep(state.value) : undefined;
   const pendingStep = tone === "working" || step?.title === undefined ? undefined
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
+  const checklistStatus = state.type === "current" && state.value.status === "between_steps" && state.value.steps.length > 0
+    ? detail : undefined;
   const lastReport = state.type === "stopped"
     ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : undefined;
   const message = latest === undefined ? undefined : {
@@ -422,7 +426,7 @@ function describeAgent(
   const draft = agents.state.agentComposerHandle === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;
   const roleView: ActivityPanelRole = {
     handle: role.handle, title: name, status: tone, summary: sent ?? detail,
-    stateDetail: lastReport ?? pendingStep,
+    stateDetail: lastReport ?? pendingStep, checklistStatus,
     steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, message,
     working: tone === "working",
     error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
@@ -430,7 +434,7 @@ function describeAgent(
       .filter((item) => item !== undefined),
     primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : undefined),
     composer: draft === undefined ? undefined : <AgentMessageComposer name={name} role={role} agents={agents}
-      team={workspace.team} latest={latest} draft={draft} disabled={disabled || workspace.team.chorus_status === "unavailable"} />,
+      latest={latest} draft={draft} disabled={disabled || workspace.team.chorus_status === "unavailable"} />,
   };
   return {
     row: {
@@ -448,11 +452,10 @@ function describeAgent(
 }
 
 // AgentMessageComposer keeps a reply connected to the message it opened on.
-function AgentMessageComposer({ name, role, agents, team, latest, draft, disabled }: {
+function AgentMessageComposer({ name, role, agents, latest, draft, disabled }: {
   name: string;
   role: TeamRoleState;
   agents: AgentsController;
-  team: TeamSnapshot;
   latest?: TeamMessage;
   draft: AgentMessageDraft;
   disabled: boolean;
@@ -475,7 +478,7 @@ function AgentMessageComposer({ name, role, agents, team, latest, draft, disable
   async function send() {
     if (!canSend) return;
     const restoreFocus = afterClose();
-    await agents.sendAgentMessage(role, team);
+    await agents.sendAgentMessage(role);
     if (!agents.state.agentMessageDrafts.has(role.handle)) restoreFocus();
   }
 
