@@ -9841,7 +9841,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
       function Harness({ place }) {
         const [open, setOpen] = React.useState(false);
-        return React.createElement(React.Fragment, null,
+        return React.createElement("div", {
+          ref: (slot) => {
+            if (slot !== null) {
+              slot.getBoundingClientRect = () => ({ left: 320, top: 120, width: 480 });
+            }
+          },
+        },
           React.createElement("button", { id: "pane-opener", onClick: () => setOpen(true) }, "Open detail"),
           open ? React.createElement(DetailPane, {
             place, title: "Your answers", returnTo: "your request",
@@ -9856,6 +9862,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
         React.act(() => opener.click());
         const pane = host.querySelector(".dp");
         assert.ok(pane !== null, `${place} pane renders beside the work`);
+        assert.equal(pane.style.left, place === "rail" ? "320px" : "",
+          "only the rail pane takes its horizontal position from the host column");
         assert.equal(host.querySelector("dialog"), null, `${place} pane is not a modal dialog`);
         const heading = pane.querySelector("h2");
         assert.equal(dom.window.document.activeElement, heading,
