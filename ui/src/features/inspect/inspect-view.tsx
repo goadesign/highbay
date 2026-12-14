@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { designChangePosition, designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
+import { designChangePosition, designPath, diagramChanges, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -8,7 +8,7 @@ import {
   renderMessageMarkdown, type AgreedDiagramExport,
 } from "../../ui";
 import type { Transport } from "../../transport";
-import type { StudioChange, StudioSnapshot } from "../../types";
+import type { EmbeddedDesignChanges, StudioChange, StudioSnapshot } from "../../types";
 import { ContractsView } from "./contracts-view";
 import { DesignDocument, type DocumentEditing } from "./design-document";
 import { FlowsView } from "./flows-view";
@@ -63,7 +63,9 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
     { label: "Goa source", view: { kind: "source" } },
     { label: "Design doc", view: { kind: "document" } },
   ];
-  if (snapshot.compared_with !== "none") navigation.push({ label: "Before and after", view: { kind: "changes" } });
+  if (hasDesignComparison(snapshot)) {
+    navigation.push({ label: "Before and after", view: { kind: "changes" } });
+  }
   const overviewAddress: WorkspaceAddress = subject === undefined
     ? { kind: "project-design", design: { kind: "overview" } }
     : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } };
@@ -88,7 +90,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         <DesignStudioHeader
           title={subject.title}
           activeTab={position.kind}
-          comparedWith={snapshot.compared_with}
+          showChanges={hasDesignComparison(snapshot)}
           overviewAddress={overviewAddress}
           designAddress={address}
           onNavigate={onNavigate}
@@ -160,6 +162,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           {position.kind === "changes" ? (
             <DesignChanges
               changes={snapshot.changes}
+              embedded={snapshot.embedded_design_changes}
               base={snapshot.compared_with === "confirmed_revision"
                 ? "the agreed design"
                 : snapshot.base_commit === undefined ? "" : `the checked-out commit (${snapshot.base_commit.slice(0, 7)})`}
@@ -396,8 +399,9 @@ function layoutToDraw(saved: string, viewKey: string, draft: string | null): str
 }
 
 // DesignChanges renders DDD's centered Before-and-after diff cards (inspect--before-after.html).
-function DesignChanges({ changes, base, address, onNavigate }: {
+function DesignChanges({ changes, embedded, base, address, onNavigate }: {
   changes: StudioChange[];
+  embedded: EmbeddedDesignChanges | undefined;
   base: string;
   address: (design: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -405,7 +409,7 @@ function DesignChanges({ changes, base, address, onNavigate }: {
   return (
     <section className="record-column" aria-label="Before and after">
       {base === "" ? null : <p className="overview-status">Compared with {base}.</p>}
-      {changes.length === 0 ? <p className="overview-status">No structural or document changes recorded.</p> : (
+      {changes.length === 0 && embedded === undefined ? <p className="overview-status">No design changes recorded.</p> : (
         <div className="change-cards">
           {changes.map((change) => {
             const meta = changeLabels[change.change];
@@ -418,23 +422,52 @@ function DesignChanges({ changes, base, address, onNavigate }: {
                     <WorkspaceLink address={address(target)} onNavigate={onNavigate}>{change.title}</WorkspaceLink>
                   </h3>
                 </div>
-                {change.before !== undefined && change.after !== undefined ? (
-                  <dl className="change-diff">
-                    <div><dt>Before</dt><dd>{renderMessageMarkdown(change.before, { softBreak: "space" })}</dd></div>
-                    <div><dt>After</dt><dd>{renderMessageMarkdown(change.after, { softBreak: "space" })}</dd></div>
-                  </dl>
-                ) : change.after !== undefined ? (
-                  <div className="change-card-body">{renderMessageMarkdown(change.after, { softBreak: "space" })}</div>
-                ) : change.before !== undefined ? (
-                  <div className="change-card-body">{renderMessageMarkdown(change.before, { softBreak: "space" })}</div>
-                ) : null}
+                <DesignChangeText before={change.before} after={change.after} />
               </article>
             );
           })}
+          {embedded?.files.map((file) => {
+            const meta = changeLabels[file.change === "modified" ? "changed" : file.change];
+            return (
+              <article className="change-card" key={file.path}>
+                <div className="change-card-head">
+                  <Badge variant={meta.variant}>{meta.label}</Badge>
+                  <h3>{file.path}</h3>
+                  <p className="overview-status">Embedded file · {file.size_bytes.toLocaleString()} bytes</p>
+                </div>
+                <DesignChangeText before={file.before} after={file.after} plainText={!file.path.endsWith(".md")} />
+              </article>
+            );
+          })}
+          {embedded !== undefined && embedded.remaining > 0
+            ? <p className="overview-status">{embedded.remaining} more changed embedded files</p>
+            : null}
         </div>
       )}
     </section>
   );
+}
+
+// DesignChangeText renders complete text when the review includes it.
+function DesignChangeText({ before, after, plainText = false }: {
+  before: string | undefined;
+  after: string | undefined;
+  plainText?: boolean;
+}) {
+  const render = (text: string) => plainText
+    ? <pre className="change-file-text">{text}</pre>
+    : renderMessageMarkdown(text, { softBreak: "space" });
+  if (before !== undefined && after !== undefined) {
+    return (
+      <dl className="change-diff">
+        <div><dt>Before</dt><dd>{render(before)}</dd></div>
+        <div><dt>After</dt><dd>{render(after)}</dd></div>
+      </dl>
+    );
+  }
+  const text = after ?? before;
+  return text === undefined ? null
+    : <div className="change-card-body">{render(text)}</div>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

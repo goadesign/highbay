@@ -454,6 +454,19 @@ export interface EditableDesignDocument {
   editable_path: string;
 }
 
+export interface EmbeddedDesignChange {
+  after?: string;
+  before?: string;
+  change: "added" | "modified" | "removed";
+  path: string;
+  size_bytes: number;
+}
+
+export interface EmbeddedDesignChanges {
+  files: EmbeddedDesignChange[];
+  remaining: number;
+}
+
 export type EmptyAgentReport = Record<string, never>;
 
 export interface ExchangeBrowserLinkRequestBody {
@@ -1362,6 +1375,7 @@ export interface StudioSnapshot {
   defects_to_recheck: string[];
   design_docs: StudioDesignDocs;
   diagnostics: StudioDesignDiagnostic[];
+  embedded_design_changes?: EmbeddedDesignChanges;
   flows: StudioFlow[];
   head_commit?: string;
   head_verified: boolean;
@@ -6298,6 +6312,58 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "EmbeddedDesignChange": {
+    "type": "object",
+    "required": [
+      "path",
+      "change",
+      "size_bytes"
+    ],
+    "properties": {
+      "after": {
+        "type": "string"
+      },
+      "before": {
+        "type": "string"
+      },
+      "change": {
+        "type": "string",
+        "enum": [
+          "added",
+          "modified",
+          "removed"
+        ]
+      },
+      "path": {
+        "type": "string"
+      },
+      "size_bytes": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
+  "EmbeddedDesignChanges": {
+    "type": "object",
+    "required": [
+      "files",
+      "remaining"
+    ],
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EmbeddedDesignChange"
+        }
+      },
+      "remaining": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "EmptyAgentReport": {
     "type": "object",
     "additionalProperties": false
@@ -10654,6 +10720,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioDesignDiagnostic"
         }
+      },
+      "embedded_design_changes": {
+        "$ref": "#/$defs/EmbeddedDesignChanges"
       },
       "flows": {
         "type": "array",

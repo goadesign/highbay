@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/renameat"
 )
 
@@ -26,6 +28,13 @@ type preparedDesignCommit struct {
 	commit string
 }
 
+// embeddedDesignInputs binds the paths selected from one source. The card
+// store writes the original bytes into the same tree as the authored files.
+type embeddedDesignInputs struct {
+	names  []string
+	source designeval.ModuleSource
+}
+
 // designRepoName is the repository reserved for authored revisions in a card store.
 const designRepoName = "designs.git"
 
@@ -33,6 +42,13 @@ const designRepoName = "designs.git"
 // The resulting objects are private to this account and have no project branch.
 func (s *cardStore) prepareDesignCommit(
 	ctx context.Context, files map[string]string,
+) (_ preparedDesignCommit, retErr error) {
+	return s.prepareDesignTree(ctx, files, embeddedDesignInputs{})
+}
+
+// prepareDesignTree writes authored Go and documents plus any exact assets.
+func (s *cardStore) prepareDesignTree(
+	ctx context.Context, files map[string]string, embedded embeddedDesignInputs,
 ) (_ preparedDesignCommit, retErr error) {
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -58,8 +74,16 @@ func (s *cardStore) prepareDesignCommit(
 	if _, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "read-tree", "--empty"); err != nil {
 		return preparedDesignCommit{}, err
 	}
-	for _, file := range slices.Sorted(maps.Keys(files)) {
-		blob, err := runGitPlumbingWithStdin(ctx, repo, index, []byte(files[file]), "hash-object", "-w", "--stdin")
+	names := append(slices.Collect(maps.Keys(files)), embedded.names...)
+	slices.Sort(names)
+	for _, file := range slices.Compact(names) {
+		var blob string
+		var err error
+		if _, selected := slices.BinarySearch(embedded.names, file); selected {
+			blob, err = hashDesignAsset(ctx, repo, embedded.source, file)
+		} else {
+			blob, err = runGitPlumbingWithStdin(ctx, repo, index, []byte(files[file]), "hash-object", "-w", "--stdin")
+		}
 		if err != nil {
 			return preparedDesignCommit{}, fmt.Errorf("record design file %q: %w", file, err)
 		}
@@ -83,6 +107,25 @@ func (s *cardStore) prepareDesignCommit(
 		return preparedDesignCommit{}, err
 	}
 	return preparedDesignCommit{tree: tree, commit: commit}, nil
+}
+
+// hashDesignAsset streams exact bytes to Git, without the source file size
+// limits used to send design text to a model or render it in the browser.
+func hashDesignAsset(
+	ctx context.Context, repo string, source designeval.ModuleSource, name string,
+) (_ string, retErr error) {
+	file, err := source.OpenFile(name)
+	if err != nil {
+		return "", err
+	}
+	defer func() { retErr = errors.Join(retErr, file.Close()) }()
+	cmd := gitread.Command(ctx, repo, "hash-object", "-w", "--stdin")
+	cmd.Stdin = file
+	raw, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(raw)), nil
 }
 
 // anchorDesignCommit makes the commit durable before a card references it.
@@ -174,7 +217,7 @@ func (s *cardStore) changedDesignPaths(ctx context.Context, before, after string
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(paths, func(path string) bool { return !validProvenancePath(path) }), nil
+	return slices.DeleteFunc(paths, func(path string) bool { return path == "go.mod" || path == "go.sum" }), nil
 }
 
 // changedDesignCommitPaths lists every changed file in the recorded snapshots,

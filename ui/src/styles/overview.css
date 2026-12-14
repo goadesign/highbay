@@ -275,6 +275,13 @@
   overflow-wrap: anywhere;
 }
 
+.change-file-text {
+  margin: 0;
+  font-family: var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .change-card-body {
   margin: 0;
   font-size: 14px;

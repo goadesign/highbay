@@ -693,7 +693,7 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if err != nil {
 		return nil, err
 	}
-	evalAfter, err := c.evaluateSystemAt(ctx, repo, prefix, prevBaseCommit, agreedDesign, newManifests)
+	evalAfter, err := c.evaluateSystemAt(ctx, repo, prefix, prevBaseCommit, "", agreedDesign, newManifests)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
 			"updated dependencies failed system design evaluation: %w", err,

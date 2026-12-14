@@ -33,6 +33,8 @@ type (
 	refreshedSnapshot struct {
 		// files are the exact authored files and module manifests evaluated.
 		files map[string]string
+		// prepared holds the same authored files with any captured embeds.
+		prepared preparedDesignCommit
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
 		// stories and architecture are the evaluation's domain and preview facts.
@@ -93,6 +95,8 @@ type (
 		stories []designeval.StorySummary
 		// files are the exact authored files and module manifests supplied for evaluation.
 		files map[string]string
+		// prepared pins embedded bytes before evaluation starts.
+		prepared preparedDesignCommit
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
 		// architecture holds the successful evaluation's preview facts.
@@ -146,11 +150,14 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		return nil, err
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
-	files, madeFrom, err := c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
+	files, madeFrom, prepared, err := c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
 	if err != nil {
 		return nil, err
 	}
 	digest := designeval.SnapshotDigest(files)
+	if prepared.tree != "" {
+		digest = designeval.SnapshotDigest(map[string]string{"tree": prepared.tree, "authored": digest})
+	}
 
 	c.workspaceMu.RLock()
 	if c.serverCtx.Err() != nil {
@@ -219,6 +226,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		cancel:         cancel,
 		done:           make(chan struct{}),
 		files:          files,
+		prepared:       prepared,
 		madeFrom:       &snapshot,
 		revisions:      revisions,
 		listWrite:      madeFrom.Write,
@@ -334,7 +342,7 @@ func (c *ControlPlane) runStoryRefresh(
 		repo, prefix, _, err = currentProjectCommit(spanCtx, key.workspaceDir)
 	}
 	if err == nil {
-		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, authored, manifests)
+		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests)
 	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
@@ -442,6 +450,7 @@ func (c *ControlPlane) adoptStoryRefresh(
 	}
 	return refreshedSnapshot{
 		files:        op.files,
+		prepared:     op.prepared,
 		designDeps:   maps.Clone(op.designDeps),
 		stories:      cloneStorySummaries(op.stories),
 		architecture: op.architecture,
@@ -510,6 +519,7 @@ func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
 		return nil
 	}
 	cloned := &madeFromSnapshot{
+		Embedded:      maps.Clone(saved.Embedded),
 		Start:         saved.Start,
 		ProjectCommit: saved.ProjectCommit,
 		Entries:       maps.Clone(saved.Entries),

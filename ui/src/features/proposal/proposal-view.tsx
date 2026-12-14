@@ -6,7 +6,7 @@ import {
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
-import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, highlightedPath, startFlow } from "../../domain/design-path";
+import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type {
@@ -552,7 +552,7 @@ export function ProposalView({
     <DesignStudioHeader
       title={revision.summary}
       activeTab="overview"
-      comparedWith={snapshot.compared_with}
+      showChanges={hasDesignComparison(snapshot)}
       overviewAddress={overviewAddress}
       designAddress={designAddress}
       onNavigate={onNavigate}

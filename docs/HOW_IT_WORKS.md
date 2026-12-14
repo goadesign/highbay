@@ -69,6 +69,10 @@ observed repository class, module path, commit, and any readiness findings:
 - **Local Go dependencies** can live in the same repository. A root `go.mod`
   directive such as `replace example.com/shared => ./shared` uses the
   committed module in `shared/`. Discover allows independent nested modules.
+- An authored Go design can embed files from its own package. Highbay copies
+  the matching files to the Architect's draft and saves the exact bytes with
+  each evaluated version. Open **Before and after** to review changed files
+  and short text previews.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
   the observed commit inside the project server. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request

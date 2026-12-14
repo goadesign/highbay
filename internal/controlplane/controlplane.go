@@ -1091,8 +1091,8 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		card.SkepticStatus = &s
 		card.SkepticFindings = []*genhighbay.SkepticFinding{}
 	}
-	var design preparedDesignCommit
-	if p.StoryRefreshOpID != nil {
+	design := snapshot.prepared
+	if p.StoryRefreshOpID != nil && design.commit == "" {
 		design, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
 		if err != nil {
 			return nil, err

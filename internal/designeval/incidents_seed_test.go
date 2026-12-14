@@ -350,7 +350,7 @@ var _ = Story("Early intake draft", func() {
 		assert.Empty(t, result.Diagnostics, "a visual Person relationship needs no client transport")
 		assert.Contains(t, result.Bindings.EdgeKeys[CallEdgeLookupKey("oncall_engineer", "intake", "stream_timeline")], "watch_timeline")
 		assert.Equal(t, sysEval.Structural, result.Structural)
-		assert.Empty(t, AffectedServices(sysEval, result, authored, draft))
+		assert.Empty(t, AffectedServices(sysEval, result, authored, draft, nil))
 
 		// The Model container's key can differ from the exact Goa service name.
 		draft[path] = replaceFixture(t, draft[path], `Key("intake")`, `Key("gateway")`)
@@ -409,7 +409,7 @@ var _ = Story("Early intake draft", func() {
 		assert.NotEqual(t, sysEval.Declarations["ServiceGenerated:intake"], mcpRouteEval.Declarations["ServiceGenerated:intake"])
 		assert.Equal(t, sysEval.Declarations["ServiceGenerated:correlator"], mcpRouteEval.Declarations["ServiceGenerated:correlator"])
 		assert.Equal(t, sysEval.Declarations["ServiceGenerated:commander"], mcpRouteEval.Declarations["ServiceGenerated:commander"])
-		assert.Equal(t, []string{"intake"}, AffectedServices(sysEval, mcpRouteEval, nil, nil))
+		assert.Equal(t, []string{"intake"}, AffectedServices(sysEval, mcpRouteEval, nil, nil, nil))
 
 		// 2. API("orders") matching Service("orders") alongside Service("payments"),
 		// plus Service("mcp logs") (HTTP-only) colliding with MCP Service("logs").

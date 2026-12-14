@@ -119,6 +119,9 @@ type (
 		Authored  map[string]string
 		Manifests map[string]string
 		Source    ModuleSource
+		// Embedded holds the authored assets if they come from a draft or an
+		// agreed tree instead of the commit supplying replacement packages.
+		Embedded ModuleSource
 	}
 
 	// SuiteScenario describes one repair or holdout scenario declared in eval/.
@@ -267,11 +270,12 @@ func ReadSystemDesignFromRoot(root *os.Root) (authored, manifests map[string]str
 func AffectedServices(
 	before, after *SystemEvaluation,
 	beforeAuthored, afterAuthored map[string]string,
+	changedAssets []string,
 ) []string {
 	if after == nil {
 		return nil
 	}
-	var paths []string
+	paths := slices.Clone(changedAssets)
 	for path, content := range beforeAuthored {
 		if content != afterAuthored[path] {
 			paths = append(paths, path)
@@ -367,7 +371,7 @@ func (e *Evaluator) EvaluateSystem(
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		module := ModuleSnapshot{Files: combined, Source: snapshot.Source}
+		module := ModuleSnapshot{Files: combined, Source: snapshot.Source, Embedded: snapshot.Embedded}
 		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true)
 		return err
 	}); err != nil {
