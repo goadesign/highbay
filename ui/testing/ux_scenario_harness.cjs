@@ -5122,6 +5122,15 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         throw new Error("answer-receipt: opening the review pane did not move focus to its heading");
       }
       await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review", viewports, themes);
+      // The same record stays open over the Architecture diagram: switch
+      // tabs without closing it and capture the overlay place. The
+      // Escape below then closes the overlay.
+      await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
+      if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"] h2')?.textContent.includes('Independent review')")).timed_out) {
+        throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
+          await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
+      }
+      await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review-architecture", viewports, themes);
       const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
       await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
       await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);

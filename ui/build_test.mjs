@@ -3504,6 +3504,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
+    export { createReviewOpenState } from "./src/domain/journey.ts";
     export { computeCenteredZoomLayout, computeDiagramFit } from "./src/ui/diagram-layout.ts";
     export { QuestionCard } from "./src/ui/design-review.tsx";
     export { default as React } from "react";
@@ -3562,7 +3563,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   });
   const {
     DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, nextUnansweredDecisionKey, agreementBlockerPersonText,
-    WorkspaceStageBody, createAdoptionController, computeCenteredZoomLayout, computeDiagramFit,
+    WorkspaceStageBody, createAdoptionController, computeCenteredZoomLayout, computeDiagramFit, createReviewOpenState,
     React, renderToStaticMarkup,
   } = module.exports;
 
@@ -3898,6 +3899,18 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(reviewRailHtml.includes('data-place="rail"'), reviewRailHtml);
   assert.ok(reviewRailHtml.includes("Release the copy first"), reviewRailHtml);
   assert.ok(reviewRailHtml.includes("1 review fix"), reviewRailHtml);
+  // The record survives gaining a revision annotation (a deep link opened
+  // without one, then an in-app navigation naming it) and closes on a
+  // real revision or change switch.
+  const reviewState = createReviewOpenState({ kind: "change", id: "chg-1", proposal: {} }, () => {});
+  reviewState.toggle();
+  reviewState.syncAddress({ kind: "change", id: "chg-1", proposal: { revision: "r2" } });
+  assert.equal(reviewState.open, true, "gaining a revision keeps the record open");
+  reviewState.syncAddress({ kind: "change", id: "chg-1", proposal: { revision: "r3" } });
+  assert.equal(reviewState.open, false, "a new revision closes the record");
+  reviewState.toggle();
+  reviewState.syncAddress({ kind: "change", id: "chg-2", proposal: { revision: "r3" } });
+  assert.equal(reviewState.open, false, "a new change closes the record");
   // A pane docked over the canvas insets the fit centre by half the pane
   // width without changing scale: the diagram pans left, never shrinks.
   // computeDiagramFit and computeCenteredZoomLayout come from the entry bundle above.
