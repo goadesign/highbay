@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
 
 // maxSuiteResultBytes bounds what the server allocates when reading one
@@ -226,7 +228,7 @@ func (e *Evaluator) EvaluateSuite(
 ) (*SuiteEvaluation, error) {
 	var result SuiteEvaluation
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
-		deps, err := runProgram(ctx, files, workDir, e.buildCacheDir,
+		deps, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
 			func(designLoad) map[string]string {
 				return map[string]string{"main.go": suiteEvaluationSource}
 			},
@@ -264,7 +266,7 @@ func (e *Evaluator) GenerateSuite(
 	}
 	var result map[string][]byte
 	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
-		_, err := runProgram(ctx, files, workDir, e.buildCacheDir,
+		_, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
 			func(loaded designLoad) map[string]string {
 				return suiteGenerationProgram(isC4Base && loaded.modules[harnessModelModule],
 					loaded.modules[harnessStoryModule], loaded)
@@ -355,28 +357,24 @@ func readSuiteResult(stateDir string, result *SuiteEvaluation) (err error) {
 
 // validateSuiteClosure admits only the saved contract and its manifests. It
 // returns the system module name for the one local replacement eval may use.
-func validateSuiteClosure(base ContractFilesClosure) (string, error) {
+func validateSuiteClosure(base ContractFilesClosure) (*modfile.File, error) {
 	if base.DesignDeps == nil {
-		return "", errors.New("the agreed system has no resolved design dependency inventory")
+		return nil, errors.New("the agreed system has no resolved design dependency inventory")
 	}
 	if err := validateModuleManifests(base.Manifests); err != nil {
-		return "", err
+		return nil, err
 	}
 	hasDesignPackage := false
 	for _, name := range slices.Sorted(maps.Keys(base.Files)) {
 		if !IsContractClosurePath(name) {
-			return "", fmt.Errorf("file %q is outside the agreed contract closure", name)
+			return nil, fmt.Errorf("file %q is outside the agreed contract closure", name)
 		}
 		if path.Dir(name) == "design" {
 			hasDesignPackage = true
 		}
 	}
 	if !hasDesignPackage {
-		return "", errors.New("the agreed contract closure has no design/*.go file")
+		return nil, errors.New("the agreed contract closure has no design/*.go file")
 	}
-	mod, err := parseSnapshotModule(base.Manifests, "")
-	if err != nil {
-		return "", err
-	}
-	return mod.Module.Mod.Path, nil
+	return parseSnapshotModule(base.Manifests, nil)
 }

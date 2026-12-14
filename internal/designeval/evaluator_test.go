@@ -35,7 +35,7 @@ func TestExplicitParentIsLazyAndIgnoresTMPDIR(t *testing.T) {
 	parent := filepath.Join(t.TempDir(), "operator")
 	ev := NewEvaluatorInDir(parent)
 	assert.NoDirExists(t, parent)
-	_, err := ev.Evaluate(t.Context(), incomplete)
+	_, err := ev.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 	require.Error(t, err)
 	physical, err := filepath.EvalSymlinks(parent)
 	require.NoError(t, err)
@@ -59,7 +59,7 @@ func TestExplicitRelativeAndSymlinkParentsStorePhysicalWorkspace(t *testing.T) {
 			physicalParent := filepath.Join(physical, "real", "work")
 			ev := NewEvaluatorInDir(parent)
 			assert.NoDirExists(t, physicalParent, "construction remains lazy")
-			_, err = ev.Evaluate(t.Context(), incomplete)
+			_, err = ev.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 			require.Error(t, err)
 			assert.Equal(t, physicalParent, filepath.Dir(ev.workDir))
 			resolved, err := filepath.EvalSymlinks(ev.workDir)
@@ -102,8 +102,8 @@ var _ = Service("orders", func() { Method("get", func() { Payload(String); Resul
 `)
 	var evalErr, genErr error
 	var wg sync.WaitGroup
-	wg.Go(func() { _, evalErr = ev.Evaluate(t.Context(), files) })
-	wg.Go(func() { _, genErr = ev.Generate(t.Context(), files) })
+	wg.Go(func() { _, evalErr = ev.Evaluate(t.Context(), ModuleSnapshot{Files: files}) })
+	wg.Go(func() { _, genErr = ev.Generate(t.Context(), ModuleSnapshot{Files: files}) })
 	wg.Wait()
 	require.NoError(t, evalErr)
 	require.NoError(t, genErr)
@@ -116,7 +116,7 @@ var _ = Service("orders", func() { Method("get", func() { Payload(String); Resul
 func TestCloseRemovesTheWorkspaceAfterAFailedEvaluation(t *testing.T) {
 	tmp := isolatedTempDir(t)
 	ev := NewEvaluator()
-	_, err := ev.Evaluate(t.Context(), incomplete)
+	_, err := ev.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 	require.Error(t, err)
 	require.Len(t, entries(t, tmp), 1, "the first admitted evaluation creates the workspace")
 	require.NoError(t, ev.Close())
@@ -127,7 +127,7 @@ func TestEvaluateAfterCloseFailsAndCreatesNothing(t *testing.T) {
 	tmp := isolatedTempDir(t)
 	ev := NewEvaluator()
 	require.NoError(t, ev.Close())
-	_, err := ev.Evaluate(t.Context(), incomplete)
+	_, err := ev.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 	require.ErrorIs(t, err, errEvaluatorClosed)
 	assert.Empty(t, entries(t, tmp))
 }
@@ -154,7 +154,7 @@ func TestEveryCloseReturnsTheOneCleanupResult(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			isolatedTempDir(t)
 			ev := NewEvaluator()
-			_, err := ev.Evaluate(t.Context(), incomplete)
+			_, err := ev.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 			require.Error(t, err)
 			tc.prepare(t, ev)
 			first, second := ev.Close(), ev.Close()
@@ -221,7 +221,7 @@ func TestCloseCancelsARunningEvaluationAndAFailureIsNotRemembered(t *testing.T) 
 	ev := NewEvaluator()
 	done := make(chan error, 1)
 	go func() {
-		_, err := ev.Evaluate(context.Background(), validSnapshotStub())
+		_, err := ev.Evaluate(context.Background(), ModuleSnapshot{Files: validSnapshotStub()})
 		done <- err
 	}()
 	require.Eventually(t, func() bool { return len(entries(t, tmp)) == 1 }, 10*time.Second, 10*time.Millisecond)
@@ -233,7 +233,7 @@ func TestCloseCancelsARunningEvaluationAndAFailureIsNotRemembered(t *testing.T) 
 	// failure is remembered.
 	fakeGo(t, "#!/bin/sh\necho 'second go env reached' >&2\nexit 1\n")
 	ev2 := NewEvaluator()
-	_, err := ev2.Evaluate(t.Context(), validSnapshotStub())
+	_, err := ev2.Evaluate(t.Context(), ModuleSnapshot{Files: validSnapshotStub()})
 	require.ErrorContains(t, err, "resolve go env")
 	require.NoError(t, ev2.Close())
 }
@@ -260,7 +260,7 @@ func TestCloseDuringAModulePhaseIsNotAFailureOfTheModule(t *testing.T) {
 	ev := NewEvaluator()
 	done := make(chan error, 1)
 	go func() {
-		_, err := ev.Evaluate(context.Background(), validSnapshotStub())
+		_, err := ev.Evaluate(context.Background(), ModuleSnapshot{Files: validSnapshotStub()})
 		done <- err
 	}()
 	require.Eventually(t, func() bool {
@@ -283,11 +283,11 @@ func TestACanceledEvaluationDoesNotAffectTheNext(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, ev.Close()) })
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
-	_, err := ev.Evaluate(ctx, validSnapshotStub())
+	_, err := ev.Evaluate(ctx, ModuleSnapshot{Files: validSnapshotStub()})
 	require.ErrorContains(t, err, "resolve go env")
 
 	fakeGo(t, "#!/bin/sh\necho 'second go env reached' >&2\nexit 1\n")
-	_, err = ev.Evaluate(t.Context(), validSnapshotStub())
+	_, err = ev.Evaluate(t.Context(), ModuleSnapshot{Files: validSnapshotStub()})
 	require.ErrorContains(t, err, "resolve go env", "the next evaluation resolves the toolchain again")
 	var exitErr interface{ ExitCode() int }
 	require.True(t, errors.As(err, &exitErr))
@@ -297,9 +297,9 @@ func TestACanceledEvaluationDoesNotAffectTheNext(t *testing.T) {
 func TestTwoEvaluatorsOwnSeparateWorkspaces(t *testing.T) {
 	tmp := isolatedTempDir(t)
 	a, b := NewEvaluator(), NewEvaluator()
-	_, err := a.Evaluate(t.Context(), incomplete)
+	_, err := a.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 	require.Error(t, err)
-	_, err = b.Evaluate(t.Context(), incomplete)
+	_, err = b.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 	require.Error(t, err)
 	require.Len(t, entries(t, tmp), 2)
 	require.NoError(t, a.Close())
@@ -315,7 +315,7 @@ func TestAStuckGroupMarksTheEvaluatorUnsafeForGood(t *testing.T) {
 	require.NoError(t, err)
 	// Evaluate's deferred bookkeeping, given a stuck group's error.
 	ev.finish(errors.Join(&stuckGroupError{err: errors.New("group did not empty")}))
-	_, err = ev.Evaluate(t.Context(), incomplete)
+	_, err = ev.Evaluate(t.Context(), ModuleSnapshot{Files: incomplete})
 	require.Error(t, err, "a later evaluation still runs")
 	require.ErrorContains(t, ev.Close(), "is kept because an evaluation's processes may still use it", "a later evaluation does not clear the mark")
 }

@@ -117,7 +117,7 @@ var _ = Design("Studio", func() {
 	files["runtime_deps.go"] = "package deps\nimport (\n_ \"" + instrumentation + "\"\n_ \"" + redis + "\"\n)\n"
 	files = testmodule.Tidy(t, files)
 	delete(files, "runtime_deps.go")
-	output, err := testEvaluator.Generate(t.Context(), files)
+	output, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	const client = "services/gateway/clients/correlator/client_gen.go"
 	require.Contains(t, output, client)
@@ -157,7 +157,7 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	), 0o600))
 	live, err := ReadModuleSnapshotFromRoot(dir, root)
 	require.NoError(t, err)
-	repeated, err := testEvaluator.Generate(t.Context(), live)
+	repeated, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: live})
 	require.NoError(t, err)
 	assert.NotContains(t, repeated, authored)
 	const ledgerMock = "services/gateway/clients/ledger/mocks/mock_gen.go"
@@ -175,7 +175,7 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	build, err := compile.CombinedOutput()
 	require.NoError(t, err, "%s", build)
-	findings, err := importguard.Check(t.Context(), dir, inventory)
+	findings, err := importguard.Check(t.Context(), dir, inventory, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 
@@ -199,14 +199,14 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 			fixture := testmodule.WithFile(files, target, source[:start]+`Method("lookup", func() {`+tc.method+`
 	})
 	`+source[end:])
-			_, err := testEvaluator.Generate(t.Context(), fixture)
+			_, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: fixture})
 			require.ErrorContains(t, err, "correlator.lookup "+tc.reason)
 			manifests := map[string]string{
 				"go.mod": fixture["go.mod"], "go.sum": fixture["go.sum"],
 			}
 			delete(fixture, "go.mod")
 			delete(fixture, "go.sum")
-			got, err := testEvaluator.EvaluateSystem(t.Context(), fixture, manifests)
+			got, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: fixture, Manifests: manifests})
 			require.NoError(t, err)
 			assert.Equal(t, OutcomeSucceededWithDiagnostics, got.Outcome)
 			var diagnosed bool

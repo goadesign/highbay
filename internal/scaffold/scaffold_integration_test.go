@@ -139,7 +139,7 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			authored, manifests, err := designeval.ReadSystemDesignFromRoot(root)
 			assert.NoError(t, root.Close())
 			require.NoError(t, err)
-			evaluated, err := ev.EvaluateSystem(t.Context(), authored, manifests)
+			evaluated, err := ev.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: authored, Manifests: manifests})
 			require.NoError(t, err, "the starter's design layers evaluate")
 			require.Empty(t, evaluated.Diagnostics)
 			story := evaluated.Stories

@@ -68,7 +68,7 @@ func init() {
 	}
 }
 ` + ordersDSL
-	res, err := testEvaluator.Evaluate(t.Context(), testmodule.Snapshot(t, "", design))
+	res, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", design)})
 	require.NoError(t, err)
 	assert.Equal(t, "orders", res.SystemName)
 	assert.NotEmpty(t, res.Declarations["Generated:gen/http/orders/server/paths.go"],
@@ -105,7 +105,7 @@ func init() {
 	}
 }
 ` + ordersDSL
-	_, err := testEvaluator.Evaluate(t.Context(), testmodule.Snapshot(t, "", design))
+	_, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", design)})
 	require.NoError(t, err)
 	raw, err := os.ReadFile(pidFile)
 	require.NoError(t, err, "the design's init ran")

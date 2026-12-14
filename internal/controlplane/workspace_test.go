@@ -28,6 +28,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
@@ -1448,11 +1449,11 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 }
 
 // Generate returns stub API sources and, for a Studio system, its implementation package.
-func (g *fakeInitGenerator) Generate(_ context.Context, files map[string]string) (map[string][]byte, error) {
+func (g *fakeInitGenerator) Generate(_ context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
 	sources := map[string][]byte{
 		"gen/" + g.pkg + "/service.go": []byte("package " + g.pkg + "\n"),
 	}
-	if _, studio := files["diagram/model/model.go"]; studio {
+	if _, studio := snapshot.Files["diagram/model/model.go"]; studio {
 		sources["services/"+g.pkg+"/dependencies_gen.go"] = []byte("package " + g.pkg + "\n\ntype Dependencies struct{}\n")
 	}
 	return sources, nil
@@ -1462,7 +1463,7 @@ func (g *fakeInitGenerator) Generate(_ context.Context, files map[string]string)
 func (g *fakeInitGenerator) GenerateSystemSuite(
 	ctx context.Context, _, _ *os.Root, files map[string]string, _ string,
 ) (map[string][]byte, error) {
-	return g.Generate(ctx, files)
+	return g.Generate(ctx, designeval.ModuleSnapshot{Files: files})
 }
 
 // Close satisfies scaffold.Generator.

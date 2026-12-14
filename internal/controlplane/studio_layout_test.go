@@ -19,6 +19,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/renameat"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
@@ -150,10 +151,10 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		day2Authored[k] = v
 	}
 	day2Authored["docs/design/commander.md"] += "\nUse one rule to check an expired timeout wherever it is read.\n"
-	day2Eval, err := cp.evaluator.EvaluateSystem(userCtx, day2Authored, map[string]string{
+	day2Eval, err := cp.evaluator.EvaluateSystem(userCtx, designeval.SystemSnapshot{Authored: day2Authored, Manifests: map[string]string{
 		"go.mod": string(goModRaw),
 		"go.sum": string(goSumRaw),
-	})
+	}})
 	require.NoError(t, err)
 	encodedDay2, err := designSourceFromModuleSnapshot(day2Authored)
 	require.NoError(t, err)

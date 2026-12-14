@@ -281,12 +281,12 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		}
 		return transplantedSliceOutcome{finding: msg, conflictPaths: conflict}
 	}
-	_, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey)
+	changed, disallowed, treeDigest, err := testwriter.CheckSliceOwnedPaths(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey)
 	if err != nil || len(disallowed) > 0 {
 		return transplantedSliceOutcome{finding: "Transplanted slice violated owned path rules."}
 	}
 	outcome := transplantedSliceOutcome{sliceCommit: newCommit, treeDigest: treeDigest}
-	if err := c.verifyExportedSliceTest(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey); err != nil {
+	if err := c.verifyExportedSliceTest(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey, changed); err != nil {
 		outcome.finding = fmt.Sprintf("Slice %s failed checks under base_generation g%d: %v", sl.ServiceKey, nextGen, err)
 		return outcome
 	}

@@ -132,7 +132,7 @@ func generateFixtureServices(ctx context.Context, dir, cache string) (err error)
 	if err != nil {
 		return err
 	}
-	generated, err := evaluator.Generate(ctx, files)
+	generated, err := evaluator.Generate(ctx, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)})
 	if err != nil {
 		return err
 	}

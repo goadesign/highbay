@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -101,7 +102,7 @@ replace goa.design/goa-ai => ../goa-ai
 exclude example.com/legacy v1.1.0
 `
 
-	rep, err := Compare(ctx, testEvaluator, testmodule.Snapshot(t, "", oldDesign), testmodule.Snapshot(t, "", newDesign))
+	rep, err := Compare(ctx, testEvaluator, designeval.ModuleSnapshot{Files: testmodule.Snapshot(t, "", oldDesign)}, designeval.ModuleSnapshot{Files: testmodule.Snapshot(t, "", newDesign)})
 	if err != nil {
 		t.Fatalf("Compare returned unexpected error: %v", err)
 	}
@@ -329,7 +330,7 @@ var _ = Service("orders", func() {
 	})
 })
 `
-	rep, err := Compare(ctx, testEvaluator, testmodule.Snapshot(t, "", oldDesign), testmodule.Snapshot(t, "", newDesign))
+	rep, err := Compare(ctx, testEvaluator, designeval.ModuleSnapshot{Files: testmodule.Snapshot(t, "", oldDesign)}, designeval.ModuleSnapshot{Files: testmodule.Snapshot(t, "", newDesign)})
 	if err != nil {
 		t.Fatalf("Compare returned unexpected error: %v", err)
 	}
@@ -343,7 +344,7 @@ var _ = Service("orders", func() {
 		}
 	}
 
-	evaluated, err := testEvaluator.Evaluate(ctx, testmodule.Snapshot(t, "", newDesign))
+	evaluated, err := testEvaluator.Evaluate(ctx, designeval.ModuleSnapshot{Files: testmodule.Snapshot(t, "", newDesign)})
 	if err != nil {
 		t.Fatalf("Evaluate failed: %v", err)
 	}
@@ -532,7 +533,7 @@ var _ = m.Design("Architecture", "Orders architecture", func() {
 	oldFiles := testmodule.Module(t, "github.com/acme/orders", "", goFiles(t, oldRoot))
 	newFiles := testmodule.Module(t, "github.com/acme/orders", "", goFiles(t, newRoot))
 
-	rep, err := Compare(ctx, testEvaluator, oldFiles, newFiles)
+	rep, err := Compare(ctx, testEvaluator, designeval.ModuleSnapshot{Files: oldFiles}, designeval.ModuleSnapshot{Files: newFiles})
 	if err != nil {
 		t.Fatalf("Compare multi-file design directories failed: %v", err)
 	}
@@ -548,11 +549,11 @@ var _ = m.Design("Architecture", "Orders architecture", func() {
 		}
 	}
 
-	evalOld, err := testEvaluator.Evaluate(ctx, oldFiles)
+	evalOld, err := testEvaluator.Evaluate(ctx, designeval.ModuleSnapshot{Files: oldFiles})
 	if err != nil {
 		t.Fatalf("Evaluate old failed: %v", err)
 	}
-	evalNew, err := testEvaluator.Evaluate(ctx, newFiles)
+	evalNew, err := testEvaluator.Evaluate(ctx, designeval.ModuleSnapshot{Files: newFiles})
 	if err != nil {
 		t.Fatalf("Evaluate new failed: %v", err)
 	}

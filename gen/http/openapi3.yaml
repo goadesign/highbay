@@ -673,15 +673,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -1584,15 +1584,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -9996,15 +9996,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -16930,15 +16930,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -17283,15 +17283,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -26450,15 +26450,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -44425,15 +44425,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: unreadable_go_file
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -49053,15 +49053,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
@@ -49731,15 +49731,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
@@ -70869,14 +70869,13 @@ components:
                 code:
                     type: string
                     description: Stable name of the observed condition.
-                    example: unreadable_go_file
+                    example: local_replace
                     enum:
                         - no_git_head
                         - uncommitted_changes
                         - uncommitted_go_mod
                         - go_work_present
                         - local_replace
-                        - nested_go_modules
                         - no_serving_entrypoint
                         - legacy_goa
                         - custom_protoc_cmd
@@ -70909,7 +70908,7 @@ components:
                     example: Labore sed voluptatum et.
             description: A finding from inspection of the selected repository.
             example:
-                code: unreadable_go_file
+                code: local_replace
                 detail: Dolores dolorem nesciunt dicta.
                 severity: info
                 title: Labore sed voluptatum et.
@@ -70947,15 +70946,15 @@ components:
                         $ref: '#/components/schemas/RepositoryFinding'
                     description: Observed findings that affect the next step, in inspection order.
                     example:
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -70985,15 +70984,15 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 dirty: true
                 findings:
-                    - code: unreadable_go_file
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: unreadable_go_file
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: unreadable_go_file
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
@@ -109354,15 +109353,15 @@ components:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dirty: true
                     findings:
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: unreadable_go_file
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -110378,15 +110377,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: unreadable_go_file
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.

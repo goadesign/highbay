@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -76,9 +77,9 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	assert.Contains(t, productionBuildGit(t, repo, "show", dependencyBase+":go.mod"), requirement)
 
 	files["docs/design/alpha.md"] += "\nAlpha records the reason for each outcome.\n"
-	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), files, map[string]string{
+	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{
 		"go.mod": goMod, "go.sum": studioBuildSeed.goSum,
-	})
+	}})
 	require.NoError(t, err)
 	second := confirmStudioChange(t, cp, "chg-dependency-second", project, files, goMod, deps, evaluated)
 	addition, err := cp.AddToBuild(owner, &genhighbay.AddToBuildPayload{

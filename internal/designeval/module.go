@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -41,6 +42,8 @@ type (
 		contractPatterns []string
 		// agreedDeps records the design dependencies bound to the saved system contract.
 		agreedDeps map[string]string
+		// localDigests binds each staged replacement directory to its selected files.
+		localDigests map[string]string
 	}
 
 	// designLoad records the code selected by Go and the authored diagram
@@ -62,6 +65,8 @@ type (
 	listedModule struct {
 		// Path is the module path.
 		Path string
+		// Dir is the resolved directory of a local replacement.
+		Dir string
 		// Version is the selected version; empty for the main module.
 		Version string
 		// Sum is the h1 checksum of the loaded module archive.
@@ -196,7 +201,7 @@ func prepareHarnessModule(
 		// relative paths. Its external dependencies are still version-checked.
 		delete(loaded.modules, input.suiteParent)
 	} else if requireSystemMatrix {
-		designDeps, err = designDependencyDigests(loaded.modules, targetModules)
+		designDeps, err = designDependencyDigests(loaded.modules, targetModules, input.localDigests)
 		if err != nil {
 			return preparedHarness{}, err
 		}
@@ -250,12 +255,11 @@ func prepareHarnessModule(
 		}
 	}
 	for _, r := range target.Replace {
-		// The target's versioned replacements apply to the whole build, as
-		// they would in the target's own builds. The suite's exact parent
-		// replace is relative to the harness's root instead of eval/.
+		// Filesystem replacements are relative to the staged target, including
+		// the suite's parent. Versioned replacements name module paths.
 		newPath := r.New.Path
-		if input.suiteParent != "" && r.Old.Path == input.suiteParent {
-			newPath = "./target"
+		if r.New.Version == "" {
+			newPath = "./" + path.Join(filepath.ToSlash(input.moduleDir), newPath)
 		}
 		if err := harness.AddReplace(r.Old.Path, r.Old.Version, newPath, r.New.Version); err != nil {
 			return preparedHarness{}, fmt.Errorf("write harness go.mod: %w", err)
@@ -352,7 +356,7 @@ func sameVersions(loaded map[string]bool, target, harness map[string]listedModul
 			changed = append(changed, fmt.Sprintf("%s %s is not in the evaluator build", p, want.Version))
 			continue
 		}
-		if got.Version != want.Version || replacement(got) != replacement(want) {
+		if got.Version != want.Version || !sameReplacement(got, want) {
 			changed = append(changed, fmt.Sprintf("%s: target selects %s, evaluator build selects %s",
 				p, describe(want), describe(got)))
 		}
@@ -362,6 +366,15 @@ func sameVersions(loaded map[string]bool, target, harness map[string]listedModul
 			"describe the target's contract: %s", strings.Join(slices.Sorted(slices.Values(changed)), "; "))
 	}
 	return nil
+}
+
+// sameReplacement compares paths written relative to different staged modules
+// by the directory Go resolves. Archive replacements use module and version.
+func sameReplacement(a, b listedModule) bool {
+	if a.Replace != nil && b.Replace != nil && a.Replace.Version == "" && b.Replace.Version == "" {
+		return a.Replace.Dir != "" && a.Replace.Dir == b.Replace.Dir
+	}
+	return replacement(a) == replacement(b)
 }
 
 // listModules returns `go list -m -json all` for the module in dir.

@@ -800,7 +800,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		Happens("ping_recorded", "Ping outcome recorded", func() {`,
 		1,
 	)
-	flowOnlyEval, err := cp.evaluator.EvaluateSystem(t.Context(), flowOnlyFiles, baseManifests)
+	flowOnlyEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: flowOnlyFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles))
 	flowCard := confirmStudioChange(t, cp, "chg-flow-only", day1Head, flowOnlyFiles, goMod, twoDeps, flowOnlyEval)
@@ -869,7 +869,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		`Expect("Alpha recorded item with updated assertion")`,
 		1,
 	)
-	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), smallFiles, baseManifests)
+	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: smallFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", suiteBase, smallFiles, goMod, twoDeps, smallEval)
 
@@ -895,7 +895,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.NoError(t, err)
 	specFiles := maps.Clone(twoFiles)
 	specFiles["docs/design/alpha.md"] += "\nUse the same status rule throughout the service.\n"
-	specEval, err := cp.evaluator.EvaluateSystem(t.Context(), specFiles, baseManifests)
+	specEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: specFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	spec := confirmStudioChange(t, cp, "chg-specification-only", suiteBase, specFiles, goMod, twoDeps, specEval)
 	specRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
@@ -942,7 +942,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		nextFiles["design/stories/flows.go"], `Expect("Alpha recorded item")`,
 		`Expect("Alpha recorded the item once")`, 1,
 	)
-	nextEval, err := cp.evaluator.EvaluateSystem(t.Context(), nextFiles, baseManifests)
+	nextEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: nextFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	next := confirmStudioChange(t, cp, "chg-example-update", suiteBase, nextFiles, goMod, twoDeps, nextEval)
 	nextTarget, err := cp.AddToBuild(userCtx, &genhighbay.AddToBuildPayload{
@@ -1060,13 +1060,13 @@ func initStudioBuildSeed(t *testing.T) {
 		}
 		manifests := map[string]string{"go.mod": studioBuildSeed.goMod, "go.sum": studioBuildSeed.goSum}
 		studioBuildSeed.twoSvcFiles = twoFiles
-		studioBuildSeed.twoSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), twoFiles, manifests)
+		studioBuildSeed.twoSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: manifests})
 		if studioBuildSeed.err != nil {
 			return
 		}
 		studioBuildSeed.twoSvcDeps = maps.Clone(studioBuildSeed.twoSvcEval.DesignDeps)
 		studioBuildSeed.fiveSvcFiles = fiveFiles
-		studioBuildSeed.fiveSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), fiveFiles, manifests)
+		studioBuildSeed.fiveSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), designeval.SystemSnapshot{Authored: fiveFiles, Manifests: manifests})
 		if studioBuildSeed.err != nil {
 			return
 		}

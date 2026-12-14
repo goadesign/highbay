@@ -104,7 +104,7 @@ type (
 	// relative to the module being generated. *designeval.Evaluator runs the
 	// design in its own workspace. Init owns and closes the Generator.
 	Generator interface {
-		Generate(ctx context.Context, files map[string]string) (map[string][]byte, error)
+		Generate(ctx context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error)
 		GenerateSystemSuite(
 			ctx context.Context, parent, suite *os.Root, files map[string]string, parentModule string,
 		) (map[string][]byte, error)
@@ -564,7 +564,9 @@ func build(
 		if err := phase("Generating the " + m.label + "'s code"); err != nil {
 			return err
 		}
-		compile := gen.Generate
+		compile := func(ctx context.Context, files map[string]string) (map[string][]byte, error) {
+			return gen.Generate(ctx, designeval.ModuleSnapshot{Files: files})
+		}
 		if isSuite {
 			compile = func(ctx context.Context, files map[string]string) (_ map[string][]byte, retErr error) {
 				parent, err := os.OpenRoot(root)

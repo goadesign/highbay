@@ -35,7 +35,7 @@ func TestDesignDependencyDigestsUsesEffectiveArchive(t *testing.T) {
 		},
 		"example.com/runtime": {Path: "example.com/runtime", Version: "v1.0.0", Sum: "h1:runtime"},
 	}
-	digests, err := designDependencyDigests(loaded, resolved)
+	digests, err := designDependencyDigests(loaded, resolved, nil)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
 		"example.com/contract": "example.com/fork@v1.2.4#h1:replacement",
@@ -54,14 +54,14 @@ func TestDesignDependencyDigestsRefusesUnverifiableArchives(t *testing.T) {
 		{"unresolved", nil, "has no resolved module"},
 		{"local replacement", map[string]listedModule{dependency: {
 			Version: "v1.2.3", Replace: &listedModule{Path: "../local"},
-		}}, "uses a local replacement"},
+		}}, "resolves outside the staged replacement files"},
 		{"missing checksum", map[string]listedModule{dependency: {Version: "v1.2.3"}},
 			"missing its module version or archive checksum"},
 		{"missing version", map[string]listedModule{dependency: {Sum: "h1:archive"}},
 			"missing its module version or archive checksum"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := designDependencyDigests(map[string]bool{dependency: true}, tc.resolved)
+			_, err := designDependencyDigests(map[string]bool{dependency: true}, tc.resolved, nil)
 			require.ErrorContains(t, err, tc.message)
 		})
 	}

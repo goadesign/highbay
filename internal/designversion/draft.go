@@ -16,8 +16,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/mod/modfile"
-
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
@@ -92,10 +90,7 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 	// The evaluator reads the module path with modfile.Parse, which reads a
 	// block-form module statement that modfile.ModulePath does not. A go.mod
 	// it cannot use is its to refuse, with its own message.
-	var module string
-	if parsed, err := modfile.Parse("go.mod", goMod, nil); err == nil && parsed.Module != nil {
-		module = parsed.Module.Mod.Path
-	}
+	module, moduleErr := Requirements(string(goMod))
 	held := map[string]bool{}
 	for rel := range design {
 		if strings.HasSuffix(rel, ".go") {
@@ -122,7 +117,7 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 			continue
 		}
 		files[rel] = text
-		if module != "" {
+		if moduleErr == nil {
 			problems = append(problems, importsNotHeld(fset, file, module, held)...)
 		}
 	}
@@ -137,7 +132,7 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 // the folders that hold a file of the snapshot, naming the file, line and
 // column of the import. The module's own root package is never held: the
 // snapshot holds only folders under design/.
-func importsNotHeld(fset *token.FileSet, file *ast.File, module string, held map[string]bool) []error {
+func importsNotHeld(fset *token.FileSet, file *ast.File, module GoMod, held map[string]bool) []error {
 	var problems []error
 	for _, spec := range file.Imports {
 		at := fset.Position(spec.Path.Pos())
@@ -148,12 +143,15 @@ func importsNotHeld(fset *token.FileSet, file *ast.File, module string, held map
 			problems = append(problems, fmt.Errorf("%s: import path %s: %w", at, spec.Path.Value, err))
 			continue
 		}
+		if _, dependency := providingModule(module, imported); dependency {
+			continue
+		}
 		var folder string
 		switch {
-		case imported == module:
+		case imported == module.Module:
 			folder = "."
-		case strings.HasPrefix(imported, module+"/"):
-			folder = strings.TrimPrefix(imported, module+"/")
+		case strings.HasPrefix(imported, module.Module+"/"):
+			folder = strings.TrimPrefix(imported, module.Module+"/")
 		default:
 			// A package of another module or of the standard library.
 			continue

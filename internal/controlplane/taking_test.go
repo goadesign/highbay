@@ -9,6 +9,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
@@ -280,7 +281,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	files, _, _, goMod := studioTwoServiceDesign(t)
 	const flow = "design/stories/flows.go"
 	files[flow] = strings.Replace(files[flow], "Alpha recorded item", "Alpha recorded and confirmed item", 1)
-	eval, err := cp.evaluator.EvaluateSystem(t.Context(), files, map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum})
+	eval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum}})
 	require.NoError(t, err)
 	y := confirmStudioChange(t, cp, "y", project, files, goMod, eval.DesignDeps, eval)
 	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{

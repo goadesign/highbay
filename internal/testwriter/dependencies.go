@@ -73,7 +73,7 @@ const maxListBytes = maxGitStdout
 // cancellation failures interrupt the comparison.
 func (c *Checker) dependencyFailure(
 	ctx context.Context, wc WorkingCopy, base, goBin, modulePath string,
-	current dependencyLists, parent map[string]string,
+	current dependencyLists, parent designeval.ContractFilesClosure,
 ) (comparedWith string, err error) {
 	base, err = wc.git(ctx, wc.dir, nil, "rev-parse", "--verify", base+"^{commit}")
 	if err != nil {
@@ -94,9 +94,19 @@ func (c *Checker) dependencyFailure(
 	if err != nil {
 		return "", nil
 	}
-	parentModule := modfile.ModulePath([]byte(parent["go.mod"]))
+	var parentModule *modfile.File
+	if raw, hasParent := parent.Manifests["go.mod"]; hasParent {
+		parentModule, err = modfile.Parse("go.mod", []byte(raw), nil)
+		if err != nil || parentModule.Module == nil {
+			return "", nil
+		}
+	}
 	for _, r := range parsed.Replace {
-		if r.New.Version == "" && (r.Old.Path != parentModule || r.Old.Version != "" || r.New.Path != "..") {
+		if parentModule == nil {
+			if r.New.Version == "" {
+				return "", nil
+			}
+		} else if !designeval.AllowsSuiteReplacement(parentModule, r, "..") {
 			return "", nil
 		}
 	}
@@ -121,7 +131,7 @@ func (c *Checker) dependencyFailure(
 // is dependencyFailure's: an error wrapping ErrDependencies for a cause
 // outside the author's changes, nil for the author's, or a failure to decide.
 func (c *Checker) loadFailure(
-	ctx context.Context, wc WorkingCopy, base, modulePath string, files, parent map[string]string,
+	ctx context.Context, wc WorkingCopy, base, modulePath string, files map[string]string, parent designeval.ContractFilesClosure,
 ) error {
 	if err := os.MkdirAll(c.workDir, 0o700); err != nil {
 		return fmt.Errorf("create the check folder: %w", err)
@@ -153,7 +163,7 @@ func (c *Checker) loadFailure(
 // or user workspace. downloaded is the download's result and err covers
 // scratch setup or cleanup.
 func (c *Checker) downloadLists(
-	ctx context.Context, goBin string, lists dependencyLists, parent map[string]string,
+	ctx context.Context, goBin string, lists dependencyLists, parent designeval.ContractFilesClosure,
 ) (downloaded, err error) {
 	if err := os.MkdirAll(c.workDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create the check folder: %w", err)
@@ -164,10 +174,15 @@ func (c *Checker) downloadLists(
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
 	for _, name := range []string{"go.mod", "go.sum"} {
-		if content, found := parent[name]; found {
+		if content, found := parent.Manifests[name]; found {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 				return nil, fmt.Errorf("stage the agreed system's manifests for comparison: %w", err)
 			}
+		}
+	}
+	if len(parent.Manifests) > 0 {
+		if err := designeval.StageContractReplacements(ctx, dir, nil, parent.Manifests, parent.Source); err != nil {
+			return nil, fmt.Errorf("stage the agreed system's replacement manifests for comparison: %w", err)
 		}
 	}
 	module := filepath.Join(dir, designeval.TestModuleDir)

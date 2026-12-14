@@ -36,16 +36,16 @@ type (
 // their go.mod directives, and returns a factual structural diff Report. Both
 // evaluations share ev's build workspace, so the second reuses what the first
 // compiled. The caller owns ev and closes it.
-func Compare(ctx context.Context, ev *designeval.Evaluator, oldFiles, newFiles map[string]string) (Report, error) {
-	oldEval, err := ev.Evaluate(ctx, oldFiles)
+func Compare(ctx context.Context, ev *designeval.Evaluator, old, next designeval.ModuleSnapshot) (Report, error) {
+	oldEval, err := ev.Evaluate(ctx, old)
 	if err != nil {
 		return Report{}, fmt.Errorf("evaluate old design: %w", err)
 	}
-	newEval, err := ev.Evaluate(ctx, newFiles)
+	newEval, err := ev.Evaluate(ctx, next)
 	if err != nil {
 		return Report{}, fmt.Errorf("evaluate new design: %w", err)
 	}
-	deltas, err := compareGoMod(oldFiles["go.mod"], newFiles["go.mod"])
+	deltas, err := compareGoMod(old.Files["go.mod"], next.Files["go.mod"])
 	if err != nil {
 		return Report{}, err
 	}

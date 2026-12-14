@@ -152,7 +152,7 @@ func TestGenerationDiagnosticPreservesSnapshotValidationDetail(t *testing.T) {
 			}
 			ev := NewEvaluatorInDir(t.TempDir())
 			t.Cleanup(func() { assert.NoError(t, ev.Close()) })
-			_, err := ev.Generate(t.Context(), files)
+			_, err := ev.Generate(t.Context(), ModuleSnapshot{Files: files})
 			require.Error(t, err)
 			var validation *snapshotValidationError
 			require.ErrorAs(t, err, &validation)
@@ -187,7 +187,7 @@ func TestGenerationUsesPhysicalOperatorPaths(t *testing.T) {
 	require.NoError(t, err)
 	ev.finish(nil)
 	require.NoError(t, os.WriteFile(filepath.Join(work, "gocache"), []byte("a file prevents cache setup\n"), 0o600))
-	_, err = ev.Generate(t.Context(), files)
+	_, err = ev.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.ErrorContains(t, err, "create build cache directory")
 	var output *commandOutputError
 	require.ErrorAs(t, err, &output)

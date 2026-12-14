@@ -26,7 +26,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	authored, manifests, err := ReadSystemDesignFromRoot(sysRoot)
 	require.NoError(t, err)
 
-	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	assert.Equal(t, OutcomeSucceeded, sysEval.Outcome)
 	assert.Empty(t, sysEval.Diagnostics)
@@ -35,7 +35,7 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 	require.NoError(t, err)
 	var inv importguard.Inventory
 	require.NoError(t, json.Unmarshal(invBytes, &inv))
-	guardFindings, err := importguard.Check(t.Context(), sysDir, inv)
+	guardFindings, err := importguard.Check(t.Context(), sysDir, inv, nil)
 	require.NoError(t, err)
 	assert.Empty(t, guardFindings)
 
