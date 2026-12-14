@@ -8,6 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
 	"os"
@@ -16,7 +19,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"text/scanner"
 
 	"github.com/goadesign/highbay/internal/importguard"
 )
@@ -117,34 +119,33 @@ func isApplicationGoPath(name string) bool {
 	}) && !IsContractClosurePath(name)
 }
 
-// declaresApplicationCode finds the first Go declaration other than a package
-// or import clause. Dependency pins can use a build tag or an ordinary file.
-// Scanning tokens excludes keywords in comments and import strings and avoids
-// parsing application bodies after finding a declaration.
+// declaresApplicationCode checks whether a Go file contains anything beyond
+// its package name and imports. A malformed Go file also counts as application
+// code because its contents cannot establish that it only pins dependencies.
 func declaresApplicationCode(
 	name string, open func(string) (io.ReadCloser, error),
-) (application bool, retErr error) {
+) (_ bool, retErr error) {
 	source, err := open(name)
 	if err != nil {
 		return false, fmt.Errorf("read application source %q: %w", name, err)
 	}
 	defer func() { retErr = errors.Join(retErr, source.Close()) }()
 
-	var lexer scanner.Scanner
-	lexer.Init(source)
-	lexer.Filename = name
-	lexer.Error = func(at *scanner.Scanner, message string) {
-		retErr = fmt.Errorf("scan application source at %s: %s", at.Position, message)
+	data, err := io.ReadAll(source)
+	if err != nil {
+		return false, fmt.Errorf("read application source %q: %w", name, err)
 	}
-	for token := lexer.Scan(); token != scanner.EOF && retErr == nil; token = lexer.Scan() {
-		if token == scanner.Ident {
-			switch lexer.TokenText() {
-			case "func", "type", "var", "const":
-				return true, nil
-			}
+	file, err := parser.ParseFile(token.NewFileSet(), name, data, parser.SkipObjectResolution)
+	if err != nil {
+		return true, nil
+	}
+	for _, declaration := range file.Decls {
+		general, ok := declaration.(*ast.GenDecl)
+		if !ok || general.Tok != token.IMPORT {
+			return true, nil
 		}
 	}
-	return false, retErr
+	return false, nil
 }
 
 // ReadProjectPackages lists package metadata from a staged commit without

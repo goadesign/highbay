@@ -164,6 +164,7 @@ func TestDependencyPinsKeepAutomaticServicePlacement(t *testing.T) {
 		{name: "tools build tag", source: "//go:build tools\n\n" + dependencyPin},
 		{name: "ordinary Go file", source: dependencyPin},
 		{name: "function", source: dependencyPin + "\nfunc run() {}\n", application: true},
+		{name: "malformed source", source: "package app\nimport )\n", application: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
