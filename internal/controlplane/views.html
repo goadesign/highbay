@@ -90739,7 +90739,7 @@ break;
 }
 case "missing_doc_anchor": {
 let f = c?.startsWith("@") === !0 ? c.slice(1) : void 0, b = f?.indexOf(":") ?? -1, g = f !== void 0 && b > 0 && f.slice(0, b) === "service" ? f.slice(b + 1) : void 0, k = g === void 0 ? void 0 : Iqe(a, g);
-s = k !== void 0 ? "A design document links to a section of ".concat(k, " that doesn't exist yet.") : g !== void 0 ? "A design document links to ".concat(g, ", which isn't in the design yet.") : "A design document links to something that isn't in the design yet.";
+s = k !== void 0 ? "A design document links to a section of ".concat(k, " that doesn't exist yet.") : "A design document links to something that isn't in the design yet.";
 break;
 }
 default:

@@ -122,7 +122,6 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where:
         anchor.slice(cut + 1) : undefined;
       const name = anchoredID === undefined ? undefined : serviceTitle(snapshot, anchoredID);
       sentence = name !== undefined ? `A design document links to a section of ${name} that doesn't exist yet.` :
-        anchoredID !== undefined ? `A design document links to ${anchoredID}, which isn't in the design yet.` :
         "A design document links to something that isn't in the design yet.";
       break;
     }

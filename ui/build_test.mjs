@@ -13080,7 +13080,7 @@ test("design check person text is built from typed fields for every code", () =>
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:orders", message: "raw" }),
     "A design document links to a section of Orders that doesn't exist yet. The Architect fixes it in your next change.");
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "raw" }),
-    "A design document links to payments, which isn't in the design yet. The Architect fixes it in your next change.");
+    "A design document links to something that isn't in the design yet. The Architect fixes it in your next change.");
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@method:orders.authorize", message: "raw" }),
     "A design document links to something that isn't in the design yet." + " The Architect fixes it in your next change.");
   assert.equal(text({ code: "some_future_code", message: "raw" }),
