@@ -328,22 +328,19 @@ func computeStudioAgreementReadiness(
 				t := *d.TargetKey
 				target = &t
 			}
-			// The person reads who acts, not the diagnostic code or raw
-			// message: those stay with the Architect's evaluation. A service
-			// the diagnostic targets is named when the design knows it.
-			message := "The Architect is fixing a design check before Agreement."
-			serviceName := ""
-			for _, service := range base.systemEval.ServiceContracts {
-				if service.ServiceKey == derefStr(target) {
-					serviceName = service.Title
-					break
+			message := fmt.Sprintf(
+				"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
+				d.Code, d.Message,
+			)
+			if d.Code == "service_location" {
+				serviceName := "this service"
+				for _, service := range base.systemEval.ServiceContracts {
+					if service.ServiceKey == derefStr(target) {
+						serviceName = service.Title
+						break
+					}
 				}
-			}
-			switch {
-			case d.Code == "service_location":
-				message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", cmp.Or(serviceName, "this service"))
-			case serviceName != "":
-				message = fmt.Sprintf("The Architect is fixing a design check for %s before Agreement.", serviceName)
+				message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", serviceName)
 			}
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind: "diagnostic", TargetKey: target, Message: message,
