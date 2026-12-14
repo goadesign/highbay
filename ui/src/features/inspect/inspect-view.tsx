@@ -357,7 +357,10 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
       )}
       {view === undefined ? (
         <>
-          <p>{architectureEmpty ? "The architecture diagram appears once the Architect adds the system's services to the design." : "This diagram is unavailable in the selected design."}</p>
+          <p>{architectureEmpty ? (snapshot.refresh_state === "none"
+            ? "The architecture diagram appears once Highbay has checked this design."
+            : "The architecture diagram appears once the Architect adds the system's services to the design.")
+            : "This diagram is unavailable in the selected design."}</p>
           {snapshot.service_contracts.length === 0 ? null : (
             <Ledger label="Services">
               {snapshot.service_contracts.map((item) => (

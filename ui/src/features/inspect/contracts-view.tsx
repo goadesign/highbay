@@ -130,7 +130,9 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
   if (!hasAnyContracts) {
     return (
       <div className="ct-body">
-        <p className="ct-none">This design has no service contracts.</p>
+        <p className="ct-none">{snapshot.refresh_state === "none"
+          ? "Contracts appear once Highbay has checked this design."
+          : "This design has no service contracts."}</p>
       </div>
     );
   }

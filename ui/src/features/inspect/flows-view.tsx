@@ -192,7 +192,9 @@ export function FlowsView({
   if (!tabHasContent(snapshot, "overview")) {
     return (
       <div className="fl-body">
-        <p className="fl-none">Flows describe how a request moves through your services. The Architect adds them when a change needs one.</p>
+        <p className="fl-none">{snapshot.refresh_state === "none"
+          ? "Flows appear once Highbay has checked this design."
+          : "Flows describe how a request moves through your services. The Architect adds them when a change needs one."}</p>
       </div>
     );
   }

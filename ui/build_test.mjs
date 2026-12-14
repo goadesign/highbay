@@ -12569,7 +12569,7 @@ test("empty flows tab shows one explanation and no search chrome", async () => {
   const snapshot = {
     flows: [], areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
   };
-  const { text, rootElement, cleanup } = await renderInspectComponent(
+  const { text, rootElement, cleanup, rerender } = await renderInspectComponent(
     "src/features/inspect/flows-view.tsx", "FlowsView",
     { snapshot, address: inspectAddress, onNavigate: noopNavigate },
   );
@@ -12578,6 +12578,10 @@ test("empty flows tab shows one explanation and no search chrome", async () => {
     assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero flows");
     assert.equal(rootElement.querySelector(".fl-rail-count"), null, "no count over zero flows");
     assert.doesNotMatch(text, /The evaluation contains no flows/);
+    // A design nobody has checked yet must not claim flows are absent.
+    await rerender({ snapshot: { ...snapshot, refresh_state: "none" }, address: inspectAddress, onNavigate: noopNavigate });
+    assert.match(rootElement.textContent, /Flows appear once Highbay has checked this design\./);
+    assert.doesNotMatch(rootElement.textContent, /Architect adds them/);
   } finally { await cleanup(); }
 });
 
@@ -12698,7 +12702,7 @@ test("empty architecture tab shows one line and the services list", async () => 
     repository_documents: undefined, diagnostics: [], refresh_state: "idle", stale: false,
     embedded_design_changes: undefined, subject_kind: "repository_head", trace_ticks: [],
   };
-  const { text, rootElement, cleanup } = await renderInspectComponent(
+  const { text, rootElement, cleanup, rerender } = await renderInspectComponent(
     "src/features/inspect/inspect-view.tsx", "InspectView",
     {
       snapshot, request: {}, onRefresh: () => {}, position: { kind: "architecture" },
@@ -12711,5 +12715,29 @@ test("empty architecture tab shows one line and the services list", async () => 
     assert.doesNotMatch(text, /evaluated diagram/);
     assert.match(text, /Orders/);
     assert.equal(rootElement.querySelector('.overview-tabs a[aria-current="page"]')?.textContent.trim(), "Architecture");
+    // A design nobody has checked yet must not claim the diagram is absent.
+    await rerender({
+      snapshot: { ...snapshot, refresh_state: "none" }, request: {}, onRefresh: () => {},
+      position: { kind: "architecture" }, subject: undefined, onNavigate: () => {},
+    });
+    assert.match(rootElement.textContent, /The architecture diagram appears once Highbay has checked this design\./);
+    assert.doesNotMatch(rootElement.textContent, /Architect adds the system's services/);
+  } finally { await cleanup(); }
+});
+
+test("never-checked contracts tab says contracts follow the check", async () => {
+  const snapshot = {
+    service_contracts: [], pulse_streams: [], pulse_pools: [],
+    changes: [], compared_with: "none", refresh_state: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+  };
+  const { text, rootElement, cleanup } = await renderInspectComponent(
+    "src/features/inspect/contracts-view.tsx", "ContractsView",
+    { snapshot, position: { kind: "contracts" }, address: inspectAddress, onNavigate: noopNavigate },
+  );
+  try {
+    assert.match(text, /Contracts appear once Highbay has checked this design\./);
+    assert.doesNotMatch(text, /This design has no service contracts\./);
+    assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box before the check");
   } finally { await cleanup(); }
 });
