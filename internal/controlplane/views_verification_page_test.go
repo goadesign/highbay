@@ -92,7 +92,7 @@ await until(() => page.text("main").includes("1 scenario failed"), "the earlier 
 expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("tab=evidence") && page.win.location.search.includes("run=" + input.earlier),
   "the evidence address lost the originating verdict or the selected check");
 expect(!findButton(page, "Approve and merge"), "the earlier failed report offered approval");
-expect(page.text("main").includes("holdout_01"), "the report did not preserve the anonymous scenario identifier");
+expect(!page.text("main").includes("holdout_01"), "the report leaked the anonymous scenario identifier");
 expect(page.text('li[data-outcome="failed"] div p:first-child') === "A refund above the limit was accepted.",
   "the failed scenario did not lead with its observed failure");
 link(page, "Overview").click();

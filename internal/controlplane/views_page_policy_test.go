@@ -2,12 +2,15 @@
 package controlplane
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestServedPagePolicyNamesOnlyALoopbackWebSocket serves the views page for
@@ -50,4 +53,57 @@ func TestServedPagePolicyNamesOnlyALoopbackWebSocket(t *testing.T) {
 			assert.Equal(t, tc.webSocket, strings.Contains(policy, "ws:"))
 		})
 	}
+}
+
+// TestViewsPageScriptSourceDigestsTheServedScript proves the security
+// policy names the digest of the exact script bytes this server serves:
+// it extracts the one inline script from the embedded page itself,
+// digests those bytes, and compares with the policy source and the
+// reported page digest. The extraction is written out here rather than
+// shared with the production helper, so a derivation that ever hashes
+// anything other than the served script fails this test.
+func TestViewsPageScriptSourceDigestsTheServedScript(t *testing.T) {
+	open := strings.Index(viewsPageHTML, "<script>")
+	end := strings.Index(viewsPageHTML, "</script>")
+	require.GreaterOrEqual(t, open, 0, "the embedded page has no opening script tag")
+	require.GreaterOrEqual(t, end, open+len("<script>"),
+		"the embedded page has no closing script tag after its opening tag")
+	script := viewsPageHTML[open+len("<script>") : end]
+	digest := sha256.Sum256([]byte(script))
+	encoded := base64.StdEncoding.EncodeToString(digest[:])
+	assert.Equal(t, "'sha256-"+encoded+"'", viewsPageScriptSource,
+		"the policy does not name the digest of the served script")
+	assert.Equal(t, encoded, ViewsPageScriptSHA256,
+		"the reported page digest is not the digest of the served script")
+}
+
+// TestViewsPageScriptSourceOfRequiresOneInlineScript checks the extractor
+// the package init depends on: a page whose script cannot be identified
+// exactly (no opening tag, no closing tag after it, a closing tag before
+// the opening one, or more than one closing tag) is refused, because the
+// server must fail at startup rather than serve a policy that blocks or
+// wrongly allows its script. A <script> inside the script's own string
+// literals is part of the script, not a second script.
+func TestViewsPageScriptSourceOfRequiresOneInlineScript(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		page string
+	}{
+		{name: "no script", page: "<html><body>plain page</body></html>"},
+		{name: "opening tag without closing tag", page: "<script>var answer = 42;"},
+		{name: "closing tag before opening tag", page: "stray</script><script>var answer = 42;"},
+		{name: "two closing tags", page: "<script>one</script><script>two</script>"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Panics(t, func() { viewsPageScriptSourceOf(tc.page) },
+				"a page without exactly one inline script must be refused")
+		})
+	}
+
+	script := `var marker = "<script>";`
+	page := "<script>" + script + "</script>"
+	digest := sha256.Sum256([]byte(script))
+	assert.Equal(t, "'sha256-"+base64.StdEncoding.EncodeToString(digest[:])+"'",
+		viewsPageScriptSourceOf(page),
+		"a script tag inside the script text must not split the script")
 }
