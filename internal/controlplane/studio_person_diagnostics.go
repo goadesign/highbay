@@ -73,11 +73,16 @@ func personClientPackageDiagnostic(
 	diagnostic *genhighbay.StudioDesignDiagnostic,
 ) *genhighbay.StudioDesignDiagnostic {
 	person := *diagnostic
-	if diagnostic.ClientPackage == nil {
-		return &person
+	var names []string
+	if diagnostic.ClientPackage != nil {
+		names = diagnostic.ClientPackage.SystemNames
 	}
-	names := diagnostic.ClientPackage.SystemNames
 	switch {
+	case len(names) == 0:
+		// Every producer sets the structured fields today; if one forgets,
+		// fall back to a generic person line rather than leaking the
+		// Architect's design-DSL instruction.
+		person.Message = "The Architect will name a client package before agreement."
 	case len(names) == 1:
 		person.Message = fmt.Sprintf(
 			"The Architect will name the client package for %s before agreement.",

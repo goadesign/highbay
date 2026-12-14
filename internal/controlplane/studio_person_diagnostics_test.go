@@ -127,15 +127,26 @@ func TestStudioPersonDiagnosticsNoDSLInstructions(t *testing.T) {
 			[]string{"123 Deploy Controller"}, &attempted),
 		naming(`Client package "deploy_controller" names "Deploy Controller", "Deploy  Controller", "Deploy   Controller" (called by "commander"). Rename one system or set Prop("clientPackage", "...") on one relationship.`,
 			[]string{"Deploy   Controller", "Deploy  Controller", "Deploy Controller"}, &attempted),
+		{Code: "client_package_name", Message: `Use Prop("clientPackage", "package_name") to give the client a name.`},
+		{
+			Code:    "client_package_name",
+			Message: `Use Prop("clientPackage", "package_name") to give the client a name.`,
+			ClientPackage: &genhighbay.ClientPackageNaming{
+				CallingServices: []string{"commander"},
+			},
+		},
 		personDiag("missing_service_doc", "intake", "missing intake"),
 		{Code: "unresolved_key", FlowKey: &draftKey, Message: "draft note"},
 	}
 	person := studioPersonDiagnostics(diagnostics, map[string]bool{"intake": true}, map[string]bool{"draft_flow": true})
-	require.Len(t, person, 5, "four naming findings plus the affected service document; the draft note stays out")
+	require.Len(t, person, 7, "six naming findings plus the affected service document; the draft note stays out")
 	for _, diagnostic := range person {
 		assert.NotContains(t, diagnostic.Message, "Prop(",
 			"no person-visible diagnostic carries a design-DSL instruction: %s", diagnostic.Message)
 	}
+	assert.Equal(t, "The Architect will name a client package before agreement.", person[4].Message,
+		"a missing structured field falls back to the generic person line")
+	assert.Equal(t, "The Architect will name a client package before agreement.", person[5].Message)
 	assert.Contains(t, diagnostics[0].Message, "Prop(",
 		"the Architect's stored diagnostic keeps its instruction")
 }
