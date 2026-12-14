@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { designChangePosition, designPath, diagramChanges, hasDesignComparison, highlightedPath } from "../../domain/design-path";
+import { designChangePosition, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -18,7 +18,9 @@ interface InspectViewProps {
   snapshot: StudioSnapshot;
   request: Transport;
   onRefresh: () => void;
-  position: DesignPosition;
+  // position is undefined only for the Current design landing, which opens
+  // its first tab with content.
+  position: DesignPosition | undefined;
   subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string } | undefined;
   openDecisionKeys?: ReadonlySet<string>;
   layout?: LayoutEditor;
@@ -49,12 +51,15 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 export function InspectView({ snapshot, request, onRefresh, position, subject, openDecisionKeys, layout, onNavigate, onQuestion,
   documentEditing, documentHistory, notice, historical, exportAgreed }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
+  // resolved is the tab the reader sees: the addressed tab, or for the
+  // landing the first tab with content in tab order.
+  const resolved = position ?? firstContentDesignPosition(snapshot);
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
     ? { kind: "project-design", design }
     : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, saved, design } };
   const back: WorkspaceAddress = subject === undefined ? { kind: "project" } :
     historical && subject.latestRevision !== undefined ? {
-      kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: position },
+      kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: resolved },
     } : { kind: "change", id: subject.changeID, proposal: saved ? undefined : { revision: subject.revision } };
   const navigation: { label: string; view: DesignPosition }[] = [
     { label: subject === undefined ? "All flows" : "Overview", view: { kind: "overview" } },
@@ -71,16 +76,16 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
     : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } };
   const overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key;
   const evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale;
-  const evaluatedTab = position.kind === "overview" || position.kind === "architecture" || position.kind === "contracts";
-  const hasSourceFiles = Object.keys(snapshot.design_docs.source_files).length > 0;
-  const hasDesignDocs = snapshot.design_docs.files.length > 0 || (snapshot.repository_documents?.paths.length ?? 0) > 0;
+  const evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts";
+  const hasSourceFiles = tabHasContent(snapshot, "source");
+  const hasDesignDocs = tabHasContent(snapshot, "document");
   return (
-    <WorkspaceStage layout="inspect" view="inspect" section={position.kind} motionKey={position.kind}>
+    <WorkspaceStage layout="inspect" view="inspect" section={resolved.kind} motionKey={resolved.kind}>
       {subject === undefined ? (
         <header className="inspect-header">
           <nav className="overview-tabs" aria-label="Evaluated design">
             {navigation.map(({ label, view }) => (
-              <WorkspaceLink key={view.kind} address={address(view)} onNavigate={onNavigate} current={view.kind === position.kind}>
+              <WorkspaceLink key={view.kind} address={address(view)} onNavigate={onNavigate} current={view.kind === resolved.kind}>
                 {label}
               </WorkspaceLink>
             ))}
@@ -89,7 +94,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
       ) : (
         <DesignStudioHeader
           title={subject.title}
-          activeTab={position.kind}
+          activeTab={resolved.kind}
           showChanges={hasDesignComparison(snapshot)}
           overviewAddress={overviewAddress}
           designAddress={address}
@@ -102,7 +107,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
             subject.latestRevision !== undefined && subject.latestRevision !== subject.revision ? (
               <WorkspaceLink
                 variant="quiet"
-                address={{ kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: position } }}
+                address={{ kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: resolved } }}
                 title={subject.title}
                 onNavigate={onNavigate}
               >
@@ -143,23 +148,23 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
       ) : (
         <>
           {evalFailed ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
-          {!evalFailed && snapshot.diagnostics.length > 0 && position.kind === "overview" ? (
+          {!evalFailed && snapshot.diagnostics.length > 0 && resolved.kind === "overview" ? (
             <div className="inspect-status surface-card">
               <h2>Design checks</h2>
               <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
             </div>
           ) : null}
-          {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate}
+          {resolved.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={resolved} onNavigate={onNavigate}
             onAsk={onQuestion} /> : null}
-          {position.kind === "source" ? <SourceView snapshot={snapshot} position={position} address={address}
+          {resolved.kind === "source" ? <SourceView snapshot={snapshot} position={resolved} address={address}
             request={request} onRefresh={onRefresh} onNavigate={onNavigate} /> : null}
-          {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
+          {resolved.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={resolved}
             request={request} onRefresh={onRefresh}
             flowAddress={subject === undefined || saved ? undefined :
               (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } })}
             onNavigate={onNavigate} onAsk={onQuestion === undefined ? undefined :
               (file, passage) => onQuestion({ kind: "document", file }, passage)} editing={documentEditing} /> : null}
-          {position.kind === "changes" ? (
+          {resolved.kind === "changes" ? (
             <DesignChanges
               changes={snapshot.changes}
               embedded={snapshot.embedded_design_changes}
@@ -170,10 +175,10 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
               onNavigate={onNavigate}
             />
           ) : null}
-          {position.kind === "overview" ? (
+          {resolved.kind === "overview" ? (
             <FlowsView
               snapshot={snapshot}
-              selectedFlowKey={position.flowKey}
+              selectedFlowKey={resolved.flowKey}
               subject={subject}
               openDecisionKeys={openDecisionKeys}
               saved={saved}
@@ -182,9 +187,9 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
               onNavigate={onNavigate}
             />
           ) : null}
-          {position.kind === "architecture" ? (
+          {resolved.kind === "architecture" ? (
             <div className="inspect-record">
-              <InspectArchitecture snapshot={snapshot} position={position} address={address}
+              <InspectArchitecture snapshot={snapshot} position={resolved} address={address}
                 layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
             </div>
           ) : null}

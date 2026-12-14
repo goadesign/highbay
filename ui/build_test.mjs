@@ -12450,17 +12450,20 @@ function bundleForTest(entry) {
 
 test("current design landing carries no tab and round-trips through the URL", () => {
   const { workspaceURL, addressFromURL } = bundleForTest("src/domain/journey.ts");
+  // The bundle runs in a vm realm, so normalize through JSON before comparing.
+  const roundTrip = (search) => JSON.parse(JSON.stringify(addressFromURL(search)));
   assert.equal(workspaceURL({ kind: "project-design" }), "/views?view=current");
-  assert.deepEqual(addressFromURL("?view=current"), { kind: "project-design" });
+  assert.deepEqual(roundTrip("?view=current"), { kind: "project-design" });
   const explicit = workspaceURL({ kind: "project-design", design: { kind: "overview" } });
-  assert.deepEqual(addressFromURL(explicit.slice("/views".length)), { kind: "project-design", design: { kind: "overview" } });
+  assert.deepEqual(roundTrip(explicit.slice("/views".length)), { kind: "project-design", design: { kind: "overview" } });
   const flows = workspaceURL({ kind: "project-design", design: { kind: "overview", flowKey: "f1" } });
-  assert.deepEqual(addressFromURL(flows.slice("/views".length)), { kind: "project-design", design: { kind: "overview", flowKey: "f1" } });
+  assert.deepEqual(roundTrip(flows.slice("/views".length)), { kind: "project-design", design: { kind: "overview", flowKey: "f1" } });
 });
 
 test("first content tab follows tab order", () => {
-  const { firstContentDesignPosition } = bundleForTest("src/domain/design-path.ts");
+  const { firstContentDesignPosition, tabHasContent } = bundleForTest("src/domain/design-path.ts");
   assert.equal(typeof firstContentDesignPosition, "function", "design-path exports the landing resolver");
+  assert.equal(typeof tabHasContent, "function", "design-path exports the shared per-tab content predicate");
   const snap = (over = {}) => ({
     flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
     service_contracts: [], pulse_streams: [], pulse_pools: [],
@@ -12476,6 +12479,16 @@ test("first content tab follows tab order", () => {
   assert.equal(firstContentDesignPosition(snap({ design_docs: { files: [], source_files: { "a.go": "" } } })).kind, "source");
   assert.equal(firstContentDesignPosition(snap({ design_docs: { files: ["docs/design/index.md"], source_files: {} } })).kind, "document");
   assert.equal(firstContentDesignPosition(snap({ repository_documents: { paths: ["README.md"] } })).kind, "document");
+  // The same predicate drives each tab's empty state, so it must answer
+  // false for every tab of an empty snapshot and true for populated ones.
+  for (const kind of ["overview", "architecture", "contracts", "source", "document"]) {
+    assert.equal(tabHasContent(snap(), kind), false, kind + " is empty");
+  }
+  assert.equal(tabHasContent(snap({ flows: [{}] }), "overview"), true);
+  assert.equal(tabHasContent(snap({ flows: [{ diagram_view_key: "d" }] }), "architecture"), true);
+  assert.equal(tabHasContent(snap({ pulse_streams: [{}] }), "contracts"), true);
+  assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "b.go": "" }, markdown_files: {} } }), "source"), true);
+  assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "notes.md": "" }, markdown_files: {} } }), "source"), false);
 });
 
 // renderInspectComponent mounts one inspect component in jsdom and returns
