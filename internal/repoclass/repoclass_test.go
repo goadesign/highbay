@@ -599,8 +599,9 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		assert.True(t, insp.HasFinding(FindingMissingGoldenPathAssets))
 		missing, ok := insp.FindingByCode(FindingMissingGoldenPathAssets)
 		require.True(t, ok)
-		assert.Equal(t, "Missing starting files", missing.Title)
-		assert.Equal(t, "Highbay can add the missing starting files as part of your request.", missing.Detail)
+		assert.Equal(t, "Missing Golden Path assets", missing.Title)
+		assert.Contains(t, missing.Detail, "diagram/design.json")
+		assert.Contains(t, missing.Detail, "eval/go.mod (or highbay verification set)")
 		assert.NotEmpty(t, insp.GoldenPath.MissingAssets)
 		for _, finding := range insp.Findings {
 			assert.NotEqual(t, "custom_service_wiring", string(finding.Code))

@@ -883,8 +883,8 @@ func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 		insp.GoldenPath.MissingAssets = missing
 		if len(missing) > 0 {
 			addFinding(insp, FindingMissingGoldenPathAssets, SeverityInfo,
-				"Missing starting files",
-				"Highbay can add the missing starting files as part of your request.")
+				"Missing Golden Path assets",
+				fmt.Sprintf("Highbay can create or update %s as part of your request.", strings.Join(missing, ", ")))
 		}
 	}
 }
