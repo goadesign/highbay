@@ -22,15 +22,11 @@ import (
 )
 
 type (
-	// serviceDirFacts tracks Go source and generated-wiring evidence inside one
-	// services/<key>/ directory during repository inspection.
+	// serviceDirFacts tracks Go source evidence inside one services/<key>/
+	// directory during repository inspection.
 	serviceDirFacts struct {
 		// hasGoFiles is true when any .go file exists beneath services/<key>/.
 		hasGoFiles bool
-		// hasMainEntry is true when services/<key>/cmd/<key>/main.go exists.
-		hasMainEntry bool
-		// mainEntry holds the file entry for services/<key>/cmd/<key>/main.go.
-		mainEntry fileEntry
 	}
 
 	// workspaceIndex groups file entries discovered during traversal by manifest,
@@ -292,10 +288,6 @@ func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) worksp
 				if strings.HasSuffix(e.RelPath, ".go") {
 					sf.hasGoFiles = true
 				}
-				if e.RelPath == path.Join("services", svcKey, "cmd", svcKey, "main.go") {
-					sf.mainEntry = e
-					sf.hasMainEntry = true
-				}
 			}
 		}
 		if !strings.HasSuffix(e.RelPath, ".go") {
@@ -377,11 +369,6 @@ func openEntryReader(
 	}
 	for i := 0; i < len(idx.rootNonTestGo) && i < limits.MaxGoParseFiles; i++ {
 		addFullBlob(idx.rootNonTestGo[i])
-	}
-	for _, sf := range idx.serviceDirs {
-		if sf.hasMainEntry {
-			addFullBlob(sf.mainEntry)
-		}
 	}
 	// Fetch nested module Go blobs only when root cannot be a valid Go module, so
 	// candidate ranking works without reading unrelated nested blobs on Go roots.
