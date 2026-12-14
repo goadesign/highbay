@@ -68,8 +68,8 @@ func TestNewServicePlacementUsesPinnedCommandOwnership(t *testing.T) {
 		{name: "project canonical pair", project: project, selection: canonicalPair, want: importguard.ProjectComposition},
 		{name: "project other paths", project: project, selection: custom, want: importguard.ProjectComposition},
 		{name: "project no declaration", project: project, diagnostic: "orders uses implementation orders and command cmd/orders"},
-		{name: "populated without command", project: ProjectServiceLayout{Occupied: map[string]bool{"app.go": true}}, diagnostic: "Declare both"},
-		{name: "declared without command", project: ProjectServiceLayout{Occupied: map[string]bool{"app.go": true}}, selection: custom, want: importguard.ProjectComposition},
+		{name: "populated without command", project: ProjectServiceLayout{Packages: []ProjectPackage{{Directory: ".", Name: "app"}}}, diagnostic: "Declare both"},
+		{name: "declared without command", project: ProjectServiceLayout{Packages: []ProjectPackage{{Directory: ".", Name: "app"}}}, selection: custom, want: importguard.ProjectComposition},
 		{name: "partial pair", project: project, selection: ProjectServiceSelection{Implementation: custom.Implementation}, diagnostic: "Declare both"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -124,7 +124,9 @@ func TestNewServicePlacementRefusesExistingOwnership(t *testing.T) {
 			}
 			locations, pending, issues := ResolveProjectServiceLocations(
 				map[string]string{service: "example.com/project/gen/refunds"},
-				ProjectServiceLayout{Occupied: row.occupied, Published: row.published,
+				ProjectServiceLayout{
+					Occupied:   func(importguard.ServiceLocation) (map[string]bool, error) { return row.occupied, nil },
+					Published:  row.published,
 					Selections: map[string]ProjectServiceSelection{service: placement}},
 			)
 			assert.Empty(t, locations)
@@ -145,6 +147,28 @@ func TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand(t *testin
 	})
 	assert.Empty(t, locations)
 	assert.ErrorIs(t, issues[service], ErrServiceImplementationMissing)
+}
+
+// A reservation examines both of its directories and the entries that can
+// obstruct them, without gathering files from an unrelated tree.
+func TestWorkingServicePathsLimitsDiscoveryToTheSelectedPlacement(t *testing.T) {
+	dir := t.TempDir()
+	const (
+		untracked = "services/refunds/cmd/run/notes.txt"
+		published = "services/refunds/clients/orders/client_gen.go"
+		unrelated = "node_modules/checkout/replay/fixture.go"
+	)
+	for _, name := range []string{untracked, published, unrelated} {
+		file := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+		require.NoError(t, os.WriteFile(file, []byte("contents\n"), 0o600))
+	}
+	location := importguard.ServiceLocation{
+		Composition: importguard.ProjectComposition, Implementation: "services/refunds", Command: "services/refunds/cmd/run",
+	}
+	entries, err := workingServicePaths(dir, map[string]bool{published: true}, location)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{untracked: true}, entries)
 }
 
 func TestReadProjectPackagesLinksExistingCommand(t *testing.T) {

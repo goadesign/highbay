@@ -7939,6 +7939,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       includes: [],
       newServiceCode: [{
         service_key: "refunds",
+        title: "Refunds",
         implementation_dir: "services/refudns-api",
         command_dir: "services/refudns-api/cmd/run",
         code: "new",
@@ -7958,9 +7959,9 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
     "Design Overview renders resizable SplitPane between flows and architecture");
-  assertAppearsBefore(proposalHtml, "New code in", "Agree and build", "the reserved folder is visible before Agreement");
-  assert.match(proposalHtml, /New code in <code[^>]*>services\/refudns-api<\/code>/);
-  assert.match(proposalHtml, /Command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
+  assertAppearsBefore(proposalHtml, "Refunds: new code in", "Agree and build", "the reserved folder is visible before Agreement");
+  assert.match(proposalHtml, /Refunds: new code in <code[^>]*>services\/refudns-api<\/code>/);
+  assert.match(proposalHtml, /Refunds: command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
 
   const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
   const inspectHtml = renderToStaticMarkup(React.createElement(InspectView, {

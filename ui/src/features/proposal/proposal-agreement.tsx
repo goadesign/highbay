@@ -15,7 +15,7 @@ export interface ProposalAgreementProps {
   launchChoices: React.ReactNode;
   updating: boolean;
   includes: readonly { id: string; title: string; address: WorkspaceAddress }[];
-  newServiceCode: readonly ServicePlacement[];
+  newServiceCode: readonly (ServicePlacement & { title: string })[];
   waitingForProposals: boolean;
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -67,9 +67,9 @@ export function ProposalAgreement({
       <Ledger label="New service code">
         {newServiceCode.map((placement) => (
           <LedgerRow key={placement.service_key}>
-            <p>New code in <code className="change-file-text">{placement.implementation_dir}</code></p>
+            <p>{placement.title}: new code in <code className="change-file-text">{placement.implementation_dir}</code></p>
             {placement.command_dir === undefined ? null : (
-              <p>Command in <code className="change-file-text">{placement.command_dir}</code></p>
+              <p>{placement.title}: command in <code className="change-file-text">{placement.command_dir}</code></p>
             )}
           </LedgerRow>
         ))}

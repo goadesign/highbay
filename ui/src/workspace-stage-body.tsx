@@ -722,7 +722,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       ? { kind: "no_open_build", choices: choicesForLaunch(buildRoles, buildChoices, availableAgents, launchDraft.skipPermissions) }
       : { kind: "current_target", target_id: target.id };
     const agreement: ProposalAgreementProps = {
-      newServiceCode: design.snapshot.new_service_code,
+      newServiceCode: design.snapshot.new_service_code.map((placement) => ({
+        ...placement,
+        title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title
+          ?? placement.service_key,
+      })),
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
       prominent: target !== undefined || walk?.kind === "scope" ||
         (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),

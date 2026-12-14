@@ -84,8 +84,12 @@ func (c *ControlPlane) readCommittedServicePackages(
 	for name, entry := range entries {
 		occupied[name] = entry.regular()
 	}
+	project := designeval.ProjectServiceLayout{
+		Occupied: func(importguard.ServiceLocation) (map[string]bool, error) { return occupied, nil },
+	}
 	if designeval.UnpublishedDesignOnly(occupied) {
-		return designeval.ProjectServiceLayout{UnpublishedDesignOnly: true, Occupied: occupied}, nil
+		project.UnpublishedDesignOnly = true
+		return project, nil
 	}
 	candidates, err := proposalPackageDirectories(ctx, repo, prefix, commit, eval.ServicePackages)
 	if err != nil {
@@ -105,10 +109,11 @@ func (c *ControlPlane) readCommittedServicePackages(
 		if err != nil {
 			return designeval.ProjectServiceLayout{}, err
 		}
-		published, err = importguard.DecodeInventoryLocations(raw)
+		inventory, err := importguard.ParseInventory(raw)
 		if err != nil {
 			return designeval.ProjectServiceLayout{}, err
 		}
+		published = inventory.Locations()
 	}
 	evidence := map[string]bool{
 		genpublish.ManifestPath:        true,
@@ -172,9 +177,8 @@ func (c *ControlPlane) readCommittedServicePackages(
 			delete(occupied, name)
 		}
 	}
-	return designeval.ProjectServiceLayout{
-		Packages: packages, Managed: managed, Published: published, Occupied: occupied,
-	}, nil
+	project.Packages, project.Managed, project.Published = packages, managed, published
+	return project, nil
 }
 
 // proposalPackageDirectories finds possible importers in the committed tree.

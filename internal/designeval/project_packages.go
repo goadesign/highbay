@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"strings"
 
 	"github.com/goadesign/highbay/internal/importguard"
 )
@@ -49,6 +51,38 @@ func UnpublishedDesignOnly(paths map[string]bool) bool {
 		}
 	}
 	return true
+}
+
+// hasWorkingApplicationGo ends discovery at the first application source in
+// the CLI's module. It skips dependency, generated, hidden, and nested module
+// directories that cannot supply that source.
+func hasWorkingApplicationGo(root *os.Root) (bool, error) {
+	found := false
+	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || name == "." {
+			return err
+		}
+		if !entry.IsDir() {
+			if IsApplicationGoSource(name) {
+				found = true
+				return fs.SkipAll
+			}
+			return nil
+		}
+		base := entry.Name()
+		if strings.HasPrefix(base, ".") || base == "testdata" || base == "vendor" || base == "node_modules" || name == "gen" {
+			return fs.SkipDir
+		}
+		info, err := root.Lstat(path.Join(name, "go.mod"))
+		if err == nil && info.Mode().IsRegular() {
+			return fs.SkipDir
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	})
+	return found, err
 }
 
 // ReadProjectPackages lists package metadata from a staged commit without

@@ -592,6 +592,9 @@ func (c *ControlPlane) storyOpStateAt(owner, wsDir string, wsDev, wsIno uint64) 
 	if op == nil {
 		return "", ""
 	}
+	if op.inventoryOutdated {
+		return op.state, "Highbay needs to update this project's service list once. Ask the Architect to run the update."
+	}
 	return op.state, op.diagnostic
 }
 

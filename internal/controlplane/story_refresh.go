@@ -22,6 +22,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -115,6 +116,8 @@ type (
 		// diagnostic holds the safe failure or timeout message when state is
 		// storyRefreshStateFailed.
 		diagnostic string
+		// inventoryOutdated identifies a failed read that needs regeneration.
+		inventoryOutdated bool
 		// cancel ends this operation's evaluation context when superseded.
 		cancel context.CancelFunc
 		// done is closed after runStoryRefresh stores this operation's final state.
@@ -377,6 +380,7 @@ func (c *ControlPlane) runStoryRefresh(
 		op.stories = nil
 		op.systemEval = sysEval
 		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
+		op.inventoryOutdated = !timedOut && errors.Is(err, importguard.ErrServiceLocationsMissing)
 		return
 	}
 	if sysEval.Outcome == designeval.OutcomeFailed {
@@ -798,6 +802,9 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 	var manifest *genpublish.ManifestWithoutDigestsError
 	if errors.As(err, &manifest) {
 		return manifest.Error()
+	}
+	if errors.Is(err, importguard.ErrServiceLocationsMissing) {
+		return "The project's service inventory predates recorded service locations. Run highbay gen in the project module, commit the updated inventory, and refresh the draft."
 	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest

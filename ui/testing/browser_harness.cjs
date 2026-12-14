@@ -992,8 +992,11 @@ async function runServicePlacementScenario(dt, input) {
   });
   await navigate(tab, input.origin + "/views" + input.reserved_url);
   const placement = `(() => {
-    const text = document.querySelector(".proposal-agreement")?.innerText ?? "";
-    return text.includes("New code in services/refudns-api") && text.includes("Command in services/refudns-api/cmd/run");
+    const rows = Array.from(document.querySelectorAll('[aria-label="New service code"] li'), (row) => row.innerText);
+    return rows.some((row) => row.includes("Refunds: new code in services/refudns-api") &&
+      row.includes("Refunds: command in services/refudns-api/cmd/run")) &&
+      rows.some((row) => row.includes("Receipts: new code in services/receipts-api") &&
+      row.includes("Receipts: command in cmd/receipts"));
   })()`;
   if ((await until(tab, placement)).timed_out) {
     throw new Error("The reserved service paths did not appear: " + await evaluate(tab, "document.body.innerText"));

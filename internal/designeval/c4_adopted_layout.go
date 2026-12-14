@@ -38,9 +38,9 @@ type (
 		Selections map[string]ProjectServiceSelection
 		// Published records keys and locations in the pinned generated inventory.
 		Published map[string]importguard.ServiceLocation
-		// Occupied lists entries a new service may not take over. True marks a
-		// regular file, so a service can have its own checked-in design source.
-		Occupied map[string]bool
+		// Occupied reads entries at a validated new location. True marks a
+		// regular file. A layout without project files supplies no reader.
+		Occupied func(importguard.ServiceLocation) (map[string]bool, error)
 		// UnpublishedDesignOnly means the project module has design source but
 		// has neither application Go files nor earlier generated service ownership.
 		UnpublishedDesignOnly bool
@@ -163,7 +163,10 @@ func newServiceLocation(
 
 // checkNewServicePaths protects the files that an exclusive Builder assignment
 // would make writable. A service's own regular design files remain read-only.
-func checkNewServicePaths(key string, location importguard.ServiceLocation, occupied map[string]bool) error {
+func checkNewServicePaths(
+	key string, location importguard.ServiceLocation,
+	readOccupied func(importguard.ServiceLocation) (map[string]bool, error),
+) error {
 	if location.Implementation == location.Command {
 		return fmt.Errorf("service %q needs separate implementation and command packages", key)
 	}
@@ -176,6 +179,15 @@ func checkNewServicePaths(key string, location importguard.ServiceLocation, occu
 			first == "services" && len(parts) > 2 && parts[2] == "design" {
 			return fmt.Errorf("invalid directory %q for service %q", dir, key)
 		}
+	}
+	if readOccupied == nil {
+		return nil
+	}
+	occupied, err := readOccupied(location)
+	if err != nil {
+		return fmt.Errorf("check directories for service %q: %w", key, err)
+	}
+	for _, dir := range []string{location.Implementation, location.Command} {
 		for parent := dir; parent != "."; parent = path.Dir(parent) {
 			if _, found := occupied[parent]; found {
 				return fmt.Errorf("directory %s for service %q is blocked by %s", dir, key, parent)

@@ -49,11 +49,17 @@ func TestViewsPageShowsServicePlacementInARealBrowser(t *testing.T) {
 	unresolved := propose("placement-choosing", choosing)
 
 	reserved := baseStudioSystemEval()
+	reserved.ServiceContracts = append(reserved.ServiceContracts,
+		&genhighbay.StudioServiceContract{ServiceKey: key, Title: "Refunds"},
+		&genhighbay.StudioServiceContract{ServiceKey: "receipts", Title: "Receipts"},
+	)
 	reserved.ServiceLocations = map[string]importguard.ServiceLocation{
 		key: {Composition: importguard.ProjectComposition, Implementation: "services/refudns-api",
 			Command: "services/refudns-api/cmd/run"},
+		"receipts": {Composition: importguard.ProjectComposition, Implementation: "services/receipts-api",
+			Command: "cmd/receipts"},
 	}
-	reserved.NewServiceCode = []string{key}
+	reserved.NewServiceCode = []string{"receipts", key}
 	placed := propose("placement-reserved", reserved)
 
 	devtools, stop := startMilestoneBrowser(t)

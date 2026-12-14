@@ -571,6 +571,30 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			"Move it outside the project and keep your service commands and dependency files in place. "+
 			"If the manifest is tracked, commit its removal before retrying.", *result.Diagnostic)
 	})
+
+	t.Run("old inventory recovery reaches the person and the Architect", func(t *testing.T) {
+		writeWorkspaceFiles(t, repo, map[string]string{
+			importguard.InventoryPath: `{"alpha":{"service_package":"gen/alpha","generated":[],"clients":[]}}`,
+		})
+		productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
+		productionBuildGit(t, repo, "commit", "-m", "Record the earlier service inventory")
+		readDraftForTest(t, cp)
+		guide := asCaller(studioOwner, CallerGuide)
+		started, err := cp.RefreshStory(guide)
+		require.NoError(t, err)
+		require.NotNil(t, started.OpID)
+		require.EventuallyWithT(t, func(collect *assert.CollectT) {
+			result, err := cp.GetStoryRefresh(guide)
+			if assert.NoError(collect, err) && assert.NotNil(collect, result) {
+				assert.Equal(collect, storyRefreshStateFailed, result.State)
+				assert.Contains(collect, derefStr(result.Diagnostic), "Run highbay gen in the project module")
+			}
+		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
+		wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+		state, diagnostic := cp.storyOpStateAt(studioOwner, wsDir, wsDev, wsIno)
+		assert.Equal(t, storyRefreshStateFailed, state)
+		assert.Equal(t, "Highbay needs to update this project's service list once. Ask the Architect to run the update.", diagnostic)
+	})
 }
 
 // TestSavedBuildRebuildsOlderServiceInventory proves a ready build with an

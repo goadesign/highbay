@@ -29,6 +29,10 @@ type studioGeneration struct {
 	// project holds the repository facts for CLI generation. A Build already
 	// knows its locations and does not inspect the working repository.
 	project *ProjectServiceLayout
+	// workingDir and priorOutputs let CLI generation inspect the selected new
+	// directories after the Model has been evaluated.
+	workingDir   string
+	priorOutputs map[string]string
 	// locations holds service locations already established by publication
 	// or saved in the Build's inventory.
 	locations map[string]importguard.ServiceLocation
@@ -46,7 +50,7 @@ const (
 
 // c4GeneratorFiles are compiled using the target's own Goa and Model versions.
 //
-//go:embed c4_adopted_layout.go c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go studio_nodes.go studio_clients.go studio_pulse_links.go
+//go:embed c4_adopted_layout.go c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go c4_working_service_paths.go studio_nodes.go studio_clients.go studio_pulse_links.go
 var c4GeneratorFiles embed.FS
 
 // c4HTTPContractSource is also compiled into the Studio evaluation program.
@@ -309,6 +313,9 @@ func generateProgram(studio studioGeneration) map[string]string {
 		}
 		for _, entry := range entries {
 			name := entry.Name()
+			if name == "c4_working_service_paths.go" && studio.project == nil {
+				continue
+			}
 			switch studio.composition {
 			case projectComposition:
 				switch name {
@@ -329,7 +336,8 @@ func generateProgram(studio studioGeneration) map[string]string {
 				panic(err)
 			}
 			main := asMain(name, string(source))
-			if name == "c4_generate.go" || name == "c4_adopted_layout.go" || name == "c4_service_command.go" {
+			if name == "c4_generate.go" || name == "c4_adopted_layout.go" ||
+				name == "c4_service_command.go" || name == "c4_working_service_paths.go" {
 				main = strings.ReplaceAll(main, "\n\t\"github.com/goadesign/highbay/internal/importguard\"\n", "\n")
 				main = strings.ReplaceAll(main, "importguard.", "")
 			}
@@ -341,26 +349,24 @@ func generateProgram(studio studioGeneration) map[string]string {
 			files["pulse_resource_types.go"] = pulseResourceSource
 		}
 		if studio.composition == projectComposition {
-			files["adopted_packages.go"] = adoptedPackageSource(studio.locations, studio.project)
+			files["adopted_packages.go"] = adoptedPackageSource(studio)
 		}
 	}
 	return files
 }
 
 // adoptedPackageSource records the package data used by the staged generator.
-func adoptedPackageSource(
-	locations map[string]importguard.ServiceLocation, project *ProjectServiceLayout,
-) string {
+func adoptedPackageSource(studio studioGeneration) string {
 	var source strings.Builder
 	source.WriteString("package main\n\nvar savedServiceLocations = map[string]ServiceLocation{\n")
-	for _, key := range slices.Sorted(maps.Keys(locations)) {
-		location := locations[key]
+	for _, key := range slices.Sorted(maps.Keys(studio.locations)) {
+		location := studio.locations[key]
 		fmt.Fprintf(&source, "\t%q: {Composition: %q, Implementation: %q, Command: %q},\n",
 			key, location.Composition, location.Implementation, location.Command)
 	}
 	source.WriteString("}\n")
 	source.WriteString("\nvar projectLayout = ProjectServiceLayout{\n")
-	if project != nil {
+	if project := studio.project; project != nil {
 		source.WriteString("\tPackages: []ProjectPackage{\n")
 		for _, pkg := range project.Packages {
 			fmt.Fprintf(&source, "\t\t{Path: %q, Directory: %q, Name: %q, Imports: []string{", pkg.Path, pkg.Directory, pkg.Name)
@@ -379,12 +385,19 @@ func adoptedPackageSource(
 			fmt.Fprintf(&source, "\t\t%q: {Composition: %q, Implementation: %q, Command: %q},\n",
 				key, location.Composition, location.Implementation, location.Command)
 		}
-		source.WriteString("\t},\n\tOccupied: map[string]bool{\n")
-		for _, name := range slices.Sorted(maps.Keys(project.Occupied)) {
-			fmt.Fprintf(&source, "\t\t%q: %t,\n", name, project.Occupied[name])
-		}
 		fmt.Fprintf(&source, "\t},\n\tUnpublishedDesignOnly: %t,\n", project.UnpublishedDesignOnly)
+		fmt.Fprintf(&source, "\tOccupied: func(location ServiceLocation) (map[string]bool, error) {\n"+
+			"\t\treturn workingServicePaths(%q, priorOutputs, location)\n\t},\n", studio.workingDir)
 	}
 	source.WriteString("}\n")
+	if studio.project != nil {
+		source.WriteString("\nvar priorOutputs = map[string]bool{\n")
+		for _, name := range slices.Sorted(maps.Keys(studio.priorOutputs)) {
+			if !strings.HasPrefix(name, "gen/") && !strings.HasPrefix(name, "diagram/") {
+				fmt.Fprintf(&source, "\t%q: true,\n", name)
+			}
+		}
+		source.WriteString("}\n")
+	}
 	return source.String()
 }

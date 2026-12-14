@@ -223,7 +223,9 @@ func IsContractClosurePath(cleanPath string) bool {
 // design and generated contracts. Callers supply only main-module paths.
 func IsApplicationGoSource(name string) bool {
 	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
-		!hasHiddenOrTestdataSegment(name) && !slices.Contains(strings.Split(name, "/"), "vendor") &&
+		!hasHiddenOrTestdataSegment(name) && !slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool {
+		return part == "vendor" || part == "node_modules"
+	}) &&
 		!IsContractClosurePath(name)
 }
 

@@ -29,11 +29,7 @@ func (e *Evaluator) Generate(ctx context.Context, snapshot ModuleSnapshot) (map[
 func (e *Evaluator) GenerateSavedProject(
 	ctx context.Context, snapshot ModuleSnapshot, inventory importguard.Inventory,
 ) (map[string][]byte, error) {
-	locations := make(map[string]importguard.ServiceLocation, len(inventory))
-	for key, service := range inventory {
-		locations[key] = service.ServiceLocation
-	}
-	return e.GenerateLocatedProject(ctx, snapshot, locations)
+	return e.GenerateLocatedProject(ctx, snapshot, inventory.Locations())
 }
 
 // GenerateLocatedProject generates contracts at the locations accepted for
@@ -73,44 +69,40 @@ func (e *Evaluator) GenerateRepository(
 		return nil, err
 	}
 	var published map[string]importguard.ServiceLocation
+	designOnly := false
 	if err == nil {
-		published, err = importguard.DecodeInventoryLocations(raw)
+		inventory, err := importguard.ParseInventory(raw)
+		switch {
+		case err == nil:
+			published = inventory.Locations()
+		case errors.Is(err, importguard.ErrServiceLocationsMissing):
+			// Replace the earlier file using current packages and publication
+			// digests. The earlier format supplies no placement facts.
+		default:
+			return nil, err
+		}
+	} else {
+		application, err := hasWorkingApplicationGo(root)
 		if err != nil {
 			return nil, err
 		}
+		designOnly = !application
 	}
 	packages, err := ReadProjectPackages(ctx, root.Name())
 	if err != nil {
 		return nil, err
 	}
-	occupied := make(map[string]bool)
-	err = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			if entry.Name() == ".git" || entry.Name() == ".highbay" || entry.Name() == ".highbay-draft" {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		occupied[name] = entry.Type().IsRegular()
-		return nil
-	})
+	workingDir, err := filepath.Abs(root.Name())
 	if err != nil {
 		return nil, err
 	}
-	designOnly := UnpublishedDesignOnly(occupied)
-	for name := range outputs {
-		if occupied[name] {
-			delete(occupied, name)
-		}
-	}
 	return e.generateSources(ctx, snapshot, studioGeneration{
-		composition: projectComposition,
+		composition:  projectComposition,
+		workingDir:   workingDir,
+		priorOutputs: outputs,
 		project: &ProjectServiceLayout{
 			Packages: packages, Managed: managed, Published: published,
-			Occupied: occupied, UnpublishedDesignOnly: designOnly,
+			UnpublishedDesignOnly: designOnly,
 		},
 	})
 }
