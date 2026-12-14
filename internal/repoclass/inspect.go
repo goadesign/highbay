@@ -27,8 +27,6 @@ type (
 	serviceDirFacts struct {
 		// hasGoFiles is true when any .go file exists beneath services/<key>/.
 		hasGoFiles bool
-		// hasGeneratedWiring is true when services/<key>/dependencies_gen.go exists.
-		hasGeneratedWiring bool
 		// hasMainEntry is true when services/<key>/cmd/<key>/main.go exists.
 		hasMainEntry bool
 		// mainEntry holds the file entry for services/<key>/cmd/<key>/main.go.
@@ -293,9 +291,6 @@ func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) worksp
 				}
 				if strings.HasSuffix(e.RelPath, ".go") {
 					sf.hasGoFiles = true
-				}
-				if e.RelPath == path.Join("services", svcKey, "dependencies_gen.go") {
-					sf.hasGeneratedWiring = true
 				}
 				if e.RelPath == path.Join("services", svcKey, "cmd", svcKey, "main.go") {
 					sf.mainEntry = e
@@ -767,13 +762,6 @@ func analyzeRootGoSources(
 		case !sf.hasGoFiles:
 			insp.Backend.NonGoServices = append(insp.Backend.NonGoServices, svcKey)
 		case serviceDesignKeys[svcKey]:
-			if sf.hasGeneratedWiring {
-				insp.GoldenPath.HasGeneratedServiceWiring = true
-			} else if sf.hasMainEntry {
-				if src, rErr := readFile(sf.mainEntry); rErr == nil && hasGeneratedGoHeader(src) {
-					insp.GoldenPath.HasGeneratedServiceWiring = true
-				}
-			}
 		default:
 			insp.Backend.UnadoptedGoServices = append(insp.Backend.UnadoptedGoServices, svcKey)
 		}

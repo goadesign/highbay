@@ -184,9 +184,6 @@ type (
 		// HasNonHighbayEvalDir is true when eval/ contains files without a
 		// matching <module>/eval go.mod.
 		HasNonHighbayEvalDir bool
-		// HasGeneratedServiceWiring is true when at least one Goa service under
-		// services/<key>/ has Highbay-generated dependencies_gen.go or main.go.
-		HasGeneratedServiceWiring bool
 		// MissingAssets lists human-readable names of missing Golden Path assets.
 		MissingAssets []string
 	}
