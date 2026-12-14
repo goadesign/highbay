@@ -162,10 +162,11 @@ func moduleGoMod(modulePath, goaVersion, goaAIVersion, modelVersion string, file
 // tidyInDir writes files into dir, runs go mod tidy with the isolated test
 // module environment, and returns files updated with the resulting go.mod and
 // go.sum. Offline tidies resolve only from the module cache (network
-// GOPROXY entries — http or direct — become GOPROXY=off, sumdb verification
-// is skipped, and version-control fetches are refused; a caller-installed
-// file-only proxy chain over the cache is kept — see offlineTidyEnv); the
-// primer passes offline=false so a cold cache can be filled.
+// GOPROXY entries — http or direct — become a proxy over the cache's
+// download directory, sumdb verification is skipped, and version-control
+// fetches are refused; a caller-installed file-only proxy chain over the
+// cache is kept — see offlineTidyEnv); the primer passes offline=false so
+// a cold cache can be filled.
 func tidyInDir(dir string, files map[string]string, offline bool) (map[string]string, error) {
 	out := maps.Clone(files)
 	for name, content := range out {
@@ -200,14 +201,19 @@ func tidyInDir(dir string, files map[string]string, offline bool) (map[string]st
 }
 
 // offlineTidyEnv makes an offline tidy cache-only in env: a GOPROXY that
-// consults the network (empty, any http entry, or a direct entry) becomes
-// GOPROXY=off, while a caller-installed file-only proxy chain (the
-// testwriter's synthetic-module proxy over the primed cache) is preserved.
-// Sumdb verification is always skipped: offline resolution trusts the primed
-// cache and the go.sum lines the caller already wrote. GOPRIVATE and
-// GONOPROXY are cleared: a private-pattern match would bypass even a
-// file-only proxy chain and fetch directly. GOVCS=*:off is the backstop —
-// it refuses every version-control fetch whatever the other settings say.
+// consults the network (empty, any http entry, or a direct entry) becomes a
+// file proxy over the primed cache's download directory, while a
+// caller-installed file-only proxy chain (the testwriter's synthetic-module
+// proxy over the primed cache) is preserved. The download-cache proxy (not
+// GOPROXY=off) is load-bearing: tidy still issues version queries for
+// packages no require pins (test dependencies of imported packages), and
+// only a proxy can answer those from the cache — GOPROXY=off refuses the
+// query even when the zip is present. Sumdb verification is always skipped:
+// offline resolution trusts the primed cache and the go.sum lines the caller
+// already wrote. GOPRIVATE and GONOPROXY are cleared: a private-pattern
+// match would bypass even a file-only proxy chain and fetch directly.
+// GOVCS=*:off is the backstop — it refuses every version-control fetch
+// whatever the other settings say.
 func offlineTidyEnv(env []string) []string {
 	proxySeen, sumSeen, vcsSeen, privateSeen, noProxySeen := false, false, false, false, false
 	for i, entry := range env {
@@ -216,7 +222,7 @@ func offlineTidyEnv(env []string) []string {
 			proxySeen = true
 			value := strings.TrimPrefix(entry, "GOPROXY=")
 			if value == "" || value == "off" || proxyValueIsNetwork(value) {
-				env[i] = "GOPROXY=off"
+				env[i] = downloadCacheProxyEnv()
 			}
 		case strings.HasPrefix(entry, "GONOSUMDB="):
 			sumSeen = true
@@ -233,7 +239,7 @@ func offlineTidyEnv(env []string) []string {
 		}
 	}
 	if !proxySeen {
-		env = append(env, "GOPROXY=off")
+		env = append(env, downloadCacheProxyEnv())
 	}
 	if !sumSeen {
 		env = append(env, "GONOSUMDB=*")
@@ -248,6 +254,22 @@ func offlineTidyEnv(env []string) []string {
 		env = append(env, "GONOPROXY=")
 	}
 	return env
+}
+
+// downloadCacheProxyEnv returns the GOPROXY entry serving the primed module
+// cache's download directory as a file proxy, so offline tidies resolve
+// exact versions and version queries from the cache only. It falls back to
+// GOPROXY=off when the module cache directory cannot be located.
+func downloadCacheProxyEnv() string {
+	out, err := exec.Command("go", "env", "GOMODCACHE").Output()
+	if err != nil {
+		return "GOPROXY=off"
+	}
+	cache := strings.TrimSpace(string(out))
+	if cache == "" {
+		return "GOPROXY=off"
+	}
+	return "GOPROXY=file://" + filepath.Join(cache, "cache", "download")
 }
 
 // proxyValueIsNetwork reports whether any entry of a GOPROXY value consults
