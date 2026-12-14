@@ -72,7 +72,7 @@ go)
       printf '%s\n%s\n' "$root/goroot" "$root/cache"
       ;;
     build)
-      [ "$GOPROXY" = off ]; [ "$GOFLAGS" = -mod=readonly ]
+      [ "$GOPROXY" = off ]; [ "$GOFLAGS" = '-mod=readonly -trimpath -buildvcs=false' ]
       out=''
       while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then shift; out=$1; fi; shift; done
       [ -n "$out" ]
