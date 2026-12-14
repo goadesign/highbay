@@ -69,52 +69,54 @@ function serviceTitle(snapshot: StudioSnapshot, key: string): string | undefined
   return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
 }
 
-// designCheckActorLine closes every person sentence by saying who acts:
-// on Current design the Architect fixes it in the next change; at
-// Agreement the Architect is fixing it now.
-function designCheckActorLine(where: "current_design" | "agreement"): string {
-  return where === "agreement" ? "The Architect is fixing it before Agreement." :
-    "The Architect fixes it in your next change.";
+// designCheckLeadLine says once, above the rows, who fixes the checks: at
+// Agreement before the person agrees; on Current design in the next
+// change, whose draft runs the same checks and blocks its Agreement. Row
+// facts are the same in both places; only this line differs.
+export function designCheckLeadLine(where: "current_design" | "agreement"): string {
+  return where === "agreement" ? "The Architect fixes these before you can agree." :
+    "The Architect fixes these in your next change.";
 }
 
 // unknownCheckSentence describes a check with no specific person line.
 const unknownCheckSentence = "This design has a check that needs attention.";
 
-// designCheckPersonText writes the sentence a person reads for one design
-// check, built from the diagnostic's typed fields and closed by the actor
-// line for the place it renders. The diagnostic's own message is the
-// Architect's text (model readers such as the Skeptic read the same
-// snapshot), so no surface prints it. Callers keep file and line visible
-// as plain context beside the sentence.
+// nameList joins display names the way a person reads them: "A", "A and B",
+// "A, B and C".
+function nameList(names: readonly string[]): string {
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+// designCheckPersonText writes the fact a person reads for one design
+// check, built from the diagnostic's typed fields. Rows state only what
+// is missing; who fixes it is said once by the surface's lead line
+// (designCheckLeadLine). The diagnostic's own message is the Architect's
+// text (model readers such as the Skeptic read the same snapshot), so no
+// surface prints it. Callers keep file and line visible as plain context
+// beside the sentence. The where argument is kept for callers: row facts
+// are the same in both places.
 export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where: "current_design" | "agreement",
     snapshot: StudioSnapshot): string {
+  void where;
   const target = diagnostic.target_key;
-  let sentence: string;
   switch (diagnostic.code) {
     case "client_package_name": {
       const names = diagnostic.client_package?.system_names ?? [];
-      if (names.length === 0) sentence = "The Architect will name a client package.";
-      else if (names.length === 1) sentence = `The Architect will name the client package for ${names[0]}.`;
-      else {
-        const list = names.length === 2 ? `${names[0]} and ${names[1]}` :
-          `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
-        sentence = `The Architect will name the client packages for ${list}.`;
-      }
-      break;
+      if (names.length === 0) return "A client package isn't named yet.";
+      return names.length === 1 ? `The client package for ${names[0]} isn't named yet.` :
+        `The client packages for ${nameList(names)} aren't named yet.`;
     }
     case "service_location": {
       const name = target === undefined ? undefined : serviceTitle(snapshot, target);
-      sentence = `The Architect needs to confirm where ${name ?? "this service"} runs.`;
-      break;
+      return `Where ${name ?? "this service"} runs isn't confirmed.`;
     }
     case "missing_service_doc": {
-      if (target === undefined || target === "index") sentence = "The design overview document is missing.";
-      else {
-        const name = serviceTitle(snapshot, target);
-        sentence = name === undefined ? "A specification document is missing." :
-          `The specification document for ${name} is missing.`;
-      }
-      break;
+      if (target === undefined || target === "index") return "The design overview document is missing.";
+      const name = serviceTitle(snapshot, target);
+      return name === undefined ? "A specification document is missing." :
+        `The specification document for ${name} is missing.`;
     }
     case "missing_doc_anchor": {
       const anchor = target?.startsWith("@") === true ? target.slice(1) : undefined;
@@ -122,27 +124,44 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where:
       const anchoredID = anchor !== undefined && cut > 0 && anchor.slice(0, cut) === "service" ?
         anchor.slice(cut + 1) : undefined;
       const name = anchoredID === undefined ? undefined : serviceTitle(snapshot, anchoredID);
-      sentence = name !== undefined ? `A design document links to a section of ${name} that doesn't exist yet.` :
+      return name !== undefined ? `A design document links to a section of ${name} that doesn't exist yet.` :
         "A design document links to something that isn't in the design yet.";
-      break;
     }
     default:
-      sentence = unknownCheckSentence;
+      return unknownCheckSentence;
   }
-  return `${sentence} ${designCheckActorLine(where)}`;
 }
 
-// agreementCheckLines writes the Agreement dialog line for each blocker in
-// order. Diagnostic and missing-specification blockers render from the
-// matching snapshot diagnostic, matched within their family by target in
-// snapshot order (blockers carry no diagnostic code), and
-// missing_flow_or_example gets its own person line, so no diagnostic-family
-// blocker prints the server's message. A diagnostic blocker whose
-// diagnostic is absent falls back to the agreement default sentence. Every
-// other kind goes through agreementBlockerPersonText, the one writer of
-// evaluation-state person lines, so no dialog line is a blocker's raw
-// message.
-export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot): string[] {
+// groupedCheckSentence writes one row for a check that fires once per
+// service: service locations and missing specification documents group
+// their services into a single row.
+function groupedCheckSentence(code: string, diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot): string {
+  const names = diagnostics.map((diagnostic) =>
+    (diagnostic.target_key === undefined ? undefined : serviceTitle(snapshot, diagnostic.target_key)) ??
+    diagnostic.target_key ?? "this service");
+  if (code === "service_location") {
+    return diagnostics.length === 1 ? `Where ${names[0]} runs isn't confirmed.` :
+      `Where ${nameList(names)} run isn't confirmed.`;
+  }
+  return diagnostics.length === 1 ? `The specification document for ${names[0]} is missing.` :
+    `The specification documents for ${nameList(names)} are missing.`;
+}
+
+// designCheckLines writes the Agreement checks pane content: a lead line
+// saying who fixes the checks, then one fact row per check. Diagnostic
+// and missing-specification blockers render from the matching snapshot
+// diagnostic, matched within their family by target in snapshot order
+// (blockers carry no diagnostic code); service_location and
+// missing_service_doc rows group across services into one row at their
+// first blocker's place. An evaluation blocker stands alone: its
+// agreementBlockerPersonText sentence, no lead line and no list. Every
+// other kind goes through agreementBlockerPersonText, so no pane line is
+// a blocker's raw message.
+export function designCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot):
+    { lead: string | null; lines: string[] } {
+  const evaluation = blockers.find((blocker) =>
+    blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
+  if (evaluation !== undefined) return { lead: null, lines: [agreementBlockerPersonText(evaluation)] };
   const used = new Set<number>();
   const match = (blocker: StudioAgreementBlocker, inFamily: (diagnostic: StudioDesignDiagnostic) => boolean) => {
     const index = snapshot.diagnostics.findIndex((diagnostic, at) =>
@@ -151,22 +170,46 @@ export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[],
     used.add(index);
     return snapshot.diagnostics[index];
   };
-  return blockers.map((blocker) => {
-    if (blocker.kind === "missing_specification") {
-      const diagnostic = match(blocker, (item) => item.code === "missing_service_doc");
-      return diagnostic === undefined ? `${unknownCheckSentence} ${designCheckActorLine("agreement")}` :
-        designCheckPersonText(diagnostic, "agreement", snapshot);
-    }
+  const matched = blockers.map((blocker) => {
+    if (blocker.kind === "missing_specification") return match(blocker, (item) => item.code === "missing_service_doc");
     if (blocker.kind === "diagnostic") {
-      const diagnostic = match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
-      return diagnostic === undefined ? `${unknownCheckSentence} ${designCheckActorLine("agreement")}` :
-        designCheckPersonText(diagnostic, "agreement", snapshot);
+      return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
+    }
+    return undefined;
+  });
+  const grouped = new Map<string, StudioDesignDiagnostic[]>();
+  for (const diagnostic of matched) {
+    if (diagnostic !== undefined && (diagnostic.code === "service_location" ||
+        (diagnostic.code === "missing_service_doc" && diagnostic.target_key !== undefined && diagnostic.target_key !== "index"))) {
+      const group = grouped.get(diagnostic.code) ?? [];
+      group.push(diagnostic);
+      grouped.set(diagnostic.code, group);
+    }
+  }
+  const emitted = new Set<string>();
+  const lines: string[] = [];
+  blockers.forEach((blocker, index) => {
+    const diagnostic = matched[index];
+    const group = diagnostic === undefined ? undefined : grouped.get(diagnostic.code);
+    if (diagnostic !== undefined && group !== undefined) {
+      if (!emitted.has(diagnostic.code)) {
+        emitted.add(diagnostic.code);
+        lines.push(groupedCheckSentence(diagnostic.code, group, snapshot));
+      }
+      return;
     }
     if (blocker.kind === "missing_flow_or_example") {
-      return "The Architect adds or updates a finished flow for this change before Agreement.";
+      lines.push("No finished flow covers this change yet.");
+      return;
     }
-    return agreementBlockerPersonText(blocker);
+    if (blocker.kind === "diagnostic" || blocker.kind === "missing_specification") {
+      lines.push(diagnostic === undefined ? unknownCheckSentence :
+        designCheckPersonText(diagnostic, "agreement", snapshot));
+      return;
+    }
+    lines.push(agreementBlockerPersonText(blocker));
   });
+  return { lead: lines.length === 0 ? null : designCheckLeadLine("agreement"), lines };
 }
 
 // tabHasContent reports whether one Current design tab has anything to show.

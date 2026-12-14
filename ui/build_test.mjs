@@ -12696,7 +12696,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       }));
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
-      assert.ok(tabHtml.includes("The Architect fixes it in your next change."),
+      assert.ok(tabHtml.includes("The Architect fixes these in your next change."),
         `InspectView failed-eval shows the person sentence for the check on ${tab.kind}`);
       assert.equal(tabHtml.includes("unknown identifier OrderState"), false,
         `InspectView failed-eval never prints the diagnostic's raw message on ${tab.kind}`);
@@ -12765,7 +12765,7 @@ test("agreement blocker person text names evaluation states plainly", () => {
     "other kinds keep the server's message",
   );
   const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
-  assert.ok(proposalView.includes("agreementCheckLines(designChecks, snapshot)"), "the Design checks pane renders through agreementCheckLines");
+  assert.ok(proposalView.includes("designCheckLines(designChecks, snapshot)"), "the Design checks pane renders through agreementCheckLines");
 });
 
 test("person-facing copy removes internal plumbing words", () => {
@@ -13273,6 +13273,7 @@ test("design checks card shows above every tab, not only All flows", async () =>
   try {
     assert.match(rootElement.textContent, /Design checks/);
     assert.match(rootElement.textContent, /specification document for Orders is missing/);
+    assert.match(rootElement.textContent, /The Architect fixes these in your next change\./);
     assert.match(rootElement.textContent, /docs\/design\/orders\.md/);
     assert.doesNotMatch(rootElement.textContent, /has no specification file/,
       "the diagnostic's own message is the Architect's text and never prints");
@@ -13316,42 +13317,44 @@ test("host design notices render above every tab, beside the failed-check line",
   } finally { await cleanup(); }
 });
 
-test("design check person text is built from typed fields for every code", () => {
-  const { designCheckPersonText } = bundleForTest("src/domain/design-path.ts");
+test("design check person text states the missing fact for every code", () => {
+  const { designCheckLeadLine, designCheckPersonText } = bundleForTest("src/domain/design-path.ts");
   assert.equal(typeof designCheckPersonText, "function", "design-path exports the person-text writer");
+  assert.equal(designCheckLeadLine("current_design"), "The Architect fixes these in your next change.");
+  assert.equal(designCheckLeadLine("agreement"), "The Architect fixes these before you can agree.");
   const snapshot = {
     service_contracts: [{ service_key: "orders", title: "Orders" }],
     diagnostics: [],
   };
-  const text = (diagnostic, where = "current_design") => designCheckPersonText(diagnostic, where, snapshot);
+  const text = (diagnostic, where = "agreement") => designCheckPersonText(diagnostic, where, snapshot);
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["Payments Gateway"], calling_services: [] }, message: "raw" }),
-    "The Architect will name the client package for Payments Gateway. The Architect fixes it in your next change.");
+    "The client package for Payments Gateway isn't named yet.");
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B"], calling_services: [] }, message: "raw" }),
-    "The Architect will name the client packages for A and B. The Architect fixes it in your next change.");
+    "The client packages for A and B aren't named yet.");
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B", "C"], calling_services: [] }, message: "raw" }),
-    "The Architect will name the client packages for A, B, and C. The Architect fixes it in your next change.");
+    "The client packages for A, B and C aren't named yet.");
   assert.equal(text({ code: "client_package_name", message: "raw" }),
-    "The Architect will name a client package. The Architect fixes it in your next change.");
+    "A client package isn't named yet.");
   assert.equal(text({ code: "service_location", target_key: "orders", message: "raw" }),
-    "The Architect needs to confirm where Orders runs. The Architect fixes it in your next change.");
+    "Where Orders runs isn't confirmed.");
   assert.equal(text({ code: "service_location", target_key: "gone", message: "raw" }),
-    "The Architect needs to confirm where this service runs. The Architect fixes it in your next change.");
+    "Where this service runs isn't confirmed.");
   assert.equal(text({ code: "missing_service_doc", target_key: "index", message: "raw" }),
-    "The design overview document is missing. The Architect fixes it in your next change.");
+    "The design overview document is missing.");
   assert.equal(text({ code: "missing_service_doc", target_key: "orders", message: "raw" }),
-    "The specification document for Orders is missing. The Architect fixes it in your next change.");
+    "The specification document for Orders is missing.");
   assert.equal(text({ code: "missing_service_doc", target_key: "gone", message: "raw" }),
-    "A specification document is missing. The Architect fixes it in your next change.");
+    "A specification document is missing.");
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:orders", message: "raw" }),
-    "A design document links to a section of Orders that doesn't exist yet. The Architect fixes it in your next change.");
+    "A design document links to a section of Orders that doesn't exist yet.");
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "raw" }),
-    "A design document links to something that isn't in the design yet. The Architect fixes it in your next change.");
+    "A design document links to something that isn't in the design yet.");
   assert.equal(text({ code: "missing_doc_anchor", target_key: "@method:orders.authorize", message: "raw" }),
-    "A design document links to something that isn't in the design yet." + " The Architect fixes it in your next change.");
+    "A design document links to something that isn't in the design yet.");
   assert.equal(text({ code: "some_future_code", message: "raw" }),
-    "This design has a check that needs attention. The Architect fixes it in your next change.");
-  assert.equal(text({ code: "some_future_code", message: "raw" }, "agreement"),
-    "This design has a check that needs attention. The Architect is fixing it before Agreement.");
+    "This design has a check that needs attention.");
+  assert.equal(text({ code: "some_future_code", message: "raw" }, "current_design"),
+    "This design has a check that needs attention.");
   for (const line of [
     text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "x references @service:payments, not declared in the evaluated design" }),
     text({ code: "some_future_code", message: "raw evaluated text" }),
@@ -13360,39 +13363,59 @@ test("design check person text is built from typed fields for every code", () =>
   }
 });
 
-test("agreement dialog lines render diagnostics through person text, other kinds unchanged", () => {
-  const { agreementCheckLines } = bundleForTest("src/domain/design-path.ts");
-  assert.equal(typeof agreementCheckLines, "function", "design-path exports the dialog line resolver");
+test("checks pane lines group by check, lead once, evaluation state alone", () => {
+  const { designCheckLines } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckLines, "function", "design-path exports the pane lines writer");
   const snapshot = {
-    service_contracts: [{ service_key: "orders", title: "Orders" }],
+    service_contracts: [
+      { service_key: "orders", title: "Orders" },
+      { service_key: "refunds", title: "Refunds" },
+      { service_key: "settlements", title: "Settlements" },
+    ],
     diagnostics: [
       { code: "client_package_name", target_key: "orders", client_package: { system_names: ["Payments"], calling_services: [] }, message: "RAW NAMING" },
       { code: "missing_service_doc", target_key: "orders", message: "RAW DOC" },
       { code: "missing_doc_anchor", target_key: "@service:orders", message: "RAW ANCHOR" },
+      { code: "service_location", target_key: "orders", message: "RAW LOCATION" },
+      { code: "missing_service_doc", target_key: "refunds", message: "RAW DOC 2" },
+      { code: "service_location", target_key: "refunds", message: "RAW LOCATION 2" },
+      { code: "service_location", target_key: "settlements", message: "RAW LOCATION 3" },
     ],
   };
   const blockers = [
     { kind: "diagnostic", target_key: "orders", message: "RAW NAMING" },
     { kind: "missing_specification", target_key: "orders", message: "RAW DOC" },
     { kind: "diagnostic", target_key: "@service:orders", message: "RAW ANCHOR" },
+    { kind: "diagnostic", target_key: "orders", message: "RAW LOCATION" },
+    { kind: "missing_specification", target_key: "refunds", message: "RAW DOC 2" },
+    { kind: "diagnostic", target_key: "refunds", message: "RAW LOCATION 2" },
+    { kind: "diagnostic", target_key: "settlements", message: "RAW LOCATION 3" },
+    { kind: "missing_flow_or_example", message: "system design modifies no finished Flow relative to the base design; add or update a Studio Flow" },
     { kind: "defect", target_key: "rev-1", message: "The Architect must repair it." },
     { kind: "diagnostic", target_key: "orphan", message: "RAW ORPHAN" },
-    { kind: "missing_flow_or_example", message: "system design modifies no finished Flow relative to the base design; add or update a Studio Flow" },
-    { kind: "evaluation_failed", message: "system design evaluation failed: compile output" },
-    { kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" },
   ];
-  assert.deepEqual(agreementCheckLines(blockers, snapshot), [
-    "The Architect will name the client package for Payments. The Architect is fixing it before Agreement.",
-    "The specification document for Orders is missing. The Architect is fixing it before Agreement.",
-    "A design document links to a section of Orders that doesn't exist yet. The Architect is fixing it before Agreement.",
+  const checks = designCheckLines(blockers, snapshot);
+  assert.equal(checks.lead, "The Architect fixes these before you can agree.");
+  assert.deepEqual([...checks.lines], [
+    "The client package for Payments isn't named yet.",
+    "The specification documents for Orders and Refunds are missing.",
+    "A design document links to a section of Orders that doesn't exist yet.",
+    "Where Orders, Refunds and Settlements run isn't confirmed.",
+    "No finished flow covers this change yet.",
     "The Architect must repair it.",
-    "This design has a check that needs attention. The Architect is fixing it before Agreement.",
-    "The Architect adds or updates a finished flow for this change before Agreement.",
-    "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.",
-    "Highbay hasn't checked the design yet.",
+    "This design has a check that needs attention.",
   ]);
-  for (const line of agreementCheckLines(blockers, snapshot)) {
-    assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated/,
-      "no dialog line for any design-checks kind carries server text");
+  for (const line of checks.lines) {
+    assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated|is fixing|fixes it in your next change/,
+      "no pane line carries server text or an actor claim");
   }
+  const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
+  assert.equal(failed.lead, null);
+  assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
+  assert.equal(notRun.lead, null);
+  assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);
+  const running = designCheckLines([{ kind: "evaluation_running", message: "system design evaluation is currently running" }], snapshot);
+  assert.equal(running.lead, null);
+  assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
 });

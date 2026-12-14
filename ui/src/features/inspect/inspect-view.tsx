@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, dependencyUpdateNeeded, designChangePosition, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, dependencyUpdateNeeded, designChangePosition, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -167,7 +167,10 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           <h2>Design checks</h2>
           {explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
           {snapshot.diagnostics.length === 0 ? null : (
-            <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{diagnosticLine(item, snapshot)}</li>)}</ul>
+            <>
+              <p>{designCheckLeadLine("current_design")}</p>
+              <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{diagnosticLine(item, snapshot)}</li>)}</ul>
+            </>
           )}
           {hasSourceFiles || hasDesignDocs ? (
             <div className="workspace-actions">
@@ -194,6 +197,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           {!evalFailed && snapshot.diagnostics.length > 0 ? (
             <div className="inspect-status surface-card">
               <h2>Design checks</h2>
+              <p>{designCheckLeadLine("current_design")}</p>
               <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{diagnosticLine(item, snapshot)}</li>)}</ul>
             </div>
           ) : null}
