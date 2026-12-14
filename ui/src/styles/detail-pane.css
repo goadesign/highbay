@@ -115,9 +115,10 @@
    its top. Hosts that inset their canvas by the pane read the width
    from --dp-overlay-width so the two cannot drift. */
 /* A side pane docks beside the stage: the stage reflows into the width
-   left of it in the same frame, so nothing sits under the pane. */
+   left of it (plus a 24 px gutter, as beside the baseline pane) in the
+   same frame, so nothing sits under the pane. */
 #highbay-workspace-view:has(> .dp[data-place="side"]) > main {
-  margin-right: min(480px, 100vw);
+  margin-right: calc(min(480px, 100vw) + 24px);
 }
 
 /* Baseline output docks beside the Work column (760 px, centred): the
