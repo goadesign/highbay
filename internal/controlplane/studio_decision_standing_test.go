@@ -306,6 +306,184 @@ func TestDecisionAssessmentUsesLatestUnagreedAnswer(t *testing.T) {
 	}
 }
 
+// TestRestoredProposalKeepsItsConfirmedDecision revises away a confirmed
+// option and restores the exact draft before the owner attempts Agreement.
+func TestRestoredProposalKeepsItsConfirmedDecision(t *testing.T) {
+	t.Parallel()
+	for _, scenario := range []struct {
+		name                string
+		choseShorter        bool
+		unrelatedEdit       bool
+		needsStructuralWork bool
+	}{
+		{name: "original_choice"},
+		{name: "newer_choice", choseShorter: true},
+		{name: "unrelated_edit", unrelatedEdit: true},
+		{name: "unimplemented_option", needsStructuralWork: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Parallel()
+			checkRestoredProposalDecision(t, scenario.choseShorter, scenario.unrelatedEdit, scenario.needsStructuralWork)
+		})
+	}
+}
+
+// checkRestoredProposalDecision builds the original draft and the intervening
+// revision, optionally recording a new choice before restoring the original.
+func checkRestoredProposalDecision(t *testing.T, choseShorter, unrelatedEdit, needsStructuralWork bool) {
+	t.Helper()
+	const (
+		key             = "receipt_retention"
+		shorter         = "Three days"
+		longer          = "Ten days"
+		shortCommitment = "Keep receipts for three days."
+		longCommitment  = "Keep receipts for ten days."
+		archiveService  = "receipt_archive"
+	)
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	user := asCaller(pageOwner, CallerUser)
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	slot := storyRefreshKey{owner: pageOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+	var basis []draftDesignRevision
+	seed := func(id, tag string, option *genhighbay.StudioDecisionOption) string {
+		t.Helper()
+		evaluation := baseStudioSystemEval()
+		evaluation.Decisions = []*genhighbay.StudioDecision{{
+			Key: key, FlowKey: evaluation.Flows[0].Key, Prompt: "How long should receipts remain available?",
+			Options: []*genhighbay.StudioDecisionOption{option},
+		}}
+		if option.Label == longer && option.NoStructuralChange {
+			evaluation.Structural.Containers[archiveService] = designeval.ContainerSnap{Kind: "service", Fingerprint: "archive"}
+		}
+		op := seedStudioRefreshOp(t, cp, pageOwner, id, tag, evaluation)
+		cp.storyRefreshMu.Lock()
+		cp.storyRefreshes[slot].revisions = basis
+		cp.storyRefreshMu.Unlock()
+		return op
+	}
+	answer := func(card *genhighbay.ChangeCard, label string) {
+		t.Helper()
+		_, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: key, Answer: genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(label)),
+			}},
+		})
+		require.NoError(t, err)
+	}
+	agree := func(card *genhighbay.ChangeCard) (*genhighbay.ChangeCard, error) {
+		return cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: card.Answers,
+			Examples: card.Examples, WaiveSkeptic: true,
+		})
+	}
+	shortOption := genhighbay.StudioDecisionOption{Label: shorter, Commitment: new(shortCommitment), NoStructuralChange: true}
+	longOption := genhighbay.StudioDecisionOption{Label: longer, Commitment: new(longCommitment), NoStructuralChange: true}
+	baselineOp := seed("11111111111111111111111111111111", "short-retention", &shortOption)
+	baseline, err := proposeWithBriefFixture(t, cp, guide, "Keep receipts available for a limited time.",
+		&genhighbay.ProposeChangePayload{
+			ChangeID: "receipt-baseline", StoryRefreshOpID: &baselineOp, Analysis: studioCP1Analysis(),
+		})
+	require.NoError(t, err)
+	answer(baseline, shorter)
+	agreed, err := agree(baseline)
+	require.NoError(t, err)
+	basis = []draftDesignRevision{{
+		Ref: changeRevision{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}, InDraft: true,
+	}}
+	longerOp := seed("22222222222222222222222222222222", "long-retention", &longOption)
+	analysis := studioCP1Analysis()
+	analysis.Summary = "Keep receipts available longer"
+	first, err := proposeWithBriefFixture(t, cp, guide, "Give customers more time to reopen their receipts.",
+		&genhighbay.ProposeChangePayload{
+			ChangeID: "extend-receipt-retention", StoryRefreshOpID: &longerOp, Analysis: analysis,
+		})
+	require.NoError(t, err)
+	require.Equal(t, []*genhighbay.ChangeRevision{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}}, first.BasedOn)
+	answer(first, longer)
+	initial := readDecisionSnapshot(t, cp, user, first.ChangeID, first.RequestRevision)
+	confirmed := findAnswerByKey(initial.DecisionAnswers, key)
+	require.NotNil(t, confirmed)
+	require.Equal(t, decisionStatusConfirmed, confirmed.Status)
+	require.Equal(t, &first.RequestRevision, confirmed.VerifiedAtRevision)
+	revise := func(previous *genhighbay.ChangeCard, op, note string) *genhighbay.ChangeCard {
+		t.Helper()
+		analysis := studioCP1RevisionAnalysis(previous.Examples)
+		analysis.Summary = first.Summary
+		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: previous.ChangeID, RequestRevision: previous.RequestRevision, Prompt: previous.Prompt,
+			RevisionNote: note, StoryRefreshOpID: &op, Analysis: analysis,
+		})
+		require.NoError(t, err)
+		return result
+	}
+	shorterOp := seed("33333333333333333333333333333333", "short-retention", &shortOption)
+	changed := revise(first, shorterOp, "Return to the shorter retention period.")
+	require.NotEqual(t, first.RequestRevision, changed.RequestRevision)
+	mismatch := readDecisionSnapshot(t, cp, user, changed.ChangeID, changed.RequestRevision)
+	require.Equal(t, decisionStatusOptionsUpdated, findAnswerByKey(mismatch.DecisionAnswers, key).Status)
+	assert.Contains(t, decisionBlockerKeys(mismatch.Agreement), key)
+	if choseShorter {
+		answer(changed, shorter)
+	}
+
+	restoredTag := "long-retention"
+	restoredOption := longOption
+	if unrelatedEdit {
+		restoredTag = "long-retention-with-description-edit"
+	}
+	if needsStructuralWork {
+		restoredTag = "long-retention-needs-archive"
+		restoredOption.NoStructuralChange = false
+		restoredOption.Deltas = []*genhighbay.StudioProposedDelta{{Op: "adds_container", Target: archiveService}}
+	}
+	restoredOp := seed("44444444444444444444444444444444", restoredTag, &restoredOption)
+	restored := revise(changed, restoredOp, "Restore the longer retention period.")
+	if unrelatedEdit || needsStructuralWork {
+		require.NotEqual(t, first.RequestRevision, restored.RequestRevision)
+	} else {
+		require.Equal(t, first.RequestRevision, restored.RequestRevision)
+	}
+	snapshot := readDecisionSnapshot(t, cp, user, restored.ChangeID, restored.RequestRevision)
+	require.Len(t, snapshot.Decisions, 1)
+	require.Len(t, snapshot.Decisions[0].Options, 1)
+	assert.Equal(t, longer, snapshot.Decisions[0].Options[0].Label)
+	restoredAnswer := findAnswerByKey(snapshot.DecisionAnswers, key)
+	require.NotNil(t, restoredAnswer)
+	if choseShorter {
+		assert.Equal(t, shorter, restoredAnswer.Answer)
+		assert.Equal(t, shortOption.Commitment, restoredAnswer.Commitment)
+		assert.Equal(t, changed.RequestRevision, restoredAnswer.SeenRevision)
+		assert.Equal(t, decisionStatusOptionsUpdated, restoredAnswer.Status)
+		assert.Contains(t, decisionBlockerKeys(snapshot.Agreement), key)
+		_, err := agree(restored)
+		assert.ErrorContains(t, err, "no longer offers the commitment you accepted")
+		return
+	}
+	if needsStructuralWork {
+		assert.Equal(t, longOption.Commitment, restoredAnswer.Commitment)
+		assert.Equal(t, decisionStatusPendingArchitect, restoredAnswer.Status)
+		assert.Nil(t, restoredAnswer.VerifiedAtRevision)
+		assert.Contains(t, decisionBlockerKeys(snapshot.Agreement), key)
+		require.Len(t, snapshot.Diagnostics, 1)
+		assert.Equal(t, designeval.CodeOptionMismatch, snapshot.Diagnostics[0].Code)
+		assert.Contains(t, snapshot.Diagnostics[0].Message, archiveService)
+		_, err := agree(restored)
+		assert.ErrorContains(t, err, "still waiting on the Architect")
+		return
+	}
+	assert.True(t, snapshot.Decisions[0].Options[0].InDraft)
+	confirmedOnRestore := *confirmed
+	confirmedOnRestore.VerifiedAtRevision = &restored.RequestRevision
+	assert.Equal(t, &confirmedOnRestore, restoredAnswer)
+	assert.NotContains(t, decisionBlockerKeys(snapshot.Agreement), key)
+	assertNoDuplicateDecisionRequest(t, cp, restored.ChangeID, key)
+	final, err := agree(restored)
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, final.Status)
+}
+
 // assertNoDuplicateDecisionRequest checks the common Needs you view while a
 // proposal inherits either an unresolved choice or its settled commitment.
 func assertNoDuplicateDecisionRequest(t *testing.T, cp *ControlPlane, changeID, key string) {
