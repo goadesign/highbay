@@ -108,6 +108,7 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
   // top edge and its left edge from the rail column resting there,
   // docking at history width only when the stage shows no rail column.
   useLayoutEffect(() => {
+    if (place !== "rail") return;
     const aside = asideRef.current;
     if (aside === null || typeof window === "undefined") return;
     const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
@@ -153,8 +154,13 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
       }
     };
     placeRail();
-    return () => observer?.disconnect();
-  }, []);
+    return () => {
+      observer?.disconnect();
+      aside.style.removeProperty("left");
+      aside.style.removeProperty("--dp-rest-top");
+      delete aside.dataset.measured;
+    };
+  }, [place]);
 
   return (
     <aside ref={asideRef} className="dp" data-place={place} data-detail-pane=""

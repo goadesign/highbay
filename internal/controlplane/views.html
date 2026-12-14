@@ -6100,11 +6100,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     left: 0;
     border-left: 0;
   }
-  .dp[data-place=side] .dp-back,
-  .dp[data-place=overlay] .dp-back,
-  .dp[data-place=rail] .dp-close,
-  .dp[data-place=sheet] .dp-close {
-    display: none;
+  @media (width > 600px) {
+    .dp[data-place=side] .dp-back,
+    .dp[data-place=overlay] .dp-back,
+    .dp[data-place=rail] .dp-close,
+    .dp[data-place=sheet] .dp-close {
+      display: none;
+    }
   }
   .dp-head {
     display: grid;
@@ -91484,6 +91486,7 @@ D.key === "Escape" && R.current();
 };
 return document.addEventListener("keydown", T), () => document.removeEventListener("keydown", T);
 }, []), (0, ck.useLayoutEffect)(() => {
+if (n !== "rail") return;
 let T = g.current;
 if (T === null || typeof window > "u") return;
 let D = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0, O = (U) => {
@@ -91505,8 +91508,10 @@ re !== void 0 && re.width > 0 && re.width < Q * 0.98 ? (T.dataset.measured = "tr
 } else
 T.dataset.measured = "true", T.style.left = "".concat(J.left, "px"), T.style.setProperty("--dp-rest-top", "".concat(O(U), "px"));
 };
-return B(), () => N?.disconnect();
-}, []), /* @__PURE__ */ (0, hb.jsxs)(
+return B(), () => {
+N?.disconnect(), T.style.removeProperty("left"), T.style.removeProperty("--dp-rest-top"), delete T.dataset.measured;
+};
+}, [n]), /* @__PURE__ */ (0, hb.jsxs)(
 "aside",
 {
 ref: g,
