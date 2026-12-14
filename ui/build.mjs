@@ -846,7 +846,12 @@ async function buildArtifacts() {
     entryPoints: ["src/styles/index.css"],
     bundle: true,
     write: false,
-    minify: true,
+    // As with the script bundle below: keep identifier and syntax
+    // minification but keep line breaks, so unrelated stylesheet changes
+    // touch different lines of views.html and merge without conflict.
+    minifyIdentifiers: true,
+    minifySyntax: true,
+    minifyWhitespace: false,
   });
   const stylesCss = cssBundle.outputFiles[0].text.trim();
   // Browser chrome takes literal colors, so use the same canvas palette as the page.
