@@ -460,7 +460,7 @@ export function ProposalView({
     <ModalDialog id="workspace-design-checks" open={checksOpen} title="Design checks" onClose={() => setChecksOpen(false)}>
       {designChecks.length === 0 ? <p>The design checks have passed.</p> : (
         <Ledger label="Checks that need work">
-          {designChecks.map((item) => <LedgerRow key={item.kind + item.message}>{agreementBlockerPersonText(item)}</LedgerRow>)}
+          {designChecks.map((item) => <LedgerRow key={item.kind + item.message + (item.target_key ?? "")}>{agreementBlockerPersonText(item)}</LedgerRow>)}
         </Ledger>
       )}
     </ModalDialog>

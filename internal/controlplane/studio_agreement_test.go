@@ -772,3 +772,25 @@ func TestComputeStudioAgreementReadinessEvaluationKinds(t *testing.T) {
 		assert.NotContains(t, blocker.Kind, "evaluation_")
 	}
 }
+
+// TestComputeStudioAgreementReadinessDiagnosticBlockerPersonText pins the
+// person's diagnostic blocker line: who acts, never the internal code or the
+// raw diagnostic the Architect reads in the evaluation.
+func TestComputeStudioAgreementReadinessDiagnosticBlockerPersonText(t *testing.T) {
+	target := "orders"
+	eval := &designeval.SystemEvaluation{
+		ServiceContracts: []*genhighbay.StudioServiceContract{{ServiceKey: "orders", Title: "Orders"}},
+	}
+	readiness := computeStudioAgreementReadiness(storedRevision{systemEval: eval}, revisionDecisionAssessment{}, eval, nil, storyRefreshStateSucceeded,
+		[]*genhighbay.StudioDesignDiagnostic{{Code: "missing_c4_edge", TargetKey: &target, Message: "raw diagnostic detail"}}, "", nil)
+	var diagnosticBlockers []*genhighbay.StudioAgreementBlocker
+	for _, blocker := range readiness.Blockers {
+		if blocker.Kind == "diagnostic" {
+			diagnosticBlockers = append(diagnosticBlockers, blocker)
+		}
+	}
+	require.Len(t, diagnosticBlockers, 1)
+	assert.Equal(t, "The Architect is fixing a design check for Orders before Agreement.", diagnosticBlockers[0].Message)
+	assert.NotContains(t, diagnosticBlockers[0].Message, "missing_c4_edge")
+	assert.NotContains(t, diagnosticBlockers[0].Message, "raw diagnostic detail")
+}
