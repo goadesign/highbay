@@ -122,6 +122,12 @@
   margin-right: calc(min(480px, 100vw) + 24px);
 }
 
+/* The project column keeps its 760 px cap beside the pane only while
+   the stage is wider than the pane plus its gutter. */
+#highbay-workspace-view:has(> .dp[data-place="side"]) > main.workspace-main[data-layout="project"] {
+  width: min(760px, calc(100vw - min(480px, 100vw) - 24px));
+}
+
 /* Baseline output docks beside the Work column (760 px, centred): the
    column slides left by transform just enough to keep a 24 px gutter
    before the pane; it is never resized. */
