@@ -29,7 +29,7 @@ service code exists, the design declares four connected parts:
 | Story | `design/stories/*.go`, written with `github.com/goadesign/highbay/story/dsl` | **Areas** (groups of business rules, each placed in one service with `InContainer`) and **flows**: what triggers each one, what happens, and how the system reacts |
 | C4 model | `diagram/**/*.go`, written with `goa.design/model` | The people, systems and containers, and the relationships between them, each with its transport and the operations it calls |
 | Contracts | `design/` for the root API and shared types, `services/<svc>/design/` for each service's Goa service, Goa-AI agents and MCP servers, and `design/events.go` for Pulse streams and worker pools written with `github.com/goadesign/highbay/story/pulse` | Every method, payload, error, agent, toolset, stream and job |
-| Design doc | `docs/design/index.md`, `docs/design/<svc>.md`, `docs/design/decisions/<key>.md` | The prose design: an overview, one specification per service and one note per decision, bound to the design by anchors such as `@service:<svc>`, `@method:<svc>.<op>`, `@event:<stream>.<topic>`, `@client:<caller>.<pkg>` and `@flow:<flow_key>` |
+| Design doc | `docs/design/index.md`, `docs/design/<svc>.md`, `docs/design/decisions/<key>.md` | The prose design: an overview, one specification per service (Agreement requires it only for services a change affects), and one note per decision, bound to the design by anchors such as `@service:<svc>`, `@method:<svc>.<op>`, `@event:<stream>.<topic>`, `@client:<caller>.<pkg>` and `@flow:<flow_key>` |
 
 Highbay's design evaluator reads the four parts together and reports every
 reference that does not resolve (see [the design evaluator](#the-design-evaluator)).
@@ -504,7 +504,8 @@ and a plain-English fix:
 | `missing_c4_edge` | A step calls an operation, or publishes to a stream, that no model relationship connects. |
 | `option_mismatch` | The control plane adds it, not the evaluator, when a revision does not make the structural change that the chosen Decision option declared; it turns `succeeded` into `succeeded_with_diagnostics`. |
 | `missing_doc_anchor` | A `@kind:target` anchor in `docs/design/` names nothing the design declares. |
-| `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. |
+| `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. The evaluator reports this for every service; the person's Design checks card and Agreement gate require it only for affected services (changed relative to the committed baseline — by evaluated contract comparison, or by changed authored files when the committed design does not evaluate; every service of a new system), and the index only when some service is affected. |
+| `client_package_name` | An external system a service calls cannot give its client a valid Go package name: the derived name is not a valid identifier, a `clientPackage` Prop is empty, or two called systems derive the same package name in one caller. An external system with no declared `Key()` takes its package name from its display name. Failures coalesce to one diagnostic per system (or per colliding pair), carrying the system names, calling services, and attempted package; the Architect reads the design-DSL instruction, while the person reads which system the Architect will name. |
 
 The Architect and Skeptic read the design evaluation through
 `get_studio_snapshot`. Its `agreement` field gives the readiness and blockers.
@@ -520,7 +521,7 @@ that baseline. Each blocker has a kind:
 | `decision` | Every Decision on a finished flow has an authorized choice, and every proposed removal of a previously accepted choice has been resolved |
 | `review_note` | Every current review note that needs a decision is dismissed with a reason, or is addressed by a Decision whose answer is confirmed |
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
-| `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic shows as `missing_specification` |
+| `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic for an affected service (or the index, when any service is affected) shows as `missing_specification`; a `client_package_name` diagnostic shows its person-worded message |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
 | `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
 

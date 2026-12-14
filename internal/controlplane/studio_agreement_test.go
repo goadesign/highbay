@@ -19,6 +19,43 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
+// TestStudioComparisonBaselinePresentationAndState locks the two settled
+// contracts a baseline serves at once: presentation (compared_with follows
+// Flow completeness, so a zero-Flow starter presents a first walkthrough)
+// and affected-service comparison (the evaluation is kept either way).
+func TestStudioComparisonBaselinePresentationAndState(t *testing.T) {
+	t.Parallel()
+	cp := &ControlPlane{}
+	commit := "0123456789abcdef0123456789abcdef01234567"
+	record := storedChangeCard{}
+
+	zeroFlow := storedRevision{
+		baselineEval:         personTestEval(nil),
+		baselineDesignCommit: "tree1",
+		baselineCommit:       commit,
+	}
+	zeroFlow.baselineEval.Flows = nil
+	baseline, err := cp.studioComparisonBaseline(t.Context(), record, zeroFlow, false)
+	require.NoError(t, err)
+	assert.Equal(t, baselineEvaluated, baseline.state)
+	assert.Same(t, zeroFlow.baselineEval, baseline.evaluation,
+		"evaluated services survive for the affected comparison")
+	assert.Equal(t, "none", baseline.comparedWith,
+		"no complete Flow presents a first walkthrough, as settled earlier")
+	assert.Empty(t, baseline.projectCommit)
+
+	complete := storedRevision{
+		baselineEval:         personTestEval(nil),
+		baselineDesignCommit: "tree1",
+		baselineCommit:       commit,
+	}
+	baseline, err = cp.studioComparisonBaseline(t.Context(), record, complete, false)
+	require.NoError(t, err)
+	assert.Equal(t, baselineEvaluated, baseline.state)
+	assert.Equal(t, "base_commit", baseline.comparedWith)
+	assert.Equal(t, commit, baseline.projectCommit)
+}
+
 // TestStudioSpecificationChangeNeedsExistingFinishedFlow requires evidence
 // for the affected service, even when no public contract changed.
 func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {
@@ -699,12 +736,12 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 		},
 	}
 	assessment := (decisionBasis{}).assess("", draft.systemEval, nil)
-	_, err := validateStudioAgreementGate(draft, assessment, nil, nil, "", "", false)
+	_, err := validateStudioAgreementGate(draft, assessment, studioBaseline{}, nil, "", "", false)
 	assert.ErrorContains(t, err, message)
 
 	draft.systemEval.Outcome = designeval.OutcomeSucceeded
 	draft.systemEval.Diagnostics = nil
-	status, err := validateStudioAgreementGate(draft, assessment, nil, nil, "", "", false)
+	status, err := validateStudioAgreementGate(draft, assessment, studioBaseline{}, nil, "", "", false)
 	assert.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, status)
 }
