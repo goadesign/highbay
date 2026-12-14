@@ -106,7 +106,7 @@
 }
 
 .dp[data-place="side"] {
-  width: min(480px, 100vw);
+  width: min(var(--dp-side-width), 100vw);
 }
 
 /* Overlay anchors by layout, not measurement: the host renders the pane

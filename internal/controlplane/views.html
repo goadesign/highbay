@@ -697,7 +697,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --topbar-h: 56px;
     --sticky-top: var(--topbar-h);
     --dp-rest-top: var(--topbar-h);
+    --dp-side-width: 480px;
     --dp-overlay-width: 480px;
+    --workspace-wide-width: 1200px;
     --workspace-dock-h: 0px;
     --workspace-activity-h: 0px;
     --activity-panel-w: 384px;
@@ -2724,7 +2726,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 0;
   }
   .workspace-main[data-layout=wide] {
-    width: min(100%, 1200px);
+    width: min(100%, var(--workspace-wide-width));
+  }
+  @media (min-width: 901px) {
+    .workspace-main[data-layout=wide][data-view=build]:has(.startup-review [data-detail-pane]) {
+      width: min(var(--workspace-wide-width), calc(100% - var(--dp-side-width)));
+      margin-inline: auto calc(var(--dp-side-width) + max(0px, (100% - var(--dp-side-width) - var(--workspace-wide-width)) / 2));
+    }
   }
   .workspace-main[data-layout=recovery] {
     padding-top: clamp(32px, 9vh, 84px);
@@ -6085,7 +6093,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: auto;
   }
   .dp[data-place=side] {
-    width: min(480px, 100vw);
+    width: min(var(--dp-side-width), 100vw);
   }
   .dp[data-place=overlay] {
     position: absolute;
@@ -8896,11 +8904,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);
     gap: var(--s6);
     align-items: start;
-  }
-  @media (min-width: 901px) {
-    .build-workspace:has(.startup-review [data-detail-pane]) {
-      margin-inline-end: 480px;
-    }
   }
   @media (901px <= width <= 1150px) {
     .build-workspace:has(.startup-review [data-detail-pane]) {

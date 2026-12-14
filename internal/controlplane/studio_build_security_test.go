@@ -564,6 +564,13 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 			cp.mu.Unlock()
 			require.NoError(t, err)
 			require.True(t, found)
+			tests, found, err := testwriter.OpenCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole)
+			require.NoError(t, err)
+			require.True(t, found)
+			advanced, err := tests.AdvanceCleanSliceToCommit(t.Context(), testwriter.TestsRole,
+				testwriter.TestsRole.Branch(saved.Number), saved.Base, saved.testsBaseCommit())
+			require.NoError(t, err)
+			require.True(t, advanced, "Tester should start from the same committed base as the target")
 
 			if !tc.testWriterOnly {
 				// Assembled Studio build waiting on Tester owes Builder zero polling work.
