@@ -8,7 +8,7 @@ import {
 import { saveStoredValue } from "../../browser-storage";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import { formatBranchLabel } from "../../domain/roles";
+import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
 import type {
   ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
@@ -162,9 +162,14 @@ export function ProposalView({
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
   const onlyEvaluation = blockers.length > 0 &&
-    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_failed");
+    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
-  const checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
+  // A running check is quiet progress, not a blocker item: it never joins the
+  // Design checks list above.
+  const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
+  const evaluationRunning = runningBlocker !== undefined;
+  const checksLabel = runningBlocker !== undefined ? agreementBlockerPersonText(runningBlocker)
+    : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft."
     : "Agreement opens after the design checks pass.";
   const savedAnswers = new Map<string, "pending" | "applying">();
   for (const update of designUpdates) {
@@ -539,7 +544,7 @@ export function ProposalView({
         <DetailPane place="rail" title="Design checks" returnTo={returnTo} onClose={closeDetail}>
           {designChecks.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
             designChecks.map((item) => (
-              <article className="dp-entry" key={item.kind + item.message}><p>{item.message}</p></article>
+              <article className="dp-entry" key={item.kind + item.message}><p>{agreementBlockerPersonText(item)}</p></article>
             ))
           )}
         </DetailPane>
@@ -625,7 +630,8 @@ export function ProposalView({
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
     {(missingCarry) => <ProposalAgreement {...agreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
-        : designChecks.length === 0 ? agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
+        : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
+        : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
         <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>

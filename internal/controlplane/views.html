@@ -6085,11 +6085,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     left: 0;
     border-left: 0;
   }
-  .dp[data-place=side] .dp-back,
-  .dp[data-place=overlay] .dp-back,
-  .dp[data-place=rail] .dp-close,
-  .dp[data-place=sheet] .dp-close {
-    display: none;
+  @media (width > 600px) {
+    .dp[data-place=side] .dp-back,
+    .dp[data-place=overlay] .dp-back,
+    .dp[data-place=rail] .dp-close,
+    .dp[data-place=sheet] .dp-close {
+      display: none;
+    }
   }
   .dp-head {
     display: grid;
@@ -36793,6 +36795,18 @@ return needsYouLabel;
 }
 function firstTurnWithoutTools(name) {
 return "The ".concat(name, " finished its first turn without using Highbay\u2019s tools.");
+}
+function agreementBlockerPersonText(blocker) {
+switch (blocker.kind) {
+case "evaluation_failed":
+return "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.";
+case "evaluation_not_run":
+return "Highbay hasn't checked the design yet.";
+case "evaluation_running":
+return "Highbay is checking the design\u2026";
+default:
+return blocker.message;
+}
 }
 function describeRoleChip(roleState, role, changes, roleAttention = /* @__PURE__ */ new Map()) {
 let title = ROLE_TITLES[role];
@@ -91237,6 +91251,7 @@ event.key === "Escape" && onCloseRef.current();
 };
 return document.addEventListener("keydown", handleKeyDown), () => document.removeEventListener("keydown", handleKeyDown);
 }, []), (0, import_react23.useLayoutEffect)(() => {
+if (place !== "rail") return;
 let aside = asideRef.current;
 if (aside === null || typeof window > "u") return;
 let topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0, restTop = (el2) => {
@@ -91258,8 +91273,10 @@ railRect !== void 0 && railRect.width > 0 && railRect.width < viewportWidth * 0.
 } else
 aside.dataset.measured = "true", aside.style.left = "".concat(rect.left, "px"), aside.style.setProperty("--dp-rest-top", "".concat(restTop(slot), "px"));
 };
-return placeRail(), () => observer?.disconnect();
-}, []), /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
+return placeRail(), () => {
+observer?.disconnect(), aside.style.removeProperty("left"), aside.style.removeProperty("--dp-rest-top"), delete aside.dataset.measured;
+};
+}, [place]), /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
 "aside",
 {
 ref: asideRef,
@@ -106674,6 +106691,7 @@ type: "string",
 enum: [
 "pending_design_updates",
 "evaluation_not_run",
+"evaluation_running",
 "evaluation_failed",
 "diagnostic",
 "missing_specification",
@@ -119987,7 +120005,7 @@ let key = proposalDecisionStorageKey(changeID, revision.request_revision, item.k
 return saved.choice !== "" || saved.words !== "";
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey)), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step) => step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text }))
-)), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_failed"), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation), checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
+)), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
 if (!(update.status.state !== "pending" && update.status.state !== "applying")) {
 for (let answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
@@ -120281,7 +120299,7 @@ children: "Correct"
 renderCorrectionBox(subject)
 ] }, item.key);
 })
-] }) : detail === "checks" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(DetailPane, { place: "rail", title: "Design checks", returnTo, onClose: closeDetail, children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : designChecks.map((item) => /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: item.message }) }, item.kind + item.message)) }) : null;
+] }) : detail === "checks" ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(DetailPane, { place: "rail", title: "Design checks", returnTo, onClose: closeDetail, children: designChecks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "dp-lead", children: "The design checks have passed." }) : designChecks.map((item) => /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("article", { className: "dp-entry", children: /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { children: agreementBlockerPersonText(item) }) }, item.kind + item.message)) }) : null;
 }, statusNotices = /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(import_jsx_runtime68.Fragment, { children: [
 savedReceipt === null ? updateNotice : void 0,
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime68.jsx)("p", { className: "overview-status", children: "Showing the last evaluated design." }) : null,
@@ -120346,7 +120364,7 @@ let walkLeads = canAgree && readyToWalk && !agreement.prominent, agreementReassu
 ProposalAgreement,
 {
 ...agreement,
-blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") },
+blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") },
 reassurance: agreementReassurance,
 walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime68.jsxs)(Button, { variant: walkLeads ? "primary" : "secondary", onClick: () => onWalk(startFlow(walkFlows[0])), children: [
 firstWalk ? "Walk the design" : "Walk what changed",

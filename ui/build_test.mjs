@@ -3500,6 +3500,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
     export { TerminalPane } from "./src/ui/terminal.tsx";
     export { ProposalView, nextUnansweredDecisionKey } from "./src/features/proposal/proposal-view.tsx";
+    export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
+    export { agreementBlockerPersonText } from "./src/domain/roles.ts";
     export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
@@ -3559,7 +3561,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     Intl,
   });
   const {
-    DesignDiagram, TerminalPane, ProposalView, AnswerReceipt, nextUnansweredDecisionKey,
+    DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, nextUnansweredDecisionKey, agreementBlockerPersonText,
     WorkspaceStageBody, createAdoptionController, React, renderToStaticMarkup,
   } = module.exports;
 
@@ -3776,6 +3778,98 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
   assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
   assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
+  // A running design check is quiet progress: the person sees the progress
+  // line, not a Design checks blocker item carrying the server's message.
+  const runningHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    snapshot: {
+      ...proposalSnapshot,
+      refresh_state: "running",
+      agreement: { state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
+    },
+    questionsToAnswer: new Set(),
+  }));
+  assert.ok(runningHtml.includes("Highbay is checking the design…"), runningHtml);
+  assert.equal(runningHtml.includes("system design evaluation is currently running"), false);
+  assert.equal(runningHtml.includes("View design checks"), false);
+  // The failed arm is the same checked/unchecked split #528's designChecked
+  // reads: the agreement line names the failed check and links to the
+  // checks pane, never the server's message. The pane's own sentence is
+  // pinned at its owner below (static rendering does not open the pane).
+  const failedHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    snapshot: {
+      ...proposalSnapshot,
+      refresh_state: "failed",
+      agreement: { state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
+    },
+    questionsToAnswer: new Set(),
+  }));
+  assert.ok(failedHtml.includes("check the latest draft"), failedHtml);
+  assert.ok(failedHtml.includes("View design checks"), failedHtml);
+  assert.equal(failedHtml.includes("compile error in design/refunds.go"), false);
+  // One table walks none → running → failed → succeeded and renders BOTH
+  // readers of the same snapshot — the Agreement evaluation blocker and
+  // the Contracts empty line — so the evaluation-kind split and #528's
+  // designChecked cannot drift apart.
+  const evaluationRows = [
+    {
+      refresh_state: "none",
+      blocker: { kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" },
+      person: "Agreement opens after the design checks pass.",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "running",
+      blocker: { kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" },
+      person: "Highbay is checking the design…",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "failed",
+      blocker: { kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" },
+      person: "check the latest draft",
+      contracts: "Contracts appear once Highbay has checked this design.",
+    },
+    {
+      refresh_state: "succeeded",
+      blocker: { kind: "decision", target_key: "q1", message: "Answer q1" },
+      person: undefined,
+      contracts: "This design has no service contracts.",
+    },
+  ];
+  for (const row of evaluationRows) {
+    const rowSnapshot = {
+      ...proposalSnapshot,
+      refresh_state: row.refresh_state, stale: false,
+      service_contracts: [], pulse_streams: [], pulse_pools: [],
+      design_docs: { files: [], source_files: {}, markdown_files: {}, service_docs: {} },
+      agreement: { state: "blocked", blockers: [row.blocker] },
+    };
+    const rowProposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+      ...proposalBaseProps, snapshot: rowSnapshot, questionsToAnswer: new Set(),
+    }));
+    const rowContractsHtml = renderToStaticMarkup(React.createElement(ContractsView, {
+      snapshot: rowSnapshot, position: { kind: "contracts" }, address: addr, onNavigate: () => {},
+    }));
+    assert.ok(rowContractsHtml.includes(row.contracts), row.refresh_state + " contracts shows: " + row.contracts);
+    if (row.person === undefined) {
+      assert.equal(rowProposalHtml.includes("checking the design"), false, row.refresh_state + ": no checking line");
+      assert.equal(rowProposalHtml.includes("check the design. The Architect"), false, row.refresh_state + ": no failed-check line");
+      assert.equal(rowProposalHtml.includes("checked the design yet"), false, row.refresh_state + ": no unchecked line");
+    } else {
+      assert.ok(rowProposalHtml.includes(row.person), row.refresh_state + " agreement shows: " + row.person);
+      assert.equal(rowProposalHtml.includes(row.blocker.message), false, row.refresh_state + ": the server message never reaches the person");
+    }
+  }
+  // The checks pane's sentences, pinned at their one owner: the pane is
+  // closed in static rendering, and these are what it shows each kind as.
+  assert.equal(agreementBlockerPersonText({ kind: "evaluation_failed", message: "server-only" }),
+    "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.");
+  assert.equal(agreementBlockerPersonText({ kind: "evaluation_running", message: "server-only" }),
+    "Highbay is checking the design…");
+  assert.equal(agreementBlockerPersonText({ kind: "evaluation_not_run", message: "server-only" }),
+    "Highbay hasn't checked the design yet.");
   const restingHtml = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     questionsToAnswer: new Set(),
@@ -9842,7 +9936,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
       function Harness({ place }) {
         const [open, setOpen] = React.useState(false);
-        return React.createElement(React.Fragment, null,
+        return React.createElement("div", {
+          ref: (slot) => {
+            if (slot !== null) {
+              slot.getBoundingClientRect = () => ({ left: 320, top: 120, width: 480 });
+            }
+          },
+        },
           React.createElement("button", { id: "pane-opener", onClick: () => setOpen(true) }, "Open detail"),
           open ? React.createElement(DetailPane, {
             place, title: "Your answers", returnTo: "your request",
@@ -9857,6 +9957,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
         React.act(() => opener.click());
         const pane = host.querySelector(".dp");
         assert.ok(pane !== null, `${place} pane renders beside the work`);
+        assert.equal(pane.style.left, place === "rail" ? "320px" : "",
+          "only the rail pane takes its horizontal position from the host column");
         assert.equal(host.querySelector("dialog"), null, `${place} pane is not a modal dialog`);
         const heading = pane.querySelector("h2");
         assert.equal(dom.window.document.activeElement, heading,
@@ -9984,6 +10086,17 @@ test("DetailPane places derive the desktop close control from the place and alwa
   const sheet = render({ place: "sheet", title: "Your answers", returnTo: "Question 1 of 2", onClose: () => {} });
   assert.ok(sheet.includes('data-place="sheet"'), "sheet pane declares its place");
   assert.ok(sheet.includes('aria-label="Back to Question 1 of 2"'), "sheet back button is named from returnTo");
+
+  const page = fs.readFileSync(path.join(dirname, "../internal/controlplane/views.html"), "utf8");
+  const css = postcss.parse(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
+  const hiddenBackAt = [];
+  css.walkRules((rule) => {
+    if (rule.selectors.some((selector) => /\.dp\[data-place=(?:"side"|side)\] \.dp-back$/.test(selector)) &&
+        rule.nodes.some((node) => node.type === "decl" && node.prop === "display" && node.value === "none")) {
+      hiddenBackAt.push(rule.parent.type === "atrule" && rule.parent.name === "media" ? rule.parent.params.replaceAll(" ", "") : "all widths");
+    }
+  });
+  assert.deepEqual(hiddenBackAt, ["(width>600px)"], "the side pane hides Back only above the phone breakpoint");
 
   // A rail pane starts at the stage body's top edge, not the app bar: it
   // measures its host column's resting top, and a pane hosted over the
@@ -12638,6 +12751,41 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
   }
 });
 
+test("agreement blocker person text names evaluation states plainly", () => {
+  const loadDomain = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+    return module.exports;
+  };
+  const { agreementBlockerPersonText } = loadDomain("src/domain/roles.ts");
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }),
+    "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }),
+    "Highbay hasn't checked the design yet.",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }),
+    "Highbay is checking the design…",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "decision", message: "choose an option before confirming Agreement" }),
+    "choose an option before confirming Agreement",
+    "other kinds keep the server's message",
+  );
+  const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
+  assert.ok(proposalView.includes("agreementBlockerPersonText(item)"), "the Design checks list renders the person's sentence");
+});
+
 test("person-facing copy removes internal plumbing words", () => {
   const loadDomain = (entry) => {
     const bundle = buildSync({
@@ -12787,6 +12935,7 @@ test("person-facing copy removes internal plumbing words", () => {
   assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
   assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
 });
+
 // B93: the Current design landing carries no tab, resolves to the first tab
 // with content, and empty tabs show no dead search chrome.
 

@@ -181,7 +181,7 @@ func effectiveProposalRefreshState(
 // computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
 // for a proposed revision, ordering blockers by priority: unfinished Design
 // updates, user choices (decision, review_note), evaluation state (evaluation_failed,
-// evaluation_not_run), then team obligations (defect, diagnostic,
+// evaluation_running, evaluation_not_run), then team obligations (defect, diagnostic,
 // missing_specification, missing_flow_or_example), and skeptic_running last
 // only when no other blocker exists.
 func computeStudioAgreementReadiness(
@@ -281,12 +281,14 @@ func computeStudioAgreementReadiness(
 			Message: msg,
 		})
 	case evalNotRun:
+		kind := "evaluation_not_run"
 		msg := "system design has not been evaluated yet; run refresh_story before confirming Agreement"
 		if refreshState == storyRefreshStateRunning {
+			kind = "evaluation_running"
 			msg = "system design evaluation is currently running; wait for it to finish before confirming Agreement"
 		}
 		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
-			Kind:    "evaluation_not_run",
+			Kind:    kind,
 			Message: msg,
 		})
 	}

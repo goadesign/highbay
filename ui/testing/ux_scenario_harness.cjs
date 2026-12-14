@@ -5829,7 +5829,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
             document.getElementById("highbay-activity-toggle")?.click();
             return false;
           }
-          const evaluating = document.querySelector(".proposal-agreement-reason")?.innerText.includes("View design checks") &&
+          const evaluating = document.querySelector(".proposal-agreement-reason")?.innerText.includes("Highbay is checking the design…") &&
+            !document.querySelector(".proposal-agreement-reason")?.innerText.includes("View design checks") &&
             document.querySelector(".proposal-agreement button:disabled") !== null &&
             document.querySelector(".answer-receipt") === null;
           if (evaluating) window.__proposalOverviewHold.arm();
