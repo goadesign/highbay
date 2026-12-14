@@ -206,7 +206,10 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
         .filter((outcome) => silentCounts.has(outcome))
         .map((outcome) => {
           const count = silentCounts.get(outcome) ?? 0;
-          return `${count} more ${count === 1 ? "check" : "checks"} ${outcomePhrases[outcome]}`;
+          // "More" only when the group lists a row above; an all-silent group
+          // names its checks plainly instead of implying unseen ones.
+          const more = rows.some((row) => row.detail !== undefined) ? "more " : "";
+          return `${count} ${more}${count === 1 ? "check" : "checks"} ${outcomePhrases[outcome]}`;
         });
       const narrated = rows.filter((row) => row.detail !== undefined);
       return <section key={group.key} className="verification-group">
@@ -256,12 +259,12 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
 function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) {
   const { binary_digests: digests } = result.review;
   const completed = result.state.type === "completed" ? result.state.value : undefined;
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
+    if (copyState === "idle") return;
+    const timer = setTimeout(() => setCopyState("idle"), 2000);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [copyState]);
   const copyTechnicalDetails = async () => {
     const lines = [
       `Check: ${result.run_id}`,
@@ -280,13 +283,14 @@ function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) 
     }
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied(true);
+      setCopyState("copied");
     } catch {
-      // The clipboard is unavailable here; nothing was copied and the label stays.
+      // The clipboard is unavailable here; say so instead of looking inert.
+      setCopyState("failed");
     }
   };
   return <LinkButton variant="text" onClick={() => void copyTechnicalDetails()}>
-    {copied ? "Copied technical details" : "Copy technical details"}
+    {copyState === "copied" ? "Copied technical details" : copyState === "failed" ? "Couldn't copy technical details" : "Copy technical details"}
   </LinkButton>;
 }
 

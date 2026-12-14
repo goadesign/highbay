@@ -12498,8 +12498,19 @@ test("person-facing copy removes internal plumbing words", () => {
   const foldedHtml = renderToStaticMarkup(
     React.createElement(VerificationGroups, { result: foldedResult, onNavigate: () => {}, preview: false }),
   );
-  assert.ok(foldedHtml.includes("2 more checks passed"), foldedHtml);
-  assert.ok(foldedHtml.includes("1 more check did not run"), foldedHtml);
+  assert.ok(foldedHtml.includes("2 checks passed"), foldedHtml);
+  assert.ok(foldedHtml.includes("1 check did not run"), foldedHtml);
+  assert.ok(!foldedHtml.includes("more checks passed"), "an all-silent group has nothing above its counts");
   assert.ok(!foldedHtml.includes("scenario-alpha"), "scenario IDs never render");
   assert.ok(!foldedHtml.includes(">Passed<"), "silent rows do not render as anonymous Passed rows");
+
+  // Mixed group: one row carries a reason, so the silent counts say "more".
+  const mixedResult = structuredClone(foldedResult);
+  mixedResult.state.value.report.scenarios[0] = { id: "scenario-alpha", outcome: "failed", error: "Alpha reason" };
+  mixedResult.state.value.report.scenarios[2].outcome = "passed";
+  const mixedHtml = renderToStaticMarkup(
+    React.createElement(VerificationGroups, { result: mixedResult, onNavigate: () => {}, preview: false }),
+  );
+  assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
+  assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
 });
