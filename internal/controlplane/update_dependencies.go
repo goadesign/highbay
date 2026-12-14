@@ -95,6 +95,13 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 	if leftOutTestModule {
 		fmt.Fprintf(op.out, "note: %s\n", skippedTestModuleNote)
 	}
+	if op.sliceServiceKey != "" {
+		if !slices.Contains(op.copy.modules, ".") {
+			return checkHelperResult{}, op.finish(genhighbay.MakeUnprocessable(errors.New("restore the Studio module's root go.mod before updating dependencies")))
+		}
+		// Only the shared root manifest can change during a slice update.
+		op.copy.modules = []string{"."}
+	}
 	var failures []moduleOutcome
 	for _, mod := range op.copy.modules {
 		if op.sliceServiceKey != "" && mod == "." {

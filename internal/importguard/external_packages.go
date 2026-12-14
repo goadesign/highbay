@@ -17,17 +17,11 @@ import (
 // not block generation. env supplies the staged Go toolchain and module
 // settings. The caller owns publication.
 func ExternalMocks(ctx context.Context, dir string, env []string, inventory Inventory) (map[string][]byte, error) {
-	var patterns []string
-	for key, service := range inventory {
-		for _, external := range service.ExternalClients {
-			patterns = append(patterns, "./"+path.Join("services", key, "clients", external))
-		}
-	}
+	patterns := ExternalClientPatterns(inventory)
 	result := make(map[string][]byte, len(patterns))
 	if len(patterns) == 0 {
 		return result, nil
 	}
-	slices.Sort(patterns)
 	config := goPackageConfig(ctx, dir, env)
 	config.Mode = packages.NeedName | packages.NeedFiles | packages.NeedModule | packages.NeedTypesSizes
 	loaded, err := packages.Load(config, patterns...)
@@ -55,6 +49,18 @@ func ExternalMocks(ctx context.Context, dir string, env []string, inventory Inve
 		}
 	}
 	return result, nil
+}
+
+// ExternalClientPatterns names the exact packages owning external interfaces.
+func ExternalClientPatterns(inventory Inventory) []string {
+	var patterns []string
+	for key, service := range inventory {
+		for _, external := range service.ExternalClients {
+			patterns = append(patterns, "./"+path.Join("services", key, "clients", external))
+		}
+	}
+	slices.Sort(patterns)
+	return patterns
 }
 
 // loadGoPackages uses one explicit, read-only module view for Go's checked

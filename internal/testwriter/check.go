@@ -34,6 +34,7 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
@@ -503,6 +504,9 @@ func (c *Checker) Check(
 	if err != nil {
 		return Verdict{}, fmt.Errorf("%w: %w", ErrGeneration, err)
 	}
+	source := gitread.NewModuleSource(ctx, wc.gitDir, projectRel, baseCommit)
+	defer func() { err = errors.Join(err, source.Close()) }()
+	closure.Source = source
 	required, err := c.generate(ctx, wc, baseCommit, src, ".", modulePath, s, closure, stories)
 	if author := (*AuthorError)(nil); errors.As(err, &author) {
 		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
@@ -514,7 +518,7 @@ func (c *Checker) Check(
 	if err != nil {
 		return Verdict{}, err
 	}
-	compileSrc, err := stageStrippedStudioCompileRoot(tmp, projectRel, modulePath, closure, src)
+	compileSrc, err := stageStrippedStudioCompileRoot(ctx, tmp, projectRel, modulePath, closure, src)
 	if author := (*AuthorError)(nil); errors.As(err, &author) {
 		return Verdict{Findings: []Finding{author.Finding}, copy: wc}, nil
 	}
@@ -522,7 +526,7 @@ func (c *Checker) Check(
 		return Verdict{}, err
 	}
 	declared, findings, err := c.listScenarios(
-		ctx, wc, baseCommit, tmp, compileSrc, modulePath, s.Command, closure.Manifests, &keep,
+		ctx, wc, baseCommit, tmp, compileSrc, modulePath, s.Command, closure, &keep,
 	)
 	if err != nil {
 		return Verdict{}, err
@@ -961,7 +965,7 @@ func (c *Checker) generate(
 			// The load may have failed because the dependencies cannot be
 			// downloaded where Highbay runs, which is not the author's to fix
 			// unless the author's own lists are what cannot be downloaded.
-			depErr := c.loadFailure(ctx, wc, base, modulePath, files, closure.Manifests)
+			depErr := c.loadFailure(ctx, wc, base, modulePath, files, closure)
 			switch {
 			case errors.Is(depErr, ErrDependencies):
 				return nil, depErr
@@ -1033,7 +1037,7 @@ func writeStoryTests(root *os.Root, table []byte) (err error) {
 // may still use it.
 func (c *Checker) listScenarios(
 	ctx context.Context, wc WorkingCopy, baseCommit, tmp, src, modulePath, command string,
-	parent map[string]string, keep *bool,
+	parent designeval.ContractFilesClosure, keep *bool,
 ) ([]suite.DeclaredScenario, []Finding, error) {
 	moduleDir := filepath.Join(src, filepath.FromSlash(modulePath))
 	finding := func(kind FindingKind, message string) []Finding {

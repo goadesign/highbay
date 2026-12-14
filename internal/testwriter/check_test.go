@@ -574,7 +574,7 @@ var _ = Design("Shop", "Shop fixture.", func() {
 				authored[name] = content
 			}
 		}
-		system, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+		system, err := testEvaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: authored, Manifests: manifests})
 		require.NoError(t, err)
 		require.Empty(t, system.Diagnostics)
 		fixtureSuite.DesignDeps = system.DesignDeps

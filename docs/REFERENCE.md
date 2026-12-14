@@ -2277,9 +2277,12 @@ Reads the Architect's draft Go module in `.highbay-draft`, computes its
 reads `go.mod`, `go.sum` when present, and the authored design files: the Go
 files under `design/` (including `design/stories/` and `design/events.go`),
 `services/<svc>/design/` and `diagram/`, plus the Markdown files under
-`docs/design/`. Test files, hidden, `vendor` and `testdata`
-folders and nested modules are left out; a system's evaluation also ignores
-`*_gen.go` files. On the first `refresh_story` after the
+`docs/design/`. The authored snapshot excludes test files and nested modules,
+along with hidden, `vendor`, and `testdata` folders. A system evaluation also
+excludes `*_gen.go` from its authored design. When `go.mod` has a replacement
+such as `replace example.com/shared => ./shared`, Highbay reads the referenced
+module's manifests and the packages the design imports from the draft's pinned
+repository commit. On the first `refresh_story` after the
 user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
@@ -2658,13 +2661,16 @@ entries or `go.mod` needs an update, call
    as it is.
 3. Before testing, it fails the check when `go.mod` differs from the base
    commit's (`go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.`),
-   when the module holds another `go.mod` outside `eval/`, a `go.work` or
+   when the slice adds a nested `go.mod` outside `eval/`, edits an independent
+   nested module, has a `go.work` or
    `go.work.sum`, or a symbolic link that leaves the module, dangles or
    loops, or points at Go source, module files, reserved Go folders or
    `.git` (a relative link that stays inside the module and points at other
    files is allowed).
 4. After downloading dependencies, it runs the [import check](#import-check)
-   for the slice's service against the base commit's inventory, then `go test`.
+   against the base commit's inventory, including changed packages in local
+   replacement modules. It then runs `go test` from the root module for the
+   slice's targets and those changed replacement packages.
 5. It records the verdict on the slice. The check also fails when the slice's
    commits change files the Builder does not own: only hand-written files
    under `services/<service_key>/` are its own, never

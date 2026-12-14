@@ -104,7 +104,7 @@ func TestAModuleOnlyAtTheLayoutsPathGetsNoProgram(t *testing.T) {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
 	without := legacyEvalModule(t)
-	gen, err := testEvaluator.Generate(t.Context(), without)
+	gen, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: without})
 	require.NoError(t, err)
 	assert.NotContains(t, gen, "gen/cmd/shop-evals/main.go", "no program is written")
 	assert.Contains(t, gen, "gen/evals/shop_acceptance/suite.go", "ordinary Goa-AI suite code is generated")

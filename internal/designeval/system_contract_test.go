@@ -99,13 +99,13 @@ func TestReadSystemDesignFromRootRejectsFileAndDirectorySymlinks(t *testing.T) {
 // TestEvaluateSystemDoesNotStageImplementation keeps a caller from using
 // the authored or manifest input to bring business code into the compiler.
 func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
-	_, err := testEvaluator.EvaluateSystem(t.Context(), map[string]string{
+	_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: map[string]string{
 		"services/intake/service.go": "package intake\n",
-	}, nil)
+	}, Manifests: nil})
 	require.ErrorContains(t, err, "outside the authored system design")
-	_, err = testEvaluator.EvaluateSystem(t.Context(), nil, map[string]string{
+	_, err = testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: nil, Manifests: map[string]string{
 		"services/intake/service.go": "package intake\n",
-	})
+	}})
 	require.ErrorContains(t, err, "module manifests cannot supply")
 }
 
@@ -114,9 +114,9 @@ func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
 func TestEvaluateSystemRefusesLocalDesignLinks(t *testing.T) {
 	t.Parallel()
 	const document = "docs/design/boundary/report.md"
-	_, err := testEvaluator.EvaluateSystem(t.Context(), map[string]string{
+	_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: map[string]string{
 		document: "[Contract](/local/contracts/arrivals.yaml)",
-	}, nil)
+	}, Manifests: nil})
 	require.ErrorContains(t, err, document+" links to a local file")
 	assert.NotContains(t, err.Error(), "/local/contracts/arrivals.yaml")
 }

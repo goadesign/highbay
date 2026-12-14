@@ -143,7 +143,7 @@ var _ = Story("Member loans", func() {
 		"go.sum": tidied["go.sum"],
 	}
 
-	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	for _, d := range sysEval.Diagnostics {
 		t.Errorf("%s: %s", d.Code, d.Message)
@@ -199,7 +199,7 @@ var _ = Story("   ", func() {
 	})
 })
 `
-		_, err := testEvaluator.EvaluateSystem(t.Context(), badAuthored, manifests)
+		_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: badAuthored, Manifests: manifests})
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "Story name must not be empty")
 	})

@@ -889,7 +889,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	}
 	var eval *designeval.SystemEvaluation
 	if hasMod && hasSum {
-		eval, err = c.evaluator.EvaluateSystem(ctx, authored, manifests)
+		eval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, authored, manifests)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, preparedDesignCommit{}, ctx.Err()

@@ -626,7 +626,9 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	var previousEval *designeval.SystemEvaluation
 	if len(previous) > 0 && previousManifests["go.mod"] != "" {
-		result, err := c.evaluator.EvaluateSystem(ctx, previous, previousManifests)
+		result, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
+			Authored: previous, Manifests: previousManifests, Source: designeval.SourceFromRoot(root),
+		})
 		if err == nil && result.Outcome != designeval.OutcomeFailed {
 			previousEval = result
 		}
@@ -672,13 +674,22 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		slices.Sort(lines)
 		manifests["go.sum"] = strings.Join(slices.Compact(lines), "\n") + "\n"
 	}
-	if runtimeChanged {
-		combined, err := c.evaluator.EvaluateSystem(ctx, authored, manifests)
+	localDesign := false
+	for _, dependency := range revision.designDeps {
+		if strings.HasPrefix(dependency, "local:") {
+			localDesign = true
+			break
+		}
+	}
+	if runtimeChanged || localDesign {
+		combined, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
+			Authored: authored, Manifests: manifests, Source: designeval.SourceFromRoot(root),
+		})
 		if err != nil {
-			return "", nil, fmt.Errorf("evaluate the agreed design with the carried runtime dependencies: %w", err)
+			return "", nil, fmt.Errorf("evaluate the agreed design at the build base: %w", err)
 		}
 		if combined.Outcome == designeval.OutcomeFailed || !maps.Equal(combined.DesignDeps, revision.designDeps) {
-			return "", nil, genhighbay.MakeUnprocessable(errors.New("The carried runtime dependencies conflict with the agreed design dependencies. Ask the Architect to reconcile the requirements before finishing setup."))
+			return "", nil, genhighbay.MakeUnprocessable(errors.New("The build base resolves different dependencies from the agreed design. Ask the Architect to reconcile the requirements before finishing setup."))
 		}
 	}
 	commit, err := c.generateStudioBase(
@@ -759,7 +770,7 @@ func (c *ControlPlane) generateStudioBase(
 	if generate == nil {
 		generate = c.evaluator.Generate
 	}
-	generated, err := generate(ctx, files)
+	generated, err := generate(ctx, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(stageRoot)})
 	if err != nil {
 		return "", fmt.Errorf("generate base contracts and clients: %w", err)
 	}

@@ -68,6 +68,13 @@ func TestValidateSnapshotRequiresACompleteModule(t *testing.T) {
 	versioned := testmodule.WithFile(valid, "go.mod", "module example.com/design\n\nreplace goa.design/goa/v3 => goa.design/goa/v3 v3.20.0\n")
 	_, err = validateSnapshot(versioned)
 	assert.NoError(t, err, "a versioned replacement is resolved like any requirement")
+
+	local := testmodule.WithFile(valid, "go.mod", "module example.com/design\n\nreplace example.com/platform => ./platform\n")
+	_, err = validateSnapshot(local)
+	assert.NoError(t, err, "the in-module replacement is supplied by the module source")
+	local["independent/go.mod"] = "module example.com/independent\n"
+	_, err = validateSnapshot(local)
+	assert.ErrorContains(t, err, "independent/go.mod", "unrelated nested modules are outside the snapshot")
 }
 
 func TestStageSnapshotWritesExactBytesWithoutReadingHostPaths(t *testing.T) {

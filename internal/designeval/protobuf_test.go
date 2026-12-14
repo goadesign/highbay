@@ -77,7 +77,7 @@ var _ = Design("Order system", func() {
 `,
 	}
 	snapshot := testmodule.Module(t, "example.com/design", "", authored)
-	out, err := evaluator.Generate(t.Context(), snapshot)
+	out, err := evaluator.Generate(t.Context(), ModuleSnapshot{Files: snapshot})
 	require.NoError(t, err)
 	names := slices.Sorted(maps.Keys(out))
 	const protobuf = "gen/grpc/orders/pb/goagen_design_orders"
@@ -130,7 +130,7 @@ var _ = Design("Order system", func() {
 
 	t.Run("staged suite generation reuses the generated contract", func(t *testing.T) {
 		manifests := map[string]string{"go.mod": snapshot["go.mod"], "go.sum": snapshot["go.sum"]}
-		system, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+		system, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 		require.NoError(t, err)
 		assert.JSONEq(t, system.ModelJSON, string(out["diagram/design.json"]))
 		base := ContractFilesClosure{Files: maps.Clone(authored), Manifests: manifests, DesignDeps: system.DesignDeps}
@@ -156,11 +156,11 @@ func TestGenerateNeedsPinnedProtobufTools(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain")
 	}
-	_, err := testEvaluator.Generate(t.Context(), testmodule.Snapshot(t, "", grpcTestDesign()))
+	_, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", grpcTestDesign())})
 	require.ErrorContains(t, err, "gRPC generation requires Highbay's pinned protobuf tools")
 	design := strings.Replace(grpcTestDesign(), `Service("orders", func() {`,
 		`Service("orders", func() { Meta("protoc:cmd", "unexpected-protoc")`, 1)
-	_, err = testEvaluator.Generate(t.Context(), testmodule.Snapshot(t, "", design))
+	_, err = testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", design)})
 	require.ErrorContains(t, err, `Remove protoc:cmd from service "orders"`)
 }
 
@@ -221,7 +221,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	files["runtimeimports.go"] = runtimeImports.String() + ")\n"
 	files = testmodule.Tidy(t, files)
 	delete(files, "runtimeimports.go")
-	output, err := evaluator.Generate(t.Context(), files)
+	output, err := evaluator.Generate(t.Context(), ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	for _, name := range []string{
 		"services/commander/clients/correlator/client_gen.go",
@@ -288,7 +288,7 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 		assert.Equal(t, "gen/"+name, inventory[name].ServicePackage)
 		assert.NotContains(t, inventory[name].Generated, "gen/mcp_intake")
 	}
-	findings, err := importguard.Check(t.Context(), dir, inventory)
+	findings, err := importguard.Check(t.Context(), dir, inventory, nil)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
 }

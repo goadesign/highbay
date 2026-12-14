@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -268,9 +269,9 @@ func TestDependencyFailureComparesWithTheProjectsOwnLists(t *testing.T) {
 			c.workDir = t.TempDir()
 			c.download = failingDownload(tc.failsFor, &downloads)
 
-			compared, err := c.dependencyFailure(t.Context(), wc, base, "go", "eval", tc.current, map[string]string{
+			compared, err := c.dependencyFailure(t.Context(), wc, base, "go", "eval", tc.current, designeval.ContractFilesClosure{Manifests: map[string]string{
 				"go.mod": "module example.com/shop\n\ngo 1.27.3\n",
-			})
+			}})
 			assert.Equal(t, tc.wantDownloads, downloads)
 			left, readErr := os.ReadDir(c.workDir)
 			require.NoError(t, readErr)

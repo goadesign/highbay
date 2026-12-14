@@ -142,7 +142,7 @@ var _ = Story("Ping", func() {
 			authored[rel] = content
 		}
 	}
-	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), authored, manifests)
+	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	require.NotEmpty(t, sysEval.DesignDeps)
 
@@ -154,7 +154,7 @@ var _ = Story("Ping", func() {
 	}
 	genInput["go.mod"] = manifests["go.mod"]
 	genInput["go.sum"] = manifests["go.sum"]
-	generatedRoot, err := testEvaluator.Generate(t.Context(), genInput)
+	generatedRoot, err := testEvaluator.Generate(t.Context(), designeval.ModuleSnapshot{Files: genInput})
 	require.NoError(t, err)
 
 	evalGoMod := "module example.com/studiotw/eval\n\ngo 1.24\n\nrequire (\n" +

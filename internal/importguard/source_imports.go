@@ -3,6 +3,7 @@
 package importguard
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"go/parser"
@@ -10,32 +11,104 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/mod/modfile"
+	"golang.org/x/tools/go/packages"
+
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
-// checkServiceSources reads every package source below services/. Test data
-// and vendored packages keep Go's ordinary package-discovery semantics.
-func checkServiceSources(root *os.Root, symlinks *symlinkChecker, inventory Inventory) ([]Finding, error) {
+// moduleImports identifies packages in the main module and its explicit
+// in-module replacements. A replacement does not grant access to another
+// service or to private generated packages.
+type moduleImports struct {
+	main  string
+	local map[string]string
+}
+
+// checkReplacementPackages verifies the root module resolves each changed
+// package to the directory it will inspect and test.
+func checkReplacementPackages(
+	ctx context.Context, dir string, env []string, root *os.Root, modules moduleImports,
+	serviceKey string, inventory Inventory, replacements []ReplacementPackage,
+) ([]Finding, error) {
+	if len(replacements) == 0 {
+		return nil, nil
+	}
+	var patterns []string
+	for _, pkg := range replacements {
+		patterns = append(patterns, pkg.ImportPath)
+	}
+	config := goPackageConfig(ctx, dir, env)
+	config.Mode = packages.NeedName | packages.NeedFiles | packages.NeedModule
+	loaded, err := packages.Load(config, patterns...)
+	if err != nil {
+		return nil, fmt.Errorf("load changed replacement packages: %w", err)
+	}
+	resolved := make(map[string]string, len(loaded))
+	for _, pkg := range loaded {
+		if len(pkg.Errors) > 0 {
+			return nil, fmt.Errorf("load changed package %s: %w", pkg.PkgPath, pkg.Errors[0])
+		}
+		if pkg.Module != nil && pkg.Module.Replace != nil {
+			sub := strings.TrimPrefix(pkg.PkgPath, pkg.Module.Path)
+			resolved[pkg.PkgPath] = filepath.Join(pkg.Module.Replace.Dir, filepath.FromSlash(sub))
+		}
+	}
+	var findings []Finding
+	for _, pkg := range replacements {
+		if resolved[pkg.ImportPath] != filepath.Join(dir, filepath.FromSlash(pkg.Directory)) {
+			return nil, fmt.Errorf("the root module does not resolve %s to changed directory %s", pkg.ImportPath, pkg.Directory)
+		}
+		issues, err := checkReplacementSources(root, modules, serviceKey, inventory, pkg)
+		if err != nil {
+			return nil, err
+		}
+		findings = append(findings, issues...)
+	}
+	return findings, nil
+}
+
+// readModuleImports identifies the main module and the in-module replacements
+// declared at the root whose sources the guard may inspect.
+func readModuleImports(root *os.Root) (moduleImports, error) {
 	if info, err := root.Lstat("go.mod"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
-		return nil, errors.New("checked go.mod is a symbolic link")
+		return moduleImports{}, errors.New("checked go.mod is a symbolic link")
 	}
 	mod, err := root.ReadFile("go.mod")
 	if err != nil {
-		return nil, fmt.Errorf("read checked go.mod: %w", err)
+		return moduleImports{}, fmt.Errorf("read checked go.mod: %w", err)
 	}
-	module := modfile.ModulePath(mod)
-	if module == "" {
-		return nil, errors.New("the checked go.mod must declare a module path")
+	manifest, err := modfile.Parse("go.mod", mod, nil)
+	if err != nil {
+		return moduleImports{}, fmt.Errorf("parse checked go.mod: %w", err)
 	}
+	if manifest.Module == nil {
+		return moduleImports{}, errors.New("the checked go.mod must declare a module path")
+	}
+	modules := moduleImports{main: manifest.Module.Mod.Path, local: make(map[string]string)}
+	for _, r := range manifest.Replace {
+		if dir, inside := gomod.LocalReplacementDir(r.New.Path); r.New.Version == "" && inside {
+			modules.local[r.Old.Path] = dir
+		}
+	}
+	return modules, nil
+}
+
+// checkServiceSources reads Go files in the main module's service packages.
+// Nested modules are checked as replacements if the Builder changed them.
+func checkServiceSources(
+	root *os.Root, symlinks *symlinkChecker, inventory Inventory, modules moduleImports,
+) ([]Finding, error) {
 	if info, err := root.Lstat("services"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 		return nil, errors.New("service directory services is a symbolic link")
 	}
 	var findings []Finding
-	err = fs.WalkDir(root.FS(), "services", func(name string, entry fs.DirEntry, walkErr error) error {
+	err := fs.WalkDir(root.FS(), "services", func(name string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if name == "services" && errors.Is(walkErr, fs.ErrNotExist) {
 				return nil
@@ -46,19 +119,73 @@ func checkServiceSources(root *os.Root, symlinks *symlinkChecker, inventory Inve
 			if isSkippedPackageName(entry.Name()) {
 				return fs.SkipDir
 			}
+			if _, err := root.Lstat(path.Join(name, "go.mod")); err == nil {
+				return fs.SkipDir
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
 			return nil
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
 			return symlinks.validate(name)
 		}
 		if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
-			issues, err := checkServiceSource(root, module, name, inventory)
+			issues, err := checkServiceSource(root, modules, name, inventory)
 			findings = append(findings, issues...)
 			return err
 		}
 		return nil
 	})
 	return findings, err
+}
+
+// checkReplacementSources checks every Go file in the changed package,
+// including tests and platform-specific files. The package may use its own
+// module, but it cannot use replacement routing to bypass service boundaries.
+func checkReplacementSources(
+	root *os.Root, modules moduleImports, serviceKey string, inventory Inventory, pkg ReplacementPackage,
+) ([]Finding, error) {
+	entries, err := fs.ReadDir(root.FS(), pkg.Directory)
+	if err != nil {
+		return nil, err
+	}
+	var findings []Finding
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || isSkippedPackageName(entry.Name()) {
+			continue
+		}
+		name := path.Join(pkg.Directory, entry.Name())
+		if !entry.Type().IsRegular() {
+			return nil, fmt.Errorf("replacement source %s must be a regular file", name)
+		}
+		if key, _, owned := servicePath(pkg.Directory); owned && (serviceKey == "" || key == serviceKey) {
+			issues, err := checkServiceSource(root, modules, name, inventory)
+			if err != nil {
+				return nil, err
+			}
+			findings = append(findings, issues...)
+			continue
+		}
+		data, err := root.ReadFile(name)
+		if err != nil {
+			return nil, err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ImportsOnly|parser.SkipObjectResolution)
+		if err != nil {
+			return nil, fmt.Errorf("read replacement imports: %w", err)
+		}
+		for _, spec := range file.Imports {
+			imported, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return nil, err
+			}
+			if rel, within := modules.directory(imported); within && protectedModuleDirectory(rel) {
+				findings = append(findings, Finding{Package: pkg.Directory, File: name,
+					Message: fmt.Sprintf("replacement package imports %s from the main module's service or contract tree", imported)})
+			}
+		}
+	}
+	return findings, nil
 }
 
 // isSkippedPackageName follows Go's directory and permanently ignored file
@@ -68,7 +195,7 @@ func isSkippedPackageName(name string) bool {
 }
 
 // checkServiceSource classifies one source file and validates all its imports.
-func checkServiceSource(root *os.Root, module, name string, inventory Inventory) ([]Finding, error) {
+func checkServiceSource(root *os.Root, modules moduleImports, name string, inventory Inventory) ([]Finding, error) {
 	rel := path.Dir(name)
 	key, local, valid := servicePath(rel)
 	service, known := inventory[key]
@@ -111,7 +238,7 @@ func checkServiceSource(root *os.Root, module, name string, inventory Inventory)
 		if err != nil {
 			return nil, fmt.Errorf("read import in %s: %w", name, err)
 		}
-		if msg := checkImport(imported, module, key, local, service, wiring); msg != "" {
+		if msg := checkImport(imported, modules, key, local, service, wiring); msg != "" {
 			findings = append(findings, issue(msg))
 		}
 	}
@@ -120,9 +247,9 @@ func checkServiceSource(root *os.Root, module, name string, inventory Inventory)
 
 // checkImport enforces one dependency at its authored source. Business files
 // can reach only their own service tree and exact generated contract packages.
-func checkImport(imported, module, key, local string, service Service, wiring bool) string {
-	dependency, relative := strings.CutPrefix(imported, module+"/")
-	if relative || imported == module {
+func checkImport(imported string, modules moduleImports, key, local string, service Service, wiring bool) string {
+	dependency, relative := modules.directory(imported)
+	if relative {
 		other, importedLocal, isService := servicePath(dependency)
 		authored := isDesign(dependency) || dependency == "diagram" || strings.HasPrefix(dependency, "diagram/")
 		switch {
@@ -149,4 +276,37 @@ func checkImport(imported, module, key, local string, service Service, wiring bo
 		return fmt.Sprintf("imports %s directly. Use the service's generated Pulse client", imported)
 	}
 	return ""
+}
+
+// directory maps packages in protected source trees to their module-relative
+// path. A separate library module keeps its own import boundary even when the
+// module path shares the main module's prefix.
+func (m moduleImports) directory(imported string) (string, bool) {
+	if imported == m.main {
+		return "", true
+	}
+	rel, within := strings.CutPrefix(imported, m.main+"/")
+	if within && protectedModuleDirectory(rel) {
+		return rel, true
+	}
+	var best, physical string
+	for module, dir := range m.local {
+		sub, matches := strings.CutPrefix(imported, module+"/")
+		if len(module) > len(best) && (matches || imported == module) {
+			best, physical = module, dir
+			if matches {
+				physical = path.Join(dir, sub)
+			}
+		}
+	}
+	if best != "" {
+		return physical, protectedModuleDirectory(physical)
+	}
+	return rel, within
+}
+
+// protectedModuleDirectory identifies the main module's architectural trees.
+func protectedModuleDirectory(rel string) bool {
+	first, _, _ := strings.Cut(rel, "/")
+	return first == "services" || first == "gen" || first == "design" || first == "diagram"
 }

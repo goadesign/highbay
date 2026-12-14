@@ -26,6 +26,7 @@ import (
 	modzip "golang.org/x/mod/zip"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -83,10 +84,10 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Include highbay runtime module")
 	head := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
 
-	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), twoFiles, map[string]string{
+	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: map[string]string{
 		"go.mod": tidied["go.mod"],
 		"go.sum": tidied["go.sum"],
-	})
+	}})
 	require.NoError(t, err)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})

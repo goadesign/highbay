@@ -69,13 +69,13 @@ func verifySuiteDependencies(
 ) (map[string]string, error) {
 	loaded, err := gocmd.loadDesign(
 		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
-		input.suiteParent, input.suiteParent, input.contractPatterns...,
+		input.suiteParent, input.suiteParent, input.replacements, input.contractPatterns...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("load the agreed system design from eval: %w", err)
 	}
 	delete(loaded.modules, input.suiteParent)
-	actual, err := designDependencyDigests(loaded.modules, resolved)
+	actual, err := designDependencyDigests(loaded.modules, resolved, input.replacements.digests())
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func verifySuiteDependencies(
 // Dependencies selected only for business code or the compiler stay outside
 // this map. A versioned replacement identifies both its module and version.
 func designDependencyDigests(
-	loaded map[string]bool, resolved map[string]listedModule,
+	loaded map[string]bool, resolved map[string]listedModule, localDigests map[string]string,
 ) (map[string]string, error) {
 	digests := make(map[string]string, len(loaded))
 	for _, name := range slices.Sorted(maps.Keys(loaded)) {
@@ -112,7 +112,12 @@ func designDependencyDigests(
 		checksum := module.Sum
 		if r := module.Replace; r != nil {
 			if r.Version == "" {
-				return nil, fmt.Errorf("loaded design dependency %s uses a local replacement", name)
+				digest, staged := localDigests[r.Dir]
+				if !staged {
+					return nil, fmt.Errorf("loaded design dependency %s resolves outside the staged replacement files", name)
+				}
+				digests[name] = "local:" + name + "@" + module.Version + "#" + digest
+				continue
 			}
 			version = r.Path + "@" + r.Version
 			checksum = r.Sum

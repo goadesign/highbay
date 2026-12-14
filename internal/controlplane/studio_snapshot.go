@@ -321,7 +321,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 				"go.mod": string(goModBytes),
 				"go.sum": string(goSumBytes),
 			}
-			evalRes, evalErr := c.evaluator.EvaluateSystem(ctx, authored, manifests)
+			evalRes, evalErr := c.evaluateSystemAt(ctx, repo, prefix, commit, authored, manifests)
 			if evalErr != nil {
 				msg := designeval.GenerationDiagnostic(evalErr)
 				refreshState = storyRefreshStateFailed

@@ -252,7 +252,7 @@ func writeCheckpointStatus(w io.Writer, opts controlplane.Options) {
 }
 
 // preview reads the design module in -dir (default: the current directory)
-// with designeval.ReadModuleSnapshot, evaluates it with a design evaluator it owns, and
+// with its local replacement source, evaluates it with a design evaluator it owns, and
 // writes the result with writePreviewResult: indented JSON to w and a one-line
 // summary to stderr. It records nothing and calls no model. SIGINT and SIGTERM
 // cancel the evaluation. On every return it closes the evaluator, which
@@ -266,10 +266,11 @@ func (runtime projectRuntime) preview(args []string, w, stderr io.Writer) (err e
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected arguments %q", fs.Args())
 	}
-	files, err := designeval.ReadModuleSnapshot(*dir)
+	snapshot, root, err := openEvaluationModule(*dir)
 	if err != nil {
 		return err
 	}
+	defer func() { err = errors.Join(err, root.Close()) }()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	ev, err := runtime.newLocalEvaluator(*dir)
@@ -277,7 +278,7 @@ func (runtime projectRuntime) preview(args []string, w, stderr io.Writer) (err e
 		return err
 	}
 	defer func() { err = errors.Join(err, ev.Close()) }()
-	res, err := ev.Evaluate(ctx, files)
+	res, err := ev.Evaluate(ctx, snapshot)
 	if err != nil {
 		return err
 	}
@@ -300,7 +301,7 @@ func writePreviewResult(stdout, stderr io.Writer, res designeval.Result) error {
 }
 
 // diff compares two design modules on disk, each read into a snapshot with
-// designeval.ReadModuleSnapshot, and writes the structured diff JSON report to stdout.
+// its own module source, and writes the structured diff JSON report to stdout.
 // Both evaluations share one design evaluator it owns. SIGINT and SIGTERM
 // cancel them. On every return it closes the evaluator, which removes its
 // build workspace, and returns that error with any other.
@@ -317,14 +318,16 @@ func (runtime projectRuntime) diff(args []string) (err error) {
 	if *oldDir == "" || *newDir == "" {
 		return errors.New("--old-dir and --new-dir are required")
 	}
-	oldFiles, err := designeval.ReadModuleSnapshot(*oldDir)
+	old, oldRoot, err := openEvaluationModule(*oldDir)
 	if err != nil {
 		return err
 	}
-	newFiles, err := designeval.ReadModuleSnapshot(*newDir)
+	defer func() { err = errors.Join(err, oldRoot.Close()) }()
+	next, newRoot, err := openEvaluationModule(*newDir)
 	if err != nil {
 		return err
 	}
+	defer func() { err = errors.Join(err, newRoot.Close()) }()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	ev, err := runtime.newLocalEvaluator(*oldDir, *newDir)
@@ -332,7 +335,7 @@ func (runtime projectRuntime) diff(args []string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, ev.Close()) }()
-	rep, err := diff.Compare(ctx, ev, oldFiles, newFiles)
+	rep, err := diff.Compare(ctx, ev, old, next)
 	if err != nil {
 		return err
 	}
@@ -347,6 +350,20 @@ func (runtime projectRuntime) diff(args []string) (err error) {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(res)
+}
+
+// openEvaluationModule holds the same local root for the main snapshot and
+// any directory replacement the evaluator must stream from it.
+func openEvaluationModule(dir string) (designeval.ModuleSnapshot, *os.Root, error) {
+	cleanDir, root, err := designeval.OpenModuleRoot(dir)
+	if err != nil {
+		return designeval.ModuleSnapshot{}, nil, err
+	}
+	files, err := designeval.ReadModuleSnapshotFromRoot(cleanDir, root)
+	if err != nil {
+		return designeval.ModuleSnapshot{}, nil, errors.Join(err, root.Close())
+	}
+	return designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)}, root, nil
 }
 
 // writeVerifyReport writes report to w as indented JSON, or its builder view

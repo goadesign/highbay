@@ -16,7 +16,9 @@ import (
 	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 // savedDesignUpdate holds one accepted input and its current outcome. The
@@ -706,7 +708,7 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 // calculates the changes the person will see after publication.
 func (c *ControlPlane) checkDesignUpdateResult(
 	ctx context.Context, record storedChangeCard, prior storedRevision, applying savedDesignUpdate, snapshot refreshedSnapshot,
-) (*checkedDesignUpdate, error) {
+) (_ *checkedDesignUpdate, resultErr error) {
 	if snapshot.systemEval == nil {
 		return nil, genhighbay.MakeUnprocessable(errors.New("the Design update needs a succeeded evaluation of its system design"))
 	}
@@ -734,7 +736,18 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	}
 	compiled := maps.Clone(snapshot.files)
 	maps.DeleteFunc(compiled, func(path, _ string) bool { return strings.HasSuffix(path, ".md") })
-	if _, err := c.evaluator.Generate(ctx, compiled); err != nil {
+	module := designeval.ModuleSnapshot{Files: compiled}
+	if snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
+		wsDir, _, _ := c.currentWorkspaceTarget()
+		repo, prefix, _, err := currentProjectCommit(ctx, wsDir)
+		if err != nil {
+			return nil, err
+		}
+		source := gitread.NewModuleSource(ctx, repo, prefix, snapshot.madeFrom.Start.ProjectCommit)
+		defer func() { resultErr = errors.Join(resultErr, source.Close()) }()
+		module.Source = source
+	}
+	if _, err := c.evaluator.Generate(ctx, module); err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("the revised design did not generate: %w", err))
 	}
 	before, err := c.cards.readAuthoredDesign(ctx, prior.designCommit)
