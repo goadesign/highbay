@@ -888,13 +888,34 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   });
   assert.ok(blockedStale.detail.includes("passed"));
   assert.equal(blockedStale.detail, "Earlier commit 1111111 passed. Resolve the blocker above, then check the baseline tests.");
+  // An incomplete scan is returned as class scan_incomplete with its own
+  // blocker finding, so it takes the blocker sentence above.
+  assert.equal(
+    baselineSummary({
+      ...ambiguousGo,
+      next_action: "resolve_findings",
+      repository: {
+        ...ambiguousGo.repository,
+        class: "scan_incomplete",
+        findings: [{
+          code: "scan_incomplete",
+          severity: "blocker",
+          title: "Repository scan reached its bound",
+          detail: "Stopped scanning at api/ before establishing the full module layout.",
+        }],
+      },
+    }).detail,
+    "Resolve the blocker above, then check the baseline tests.",
+  );
+  // The server does not return resolve_findings for a Go repository with no
+  // blocker finding today; the closing sentence stays true for any cause.
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
       next_action: "resolve_findings",
       repository: { ...ambiguousGo.repository, findings: [] },
     }).detail,
-    "Highbay hasn't finished reading this repository yet. Once the read finishes, check the baseline tests.",
+    "Highbay checks the baseline tests once the repository is ready.",
   );
   assert.equal(
     baselineSummary({

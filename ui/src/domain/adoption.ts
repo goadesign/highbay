@@ -163,7 +163,11 @@ export function findingBadge(severity: RepositoryFinding["severity"]): { variant
 // server-returned facts only: the next_action gate, the repository class and
 // the blocker findings listed above the baseline card. It never invites
 // checking now, because the server refuses the check until next_action is
-// run_baseline.
+// run_baseline. An incomplete scan reaches this helper as the scan_incomplete
+// class with its own blocker finding, so the blocker sentence above names it.
+// A Go repository with no blocker finding never carries next_action
+// resolve_findings today (a clean Go repository with a commit gets
+// run_baseline); the closing sentence stays true for any such cause.
 function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
   const { repository } = adoption;
   const blockers = repository.findings.filter((finding) => finding.severity === "blocker");
@@ -175,7 +179,7 @@ function baselineNotReadyDetail(adoption: WorkspaceAdoption): string {
   if (!isGoRepositoryClass(repository.class)) {
     return "There are no Go tests to check in this repository.";
   }
-  return "Highbay hasn't finished reading this repository yet. Once the read finishes, check the baseline tests.";
+  return "Highbay checks the baseline tests once the repository is ready.";
 }
 
 // baselineSummary explains the latest baseline check, keeping earlier-commit
