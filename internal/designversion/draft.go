@@ -5,15 +5,11 @@ package designversion
 import (
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/token"
 	"io/fs"
 	"maps"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/goadesign/highbay/internal/designeval"
@@ -37,15 +33,9 @@ const maxModuleFileBytes = 1 << 20
 // It refuses, naming the file: a link at go.mod, go.sum or design/, or
 // anywhere the walk goes; a go.mod or go.sum that is not a regular file or
 // holds more than 1 MiB; a design/ that is not a folder; a draft with no
-// go.mod; a path or file that is not valid UTF-8. And, naming the file and
-// line of each: a design file Go cannot parse, and an import of a package of
-// the draft's own module that the snapshot does not hold, either outside
-// design/, such as <module>/internal/x, or in a folder the walk skips, such
-// as <module>/design/testdata/x; <module>/design/sub is part of the design
-// once the walk reads a file of it. The module is the one go.mod declares,
-// read as the evaluator reads it. A go.mod that does not parse, or declares
-// no module, leaves imports unchecked: the evaluator refuses that go.mod, so
-// no evaluation of the snapshot succeeds.
+// go.mod; a path or file that is not valid UTF-8; or an invalid Go or Markdown
+// design file. The evaluator resolves imports using this snapshot, the pinned
+// project source and the Go module graph. The draft supplies authored bytes only.
 //
 // The design texts are in gofmt form, so an evaluation's diagnostics cite
 // lines of that form, which differ from the lines of a draft file that is
@@ -87,83 +77,24 @@ func ReadDraft(cleanDir string, root *os.Root) (map[string]string, error) {
 	if err := designeval.ValidateUTF8Snapshot(files); err != nil {
 		return nil, fmt.Errorf("draft %s: %w", cleanDir, err)
 	}
-	// The evaluator reads the module path with modfile.Parse, which reads a
-	// block-form module statement that modfile.ModulePath does not. A go.mod
-	// it cannot use is its to refuse, with its own message.
-	module, moduleErr := Requirements(string(goMod))
-	held := map[string]bool{}
-	for rel := range design {
-		if strings.HasSuffix(rel, ".go") {
-			held[path.Dir(rel)] = true
-		}
-	}
-	// Every file is checked before refusing, so one refusal names every file
-	// and import the guide has to correct.
+	// Collect every invalid design file so the guide can correct them together.
 	var problems []error
-	fset := token.NewFileSet()
 	for _, rel := range slices.Sorted(maps.Keys(design)) {
-		if strings.HasSuffix(rel, ".md") {
-			text, mdErr := Canonical(rel, design[rel])
-			if mdErr != nil {
-				problems = append(problems, mdErr)
-				continue
-			}
-			files[rel] = text
-			continue
+		name := rel
+		if !strings.HasSuffix(rel, ".md") {
+			name = filepath.Join(cleanDir, filepath.FromSlash(rel))
 		}
-		file, text, err := parseCanonical(fset, filepath.Join(cleanDir, filepath.FromSlash(rel)), design[rel])
+		text, err := Canonical(name, design[rel])
 		if err != nil {
 			problems = append(problems, err)
 			continue
 		}
 		files[rel] = text
-		if moduleErr == nil {
-			problems = append(problems, importsNotHeld(fset, file, module, held)...)
-		}
 	}
 	if err := errors.Join(problems...); err != nil {
 		return nil, err
 	}
 	return files, nil
-}
-
-// importsNotHeld returns one error for each import in file, parsed into fset,
-// of a package of module whose folder, relative to the module, is not in held,
-// the folders that hold a file of the snapshot, naming the file, line and
-// column of the import. The module's own root package is never held: the
-// snapshot holds only folders under design/.
-func importsNotHeld(fset *token.FileSet, file *ast.File, module GoMod, held map[string]bool) []error {
-	var problems []error
-	for _, spec := range file.Imports {
-		at := fset.Position(spec.Path.Pos())
-		imported, err := strconv.Unquote(spec.Path.Value)
-		if err != nil {
-			// The parser accepts only import paths that unquote, so this is
-			// a parser defect, reported rather than passed over.
-			problems = append(problems, fmt.Errorf("%s: import path %s: %w", at, spec.Path.Value, err))
-			continue
-		}
-		if _, dependency := providingModule(module, imported); dependency {
-			continue
-		}
-		var folder string
-		switch {
-		case imported == module.Module:
-			folder = "."
-		case strings.HasPrefix(imported, module.Module+"/"):
-			folder = strings.TrimPrefix(imported, module.Module+"/")
-		default:
-			// A package of another module or of the standard library.
-			continue
-		}
-		if !held[folder] {
-			problems = append(problems, fmt.Errorf(
-				"%s: imports %s, which the draft does not hold: of the project's packages, a design imports "+
-					"only those under design/, services/*/design/ or diagram/, outside hidden, vendor and testdata folders and nested modules",
-				at, imported))
-		}
-	}
-	return problems
 }
 
 // hasVendorSegment reports whether cleanPath contains a "vendor" path segment.

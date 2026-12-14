@@ -101,8 +101,8 @@ type (
 		studioBaseModules []string
 		// studioReplacementPackages names the changed packages tested from root.
 		studioReplacementPackages []importguard.ReplacementPackage
-		// studioNestedRefusal names an independent nested module edit.
-		studioNestedRefusal string
+		// studioPathRefusal names an edit the slice cannot make.
+		studioPathRefusal string
 		// engine is the operation's resolved local Docker engine.
 		engine *candidate.Engine
 		// out captures every container's output.

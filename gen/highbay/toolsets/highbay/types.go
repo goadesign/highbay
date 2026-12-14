@@ -2256,6 +2256,11 @@ type (
 		// Open check, ownership, rebase, or verification repair findings on this slice
 		// assignment.
 		Findings []string
+		// Directories of packages in the assigned service that the agreed design
+		// imports, relative to the working folder. Report a needed change to the
+		// Architect as a Design update. An empty list means the design does not import
+		// any of the assigned service's implementation packages.
+		ReadOnlyPackages []string
 	}
 	// BuilderCommitment is a nested type used by the generated JSON contract.
 	BuilderCommitment = struct {

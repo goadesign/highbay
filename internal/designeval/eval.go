@@ -48,8 +48,8 @@ type (
 	programOutput struct {
 		stateDir  string
 		targetDir string
-		// replacements can extend the staged module for external client mocks.
-		replacements *replacementStage
+		// packageStage can extend the staged module for external client mocks.
+		packageStage *projectPackageStage
 		// targetFiles identifies the root packages already staged for generation.
 		targetFiles map[string]string
 		// moduleEnv allows Go to resolve SDK imports after generation using
@@ -610,7 +610,7 @@ func runProgram(
 	}()
 	input := harnessTarget{moduleDir: "target"}
 	var parent *modfile.File
-	var replacements *replacementStage
+	var packageStage *projectPackageStage
 	if execution.suiteBase != nil {
 		var err error
 		parent, err = validateSuiteClosure(*execution.suiteBase)
@@ -673,7 +673,7 @@ func runProgram(
 		if err := stageRootEmbeddedFiles(ctx, baseDir, execution.suiteBase.Files, execution.suiteBase.Source); err != nil {
 			return nil, err
 		}
-		replacements, err = stageLocalReplacements(ctx, baseDir, parent, execution.suiteBase.Source,
+		packageStage, err = stagePackageInputs(ctx, baseDir, parent, execution.suiteBase.Source,
 			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, "."))
 		if err != nil {
 			return nil, err
@@ -691,13 +691,13 @@ func runProgram(
 		if err := stageRootEmbeddedFiles(ctx, targetDir, files, embedded); err != nil {
 			return nil, err
 		}
-		replacements, err = stageLocalReplacements(ctx, targetDir, target, snapshot.Source,
+		packageStage, err = stagePackageInputs(ctx, targetDir, target, snapshot.Source,
 			files, authoredDesignPatterns(files, "."))
 		if err != nil {
 			return nil, err
 		}
 	}
-	input.replacements = replacements
+	input.packageStage = packageStage
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go"), modCache: tc.modCache}
 	phase = phaseLoadModules
 	prepared, err := prepareHarnessModule(
@@ -816,7 +816,7 @@ func runProgram(
 		}
 	}
 	phase = "reading the generated output"
-	output := programOutput{stateDir: stateDir, targetDir: targetDir, replacements: replacements, targetFiles: files}
+	output := programOutput{stateDir: stateDir, targetDir: targetDir, packageStage: packageStage, targetFiles: files}
 	if execution.isGeneration {
 		output.moduleEnv = append(goEnv(),
 			"PATH="+filepath.Join(tc.goroot, "bin"), "GOROOT="+tc.goroot,

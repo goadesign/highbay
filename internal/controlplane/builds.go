@@ -337,6 +337,7 @@ func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderA
 		Answers:            nonNilSlice(held.file.Answers),
 		Examples:           nonNilSlice(held.file.Examples),
 		PreservedBehaviors: nonNilSlice(held.file.PreservedBehaviors),
+		ReadOnlyPackages:   []string{},
 	}
 }
 

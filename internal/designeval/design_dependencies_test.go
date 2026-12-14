@@ -35,7 +35,7 @@ func TestDesignDependencyDigestsUsesEffectiveArchive(t *testing.T) {
 		},
 		"example.com/runtime": {Path: "example.com/runtime", Version: "v1.0.0", Sum: "h1:runtime"},
 	}
-	digests, err := designDependencyDigests(loaded, resolved, nil)
+	digests, err := designDependencyDigests(designLoad{modules: loaded}, resolved, nil)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
 		"example.com/contract": "example.com/fork@v1.2.4#h1:replacement",
@@ -61,7 +61,7 @@ func TestDesignDependencyDigestsRefusesUnverifiableArchives(t *testing.T) {
 			"missing its module version or archive checksum"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := designDependencyDigests(map[string]bool{dependency: true}, tc.resolved, nil)
+			_, err := designDependencyDigests(designLoad{modules: map[string]bool{dependency: true}}, tc.resolved, nil)
 			require.ErrorContains(t, err, tc.message)
 		})
 	}

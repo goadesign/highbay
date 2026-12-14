@@ -2670,6 +2670,11 @@ type (
 		// Open check, ownership, rebase, or verification repair findings on this slice
 		// assignment.
 		Findings []string `json:"findings,omitempty"`
+		// Directories of packages in the assigned service that the agreed design
+		// imports, relative to the working folder. Report a needed change to the
+		// Architect as a Design update. An empty list means the design does not import
+		// any of the assigned service's implementation packages.
+		ReadOnlyPackages []*string `json:"read_only_packages"`
 	}
 	// BuilderCommitmentTransport is the internal JSON transport type for BuilderCommitmentTransport.
 	// It lives in the toolset-local http package and is used only for JSON

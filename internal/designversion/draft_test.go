@@ -49,15 +49,10 @@ func TestReadDraftReadsGoModGoSumAndTheDesignWalkInGofmtForm(t *testing.T) {
 	}, got)
 }
 
-// TestReadDraftRefusesWhatItCannotHoldAndReadsTheRest reads drafts holding a
-// link, a go.sum that is not UTF-8, a design file Go cannot parse, or an
-// import of a package of the project the snapshot does not hold, and checks
-// that each refusal names the file, and the line where Go reads one. It also
-// reads a draft importing a design subpackage, and one whose go.mod only the
-// evaluator refuses, and checks the snapshot.
+// TestReadDraftRefusesWhatItCannotHoldAndReadsTheRest checks copy and parse
+// errors. Imports stay in the authored text for the evaluator to resolve.
 func TestReadDraftRefusesWhatItCannotHoldAndReadsTheRest(t *testing.T) {
 	const (
-		notHeld   = ", which the draft does not hold"
 		importsX  = "package design\n\nimport \"example.com/shop/internal/x\"\n"
 		blockForm = "module (\n\texample.com/shop\n)\n\ngo 1.27.3\n"
 	)
@@ -105,9 +100,8 @@ func TestReadDraftRefusesWhatItCannotHoldAndReadsTheRest(t *testing.T) {
 			wantErr: "<draft>/design/types.go:3:1: expected declaration, found '<<'",
 		},
 		{
-			name:    "import of the project outside design",
-			files:   map[string]string{"design/api.go": importsX, "internal/x/x.go": "package x\n"},
-			wantErr: "<draft>/design/api.go:3:8: imports example.com/shop/internal/x" + notHeld,
+			name:  "import of the project outside design",
+			files: map[string]string{"design/api.go": importsX, "internal/x/x.go": "package x\n"},
 		},
 		{
 			name: "import of a folder whose name starts with design",
@@ -115,7 +109,6 @@ func TestReadDraftRefusesWhatItCannotHoldAndReadsTheRest(t *testing.T) {
 				"design/api.go":  "package design\n\nimport \"example.com/shop/designs/x\"\n",
 				"designs/x/x.go": "package x\n",
 			},
-			wantErr: "<draft>/design/api.go:3:8: imports example.com/shop/designs/x" + notHeld,
 		},
 		{
 			name: "import of a design folder the walk skips",
@@ -123,12 +116,10 @@ func TestReadDraftRefusesWhatItCannotHoldAndReadsTheRest(t *testing.T) {
 				"design/api.go":          "package design\n\nimport \"example.com/shop/design/testdata/x\"\n",
 				"design/testdata/x/x.go": "package x\n",
 			},
-			wantErr: "<draft>/design/api.go:3:8: imports example.com/shop/design/testdata/x" + notHeld,
 		},
 		{
-			name:    "module statement in block form",
-			files:   map[string]string{"go.mod": blockForm, "design/api.go": importsX},
-			wantErr: "<draft>/design/api.go:3:8: imports example.com/shop/internal/x" + notHeld,
+			name:  "module statement in block form",
+			files: map[string]string{"go.mod": blockForm, "design/api.go": importsX},
 		},
 		{
 			name: "import of a design subpackage",
@@ -170,7 +161,7 @@ func TestReadDraftRefusesWhatItCannotHoldAndReadsTheRest(t *testing.T) {
 				require.NoError(t, err)
 				want := map[string]string{}
 				for rel, text := range files {
-					if rel == "go.mod" || rel == "go.sum" || strings.HasPrefix(rel, "design/") {
+					if rel == "go.mod" || rel == "go.sum" || designeval.IsAuthoredDesignPath(rel) {
 						want[rel] = text
 					}
 				}
@@ -200,17 +191,16 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-// TestReadDraftReadsFourLayerSystemPathsAndValidatesHeldImports verifies that
-// ReadDraft includes services/<svc>/design/*.go, diagram/**/*.go, and
-// docs/design/*.md (with LF normalization), permits intra-module imports of
-// held service design and diagram packages, rejects imports of non-design
-// service packages, and skips Markdown files in MissingModules.
-func TestReadDraftReadsFourLayerSystemPathsAndValidatesHeldImports(t *testing.T) {
+// TestReadDraftReadsFourLayerSystemPaths includes service designs, diagram
+// packages and specifications. An imported service package stays outside the
+// captured draft, and MissingModules examines Go files only.
+func TestReadDraftReadsFourLayerSystemPaths(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
 		"go.mod":                             "module example.com/shop\n\ngo 1.27.3\n\nrequire goa.design/goa/v3 v3.36.0\n",
-		"design/design.go":                   "package design\n\nimport (\n\t_ \"example.com/shop/diagram/model\"\n\t_ \"example.com/shop/services/intake/design\"\n\t_ \"goa.design/goa/v3/dsl\"\n)\n",
+		"design/design.go":                   "package design\n\nimport (\n\t_ \"example.com/shop/diagram/model\"\n\t_ \"example.com/shop/services/intake/design\"\n\t_ \"example.com/shop/services/intake/internal/x\"\n\t_ \"goa.design/goa/v3/dsl\"\n)\n",
 		"services/intake/design/design.go":   "package design\n\nvar Intake = 1\n",
+		"services/intake/internal/x/x.go":    "package x\n",
 		"services/intake/service.go":         "package intake\n",
 		"diagram/model/model.go":             "package model\n\nvar System = 1\n",
 		"diagram/layout.json":                "{}",
@@ -225,6 +215,7 @@ func TestReadDraftReadsFourLayerSystemPathsAndValidatesHeldImports(t *testing.T)
 	assert.Contains(t, got, "diagram/model/model.go")
 	assert.Equal(t, "# System Overview\n\nSee @service:intake.\n", got["docs/design/index.md"])
 	assert.NotContains(t, got, "services/intake/service.go")
+	assert.NotContains(t, got, "services/intake/internal/x/x.go")
 	assert.NotContains(t, got, "diagram/layout.json")
 	assert.NotContains(t, got, "docs/HOW_IT_WORKS.md")
 
@@ -238,14 +229,4 @@ func TestReadDraftReadsFourLayerSystemPathsAndValidatesHeldImports(t *testing.T)
 	assert.Equal(t, "goa.design/goa/v3", missing[0].Path)
 	assert.Empty(t, findings)
 
-	// Importing a non-design package under services/<svc>/internal is refused.
-	badDir := t.TempDir()
-	writeFiles(t, badDir, map[string]string{
-		"go.mod":                           draftGoMod,
-		"services/intake/internal/x/x.go":  "package x\n",
-		"services/intake/design/design.go": "package design\n\nimport _ \"example.com/shop/services/intake/internal/x\"\n",
-	})
-	_, err = readDraft(t, badDir)
-	require.Error(t, err)
-	assert.ErrorContains(t, err, "which the draft does not hold")
 }

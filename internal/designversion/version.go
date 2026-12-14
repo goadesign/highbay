@@ -21,7 +21,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"go/ast"
 	"go/format"
 	"go/parser"
 	"go/token"
@@ -43,8 +42,16 @@ func Canonical(path, src string) (string, error) {
 		}
 		return normalized, nil
 	}
-	_, text, err := parseCanonical(token.NewFileSet(), path, src)
-	return text, err
+	// format.Source also accepts fragments. Parse a whole file first so
+	// authored Go must have a package clause.
+	if _, err := parser.ParseFile(token.NewFileSet(), path, src, parser.SkipObjectResolution); err != nil {
+		return "", err
+	}
+	formatted, err := format.Source([]byte(src))
+	if err != nil {
+		return "", fmt.Errorf("format %s: %w", path, err)
+	}
+	return string(formatted), nil
 }
 
 // AuthoredText returns the authored design text of path that Version hashes:
@@ -83,24 +90,4 @@ func Version(path, text string) string {
 	}
 	sum := sha256.Sum256([]byte(hashed))
 	return hex.EncodeToString(sum[:])
-}
-
-// parseCanonical parses src, the text of the Go source file named name, as a
-// whole file into fset and returns its syntax tree, whose positions are the
-// lines and columns of src as written, together with src in gofmt form. A
-// text Go cannot parse is the parser's scanner.ErrorList, naming name, line
-// and column.
-func parseCanonical(fset *token.FileSet, name, src string) (*ast.File, string, error) {
-	file, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
-	if err != nil {
-		return nil, "", err
-	}
-	// format.Source prints a whole file exactly as gofmt does, imports sorted
-	// and nothing simplified. It would also format a list of declarations or
-	// statements without a package clause; the parse above refuses those.
-	formatted, err := format.Source([]byte(src))
-	if err != nil {
-		return nil, "", fmt.Errorf("format %s: %w", name, err)
-	}
-	return file, string(formatted), nil
 }

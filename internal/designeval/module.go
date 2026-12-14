@@ -44,16 +44,18 @@ type (
 		contractPatterns []string
 		// agreedDeps records the design dependencies bound to the saved system contract.
 		agreedDeps map[string]string
-		// replacements owns the files selected from directory replacements.
-		replacements *replacementStage
+		// packageStage owns the repository inputs selected for the target.
+		packageStage *projectPackageStage
 	}
 
 	// designLoad records the code selected by Go and the authored diagram
 	// packages a legacy Model plugin may load by name.
 	designLoad struct {
-		modules     map[string]bool
-		diagram     []string
-		modelPlugin bool
+		modules map[string]bool
+		// projectPackages binds the staged main-module packages the Go loader selected.
+		projectPackages map[string]string
+		diagram         []string
+		modelPlugin     bool
 	}
 
 	// preparedHarness tells the runner which Go setup the compiled program needs.
@@ -148,7 +150,7 @@ func prepareHarnessModule(
 		patterns = input.contractPatterns
 	}
 	loaded, err := gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-load.log"),
-		designModule, diagramModule, input.replacements, patterns...)
+		designModule, diagramModule, input.packageStage, patterns...)
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
 	}
@@ -176,7 +178,7 @@ func prepareHarnessModule(
 		// A Model call names the diagram package without importing it.
 		// Resolve those packages with the same toolchain and module graph.
 		loaded, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-model.log"),
-			designModule, diagramModule, input.replacements, append(patterns, diagramPattern)...)
+			designModule, diagramModule, input.packageStage, append(patterns, diagramPattern)...)
 		if err != nil {
 			return preparedHarness{}, fmt.Errorf("load the authored Model packages: %w", err)
 		}
@@ -203,7 +205,7 @@ func prepareHarnessModule(
 		// relative paths. Its external dependencies are still version-checked.
 		delete(loaded.modules, input.suiteParent)
 	} else if requireSystemMatrix {
-		designDeps, err = designDependencyDigests(loaded.modules, targetModules, input.replacements.digests())
+		designDeps, err = designDependencyDigests(loaded, targetModules, input.packageStage.replacementDigests())
 		if err != nil {
 			return preparedHarness{}, err
 		}
@@ -305,7 +307,7 @@ func prepareHarnessModule(
 // parses source and resolves imports but compiles and runs nothing.
 func (g goCommand) loadDesign(
 	ctx context.Context, targetDir, logPath, designModule, diagramModule string,
-	replacements *replacementStage, patterns ...string,
+	packageStage *projectPackageStage, patterns ...string,
 ) (designLoad, error) {
 	out := logPath + ".txt"
 	// Only the root design's transitive imports can register the validator.
@@ -315,8 +317,8 @@ func (g goCommand) loadDesign(
 	row := fmt.Sprintf(template, designModule+"/design", harnessModelPlugin)
 	args := []string{"list", "-mod=readonly", "-deps", "-f", row}
 	if err := g.runTo(ctx, targetDir, logPath, out, append(args, patterns...)...); err != nil {
-		if ctx.Err() == nil && replacements != nil {
-			err = errors.Join(err, replacements.archiveImportDiagnostic(g.modCache, targetDir, tail(logPath)))
+		if ctx.Err() == nil && packageStage != nil {
+			err = errors.Join(err, packageStage.archiveImportDiagnostic(g.modCache, targetDir, tail(logPath)))
 		}
 		return designLoad{}, err
 	}
@@ -324,7 +326,7 @@ func (g goCommand) loadDesign(
 	if err != nil {
 		return designLoad{}, err
 	}
-	loaded := designLoad{modules: map[string]bool{}}
+	loaded := designLoad{modules: map[string]bool{}, projectPackages: map[string]string{}}
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 0 {
@@ -332,6 +334,12 @@ func (g goCommand) loadDesign(
 		}
 		module, pkg, name := fields[0], fields[1], fields[2]
 		loaded.modules[module] = true
+		if packageStage != nil && module == packageStage.module {
+			dir, inProject := moduleSubdir(pkg, module)
+			if files, staged := packageStage.mainPackages[dir]; inProject && staged {
+				loaded.projectPackages["./"+dir] = SnapshotDigest(files)
+			}
+		}
 		if len(fields) == 4 {
 			loaded.modelPlugin = true
 		}

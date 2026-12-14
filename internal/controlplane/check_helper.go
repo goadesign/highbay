@@ -104,8 +104,8 @@ type (
 		StudioBaseModules []string `json:"studio_base_modules,omitempty"`
 		// StudioReplacementPackages names changed packages tested from the root.
 		StudioReplacementPackages []importguard.ReplacementPackage `json:"studio_replacement_packages,omitempty"`
-		// StudioNestedRefusal names an edit outside the root's module graph.
-		StudioNestedRefusal string `json:"studio_nested_refusal,omitempty"`
+		// StudioPathRefusal names an edit the slice cannot make.
+		StudioPathRefusal string `json:"studio_path_refusal,omitempty"`
 		// TraceContext carries the W3C trace context of serve's request span,
 		// so the helper's spans are its children.
 		TraceContext map[string]string `json:"trace_context"`
@@ -336,7 +336,7 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		studioBaseGoMod:           spec.StudioBaseGoMod,
 		studioBaseModules:         spec.StudioBaseModules,
 		studioReplacementPackages: spec.StudioReplacementPackages,
-		studioNestedRefusal:       spec.StudioNestedRefusal,
+		studioPathRefusal:         spec.StudioPathRefusal,
 	}
 	return op, os.NewFile(checkHelperDirFD, spec.Dir), nil
 }
@@ -578,7 +578,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		spec.StudioBaseGoMod = sliceSnap.baseGoMod
 		spec.StudioBaseModules = sliceSnap.baseModules
 		spec.StudioReplacementPackages = sliceSnap.replacementPackages
-		spec.StudioNestedRefusal = sliceSnap.nestedRefusal
+		spec.StudioPathRefusal = sliceSnap.pathRefusal
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
 	result, err := c.startCheckHelper(ctx, spec, lock, op)

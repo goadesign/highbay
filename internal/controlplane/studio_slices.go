@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -619,6 +620,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 
 	assignment := builderAssignmentResult(held, folder)
 	assignment.ServiceKey = &sl.ServiceKey
+	assignment.ReadOnlyPackages = designeval.ReadOnlyDesignPackages(held.file.DesignDeps, sl.ServiceKey)
 	assignment.Branch = testwriter.SliceBranch(held.file.Number, sl.ServiceKey)
 	assignment.BaseGeneration = &curSlice.BaseGeneration
 	assignment.BaseCommit = held.file.BaseCommits[curSlice.BaseGeneration]
