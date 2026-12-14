@@ -389,7 +389,7 @@ func (c *ControlPlane) serveTestWriterWork(
 			// wait (see waiting) even when the material was read earlier.
 			needsOutcomeRead := snap.needsOutcomeRead()
 			if !snap.cycle.read || needsOutcomeRead {
-				marked, err := c.markTestWriterCycleRead(snap.cycle, needsOutcomeRead)
+				marked, err := c.markTestWriterCycleRead(ctx, snap.cycle, needsOutcomeRead)
 				if err != nil {
 					return nil, err
 				}
@@ -415,10 +415,15 @@ func (c *ControlPlane) serveTestWriterWork(
 // outcome; outcome additionally records that a dropped or could_not_run
 // outcome was served. It reports false when the cycle's build is no
 // longer the saved one, so the caller re-derives instead of marking the
-// wrong cycle.
-func (c *ControlPlane) markTestWriterCycleRead(cycle testerCycleSnapshot, outcome bool) (bool, error) {
+// wrong cycle. A caller whose context has ended is refused under the
+// lock, before any write, so it never marks an outcome it did not stay
+// to receive.
+func (c *ControlPlane) markTestWriterCycleRead(ctx context.Context, cycle testerCycleSnapshot, outcome bool) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if cycle.finishedIndex >= 0 {
 		state, err := c.cards.loadProjectBuilds()
 		if err != nil {

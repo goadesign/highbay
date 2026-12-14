@@ -306,7 +306,7 @@ func (c *ControlPlane) serveBuilderWork(
 		return builderOutcome(work, read.assignment), nil
 	case genhighbay.BuilderWorkKindDropped, genhighbay.BuilderWorkKindReplaced:
 		if !work.closure.read {
-			if err := c.markBuilderClosureRead(principal.CallerID, work.closure); err != nil {
+			if err := c.markBuilderClosureRead(ctx, principal.CallerID, work.closure); err != nil {
 				return nil, err
 			}
 		}
@@ -423,11 +423,16 @@ func (build *finishedBuild) builderClosureFor(handle string) builderClosure {
 }
 
 // markBuilderClosureRead records delivery against the exact build that ended.
-func (c *ControlPlane) markBuilderClosureRead(handle string, closed builderClosure) error {
+// A caller whose context has ended is refused under the lock, before any
+// write, so it never marks a closure it did not stay to receive.
+func (c *ControlPlane) markBuilderClosureRead(ctx context.Context, handle string, closed builderClosure) error {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return err

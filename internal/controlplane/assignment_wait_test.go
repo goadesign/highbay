@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -336,4 +337,114 @@ func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestAssignmentWaitRefusesCancelledCaller proves a caller whose context
+// has ended never receives ready work from the shared wait: cancelled
+// before the call, the derivation does not run at all; cancelled while
+// the ready outcome is being judged, the wait returns the context error
+// instead of the ready hit.
+func TestAssignmentWaitRefusesCancelledCaller(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+
+	// A waiter without the entry check races the ready result against
+	// ctx.Done, so repeat the pre-cancelled call: every iteration must
+	// refuse before deriving.
+	for range 25 {
+		cancelled, cancel := context.WithCancel(t.Context())
+		cancel()
+		var reads atomic.Int32
+		_, readyHit, err := waitForOutcome(cancelled, cp,
+			func(context.Context) (string, error) { reads.Add(1); return "ready", nil },
+			func(string) bool { return true })
+		require.ErrorIs(t, err, context.Canceled)
+		assert.False(t, readyHit)
+		assert.Zero(t, reads.Load(), "a pre-cancelled caller must not derive work")
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	value, readyHit, err := waitForOutcome(ctx, cp,
+		func(context.Context) (string, error) { return "ready", nil },
+		func(string) bool { cancel(); return true })
+	require.ErrorIs(t, err, context.Canceled)
+	assert.False(t, readyHit)
+	assert.Equal(t, "ready", value)
+}
+
+// TestCancelledTestWriterReadNeverMarksWorkRead proves the marking side of
+// the same invariant: a cancelled Tester read returns the context error
+// and leaves the accepted verdict unread, so the next live read receives
+// the verdict at once and any pending person answer with it.
+func TestCancelledTestWriterReadNeverMarksWorkRead(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{
+		"state": "accepted", "read": false, "findings": []string{},
+		"commit": "cccccccccccccccccccccccccccccccccccccccc", "checked_at": "2026-11-13T09:30:00Z",
+	}))
+	answer := fixturePersonAnswer("q-1", "Which queue?", "Use the refunds queue.")
+	seedPersonAnswers(t, cp, "tests", answer)
+
+	cancelled, cancel := context.WithCancel(agreedTestWriter)
+	cancel()
+	_, err := cp.GetTestWriterAssignment(cancelled)
+	require.ErrorIs(t, err, context.Canceled)
+
+	principal, _ := PrincipalFromContext(agreedTestWriter)
+	snap, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.TestWriterWorkKindAccepted, snap.kind)
+	require.False(t, snap.cycle.read, "the cancelled read marked the verdict read")
+
+	_, err = cp.serveTestWriterWork(cancelled, principal, snap)
+	require.ErrorIs(t, err, context.Canceled)
+	after, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.False(t, after.cycle.read, "serving a cancelled caller marked the verdict read")
+
+	live, cancelLive := context.WithTimeout(agreedTestWriter, 2*time.Second)
+	defer cancelLive()
+	outcome, err := cp.GetTestWriterAssignment(live)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAccepted, outcome.Work.Kind())
+	assert.Equal(t, []*genhighbay.PersonQuestionAnswer{answer}, outcome.Answers)
+}
+
+// TestCancelledBuilderReadNeverMarksClosureRead proves the Builder's
+// closure marking obeys the same invariant: serving a dropped outcome to
+// a cancelled caller fails with the context error and records nothing.
+func TestCancelledBuilderReadNeverMarksClosureRead(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	makeBuildFixtureBuilderCopy(t, cp)
+	principal := Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}
+	builder := WithPrincipal(t.Context(), principal)
+	_, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	started := mustStartedBuild(t, cp, agreedUser, "chg").StartedAt
+	_, err = cp.DropBuild(agreedUser, &genhighbay.DropBuildPayload{ChangeID: "chg", StartedAt: started})
+	require.NoError(t, err)
+
+	work, err := cp.deriveBuilderWork(builder, principal)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.BuilderWorkKindDropped, work.kind)
+	require.False(t, work.closure.read)
+
+	cancelled, cancel := context.WithCancel(builder)
+	cancel()
+	_, err = cp.serveBuilderWork(cancelled, principal, work)
+	require.ErrorIs(t, err, context.Canceled)
+	after, err := cp.deriveBuilderWork(builder, principal)
+	require.NoError(t, err)
+	require.False(t, after.closure.read, "serving a cancelled caller marked the closure read")
+
+	outcome, err := cp.serveBuilderWork(builder, principal, after)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.BuilderWorkKindDropped, outcome.Work.Kind())
 }

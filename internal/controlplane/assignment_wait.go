@@ -34,7 +34,10 @@ const (
 // ready decides from each derived outcome alone whether the caller must
 // act on it now. The caller carries no cursor. Whether
 // an outcome is news is decided from server-held read state inside the
-// derivation itself.
+// derivation itself. A caller whose context has already ended is refused
+// before any derivation runs, and a ready outcome is never returned to a
+// caller that went away during the wait, so a gone caller cannot consume
+// the read state a later live read still needs.
 //
 // Each derivation runs beside the wait, not inside it: a read can wait for
 // the workspace or for Git, and the bounded wait covers that time too. A
@@ -49,6 +52,10 @@ func waitForOutcome[T any](
 		// value and err are one derivation's outcome.
 		value T
 		err   error
+	}
+	if err := ctx.Err(); err != nil {
+		var none T
+		return none, false, err
 	}
 	readCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -86,6 +93,9 @@ func waitForOutcome[T any](
 			}
 			value, have = got.value, true
 			if ready(value) {
+				if err := ctx.Err(); err != nil {
+					return value, false, err
+				}
 				return value, true, nil
 			}
 			pending, tick = nil, ticker.C
