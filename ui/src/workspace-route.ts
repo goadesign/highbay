@@ -478,8 +478,10 @@ export function stageScrollKey(
       return "build";
     case "build-requests":
       return "build-requests";
-    case "project-design":
-      return `project-design:${address.design.kind}:${address.design.kind === "document" ? address.design.file ?? "" : ""}`;
+    case "project-design": {
+      const design = address.design;
+      return `project-design:${design?.kind ?? "current"}:${design?.kind === "document" ? design.file ?? "" : ""}`;
+    }
     case "verdict":
       return `verdict:${address.id}:${address.runID}:${address.tab ?? "overview"}`;
     case "change": {

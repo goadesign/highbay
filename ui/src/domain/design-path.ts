@@ -40,6 +40,73 @@ export function hasDesignComparison(snapshot: StudioSnapshot): boolean {
   return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !== undefined;
 }
 
+// designChecked reports whether the shown design has been through a check:
+// its latest refresh succeeded, or the page is showing the last checked
+// design because the newest draft could not be evaluated (stale). Empty
+// tabs claim absence only when this holds; a first check still running or
+// failed has produced no evaluated design to be absent from.
+export function designChecked(snapshot: StudioSnapshot): boolean {
+  return snapshot.stale || snapshot.refresh_state === "succeeded" ||
+    snapshot.refresh_state === "succeeded_with_diagnostics";
+}
+
+// tabHasContent reports whether one Current design tab has anything to show.
+// InspectView uses it to choose the landing tab, and each tab's own empty
+// state keys off the same answer, so the landing choice and the empty state
+// can never disagree (for example, the landing must not open All flows
+// while All flows had nothing to show). The architecture answer reads the
+// same architectureViews list InspectArchitecture renders. The document answer also
+// counts the generated flows document that DesignDocument synthesizes from
+// evaluated flows when no authored flows document exists.
+export function tabHasContent(snapshot: StudioSnapshot, kind: DesignPosition["kind"]): boolean {
+  switch (kind) {
+    case "overview":
+      return snapshot.flows.length > 0;
+    case "architecture":
+      return architectureViews(snapshot).length > 0;
+    case "contracts":
+      return snapshot.service_contracts.length > 0 || snapshot.pulse_streams.length > 0 || snapshot.pulse_pools.length > 0;
+    case "source":
+      return Object.keys(snapshot.design_docs.source_files).some((path) => path.endsWith(".go"));
+    case "document": {
+      const docs = snapshot.design_docs;
+      return docs.files.length > 0 || (snapshot.repository_documents?.paths.length ?? 0) > 0 ||
+        (snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files ?? {}, "docs/design/flows.md"));
+    }
+    case "changes":
+      return snapshot.changes.length > 0;
+  }
+}
+
+// architectureViews lists every diagram the Architecture tab can render
+// for a snapshot, in picker order: the proposal diagram, service views,
+// system context views, and (unless embedded) flow diagrams.
+// tabHasContent and InspectArchitecture both read this list, so the
+// landing choice and the Architecture empty state cannot drift apart.
+export function architectureViews(snapshot: StudioSnapshot, embedded = false) {
+  return [
+    ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: "Design scope" }]),
+    ...snapshot.services_views.map((view, index) => ({
+      ...view, title: view.title ?? "Services", scope: index === 0 ? "Whole system" : view.title ?? view.view_key,
+    })),
+    ...snapshot.system_context_views.map((view) => ({ ...view, title: view.title ?? "System context", scope: "System context" })),
+    ...(embedded ? [] : snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
+      [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }])),
+  ];
+}
+
+// firstContentDesignPosition chooses where the Current design landing opens:
+// the first tab in tab order (All flows, Architecture, Contracts, Goa source,
+// Design doc) that has content, or All flows when every tab is empty.
+export function firstContentDesignPosition(snapshot: StudioSnapshot): DesignPosition {
+  if (tabHasContent(snapshot, "overview")) return { kind: "overview" };
+  if (tabHasContent(snapshot, "architecture")) return { kind: "architecture" };
+  if (tabHasContent(snapshot, "contracts")) return { kind: "contracts" };
+  if (tabHasContent(snapshot, "source")) return { kind: "source" };
+  if (tabHasContent(snapshot, "document")) return { kind: "document" };
+  return { kind: "overview" };
+}
+
 // diagramChanges uses Model keys for the design elements that changed.
 export function diagramChanges(snapshot: StudioSnapshot): Record<string, StudioChange["change"]> {
   const marks: [string, StudioChange["change"]][] = [];

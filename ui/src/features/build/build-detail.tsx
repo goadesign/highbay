@@ -487,7 +487,7 @@ export function BuildDetailPane({
       <p className="build-detail-note">Highbay sends these failures to the Builders for repair.</p>
     ) : null}
     {!paused && phase === "repairing" ? (
-      <p className="build-detail-note">Builders are repairing the failure above. Highbay will run verification again once updated slices are checked.</p>
+      <p className="build-detail-note">Builders are repairing the failure above. Highbay will run verification again once the updated services are checked.</p>
     ) : null}
     {autoVerifyFailure !== undefined && runtimeUpdate === undefined && !hasRecovery && phase !== "review_ready" ? (
       <Alert variant="warning" role="alert">

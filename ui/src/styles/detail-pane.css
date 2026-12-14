@@ -1,0 +1,485 @@
+/* The detail pane: reading material beside the work it explains (saved
+   answers, independent review, what the Architect assumed, design checks, design
+   history). Ported from the approved board's detail-pane component: the
+   page decides the place, and the pane owns its header, close control,
+   focus, and entry motion. It is never modal: no backdrop, the page
+   behind it stays usable. */
+
+.dp-slot {
+  min-width: 0;
+}
+
+/* The resting rail the panes replace: the submitted request as a card in
+   the rail column (the board's resting shape). Opening a pane swaps this
+   card for the pane; Back returns to it. */
+.req-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 20px;
+}
+
+.req-card h3 {
+  font: 650 15px/1.4 var(--font);
+  color: var(--text);
+}
+
+.req-card p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.dp {
+  position: fixed;
+  top: var(--topbar-h);
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  border-left: 1px solid var(--border);
+  animation: highbay-pane-in var(--dur-panel) var(--ease-decel);
+}
+
+@keyframes highbay-pane-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp {
+    animation: none;
+  }
+}
+
+/* Places: rail runs from its host column's left edge and the stage body's
+   top edge (both set inline by the pane) to the window's right and bottom
+   edges; side docks 480 px at the right edge with nothing under it;
+   overlay lies over its host stage container's right edge from that
+   container's top (480 px, the --dp-overlay-width token below) with a
+   shadow; sheet is the phone full-screen place under the top bar. */
+.dp[data-place="rail"] {
+  width: min(520px, 100vw);
+  /* The pane's top rests below the stage header stack, then travels up
+     flush under the app bar as the window scrolls and the stack scrolls
+     away: --dp-rest-top is measured by the pane (detail-pane.tsx) and
+     re-recorded on layout change only, while this scroll-timeline
+     animation moves top between the two positions with no JavaScript
+     per scroll. bottom: 0 keeps the pane's bottom at the viewport
+     bottom in both positions. */
+  top: var(--dp-rest-top, var(--topbar-h));
+}
+
+/* The travel runs on the named --dp-scroll timeline (frame.css puts it
+   on whichever element actually scrolls: body, or the stage main when
+   the dock is open). Browsers without scroll timelines keep the
+   resting top at every scroll position. */
+@supports (animation-timeline: scroll(block)) {
+  .dp[data-place="rail"] {
+    animation: highbay-pane-in var(--dur-panel) var(--ease-decel), dp-rail-top linear both;
+    animation-timeline: auto, --dp-scroll;
+    animation-range: normal, 0px max(0px, calc(var(--dp-rest-top, var(--topbar-h)) - var(--topbar-h)));
+  }
+}
+
+@keyframes dp-rail-top {
+  from {
+    top: var(--dp-rest-top, var(--topbar-h));
+  }
+
+  to {
+    top: var(--topbar-h);
+  }
+}
+
+/* Measured from its host column: stretch from the column's left edge to
+   the window's right edge instead of the dock width above. */
+.dp[data-place="rail"][data-measured="true"] {
+  width: auto;
+}
+
+.dp[data-place="side"] {
+  width: min(480px, 100vw);
+}
+
+/* Overlay anchors by layout, not measurement: the host renders the pane
+   inside the stage container it lies over (a positioned ancestor below
+   the Design tabs), and the pane fills that container's right edge from
+   its top. Hosts that inset their canvas by the pane read the width
+   from --dp-overlay-width so the two cannot drift. */
+.dp[data-place="overlay"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(var(--dp-overlay-width), 92vw);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+}
+
+.dp[data-place="sheet"] {
+  left: 0;
+  border-left: 0;
+}
+
+/* The close rule (desktop): a pane that replaces what the person was
+   reading (rail, sheet) goes back with words; a pane added beside or
+   over the page (side, overlay) closes with ×. The phone bar below
+   replaces both with its back-arrow button. */
+.dp[data-place="side"] .dp-back,
+.dp[data-place="overlay"] .dp-back,
+.dp[data-place="rail"] .dp-close,
+.dp[data-place="sheet"] .dp-close {
+  display: none;
+}
+
+.dp-head {
+  display: grid;
+  gap: 6px;
+  flex: none;
+  padding: 16px 24px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 600 13.5px/1.3 var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dp-titlerow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dp-titlerow h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 auto 0 0;
+  font: 700 20px/1.25 var(--font);
+  letter-spacing: -0.012em;
+}
+
+.dp-titlerow h2:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.dp-expand {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 13.5px/30px var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dp-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.dp-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dp-sub {
+  margin: 0;
+  color: var(--muted);
+  font: 400 13.5px/1.45 var(--font);
+}
+
+.dp-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 24px 24px;
+  font: 400 14px/1.5 var(--font);
+}
+
+.dp-body :where(h3, p) {
+  margin: 0;
+}
+
+.dp-lead {
+  padding: 12px 0 4px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.dp-group {
+  margin: 16px 0 2px;
+  font: 600 12px/1 var(--font);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.dp-group + .dp-entry {
+  border-top: 0;
+}
+
+.dp-entry {
+  position: relative;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.dp-body > .dp-entry:first-child,
+.dp-lead + .dp-entry {
+  border-top: 0;
+}
+
+.dp-entry[data-mark] {
+  margin: 8px -12px;
+  padding: 12px 12px 12px 16px;
+  border-top: 0;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.dp-entry[data-mark] + .dp-entry {
+  border-top: 0;
+}
+
+.dp-tag {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--accent);
+  font: 650 12.5px/1.3 var(--font);
+}
+
+.dp-entry h3 {
+  font: 650 15px/1.4 var(--font);
+  color: var(--text);
+}
+
+.dp-entry h3 + p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.dp-q {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.dp-a {
+  margin-top: 2px !important;
+  color: var(--text);
+  font: 650 15.5px/1.4 var(--font);
+}
+
+.dp-now {
+  margin-top: 8px !important;
+  color: var(--text);
+}
+
+.dp-now b {
+  font-weight: 650;
+  margin-right: 4px;
+}
+
+.dp-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px !important;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.dp-note::before {
+  content: "i";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.4px solid var(--faint);
+  color: var(--faint);
+  font: 700 10px/1 var(--font);
+  font-style: normal;
+}
+
+.dp-unsent {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-input);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.dp-unsent span {
+  display: block;
+  color: var(--muted);
+  font: 600 12.5px/1.3 var(--font);
+}
+
+.dp-unsent p {
+  margin-top: 3px;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.dp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 10px;
+}
+
+/* Entry actions are shared text links; inside a pane they take the
+   board's entry-link look. */
+.dp-actions > button {
+  color: var(--accent);
+  font: 600 13.5px/1.3 var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dp-back-icon {
+  display: none;
+}
+
+/* The sheet place at any width, and every place on a phone: one 56 px
+   top app bar, a 48 px back-arrow icon button named from returnTo, and
+   the title beside it; content starts right below. */
+.dp[data-place="sheet"] .dp-head {
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 4px 16px 4px 4px;
+}
+
+.dp[data-place="sheet"] .dp-back {
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--text);
+}
+
+.dp[data-place="sheet"] .dp-back > :not(.dp-back-icon) {
+  display: none;
+}
+
+.dp[data-place="sheet"] .dp-back-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.dp[data-place="sheet"] .dp-titlerow h2 {
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.dp[data-place="sheet"] .dp-sub {
+  grid-column: 2;
+}
+
+.dp[data-place="sheet"] .dp-body {
+  padding: 4px 16px 24px;
+}
+
+@media (max-width: 600px) {
+  .dp,
+  .dp[data-place="overlay"] {
+    top: var(--topbar-h) !important;
+    right: 0;
+    bottom: 0;
+    left: 0 !important;
+    width: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dp[data-place="overlay"] {
+    position: fixed;
+  }
+
+  .dp .dp-close {
+    display: none;
+  }
+
+  .dp .dp-head {
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 4px 16px 4px 4px;
+  }
+
+  .dp .dp-back {
+    display: inline-flex;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    color: var(--text);
+  }
+
+  .dp .dp-back > :not(.dp-back-icon) {
+    display: none;
+  }
+
+  .dp .dp-back-icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
+
+  .dp .dp-titlerow h2 {
+    font: 700 18px/1.3 var(--font);
+    letter-spacing: -0.01em;
+  }
+
+  .dp .dp-sub {
+    grid-column: 2;
+  }
+
+  .dp .dp-body {
+    padding: 4px 16px 24px;
+  }
+}

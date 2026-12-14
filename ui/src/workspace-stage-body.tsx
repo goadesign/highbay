@@ -148,6 +148,9 @@ export interface WorkspaceStageBodyProps {
   agents: AgentsController;
   companion: CompanionController;
   onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
+  // onReplaceNavigate navigates by replacing the current history entry; only
+  // the Current design landing resolution uses it.
+  onReplaceNavigate?: (next: WorkspaceAddress) => void;
   onRefresh: () => void;
   onRender: () => void;
   onUpdateBuild: (action: BuildOperation, before?: WorkspaceAddress) => void;
@@ -167,7 +170,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
     onSendBrief, composer, adoption,
-    serviceTitles, singleServiceKey, agents, companion, onNavigate, onRefresh, onRender, onUpdateBuild,
+    serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
 
   const { team, waiting } = workspace;
@@ -342,6 +345,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         position={address.design}
         subject={undefined}
         onNavigate={onNavigate}
+        onResolveLanding={onReplaceNavigate}
         layout={disabled || mergedDesign.stale ? undefined : {
           draft: companion.diagramLayoutDraft,
           onChange: companion.changeDiagramLayout,

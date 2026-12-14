@@ -300,7 +300,8 @@ await until(() => stale.text("main").includes("Showing the last evaluated design
   stale.text("main").includes("IncidentIntake/IngestPriority"), "the stale draft hid its last evaluated contract");
 stale.close();
 const draft = await openPage(origin, { search: "?change=" + input.draft + "&revision=" + input.draftRevision + "&view=contracts", storage: page.win.localStorage });
-await until(() => draft.text("main").includes("no evaluated service contracts"), "a never-evaluated proposal implied a contract was available");
+await until(() => draft.text("main").includes("Contracts appear once Highbay has checked this design"), "a never-evaluated proposal did not say contracts follow the check");
+expect(!draft.text("main").includes("This design has no service contracts"), "a never-evaluated proposal claimed there are no contracts");
 draft.close();
 page.close();
 `)
@@ -360,12 +361,12 @@ const edit = await until(() => page.$('article button[aria-label="Edit paragraph
 edit.click();
 const editor = await until(() => page.$('textarea[aria-label="Edit paragraph"]'), "the paragraph editor did not open");
 page.type(editor, "Notify the customer after 10 minutes.");
-await until(() => page.text("main").includes("Design updates · 1 pending"), "the first accepted update did not appear");
+await until(() => page.text("main").includes("History · 1 pending"), "the first accepted update did not appear");
 const first = page.sent("POST", route)[0].body;
 expect(first.base.from.kind === "revision" && first.base.from.request_revision === input.revision &&
   first.markdown.includes(input.generated), "the first save changed its revision or generated words");
 page.type(editor, "Notify the customer after 15 minutes.");
-await until(() => page.text("main").includes("Design updates · 2 pending"), "the second accepted update did not appear");
+await until(() => page.text("main").includes("History · 2 pending"), "the second accepted update did not appear");
 const later = page.sent("POST", route)[1].body;
 expect(later.base.from.kind === "update" && later.base.from.update_id && first.idempotency_key !== later.idempotency_key &&
   later.markdown.includes("15 minutes"), "the second save did not build on the accepted edit");
@@ -374,18 +375,18 @@ await until(() => reopened.$('textarea[aria-label="Authored Markdown"]')?.value.
   "reopening did not read the accepted words");
 expect(reopened.text(".document-source pre").includes("Shipping service") &&
   !reopened.$('textarea[aria-label="Authored Markdown"]').value.includes("Shipping service"), "the generated block became editable");
-reopened.$$("main button").find((button) => button.textContent === "Design updates · 2 pending").click();
-const cancel = await until(() => reopened.$$('dialog[open] button').filter((button) => button.textContent === "Cancel update").at(-1),
+reopened.$$("main button").find((button) => button.textContent === "History · 2 pending").click();
+const cancel = await until(() => reopened.$$(".dp button").filter((button) => button.textContent === "Cancel update").at(-1),
   "a pending edit could not be cancelled");
 cancel.click();
-await until(() => reopened.text("dialog[open]").includes("Cancelled") && reopened.text("main").includes("Design updates · 1 pending"),
+await until(() => reopened.text(".dp").includes("Cancelled") && reopened.text("main").includes("History · 1 pending"),
   "the cancelled edit did not appear in history");
 await control(origin, "act", { key: "open-question" });
-await until(() => reopened.text("dialog[open]").includes("Question opened: " + input.prompt) &&
-  reopened.text("dialog[open]").includes("Answer →"),
+await until(() => reopened.text(".dp").includes("Question opened: " + input.prompt) &&
+  reopened.text(".dp").includes("Answer →"),
   "the opened-question design update did not render its server-owned prompt");
-reopened.$("#highbay-workspace-design-updates-close").click();
-await until(() => !reopened.$("dialog[open]"), "the design update history stayed open");
+reopened.$('.dp button[aria-label="Back to your request"]').click();
+await until(() => reopened.$(".dp") === null, "the design update history stayed open");
 const words = await until(() => reopened.$('textarea[aria-label="Authored Markdown"]'), "the editable text did not reopen");
 words.focus();
 reopened.type(words, "These words belong to the old link.");
@@ -404,8 +405,9 @@ page.close();
 `)
 }
 
-// TestViewsPageRetriesAppliedDesignUpdateRead keeps the sheet open when the
-// newer proposal's snapshot read fails and follows the saved edit on retry.
+// TestViewsPageRetriesAppliedDesignUpdateRead keeps the history pane open
+// when the newer proposal's snapshot read fails and follows the saved
+// edit on retry.
 func TestViewsPageRetriesAppliedDesignUpdateRead(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
@@ -453,15 +455,14 @@ func TestViewsPageRetriesAppliedDesignUpdateRead(t *testing.T) {
 	}, `
 const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, view: "document", file: input.file });
 const page = await openPage(origin, { link: input.link, search });
-const history = () => page.$$("main button").find((button) => button.textContent.startsWith("Design updates"));
+const history = () => page.$$("main button").find((button) => button.textContent.startsWith("History"));
 await until(() => history(), "the current design did not offer its edit history");
 page.$$(".workspace-nav button").find((button) => button.textContent === "Agents").click();
 const draft = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 const words = "Notify only after the customer has opted in.";
 page.type(draft, words);
 history().click();
-const dialog = "#highbay-workspace-design-updates";
-const card = () => page.$("#design-update-" + input.update)?.closest(".request-card");
+const card = () => page.$("#design-update-" + input.update)?.closest("article");
 const read = await until(() => card()?.querySelector('button[aria-expanded="false"]'), "the pending edit did not offer its saved text");
 expect(card().textContent.includes("Pending"), "the saved edit did not show its pending disposition");
 read.click();
@@ -479,19 +480,19 @@ const applied = await until(() => page.sent("GET", path).filter(({ status }) => 
   JSON.parse(answer).design_updates?.items ?? []).find(({ update_id, status }) => update_id === input.update && status.state === "applied"),
   "the browser did not read the server's applied edit");
 await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => status === 503), "the snapshot read did not fail");
-await until(() => card()?.textContent.includes("Applied · Wording only"), "the open sheet stayed pending after the one failed read");
-expect(page.$(dialog).open && page.doc.activeElement === text && card().querySelector("pre") === text &&
-  text.textContent === input.edited, "the sheet lost the expanded text or its focus as the edit moved into history");
-expect(page.text(dialog + " h3") === "Earlier" && history()?.textContent === "Design updates", "the sheet and its button count disagree");
+await until(() => card()?.textContent.includes("Applied · Wording only"), "the open history pane stayed pending after the one failed read");
+expect(page.$(".dp") !== null && page.doc.activeElement === text && card().querySelector("pre") === text &&
+  text.textContent === input.edited, "the pane lost the expanded text or its focus as the edit moved into history");
+expect(page.text(".dp").includes("Earlier") && history()?.textContent === "History", "the pane and its button count disagree");
 expect(new URLSearchParams(page.win.location.search).get("revision") === applied.status.request_revision,
-  "the sheet updated before the live proposal was read");
+  "the pane updated before the live proposal was read");
 expect(page.$(".workspace-channel textarea")?.value === words && page.sent("POST", "/team/messages").length === 0,
   "the retry changed or sent the draft");
-page.$(dialog + "-close").click();
-await until(() => !page.$(dialog).open, "the history sheet did not close");
+page.$('.dp button[aria-label="Back to your request"]').click();
+await until(() => page.$(".dp") === null, "the history pane did not close");
 history().click();
-await until(() => page.$(dialog).open && card()?.textContent.includes("Applied · Wording only"),
-  "the applied edit did not appear when reopening the same sheet");
+await until(() => page.$(".dp") !== null && card()?.textContent.includes("Applied · Wording only"),
+  "the applied edit did not appear when reopening the same pane");
 page.close();
 `)
 }

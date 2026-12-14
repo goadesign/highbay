@@ -222,7 +222,7 @@ the passage and its revision to the Project channel.
 When the current design has already been agreed, **Edit document** opens the
 editable text. **Read agreed design** returns to the saved version.
 
-Open **Design updates** from any tab in **Design** to follow
+Open **History** from any tab in **Design** to follow
 what Highbay has saved. **Activity** also shows each update waiting for the
 Architect or being applied. Select **Review answers** to reopen the exact
 answer you saved.
@@ -263,7 +263,7 @@ the updated design is ready, the answer links to the parts that changed.
 Use **Change** to replace a waiting answer. If the Architect has already
 taken it, Highbay asks whether you want to send another answer after that work.
 When several parts of the design changed, follow their links from the receipt
-or open the full result in **Design updates**. Use **Unsent change · Open** to
+or open the full result in **History**. Use **Unsent change · Open** to
 recover words you closed without sending. If the current proposal still asks
 the same question, **Send as a new answer** submits those words as a new update.
 If the question changed, you can read and copy your original words.

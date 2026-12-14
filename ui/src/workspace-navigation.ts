@@ -1,0 +1,99 @@
+// WorkspaceNavigation owns address changes and browser history writes for
+// the views page: ordinary push navigation with its handoff resets, the
+// Current design landing's history replace, and Back/Forward handling.
+// The app shell owns the mutable page state; the host callbacks below are
+// the bridge to it, so this module holds no page state of its own.
+import { addressFromURL, workspaceURL, type WorkspaceAddress } from "./domain/journey";
+import type { StudioSnapshot } from "./types";
+import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
+
+// WorkspaceNavigationHost bridges navigation to the app shell state:
+// the current address and selected change content, the loaded merged
+// design, error and handoff resets, and render/refresh/focus actions.
+export interface WorkspaceNavigationHost {
+  getAddress(): WorkspaceAddress;
+  setAddress(next: WorkspaceAddress): void;
+  getSelected(): SelectedChangeContent | null;
+  setSelected(content: SelectedChangeContent | null): void;
+  getMergedDesign(): StudioSnapshot | null;
+  getSubjectError(): string | null;
+  clearAnswerHandoff(): void;
+  setProposalArrival(arrival: ProposalArrival | undefined): void;
+  clearMergeNotice(): void;
+  clearNavigationErrors(): void;
+  clearReadErrors(): void;
+  clearWakeMessage(): void;
+  resetCompanionSession(): void;
+  focusStage(): void;
+  render(): void;
+  refresh(): void;
+}
+
+// createWorkspaceNavigation builds the address-change functions for one
+// views page instance from its host bridge.
+export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
+  // navigate moves to a new address with a history push entry. It clears
+  // the answer handoff and read errors, swaps the selected change content,
+  // focuses the stage, and refreshes server state unless the move stays
+  // within the already-loaded design or proposal read.
+  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, arrival?: ProposalArrival) {
+    host.clearAnswerHandoff();
+    host.setProposalArrival(arrival);
+    const address = host.getAddress();
+    const selected = host.getSelected();
+    const currentWalk = address.kind === "change" ? address.proposal?.walk : undefined;
+    const nextWalk = next.kind === "change" ? next.proposal?.walk : undefined;
+    const inspect = (address.kind === "change" && address.proposal?.design !== undefined) ||
+      (next.kind === "change" && next.proposal?.design !== undefined);
+    const sameDesignRead = (currentWalk !== undefined || nextWalk !== undefined || inspect) && next.kind === "change" &&
+      content?.brief.change_id === next.id && next.proposal !== undefined &&
+      (next.proposal.revision === content.design?.revision.request_revision ||
+        (next.proposal.design !== undefined && next.proposal.revision === content.earlierDesign?.request_revision));
+    const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" &&
+      host.getMergedDesign() !== null && host.getSubjectError() === null;
+    const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
+      currentWalk.flowKey === nextWalk.flowKey;
+    if (workspaceURL(next) !== workspaceURL(address)) {
+      window.history.pushState(null, "", workspaceURL(next));
+    }
+    host.setAddress(next);
+    if (next.kind !== "project") host.clearMergeNotice();
+    host.setSelected(content);
+    host.clearNavigationErrors();
+    host.clearWakeMessage();
+    host.render();
+    if (!sameWalkFlow) host.focusStage();
+    if (!sameDesignRead && !sameMergedRead) host.refresh();
+  }
+
+  // replaceAddress rewrites the current history entry instead of pushing a
+  // new one. Only the Current design landing uses it, when the landing
+  // resolves to its first tab with content on arrival. It deliberately
+  // carries none of navigate's handoff resets: the landing fires only with
+  // a loaded design and no subject error already in place, the merged
+  // design views read none of the handoff state, and the next ordinary
+  // navigation resets that state as usual. The snapshot is already loaded,
+  // so no refresh is needed either.
+  function replaceAddress(next: WorkspaceAddress) {
+    if (workspaceURL(next) !== workspaceURL(host.getAddress())) {
+      window.history.replaceState(null, "", workspaceURL(next));
+    }
+    host.setAddress(next);
+    host.render();
+  }
+
+  // onPopState reopens the address the reader went Back or Forward to,
+  // clearing the selected content and read errors before refreshing.
+  function onPopState() {
+    host.setAddress(addressFromURL(window.location.search));
+    host.setProposalArrival(undefined);
+    host.setSelected(null);
+    host.clearReadErrors();
+    host.resetCompanionSession();
+    host.clearWakeMessage();
+    host.render();
+    host.refresh();
+  }
+
+  return { navigate, replaceAddress, onPopState };
+}
