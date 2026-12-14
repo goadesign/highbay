@@ -1,5 +1,5 @@
 name: Highbay Go compiler inputs
-description: Restore compiler inputs with one native producer per platform.
+description: Restore compiler inputs, priming the module cache on an exact-key miss so fixture tests never need the network.
 inputs:
   go-version:
     description: Exact toolchain selected by setup-go.
@@ -8,7 +8,7 @@ inputs:
     description: Give this job empty Go caches and skip both archive restores.
     default: 'false'
   reuse-compatible:
-    description: Restore an earlier archive for the same Go toolchain and platform when the exact archive is missing.
+    description: Restore an earlier build archive for the same Go toolchain and platform when the exact archive is missing. The module archive prefix restore is unconditional (the priming step tops it up); this input now gates only the build archive.
     default: 'false'
 outputs:
   modules-hit:
@@ -77,7 +77,10 @@ runs:
       with:
         path: ${{ steps.paths.outputs.modules }}
         key: ${{ steps.paths.outputs.modules-prefix }}${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ steps.paths.outputs.versions }}
-        restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.modules-prefix || '' }}
+        # Prefix restore is unconditional: an older archive (same toolchain
+        # and platform) is topped up by the priming step below, so the first
+        # PR that changes the exact key still resolves from cache in tests.
+        restore-keys: ${{ steps.paths.outputs.modules-prefix }}
     - name: Restore compiled packages
       id: build-reader
       if: inputs.cold != 'true'
@@ -102,3 +105,22 @@ runs:
           echo "At least one Go compiler archive was missing. Timing includes cold preparation." >> "$GITHUB_STEP_SUMMARY"
         fi
         echo "Exact build archive hit: $BUILD_HIT. Exact module archive hit: $MODULES_HIT." >> "$GITHUB_STEP_SUMMARY"
+    # Fixture tidies resolve from the primed cache only and never use the
+    # network, so an exact-key miss (a PR that changes the fixture versions
+    # in testmodule.go/prime.go or any go.mod/go.sum) primes here, where the
+    # network is allowed, instead of failing the tests cold. A
+    # prefix-restored older archive is topped up by the same run; the primed
+    # archive is then published under the exact key so later runs restore
+    # it directly. Cold jobs skip every restore, so their cache-hit outputs
+    # are empty and they prime the same way without publishing.
+    - name: Prime the module cache on an exact-key miss
+      if: steps.module-reader.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: go run ./.github/scripts/modprime </dev/null
+    - name: Save the primed module archive
+      if: inputs.cold != 'true' && steps.module-reader.outputs.cache-hit != 'true'
+      uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: ${{ steps.paths.outputs.modules }}
+        key: ${{ steps.module-reader.outputs.cache-primary-key }}
