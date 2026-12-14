@@ -109,18 +109,13 @@ runs:
     # network, so an exact-key miss (a PR that changes the fixture versions
     # in testmodule.go/prime.go or any go.mod/go.sum) primes here, where the
     # network is allowed, instead of failing the tests cold. A
-    # prefix-restored older archive is topped up by the same run; the primed
-    # archive is then published under the exact key so later runs restore
-    # it directly. Cold jobs skip every restore, so their cache-hit outputs
-    # are empty and they prime the same way without publishing.
+    # prefix-restored older archive is topped up by the same run. Saving
+    # stays with the compiler-inputs producer on main, so partitions never
+    # race to save; a key-changing PR primes per partition until it merges.
+    # Cold jobs skip every restore, so their cache-hit outputs are empty and
+    # they prime the same way.
     - name: Prime the module cache on an exact-key miss
       if: steps.module-reader.outputs.cache-hit != 'true'
       shell: bash
       working-directory: ${{ github.workspace }}
       run: go run ./.github/scripts/modprime </dev/null
-    - name: Save the primed module archive
-      if: inputs.cold != 'true' && steps.module-reader.outputs.cache-hit != 'true'
-      uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-      with:
-        path: ${{ steps.paths.outputs.modules }}
-        key: ${{ steps.module-reader.outputs.cache-primary-key }}

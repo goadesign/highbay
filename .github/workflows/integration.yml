@@ -410,12 +410,6 @@ jobs:
           echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Run the zero-LLM UX scenarios in Chromium
         run: bash .github/scripts/ux-scenarios.sh </dev/null
-      - name: Save the browser compiler archive
-        if: ${{ !cancelled() && inputs.cold != true && steps.browser-restore.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ${{ steps.browser-inputs.outputs.paths }}
-          key: ${{ steps.browser-inputs.outputs.key }}
 
   opt-in:
     name: Full / opt-in (Linux)
