@@ -21,6 +21,9 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/abspath"
+
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 )
 
 type (
@@ -65,8 +68,13 @@ var fixedFixtureDirs = []string{
 // PrimeCache downloads the committed test module profiles, runs go mod tidy in
 // temporary directories without go.sum for every synthetic test module profile
 // in PrimeProfiles (populating both $GOMODCACHE/cache/download and
-// $GOMODCACHE/cache/download/sumdb/sum.golang.org), and compiles each profile
-// with verify/candidate.Build's exact offline -trimpath flags into $GOCACHE.
+// $GOMODCACHE/cache/download/sumdb/sum.golang.org), downloads every module
+// version named in the root, testdata, and profile module graphs (so
+// snapshot subsets that select lower graph versions still resolve offline),
+// compiles each profile with verify/candidate.Build's exact offline
+// -trimpath flags into $GOCACHE, and finally deletes the extracted module
+// trees so the saved cache is the download cache alone (the extracted trees
+// are several times the zip bytes and Go re-extracts on demand).
 func PrimeCache() (err error) {
 	root, err := repoRoot()
 	if err != nil {
@@ -115,7 +123,248 @@ func PrimeCache() (err error) {
 			}
 		}
 	}
+	if err := primeGraphVersions(root, tmpRoot, profiles); err != nil {
+		return err
+	}
+	if err := removeExtractedModules(tc.modCache); err != nil {
+		return fmt.Errorf("remove extracted module trees: %w", err)
+	}
 	return nil
+}
+
+// removeExtractedModules deletes every extracted module tree under modCache,
+// keeping only cache/download (zips, info and mod files, and sumdb tiles).
+// Extracted trees duplicate the zips several times over; Go extracts from
+// the download cache on demand, so a download-only cache resolves and builds
+// identically while fitting the hosted cache size budget.
+func removeExtractedModules(modCache string) error {
+	return filepath.WalkDir(modCache, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == modCache {
+			return nil
+		}
+		if path == filepath.Join(modCache, "cache") {
+			return filepath.SkipDir
+		}
+		if entry.IsDir() && strings.Contains(entry.Name(), "@") {
+			// Extracted trees are read-only; make the subtree writable so
+			// removal can unlink its files.
+			if err := filepath.WalkDir(path, func(p string, d os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if d.IsDir() {
+					return os.Chmod(p, 0o700)
+				}
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := os.RemoveAll(path); err != nil {
+				return err
+			}
+			return filepath.SkipDir
+		}
+		return nil
+	})
+}
+
+// primeGraphVersions downloads every module version named in the module graph
+// of the root module, the fixed testdata modules, and every primed profile.
+// Profile downloads cover selected versions only, but fixture snapshots pin
+// subsets of a profile's roots, so minimal version selection can select a
+// lower version than any profile does (for example
+// github.com/golang/protobuf v1.5.0, the minimum the Goa graph requires,
+// where profiles select v1.5.4), and readonly `go list -m all` needs the
+// .info file of every graph module. Downloading the union of graph versions
+// makes the primed download cache a closed set for snapshot resolution:
+// selected versions, graph-only versions, and tidy version queries all
+// answer from cache. The requires of selected modules, and of the modules
+// those requires discover, are downloaded too, because pruned module graphs
+// omit test dependencies of imported packages that `go mod tidy` loads.
+func primeGraphVersions(root, tmpRoot string, profiles []PrimeProfile) error {
+	dirs := []string{root}
+	for _, rel := range fixedFixtureDirs {
+		if rel != "." {
+			dirs = append(dirs, filepath.Join(root, filepath.FromSlash(rel)))
+		}
+	}
+	for i, profile := range profiles {
+		dirs = append(dirs, filepath.Join(tmpRoot, fmt.Sprintf("%02d-%s", i, profile.Name)))
+	}
+	// The graphs name their own main modules with a zero pseudo-version;
+	// those are local directories, not downloadable modules.
+	mainModules := map[string]struct{}{}
+	for _, dir := range dirs {
+		if name, err := goModModulePath(dir); err == nil {
+			mainModules[name] = struct{}{}
+		}
+	}
+	versions := map[string]struct{}{}
+	for _, dir := range dirs {
+		cmd := exec.Command("go", "mod", "graph")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=readonly", "GOTOOLCHAIN=local")
+		out, err := cmd.Output()
+		if err != nil {
+			return fmt.Errorf("go mod graph in %s: %w", dir, err)
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			for _, token := range strings.Fields(line) {
+				at := strings.LastIndex(token, "@")
+				if at <= 0 || !strings.HasPrefix(token[at+1:], "v") {
+					continue
+				}
+				if _, isMain := mainModules[token[:at]]; !isMain {
+					versions[token] = struct{}{}
+				}
+			}
+		}
+	}
+	list := make([]string, 0, len(versions))
+	for version := range versions {
+		list = append(list, version)
+	}
+	if err := downloadModuleVersions(root, list); err != nil {
+		return err
+	}
+	// Pruned module graphs omit requirements that no imported package
+	// needs, which includes test dependencies of imported packages that
+	// `go mod tidy` nevertheless loads (for example sdk/metric's tests
+	// import otel/metric/x). Download the require directives of the
+	// selected modules (the build lists of the same directories), then
+	// one more pass over what those requires discover, because packages
+	// imported by those tests resolve their own imports from the go.mod
+	// files of the modules providing them. Bounding the closure to
+	// selected modules plus one discovery pass keeps the primed cache
+	// proportional to the build lists instead of every historical
+	// version named in any graph.
+	modCache, err := goEnvValue("GOMODCACHE")
+	if err != nil {
+		return fmt.Errorf("prime graph versions: %w", err)
+	}
+	selected := map[string]struct{}{}
+	for _, dir := range dirs {
+		cmd := exec.Command("go", "list", "-m", "all")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=readonly", "GOTOOLCHAIN=local")
+		out, err := cmd.Output()
+		if err != nil {
+			return fmt.Errorf("prime graph versions: go list -m all in %s: %w", dir, err)
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				continue
+			}
+			version := fields[1]
+			if version == "=>" && len(fields) >= 4 {
+				version = fields[3]
+			}
+			if _, isMain := mainModules[fields[0]]; !isMain && strings.HasPrefix(version, "v") {
+				selected[fields[0]+"@"+version] = struct{}{}
+			}
+		}
+	}
+	known := versions
+	var discovered []string
+	for pass := 0; pass < 2; pass++ {
+		var seeds []string
+		if pass == 0 {
+			for modver := range selected {
+				seeds = append(seeds, modver)
+			}
+		} else {
+			seeds = discovered
+		}
+		requires, err := modRequires(modCache, seeds, mainModules)
+		if err != nil {
+			return err
+		}
+		discovered = nil
+		for _, key := range requires {
+			if _, seen := known[key]; !seen {
+				known[key] = struct{}{}
+				discovered = append(discovered, key)
+			}
+		}
+		if len(discovered) == 0 {
+			return nil
+		}
+		if err := downloadModuleVersions(root, discovered); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// modRequires returns the module@version keys named by the require
+// directives of the given modules' cached go.mod files, skipping the given
+// main module paths.
+func modRequires(modCache string, seeds []string, mainModules map[string]struct{}) ([]string, error) {
+	var requires []string
+	for _, modver := range seeds {
+		path, version, ok := strings.Cut(modver, "@")
+		if !ok {
+			continue
+		}
+		escaped, err := module.EscapePath(path)
+		if err != nil {
+			return nil, fmt.Errorf("prime graph versions: escape %s: %w", path, err)
+		}
+		modFile := filepath.Join(modCache, "cache", "download", filepath.FromSlash(escaped), "@v", version+".mod")
+		data, err := os.ReadFile(modFile)
+		if err != nil {
+			return nil, fmt.Errorf("prime graph versions: read %s: %w", modFile, err)
+		}
+		parsed, err := modfile.Parse(modver, data, nil)
+		if err != nil {
+			return nil, fmt.Errorf("prime graph versions: parse %s: %w", modver, err)
+		}
+		for _, req := range parsed.Require {
+			if _, isMain := mainModules[req.Mod.Path]; !isMain {
+				requires = append(requires, req.Mod.Path+"@"+req.Mod.Version)
+			}
+		}
+	}
+	return requires, nil
+}
+
+// downloadModuleVersions downloads the given module@version pairs in chunks
+// that stay well under argv limits. It runs from the root module so
+// resolution uses the priming environment, and wraps failures with the chunk
+// size instead of echoing hundreds of module arguments.
+func downloadModuleVersions(root string, list []string) error {
+	for len(list) > 0 {
+		n := min(len(list), 400)
+		args := append([]string{"mod", "download"}, list[:n]...)
+		cmd := exec.Command("go", args...)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=readonly", "GOTOOLCHAIN=local")
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("prime graph versions (%d modules): %w: %s", n, err, strings.TrimSpace(stderr.String()))
+		}
+		list = list[n:]
+	}
+	return nil
+}
+
+// goModModulePath reads the module path declared by the go.mod in dir.
+func goModModulePath(dir string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if fields := strings.Fields(line); len(fields) >= 2 && fields[0] == "module" {
+			return fields[1], nil
+		}
+	}
+	return "", fmt.Errorf("no module directive in %s/go.mod", dir)
 }
 
 // PrimeProfiles returns the synthetic module definitions covering every

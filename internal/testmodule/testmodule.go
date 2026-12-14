@@ -228,14 +228,28 @@ func offlineTidyEnv(env []string) ([]string, error) {
 			proxySeen = true
 			value := strings.TrimPrefix(entry, "GOPROXY=")
 			if value == "" || value == "off" || proxyValueIsNetwork(value) {
-				if proxyEntry == "" {
-					proxy, err := DownloadCacheProxy()
-					if err != nil {
-						return nil, err
+				// Keep any file-proxy entries a caller installed (a
+				// synthetic-module proxy ahead of the cache download
+				// directory) and drop only the network entries; fall
+				// back to the download-cache proxy when none remain.
+				var files []string
+				for _, token := range strings.Split(value, ",") {
+					if strings.HasPrefix(strings.TrimSpace(token), "file://") {
+						files = append(files, strings.TrimSpace(token))
 					}
-					proxyEntry = "GOPROXY=" + proxy
 				}
-				env[i] = proxyEntry
+				if len(files) > 0 {
+					env[i] = "GOPROXY=" + strings.Join(files, ",")
+				} else {
+					if proxyEntry == "" {
+						proxy, err := DownloadCacheProxy()
+						if err != nil {
+							return nil, err
+						}
+						proxyEntry = "GOPROXY=" + proxy
+					}
+					env[i] = proxyEntry
+				}
 			}
 		case strings.HasPrefix(entry, "GONOSUMDB="):
 			sumSeen = true

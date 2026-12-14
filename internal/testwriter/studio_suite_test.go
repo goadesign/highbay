@@ -5,6 +5,7 @@
 package testwriter
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -35,7 +36,7 @@ import (
 //   - Check refuses committed or untracked go.work files in the copy.
 func TestStudioSuitePrepareAndCheckEnforcesIsolation(t *testing.T) {
 	skipInShortMode(t)
-	const localHighbayVer = "v0.99.0-test"
+	const localHighbayVer = "v0.99.0-test-tw"
 	highbaySum := configureLocalHighbayProxy(t, localHighbayVer)
 
 	// The starter resolves the same Highbay version in both modules before
@@ -331,11 +332,14 @@ func (*Hooks) PingOK(context.Context) (eval.Result, error) {
 // temporary file:// GOPROXY module backed only by the host's existing module
 // cache (primed in CI by modprime), returning the exact go.sum lines for the
 // synthetic module version so Studio eval/ fixtures compile against current
-// verify/suite without local replace directives or polluting the host's
-// GOMODCACHE. The proxy chain has no network fallback and tidy skips sumdb
-// verification (runGoModTidyInDir): the synthetic module's sums are the
-// exact lines returned here, and every other module must already be in the
-// cache — a miss fails the test instead of downloading.
+// verify/suite without local replace directives. The host cache is shared,
+// never copied: fixture commands keep the ambient GOMODCACHE, whose primed
+// extracted trees need no writes, and cleanup removes only the synthetic
+// module version this test downloaded into it. The proxy chain has no
+// network fallback and tidy skips sumdb verification
+// (runGoModTidyInDir): the synthetic module's sums are the exact lines
+// returned here, and every other module must already be in the cache — a
+// miss fails the test instead of downloading.
 func configureLocalHighbayProxy(t *testing.T, ver string) string {
 	t.Helper()
 	goEnvVal := func(name string) string {
@@ -412,27 +416,34 @@ func configureLocalHighbayProxy(t *testing.T, ver string) string {
 	})
 	require.NoError(t, err)
 
-	tmpCache := t.TempDir()
+	// Share the host cache instead of copying it into a temp GOMODCACHE:
+	// primed extracted trees serve every real module read-only, so a run
+	// writes only the synthetic module's download and extraction. Cleanup
+	// removes exactly that residue (chmod first: extracted trees are
+	// read-only).
 	t.Cleanup(func() {
-		walkErr := filepath.WalkDir(tmpCache, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return nil
+		modVerDir := filepath.Join(origCache, "cache", "download", "github.com", "goadesign", "highbay", "@v")
+		for _, ext := range []string{".info", ".lock", ".mod", ".zip", ".ziphash"} {
+			if err := os.Remove(filepath.Join(modVerDir, ver+ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				t.Logf("remove synthetic module cache file: %v", err)
 			}
-			mode := fs.FileMode(0o600)
-			if d.IsDir() {
-				mode = 0o700
-			}
-			if chErr := os.Chmod(p, mode); chErr != nil {
-				t.Logf("chmod %s: %v", p, chErr)
+		}
+		extracted := filepath.Join(origCache, "github.com", "goadesign", "highbay@"+ver)
+		if err := filepath.WalkDir(extracted, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				if chErr := os.Chmod(p, 0o700); chErr != nil {
+					t.Logf("chmod synthetic module tree: %v", chErr)
+				}
 			}
 			return nil
-		})
-		if walkErr != nil {
-			t.Logf("walk temp modcache: %v", walkErr)
+		}); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Logf("walk synthetic module tree: %v", err)
+		}
+		if err := os.RemoveAll(extracted); err != nil {
+			t.Logf("remove synthetic module tree: %v", err)
 		}
 	})
 	proxy := "file://" + filepath.Join(origCache, "cache", "download") + ",file://" + proxyDir
-	t.Setenv("GOMODCACHE", tmpCache)
 	t.Setenv("GOPROXY", proxy)
 	return fmt.Sprintf("github.com/goadesign/highbay %s %s\ngithub.com/goadesign/highbay %s/go.mod %s\n", ver, zipHash, ver, modHash)
 }
