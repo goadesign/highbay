@@ -12608,7 +12608,7 @@ test("agreement blocker person text names evaluation states plainly", () => {
   );
   assert.equal(
     agreementBlockerPersonText({ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }),
-    "Highbay is still checking the design.",
+    "Highbay is checking the design…",
   );
   assert.equal(
     agreementBlockerPersonText({ kind: "decision", message: "choose an option before confirming Agreement" }),

@@ -475,7 +475,7 @@ export function agreementBlockerPersonText(blocker: StudioAgreementBlocker): str
     case "evaluation_not_run":
       return "Highbay hasn't checked the design yet.";
     case "evaluation_running":
-      return "Highbay is still checking the design.";
+      return "Highbay is checking the design…";
     default:
       return blocker.message;
   }

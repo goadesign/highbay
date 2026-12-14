@@ -164,8 +164,9 @@ export function ProposalView({
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
-  const evaluationRunning = blockers.some(({ kind }) => kind === "evaluation_running");
-  const checksLabel = evaluationRunning ? "Highbay is checking the design…"
+  const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
+  const evaluationRunning = runningBlocker !== undefined;
+  const checksLabel = runningBlocker !== undefined ? agreementBlockerPersonText(runningBlocker)
     : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft."
     : "Agreement opens after the design checks pass.";
   const savedAnswers = new Map<string, "pending" | "applying">();
