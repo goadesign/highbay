@@ -9922,6 +9922,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "rail pane top travels from its resting position to the app bar on the window scroll timeline");
   assert.ok(/--dp-overlay-width:\s*480px/.test(css),
     "overlay place width is the 480px token hosts inset their canvases by");
+  assert.ok(/\.ui-button\[data-variant=(?:"ghost"|ghost)\]\[aria-pressed=(?:"true"|true)\]/.test(css),
+    "pressed ghost buttons (History while its pane is open) carry the pressed style");
 });
 
 test("DetailPane places derive the desktop close control from the place and always carry returnTo", () => {

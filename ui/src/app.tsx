@@ -686,7 +686,8 @@ export function bootstrapViewsPage() {
     const pendingUpdates = changeUpdates?.pending_count ?? 0;
     const readingReceipt = address.kind === "change" && address.proposal?.receipt !== undefined;
     const historyButton = card === undefined || changeUpdates === undefined ? undefined : (
-      <Button variant="ghost" onClick={() => companion.showDesignUpdates(card.change_id)}>
+      <Button variant="ghost" aria-pressed={companion.state.openDesignUpdates?.changeID === card.change_id}
+        onClick={() => companion.toggleDesignUpdates(card.change_id)}>
         {pendingUpdates > 0 && !readingReceipt ? `History · ${pendingUpdates} pending` : "History"}
       </Button>
     );

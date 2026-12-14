@@ -779,6 +779,30 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       }
       await settled();
       await atRest("dock-open");
+      // History shows pressed while its pane is open, and not after
+      // Back or after clicking the button again (toggle-to-close).
+      const historyButton = `Array.from(document.querySelectorAll("main button")).find((el) => el.textContent.trim().startsWith("History"))`;
+      const historyPane = `Array.from(document.querySelectorAll(".dp")).find((el) => el.querySelector("h2")?.textContent === "History")`;
+      const historyPressed = () => evaluate(geometryTab, `(${historyButton})?.getAttribute("aria-pressed")`);
+      await evaluate(geometryTab, `(${historyButton}).click(), true`);
+      if ((await until(geometryTab, `${historyPane} !== undefined`)).timed_out) {
+        throw new Error(name + ": the History pane did not open");
+      }
+      if ((await historyPressed()) !== "true") {
+        throw new Error(name + ": History did not show pressed while its pane is open");
+      }
+      await evaluate(geometryTab, `(${historyPane}).querySelector('button[aria-label="Back to your request"]').click(), true`);
+      if ((await until(geometryTab, `${historyPane} === undefined && (${historyButton})?.getAttribute("aria-pressed") !== "true"`)).timed_out) {
+        throw new Error(name + ": Back did not close History or unpress its button");
+      }
+      await evaluate(geometryTab, `(${historyButton}).click(), true`);
+      if ((await until(geometryTab, `${historyPane} !== undefined && (${historyButton})?.getAttribute("aria-pressed") === "true"`)).timed_out) {
+        throw new Error(name + ": History did not reopen pressed on toggle");
+      }
+      await evaluate(geometryTab, `(${historyButton}).click(), true`);
+      if ((await until(geometryTab, `${historyPane} === undefined && (${historyButton})?.getAttribute("aria-pressed") !== "true"`)).timed_out) {
+        throw new Error(name + ": clicking History again did not close its pane");
+      }
       await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
       await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
     await evaluate(geometryTab, "window.scrollTo(0, 0), true");
