@@ -2126,8 +2126,9 @@ type (
 		PreviousTarget *BuildTarget
 		// The saved setup outcome for the newest target.
 		Setup *BuildTargetSetup
-		// Work the build is doing or the next outcome the owner can act on. Pause is
-		// recorded independently.
+		// Work the build is doing or the next outcome the owner can act on. In
+		// verification_unreadable, the latest result could not be read and the owner
+		// can verify the current target again. Pause is recorded independently.
 		Phase string
 		// Whether Highbay has paused build assignment and checks for the target.
 		Paused bool
@@ -2158,6 +2159,9 @@ type (
 		// The earlier failed attempt whose repair is being checked. Omitted when that
 		// attempt is still the newest or when the repaired inputs pass.
 		RepairAttempt *VerificationAttempt
+	}
+	// BuildVerificationUnreadable is a nested type used by the generated JSON contract.
+	BuildVerificationUnreadable = struct {
 	}
 	// BuildWorker is a nested type used by the generated JSON contract.
 	BuildWorker = struct {
@@ -3692,12 +3696,11 @@ type (
 		// the reason. The approval stands as recorded; get_build never drops it
 		// silently. Absent when there is no recorded approval or its run still reads.
 		UnverifiedApproval *UnverifiedApproval
-		// Whether the user has taken this build: building until a verification of it
-		// passes; passed with the commits to merge; merged once the branch checked out
-		// in the project folder holds the commits of one passed run, the builder's
-		// and, for written tests, the tests'; dropped once the user dropped it. A
-		// project has one open build, and another change is built only once it is
-		// merged or dropped.
+		// Whether the user has taken this build: building until a verification passes,
+		// verification_unreadable when the latest result cannot be read, passed with
+		// the commits to merge, merged once the project's checked-out branch holds the
+		// commits of one passed run, or dropped after the user drops it. The project
+		// can start a new build after the open build is merged or dropped.
 		Taking BuildDisposition
 	}
 	// StoryActor is a nested type used by the generated JSON contract.

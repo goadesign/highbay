@@ -8231,7 +8231,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
 
   // WorkspaceBuildStage wires "Run verification now" to verify_build_target and shows inline error notices.
   const sentBuildOps = [];
-  const stageEl = buildStage.WorkspaceBuildStage({
+  const stageProps = {
     workspace: {
       version: "v1",
       team: {
@@ -8267,7 +8267,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onNavigate: () => {},
     onRefresh: () => {},
     onUpdateBuild: (op) => sentBuildOps.push(op),
-  });
+  };
+  const stageEl = buildStage.WorkspaceBuildStage(stageProps);
   assert.equal(stageEl.props.recovery.action, "Run verification now");
   assert.ok(stageEl.props.recovery.reason.includes("Automatic verification could not start: Docker daemon is not running"));
   stageEl.props.recovery.recover();
@@ -8278,6 +8279,24 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const stageHtml = renderToStaticMarkup(stageEl);
   assert.ok(stageHtml.includes("Run verification now") && stageHtml.includes("Docker daemon is still starting"),
     "Build stage renders both retry button and inline rejected-retry error");
+
+  const unreadableTarget = {
+    ...failedAutoVerifyTarget, phase: "verification_unreadable", auto_verify_failure: undefined,
+  };
+  const unreadableStage = buildStage.WorkspaceBuildStage({
+    ...stageProps,
+    workspace: { ...stageProps.workspace, open_build: { ...openBuild, target_progress: unreadableTarget } },
+    heading: buildModel.buildHeading(openBuild, unreadableTarget),
+    work: buildModel.buildStageWork(unreadableTarget, null, [], []),
+    buildError: undefined,
+  });
+  const unreadableHTML = renderToStaticMarkup(unreadableStage);
+  assert.match(unreadableHTML, /Verification result unavailable/);
+  assert.match(unreadableHTML, />Check again<\/button>/);
+  assert.doesNotMatch(unreadableHTML, /Verification is starting automatically|The build is no longer open/);
+  unreadableStage.props.recovery.recover();
+  assert.deepEqual(JSON.parse(JSON.stringify(sentBuildOps.at(-1))),
+    { operation: "verify_build_target", payload: { target_id: "tgt-1" } });
 
   // BuildTestFindings stays channel-first without duplicating raw terminal buttons.
   const findingsHtml = renderToStaticMarkup(React.createElement(buildView.BuildTestFindings, {

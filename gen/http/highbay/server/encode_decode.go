@@ -16815,6 +16815,15 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 			u := res.Taking
 			u.SetBuilding((*BuildBuildingResponseBody)(obj))
 			res.Taking = u
+		case "verification_unreadable":
+			actual, _ := v.Taking.AsVerificationUnreadable()
+			var obj *BuildVerificationUnreadableResponseBody
+			if actual != nil {
+				obj = marshalHighbayBuildVerificationUnreadableToBuildVerificationUnreadableResponseBody(actual)
+			}
+			u := res.Taking
+			u.SetVerificationUnreadable((*BuildVerificationUnreadableResponseBody)(obj))
+			res.Taking = u
 		case "passed":
 			actual, _ := v.Taking.AsPassed()
 			var obj *BuildPassedResponseBody
@@ -17108,6 +17117,15 @@ func marshalHighbayTestCoverageStatementToTestCoverageStatementResponseBody(v *h
 // type *BuildBuildingResponseBody from a value of type *highbay.BuildBuilding.
 func marshalHighbayBuildBuildingToBuildBuildingResponseBody(v *highbay.BuildBuilding) *BuildBuildingResponseBody {
 	res := &BuildBuildingResponseBody{}
+
+	return res
+}
+
+// marshalHighbayBuildVerificationUnreadableToBuildVerificationUnreadableResponseBody
+// builds a value of type *BuildVerificationUnreadableResponseBody from a value
+// of type *highbay.BuildVerificationUnreadable.
+func marshalHighbayBuildVerificationUnreadableToBuildVerificationUnreadableResponseBody(v *highbay.BuildVerificationUnreadable) *BuildVerificationUnreadableResponseBody {
+	res := &BuildVerificationUnreadableResponseBody{}
 
 	return res
 }

@@ -318,8 +318,7 @@ func (c *ControlPlane) buildForVerificationStart(
 	ctx context.Context, principal Principal, workspace string, held buildFile, targetID string,
 ) (buildFile, error) {
 	if principal.Kind == CallerUser {
-		saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
-		return saved, err
+		return c.buildTargetForVerification(ctx, workspace, targetID)
 	}
 	current, err := c.verificationBuild(principal, held.ChangeID, held.RequestRevision)
 	if err != nil {

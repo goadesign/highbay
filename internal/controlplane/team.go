@@ -828,11 +828,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		anyPassed := false
 		if c.runsDir != "" {
 			var err error
-			// Damaged runs do not count as in-flight or passed below;
-			// assignments are still delivered from the readable runs,
-			// except that an unknown latest result (damage naming this
-			// target newer than its newest readable run) creates no
-			// work from an older result.
+			// Readable runs inform delivery. Unknown latest evidence
+			// blocks work derived from an older result.
 			runs, damaged, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
 			if err != nil {
 				return TeamAssignments{}, err
@@ -975,9 +972,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
 			return TeamAssignments{}, err
 		}
-		// Held damage makes the disposition unreadable here, but
-		// assignments are delivered from the readable runs above: the
-		// build simply is not reported merged on this read.
 		result.Merged = err == nil && state.Taking.Kind() == genhighbay.BuildDispositionKindMerged
 		if result.Merged {
 			result.BuilderHasWork = false

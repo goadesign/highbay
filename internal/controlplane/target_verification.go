@@ -34,7 +34,7 @@ func (c *ControlPlane) VerifyBuildTarget(
 	defer span.End()
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
-	saved, _, err := c.buildAtTarget(ctx, workspace, string(p.TargetID))
+	saved, err := c.buildTargetForVerification(ctx, workspace, string(p.TargetID))
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, targetVerificationRefusal(span, err)
@@ -91,13 +91,14 @@ func (c *ControlPlane) ListTargetVerifications(
 		}
 		list.UnreadableRuns = append(list.UnreadableRuns, row)
 	}
-	// The flag follows approval's own scope: approving this target
-	// refuses exactly when LatestTargetRequest for the target refuses on
-	// a damaged run, so the Overview warns exactly when Approve would
-	// refuse — never over damage belonging to another target of the
-	// build, and never silent over damage holding this target.
-	if _, _, err := verifyrun.LatestTargetRequest(c.runsDir, principal.ID, string(p.TargetID)); err != nil {
-		list.UnreadableHoldsApproval = true
+	// Judge this target's results first. Approval's request-only read also
+	// catches damaged requests still naming the target whose build
+	// fields no longer allow attribution to this numbered history.
+	targetID := string(p.TargetID)
+	list.UnreadableHoldsApproval = verifyrun.TargetLatestUnknown(runs, damaged, targetID)
+	if !list.UnreadableHoldsApproval {
+		_, _, err := verifyrun.LatestTargetRequest(c.runsDir, principal.ID, targetID)
+		list.UnreadableHoldsApproval = err != nil
 	}
 	if len(damaged) > 0 {
 		// The readable runs are listed; the damaged record stays off the
@@ -146,6 +147,17 @@ func (c *ControlPlane) ListTargetVerifications(
 		return nil, targetVerificationRefusal(span, errors.New("the run recorded by the merged build is missing"))
 	}
 	return list, nil
+}
+
+// buildTargetForVerification permits checking the same saved candidate when
+// its latest evidence cannot be read. It still refuses a replaced target or
+// one known to be closed. The caller holds the card lock.
+func (c *ControlPlane) buildTargetForVerification(ctx context.Context, workspace, targetID string) (buildFile, error) {
+	saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
+	if errors.Is(err, errLatestVerificationUnreadable) {
+		return saved, nil
+	}
+	return saved, err
 }
 
 // targetVerificationBuild finds the numbered build that accepted this target.

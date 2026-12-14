@@ -235,8 +235,8 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Attribute("target", BuildTarget, "Newest accepted target, including one whose setup is still underway.")
 	Attribute("previous_target", BuildTarget, "Earlier published target when workers are still on it while the newest target is prepared.")
 	Attribute("setup", BuildTargetSetup, "The saved setup outcome for the newest target.")
-	Attribute("phase", String, "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.", func() {
-		Enum("preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready")
+	Attribute("phase", String, "Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.", func() {
+		Enum("preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready")
 	})
 	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")

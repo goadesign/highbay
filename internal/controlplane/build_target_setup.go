@@ -166,8 +166,11 @@ func (c *ControlPlane) readBuildTarget(
 	if !found {
 		return nil, genhighbay.MakeUnavailable(errors.New("open build has no change card"))
 	}
-	reviewReady := passingTargetRun(saved, eligibleBuildRuns(saved, runs)) != nil
-	return c.targetProgress(saved, record, observed, runs, reviewReady)
+	disposition := genhighbay.BuildDispositionKindBuilding
+	if passingTargetRun(saved, eligibleBuildRuns(saved, runs)) != nil {
+		disposition = genhighbay.BuildDispositionKindPassed
+	}
+	return c.targetProgress(saved, record, observed, runs, disposition)
 }
 
 // restartBuildSetup records the owner's retry before resuming preparation and

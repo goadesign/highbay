@@ -14263,7 +14263,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("phase")},
 		JSONType:    "string",
-		Description: "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.",
+		Description: "Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -16709,7 +16709,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
 		JSONType:    "object",
-		Description: "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.",
+		Description: "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -16728,6 +16728,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"building",
+			"verification_unreadable",
 			"passed",
 			"merged",
 			"dropped",
@@ -16745,6 +16746,21 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
 				Value:         "building",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
+		JSONType:    "object",
+		Description: "Highbay could not read the latest verification for this build's current target. The open build remains available so the owner can verify the same target again. Decisions that require a passing result wait for readable evidence.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
+				Value:         "verification_unreadable",
 			},
 		},
 	},
@@ -75251,7 +75267,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 		case "taking":
 			if err := validateGetBuildResultStartedBuildTransportTakingJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.",
+				typed[key], "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
 			); err != nil {
 				return err
 			}
@@ -75800,7 +75816,7 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"building", "passed", "merged", "dropped"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"building", "verification_unreadable", "passed", "merged", "dropped"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -75811,6 +75827,8 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	switch discriminator {
 	case "building":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "verification_unreadable":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "passed":
 		return validateGetBuildResultBuildPassedTransportJSONValue(path, branch, "")
 	case "merged":
@@ -75818,7 +75836,7 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	case "dropped":
 		return validateGetBuildResultBuildDroppedTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"building", "passed", "merged", "dropped"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"building", "verification_unreadable", "passed", "merged", "dropped"})
 	}
 }
 
@@ -76092,7 +76110,7 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 		case "phase":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.",
+				typed[key], "Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.",
 			); err != nil {
 				return err
 			}
@@ -87628,6 +87646,15 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		u := res.Taking
 		u.SetBuilding((*BuildBuilding)(obj))
 		res.Taking = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *BuildVerificationUnreadable
+		if actual != nil {
+			obj = decodeBuildVerificationUnreadableTransportToBuildVerificationUnreadable(actual)
+		}
+		u := res.Taking
+		u.SetVerificationUnreadable((*BuildVerificationUnreadable)(obj))
+		res.Taking = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
 		var obj *BuildPassed
@@ -88176,6 +88203,11 @@ func decodeBuildBuildingTransportToBuildBuilding(v *toolhttp.BuildBuildingTransp
 
 	return res
 }
+func decodeBuildVerificationUnreadableTransportToBuildVerificationUnreadable(v *toolhttp.BuildVerificationUnreadableTransport) *BuildVerificationUnreadable {
+	res := &BuildVerificationUnreadable{}
+
+	return res
+}
 func decodeBuildPassedTransportToBuildPassed(v *toolhttp.BuildPassedTransport) *BuildPassed {
 	res := &BuildPassed{
 		RunID:           *v.RunID,
@@ -88307,6 +88339,15 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		}
 		u := takingValue
 		u.SetBuilding((*toolhttp.BuildBuildingTransport)(obj))
+		takingValue = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *toolhttp.BuildVerificationUnreadableTransport
+		if actual != nil {
+			obj = encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(actual)
+		}
+		u := takingValue
+		u.SetVerificationUnreadable((*toolhttp.BuildVerificationUnreadableTransport)(obj))
 		takingValue = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
@@ -88879,6 +88920,11 @@ func encodeTestCoverageStatementToTestCoverageStatementTransport(v *TestCoverage
 }
 func encodeBuildBuildingToBuildBuildingTransport(v *BuildBuilding) *toolhttp.BuildBuildingTransport {
 	res := &toolhttp.BuildBuildingTransport{}
+
+	return res
+}
+func encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(v *BuildVerificationUnreadable) *toolhttp.BuildVerificationUnreadableTransport {
+	res := &toolhttp.BuildVerificationUnreadableTransport{}
 
 	return res
 }

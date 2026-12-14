@@ -11184,8 +11184,9 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	PreviousTarget *GetBuildResultBuildTargetTransport `json:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *GetBuildResultBuildTargetSetupTransport `json:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `json:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `json:"paused"`
@@ -11243,8 +11244,8 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 		}
 	}
 	if value.Phase != nil {
-		if !(*value.Phase == "preparing" || *value.Phase == "setup_blocked" || *value.Phase == "implementing" || *value.Phase == "verifying" || *value.Phase == "verification_blocked" || *value.Phase == "verification_failed" || *value.Phase == "repairing" || *value.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*value.Phase == "preparing" || *value.Phase == "setup_blocked" || *value.Phase == "implementing" || *value.Phase == "verifying" || *value.Phase == "verification_blocked" || *value.Phase == "verification_unreadable" || *value.Phase == "verification_failed" || *value.Phase == "repairing" || *value.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range value.RunningAttachedWorkers {
@@ -11397,6 +11398,19 @@ func ValidateGetBuildResultBuildVerificationProgressTransport(value *GetBuildRes
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// GetBuildResultBuildVerificationUnreadableTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildVerificationUnreadableTransport struct {
+}
+
+// ValidateGetBuildResultBuildVerificationUnreadableTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildVerificationUnreadableTransport(value *GetBuildResultBuildVerificationUnreadableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -12261,12 +12275,11 @@ type GetBuildResultStartedBuildTransport struct {
 	// the reason. The approval stands as recorded; get_build never drops it
 	// silently. Absent when there is no recorded approval or its run still reads.
 	UnverifiedApproval *GetBuildResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// Whether the user has taken this build: building until a verification of it
-	// passes; passed with the commits to merge; merged once the branch checked out
-	// in the project folder holds the commits of one passed run, the builder's
-	// and, for written tests, the tests'; dropped once the user dropped it. A
-	// project has one open build, and another change is built only once it is
-	// merged or dropped.
+	// Whether the user has taken this build: building until a verification passes,
+	// verification_unreadable when the latest result cannot be read, passed with
+	// the commits to merge, merged once the project's checked-out branch holds the
+	// commits of one passed run, or dropped after the user drops it. The project
+	// can start a new build after the open build is merged or dropped.
 	Taking *GetBuildResultBuildDispositionTransport `json:"taking"`
 }
 
@@ -42447,21 +42460,23 @@ func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 
 // GetBuildResultBuildDispositionTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultBuildDispositionTransport struct {
-	kind     GetBuildResultBuildDispositionTransportKind
-	Building *GetBuildResultBuildBuildingTransport
-	Passed   *GetBuildResultBuildPassedTransport
-	Merged   *GetBuildResultBuildMergedTransport
-	Dropped  *GetBuildResultBuildDroppedTransport
+	kind                   GetBuildResultBuildDispositionTransportKind
+	Building               *GetBuildResultBuildBuildingTransport
+	VerificationUnreadable *GetBuildResultBuildVerificationUnreadableTransport
+	Passed                 *GetBuildResultBuildPassedTransport
+	Merged                 *GetBuildResultBuildMergedTransport
+	Dropped                *GetBuildResultBuildDroppedTransport
 }
 
 // GetBuildResultBuildDispositionTransportKind identifies the selected branch of GetBuildResultBuildDispositionTransport.
 type GetBuildResultBuildDispositionTransportKind string
 
 const (
-	GetBuildResultBuildDispositionTransportKindBuilding GetBuildResultBuildDispositionTransportKind = "building"
-	GetBuildResultBuildDispositionTransportKindPassed   GetBuildResultBuildDispositionTransportKind = "passed"
-	GetBuildResultBuildDispositionTransportKindMerged   GetBuildResultBuildDispositionTransportKind = "merged"
-	GetBuildResultBuildDispositionTransportKindDropped  GetBuildResultBuildDispositionTransportKind = "dropped"
+	GetBuildResultBuildDispositionTransportKindBuilding               GetBuildResultBuildDispositionTransportKind = "building"
+	GetBuildResultBuildDispositionTransportKindVerificationUnreadable GetBuildResultBuildDispositionTransportKind = "verification_unreadable"
+	GetBuildResultBuildDispositionTransportKindPassed                 GetBuildResultBuildDispositionTransportKind = "passed"
+	GetBuildResultBuildDispositionTransportKindMerged                 GetBuildResultBuildDispositionTransportKind = "merged"
+	GetBuildResultBuildDispositionTransportKindDropped                GetBuildResultBuildDispositionTransportKind = "dropped"
 )
 
 // Kind returns the selected branch.
@@ -42486,6 +42501,25 @@ func (u GetBuildResultBuildDispositionTransport) AsBuilding() (_ *GetBuildResult
 func (u *GetBuildResultBuildDispositionTransport) SetBuilding(value *GetBuildResultBuildBuildingTransport) {
 	u.kind = GetBuildResultBuildDispositionTransportKindBuilding
 	u.Building = value
+}
+
+// NewGetBuildResultBuildDispositionTransportVerificationUnreadable creates GetBuildResultBuildDispositionTransport with its verification_unreadable branch selected.
+func NewGetBuildResultBuildDispositionTransportVerificationUnreadable(value *GetBuildResultBuildVerificationUnreadableTransport) GetBuildResultBuildDispositionTransport {
+	return GetBuildResultBuildDispositionTransport{kind: GetBuildResultBuildDispositionTransportKindVerificationUnreadable, VerificationUnreadable: value}
+}
+
+// AsVerificationUnreadable returns the verification_unreadable branch when it is selected.
+func (u GetBuildResultBuildDispositionTransport) AsVerificationUnreadable() (_ *GetBuildResultBuildVerificationUnreadableTransport, ok bool) {
+	if u.kind != GetBuildResultBuildDispositionTransportKindVerificationUnreadable {
+		return
+	}
+	return u.VerificationUnreadable, true
+}
+
+// SetVerificationUnreadable selects the verification_unreadable branch.
+func (u *GetBuildResultBuildDispositionTransport) SetVerificationUnreadable(value *GetBuildResultBuildVerificationUnreadableTransport) {
+	u.kind = GetBuildResultBuildDispositionTransportKindVerificationUnreadable
+	u.VerificationUnreadable = value
 }
 
 // NewGetBuildResultBuildDispositionTransportPassed creates GetBuildResultBuildDispositionTransport with its passed branch selected.
@@ -42553,6 +42587,11 @@ func (u GetBuildResultBuildDispositionTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
 		}
 		return nil
+	case GetBuildResultBuildDispositionTransportKindVerificationUnreadable:
+		if u.VerificationUnreadable == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
+		}
+		return nil
 	case GetBuildResultBuildDispositionTransportKindPassed:
 		if u.Passed == nil {
 			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
@@ -42571,7 +42610,7 @@ func (u GetBuildResultBuildDispositionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "GetBuildResultBuildDispositionTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultBuildDispositionTransportKindBuilding), string(GetBuildResultBuildDispositionTransportKindPassed), string(GetBuildResultBuildDispositionTransportKindMerged), string(GetBuildResultBuildDispositionTransportKindDropped)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultBuildDispositionTransportKindBuilding), string(GetBuildResultBuildDispositionTransportKindVerificationUnreadable), string(GetBuildResultBuildDispositionTransportKindPassed), string(GetBuildResultBuildDispositionTransportKindMerged), string(GetBuildResultBuildDispositionTransportKindDropped)})
 	}
 }
 
@@ -42584,6 +42623,8 @@ func (u GetBuildResultBuildDispositionTransport) MarshalJSON() ([]byte, error) {
 	switch u.kind {
 	case GetBuildResultBuildDispositionTransportKindBuilding:
 		value = u.Building
+	case GetBuildResultBuildDispositionTransportKindVerificationUnreadable:
+		value = u.VerificationUnreadable
 	case GetBuildResultBuildDispositionTransportKindPassed:
 		value = u.Passed
 	case GetBuildResultBuildDispositionTransportKindMerged:
@@ -59257,6 +59298,12 @@ func encodeBuildVerificationProgressToGetBuildResultBuildVerificationProgressTra
 	return res
 }
 
+func encodeBuildVerificationUnreadableToGetBuildResultBuildVerificationUnreadableTransport(v *highbay.BuildVerificationUnreadable) *GetBuildResultBuildVerificationUnreadableTransport {
+	res := &GetBuildResultBuildVerificationUnreadableTransport{}
+
+	return res
+}
+
 func encodeBuildWorkerBlockNeedsAttentionToGetBuildResultBuildWorkerBlockNeedsAttentionTransport(v *highbay.BuildWorkerBlockBranchNeedsAttention) *GetBuildResultBuildWorkerBlockNeedsAttentionTransport {
 	res := &GetBuildResultBuildWorkerBlockNeedsAttentionTransport{
 		Reason: &v.Reason,
@@ -71031,6 +71078,15 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 		}
 		u := takingValue
 		u.SetBuilding((*GetBuildResultBuildBuildingTransport)(obj))
+		takingValue = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *GetBuildResultBuildVerificationUnreadableTransport
+		if actual != nil {
+			obj = encodeBuildVerificationUnreadableToGetBuildResultBuildVerificationUnreadableTransport(actual)
+		}
+		u := takingValue
+		u.SetVerificationUnreadable((*GetBuildResultBuildVerificationUnreadableTransport)(obj))
 		takingValue = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()

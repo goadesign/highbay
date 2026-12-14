@@ -1510,8 +1510,9 @@ type BuildTargetProgress struct {
 	PreviousTarget *BuildTarget
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetup
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool
@@ -1570,6 +1571,13 @@ type BuildVerificationProgress struct {
 	// The earlier failed attempt whose repair is being checked. Omitted when that
 	// attempt is still the newest or when the repaired inputs pass.
 	RepairAttempt *VerificationAttempt
+}
+
+// Highbay could not read the latest verification for this build's current
+// target. The open build remains available so the owner can verify the same
+// target again. Decisions that require a passing result wait for readable
+// evidence.
+type BuildVerificationUnreadable struct {
 }
 
 // An agreement the owner sees waiting to enter a build.
@@ -5099,12 +5107,11 @@ type StartedBuild struct {
 	// the reason. The approval stands as recorded; get_build never drops it
 	// silently. Absent when there is no recorded approval or its run still reads.
 	UnverifiedApproval *UnverifiedApproval
-	// Whether the user has taken this build: building until a verification of it
-	// passes; passed with the commits to merge; merged once the branch checked out
-	// in the project folder holds the commits of one passed run, the builder's
-	// and, for written tests, the tests'; dropped once the user dropped it. A
-	// project has one open build, and another change is built only once it is
-	// merged or dropped.
+	// Whether the user has taken this build: building until a verification passes,
+	// verification_unreadable when the latest result cannot be read, passed with
+	// the commits to merge, merged once the project's checked-out branch holds the
+	// commits of one passed run, or dropped after the user drops it. The project
+	// can start a new build after the open build is merged or dropped.
 	Taking BuildDisposition
 }
 
@@ -9817,8 +9824,9 @@ type jsonBuildTargetProgressTransport struct {
 	PreviousTarget *jsonBuildTargetTransport `json:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *jsonBuildTargetSetupTransport `json:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `json:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `json:"paused"`
@@ -9876,8 +9884,8 @@ func validatejsonBuildTargetProgressTransport(value *jsonBuildTargetProgressTran
 		}
 	}
 	if value.Phase != nil {
-		if !(*value.Phase == "preparing" || *value.Phase == "setup_blocked" || *value.Phase == "implementing" || *value.Phase == "verifying" || *value.Phase == "verification_blocked" || *value.Phase == "verification_failed" || *value.Phase == "repairing" || *value.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*value.Phase == "preparing" || *value.Phase == "setup_blocked" || *value.Phase == "implementing" || *value.Phase == "verifying" || *value.Phase == "verification_blocked" || *value.Phase == "verification_unreadable" || *value.Phase == "verification_failed" || *value.Phase == "repairing" || *value.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range value.RunningAttachedWorkers {
@@ -10098,6 +10106,19 @@ func validatejsonBuildVerificationProgressTransport(value *jsonBuildVerification
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// jsonBuildVerificationUnreadableTransport stores JSON fields until they have been validated.
+type jsonBuildVerificationUnreadableTransport struct {
+}
+
+// validatejsonBuildVerificationUnreadableTransport checks decoded JSON before it becomes a service value.
+func validatejsonBuildVerificationUnreadableTransport(value *jsonBuildVerificationUnreadableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -19368,12 +19389,11 @@ type jsonStartedBuildTransport struct {
 	// the reason. The approval stands as recorded; get_build never drops it
 	// silently. Absent when there is no recorded approval or its run still reads.
 	UnverifiedApproval *jsonUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// Whether the user has taken this build: building until a verification of it
-	// passes; passed with the commits to merge; merged once the branch checked out
-	// in the project folder holds the commits of one passed run, the builder's
-	// and, for written tests, the tests'; dropped once the user dropped it. A
-	// project has one open build, and another change is built only once it is
-	// merged or dropped.
+	// Whether the user has taken this build: building until a verification passes,
+	// verification_unreadable when the latest result cannot be read, passed with
+	// the commits to merge, merged once the project's checked-out branch holds the
+	// commits of one passed run, or dropped after the user drops it. The project
+	// can start a new build after the open build is merged or dropped.
 	Taking *jsonBuildDispositionTransport `json:"taking"`
 }
 
@@ -28756,8 +28776,8 @@ func validateBuildTargetProgressOriginal(value *BuildTargetProgress) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(value.Phase == "preparing" || value.Phase == "setup_blocked" || value.Phase == "implementing" || value.Phase == "verifying" || value.Phase == "verification_blocked" || value.Phase == "verification_failed" || value.Phase == "repairing" || value.Phase == "review_ready") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.phase", value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+	if !(value.Phase == "preparing" || value.Phase == "setup_blocked" || value.Phase == "implementing" || value.Phase == "verifying" || value.Phase == "verification_blocked" || value.Phase == "verification_unreadable" || value.Phase == "verification_failed" || value.Phase == "repairing" || value.Phase == "review_ready") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.phase", value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 	}
 	for _, e := range value.RunningAttachedWorkers {
 		if e != nil {
@@ -36828,21 +36848,23 @@ func (u *jsonBriefSubmissionStateTransport) UnmarshalJSON(data []byte) error {
 
 // jsonBuildDispositionTransport stores exactly one selected Goa OneOf branch.
 type jsonBuildDispositionTransport struct {
-	kind     jsonBuildDispositionTransportKind
-	Building *jsonBuildBuildingTransport
-	Passed   *jsonBuildPassedTransport
-	Merged   *jsonBuildMergedTransport
-	Dropped  *jsonBuildDroppedTransport
+	kind                   jsonBuildDispositionTransportKind
+	Building               *jsonBuildBuildingTransport
+	VerificationUnreadable *jsonBuildVerificationUnreadableTransport
+	Passed                 *jsonBuildPassedTransport
+	Merged                 *jsonBuildMergedTransport
+	Dropped                *jsonBuildDroppedTransport
 }
 
 // jsonBuildDispositionTransportKind identifies the selected branch of jsonBuildDispositionTransport.
 type jsonBuildDispositionTransportKind string
 
 const (
-	jsonBuildDispositionTransportKindBuilding jsonBuildDispositionTransportKind = "building"
-	jsonBuildDispositionTransportKindPassed   jsonBuildDispositionTransportKind = "passed"
-	jsonBuildDispositionTransportKindMerged   jsonBuildDispositionTransportKind = "merged"
-	jsonBuildDispositionTransportKindDropped  jsonBuildDispositionTransportKind = "dropped"
+	jsonBuildDispositionTransportKindBuilding               jsonBuildDispositionTransportKind = "building"
+	jsonBuildDispositionTransportKindVerificationUnreadable jsonBuildDispositionTransportKind = "verification_unreadable"
+	jsonBuildDispositionTransportKindPassed                 jsonBuildDispositionTransportKind = "passed"
+	jsonBuildDispositionTransportKindMerged                 jsonBuildDispositionTransportKind = "merged"
+	jsonBuildDispositionTransportKindDropped                jsonBuildDispositionTransportKind = "dropped"
 )
 
 // Kind returns the selected branch.
@@ -36867,6 +36889,25 @@ func (u jsonBuildDispositionTransport) AsBuilding() (_ *jsonBuildBuildingTranspo
 func (u *jsonBuildDispositionTransport) SetBuilding(value *jsonBuildBuildingTransport) {
 	u.kind = jsonBuildDispositionTransportKindBuilding
 	u.Building = value
+}
+
+// newjsonBuildDispositionTransportVerificationUnreadable creates jsonBuildDispositionTransport with its verification_unreadable branch selected.
+func newjsonBuildDispositionTransportVerificationUnreadable(value *jsonBuildVerificationUnreadableTransport) jsonBuildDispositionTransport {
+	return jsonBuildDispositionTransport{kind: jsonBuildDispositionTransportKindVerificationUnreadable, VerificationUnreadable: value}
+}
+
+// AsVerificationUnreadable returns the verification_unreadable branch when it is selected.
+func (u jsonBuildDispositionTransport) AsVerificationUnreadable() (_ *jsonBuildVerificationUnreadableTransport, ok bool) {
+	if u.kind != jsonBuildDispositionTransportKindVerificationUnreadable {
+		return
+	}
+	return u.VerificationUnreadable, true
+}
+
+// SetVerificationUnreadable selects the verification_unreadable branch.
+func (u *jsonBuildDispositionTransport) SetVerificationUnreadable(value *jsonBuildVerificationUnreadableTransport) {
+	u.kind = jsonBuildDispositionTransportKindVerificationUnreadable
+	u.VerificationUnreadable = value
 }
 
 // newjsonBuildDispositionTransportPassed creates jsonBuildDispositionTransport with its passed branch selected.
@@ -36934,6 +36975,11 @@ func (u jsonBuildDispositionTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonBuildDispositionTransport")
 		}
 		return nil
+	case jsonBuildDispositionTransportKindVerificationUnreadable:
+		if u.VerificationUnreadable == nil {
+			return goa.MissingFieldError("value", "jsonBuildDispositionTransport")
+		}
+		return nil
 	case jsonBuildDispositionTransportKindPassed:
 		if u.Passed == nil {
 			return goa.MissingFieldError("value", "jsonBuildDispositionTransport")
@@ -36952,7 +36998,7 @@ func (u jsonBuildDispositionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "jsonBuildDispositionTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged), string(jsonBuildDispositionTransportKindDropped)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindVerificationUnreadable), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged), string(jsonBuildDispositionTransportKindDropped)})
 	}
 }
 
@@ -36965,6 +37011,8 @@ func (u jsonBuildDispositionTransport) MarshalJSON() ([]byte, error) {
 	switch u.kind {
 	case jsonBuildDispositionTransportKindBuilding:
 		value = u.Building
+	case jsonBuildDispositionTransportKindVerificationUnreadable:
+		value = u.VerificationUnreadable
 	case jsonBuildDispositionTransportKindPassed:
 		value = u.Passed
 	case jsonBuildDispositionTransportKindMerged:
@@ -37032,6 +37080,15 @@ func (u *jsonBuildDispositionTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonBuildDispositionTransportKindBuilding
 		u.Building = value
+	case string(jsonBuildDispositionTransportKindVerificationUnreadable):
+		var value *jsonBuildVerificationUnreadableTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonBuildDispositionTransportKindVerificationUnreadable
+		u.VerificationUnreadable = value
 	case string(jsonBuildDispositionTransportKindPassed):
 		var value *jsonBuildPassedTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -37060,7 +37117,7 @@ func (u *jsonBuildDispositionTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonBuildDispositionTransportKindDropped
 		u.Dropped = value
 	default:
-		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged), string(jsonBuildDispositionTransportKindDropped)})
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindVerificationUnreadable), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged), string(jsonBuildDispositionTransportKindDropped)})
 	}
 	return u.Validate()
 }
@@ -51632,6 +51689,77 @@ func DecodeBuildVerificationProgress(data []byte) (out *BuildVerificationProgres
 		if body.RepairAttempt != nil {
 			out.RepairAttempt = decodeVerificationAttemptTransportToVerificationAttempt(body.RepairAttempt)
 		}
+	}
+	return out, nil
+}
+
+// EncodeBuildVerificationUnreadable turns a service value into JSON using the field names in the Goa design.
+func EncodeBuildVerificationUnreadable(in *BuildVerificationUnreadable) ([]byte, error) {
+	if err := checkBuildVerificationUnreadableValue(in); err != nil {
+		return nil, fmt.Errorf("encode BuildVerificationUnreadable JSON: %w", err)
+	}
+	var body *jsonBuildVerificationUnreadableTransport
+	{
+		body = &jsonBuildVerificationUnreadableTransport{}
+	}
+	if err := validatejsonBuildVerificationUnreadableTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BuildVerificationUnreadable JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BuildVerificationUnreadable JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBuildVerificationUnreadableValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBuildVerificationUnreadableValue(in *BuildVerificationUnreadable) error {
+	if err := checkBuildVerificationUnreadableValue(in); err != nil {
+		return fmt.Errorf("validate BuildVerificationUnreadable value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BuildVerificationUnreadable")
+	}
+
+	var body *jsonBuildVerificationUnreadableTransport
+	{
+		body = &jsonBuildVerificationUnreadableTransport{}
+	}
+	if err := validatejsonBuildVerificationUnreadableTransport(body); err != nil {
+		return fmt.Errorf("validate BuildVerificationUnreadable value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBuildVerificationUnreadable checks JSON field names from the Goa design and returns a service value.
+func DecodeBuildVerificationUnreadable(data []byte) (out *BuildVerificationUnreadable, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BuildVerificationUnreadable JSON: %w", err)
+	}
+	if err := validateBuildVerificationUnreadableJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BuildVerificationUnreadable JSON: %w", err)
+	}
+	var body *jsonBuildVerificationUnreadableTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BuildVerificationUnreadable JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BuildVerificationUnreadable JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BuildVerificationUnreadable JSON after first value: %w", err)
+	}
+	if err := validatejsonBuildVerificationUnreadableTransport(body); err != nil {
+		return out, fmt.Errorf("validate BuildVerificationUnreadable JSON: %w", err)
+	}
+	{
+		out = &BuildVerificationUnreadable{}
 	}
 	return out, nil
 }
@@ -74357,6 +74485,15 @@ func EncodeStartedBuild(in *StartedBuild) ([]byte, error) {
 			u := takingValue
 			u.SetBuilding((*jsonBuildBuildingTransport)(obj))
 			takingValue = u
+		case "verification_unreadable":
+			actual, _ := in.Taking.AsVerificationUnreadable()
+			var obj *jsonBuildVerificationUnreadableTransport
+			if actual != nil {
+				obj = encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(actual)
+			}
+			u := takingValue
+			u.SetVerificationUnreadable((*jsonBuildVerificationUnreadableTransport)(obj))
+			takingValue = u
 		case "passed":
 			actual, _ := in.Taking.AsPassed()
 			var obj *jsonBuildPassedTransport
@@ -74488,6 +74625,15 @@ func ValidateStartedBuildValue(in *StartedBuild) error {
 			}
 			u := takingValue
 			u.SetBuilding((*jsonBuildBuildingTransport)(obj))
+			takingValue = u
+		case "verification_unreadable":
+			actual, _ := in.Taking.AsVerificationUnreadable()
+			var obj *jsonBuildVerificationUnreadableTransport
+			if actual != nil {
+				obj = encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(actual)
+			}
+			u := takingValue
+			u.SetVerificationUnreadable((*jsonBuildVerificationUnreadableTransport)(obj))
 			takingValue = u
 		case "passed":
 			actual, _ := in.Taking.AsPassed()
@@ -74622,6 +74768,15 @@ func DecodeStartedBuild(data []byte) (out *StartedBuild, err error) {
 			}
 			u := out.Taking
 			u.SetBuilding((*BuildBuilding)(obj))
+			out.Taking = u
+		case "verification_unreadable":
+			actual, _ := body.Taking.AsVerificationUnreadable()
+			var obj *BuildVerificationUnreadable
+			if actual != nil {
+				obj = decodeBuildVerificationUnreadableTransportToBuildVerificationUnreadable(actual)
+			}
+			u := out.Taking
+			u.SetVerificationUnreadable((*BuildVerificationUnreadable)(obj))
 			out.Taking = u
 		case "passed":
 			actual, _ := body.Taking.AsPassed()
@@ -94465,6 +94620,12 @@ func decodeBuildVerificationProgressTransportToBuildVerificationProgress(v *json
 	return res
 }
 
+func decodeBuildVerificationUnreadableTransportToBuildVerificationUnreadable(v *jsonBuildVerificationUnreadableTransport) *BuildVerificationUnreadable {
+	res := &BuildVerificationUnreadable{}
+
+	return res
+}
+
 func decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(v *jsonBuildWorkerBlockBranchNeedsAttentionTransport) *BuildWorkerBlockBranchNeedsAttention {
 	res := &BuildWorkerBlockBranchNeedsAttention{
 		Reason: *v.Reason,
@@ -97132,6 +97293,15 @@ func decodeStartedBuildTransportToStartedBuild(v *jsonStartedBuildTransport) *St
 		}
 		u := res.Taking
 		u.SetBuilding((*BuildBuilding)(obj))
+		res.Taking = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *BuildVerificationUnreadable
+		if actual != nil {
+			obj = decodeBuildVerificationUnreadableTransportToBuildVerificationUnreadable(actual)
+		}
+		u := res.Taking
+		u.SetVerificationUnreadable((*BuildVerificationUnreadable)(obj))
 		res.Taking = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
@@ -100527,6 +100697,12 @@ func encodeBuildVerificationProgressToBuildVerificationProgressTransport(v *Buil
 	if v.RepairAttempt != nil {
 		res.RepairAttempt = encodeVerificationAttemptToVerificationAttemptTransport2(v.RepairAttempt)
 	}
+
+	return res
+}
+
+func encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(v *BuildVerificationUnreadable) *jsonBuildVerificationUnreadableTransport {
+	res := &jsonBuildVerificationUnreadableTransport{}
 
 	return res
 }
@@ -104196,6 +104372,15 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *jsonStartedBuil
 		u := takingValue
 		u.SetBuilding((*jsonBuildBuildingTransport)(obj))
 		takingValue = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *jsonBuildVerificationUnreadableTransport
+		if actual != nil {
+			obj = encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(actual)
+		}
+		u := takingValue
+		u.SetVerificationUnreadable((*jsonBuildVerificationUnreadableTransport)(obj))
+		takingValue = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
 		var obj *jsonBuildPassedTransport
@@ -104304,6 +104489,15 @@ func encodeStartedBuildToStartedBuildTransport2(v *StartedBuild) *jsonStartedBui
 		}
 		u := takingValue
 		u.SetBuilding((*jsonBuildBuildingTransport)(obj))
+		takingValue = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *jsonBuildVerificationUnreadableTransport
+		if actual != nil {
+			obj = encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(actual)
+		}
+		u := takingValue
+		u.SetVerificationUnreadable((*jsonBuildVerificationUnreadableTransport)(obj))
 		takingValue = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
@@ -112346,7 +112540,7 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 		case "phase":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.",
+				typed[key], "Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.",
 			); err != nil {
 				return err
 			}
@@ -114362,6 +114556,33 @@ func validateBuildVerificationListJSONValue12(path string, value any, descriptio
 	return nil
 }
 
+// validateBuildVerificationUnreadableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationUnreadableJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
 // validateBuildWaitingAgreementJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuildWaitingAgreementJSONValue(path string, value any, description string) error {
 	field := path
@@ -116306,7 +116527,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 		case "taking":
 			if err := validateChangeBuildJSONValue15(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.",
+				typed[key], "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
 			); err != nil {
 				return err
 			}
@@ -117081,6 +117302,8 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 	switch discriminator {
 	case "building":
 		return validateBuildBuildingJSONValue(path, branch, "")
+	case "verification_unreadable":
+		return validateBuildVerificationUnreadableJSONValue(path, branch, "")
 	case "passed":
 		return validateBuildPassedJSONValue(path, branch, "")
 	case "merged":
@@ -144413,6 +144636,33 @@ func checkBuildVerificationProgressValue(in *BuildVerificationProgress) error {
 	return nil
 }
 
+// checkBuildVerificationUnreadableValue checks text and cycles before conversion.
+func checkBuildVerificationUnreadableValue(in *BuildVerificationUnreadable) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkBuildVerificationUnreadableBuildVerificationUnreadableValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkBuildVerificationUnreadableBuildVerificationUnreadableValue checks one generated value on the active path.
+func checkBuildVerificationUnreadableBuildVerificationUnreadableValue(in *BuildVerificationUnreadable, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return nil
+}
+
 // checkBuildWaitingAgreementValue checks text and cycles before conversion.
 func checkBuildWaitingAgreementValue(in *BuildWaitingAgreement) error {
 	if in == nil {
@@ -145577,6 +145827,14 @@ func checkChangeBuildStartedBuildValue(in *StartedBuild, field string, active ma
 			if branch1 != nil {
 			}
 			if err := checkBuildBuildingBuildBuildingValue(branch1, generatedJSONChildPath(field, "taking", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Taking.AsVerificationUnreadable(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkBuildVerificationUnreadableBuildVerificationUnreadableValue(branch1, generatedJSONChildPath(field, "taking", false), active); err != nil {
 				return err
 			}
 		}

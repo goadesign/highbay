@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -36,6 +37,10 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 // read waits for verification to run again. Listings degrade per change
 // (see readProjectChanges) instead of failing the whole list on it.
 var errBuildRunsUnreadable = errors.New("saved verification records could not be read")
+
+// errLatestVerificationUnreadable distinguishes damage to a known target
+// from a failure to open its history. An intact target can be verified again.
+var errLatestVerificationUnreadable = fmt.Errorf("the latest result is unknown: %w", errBuildRunsUnreadable)
 
 // targetLatestUnknown reports whether the build's newest accepted
 // target's latest result is unknown in one build listing, with the same
@@ -100,7 +105,7 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 		}
 		span.SetStatus(codes.Error, "read build verification runs")
 		span.End()
-		return nil, errBuildRunsUnreadable
+		return nil, errLatestVerificationUnreadable
 	}
 	c.recordDamagedRuns(ctx, "highbay.controlplane.read_build_runs", saved.ChangeID, damaged)
 	return runs, nil

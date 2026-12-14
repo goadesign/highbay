@@ -51,8 +51,9 @@ func (c *ControlPlane) pauseBuildTarget(ctx context.Context, targetID string) (b
 }
 
 // buildAtTarget checks an owner action against the latest unmerged target.
-// The caller resolves the workspace before taking the card lock and holds
-// that lock from the comparison through any write.
+// When the current target matches but its result is unreadable, the saved
+// build and the read error are both returned so verification can recover it.
+// The caller holds the card lock from the comparison through any write.
 func (c *ControlPlane) buildAtTarget(
 	ctx context.Context, workspace, targetID string,
 ) (buildFile, []verifyrun.Run, error) {
@@ -64,11 +65,11 @@ func (c *ControlPlane) buildAtTarget(
 		return buildFile{}, nil, buildTargetChanged(nil)
 	}
 	current, history, err := c.openTargetInProject(ctx, workspace, saved)
-	if err != nil {
+	if err != nil && !errors.Is(err, errLatestVerificationUnreadable) {
 		return buildFile{}, nil, err
 	}
 	if current != nil && current.ID == targetID {
-		return saved, history, nil
+		return saved, history, err
 	}
 	return buildFile{}, nil, buildTargetChanged(current)
 }
@@ -85,6 +86,9 @@ func (c *ControlPlane) openTargetInProject(
 		return nil, nil, err
 	}
 	history, err := c.readBuildRuns(ctx, c.team.Owner, saved)
+	if errors.Is(err, errLatestVerificationUnreadable) {
+		return target, nil, genhighbay.MakeUnavailable(err)
+	}
 	if err != nil {
 		return nil, nil, genhighbay.MakeUnavailable(err)
 	}

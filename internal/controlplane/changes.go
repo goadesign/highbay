@@ -317,11 +317,9 @@ func (c *ControlPlane) readProjectChanges(
 	for _, record := range records {
 		build, runs, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
 		if err != nil && errors.Is(err, errBuildRunsUnreadable) {
-			// This change's build history is held by a damaged run newer
-			// than its newest readable run: the change stays listed with
-			// verification_unreadable (from LatestByChange above) and no
-			// rendered build, instead of refusing the whole list. The
-			// single-change readers still refuse on this error.
+			// If the history itself cannot be listed, keep the readable
+			// cards available. A known target with a damaged result uses
+			// a started build with unreadable verification instead.
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read builds")
 			build = &genhighbay.ChangeBuild{
@@ -509,8 +507,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var target *genhighbay.BuildTargetProgress
 	if activeFound && c.team.Owner == owner && openBuild != nil {
-		_, reviewReady := held.Taking.AsPassed()
-		target, err = c.targetProgress(saved, heldRecord, workspaceTeam, heldRuns, reviewReady)
+		target, err = c.targetProgress(saved, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
 		if err != nil {
 			return nil, err
 		}

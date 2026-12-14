@@ -10253,14 +10253,15 @@ definitions:
                 example: false
             phase:
                 type: string
-                description: Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.
-                example: verification_blocked
+                description: Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.
+                example: verification_unreadable
                 enum:
                     - preparing
                     - setup_blocked
                     - implementing
                     - verifying
                     - verification_blocked
+                    - verification_unreadable
                     - verification_failed
                     - repairing
                     - review_ready
@@ -10321,7 +10322,7 @@ definitions:
                 failed_at: "1991-02-13T07:56:09Z"
                 reason: f
             paused: false
-            phase: verification_blocked
+            phase: verification_unreadable
             previous_target:
                 agreements:
                     - change_id: "0"
@@ -12587,17 +12588,14 @@ definitions:
                     started_at: "2013-09-21T00:38:21Z"
                     state: started
                     taking:
-                        kept_branches:
-                            - Aperiam deleniti dolorem.
-                            - Nesciunt rerum dolores quia.
-                        state: dropped
+                        state: building
                     target_progress:
                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                         auto_verify_failure:
                             failed_at: "1991-02-13T07:56:09Z"
                             reason: f
                         paused: false
-                        phase: verification_blocked
+                        phase: verification_unreadable
                         previous_target:
                             agreements:
                                 - change_id: "0"
@@ -12945,15 +12943,12 @@ definitions:
                                 - started
                         taking:
                             type: object
-                            description: 'Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder''s and, for written tests, the tests''; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.'
+                            description: 'Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project''s checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.'
                             example:
-                                base_in_branch: true
-                                candidate_branch: Aperiam qui consequatur sed autem.
-                                candidate_commit: fa0dba129bba5d908791d8f1ba74c3b196782ee9
-                                run_id: Est blanditiis officia.
-                                state: passed
-                                tests:
-                                    source: evaluator
+                                kept_branches:
+                                    - Aperiam deleniti dolorem.
+                                    - Nesciunt rerum dolores quia.
+                                state: dropped
                             anyOf:
                                 - type: object
                                   properties:
@@ -12961,6 +12956,14 @@ definitions:
                                         type: string
                                         enum:
                                             - building
+                                  required:
+                                    - state
+                                - type: object
+                                  properties:
+                                    state:
+                                        type: string
+                                        enum:
+                                            - verification_unreadable
                                   required:
                                     - state
                                 - type: object
@@ -13371,17 +13374,14 @@ definitions:
                 started_at: "2013-09-21T00:38:21Z"
                 state: started
                 taking:
-                    kept_branches:
-                        - Aperiam deleniti dolorem.
-                        - Nesciunt rerum dolores quia.
-                    state: dropped
+                    state: building
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
                     paused: false
-                    phase: verification_blocked
+                    phase: verification_unreadable
                     previous_target:
                         agreements:
                             - change_id: "0"
@@ -43476,17 +43476,14 @@ definitions:
                       worker_handle: Consequatur similique.
                 started_at: "2013-09-21T00:38:21Z"
                 taking:
-                    kept_branches:
-                        - Aperiam deleniti dolorem.
-                        - Nesciunt rerum dolores quia.
-                    state: dropped
+                    state: building
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
                     paused: false
-                    phase: verification_blocked
+                    phase: verification_unreadable
                     previous_target:
                         agreements:
                             - change_id: "0"
@@ -52186,12 +52183,9 @@ definitions:
                 format: date-time
             taking:
                 type: object
-                description: 'Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder''s and, for written tests, the tests''; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.'
+                description: 'Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project''s checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.'
                 example:
-                    kept_branches:
-                        - Aperiam deleniti dolorem.
-                        - Nesciunt rerum dolores quia.
-                    state: dropped
+                    state: building
                 anyOf:
                     - type: object
                       properties:
@@ -52199,6 +52193,14 @@ definitions:
                             type: string
                             enum:
                                 - building
+                      required:
+                        - state
+                    - type: object
+                      properties:
+                        state:
+                            type: string
+                            enum:
+                                - verification_unreadable
                       required:
                         - state
                     - type: object
@@ -52548,17 +52550,14 @@ definitions:
                   worker_handle: Consequatur similique.
             started_at: "2013-09-21T00:38:21Z"
             taking:
-                kept_branches:
-                    - Aperiam deleniti dolorem.
-                    - Nesciunt rerum dolores quia.
-                state: dropped
+                state: building
             target_progress:
                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                 auto_verify_failure:
                     failed_at: "1991-02-13T07:56:09Z"
                     reason: f
                 paused: false
-                phase: verification_blocked
+                phase: verification_unreadable
                 previous_target:
                     agreements:
                         - change_id: "0"
@@ -81795,7 +81794,7 @@ definitions:
                     failed_at: "1991-02-13T07:56:09Z"
                     reason: f
                 paused: false
-                phase: verification_blocked
+                phase: verification_unreadable
                 previous_target:
                     agreements:
                         - change_id: "0"
@@ -82544,7 +82543,7 @@ definitions:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
                     paused: false
-                    phase: verification_blocked
+                    phase: verification_unreadable
                     previous_target:
                         agreements:
                             - change_id: "0"

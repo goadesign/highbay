@@ -1468,7 +1468,7 @@ to edit.
 #### `list_changes`
 
 `GET /changes`. **Input:** none. **Output:** `ChangeList` (`changes`,
-`designing`, `version`, `approval_available`, `initializing_phase?`, `draft_state?`,
+`designing`, `unreadable_changes`, `version`, `approval_available`, `initializing_phase?`, `draft_state?`,
 `target_branch?`, `open_build?`).
 
 Lists the project's Change Cards, newest original brief submission first
@@ -1512,11 +1512,13 @@ the project: the branch [`approve_and_merge`](#approve_and_merge) and
 [`merge_change`](#merge_change) merge into. It is omitted without `open_build`
 or HEAD is detached, and also when reading it fails; the error is then
 recorded on the read's span and the merge reads the branch again itself.
-`version` changes whenever a listed value, `initializing_phase`, `draft_state`, `target_branch`, agreement placement or `open_build` changes, and also when a build, the
-team, the Story evaluation or the live target changes. An unreadable card,
-original brief, or build fails the call. An unreadable saved verification
-run does not: its change is listed with `verification_unreadable` true and
-no `latest_verification` until verification runs again for that change.
+`version` changes when listed values, agreement placement, a build, the team,
+the Story evaluation, or the live target changes. If a card or its original
+brief cannot be read, the list keeps the readable changes and reports the
+missing entries in `unreadable_changes`. If the project build history cannot
+be read, the list omits the build and the workspace reports the problem.
+An unreadable latest verification sets `verification_unreadable` and the
+change omits `latest_verification` until a newer run can be read.
 
 `latest_verification` describes the change's most recently accepted run:
 
@@ -1629,10 +1631,11 @@ asker — when you dismiss it with **Dismiss** via
 withdraws it with [`withdraw_question`](#withdraw_question). Automatically
 restarting workers and paused build workers stay quiet across `get_workspace`,
 `BuildTargetProgress`, and `ProjectStatus`.
-If a card or pending brief cannot be read, the response includes a warning in
-`unreadable` alongside readable changes and requests. The warning identifies
-the change when a readable matching brief proves it belongs to the project
-owner.
+If a card or pending brief cannot be read, the response lists it in
+`unreadable` alongside readable changes and requests. The entry identifies the
+change when its saved records supply the ID. If the project build history
+cannot be read, the response lists a project-wide warning. Starting the next
+build keeps the damaged file aside and starts a new history.
 
 #### `wait_for_changes`
 
@@ -3201,7 +3204,10 @@ returns `conflict`. If verification is unconfigured, Highbay returns
 numbered build that accepted the target, newest first. It includes runs from
 earlier targets in that build. An open build can offer an eligible earlier
 result to merge explicitly. A finished target can report the branch commit
-where its exact approved run landed.
+where its exact approved run landed. The `unreadable_runs` list records damaged
+runs that still identify the build. `unreadable_holds_approval` identifies
+damage to the latest accepted evidence for the requested target that prevents a
+fresh approval. Choose **Check again** on the open build to verify it again.
 
 #### `approve_merge`
 
@@ -3610,7 +3616,8 @@ the current agreed revision, including its target and passed run.
 | --- | --- |
 | `request_revision`, `started_at` | The revision built and when. |
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
-| `taking` | How the open build stands with the project folder's branch: `building`, `passed` (with `run_id`, `candidate_commit`, `candidate_branch` `highbay/build-<n>`, `tests` such as `evaluator` or `written_tests` with `commit` and `branch` `highbay/tests-<n>`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
+| `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
+| `unverified_approval` | A recorded approval whose run cannot be read, with the reason. The approval remains on record. |
 | `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
@@ -3633,6 +3640,12 @@ Each entry of `slices` (`BuilderSliceProgress`) has:
 including build start and drop. Regenerate validating clients for this required
 field and update the server and embedded page together. Existing saved builds
 need no conversion; the server derives the list from their saved Story.
+
+When `taking.state` is `verification_unreadable`, the build remains open and
+its target stays available. Choose **Check again** in Build or call
+[`verify_build_target`](#verify_build_target) to run verification on that
+target's saved candidate. The damaged run remains in the history. The build
+reopens its usual actions when fresh evidence supports them.
 
 `taking.state` becomes `merged` when the project folder's checked-out branch
 holds the commits of one passed run: the Builder's commit and, for written

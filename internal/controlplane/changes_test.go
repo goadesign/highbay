@@ -155,25 +155,46 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	assert.Contains(t, cause, "does not match directory", "the span keeps why the record could not be read")
 }
 
-// TestListChangesDegradesHeldBuildDamagePerChange checks that damage
-// holding a real open build — the build's only run unreadable at its
-// state read — degrades that change in the list (marked, no latest run,
-// no rendered build) instead of refusing the whole listing, while the
-// single-change readers refuse on the same damage.
+// TestListChangesDegradesHeldBuildDamagePerChange checks that damage to the
+// only result marks the change without hiding its open target or approval.
 func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+	approved, err := f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	require.NoError(t, err)
+	require.NotNil(t, approved.Approval)
+	before, err := f.cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, before.OpenBuild)
+	require.NotNil(t, before.OpenBuild.TargetProgress)
+	targetID := before.OpenBuild.TargetProgress.Target.ID
 	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, f.req.RunID, "result.json"), []byte("{"), 0o600))
 
-	list, err := f.cp.ListChanges(asCaller("alice@example.com", CallerUser))
+	list, err := f.cp.ListChanges(user)
 	require.NoError(t, err, "held build damage degrades this change instead of refusing the whole list")
 	require.Len(t, list.Changes, 1)
 	assert.Equal(t, f.card.ChangeID, list.Changes[0].ChangeID)
 	assert.True(t, list.Changes[0].VerificationUnreadable)
 	assert.Nil(t, list.Changes[0].LatestVerification)
 
-	_, err = f.cp.GetBuild(asCaller("alice@example.com", CallerUser), &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
-	assert.Error(t, err, "the single-change build read refuses on the same held damage")
+	workspace, err := f.cp.GetWorkspace(user)
+	require.NoError(t, err)
+	if assert.NotNil(t, workspace.OpenBuild, "the browser needs the same open target to offer verification again") {
+		if assert.NotNil(t, workspace.OpenBuild.TargetProgress) {
+			assert.Equal(t, targetID, workspace.OpenBuild.TargetProgress.Target.ID)
+			assert.Equal(t, "verification_unreadable", workspace.OpenBuild.TargetProgress.Phase)
+		}
+	}
+	built, err := f.cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	started, ok := built.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.BuildDispositionKindVerificationUnreadable, started.Taking.Kind())
+	require.NotNil(t, started.TargetProgress)
+	assert.Equal(t, "verification_unreadable", started.TargetProgress.Phase)
+	require.NotNil(t, started.UnverifiedApproval)
+	assert.Equal(t, approved.Approval, started.UnverifiedApproval.Approval)
 }
 
 // TestListVerificationsMarksUnreadableRuns checks that list_verifications
