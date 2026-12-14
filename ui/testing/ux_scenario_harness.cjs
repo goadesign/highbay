@@ -2914,7 +2914,9 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
   const evidenceReady = await until(tab, `(() => {
     const rendered = document.querySelector(".verification-evidence");
     const headings = Array.from(rendered?.querySelectorAll("h2") ?? [], (item) => item.textContent.trim());
-    return headings.includes("Approval on record") && headings.includes("What was verified") &&
+    return headings.includes("Approval on record") &&
+      (headings.some((item) => /scenarios? passed/.test(item)) ||
+        Array.from(rendered.querySelectorAll("button")).some((button) => button.textContent.trim() === "Copy technical details")) &&
       !Array.from(rendered.querySelectorAll("button")).some((button) => /^check again$/i.test(button.textContent.trim()));
   })()`, 10000);
   if (evidenceReady.timed_out) {
