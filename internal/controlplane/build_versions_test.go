@@ -121,13 +121,13 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	require.NoError(t, err)
 	saveProposedCardFixture(t, cp, "bob@example.com", "bob", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
 	bobBuild := strings.TrimSuffix(cp.cards.path("bob"), ".json") + ".build.json"
-	require.NoError(t, os.WriteFile(bobBuild, []byte(`{"invalid_build":true}`), 0o600))
+	require.NoError(t, os.WriteFile(bobBuild, []byte(`{} {}`), 0o600))
 	after, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	assert.Equal(t, before, after)
 
 	// Trailing data damages the record even when a removed field is harmless.
-	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte(`{"invalid_build":true} {}`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte(`{} {}`), 0o600))
 	damaged, err := cp.ListChanges(user)
 	require.NoError(t, err, "an unreadable build history no longer refuses the whole list")
 	require.Len(t, damaged.Changes, 1)
@@ -165,7 +165,7 @@ func TestStartBuildSetsAsideUnreadableBuildHistory(t *testing.T) {
 	user := asCaller("alice@example.com", CallerUser)
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 
-	corrupt := []byte(`{"invalid_build":true}`)
+	corrupt := []byte(`{} {}`)
 	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), corrupt, 0o600))
 
 	target, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
