@@ -68,7 +68,7 @@ func embeddedDesignHashes(
 	ctx context.Context, authored map[string]string, source designeval.ModuleSource,
 ) (map[string]string, error) {
 	paths, err := designeval.EmbeddedDesignPaths(ctx, authored, source)
-	if err != nil {
+	if err != nil || len(paths) == 0 {
 		return nil, err
 	}
 	hashes := make(map[string]string, len(paths))

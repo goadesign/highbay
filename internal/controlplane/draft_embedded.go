@@ -94,6 +94,11 @@ func updateDraftEmbedded(
 		}
 	}
 	changed := !maps.Equal(list.Embedded, digests)
+	// JSON omits an empty map. Keep the in-memory record equal to the
+	// saved record that the next draft operation uses to detect changes.
+	if len(digests) == 0 {
+		digests = nil
+	}
 	list.Embedded = digests
 	return changed, nil
 }
