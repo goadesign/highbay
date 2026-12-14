@@ -5137,6 +5137,11 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
         throw new Error("answer-receipt: Escape did not close the review pane");
       }
+      // Leave the tab where the rest of the scenario expects it: Overview.
+      await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")?.click(), true`);
+      if ((await until(tab, "document.querySelector('.ui-question-pick') !== null")).timed_out) {
+        throw new Error("answer-receipt: returning to Overview did not reopen the saved proposal");
+      }
     }
     for (const { reader, viewport } of phones) {
       await activate(reader);
