@@ -439,13 +439,15 @@ func configureLocalHighbayProxy(t *testing.T, ver string) string {
 
 // runGoModTidyInDir runs `go mod tidy` with GOWORK=off in dir. Resolution
 // comes only from the file proxies configureLocalHighbayProxy installed
-// (GOPROXY via t.Setenv) and sumdb verification is off, so the tidy never
-// touches the network; a cache miss fails instead of downloading.
+// (GOPROXY via t.Setenv): sumdb verification is off, GOPRIVATE/GONOPROXY are
+// cleared so no pattern bypasses the file chain for a direct fetch, and
+// every version-control fetch is refused (GOVCS=*:off) as a backstop. The
+// tidy never touches the network; a cache miss fails instead of downloading.
 func runGoModTidyInDir(t *testing.T, dir string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "go", "mod", "tidy")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GONOSUMDB=*")
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GONOSUMDB=*", "GOVCS=*:off", "GOPRIVATE=", "GONOPROXY=")
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "go mod tidy in %s:\n%s\na required module may be missing from the primed module cache; run `go run ./.github/scripts/modprime` to prime it, then retry", dir, out)
 }

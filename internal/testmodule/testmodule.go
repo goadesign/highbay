@@ -162,10 +162,10 @@ func moduleGoMod(modulePath, goaVersion, goaAIVersion, modelVersion string, file
 // tidyInDir writes files into dir, runs go mod tidy with the isolated test
 // module environment, and returns files updated with the resulting go.mod and
 // go.sum. Offline tidies resolve only from the module cache (network
-// GOPROXY entries become GOPROXY=off and sumdb verification is skipped; a
-// caller-installed file-only proxy chain over the cache is kept — see
-// offlineTidyEnv); the primer passes offline=false so a cold cache can be
-// filled.
+// GOPROXY entries — http or direct — become GOPROXY=off, sumdb verification
+// is skipped, and version-control fetches are refused; a caller-installed
+// file-only proxy chain over the cache is kept — see offlineTidyEnv); the
+// primer passes offline=false so a cold cache can be filled.
 func tidyInDir(dir string, files map[string]string, offline bool) (map[string]string, error) {
 	out := maps.Clone(files)
 	for name, content := range out {
@@ -200,24 +200,36 @@ func tidyInDir(dir string, files map[string]string, offline bool) (map[string]st
 }
 
 // offlineTidyEnv makes an offline tidy cache-only in env: a GOPROXY that
-// consults the network (empty or any http entry) becomes GOPROXY=off, while
-// a caller-installed file-only proxy chain (the testwriter's synthetic-module
-// proxy over the primed cache) is preserved. Sumdb verification is always
-// skipped: offline resolution trusts the primed cache and the go.sum lines
-// the caller already wrote.
+// consults the network (empty, any http entry, or a direct entry) becomes
+// GOPROXY=off, while a caller-installed file-only proxy chain (the
+// testwriter's synthetic-module proxy over the primed cache) is preserved.
+// Sumdb verification is always skipped: offline resolution trusts the primed
+// cache and the go.sum lines the caller already wrote. GOPRIVATE and
+// GONOPROXY are cleared: a private-pattern match would bypass even a
+// file-only proxy chain and fetch directly. GOVCS=*:off is the backstop —
+// it refuses every version-control fetch whatever the other settings say.
 func offlineTidyEnv(env []string) []string {
-	proxySeen, sumSeen := false, false
+	proxySeen, sumSeen, vcsSeen, privateSeen, noProxySeen := false, false, false, false, false
 	for i, entry := range env {
 		switch {
 		case strings.HasPrefix(entry, "GOPROXY="):
 			proxySeen = true
 			value := strings.TrimPrefix(entry, "GOPROXY=")
-			if value == "" || value == "off" || strings.Contains(value, "http") {
+			if value == "" || value == "off" || proxyValueIsNetwork(value) {
 				env[i] = "GOPROXY=off"
 			}
 		case strings.HasPrefix(entry, "GONOSUMDB="):
 			sumSeen = true
 			env[i] = "GONOSUMDB=*"
+		case strings.HasPrefix(entry, "GOVCS="):
+			vcsSeen = true
+			env[i] = "GOVCS=*:off"
+		case strings.HasPrefix(entry, "GOPRIVATE="):
+			privateSeen = true
+			env[i] = "GOPRIVATE="
+		case strings.HasPrefix(entry, "GONOPROXY="):
+			noProxySeen = true
+			env[i] = "GONOPROXY="
 		}
 	}
 	if !proxySeen {
@@ -226,7 +238,28 @@ func offlineTidyEnv(env []string) []string {
 	if !sumSeen {
 		env = append(env, "GONOSUMDB=*")
 	}
+	if !vcsSeen {
+		env = append(env, "GOVCS=*:off")
+	}
+	if !privateSeen {
+		env = append(env, "GOPRIVATE=")
+	}
+	if !noProxySeen {
+		env = append(env, "GONOPROXY=")
+	}
 	return env
+}
+
+// proxyValueIsNetwork reports whether any entry of a GOPROXY value consults
+// the network: an http(s) proxy URL or a direct (version-control) fetch.
+func proxyValueIsNetwork(value string) bool {
+	for _, token := range strings.Split(value, ",") {
+		token = strings.TrimSpace(token)
+		if token == "direct" || strings.HasPrefix(token, "http://") || strings.HasPrefix(token, "https://") {
+			return true
+		}
+	}
+	return false
 }
 
 // highbayVersion returns the version Highbay's own go.mod requires of path.

@@ -433,14 +433,15 @@ func handoffFlow(first, second, third, title string) string {
 
 // command runs fixture-only Git or Go commands with stdin disconnected. Go
 // commands resolve modules only from the primed module cache (GOPROXY=off,
-// GONOSUMDB=*; modprime fills the cache, CI restores the archive), never
-// from the network; a failed Go command's error names the recovery step
-// (prime the cache with modprime, then retry).
+// GONOSUMDB=*, GOPRIVATE/GONOPROXY cleared, GOVCS=*:off refusing
+// version-control fetches as a backstop; modprime fills the cache, CI
+// restores the archive), never from the network; a failed Go command's
+// error names the recovery step (prime the cache with modprime, then retry).
 func command(ctx context.Context, dir, executable string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, executable, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
-		"GOPROXY=off", "GONOSUMDB=*")
+		"GOPROXY=off", "GONOSUMDB=*", "GOVCS=*:off", "GOPRIVATE=", "GONOPROXY=")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if executable == "go" {
