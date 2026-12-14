@@ -579,8 +579,8 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Nil(t, reopened.VerifiedAtRevision)
 	assert.Contains(t, snapSup.Agreement.Blockers[0].Message, "commitment")
 
-	// Restoring the old words does not silently settle a reopened question.
-	// The current audit design also offers the same promise without more edits.
+	// The draft implements the original timeline commitment again. The audit
+	// answer still needs confirmation because its verified implementation was undone.
 	evalRestored := baseStudioSystemEval()
 	currentAuditOption := *movedOption
 	currentAuditOption.Label = ansSup.Answer
@@ -599,25 +599,12 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	require.NoError(t, err)
 	snapRestored, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID})
 	require.NoError(t, err)
-	open := findAnswerByKey(snapRestored.DecisionAnswers, "keep_sse_timeline")
-	require.NotNil(t, open)
-	assert.Equal(t, decisionStatusOptionsUpdated, open.Status)
-	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
-		ChangeID:        changeID,
-		RequestRevision: restored.RequestRevision,
-		Answers: []*genhighbay.DecisionSubmission{{
-			DecisionKey: "keep_sse_timeline",
-			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
-		}},
-	})
-	require.NoError(t, err)
-	snapReselected := readDecisionSnapshot(t, cp, userCtx, changeID, restored.RequestRevision)
-	reselected := findAnswerByKey(snapReselected.DecisionAnswers, "keep_sse_timeline")
-	require.NotNil(t, reselected)
-	assert.Equal(t, decisionStatusConfirmed, reselected.Status)
-	assert.Equal(t, restored.RequestRevision, reselected.SeenRevision)
-	assert.Equal(t, &restored.RequestRevision, reselected.VerifiedAtRevision)
-	assert.Equal(t, ansSSE.Commitment, reselected.Commitment)
+	retainedTimeline := findAnswerByKey(snapRestored.DecisionAnswers, "keep_sse_timeline")
+	require.NotNil(t, retainedTimeline)
+	assert.Equal(t, decisionStatusConfirmed, retainedTimeline.Status)
+	assert.Equal(t, ansSSE.SeenRevision, retainedTimeline.SeenRevision)
+	assert.Equal(t, &restored.RequestRevision, retainedTimeline.VerifiedAtRevision)
+	assert.Equal(t, ansSSE.Commitment, retainedTimeline.Commitment)
 
 	// Own words that happen to match the option label are still own words.
 	custom, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
