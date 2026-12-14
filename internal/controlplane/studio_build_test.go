@@ -33,6 +33,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -802,7 +803,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	)
 	flowOnlyEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: flowOnlyFiles, Manifests: baseManifests})
 	require.NoError(t, err)
-	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles))
+	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles, nil))
 	flowCard := confirmStudioChange(t, cp, "chg-flow-only", day1Head, flowOnlyFiles, goMod, twoDeps, flowOnlyEval)
 
 	twRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
@@ -1359,8 +1360,17 @@ func confirmStudioChange(
 	if sum, ok := authored["go.sum"]; ok {
 		files["go.sum"] = sum
 	}
+	repo, prefix, _, err := currentProjectCommit(t.Context(), wsDir)
+	require.NoError(t, err)
+	source := gitread.NewModuleSource(t.Context(), repo, prefix, baseCommit)
+	defer func() { require.NoError(t, source.Close()) }()
+	assets, err := designeval.EmbeddedDesignPaths(t.Context(), files, source)
+	require.NoError(t, err)
+	prepared, err := cp.cards.prepareDesignTree(t.Context(), files, embeddedDesignInputs{names: assets, source: source})
+	require.NoError(t, err)
 	op := &storyRefreshOp{
 		id:             opID,
+		prepared:       prepared,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    sysEval.Outcome,
 		snapshotDigest: digest,

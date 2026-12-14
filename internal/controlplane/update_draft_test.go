@@ -45,6 +45,23 @@ type cachedDraftRepo struct {
 
 var draftUpdateRepoTrees sync.Map
 
+// TestUpdateDraftOpensAProjectWithoutEmbeddedFiles checks the first update
+// compares the newly saved provenance to the same values after reading it.
+func TestUpdateDraftOpensAProjectWithoutEmbeddedFiles(t *testing.T) {
+	t.Parallel()
+	project := t.TempDir()
+	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
+	productionBuildGit(t, project, "init", "--initial-branch=main")
+	productionBuildGit(t, project, "add", "go.mod", "go.sum", "design")
+	productionBuildGit(t, project, "commit", "-m", "Add a design")
+	cp := newControlPlane(t, Options{WorkspaceDir: project})
+
+	result, err := cp.UpdateDraft(asCaller("alice@example.com", CallerGuide))
+	require.NoError(t, err)
+	assert.Empty(t, result.ToCorrect)
+	assert.FileExists(t, filepath.Join(result.DraftFolder, "design", "design.go"))
+}
+
 // TestUpdateDraftRule5Recovery replays all fourteen corrected-rule cases with
 // canonical Go files, real Git history, actual pending writes and UpdateDraft.
 func TestUpdateDraftRule5Recovery(t *testing.T) {

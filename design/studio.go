@@ -649,6 +649,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 		Pattern("^[0-9a-f]{40}$")
 	})
 	Attribute("changes", ArrayOf(StudioChange), "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).")
+	Attribute("embedded_design_changes", EmbeddedDesignChanges, "Changes to files used by Go embed in this design compared with the same baseline. Present when at least one embedded file changed.")
 	Required(
 		"subject_kind",
 		"based_on",

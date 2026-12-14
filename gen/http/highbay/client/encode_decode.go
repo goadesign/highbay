@@ -23880,6 +23880,40 @@ func unmarshalStudioDesignDocRefResponseBodyToHighbayStudioDesignDocRef(v *Studi
 	return res
 }
 
+// unmarshalEmbeddedDesignChangesResponseBodyToHighbayEmbeddedDesignChanges
+// builds a value of type *highbay.EmbeddedDesignChanges from a value of type
+// *EmbeddedDesignChangesResponseBody.
+func unmarshalEmbeddedDesignChangesResponseBodyToHighbayEmbeddedDesignChanges(v *EmbeddedDesignChangesResponseBody) *highbay.EmbeddedDesignChanges {
+	res := &highbay.EmbeddedDesignChanges{
+		Remaining: *v.Remaining,
+	}
+	res.Files = make([]*highbay.EmbeddedDesignChange, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = unmarshalEmbeddedDesignChangeResponseBodyToHighbayEmbeddedDesignChange(val)
+	}
+
+	return res
+}
+
+// unmarshalEmbeddedDesignChangeResponseBodyToHighbayEmbeddedDesignChange
+// builds a value of type *highbay.EmbeddedDesignChange from a value of type
+// *EmbeddedDesignChangeResponseBody.
+func unmarshalEmbeddedDesignChangeResponseBodyToHighbayEmbeddedDesignChange(v *EmbeddedDesignChangeResponseBody) *highbay.EmbeddedDesignChange {
+	res := &highbay.EmbeddedDesignChange{
+		Path:      *v.Path,
+		Change:    *v.Change,
+		SizeBytes: *v.SizeBytes,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
 // marshalHighbayStudioSourceRevisionToStudioSourceRevisionRequestBody builds a
 // value of type *StudioSourceRevisionRequestBody from a value of type
 // *highbay.StudioSourceRevision.

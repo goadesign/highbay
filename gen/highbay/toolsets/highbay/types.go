@@ -951,6 +951,9 @@ type (
 		// Added, changed, and removed items relative to compared_with (empty when
 		// compared_with is none or nothing changed).
 		Changes []*StudioChange
+		// Changes to files used by Go embed in this design compared with the same
+		// baseline. Present when at least one embedded file changed.
+		EmbeddedDesignChanges *EmbeddedDesignChanges
 	}
 	// GetTestRepairAssignmentPayload defines the JSON payload for the highbay.get_test_repair_assignment tool.
 	GetTestRepairAssignmentPayload = struct {
@@ -2881,6 +2884,28 @@ type (
 		// Observations on that proposal received after agreement. An empty array with
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFinding
+	}
+	// EmbeddedDesignChange is a nested type used by the generated JSON contract.
+	EmbeddedDesignChange = struct {
+		// Path relative to the project's Go module.
+		Path string
+		// How the file changed relative to the design baseline.
+		Change string
+		// Size of the current file, or of the baseline file if it was removed.
+		SizeBytes int64
+		// Complete UTF-8 text from the baseline when it fits within the preview budget.
+		Before *string
+		// Complete UTF-8 text from the current design when it fits within the preview
+		// budget.
+		After *string
+	}
+	// EmbeddedDesignChanges is a nested type used by the generated JSON contract.
+	EmbeddedDesignChanges = struct {
+		// Files included in path order.
+		Files []*EmbeddedDesignChange
+		// Number of changed embedded files left out to keep this result within its
+		// byte budget.
+		Remaining int
 	}
 	// EndedManagedWorker is a nested type used by the generated JSON contract.
 	EndedManagedWorker = struct {

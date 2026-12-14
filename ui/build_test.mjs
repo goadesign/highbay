@@ -4925,11 +4925,11 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     "falls back to current view when element is absent from all views",
   );
 
-  // 3. DesignStudioHeader renders unified non-morphing tabs and omits Before and after when comparedWith is none.
+  // 3. DesignStudioHeader renders unified non-morphing tabs and omits Before and after when there is no design comparison.
   const headerWithDiff = renderToStaticMarkup(React.createElement(uiMod.DesignStudioHeader, {
     title: "Add retry worker",
     activeTab: "architecture",
-    comparedWith: "confirmed_revision",
+    showChanges: true,
     overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     onNavigate: () => {},
@@ -4941,7 +4941,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   const headerFirstProposal = renderToStaticMarkup(React.createElement(uiMod.DesignStudioHeader, {
     title: "Add retry worker",
     activeTab: "overview",
-    comparedWith: "none",
+    showChanges: false,
     overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     onNavigate: () => {},

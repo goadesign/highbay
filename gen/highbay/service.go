@@ -2988,6 +2988,32 @@ type EditableDesignDocument struct {
 	Base *DesignTextOrigin
 }
 
+// An asset added, edited or removed between two saved designs. The review
+// shows its path, byte size, and short text when it fits.
+type EmbeddedDesignChange struct {
+	// Path relative to the project's Go module.
+	Path string
+	// How the file changed relative to the design baseline.
+	Change string
+	// Size of the current file, or of the baseline file if it was removed.
+	SizeBytes int64
+	// Complete UTF-8 text from the baseline when it fits within the preview budget.
+	Before *string
+	// Complete UTF-8 text from the current design when it fits within the preview
+	// budget.
+	After *string
+}
+
+// Changed embedded files in path order. The response fits its metadata and any
+// short text previews within the result's byte budget.
+type EmbeddedDesignChanges struct {
+	// Files included in path order.
+	Files []*EmbeddedDesignChange
+	// Number of changed embedded files left out to keep this result within its
+	// byte budget.
+	Remaining int
+}
+
 // Highbay has accepted no progress report for the stopped role.
 type EmptyAgentReport struct {
 }
@@ -5997,6 +6023,9 @@ type StudioSnapshot struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChange
+	// Changes to files used by Go embed in this design compared with the same
+	// baseline. Present when at least one embedded file changed.
+	EmbeddedDesignChanges *EmbeddedDesignChanges
 }
 
 // StudioSourceIndex is the result type of the highbay service
@@ -8151,6 +8180,46 @@ func (value *copyOffBranchIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidatecopyOffBranchIntTransport checks decoded JSON before it becomes a service value.
 func ValidatecopyOffBranchIntTransport(value copyOffBranchIntTransport) (err error) {
+
+	return err
+}
+
+// embeddedDesignChangeInt64Transport stores JSON fields until they have been validated.
+type embeddedDesignChangeInt64Transport int64
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *embeddedDesignChangeInt64Transport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int64](data)
+	if err != nil {
+		return fmt.Errorf("decode embeddedDesignChangeInt64Transport integer: %w", err)
+	}
+	*value = embeddedDesignChangeInt64Transport(number)
+	return nil
+}
+
+// ValidateembeddedDesignChangeInt64Transport checks decoded JSON before it becomes a service value.
+func ValidateembeddedDesignChangeInt64Transport(value embeddedDesignChangeInt64Transport) (err error) {
+
+	return err
+}
+
+// embeddedDesignChangesIntTransport stores JSON fields until they have been validated.
+type embeddedDesignChangesIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *embeddedDesignChangesIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode embeddedDesignChangesIntTransport integer: %w", err)
+	}
+	*value = embeddedDesignChangesIntTransport(number)
+	return nil
+}
+
+// ValidateembeddedDesignChangesIntTransport checks decoded JSON before it becomes a service value.
+func ValidateembeddedDesignChangesIntTransport(value embeddedDesignChangesIntTransport) (err error) {
 
 	return err
 }
@@ -14192,6 +14261,88 @@ func validatejsonEditableDesignDocumentTransport(value *jsonEditableDesignDocume
 	if value.Base != nil {
 		if err2 := validatejsonDesignTextOriginTransport(value.Base); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonEmbeddedDesignChangeTransport stores JSON fields until they have been validated.
+type jsonEmbeddedDesignChangeTransport struct {
+	// Path relative to the project's Go module.
+	Path *string `json:"path"`
+	// How the file changed relative to the design baseline.
+	Change *string `json:"change"`
+	// Size of the current file, or of the baseline file if it was removed.
+	SizeBytes *embeddedDesignChangeInt64Transport `json:"size_bytes"`
+	// Complete UTF-8 text from the baseline when it fits within the preview budget.
+	Before *string `json:"before,omitempty"`
+	// Complete UTF-8 text from the current design when it fits within the preview
+	// budget.
+	After *string `json:"after,omitempty"`
+}
+
+// validatejsonEmbeddedDesignChangeTransport checks decoded JSON before it becomes a service value.
+func validatejsonEmbeddedDesignChangeTransport(value *jsonEmbeddedDesignChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.SizeBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("size_bytes", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "modified" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "modified", "removed"}))
+		}
+	}
+	if value.SizeBytes != nil {
+		if int64(*value.SizeBytes) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.size_bytes", int64(*value.SizeBytes), 0, true))
+		}
+	}
+	return err
+}
+
+// jsonEmbeddedDesignChangesTransport stores JSON fields until they have been validated.
+type jsonEmbeddedDesignChangesTransport struct {
+	// Files included in path order.
+	Files []*jsonEmbeddedDesignChangeTransport `json:"files"`
+	// Number of changed embedded files left out to keep this result within its
+	// byte budget.
+	Remaining *embeddedDesignChangesIntTransport `json:"remaining"`
+}
+
+// validatejsonEmbeddedDesignChangesTransport checks decoded JSON before it becomes a service value.
+func validatejsonEmbeddedDesignChangesTransport(value *jsonEmbeddedDesignChangesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validatejsonEmbeddedDesignChangeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Remaining != nil {
+		if int(*value.Remaining) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", int(*value.Remaining), 0, true))
 		}
 	}
 	return err
@@ -22100,6 +22251,9 @@ type jsonStudioSnapshotTransport struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*jsonStudioChangeTransport `json:"changes"`
+	// Changes to files used by Go embed in this design compared with the same
+	// baseline. Present when at least one embedded file changed.
+	EmbeddedDesignChanges *jsonEmbeddedDesignChangesTransport `json:"embedded_design_changes,omitempty"`
 }
 
 // validatejsonStudioSnapshotTransport checks decoded JSON before it becomes a service value.
@@ -22344,6 +22498,11 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 			if err2 := validatejsonStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.EmbeddedDesignChanges != nil {
+		if err2 := validatejsonEmbeddedDesignChangesTransport(value.EmbeddedDesignChanges); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -31735,6 +31894,38 @@ func validateEditableDesignDocumentOriginal(value *EditableDesignDocument) (err 
 	return err
 }
 
+// validateEmbeddedDesignChangeOriginal checks the original typed value before JSON conversion.
+func validateEmbeddedDesignChangeOriginal(value *EmbeddedDesignChange) (err error) {
+	if utf8.RuneCountInString(value.Path) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.path", value.Path, utf8.RuneCountInString(value.Path), 1, true))
+	}
+	if !(value.Change == "added" || value.Change == "modified" || value.Change == "removed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.change", value.Change, []any{"added", "modified", "removed"}))
+	}
+	if value.SizeBytes < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.size_bytes", value.SizeBytes, 0, true))
+	}
+	return err
+}
+
+// validateEmbeddedDesignChangesOriginal checks the original typed value before JSON conversion.
+func validateEmbeddedDesignChangesOriginal(value *EmbeddedDesignChanges) (err error) {
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validateEmbeddedDesignChangeOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Remaining < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.remaining", value.Remaining, 0, true))
+	}
+	return err
+}
+
 // validateGenerateCodeResultOriginal checks the original typed value before JSON conversion.
 func validateGenerateCodeResultOriginal(value *GenerateCodeResult) (err error) {
 	if value.FilesWritten == nil {
@@ -34270,6 +34461,11 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 			if err2 := validateStudioChangeOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.EmbeddedDesignChanges != nil {
+		if err2 := validateEmbeddedDesignChangesOriginal(value.EmbeddedDesignChanges); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -61069,6 +61265,210 @@ func DecodeEditableDesignDocument(data []byte) (out *EditableDesignDocument, err
 	return out, nil
 }
 
+// EncodeEmbeddedDesignChange turns a service value into JSON using the field names in the Goa design.
+func EncodeEmbeddedDesignChange(in *EmbeddedDesignChange) ([]byte, error) {
+	if err := checkEmbeddedDesignChangeValue(in); err != nil {
+		return nil, fmt.Errorf("encode EmbeddedDesignChange JSON: %w", err)
+	}
+	if err := validateEmbeddedDesignChangeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate EmbeddedDesignChange value: %w", err)
+	}
+	var body *jsonEmbeddedDesignChangeTransport
+	{
+		body = &jsonEmbeddedDesignChangeTransport{
+			Path:   &in.Path,
+			Change: &in.Change,
+			Before: in.Before,
+			After:  in.After,
+		}
+		sizeBytes := embeddedDesignChangeInt64Transport(in.SizeBytes)
+		body.SizeBytes = &sizeBytes
+	}
+	if err := validatejsonEmbeddedDesignChangeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate EmbeddedDesignChange JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode EmbeddedDesignChange JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateEmbeddedDesignChangeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateEmbeddedDesignChangeValue(in *EmbeddedDesignChange) error {
+	if err := checkEmbeddedDesignChangeValue(in); err != nil {
+		return fmt.Errorf("validate EmbeddedDesignChange value: %w", err)
+	}
+	if err := validateEmbeddedDesignChangeOriginal(in); err != nil {
+		return fmt.Errorf("validate EmbeddedDesignChange value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "EmbeddedDesignChange")
+	}
+
+	var body *jsonEmbeddedDesignChangeTransport
+	{
+		body = &jsonEmbeddedDesignChangeTransport{
+			Path:   &in.Path,
+			Change: &in.Change,
+			Before: in.Before,
+			After:  in.After,
+		}
+		sizeBytes := embeddedDesignChangeInt64Transport(in.SizeBytes)
+		body.SizeBytes = &sizeBytes
+	}
+	if err := validatejsonEmbeddedDesignChangeTransport(body); err != nil {
+		return fmt.Errorf("validate EmbeddedDesignChange value: %w", err)
+	}
+	return nil
+}
+
+// DecodeEmbeddedDesignChange checks JSON field names from the Goa design and returns a service value.
+func DecodeEmbeddedDesignChange(data []byte) (out *EmbeddedDesignChange, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode EmbeddedDesignChange JSON: %w", err)
+	}
+	if err := validateEmbeddedDesignChangeJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode EmbeddedDesignChange JSON: %w", err)
+	}
+	var body *jsonEmbeddedDesignChangeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode EmbeddedDesignChange JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode EmbeddedDesignChange JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode EmbeddedDesignChange JSON after first value: %w", err)
+	}
+	if err := validatejsonEmbeddedDesignChangeTransport(body); err != nil {
+		return out, fmt.Errorf("validate EmbeddedDesignChange JSON: %w", err)
+	}
+	{
+		out = &EmbeddedDesignChange{
+			Path:      *body.Path,
+			Change:    *body.Change,
+			SizeBytes: int64(*body.SizeBytes),
+			Before:    body.Before,
+			After:     body.After,
+		}
+	}
+	return out, nil
+}
+
+// EncodeEmbeddedDesignChanges turns a service value into JSON using the field names in the Goa design.
+func EncodeEmbeddedDesignChanges(in *EmbeddedDesignChanges) ([]byte, error) {
+	if err := checkEmbeddedDesignChangesValue(in); err != nil {
+		return nil, fmt.Errorf("encode EmbeddedDesignChanges JSON: %w", err)
+	}
+	if err := validateEmbeddedDesignChangesOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate EmbeddedDesignChanges value: %w", err)
+	}
+	var body *jsonEmbeddedDesignChangesTransport
+	{
+		body = &jsonEmbeddedDesignChangesTransport{}
+		remaining := embeddedDesignChangesIntTransport(in.Remaining)
+		body.Remaining = &remaining
+		body.Files = make([]*jsonEmbeddedDesignChangeTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(val)
+		}
+	}
+	if err := validatejsonEmbeddedDesignChangesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate EmbeddedDesignChanges JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode EmbeddedDesignChanges JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateEmbeddedDesignChangesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateEmbeddedDesignChangesValue(in *EmbeddedDesignChanges) error {
+	if err := checkEmbeddedDesignChangesValue(in); err != nil {
+		return fmt.Errorf("validate EmbeddedDesignChanges value: %w", err)
+	}
+	if err := validateEmbeddedDesignChangesOriginal(in); err != nil {
+		return fmt.Errorf("validate EmbeddedDesignChanges value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "EmbeddedDesignChanges")
+	}
+
+	var body *jsonEmbeddedDesignChangesTransport
+	{
+		body = &jsonEmbeddedDesignChangesTransport{}
+		remaining := embeddedDesignChangesIntTransport(in.Remaining)
+		body.Remaining = &remaining
+		body.Files = make([]*jsonEmbeddedDesignChangeTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(val)
+		}
+	}
+	if err := validatejsonEmbeddedDesignChangesTransport(body); err != nil {
+		return fmt.Errorf("validate EmbeddedDesignChanges value: %w", err)
+	}
+	return nil
+}
+
+// DecodeEmbeddedDesignChanges checks JSON field names from the Goa design and returns a service value.
+func DecodeEmbeddedDesignChanges(data []byte) (out *EmbeddedDesignChanges, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode EmbeddedDesignChanges JSON: %w", err)
+	}
+	if err := validateEmbeddedDesignChangesJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode EmbeddedDesignChanges JSON: %w", err)
+	}
+	var body *jsonEmbeddedDesignChangesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode EmbeddedDesignChanges JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode EmbeddedDesignChanges JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode EmbeddedDesignChanges JSON after first value: %w", err)
+	}
+	if err := validatejsonEmbeddedDesignChangesTransport(body); err != nil {
+		return out, fmt.Errorf("validate EmbeddedDesignChanges JSON: %w", err)
+	}
+	{
+		out = &EmbeddedDesignChanges{
+			Remaining: int(*body.Remaining),
+		}
+		out.Files = make([]*EmbeddedDesignChange, len(body.Files))
+		for i, val := range body.Files {
+			if val == nil {
+				out.Files[i] = nil
+				continue
+			}
+			out.Files[i] = decodeEmbeddedDesignChangeTransportToEmbeddedDesignChange(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeEmptyAgentReport turns a service value into JSON using the field names in the Goa design.
 func EncodeEmptyAgentReport(in *EmptyAgentReport) ([]byte, error) {
 	if err := checkEmptyAgentReportValue(in); err != nil {
@@ -80833,6 +81233,9 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			}
 			body.Changes[i] = encodeStudioChangeToStudioChangeTransport(val)
 		}
+		if in.EmbeddedDesignChanges != nil {
+			body.EmbeddedDesignChanges = encodeEmbeddedDesignChangesToEmbeddedDesignChangesTransport(in.EmbeddedDesignChanges)
+		}
 	}
 	if err := validatejsonStudioSnapshotTransport(body); err != nil {
 		return nil, fmt.Errorf("validate StudioSnapshot JSON: %w", err)
@@ -81019,6 +81422,9 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 				continue
 			}
 			body.Changes[i] = encodeStudioChangeToStudioChangeTransport(val)
+		}
+		if in.EmbeddedDesignChanges != nil {
+			body.EmbeddedDesignChanges = encodeEmbeddedDesignChangesToEmbeddedDesignChangesTransport(in.EmbeddedDesignChanges)
 		}
 	}
 	if err := validatejsonStudioSnapshotTransport(body); err != nil {
@@ -81210,6 +81616,9 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 				continue
 			}
 			out.Changes[i] = decodeStudioChangeTransportToStudioChange(val)
+		}
+		if body.EmbeddedDesignChanges != nil {
+			out.EmbeddedDesignChanges = decodeEmbeddedDesignChangesTransportToEmbeddedDesignChanges(body.EmbeddedDesignChanges)
 		}
 	}
 	return out, nil
@@ -96073,6 +96482,34 @@ func decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v *jsonEarlyAgree
 	return res
 }
 
+func decodeEmbeddedDesignChangeTransportToEmbeddedDesignChange(v *jsonEmbeddedDesignChangeTransport) *EmbeddedDesignChange {
+	res := &EmbeddedDesignChange{
+		Path:      *v.Path,
+		Change:    *v.Change,
+		SizeBytes: int64(*v.SizeBytes),
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func decodeEmbeddedDesignChangesTransportToEmbeddedDesignChanges(v *jsonEmbeddedDesignChangesTransport) *EmbeddedDesignChanges {
+	res := &EmbeddedDesignChanges{
+		Remaining: int(*v.Remaining),
+	}
+	res.Files = make([]*EmbeddedDesignChange, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = decodeEmbeddedDesignChangeTransportToEmbeddedDesignChange(val)
+	}
+
+	return res
+}
+
 func decodeEmptyAgentReportTransportToEmptyAgentReport(v *jsonEmptyAgentReportTransport) *EmptyAgentReport {
 	res := &EmptyAgentReport{}
 
@@ -102644,6 +103081,35 @@ func encodeEarlyAgreementReviewToEarlyAgreementReviewTransport3(v *EarlyAgreemen
 			continue
 		}
 		res.LateFindings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
+	}
+
+	return res
+}
+
+func encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(v *EmbeddedDesignChange) *jsonEmbeddedDesignChangeTransport {
+	res := &jsonEmbeddedDesignChangeTransport{
+		Path:   &v.Path,
+		Change: &v.Change,
+		Before: v.Before,
+		After:  v.After,
+	}
+	sizeBytes := embeddedDesignChangeInt64Transport(v.SizeBytes)
+	res.SizeBytes = &sizeBytes
+
+	return res
+}
+
+func encodeEmbeddedDesignChangesToEmbeddedDesignChangesTransport(v *EmbeddedDesignChanges) *jsonEmbeddedDesignChangesTransport {
+	res := &jsonEmbeddedDesignChangesTransport{}
+	remaining := embeddedDesignChangesIntTransport(v.Remaining)
+	res.Remaining = &remaining
+	res.Files = make([]*jsonEmbeddedDesignChangeTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(val)
 	}
 
 	return res
@@ -124871,6 +125337,145 @@ func validateEditableDesignDocumentJSONValue(path string, value any, description
 	return nil
 }
 
+// validateEmbeddedDesignChangeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEmbeddedDesignChangeJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "after":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete UTF-8 text from the current design when it fits within the preview budget.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete UTF-8 text from the baseline when it fits within the preview budget.",
+			); err != nil {
+				return err
+			}
+		case "change":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the file changed relative to the design baseline.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path relative to the project's Go module.",
+			); err != nil {
+				return err
+			}
+		case "size_bytes":
+			if err := validateArchitectBriefJSONValue15(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Size of the current file, or of the baseline file if it was removed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"after",
+				"before",
+				"change",
+				"path",
+				"size_bytes",
+			})
+		}
+	}
+	return nil
+}
+
+// validateEmbeddedDesignChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEmbeddedDesignChangesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "files":
+			if err := validateEmbeddedDesignChangesJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Files included in path order.",
+			); err != nil {
+				return err
+			}
+		case "remaining":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of changed embedded files left out to keep this result within its byte budget.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"files",
+				"remaining",
+			})
+		}
+	}
+	return nil
+}
+
+// validateEmbeddedDesignChangesJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEmbeddedDesignChangesJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateEmbeddedDesignChangeJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateEmptyAgentReportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateEmptyAgentReportJSONValue(path string, value any, description string) error {
 	field := path
@@ -135363,6 +135968,13 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "embedded_design_changes":
+			if err := validateEmbeddedDesignChangesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Changes to files used by Go embed in this design compared with the same baseline. Present when at least one embedded file changed.",
+			); err != nil {
+				return err
+			}
 		case "flows":
 			if err := validateStudioSnapshotJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -135520,6 +136132,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"defects_to_recheck",
 				"design_docs",
 				"diagnostics",
+				"embedded_design_changes",
 				"flows",
 				"head_commit",
 				"head_verified",
@@ -150167,6 +150780,83 @@ func checkEditableDesignDocumentEditableDesignDocumentValue(in *EditableDesignDo
 	return nil
 }
 
+// checkEmbeddedDesignChangeValue checks text and cycles before conversion.
+func checkEmbeddedDesignChangeValue(in *EmbeddedDesignChange) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkEmbeddedDesignChangeEmbeddedDesignChangeValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkEmbeddedDesignChangeEmbeddedDesignChangeValue checks one generated value on the active path.
+func checkEmbeddedDesignChangeEmbeddedDesignChangeValue(in *EmbeddedDesignChange, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Path)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "path", false))
+		}
+		if !utf8.ValidString(string(in.Change)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change", false))
+		}
+		if in.Before != nil {
+			if !utf8.ValidString(string(*in.Before)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "before", false))
+			}
+		}
+		if in.After != nil {
+			if !utf8.ValidString(string(*in.After)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "after", false))
+			}
+		}
+	}
+	return nil
+}
+
+// checkEmbeddedDesignChangesValue checks text and cycles before conversion.
+func checkEmbeddedDesignChangesValue(in *EmbeddedDesignChanges) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkEmbeddedDesignChangesEmbeddedDesignChangesValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkEmbeddedDesignChangesEmbeddedDesignChangesValue checks one generated value on the active path.
+func checkEmbeddedDesignChangesEmbeddedDesignChangesValue(in *EmbeddedDesignChanges, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Files {
+			_ = index1
+			_ = item1
+			if err := checkEmbeddedDesignChangeEmbeddedDesignChangeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "files", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // checkEmptyAgentReportValue checks text and cycles before conversion.
 func checkEmptyAgentReportValue(in *EmptyAgentReport) error {
 	if in == nil {
@@ -156617,6 +157307,9 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, field string, ac
 			if err := checkChangeCardStudioChangeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "changes", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
+		}
+		if err := checkEmbeddedDesignChangesEmbeddedDesignChangesValue(in.EmbeddedDesignChanges, generatedJSONChildPath(field, "embedded_design_changes", false), active); err != nil {
+			return err
 		}
 	}
 	return nil

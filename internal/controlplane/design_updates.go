@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"iter"
 	"maps"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -725,18 +726,32 @@ func (c *ControlPlane) checkDesignUpdateResult(
 			}
 		}
 	}
+	repo := filepath.Join(c.cards.dir, designRepoName)
+	embedded := gitread.NewModuleSource(ctx, repo, "", snapshot.prepared.commit)
+	defer func() { resultErr = errors.Join(resultErr, embedded.Close()) }()
 	if restore, ok := applying.Item.Input.AsRestore(); ok {
-		original, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
+		restoreCommit := record.designAtRevision(restore.TargetRevision)
+		original, err := c.cards.readDesignCommit(ctx, restoreCommit)
 		if err != nil {
 			return nil, err
 		}
 		if !maps.Equal(original, snapshot.files) {
 			return nil, genhighbay.MakeUnprocessable(errors.New("the evaluated draft differs from the restored design; apply the prepared source as supplied"))
 		}
+		originalAssets := gitread.NewModuleSource(ctx, repo, "", restoreCommit)
+		defer func() { resultErr = errors.Join(resultErr, originalAssets.Close()) }()
+		changed, err := changedEmbeddedDesignPaths(ctx, original, originalAssets, snapshot.files, embedded)
+		if err != nil {
+			return nil, err
+		}
+		if len(changed) > 0 {
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("the evaluated draft differs from the restored design at %s; apply the prepared source as supplied", changed[0]))
+		}
 	}
 	compiled := maps.Clone(snapshot.files)
 	maps.DeleteFunc(compiled, func(path, _ string) bool { return strings.HasSuffix(path, ".md") })
 	module := designeval.ModuleSnapshot{Files: compiled}
+	module.Embedded = embedded
 	if snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
 		wsDir, _, _ := c.currentWorkspaceTarget()
 		repo, prefix, _, err := currentProjectCommit(ctx, wsDir)

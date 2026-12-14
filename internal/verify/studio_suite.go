@@ -517,7 +517,7 @@ func (r *runner) prepareWrittenStudioSuite(
 	if err := stageContractClosureParent(baseModuleDir, stagedParentDir, slashRelSuite); err != nil {
 		return "", stageError(StageCompile, "Staging the agreed contract closure for the suite failed.", err)
 	}
-	if err := stageSuiteBaseReplacements(ctx, baseModuleDir, stagedParentDir); err != nil {
+	if err := stageSuiteBaseInputs(ctx, baseModuleDir, stagedParentDir); err != nil {
 		return "", stageError(StageCompile, "Staging the agreed local design dependencies failed.", err)
 	}
 	if err := stageSuiteModuleTree(suiteRawModuleDir, suiteModuleDir); err != nil {
@@ -557,9 +557,9 @@ func (r *runner) prepareWrittenStudioSuite(
 	return suiteBin, nil
 }
 
-// stageSuiteBaseReplacements streams selected packages from the immutable
+// stageSuiteBaseInputs streams selected packages from the immutable
 // base checkout into the stripped parent used by both Go module graphs.
-func stageSuiteBaseReplacements(ctx context.Context, baseDir, dest string) (err error) {
+func stageSuiteBaseInputs(ctx context.Context, baseDir, dest string) (err error) {
 	root, err := os.OpenRoot(baseDir)
 	if err != nil {
 		return err
@@ -569,5 +569,5 @@ func stageSuiteBaseReplacements(ctx context.Context, baseDir, dest string) (err 
 	if err != nil {
 		return err
 	}
-	return designeval.StageContractReplacements(ctx, dest, files, manifests, designeval.SourceFromRoot(root))
+	return designeval.StageContractPackageInputs(ctx, dest, files, manifests, designeval.SourceFromRoot(root))
 }

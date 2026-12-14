@@ -3251,6 +3251,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChangeResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
+	// Changes to files used by Go embed in this design compared with the same
+	// baseline. Present when at least one embedded file changed.
+	EmbeddedDesignChanges *EmbeddedDesignChangesResponseBody `form:"embedded_design_changes,omitempty" json:"embedded_design_changes,omitempty" xml:"embedded_design_changes,omitempty"`
 }
 
 // GetStudioSourceIndexResponseBody is the type of the "highbay" service
@@ -15662,6 +15665,32 @@ type StudioDesignDocRefResponseBody struct {
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
 	// Referenced target identifier.
 	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// EmbeddedDesignChangesResponseBody is used to define fields on response body
+// types.
+type EmbeddedDesignChangesResponseBody struct {
+	// Files included in path order.
+	Files []*EmbeddedDesignChangeResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+	// Number of changed embedded files left out to keep this result within its
+	// byte budget.
+	Remaining *int `form:"remaining,omitempty" json:"remaining,omitempty" xml:"remaining,omitempty"`
+}
+
+// EmbeddedDesignChangeResponseBody is used to define fields on response body
+// types.
+type EmbeddedDesignChangeResponseBody struct {
+	// Path relative to the project's Go module.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// How the file changed relative to the design baseline.
+	Change *string `form:"change,omitempty" json:"change,omitempty" xml:"change,omitempty"`
+	// Size of the current file, or of the baseline file if it was removed.
+	SizeBytes *int64 `form:"size_bytes,omitempty" json:"size_bytes,omitempty" xml:"size_bytes,omitempty"`
+	// Complete UTF-8 text from the baseline when it fits within the preview budget.
+	Before *string `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// Complete UTF-8 text from the current design when it fits within the preview
+	// budget.
+	After *string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 }
 
 // GoSourceSymbolResponseBody is used to define fields on response body types.
@@ -39960,6 +39989,9 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		}
 		v.Changes[i] = unmarshalStudioChangeResponseBodyToHighbayStudioChange(val)
 	}
+	if body.EmbeddedDesignChanges != nil {
+		v.EmbeddedDesignChanges = unmarshalEmbeddedDesignChangesResponseBodyToHighbayEmbeddedDesignChanges(body.EmbeddedDesignChanges)
+	}
 
 	return v
 }
@@ -47492,6 +47524,11 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 			if err2 := validateStudioChangeResponseBody(e, "body.changes[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.EmbeddedDesignChanges != nil {
+		if err2 := validateEmbeddedDesignChangesResponseBody(body.EmbeddedDesignChanges, "body.embedded_design_changes"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -75825,6 +75862,114 @@ func validateStudioDesignDocRefResponseBody(body *StudioDesignDocRefResponseBody
 	if body.Target != nil {
 		if utf8.RuneCountInString(*body.Target) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".target", *body.Target, utf8.RuneCountInString(*body.Target), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateEmbeddedDesignChangesResponseBody runs the validations defined on
+// EmbeddedDesignChanges
+func ValidateEmbeddedDesignChangesResponseBody(body *EmbeddedDesignChangesResponseBody) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := validateEmbeddedDesignChangeResponseBody(e, "body.files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *body.Remaining, 0, true))
+		}
+	}
+	return
+}
+
+// validateEmbeddedDesignChangesResponseBody checks EmbeddedDesignChanges and
+// reports errors using the path supplied by its caller
+func validateEmbeddedDesignChangesResponseBody(body *EmbeddedDesignChangesResponseBody, path string) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", path))
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := validateEmbeddedDesignChangeResponseBody(e, path+".files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".remaining", *body.Remaining, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateEmbeddedDesignChangeResponseBody runs the validations defined on
+// EmbeddedDesignChange
+func ValidateEmbeddedDesignChangeResponseBody(body *EmbeddedDesignChangeResponseBody) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if body.SizeBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("size_bytes", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *body.Change, []any{"added", "modified", "removed"}))
+		}
+	}
+	if body.SizeBytes != nil {
+		if *body.SizeBytes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.size_bytes", *body.SizeBytes, 0, true))
+		}
+	}
+	return
+}
+
+// validateEmbeddedDesignChangeResponseBody checks EmbeddedDesignChange and
+// reports errors using the path supplied by its caller
+func validateEmbeddedDesignChangeResponseBody(body *EmbeddedDesignChangeResponseBody, path string) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", path))
+	}
+	if body.SizeBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("size_bytes", path))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".change", *body.Change, []any{"added", "modified", "removed"}))
+		}
+	}
+	if body.SizeBytes != nil {
+		if *body.SizeBytes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".size_bytes", *body.SizeBytes, 0, true))
 		}
 	}
 	return

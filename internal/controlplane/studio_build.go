@@ -29,6 +29,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -539,7 +540,10 @@ func (c *ControlPlane) agreedDesignMatchesCommit(
 			return false, nil
 		}
 	}
-	return true, nil
+	designAssets := gitread.NewModuleSource(ctx, filepath.Join(c.cards.dir, designRepoName), "", revision.designCommit)
+	projectAssets := gitread.NewModuleSource(ctx, repo, cleanPrefix, commit)
+	differences, err := changedEmbeddedDesignPaths(ctx, authored, designAssets, authored, projectAssets)
+	return len(differences) == 0, errors.Join(err, designAssets.Close(), projectAssets.Close())
 }
 
 // inspectInitialBuildCopies performs fast pre-save working-copy folder and
@@ -599,6 +603,8 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		return "", nil, fmt.Errorf("read the agreed design: %w", err)
 	}
 	authored, manifests := splitAuthoredAndManifests(agreedFiles)
+	agreedAssets := gitread.NewModuleSource(ctx, filepath.Join(c.cards.dir, designRepoName), "", revision.designCommit)
+	defer func() { resultErr = errors.Join(resultErr, agreedAssets.Close()) }()
 	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-base-*")
 	if err != nil {
 		return "", nil, fmt.Errorf("create build base staging directory: %w", err)
@@ -624,6 +630,11 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	if err != nil {
 		return "", nil, fmt.Errorf("read the project design: %w", err)
 	}
+	previousAssets := designeval.SourceFromRoot(root)
+	assetChanges, err := changedEmbeddedDesignPaths(ctx, previous, previousAssets, authored, agreedAssets)
+	if err != nil {
+		return "", nil, fmt.Errorf("compare embedded design files: %w", err)
+	}
 	var previousEval *designeval.SystemEvaluation
 	if len(previous) > 0 && previousManifests["go.mod"] != "" {
 		result, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
@@ -633,7 +644,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			previousEval = result
 		}
 	}
-	affected := designeval.AffectedServices(previousEval, revision.systemEval, previous, authored)
+	affected := designeval.AffectedServices(previousEval, revision.systemEval, previous, authored, assetChanges)
 	if generation == 0 && len(affected) == 0 && !studioFlowsOrExamplesChanged(previousEval, revision.systemEval) {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New(
 			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
@@ -683,7 +694,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	if runtimeChanged || localDesign {
 		combined, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
-			Authored: authored, Manifests: manifests, Source: designeval.SourceFromRoot(root),
+			Authored: authored, Manifests: manifests, Source: previousAssets, Embedded: agreedAssets,
 		})
 		if err != nil {
 			return "", nil, fmt.Errorf("evaluate the agreed design at the build base: %w", err)
@@ -694,7 +705,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	commit, err := c.generateStudioBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
-		authored, manifests, revision.systemEval, number, generation,
+		previous, authored, manifests, agreedAssets, revision.systemEval, number, generation,
 	)
 	return commit, affected, err
 }
@@ -748,12 +759,23 @@ func (c *ControlPlane) generateStudioBase(
 	ctx context.Context,
 	repo, prefix, baseCommit, stageRootDir, stageModuleDir string,
 	stageRoot *os.Root,
-	agreedDesign, agreedManifests map[string]string,
+	previousDesign, agreedDesign, agreedManifests map[string]string,
+	agreedAssets designeval.ModuleSource,
 	sysEval *designeval.SystemEvaluation,
 	buildNumber, generation int,
 ) (string, error) {
+	priorAssets, err := designeval.EmbeddedDesignPaths(ctx, previousDesign, designeval.SourceFromRoot(stageRoot))
+	if err != nil {
+		return "", err
+	}
 	if err := writeBuildDesign(ctx, stageRoot, agreedDesign); err != nil {
 		return "", fmt.Errorf("write agreed design into the staged base: %w", err)
+	}
+	if err := writeDesignAssets(ctx, stageRoot, agreedDesign, agreedAssets); err != nil {
+		return "", fmt.Errorf("write agreed embedded files into the staged base: %w", err)
+	}
+	if err := removeUnagreedBuildEmbeds(ctx, stageRoot, agreedDesign, agreedAssets, priorAssets); err != nil {
+		return "", err
 	}
 	for _, name := range []string{"go.mod", "go.sum"} {
 		if content, exists := agreedManifests[name]; exists {

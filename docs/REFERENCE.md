@@ -2008,6 +2008,7 @@ Builders use it to see the same design.
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
+| `embedded_design_changes` | Added, changed, and removed files matched by the design's Go embed directives. Shows paths, byte sizes, and complete short text previews where they fit. Includes a count of changed files beyond the response budget. |
 | `repository_documents` | For a committed repository design, the paths of regular Markdown files at the top of the project folder and under its `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
 
 | Refusal | When |
@@ -2278,7 +2279,11 @@ files under `design/` (including `design/stories/` and `design/events.go`),
 `services/<svc>/design/` and `diagram/`, plus the Markdown files under
 `docs/design/`. The authored snapshot excludes test files and nested modules,
 along with hidden, `vendor`, and `testdata` folders. A system evaluation also
-excludes `*_gen.go` from its authored design. When `go.mod` has a replacement
+excludes `*_gen.go` from its authored design. The evaluator also includes
+regular files matched by a selected Go file's `//go:embed` directives, relative
+to its package. The file contents and new matches under an existing pattern
+change `snapshot_digest`. Highbay saves the matching bytes with the design so
+agreement, restore, and build use the evaluated inputs. When `go.mod` has a replacement
 such as `replace example.com/shared => ./shared`, Highbay reads the referenced
 module's manifests and the packages the design imports from the draft's pinned
 repository commit. On the first `refresh_story` after the

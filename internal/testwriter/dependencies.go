@@ -181,7 +181,7 @@ func (c *Checker) downloadLists(
 		}
 	}
 	if len(parent.Manifests) > 0 {
-		if err := designeval.StageContractReplacements(ctx, dir, nil, parent.Manifests, parent.Source); err != nil {
+		if err := designeval.StageContractPackageInputs(ctx, dir, nil, parent.Manifests, parent.Source); err != nil {
 			return nil, fmt.Errorf("stage the agreed system's replacement manifests for comparison: %w", err)
 		}
 	}
