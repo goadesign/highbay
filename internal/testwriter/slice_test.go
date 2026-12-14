@@ -167,16 +167,20 @@ func TestParseBaseAndSliceBranchesAndNextNumber(t *testing.T) {
 	assert.Equal(t, 8, next)
 }
 
-// TestAdoptedSliceOwnershipKeepsExistingCommand proves the service key
-// does not substitute for the actual directory or command package.
-func TestAdoptedSliceOwnershipKeepsExistingCommand(t *testing.T) {
+// TestSliceOwnsItsProjectCommand verifies the Builder can wire its own
+// service without changing a sibling's command or Highbay's generated main.
+func TestSliceOwnsItsProjectCommand(t *testing.T) {
 	location := importguard.ServiceLocation{
 		Composition: importguard.ProjectComposition, Implementation: "services/orders-api",
-		Command: "services/orders-api/cmd/run",
+		Command: "cmd/run-orders",
 	}
 	assert.True(t, IsSliceWritablePath(location, "services/orders-api/service.go"))
 	assert.False(t, IsSliceWritablePath(location, "services/orders_api/service.go"))
-	assert.False(t, IsSliceWritablePath(location, "services/orders-api/cmd/run/interceptors.go"))
+	assert.True(t, IsSliceWritablePath(location, "cmd/run-orders/main.go"))
+	assert.False(t, IsSliceWritablePath(location, "cmd/run-billing/main.go"))
+	assert.False(t, IsSliceWritablePath(location, "cmd/run-orders/routes_gen.go"))
+	assert.False(t, IsSliceWritablePath(importguard.HighbayServiceLocation("orders"),
+		"services/orders/cmd/orders/main.go"))
 }
 
 // TestCheckSliceOwnedPaths verifies per-service slice write boundaries,

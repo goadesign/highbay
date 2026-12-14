@@ -4,6 +4,8 @@ package designeval
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -102,7 +104,8 @@ var Alerts = Service("alerts", func() {
 			Name: "api", Imports: []string{"example.com/design/gen/intake"},
 		},
 	}
-	output, err := testEvaluator.GenerateProject(t.Context(), ModuleSnapshot{Files: files}, packages, nil)
+	output, err := testEvaluator.generateSources(t.Context(), ModuleSnapshot{Files: files},
+		studioGeneration{composition: projectComposition, packages: packages})
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
@@ -117,6 +120,36 @@ var Alerts = Service("alerts", func() {
 	assert.Contains(t, output, "gen/http/alerts/server/server.go")
 	assert.NotContains(t, output, "services/alerts/cmd/alerts/main.go")
 	assert.NotContains(t, output, "services/alerts/dependencies_gen.go")
+}
+
+// TestGenerateRepositoryWithOnlyDesign keeps first generation available
+// when the developer starts from a C4 design and has no application yet.
+func TestGenerateRepositoryWithOnlyDesign(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the Go toolchain")
+	}
+	alerts := `package design
+import . "goa.design/goa/v3/dsl"
+var Alerts = Service("alerts", func() {
+ Method("status", func() { Result(String); HTTP(func() { GET("/status"); Response(StatusOK) }) })
+})`
+	intake := httpMCPFixture().design["services/intake/design/design.go"]
+	files := testmodule.Module(t, "example.com/design", "", generatedC4Design("http", "", intake, alerts))
+	dir := t.TempDir()
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+	}
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	output, err := testEvaluator.GenerateRepository(t.Context(), root, ModuleSnapshot{Files: files})
+	require.NoError(t, err)
+	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
+	require.NoError(t, err)
+	assert.Equal(t, importguard.HighbayServiceLocation("alerts"), inventory["alerts"].ServiceLocation)
+	assert.Contains(t, output, "services/alerts/cmd/alerts/main.go")
 }
 
 func TestC4HTTPCompositionRejectsCustomConstructorDependency(t *testing.T) {

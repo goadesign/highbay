@@ -9,6 +9,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -25,12 +26,26 @@ import (
 // moduleImports identifies packages in the main module and its explicit
 // in-module replacements. A replacement does not grant access to another
 // service or to private generated packages.
-type moduleImports struct {
-	main  string
-	local map[string]string
-	// services resolves actual package roots to their logical service key.
-	services map[string]string
-}
+type (
+	moduleImports struct {
+		main  string
+		local map[string]string
+		// services resolves actual package roots to their logical service key.
+		services map[string]string
+		// commands associates an exact project-owned command package with a service.
+		commands map[string]string
+	}
+
+	// importScope distinguishes business code from the packages that wire its
+	// transports and dependencies.
+	importScope uint8
+)
+
+const (
+	businessScope importScope = iota
+	generatedWiringScope
+	projectWiringScope
+)
 
 // checkReplacementPackages verifies the root module resolves each changed
 // package to the directory it will inspect and test.
@@ -95,9 +110,13 @@ func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error
 	modules := moduleImports{
 		main: manifest.Module.Mod.Path, local: make(map[string]string),
 		services: make(map[string]string, len(inventory)),
+		commands: make(map[string]string),
 	}
 	for key, service := range inventory {
 		modules.services[service.Implementation] = key
+		if service.Composition == ProjectComposition {
+			modules.commands[service.Command] = key
+		}
 	}
 	for _, r := range manifest.Replace {
 		if dir, inside := gomod.LocalReplacementDir(r.New.Path); r.New.Version == "" && inside {
@@ -115,15 +134,29 @@ func checkServiceSources(
 	if info, err := root.Lstat("services"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 		return nil, errors.New("service directory services is a symbolic link")
 	}
-	serviceDirs := []string{"services"}
+	serviceDirs := map[string]bool{"services": true}
 	for dir := range modules.services {
 		if !strings.HasPrefix(dir, "services/") {
-			serviceDirs = append(serviceDirs, dir)
+			serviceDirs[dir] = true
 		}
 	}
-	slices.Sort(serviceDirs)
+	for dir := range modules.commands {
+		if !strings.HasPrefix(dir, "services/") {
+			covered := false
+			for parent := dir; parent != "."; parent = path.Dir(parent) {
+				if serviceDirs[parent] {
+					covered = true
+					break
+				}
+			}
+			if !covered {
+				serviceDirs[dir] = false
+			}
+		}
+	}
 	var findings []Finding
-	for _, dir := range serviceDirs {
+	for _, dir := range slices.Sorted(maps.Keys(serviceDirs)) {
+		recursive := serviceDirs[dir]
 		err := fs.WalkDir(root.FS(), dir, func(name string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				if name == "services" && errors.Is(walkErr, fs.ErrNotExist) {
@@ -132,13 +165,15 @@ func checkServiceSources(
 				return walkErr
 			}
 			if entry.IsDir() {
-				if isSkippedPackageName(entry.Name()) {
+				if !recursive && name != dir || name != "." && isSkippedPackageName(entry.Name()) {
 					return fs.SkipDir
 				}
-				if _, err := root.Lstat(path.Join(name, "go.mod")); err == nil {
-					return fs.SkipDir
-				} else if !errors.Is(err, fs.ErrNotExist) {
-					return err
+				if name != "." {
+					if _, err := root.Lstat(path.Join(name, "go.mod")); err == nil {
+						return fs.SkipDir
+					} else if !errors.Is(err, fs.ErrNotExist) {
+						return err
+					}
 				}
 				return nil
 			}
@@ -251,14 +286,20 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 	if err != nil {
 		return nil, fmt.Errorf("read source imports: %w", err)
 	}
-	wiring = wiring || rel == service.Command && file.Name.Name == "main"
+	var scope importScope
+	switch {
+	case service.Composition == ProjectComposition && rel == service.Command:
+		scope = projectWiringScope
+	case wiring || rel == service.Command && file.Name.Name == "main":
+		scope = generatedWiringScope
+	}
 	var findings []Finding
 	for _, spec := range file.Imports {
 		imported, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
 			return nil, fmt.Errorf("read import in %s: %w", name, err)
 		}
-		if msg := checkImport(imported, modules, key, local, service, wiring); msg != "" {
+		if msg := checkImport(imported, modules, key, local, service, scope); msg != "" {
 			findings = append(findings, issue(msg))
 		}
 	}
@@ -267,7 +308,7 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 
 // checkImport enforces one dependency at its authored source. Business files
 // can reach only their own service tree and exact generated contract packages.
-func checkImport(imported string, modules moduleImports, key, local string, service Service, wiring bool) string {
+func checkImport(imported string, modules moduleImports, key, local string, service Service, scope importScope) string {
 	dependency, relative := modules.directory(imported)
 	if relative {
 		other, importedLocal, declared := modules.serviceAt(dependency)
@@ -288,16 +329,19 @@ func checkImport(imported string, modules moduleImports, key, local string, serv
 		case isService || authored:
 			return ""
 		case dependency == "gen" || strings.HasPrefix(dependency, "gen/"):
-			if wiring || dependency == service.ServicePackage ||
+			if scope != businessScope || dependency == service.ServicePackage ||
 				strings.HasPrefix(dependency, service.ServicePackage+"/") || slices.Contains(service.Generated, dependency) {
 				return ""
 			}
 			return fmt.Sprintf("imports generated package %s outside this service's contract. Use a declared client", imported)
 		default:
+			if scope == projectWiringScope {
+				return ""
+			}
 			return fmt.Sprintf("imports module package %s outside this service's directory and generated contract", imported)
 		}
 	}
-	if !wiring && (imported == "goa.design/pulse" || strings.HasPrefix(imported, "goa.design/pulse/")) {
+	if scope == businessScope && (imported == "goa.design/pulse" || strings.HasPrefix(imported, "goa.design/pulse/")) {
 		return fmt.Sprintf("imports %s directly. Use the service's generated Pulse client", imported)
 	}
 	return ""
@@ -333,6 +377,9 @@ func (m moduleImports) directory(imported string) (string, bool) {
 // serviceAt classifies a path by its recorded service root. Undeclared
 // folders beneath services stay inside the service import boundary.
 func (m moduleImports) serviceAt(rel string) (key, local string, found bool) {
+	if key, known := m.commands[rel]; known {
+		return key, "cmd", true
+	}
 	for dir := rel; dir != "."; dir = path.Dir(dir) {
 		if key, known := m.services[dir]; known {
 			local := strings.TrimPrefix(strings.TrimPrefix(rel, dir), "/")

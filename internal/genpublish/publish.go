@@ -250,7 +250,7 @@ func checkGeneratedPaths(generated map[string][]byte) error {
 	for _, name := range slices.Sorted(maps.Keys(generated)) {
 		if dir, output, client := clientOutput(name); client {
 			external, allowed := clientDirs[dir]
-			if allowed && (output != "client.go" && output != "mocks/mock_gen.go" || external) {
+			if allowed && (output != "client.go" || external) {
 				continue
 			}
 			if !hasInventory && strings.HasPrefix(dir, "services/") && strings.Count(dir, "/") == 3 {

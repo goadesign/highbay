@@ -88,7 +88,7 @@ func ParseInventory(data []byte) (Inventory, error) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
 	inventory := make(Inventory)
-	owners := make(map[string]string)
+	locations := make(map[string]ServiceLocation)
 	for decoder.More() {
 		member, err := decoder.Token()
 		if err != nil {
@@ -125,32 +125,7 @@ func ParseInventory(data []byte) (Inventory, error) {
 				return nil, fmt.Errorf("%s names undeclared external client package %q", InventoryPath, client)
 			}
 		}
-		if svc.Composition == "" && svc.Implementation == "" && svc.Command == "" {
-			return nil, ErrServiceLocationsMissing
-		}
-		if svc.Implementation == "." || !fs.ValidPath(svc.Implementation) || strings.ContainsRune(svc.Implementation, '\\') {
-			return nil, fmt.Errorf("%s has invalid implementation directory %q for service %q", InventoryPath, svc.Implementation, name)
-		}
-		switch svc.Composition {
-		case HighbayComposition:
-			if svc.ServiceLocation != HighbayServiceLocation(name) {
-				return nil, fmt.Errorf("%s has invalid generated command location for service %q", InventoryPath, name)
-			}
-		case ProjectComposition:
-			if !fs.ValidPath(svc.Command) || strings.ContainsRune(svc.Command, '\\') {
-				return nil, fmt.Errorf("%s has invalid command directory %q for service %q", InventoryPath, svc.Command, name)
-			}
-		case ProjectServiceWithoutCommand:
-			if svc.Command != "" {
-				return nil, fmt.Errorf("%s declares a command for service %q without a command", InventoryPath, name)
-			}
-		default:
-			return nil, fmt.Errorf("%s has invalid composition %q for service %q", InventoryPath, svc.Composition, name)
-		}
-		if other, found := owners[svc.Implementation]; found {
-			return nil, fmt.Errorf("%s services %q and %q share %s", InventoryPath, other, name, svc.Implementation)
-		}
-		owners[svc.Implementation] = name
+		locations[name] = svc.ServiceLocation
 		inventory[name] = svc
 	}
 	if _, err := decoder.Token(); err != nil {
@@ -159,12 +134,93 @@ func ParseInventory(data []byte) (Inventory, error) {
 	if !errors.Is(decoder.Decode(new(json.RawMessage)), io.EOF) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
-	for _, dir := range slices.Sorted(maps.Keys(owners)) {
-		for parent := path.Dir(dir); parent != "."; parent = path.Dir(parent) {
-			if other, found := owners[parent]; found {
-				return nil, fmt.Errorf("%s services %q and %q have overlapping implementation directories", InventoryPath, other, owners[dir])
+	issues := ServiceLocationIssues(locations)
+	for _, key := range slices.Sorted(maps.Keys(issues)) {
+		return nil, fmt.Errorf("%s: %w", InventoryPath, issues[key])
+	}
+	return inventory, nil
+}
+
+// ServiceLocationIssues finds invalid or overlapping ownership before a
+// design can assign the same source files to separate Builders.
+func ServiceLocationIssues(locations map[string]ServiceLocation) map[string]error {
+	issues := make(map[string]error)
+	record := func(a, b string, err error) {
+		if issues[a] == nil {
+			issues[a] = err
+		}
+		if issues[b] == nil {
+			issues[b] = err
+		}
+	}
+	valid := make([]string, 0, len(locations))
+	owners := make(map[string]string, len(locations))
+	commands := make(map[string]string, len(locations))
+	for _, key := range slices.Sorted(maps.Keys(locations)) {
+		location := locations[key]
+		if err := validateServiceLocation(key, location); err != nil {
+			issues[key] = err
+			continue
+		}
+		valid = append(valid, key)
+		if other, found := owners[location.Implementation]; found {
+			record(other, key, fmt.Errorf("services %q and %q share %s", other, key, location.Implementation))
+		} else {
+			owners[location.Implementation] = key
+		}
+		if location.Command != "" {
+			if other, found := commands[location.Command]; found {
+				record(other, key, fmt.Errorf("services %q and %q share command package %s", other, key, location.Command))
+			} else {
+				commands[location.Command] = key
 			}
 		}
 	}
-	return inventory, nil
+	for _, key := range valid {
+		location := locations[key]
+		for dir := path.Dir(location.Implementation); dir != "."; dir = path.Dir(dir) {
+			if other, found := owners[dir]; found {
+				record(other, key, fmt.Errorf("services %q and %q have overlapping implementation directories", other, key))
+			}
+		}
+		if location.Command != "" {
+			for dir := location.Command; dir != "."; dir = path.Dir(dir) {
+				if other, found := owners[dir]; found && other != key {
+					record(key, other, fmt.Errorf("command %s belongs to the implementation of service %q", location.Command, other))
+				}
+			}
+		}
+	}
+	return issues
+}
+
+// validateServiceLocation checks that each recorded path can be assigned
+// without also assigning the module root or editing Highbay's command.
+func validateServiceLocation(key string, location ServiceLocation) error {
+	if location == (ServiceLocation{}) {
+		return ErrServiceLocationsMissing
+	}
+	if location.Implementation == "." {
+		return fmt.Errorf("service %q is implemented at the module root and has no dedicated implementation package", key)
+	}
+	if !fs.ValidPath(location.Implementation) || strings.ContainsRune(location.Implementation, '\\') {
+		return fmt.Errorf("invalid implementation directory %q for service %q", location.Implementation, key)
+	}
+	switch location.Composition {
+	case HighbayComposition:
+		if location != HighbayServiceLocation(key) {
+			return fmt.Errorf("invalid generated command location for service %q", key)
+		}
+	case ProjectComposition:
+		if !fs.ValidPath(location.Command) || strings.ContainsRune(location.Command, '\\') {
+			return fmt.Errorf("invalid command directory %q for service %q", location.Command, key)
+		}
+	case ProjectServiceWithoutCommand:
+		if location.Command != "" {
+			return fmt.Errorf("service %q without a command declares command directory %q", key, location.Command)
+		}
+	default:
+		return fmt.Errorf("invalid composition %q for service %q", location.Composition, key)
+	}
+	return nil
 }

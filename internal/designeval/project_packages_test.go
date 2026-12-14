@@ -44,7 +44,11 @@ func main() { _ = ordersapi.App{} }`,
 		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 	}
 
-	packages, err := ReadProjectPackages(t.Context(), root)
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+	relativeRoot, err := filepath.Rel(cwd, root)
+	require.NoError(t, err)
+	packages, err := ReadProjectPackages(t.Context(), relativeRoot)
 	require.NoError(t, err)
 	assert.Equal(t, []servicePackageLink{{
 		Implementation: "services/orders-api",
@@ -72,4 +76,35 @@ func TestServicePackageLinksReportsAmbiguityAndAbsentCommands(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "other", location.Implementation)
 	assert.Empty(t, location.Command)
+}
+
+// TestResolveProjectServiceLocationsRejectsUnassignableLayout checks the
+// same ownership boundary that the generated inventory enforces for Build.
+func TestResolveProjectServiceLocationsRejectsUnassignableLayout(t *testing.T) {
+	const orders = "example.com/adopted/gen/orders"
+	const shipping = "example.com/adopted/gen/shipping"
+	t.Run("module root implementation", func(t *testing.T) {
+		locations, issues := ResolveProjectServiceLocations(map[string]string{"orders": orders}, ProjectServiceLayout{
+			Packages: []ProjectPackage{
+				{Path: "example.com/adopted", Directory: ".", Name: "orders", Imports: []string{orders}},
+			},
+		})
+		assert.Empty(t, locations)
+		assert.ErrorContains(t, issues["orders"], "module root")
+	})
+	t.Run("shared command", func(t *testing.T) {
+		contracts := map[string]string{"orders": orders, "shipping": shipping}
+		locations, issues := ResolveProjectServiceLocations(contracts, ProjectServiceLayout{
+			Packages: []ProjectPackage{
+				{Path: "example.com/adopted/orders", Directory: "orders", Name: "orders", Imports: []string{orders}},
+				{Path: "example.com/adopted/shipping", Directory: "shipping", Name: "shipping", Imports: []string{shipping}},
+				{Directory: "cmd/run", Name: "main", Imports: []string{
+					orders, shipping, "example.com/adopted/orders", "example.com/adopted/shipping",
+				}},
+			},
+		})
+		assert.Empty(t, locations)
+		assert.ErrorContains(t, issues["orders"], "share command package cmd/run")
+		assert.ErrorContains(t, issues["shipping"], "share command package cmd/run")
+	})
 }

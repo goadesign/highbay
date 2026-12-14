@@ -17447,7 +17447,18 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
 		JSONType:    "string",
-		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18014,7 +18025,18 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
 		JSONType:    "string",
-		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18581,7 +18603,18 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
 		JSONType:    "string",
-		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -77635,7 +77668,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "implementation_dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.",
+				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
 			); err != nil {
 				return err
 			}
@@ -77688,6 +77721,13 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 			); err != nil {
 				return err
 			}
+		case "writable_command_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
+			); err != nil {
+				return err
+			}
 		case "written_tests":
 			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportWrittenTestsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -77713,6 +77753,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 				"request_revision",
 				"service_key",
 				"working_folder",
+				"writable_command_dir",
 				"written_tests",
 			})
 		}
@@ -89390,16 +89431,17 @@ func decodeBuilderAssignedTransportToBuilderAssigned(v *toolhttp.BuilderAssigned
 }
 func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssignmentTransport) *BuilderAssignment {
 	res := &BuilderAssignment{
-		ChangeID:          *v.ChangeID,
-		RequestRevision:   *v.RequestRevision,
-		InForce:           *v.InForce,
-		Read:              *v.Read,
-		WorkingFolder:     *v.WorkingFolder,
-		Branch:            *v.Branch,
-		BaseCommit:        *v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
-		BaseGeneration:    v.BaseGeneration,
+		ChangeID:           *v.ChangeID,
+		RequestRevision:    *v.RequestRevision,
+		InForce:            *v.InForce,
+		Read:               *v.Read,
+		WorkingFolder:      *v.WorkingFolder,
+		Branch:             *v.Branch,
+		BaseCommit:         *v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
@@ -89555,16 +89597,17 @@ func encodeBuilderAssignedToBuilderAssignedTransport(v *BuilderAssigned) *toolht
 }
 func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *toolhttp.BuilderAssignmentTransport {
 	res := &toolhttp.BuilderAssignmentTransport{
-		ChangeID:          &v.ChangeID,
-		RequestRevision:   &v.RequestRevision,
-		InForce:           &v.InForce,
-		Read:              &v.Read,
-		WorkingFolder:     &v.WorkingFolder,
-		Branch:            &v.Branch,
-		BaseCommit:        &v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
-		BaseGeneration:    v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue toolhttp.AcceptedTestSnapshot
 	switch string(v.WrittenTests.Kind()) {

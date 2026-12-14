@@ -32,6 +32,8 @@ type (
 		services map[string]*expr.ServiceExpr
 		// locations binds clients and service commands to the pinned layout.
 		locations map[string]importguard.ServiceLocation
+		// selections identifies project packages nominated in the Model.
+		selections map[string]ProjectServiceSelection
 		// rpc contains the RPC render plans in deterministic order.
 		rpc []*c4RPC
 		// resources supplies event and job types for the local Pulse package.
@@ -51,9 +53,10 @@ func newC4Generation(
 ) (*c4Generation, error) {
 	g := &c4Generation{
 		root: root, model: model, clients: make(studioClients),
-		targets:   make(map[string]*expr.ServiceExpr),
-		resources: resources,
-		services:  make(map[string]*expr.ServiceExpr),
+		targets:    make(map[string]*expr.ServiceExpr),
+		resources:  resources,
+		services:   make(map[string]*expr.ServiceExpr),
+		selections: make(map[string]ProjectServiceSelection),
 	}
 	for _, service := range root.Services {
 		g.services[service.Name] = service
@@ -72,6 +75,9 @@ func newC4Generation(
 			}
 			owners[node.service] = node.key
 			g.targets[node.key] = svc
+			if node.servicePackages != (ProjectServiceSelection{}) {
+				g.selections[node.service] = node.servicePackages
+			}
 		}
 	}
 	for _, from := range nodes {

@@ -19,6 +19,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -640,6 +641,9 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	assignment := builderAssignmentResult(held, folder)
 	assignment.ServiceKey = &sl.ServiceKey
 	assignment.ImplementationDir = &location.Implementation
+	if location.Composition == importguard.ProjectComposition {
+		assignment.WritableCommandDir = &location.Command
+	}
 	assignment.ReadOnlyPackages = designeval.ReadOnlyDesignPackages(held.file.DesignDeps, location.Implementation)
 	assignment.Branch = testwriter.SliceBranch(held.file.Number, sl.ServiceKey)
 	assignment.BaseGeneration = &curSlice.BaseGeneration

@@ -21,6 +21,9 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
+const shopInventoryFixture = `{"shop":{"service_package":"gen/shop","composition":"highbay",
+	"implementation_dir":"services/shop","command_dir":"services/shop/cmd/shop","generated":[],"clients":[]}}`
+
 // TestBuildAdoptedServiceKeepsExistingMain runs real contract generation and
 // Build. Verification is configured so this test stops at Builder delivery.
 func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
@@ -48,25 +51,6 @@ var ServiceDef`, 1)
 	sums, err := os.ReadFile(filepath.Join(repo, "go.sum"))
 	require.NoError(t, err)
 	manifests := map[string]string{"go.mod": module, "go.sum": string(sums)}
-	initial := maps.Clone(files)
-	maps.DeleteFunc(initial, func(name, _ string) bool { return strings.HasSuffix(name, ".md") })
-	maps.Copy(initial, manifests)
-	generated, err := cp.evaluator.GenerateProject(t.Context(), designeval.ModuleSnapshot{Files: initial},
-		[]designeval.ProjectPackage{
-			{Path: "example.com/studiobuild/services/alpha-api", Directory: "services/alpha-api",
-				Name: "alpha", Imports: []string{"example.com/studiobuild/gen/alpha"}},
-			{Path: "example.com/studiobuild/services/alpha-api/cmd/run", Directory: "services/alpha-api/cmd/run",
-				Name: "main", Imports: []string{"example.com/studiobuild/services/alpha-api", "example.com/studiobuild/gen/alpha"}},
-			{Path: "example.com/studiobuild/services/beta", Directory: "services/beta",
-				Name: "beta", Imports: []string{"example.com/studiobuild/gen/beta"}},
-		}, nil,
-	)
-	require.NoError(t, err)
-	root, err := os.OpenRoot(repo)
-	require.NoError(t, err)
-	_, publishErr := genpublish.Publish(t.Context(), root, generated)
-	require.NoError(t, root.Close())
-	require.NoError(t, publishErr)
 
 	const command = "services/alpha-api/cmd/run/main.go"
 	const mainSource = `package main
@@ -108,6 +92,16 @@ type Service = beta.Service
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
 		require.NoError(t, os.WriteFile(full, []byte(content), 0o600))
 	}
+	root, err := os.OpenRoot(repo)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(repo, root)
+	require.NoError(t, err)
+	generated, err := cp.evaluator.GenerateRepository(t.Context(), root,
+		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)})
+	require.NoError(t, err)
+	_, err = genpublish.Publish(t.Context(), root, generated)
+	require.NoError(t, err)
 	paths := slices.Sorted(maps.Keys(baseline))
 	paths = append(paths, "gen", "diagram/design.json")
 	productionBuildGit(t, repo, append([]string{"add", "--"}, paths...)...)
@@ -120,8 +114,60 @@ type Service = beta.Service
 	})
 	require.NoError(t, err)
 	require.NotEqual(t, designeval.OutcomeFailed, evaluated.Outcome)
+	t.Run("ambiguous command blocks Agreement until the Architect selects it", func(t *testing.T) {
+		const second = "services/alpha-api/cmd/second"
+		ambiguous := commitStudioMutation(t, repo, project, "second-command", map[string]string{
+			second + "/main.go": strings.ReplaceAll(mainSource, "/gen/alpha\"", `/gen/\x61lpha"`),
+		})
+		unresolved := *evaluated
+		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
+		_, err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, files, &unresolved)
+		require.NoError(t, err)
+		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
+		readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
+			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, unresolved.Diagnostics, "", nil)
+		assert.Equal(t, "blocked", readiness.State)
+		require.NotEmpty(t, readiness.Blockers)
+		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
+		assert.Contains(t, readiness.Blockers[0].Message, second)
+		assert.NotContains(t, readiness.Blockers[0].Message, "service_location")
+
+		chosen := maps.Clone(files)
+		const model = "diagram/model/model.go"
+		chosen[model] = strings.Replace(chosen[model], `Key("alpha")`,
+			"Key(\"alpha\")\n\t\t\tProp(\"commandPackage\", \"services/alpha-api/cmd/second\")", 1)
+		resolved, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
+			Authored: chosen, Manifests: manifests,
+		})
+		require.NoError(t, err)
+		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
+		_, err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, chosen, resolved)
+		require.NoError(t, err)
+		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
+		readiness = computeStudioAgreementReadiness(storedRevision{systemEval: resolved},
+			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, resolved.Diagnostics, "", nil)
+		assert.Equal(t, "ready", readiness.State)
+	})
+	_, err = cp.resolveProposalServices(t.Context(), repo, "", project, files, evaluated)
+	require.NoError(t, err)
+	require.Contains(t, evaluated.ServiceLocations, "alpha")
+	require.Contains(t, evaluated.ServiceLocations, "beta")
 	files["go.sum"] = string(sums)
 	card := confirmStudioChange(t, cp, "chg-adopted", project, files, module, evaluated.DesignDeps, evaluated)
+	t.Run("moving the agreed command requires a revised proposal", func(t *testing.T) {
+		const replacement = "services/alpha-api/cmd/alternate/main.go"
+		moved := commitStudioMutation(t, repo, project, "moved-command", map[string]string{
+			command:     "package main\n\nfunc main() {}\n",
+			replacement: mainSource,
+		})
+		revision, found, err := loadChange(t, cp, card.ChangeID).revisionAt(card.RequestRevision)
+		require.NoError(t, err)
+		require.True(t, found)
+		commit, _, err := cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceStoredEvaluator,
+			repo, "", moved, 1, 0, buildFile{})
+		assert.Empty(t, commit)
+		assert.ErrorContains(t, err, "service locations changed")
+	})
 
 	user := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
@@ -150,6 +196,8 @@ type Service = beta.Service
 	require.NoError(t, err)
 	require.NotNil(t, assignment.ImplementationDir)
 	assert.Equal(t, "services/alpha-api", *assignment.ImplementationDir)
+	require.NotNil(t, assignment.WritableCommandDir)
+	assert.Equal(t, "services/alpha-api/cmd/run", *assignment.WritableCommandDir)
 	got, err := os.ReadFile(filepath.Join(assignment.WorkingFolder, filepath.FromSlash(command)))
 	require.NoError(t, err)
 	assert.Equal(t, mainSource, string(got))

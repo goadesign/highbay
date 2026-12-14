@@ -1657,9 +1657,11 @@ type BuilderAssignment struct {
 	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string
 	// Directory relative to working_folder where the Builder edits the assigned
-	// service's handwritten implementation. Leave design, service commands, and
-	// generated files with their owners.
+	// service's handwritten implementation.
 	ImplementationDir *string
+	// Package directory relative to working_folder where the Builder can edit the
+	// project's handwritten service command when the assignment includes one.
+	WritableCommandDir *string
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int
@@ -10551,9 +10553,11 @@ type jsonBuilderAssignmentTransport struct {
 	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Directory relative to working_folder where the Builder edits the assigned
-	// service's handwritten implementation. Leave design, service commands, and
-	// generated files with their owners.
+	// service's handwritten implementation.
 	ImplementationDir *string `json:"implementation_dir,omitempty"`
+	// Package directory relative to working_folder where the Builder can edit the
+	// project's handwritten service command when the assignment includes one.
+	WritableCommandDir *string `json:"writable_command_dir,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *builderAssignedIntTransport `json:"base_generation,omitempty"`
@@ -10674,6 +10678,11 @@ func validatejsonBuilderAssignmentTransport(value *jsonBuilderAssignmentTranspor
 	if value.ImplementationDir != nil {
 		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*value.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *value.WritableCommandDir, utf8.RuneCountInString(*value.WritableCommandDir), 1, true))
 		}
 	}
 	if value.BaseGeneration != nil {
@@ -20989,8 +20998,8 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -29758,6 +29767,11 @@ func validateBuilderAssignmentOriginal(value *BuilderAssignment) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
 		}
 	}
+	if value.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*value.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.writable_command_dir", *value.WritableCommandDir, utf8.RuneCountInString(*value.WritableCommandDir), 1, true))
+		}
+	}
 	if value.BaseGeneration != nil {
 		if *value.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("value.base_generation", *value.BaseGeneration, 0, true))
@@ -33479,8 +33493,8 @@ func validateStoryRefreshOriginal(value *StoryRefresh) (err error) {
 
 // validateStudioDesignDiagnosticOriginal checks the original typed value before JSON conversion.
 func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err error) {
-	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc" || value.Code == "service_location") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
 	}
 	if value.Line != nil {
 		if *value.Line < 1 {
@@ -52577,15 +52591,16 @@ func EncodeBuilderAssignment(in *BuilderAssignment) ([]byte, error) {
 	var body *jsonBuilderAssignmentTransport
 	{
 		body = &jsonBuilderAssignmentTransport{
-			ChangeID:          &in.ChangeID,
-			RequestRevision:   &in.RequestRevision,
-			InForce:           &in.InForce,
-			Read:              &in.Read,
-			WorkingFolder:     &in.WorkingFolder,
-			Branch:            &in.Branch,
-			BaseCommit:        &in.BaseCommit,
-			ServiceKey:        in.ServiceKey,
-			ImplementationDir: in.ImplementationDir,
+			ChangeID:           &in.ChangeID,
+			RequestRevision:    &in.RequestRevision,
+			InForce:            &in.InForce,
+			Read:               &in.Read,
+			WorkingFolder:      &in.WorkingFolder,
+			Branch:             &in.Branch,
+			BaseCommit:         &in.BaseCommit,
+			ServiceKey:         in.ServiceKey,
+			ImplementationDir:  in.ImplementationDir,
+			WritableCommandDir: in.WritableCommandDir,
 		}
 		if in.BaseGeneration != nil {
 			baseGeneration := builderAssignedIntTransport(*in.BaseGeneration)
@@ -52693,15 +52708,16 @@ func ValidateBuilderAssignmentValue(in *BuilderAssignment) error {
 	var body *jsonBuilderAssignmentTransport
 	{
 		body = &jsonBuilderAssignmentTransport{
-			ChangeID:          &in.ChangeID,
-			RequestRevision:   &in.RequestRevision,
-			InForce:           &in.InForce,
-			Read:              &in.Read,
-			WorkingFolder:     &in.WorkingFolder,
-			Branch:            &in.Branch,
-			BaseCommit:        &in.BaseCommit,
-			ServiceKey:        in.ServiceKey,
-			ImplementationDir: in.ImplementationDir,
+			ChangeID:           &in.ChangeID,
+			RequestRevision:    &in.RequestRevision,
+			InForce:            &in.InForce,
+			Read:               &in.Read,
+			WorkingFolder:      &in.WorkingFolder,
+			Branch:             &in.Branch,
+			BaseCommit:         &in.BaseCommit,
+			ServiceKey:         in.ServiceKey,
+			ImplementationDir:  in.ImplementationDir,
+			WritableCommandDir: in.WritableCommandDir,
 		}
 		if in.BaseGeneration != nil {
 			baseGeneration := builderAssignedIntTransport(*in.BaseGeneration)
@@ -52813,15 +52829,16 @@ func DecodeBuilderAssignment(data []byte) (out *BuilderAssignment, err error) {
 	}
 	{
 		out = &BuilderAssignment{
-			ChangeID:          *body.ChangeID,
-			RequestRevision:   *body.RequestRevision,
-			InForce:           *body.InForce,
-			Read:              *body.Read,
-			WorkingFolder:     *body.WorkingFolder,
-			Branch:            *body.Branch,
-			BaseCommit:        *body.BaseCommit,
-			ServiceKey:        body.ServiceKey,
-			ImplementationDir: body.ImplementationDir,
+			ChangeID:           *body.ChangeID,
+			RequestRevision:    *body.RequestRevision,
+			InForce:            *body.InForce,
+			Read:               *body.Read,
+			WorkingFolder:      *body.WorkingFolder,
+			Branch:             *body.Branch,
+			BaseCommit:         *body.BaseCommit,
+			ServiceKey:         body.ServiceKey,
+			ImplementationDir:  body.ImplementationDir,
+			WritableCommandDir: body.WritableCommandDir,
 		}
 		if body.BaseGeneration != nil {
 			baseGeneration := int(*body.BaseGeneration)
@@ -95428,15 +95445,16 @@ func decodeBuilderAssignedTransportToBuilderAssigned(v *jsonBuilderAssignedTrans
 
 func decodeBuilderAssignmentTransportToBuilderAssignment(v *jsonBuilderAssignmentTransport) *BuilderAssignment {
 	res := &BuilderAssignment{
-		ChangeID:          *v.ChangeID,
-		RequestRevision:   *v.RequestRevision,
-		InForce:           *v.InForce,
-		Read:              *v.Read,
-		WorkingFolder:     *v.WorkingFolder,
-		Branch:            *v.Branch,
-		BaseCommit:        *v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
+		ChangeID:           *v.ChangeID,
+		RequestRevision:    *v.RequestRevision,
+		InForce:            *v.InForce,
+		Read:               *v.Read,
+		WorkingFolder:      *v.WorkingFolder,
+		Branch:             *v.Branch,
+		BaseCommit:         *v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
 	}
 	if v.BaseGeneration != nil {
 		baseGeneration := int(*v.BaseGeneration)
@@ -101597,15 +101615,16 @@ func encodeBuilderAssignedToBuilderAssignedTransport(v *BuilderAssigned) *jsonBu
 
 func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *jsonBuilderAssignmentTransport {
 	res := &jsonBuilderAssignmentTransport{
-		ChangeID:          &v.ChangeID,
-		RequestRevision:   &v.RequestRevision,
-		InForce:           &v.InForce,
-		Read:              &v.Read,
-		WorkingFolder:     &v.WorkingFolder,
-		Branch:            &v.Branch,
-		BaseCommit:        &v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
 	}
 	if v.BaseGeneration != nil {
 		baseGeneration := builderAssignedIntTransport(*v.BaseGeneration)
@@ -101690,15 +101709,16 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 
 func encodeBuilderAssignmentToBuilderAssignmentTransport2(v *BuilderAssignment) *jsonBuilderAssignmentTransport {
 	res := &jsonBuilderAssignmentTransport{
-		ChangeID:          &v.ChangeID,
-		RequestRevision:   &v.RequestRevision,
-		InForce:           &v.InForce,
-		Read:              &v.Read,
-		WorkingFolder:     &v.WorkingFolder,
-		Branch:            &v.Branch,
-		BaseCommit:        &v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
 	}
 	if v.BaseGeneration != nil {
 		baseGeneration := builderAssignedIntTransport(*v.BaseGeneration)
@@ -101783,15 +101803,16 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport2(v *BuilderAssignment) 
 
 func encodeBuilderAssignmentToBuilderAssignmentTransport3(v *BuilderAssignment) *jsonBuilderAssignmentTransport {
 	res := &jsonBuilderAssignmentTransport{
-		ChangeID:          &v.ChangeID,
-		RequestRevision:   &v.RequestRevision,
-		InForce:           &v.InForce,
-		Read:              &v.Read,
-		WorkingFolder:     &v.WorkingFolder,
-		Branch:            &v.Branch,
-		BaseCommit:        &v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
 	}
 	if v.BaseGeneration != nil {
 		baseGeneration := builderAssignedIntTransport(*v.BaseGeneration)
@@ -115934,7 +115955,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 		case "implementation_dir":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.",
+				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.",
 			); err != nil {
 				return err
 			}
@@ -115987,6 +116008,13 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 			); err != nil {
 				return err
 			}
+		case "writable_command_dir":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.",
+			); err != nil {
+				return err
+			}
 		case "written_tests":
 			if err := validateBuilderAssignedJSONValue13(
 				generatedJSONChildPath(path, key, false),
@@ -116012,6 +116040,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 				"request_revision",
 				"service_key",
 				"working_folder",
+				"writable_command_dir",
 				"written_tests",
 			})
 		}
@@ -146158,6 +146187,11 @@ func checkBuilderAssignedBuilderAssignmentValue(in *BuilderAssignment, field str
 		if in.ImplementationDir != nil {
 			if !utf8.ValidString(string(*in.ImplementationDir)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "implementation_dir", false))
+			}
+		}
+		if in.WritableCommandDir != nil {
+			if !utf8.ValidString(string(*in.WritableCommandDir)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "writable_command_dir", false))
 			}
 		}
 		for index1, item1 := range in.Findings {

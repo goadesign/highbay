@@ -271,23 +271,18 @@ func CheckSliceWorkingTreePaths(
 // the module-relative file rel.
 func IsSliceWritablePath(location importguard.ServiceLocation, rel string) bool {
 	sub, owned := strings.CutPrefix(rel, location.Implementation+"/")
-	if !owned {
+	projectCommand := location.Composition == importguard.ProjectComposition &&
+		path.Dir(rel) == location.Command && strings.HasSuffix(rel, ".go")
+	if !owned && !projectCommand {
 		return false
 	}
-	if sub == "" || strings.HasPrefix(sub, "design/") || sub == "design" {
+	if owned && (sub == "" || strings.HasPrefix(sub, "design/") || sub == "design") {
 		return false
 	}
-	switch location.Composition {
-	case importguard.HighbayComposition:
-		if rel == path.Join(location.Command, "main.go") {
-			return false
-		}
-	case importguard.ProjectComposition:
-		if strings.HasPrefix(rel, location.Command+"/") {
-			return false
-		}
+	if location.Composition == importguard.HighbayComposition && rel == path.Join(location.Command, "main.go") {
+		return false
 	}
-	base := path.Base(sub)
+	base := path.Base(rel)
 	if strings.HasSuffix(base, "_gen.go") ||
 		base == "go.mod" || base == "go.sum" ||
 		base == "go.work" || base == "go.work.sum" {

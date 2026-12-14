@@ -4594,6 +4594,11 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
 		}
 	}
+	if body.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*body.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *body.WritableCommandDir, utf8.RuneCountInString(*body.WritableCommandDir), 1, true))
+		}
+	}
 	if body.BaseGeneration != nil {
 		if *body.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
@@ -8612,8 +8617,8 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
 		}
 	}
 	if body.Line != nil {

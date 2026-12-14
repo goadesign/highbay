@@ -3,6 +3,7 @@
 package designeval
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,10 @@ import (
 	"github.com/goadesign/highbay/internal/importguard"
 	"goa.design/goa/v3/codegen/generator"
 )
+
+// ErrServiceImplementationMissing means the compiled service contract has no
+// implementation package in the inspected project.
+var ErrServiceImplementationMissing = errors.New("no committed implementation found")
 
 type (
 	// ProjectPackage is a package of the pinned project module. Directory is
@@ -22,6 +27,15 @@ type (
 		Imports   []string
 	}
 
+	// ProjectServiceLayout contains the repository's Go package imports and
+	// the evidence that identifies services whose commands Highbay generates.
+	ProjectServiceLayout struct {
+		Packages   []ProjectPackage
+		Managed    map[string]bool
+		Added      map[string]bool
+		Selections map[string]ProjectServiceSelection
+	}
+
 	// servicePackageLink connects one implementation package to the main
 	// packages that directly import it and the matching service contract.
 	servicePackageLink struct {
@@ -30,12 +44,79 @@ type (
 	}
 )
 
+// ResolveProjectServiceLocations matches each service to its implementation
+// and command. A newly declared service can receive Highbay's command when
+// the repository has no existing implementation for it.
+func ResolveProjectServiceLocations(
+	contracts map[string]string, project ProjectServiceLayout,
+) (map[string]importguard.ServiceLocation, map[string]error) {
+	locations := make(map[string]importguard.ServiceLocation, len(contracts))
+	issues := make(map[string]error)
+	for _, key := range slices.Sorted(maps.Keys(contracts)) {
+		selection := project.Selections[key]
+		if project.Managed[key] {
+			location := importguard.HighbayServiceLocation(key)
+			if selection.Command != "" && selection.Command != location.Command ||
+				selection.Implementation != "" && selection.Implementation != location.Implementation {
+				issues[key] = fmt.Errorf("Highbay owns service %q's published command in %s", key, location.Command)
+			} else {
+				locations[key] = location
+			}
+			continue
+		}
+		links := servicePackageLinks(project.Packages, contracts[key])
+		if selection != (ProjectServiceSelection{}) {
+			links = selectedPackageLinks(links, selection)
+			if len(links) == 0 {
+				issues[key] = fmt.Errorf("the selected packages do not link to the contract of service %q", key)
+				continue
+			}
+		} else if len(links) == 0 && project.Added[key] {
+			locations[key] = importguard.HighbayServiceLocation(key)
+			continue
+		}
+		location, err := adoptedServiceLocation(key, links)
+		if err != nil {
+			issues[key] = err
+			continue
+		}
+		locations[key] = location
+	}
+	for key, err := range importguard.ServiceLocationIssues(locations) {
+		issues[key] = err
+		delete(locations, key)
+	}
+	return locations, issues
+}
+
+// selectedPackageLinks narrows the exact repository matches to the packages
+// chosen in the service's Model container.
+func selectedPackageLinks(links []servicePackageLink, selection ProjectServiceSelection) []servicePackageLink {
+	var selected []servicePackageLink
+	for _, link := range links {
+		if selection.Implementation != "" && link.Implementation != selection.Implementation {
+			continue
+		}
+		if selection.Command != "" {
+			if !slices.Contains(link.Commands, selection.Command) {
+				continue
+			}
+			link.Commands = []string{selection.Command}
+		}
+		selected = append(selected, link)
+	}
+	return selected
+}
+
 // planAdoptedProject resolves existing service locations before planning
 // generated clients. The service package path comes from Goa's name scope.
 func (g *c4Generation) planAdoptedProject(
 	plan *generator.Plan, packages []ProjectPackage, locations map[string]importguard.ServiceLocation,
+	previous map[string]bool,
 ) error {
 	g.locations = make(map[string]importguard.ServiceLocation, len(g.services))
+	toResolve := make(map[string]string)
+	project := ProjectServiceLayout{Packages: packages, Added: make(map[string]bool), Selections: g.selections}
 	for _, key := range slices.Sorted(maps.Keys(g.services)) {
 		if location, found := locations[key]; found {
 			g.locations[key] = location
@@ -45,11 +126,17 @@ func (g *c4Generation) planAdoptedProject(
 		if err != nil {
 			return err
 		}
-		location, err := adoptedServiceLocation(key, servicePackageLinks(packages, contract.Path))
-		if err != nil {
-			return err
-		}
-		g.locations[key] = location
+		toResolve[key] = contract.Path
+		project.Added[key] = previous != nil && !previous[key]
+	}
+	resolved, issues := ResolveProjectServiceLocations(toResolve, project)
+	for _, key := range slices.Sorted(maps.Keys(issues)) {
+		return issues[key]
+	}
+	maps.Copy(g.locations, resolved)
+	issues = importguard.ServiceLocationIssues(g.locations)
+	for _, key := range slices.Sorted(maps.Keys(issues)) {
+		return issues[key]
 	}
 	return g.planClients(plan)
 }
@@ -95,7 +182,7 @@ func adoptedServiceLocation(key string, links []servicePackageLink) (importguard
 		)
 	default:
 		return importguard.ServiceLocation{}, fmt.Errorf(
-			"ask the Architect to identify the implementation of service %q in the committed project", key,
+			"%w for service %q", ErrServiceImplementationMissing, key,
 		)
 	}
 }

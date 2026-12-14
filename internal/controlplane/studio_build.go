@@ -693,7 +693,11 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			break
 		}
 	}
-	if runtimeChanged || localDesign {
+	locations := revision.systemEval.ServiceLocations
+	projectMoved := revision.madeFrom != nil && revision.madeFrom.projectCommit() != projectCommit
+	checkLocations := c.studioGenerate == nil && (locations == nil || projectMoved) &&
+		(designeval.ModuleSnapshot{Files: authored}).HasC4ServiceDesign()
+	if runtimeChanged || localDesign || checkLocations {
 		combined, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
 			Authored: authored, Manifests: manifests, Source: previousAssets, Embedded: agreedAssets,
 		})
@@ -703,7 +707,30 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		if combined.Outcome == designeval.OutcomeFailed || !maps.Equal(combined.DesignDeps, revision.designDeps) {
 			return "", nil, genhighbay.MakeUnprocessable(errors.New("The build base resolves different dependencies from the agreed design. Ask the Architect to reconcile the requirements before finishing setup."))
 		}
-	} else {
+		if checkLocations {
+			// Verify the agreed locations when the project moved. Agreements
+			// saved before locations were recorded use the same lookup.
+			project, err := c.readCommittedServicePackages(ctx, repo, prefix, projectCommit, combined.ServicePackages)
+			if err != nil {
+				return "", nil, err
+			}
+			project.Added = addedServices(combined.ServicePackages, authored, previousEval, previous)
+			project.Selections = combined.ServiceSelections
+			resolved, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
+			for _, key := range slices.Sorted(maps.Keys(issues)) {
+				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+					"Ask the Architect to refresh and revise the Agreement before building. %w", issues[key],
+				))
+			}
+			if locations != nil && !maps.Equal(locations, resolved) {
+				return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
+					"The project's service locations changed after Agreement. Ask the Architect to refresh the design and propose a revision before building.",
+				))
+			}
+			locations = resolved
+		}
+	}
+	if !runtimeChanged && !localDesign {
 		changedPackage, err := designeval.ChangedBuildBasePackage(ctx, stageDir, previousAssets, revision.designDeps)
 		if err != nil {
 			return "", nil, err
@@ -717,7 +744,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	commit, err := c.generateStudioBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
-		previous, authored, manifests, agreedAssets, previousEval, revision.systemEval, number, generation,
+		previous, authored, manifests, agreedAssets, locations, number, generation,
 	)
 	return commit, affected, err
 }
@@ -773,17 +800,13 @@ func (c *ControlPlane) generateStudioBase(
 	stageRoot *os.Root,
 	previousDesign, agreedDesign, agreedManifests map[string]string,
 	agreedAssets designeval.ModuleSource,
-	previousEval, sysEval *designeval.SystemEvaluation,
+	locations map[string]importguard.ServiceLocation,
 	buildNumber, generation int,
 ) (string, error) {
 	generate := c.studioGenerate
 	if generate == nil {
-		packages, managed, err := studioProjectGeneration(ctx, stageRoot, previousEval, sysEval)
-		if err != nil {
-			return "", err
-		}
 		generate = func(ctx context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
-			return c.evaluator.GenerateProject(ctx, snapshot, packages, managed)
+			return c.evaluator.GenerateLocatedProject(ctx, snapshot, locations)
 		}
 	}
 	priorAssets, err := designeval.EmbeddedDesignPaths(ctx, previousDesign, designeval.SourceFromRoot(stageRoot))
@@ -926,29 +949,4 @@ func (c *ControlPlane) syncStudioWorkerHandles(ctx context.Context, team Team, a
 		return nil
 	}
 	return c.cards.saveOpenBuild(saved)
-}
-
-// studioProjectGeneration reads the existing wiring before the staged module
-// receives the agreed design. A project with entirely verified Highbay
-// composition also gets that composition for additional services.
-func studioProjectGeneration(
-	ctx context.Context, root *os.Root, previous, agreed *designeval.SystemEvaluation,
-) ([]designeval.ProjectPackage, map[string]bool, error) {
-	managed, err := genpublish.ManagedServiceCommands(root)
-	if err != nil {
-		return nil, nil, fmt.Errorf("read existing service composition: %w", err)
-	}
-	if previous != nil && len(previous.ServiceContracts) > 0 &&
-		!slices.ContainsFunc(previous.ServiceContracts, func(service *genhighbay.StudioServiceContract) bool {
-			return !managed[service.ServiceKey]
-		}) {
-		for _, service := range agreed.ServiceContracts {
-			managed[service.ServiceKey] = true
-		}
-	}
-	packages, err := designeval.ReadProjectPackages(ctx, root.Name())
-	if err != nil {
-		return nil, nil, err
-	}
-	return packages, managed, nil
 }

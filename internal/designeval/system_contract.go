@@ -23,6 +23,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 type (
@@ -80,6 +81,16 @@ type (
 		// ServiceContracts lists per-service Contract Sheet summaries (methods,
 		// agents, tools, streams, pools, and generated isolated client packages).
 		ServiceContracts []*genhighbay.StudioServiceContract `json:"service_contracts,omitempty"`
+
+		// ServicePackages holds the generator's exact imports during evaluation.
+		ServicePackages map[string]string `json:"-"`
+
+		// ServiceSelections disambiguates existing packages in the evaluated Model.
+		ServiceSelections map[string]ProjectServiceSelection `json:"-"`
+
+		// ServiceLocations records the proposal's resolved service packages.
+		// The accepted revision supplies them to Build.
+		ServiceLocations map[string]importguard.ServiceLocation `json:"service_locations,omitempty"`
 
 		// PulseStreams lists declared story/pulse Streams and topic payload types.
 		PulseStreams []*genhighbay.StudioPulseStream `json:"pulse_streams,omitempty"`
@@ -322,9 +333,10 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 	for _, p := range paths {
 		parts := strings.Split(p, "/")
 		switch {
-		case len(parts) >= 4 && parts[0] == "services" && parts[2] == "design" && afterBySvc[parts[1]] != nil:
-			svc := parts[1]
-			changes[svc] = ServiceChange{ServiceKey: svc}
+		case authoredServiceKey(p) != "":
+			if svc := authoredServiceKey(p); afterBySvc[svc] != nil {
+				changes[svc] = ServiceChange{ServiceKey: svc}
+			}
 		case len(parts) == 3 && parts[0] == "docs" && parts[1] == "design" && strings.HasSuffix(parts[2], ".md"):
 			svc := strings.TrimSuffix(parts[2], ".md")
 			if _, affected := changes[svc]; afterBySvc[svc] != nil && !affected {
@@ -338,6 +350,29 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 		result = append(result, changes[svc])
 	}
 	return result
+}
+
+// AuthoredServiceKeys identifies service folders when the design could not
+// be evaluated. The same folder rule identifies changed service design files.
+func AuthoredServiceKeys(files map[string]string) map[string]bool {
+	keys := make(map[string]bool)
+	for name := range files {
+		if key := authoredServiceKey(name); key != "" {
+			keys[key] = true
+		}
+	}
+	return keys
+}
+
+// authoredServiceKey returns the service named by a file in its design folder.
+func authoredServiceKey(name string) string {
+	if rest, found := strings.CutPrefix(name, "services/"); found {
+		key, nested, _ := strings.Cut(rest, "/")
+		if strings.HasPrefix(nested, "design/") {
+			return key
+		}
+	}
+	return ""
 }
 
 // EvaluateSystem evaluates a 4-layer system snapshot (authored files + module
@@ -389,6 +424,12 @@ func (e *Evaluator) EvaluateSystem(
 	}
 	if err := compileStudio(out, res); err != nil {
 		return nil, err
+	}
+	out.ServicePackages = make(map[string]string, len(res.Services))
+	for _, service := range res.Services {
+		if service.ContractImport != "" {
+			out.ServicePackages[service.ServiceKey] = service.ContractImport
+		}
 	}
 	return out, nil
 }

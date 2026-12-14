@@ -36691,25 +36691,25 @@ paths:
                                         In mollitia eos distinctio ut.: Provident soluta ea asperiores qui.
                                         Ut blanditiis sed enim veritatis doloremque dolorum.: Animi earum et qui.
                                 diagnostics:
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
                                       target_key: Assumenda cum consequuntur quis.
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
                                       target_key: Assumenda cum consequuntur quis.
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
                                       target_key: Assumenda cum consequuntur quis.
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -45228,19 +45228,19 @@ paths:
                                       key: "2"
                                 diagnostic: Natus tenetur laborum aut veniam est delectus.
                                 diagnostics:
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
                                       target_key: Assumenda cum consequuntur quis.
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
                                       target_key: Assumenda cum consequuntur quis.
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -46774,13 +46774,13 @@ paths:
                                       key: "2"
                                 diagnostic: Consequatur minima temporibus enim minima consectetur.
                                 diagnostics:
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
                                       target_key: Assumenda cum consequuntur quis.
-                                    - code: option_mismatch
+                                    - code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -51341,7 +51341,7 @@ components:
                         - Minus ex rem.
                 implementation_dir:
                     type: string
-                    description: Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.
+                    description: Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.
                     example: w8
                     minLength: 1
                 in_force:
@@ -51384,6 +51384,11 @@ components:
                     type: string
                     description: 'Absolute path of the folder to build in: the project''s folder inside your working copy, on the build''s branch. Run git and go there, never in the project folder.'
                     example: Alias labore velit eveniet a molestiae vel.
+                writable_command_dir:
+                    type: string
+                    description: Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.
+                    example: o
+                    minLength: 1
                 written_tests:
                     type: object
                     description: 'Where the test writer''s tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.'
@@ -51571,6 +51576,7 @@ components:
                 request_revision: Qui debitis libero suscipit.
                 service_key: "5"
                 working_folder: Alias labore velit eveniet a molestiae vel.
+                writable_command_dir: o
                 written_tests:
                     checked_at: "1975-03-03T12:52:35Z"
                     commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
@@ -51774,6 +51780,7 @@ components:
                                 request_revision: Qui debitis libero suscipit.
                                 service_key: "5"
                                 working_folder: Alias labore velit eveniet a molestiae vel.
+                                writable_command_dir: o
                                 written_tests:
                                     checked_at: "1975-03-03T12:52:35Z"
                                     commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
@@ -51920,6 +51927,7 @@ components:
                                 request_revision: Qui debitis libero suscipit.
                                 service_key: "5"
                                 working_folder: Alias labore velit eveniet a molestiae vel.
+                                writable_command_dir: o
                                 written_tests:
                                     checked_at: "1975-03-03T12:52:35Z"
                                     commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
@@ -52066,6 +52074,7 @@ components:
                                 request_revision: Qui debitis libero suscipit.
                                 service_key: "5"
                                 working_folder: Alias labore velit eveniet a molestiae vel.
+                                writable_command_dir: o
                                 written_tests:
                                     checked_at: "1975-03-03T12:52:35Z"
                                     commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
@@ -74452,13 +74461,13 @@ components:
                         $ref: '#/components/schemas/StudioDesignDiagnostic'
                     description: Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.
                     example:
-                        - code: option_mismatch
+                        - code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
                           target_key: Assumenda cum consequuntur quis.
-                        - code: option_mismatch
+                        - code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -75999,13 +76008,13 @@ components:
                       key: "2"
                 diagnostic: Consequatur minima temporibus enim minima consectetur.
                 diagnostics:
-                    - code: option_mismatch
+                    - code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: option_mismatch
+                    - code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -79879,7 +79888,7 @@ components:
                 code:
                     type: string
                     description: Diagnostic category.
-                    example: option_mismatch
+                    example: missing_service_doc
                     enum:
                         - compile_error
                         - unresolved_key
@@ -79888,6 +79897,7 @@ components:
                         - option_mismatch
                         - missing_doc_anchor
                         - missing_service_doc
+                        - service_location
                 file:
                     type: string
                     description: Repository-relative file path when known.
@@ -79914,7 +79924,7 @@ components:
                     example: Assumenda cum consequuntur quis.
             description: Issue found while checking how the system design fits together or what its architecture views describe.
             example:
-                code: option_mismatch
+                code: missing_service_doc
                 file: Quo rerum repudiandae.
                 flow_key: ddh
                 line: 8700192173967439402
@@ -83835,25 +83845,25 @@ components:
                         $ref: '#/components/schemas/StudioDesignDiagnostic'
                     description: Structured system design evaluation diagnostics.
                     example:
-                        - code: option_mismatch
+                        - code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
                           target_key: Assumenda cum consequuntur quis.
-                        - code: option_mismatch
+                        - code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
                           target_key: Assumenda cum consequuntur quis.
-                        - code: option_mismatch
+                        - code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
                           target_key: Assumenda cum consequuntur quis.
-                        - code: option_mismatch
+                        - code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -87113,25 +87123,25 @@ components:
                         In mollitia eos distinctio ut.: Provident soluta ea asperiores qui.
                         Ut blanditiis sed enim veritatis doloremque dolorum.: Animi earum et qui.
                 diagnostics:
-                    - code: option_mismatch
+                    - code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: option_mismatch
+                    - code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: option_mismatch
+                    - code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: option_mismatch
+                    - code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402

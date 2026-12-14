@@ -992,6 +992,12 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 				StoryContext: verifyrun.StoryContext{
 					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
 					TargetID: targetID, BaseGeneration: &gen1,
+					StudioBuild: true, CheckedServices: []string{"intake", "triage", "audit"},
+					ServiceLocations: map[string]importguard.ServiceLocation{
+						"intake": importguard.HighbayServiceLocation("intake"),
+						"triage": importguard.HighbayServiceLocation("triage"),
+						"audit":  importguard.HighbayServiceLocation("audit"),
+					},
 				},
 			},
 			State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},

@@ -13255,9 +13255,11 @@ type GetBuilderAssignmentResultBuilderAssignmentTransport struct {
 	// Goa service assigned to this Builder in a system build.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Directory relative to working_folder where the Builder edits the assigned
-	// service's handwritten implementation. Leave design, service commands, and
-	// generated files with their owners.
+	// service's handwritten implementation.
 	ImplementationDir *string `json:"implementation_dir,omitempty"`
+	// Package directory relative to working_folder where the Builder can edit the
+	// project's handwritten service command when the assignment includes one.
+	WritableCommandDir *string `json:"writable_command_dir,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `json:"base_generation,omitempty"`
@@ -13378,6 +13380,11 @@ func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuil
 	if value.ImplementationDir != nil {
 		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.WritableCommandDir != nil {
+		if utf8.RuneCountInString(*value.WritableCommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *value.WritableCommandDir, utf8.RuneCountInString(*value.WritableCommandDir), 1, true))
 		}
 	}
 	if value.BaseGeneration != nil {
@@ -17999,8 +18006,8 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -19721,8 +19728,8 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticTransport(value *GetSt
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -29467,8 +29474,8 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -59402,16 +59409,17 @@ func encodeBuilderAssignedToGetBuilderAssignmentResultBuilderAssignedTransport(v
 
 func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
 	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
-		ChangeID:          &v.ChangeID,
-		RequestRevision:   &v.RequestRevision,
-		InForce:           &v.InForce,
-		Read:              &v.Read,
-		WorkingFolder:     &v.WorkingFolder,
-		Branch:            &v.Branch,
-		BaseCommit:        &v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
-		BaseGeneration:    v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {
@@ -59492,16 +59500,17 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 
 func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport2(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
 	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
-		ChangeID:          &v.ChangeID,
-		RequestRevision:   &v.RequestRevision,
-		InForce:           &v.InForce,
-		Read:              &v.Read,
-		WorkingFolder:     &v.WorkingFolder,
-		Branch:            &v.Branch,
-		BaseCommit:        &v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
-		BaseGeneration:    v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {
@@ -59582,16 +59591,17 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 
 func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport3(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
 	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
-		ChangeID:          &v.ChangeID,
-		RequestRevision:   &v.RequestRevision,
-		InForce:           &v.InForce,
-		Read:              &v.Read,
-		WorkingFolder:     &v.WorkingFolder,
-		Branch:            &v.Branch,
-		BaseCommit:        &v.BaseCommit,
-		ServiceKey:        v.ServiceKey,
-		ImplementationDir: v.ImplementationDir,
-		BaseGeneration:    v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {

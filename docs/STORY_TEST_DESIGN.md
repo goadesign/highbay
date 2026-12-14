@@ -512,8 +512,9 @@ Tester's next report.
 ### Builders' slices
 
 A Builder changes the handwritten files under its assignment's
-`implementation_dir`. The command, service design, generated files and
-other services' implementations have their own owners. `generate_code`
+`implementation_dir`. An assignment with `writable_command_dir` also lets
+the Builder edit that package's handwritten Go files for the service's
+existing command. `generate_code`
 refreshes the mocks for the assigned service's external clients.
 `check_project` tests the assigned implementation, its command and shared
 packages. It checks service imports and reports changes outside the paths

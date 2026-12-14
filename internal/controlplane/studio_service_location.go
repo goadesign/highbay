@@ -6,12 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -112,31 +110,6 @@ func readStudioImportInventory(
 		return nil, nil, fmt.Errorf("parse Studio base %s: %w", invPath, err)
 	}
 	return invBytes, inventory, nil
-}
-
-// generateAtProjectCommit checks an updated design using the service packages
-// in the exact workspace commit on which the design was made.
-func (c *ControlPlane) generateAtProjectCommit(
-	ctx context.Context, repo, prefix, commit string, module designeval.ModuleSnapshot,
-) (_ map[string][]byte, retErr error) {
-	scratch, err := os.MkdirTemp(c.cards.dir, "design-generation-")
-	if err != nil {
-		return nil, err
-	}
-	defer func() { retErr = errors.Join(retErr, os.RemoveAll(scratch)) }()
-	tree := filepath.Join(scratch, "tree")
-	if err := os.Mkdir(tree, 0o700); err != nil {
-		return nil, err
-	}
-	if err := exportCommitToDir(ctx, repo, commit, filepath.Join(scratch, "index"), tree); err != nil {
-		return nil, err
-	}
-	root, err := os.OpenRoot(filepath.Join(tree, filepath.FromSlash(prefix)))
-	if err != nil {
-		return nil, err
-	}
-	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	return c.evaluator.GenerateRepository(ctx, root, module)
 }
 
 // buildNeedsServiceLocations reports the previous inventory format, whose

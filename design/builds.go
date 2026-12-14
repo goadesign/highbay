@@ -295,7 +295,10 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 	Attribute("service_key", String, "Goa service assigned to this Builder in a system build.", func() {
 		MinLength(1)
 	})
-	Attribute("implementation_dir", String, "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation. Leave design, service commands, and generated files with their owners.", func() {
+	Attribute("implementation_dir", String, "Directory relative to working_folder where the Builder edits the assigned service's handwritten implementation.", func() {
+		MinLength(1)
+	})
+	Attribute("writable_command_dir", String, "Package directory relative to working_folder where the Builder can edit the project's handwritten service command when the assignment includes one.", func() {
 		MinLength(1)
 	})
 	Attribute("base_generation", Int, "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.", func() {

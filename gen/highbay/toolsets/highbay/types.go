@@ -2249,9 +2249,11 @@ type (
 		// Goa service assigned to this Builder in a system build.
 		ServiceKey *string
 		// Directory relative to working_folder where the Builder edits the assigned
-		// service's handwritten implementation. Leave design, service commands, and
-		// generated files with their owners.
+		// service's handwritten implementation.
 		ImplementationDir *string
+		// Package directory relative to working_folder where the Builder can edit the
+		// project's handwritten service command when the assignment includes one.
+		WritableCommandDir *string
 		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 		// this assignment is bound to.
 		BaseGeneration *int

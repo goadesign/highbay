@@ -763,10 +763,10 @@ func (c *ControlPlane) checkDesignUpdateResult(
 		source := gitread.NewModuleSource(ctx, repo, prefix, commit)
 		defer func() { resultErr = errors.Join(resultErr, source.Close()) }()
 		module.Source = source
-		if module.HasC4ServiceDesign() {
-			generate = func(ctx context.Context, module designeval.ModuleSnapshot) (map[string][]byte, error) {
-				return c.generateAtProjectCommit(ctx, repo, prefix, commit, module)
-			}
+	}
+	if locations := snapshot.systemEval.ServiceLocations; locations != nil {
+		generate = func(ctx context.Context, module designeval.ModuleSnapshot) (map[string][]byte, error) {
+			return c.evaluator.GenerateLocatedProject(ctx, module, locations)
 		}
 	}
 	if _, err := generate(ctx, module); err != nil {

@@ -4,7 +4,6 @@
 package designeval
 
 import (
-	"encoding/json"
 	"maps"
 	"testing"
 
@@ -33,8 +32,8 @@ func TestExamplesIncidentsContractsAndSuite(t *testing.T) {
 
 	invBytes, err := ReadRegularFile(sysRoot, importguard.InventoryPath, 1<<20)
 	require.NoError(t, err)
-	var inv importguard.Inventory
-	require.NoError(t, json.Unmarshal(invBytes, &inv))
+	inv, err := importguard.ParseInventory(invBytes)
+	require.NoError(t, err)
 	guardFindings, err := importguard.Check(t.Context(), sysDir, inv, nil)
 	require.NoError(t, err)
 	assert.Empty(t, guardFindings)

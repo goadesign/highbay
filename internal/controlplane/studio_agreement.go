@@ -285,13 +285,15 @@ func computeStudioAgreementReadiness(
 				t := *d.TargetKey
 				target = &t
 			}
+			message := fmt.Sprintf(
+				"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
+				d.Code, d.Message,
+			)
+			if d.Code == "service_location" {
+				message = fmt.Sprintf("Ask the Architect to resolve the service's repository location before Agreement. %s", d.Message)
+			}
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
-				Kind:      "diagnostic",
-				TargetKey: target,
-				Message: fmt.Sprintf(
-					"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
-					d.Code, d.Message,
-				),
+				Kind: "diagnostic", TargetKey: target, Message: message,
 			})
 		}
 		for _, d := range specBlockers {

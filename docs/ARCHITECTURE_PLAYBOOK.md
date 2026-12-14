@@ -56,8 +56,13 @@ eval/                                  separate evaluation module (the Tester's)
 
 `highbay gen` and the base commits Highbay makes for a build produce the same generated files.
 For an adopted service, generation places clients under the existing
-implementation directory. The Build records that directory and the
-command's location so Builders and verification use the same source.
+implementation directory. Design evaluation reads the project's pinned Go
+package imports to locate the implementation and command before Agreement.
+When several packages match, the Architect selects one on the service's
+Model container with `Prop("implementationPackage", "services/orders")`
+or `Prop("commandPackage", "cmd/order-api")` and evaluates again. The build
+uses the resolved locations for Builders and verification. If the project
+moves to another commit, the build checks that those locations still match.
 They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
 Files under `gen/` and every `*_gen.go` file are never edited by hand. The

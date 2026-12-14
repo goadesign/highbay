@@ -111,6 +111,8 @@ type (
 	evaluatedService struct {
 		// ServiceKey is the authored Goa service name used for Model binding.
 		ServiceKey string
+		// ContractImport is the Goa package selected for the service contract.
+		ContractImport string
 		// Title and Description are displayed before a Model container is bound.
 		Title       string
 		Description *string

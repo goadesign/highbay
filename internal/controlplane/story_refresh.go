@@ -42,6 +42,8 @@ type (
 		architecture *savedArchitecture
 		// systemEval holds the evaluated 4-layer SystemEvaluation when evaluated.
 		systemEval *designeval.SystemEvaluation
+		// baseline is evaluated when an unmatched service needs a comparison.
+		baseline *proposalServiceBaseline
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
 		// revisions is the saved design order observed when evaluating the draft.
@@ -103,6 +105,9 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the evaluated 4-layer SystemEvaluation.
 		systemEval *designeval.SystemEvaluation
+		// baseline belongs to this pinned draft evaluation and can be reused
+		// when the Architect proposes its result.
+		baseline *proposalServiceBaseline
 		// listWrite identifies every persisted list change, including take recovery.
 		listWrite uint64
 		// madeFrom is the immutable list read alongside the evaluated draft.
@@ -336,6 +341,7 @@ func (c *ControlPlane) runStoryRefresh(
 	authored, manifests := splitAuthoredAndManifests(files)
 	var repo, prefix string
 	var sysEval *designeval.SystemEvaluation
+	var baseline *proposalServiceBaseline
 	var err error
 	commit := op.madeFrom.Start.ProjectCommit
 	if commit != "" {
@@ -343,6 +349,10 @@ func (c *ControlPlane) runStoryRefresh(
 	}
 	if err == nil {
 		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests)
+	}
+	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
+		len(sysEval.ServicePackages) > 0 {
+		baseline, err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), authored, sysEval)
 	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
@@ -385,6 +395,7 @@ func (c *ControlPlane) runStoryRefresh(
 	op.state = storyRefreshStateSucceeded
 	op.evalOutcome = sysEval.Outcome
 	op.systemEval = sysEval
+	op.baseline = baseline
 	op.designDeps = maps.Clone(sysEval.DesignDeps)
 	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
@@ -455,6 +466,7 @@ func (c *ControlPlane) adoptStoryRefresh(
 		stories:      cloneStorySummaries(op.stories),
 		architecture: op.architecture,
 		systemEval:   op.systemEval,
+		baseline:     op.baseline,
 		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 		revisions:    slices.Clone(op.revisions),
 	}, nil

@@ -200,8 +200,10 @@ func saveAssignedBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.C
 func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard) buildFile {
 	t.Helper()
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	generatedBase := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
 	saved.StudioBuild = true
-	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.BaseCommits = map[int]string{0: generatedBase}
+	saved.Targets[0].BaseCommit = generatedBase
 	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
 	saved.Slices = []sliceAssignment{{ServiceKey: "shop", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
 	cp.mu.Lock()
@@ -218,12 +220,12 @@ func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighb
 	workspace := cp.currentWorkspaceDir()
 	role := testwriter.BuilderSlotRole(0)
 	slice := testwriter.SliceBranch(saved.Number, "shop")
-	productionBuildGit(t, workspace, "branch", testwriter.BaseBranch(saved.Number, 0), saved.Base)
-	productionBuildGit(t, workspace, "branch", slice, saved.Base)
-	_, err = testwriter.MakeCopy(t.Context(), workspace, role, slice, saved.Base)
+	productionBuildGit(t, workspace, "branch", testwriter.BaseBranch(saved.Number, 0), generatedBase)
+	productionBuildGit(t, workspace, "branch", slice, generatedBase)
+	_, err = testwriter.MakeCopy(t.Context(), workspace, role, slice, generatedBase)
 	require.NoError(t, err)
 	_, err = testwriter.MakeCopy(
-		t.Context(), workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(saved.Number), saved.Base,
+		t.Context(), workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(saved.Number), generatedBase,
 	)
 	require.NoError(t, err)
 	return saved

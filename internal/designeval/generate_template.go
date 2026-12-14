@@ -31,6 +31,8 @@ type studioGeneration struct {
 	// locations holds service locations already established by publication
 	// or saved in the Build's inventory.
 	locations map[string]importguard.ServiceLocation
+	// previous records which service keys the CLI is regenerating.
+	previous map[string]bool
 }
 
 // compositionOwner controls which source renderer the generator links.
@@ -251,7 +253,7 @@ func generateProgram(studio studioGeneration) map[string]string {
 	}
 	sections.WriteString("}\n")
 	var model, modelOutput, clientPlugin, clientSources string
-	renderComposition := studio.composition == highbayComposition
+	renderComposition := studio.composition == highbayComposition || studio.previous != nil
 	for _, location := range studio.locations {
 		if location.Composition == importguard.HighbayComposition {
 			renderComposition = true
@@ -273,7 +275,7 @@ func generateProgram(studio studioGeneration) map[string]string {
 		}
 		planner, renderer := "clients.planHighbayProject", "renderHighbayProject"
 		if studio.composition == projectComposition {
-			planner = "func(plan *generator.Plan) error { return clients.planAdoptedProject(plan, adoptedPackages, savedServiceLocations) }"
+			planner = "func(plan *generator.Plan) error { return clients.planAdoptedProject(plan, adoptedPackages, savedServiceLocations, previousServiceKeys) }"
 			if !renderComposition {
 				renderer = "renderContracts"
 			}
@@ -339,14 +341,16 @@ func generateProgram(studio studioGeneration) map[string]string {
 			files["pulse_resource_types.go"] = pulseResourceSource
 		}
 		if studio.composition == projectComposition {
-			files["adopted_packages.go"] = adoptedPackageSource(studio.packages, studio.locations)
+			files["adopted_packages.go"] = adoptedPackageSource(studio.packages, studio.locations, studio.previous)
 		}
 	}
 	return files
 }
 
 // adoptedPackageSource records the package data used by the staged generator.
-func adoptedPackageSource(packages []ProjectPackage, locations map[string]importguard.ServiceLocation) string {
+func adoptedPackageSource(
+	packages []ProjectPackage, locations map[string]importguard.ServiceLocation, previous map[string]bool,
+) string {
 	var source strings.Builder
 	source.WriteString("package main\n\nvar adoptedPackages = []ProjectPackage{\n")
 	for _, pkg := range packages {
@@ -363,5 +367,14 @@ func adoptedPackageSource(packages []ProjectPackage, locations map[string]import
 			key, location.Composition, location.Implementation, location.Command)
 	}
 	source.WriteString("}\n")
+	if previous == nil {
+		source.WriteString("\nvar previousServiceKeys map[string]bool\n")
+	} else {
+		source.WriteString("\nvar previousServiceKeys = map[string]bool{\n")
+		for _, key := range slices.Sorted(maps.Keys(previous)) {
+			fmt.Fprintf(&source, "\t%q: true,\n", key)
+		}
+		source.WriteString("}\n")
+	}
 	return source.String()
 }

@@ -1,5 +1,8 @@
 {
   "commander": {
+    "composition": "project",
+    "implementation_dir": "services/commander",
+    "command_dir": "services/commander/cmd/commander",
     "service_package": "gen/commander",
     "generated": [],
     "clients": [
@@ -13,6 +16,9 @@
     ]
   },
   "correlator": {
+    "composition": "project",
+    "implementation_dir": "services/correlator",
+    "command_dir": "services/correlator/cmd/correlator",
     "service_package": "gen/correlator",
     "generated": [],
     "clients": [
@@ -21,6 +27,9 @@
     ]
   },
   "intake": {
+    "composition": "project",
+    "implementation_dir": "services/intake",
+    "command_dir": "services/intake/cmd/intake",
     "service_package": "gen/intake",
     "generated": [],
     "clients": [

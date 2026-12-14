@@ -12,6 +12,9 @@ type studioNode struct {
 	name string
 	// service names the Goa owner when this is a service-backed container.
 	service string
+	// servicePackages contains the Architect's selection when more than one
+	// repository package can serve the container.
+	servicePackages ProjectServiceSelection
 	// systemID is the Model system that owns a container.
 	systemID string
 	// description and technology are authored container facts.
@@ -20,6 +23,13 @@ type studioNode struct {
 	kind string
 	// relationships lists the edges Model declares on this source element.
 	relationships []*mdl.Relationship
+}
+
+// ProjectServiceSelection names the repository packages selected by an
+// Architect. The resolver accepts only packages linked to the service.
+type ProjectServiceSelection struct {
+	Implementation string
+	Command        string
 }
 
 // modelKey uses Model's stable authored key with its own ID as the fallback.
@@ -59,6 +69,10 @@ func indexModel(model *mdl.Model) []studioNode {
 				id: container.ID, key: key, name: container.Name,
 				kind: kind, service: container.ServiceName, systemID: system.ID, description: container.Description,
 				technology: container.Technology, relationships: container.Relationships,
+				servicePackages: ProjectServiceSelection{
+					Implementation: container.Properties["implementationPackage"],
+					Command:        container.Properties["commandPackage"],
+				},
 			})
 		}
 	}

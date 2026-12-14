@@ -29,10 +29,12 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	builder := asCaller(owner, CallerBuilder)
 	card := buildableChange(t, cp, "refunds")
 	saved := numberedTargetFixture(t, cp, card, 1)
+	generatedBase := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
+	saved.BaseCommits[0], saved.Targets[0].BaseCommit = generatedBase, generatedBase
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 	targetID := genhighbay.BuildTargetID(saved.AttemptID)
 	branch := testwriter.SliceBranch(1, "shop")
-	copy, err := testwriter.MakeCopy(user, cp.currentWorkspaceDir(), testwriter.BuilderSlotRole(0), branch, saved.Base)
+	copy, err := testwriter.MakeCopy(user, cp.currentWorkspaceDir(), testwriter.BuilderSlotRole(0), branch, generatedBase)
 	require.NoError(t, err)
 	dir := copy.Project()
 	productionBuildGit(t, dir, "switch", "-c", "keep-local-work")
@@ -54,7 +56,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	assert.Empty(t, result)
 	assert.Contains(t, message, "Affected paths (2)")
 	assert.Contains(t, message, branch)
-	assert.Contains(t, message, saved.Base)
+	assert.Contains(t, message, generatedBase)
 	assert.Contains(t, message, "Highbay kept the copy and asked the person")
 	assert.False(t, listToolNames(t, mcp.URL, "fixture")["check_build_working_copy"])
 	mcp.Close()
@@ -163,7 +165,9 @@ func TestBuilderResolvesConflictsOnAssignedBranch(t *testing.T) {
 	baseCopy := t.TempDir()
 	baseBranch := testwriter.BaseBranch(saved.Number, 1)
 	productionBuildGit(t, workspace, "worktree", "add", "--quiet", "-b", baseBranch, baseCopy, saved.Base)
-	writeWorkspaceFiles(t, baseCopy, map[string]string{path: "package shop\nconst Version = 2\n"})
+	writeWorkspaceFiles(t, baseCopy, map[string]string{
+		path: "package shop\nconst Version = 2\n", "gen/highbay_imports.json": shopInventoryFixture,
+	})
 	newBase := commitAllForLayoutTest(t, baseCopy)
 	saved.BaseGeneration = 1
 	saved.BaseCommits[1] = newBase

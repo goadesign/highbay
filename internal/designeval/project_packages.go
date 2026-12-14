@@ -31,7 +31,11 @@ type (
 // duration of the read. An unreadable in-module package prevents resolution.
 func ReadProjectPackages(ctx context.Context, moduleDir string) ([]ProjectPackage, error) {
 	// Go reports the physical directory in its package records.
-	moduleDir, err := filepath.EvalSymlinks(moduleDir)
+	moduleDir, err := filepath.Abs(moduleDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve the selected project module: %w", err)
+	}
+	moduleDir, err = filepath.EvalSymlinks(moduleDir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve the selected project module: %w", err)
 	}
