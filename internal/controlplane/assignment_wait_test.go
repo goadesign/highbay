@@ -126,8 +126,8 @@ func TestBuilderVerificationIsOwedWhenLegacyTestsAreAccepted(t *testing.T) {
 
 // TestTestWriterWorkReadWaitsForWorkAndVerdicts follows the test writer's
 // one read through its waiting states: with no build it waits for work to
-// start, a needs_changes verdict arrives as findings material, and a read
-// report awaiting its verdict waits until the acceptance lands.
+// start, a needs_changes verdict arrives as findings material, and the
+// first accepted verdict arrives before later reads wait for news.
 func TestTestWriterWorkReadWaitsForWorkAndVerdicts(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -205,13 +205,32 @@ func TestTestWriterWorkReadWaitsForWorkAndVerdicts(t *testing.T) {
 	acceptedWork, ok := accepted.Work.AsAccepted()
 	require.True(t, ok)
 	assert.Equal(t, commit, acceptedWork.Commit)
+	assert.Equal(t, []genhighbay.TestWriterNextAction{nextReportProgress}, accepted.NextActions)
 
-	// A caller that goes away ends its wait with its context's error. The
-	// accepted outcome is consumed by the read above, so the read waits.
-	gone, cancel := context.WithCancel(agreedTestWriter)
-	cancel()
-	_, err := cp.GetTestWriterAssignment(gone)
-	require.ErrorIs(t, err, context.Canceled)
+	// A repeat read of the accepted verdict stays open until the client
+	// deadline when there is no new work or answer.
+	const clientWait = 200 * time.Millisecond
+	started := time.Now()
+	waiting, cancelWait := context.WithTimeout(agreedTestWriter, clientWait)
+	defer cancelWait()
+	_, err := cp.GetTestWriterAssignment(waiting)
+	assert.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.GreaterOrEqual(t, time.Since(started), clientWait)
+
+	// A person answer still ends that wait and the Tester can report progress.
+	answer := fixturePersonAnswer("q-1", "Which queue?", "Use the refunds queue.")
+	seedPersonAnswers(t, cp, "tests", answer)
+	ready, cancelReady := context.WithTimeout(agreedTestWriter, 2*time.Second)
+	defer cancelReady()
+	withAnswer, err := cp.GetTestWriterAssignment(ready)
+	require.NoError(t, err)
+	assert.Equal(t, accepted.Work, withAnswer.Work)
+	assert.Equal(t, []*genhighbay.PersonQuestionAnswer{answer}, withAnswer.Answers)
+	progress, err := cp.ReportProgress(ready, &genhighbay.ReportProgressPayload{
+		Stage: "building", Headline: "Acceptance tests passed",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "Acceptance tests passed", progress.Headline)
 }
 
 // TestAssignmentWaitEndsWhenTheServerStops keeps highbay stop from waiting on a
