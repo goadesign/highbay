@@ -360,7 +360,9 @@ evidence.
   viewports above in both themes. Seed each captured state as it occurs in a
   real run: an agent that has submitted its report is idle, not working. Put
   each capture beside the same state on `origin/main` and beside its
-  design-board capture when one exists. List every visible difference in the
+  design-board capture when one exists. Compare the whole screen for unused
+  space, density, and visual hierarchy as well as the changed element.
+  List every visible difference in the
   review request and mark each one intended or not. For example: "Skeptic row:
   the 'Reviewing the refund design' subtitle is gone (intended); 'Review
   submitted' moved under a Project heading (not intended, fixed)." A reviewer

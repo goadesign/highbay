@@ -586,7 +586,7 @@ export function bootstrapViewsPage() {
     notices.render(
       <WorkspaceNotices
         sessionStatus={sessionStatus}
-        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
+        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
         fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
         showReconnecting={readError !== null && workspace !== null && sessionStatus === "active"}
         hasPendingLink={sessionState.pendingLink !== null}
@@ -723,7 +723,7 @@ export function bootstrapViewsPage() {
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
     const disconnected = sessionStatus === "ended" || reconnecting;
-    const { buildWork, guideWork, backgroundWork, working } = selectStageActivity(
+    const { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
       buildDetails, showBuild && !(refusedStart && refusedAgreement), disconnected, verdictError === null ? verdict : null);
     const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set());
@@ -917,7 +917,9 @@ export function bootstrapViewsPage() {
         />
         <WorkspaceOverlays
           address={address}
+          displayedChangeID={subject === undefined ? null : current}
           backgroundWork={backgroundWork}
+          stageAgents={stageAgents}
           proposalArrival={proposalArrival}
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}

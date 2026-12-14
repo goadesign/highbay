@@ -3249,7 +3249,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
 
   assert.equal(channelHtml.includes("Teammate"), false, "ProjectChannel must never render Teammate");
   assert.equal(channelHtml.includes('aria-label="Agent terminals"'), false,
-    "ProjectChannel must not duplicate the Terminals tab with an Agent terminals dropdown");
+    "Project channel keeps the terminal switcher in Activity");
   assert.ok(channelHtml.includes('aria-label="Builder actions"'), "Active Builder byline exposes the role-context actions menu");
   assert.equal(channelHtml.includes('aria-label="Reply to Builder · Billing"'), false,
     "Historical Builder message must not be relabeled with the slot's later Billing slice");
@@ -3605,11 +3605,11 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onCreateTicket: async () => ({ ok: false, message: "unused" }),
     onFocusEscape: () => {},
   }));
-  assert.ok(termHtml.includes('class="highbay-terminal-pane-label"'));
+  assert.match(termHtml, /class="highbay-terminal-pane-label\b/);
   assert.ok(termHtml.includes('class="terminal-escape-hint"'), "escape hint must live inside terminal pane label");
   assert.equal(termHtml.includes("Close terminal"), false, "terminal pane must not duplicate dock close button");
 
-  // 2b. Empty/stopped terminal renders switcher inside .highbay-terminal-empty, and dark switcher colors stay scoped to the dark terminal label bar.
+  // An ended role still has a readable terminal view.
   const emptyTermHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
     role: "builder",
     roleState: {
@@ -3629,23 +3629,12 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     showPaneLabel: true,
     labelledByTab: false,
     showEscapeHint: true,
-    toolbarLeading: React.createElement("div", { className: "terminal-switcher" },
-      React.createElement("button", { type: "button", className: "ui-button", "aria-pressed": "true" }, "Builder"),
-      React.createElement("button", { type: "button", className: "ui-button", "aria-pressed": "false" }, "Architect"),
-    ),
     onConsumeAutoFocus: () => {},
     onCreateTicket: async () => ({ ok: false, message: "unused" }),
     onFocusEscape: () => {},
   }));
   assert.ok(emptyTermHtml.includes('class="highbay-terminal-empty"'), "stopped role without terminal renders empty state");
-  assert.ok(emptyTermHtml.includes('class="terminal-switcher"'), "empty terminal keeps switcher visible");
   assert.equal(emptyTermHtml.includes('class="highbay-terminal-pane-label"'), false, "empty terminal sits on light/dark dock surface, not dark terminal label bar");
-  const teamCss = fs.readFileSync(path.join(dirname, "src/styles/team.css"), "utf8");
-  const baseSwitcherRule = teamCss.match(/^\.terminal-switcher \.ui-button\s*\{([^}]*)\}/m);
-  assert.ok(baseSwitcherRule !== null, "expected base .terminal-switcher .ui-button rule");
-  assert.ok(baseSwitcherRule[1].includes("color: var(--muted)"), "base switcher button must use theme-adaptive --muted for WCAG AA on light dock surface");
-  assert.equal(baseSwitcherRule[1].includes("--term-dim"), false, "dark terminal-only color must not apply unconditionally to light empty state");
-  assert.ok(teamCss.includes(".highbay-terminal-pane-label .terminal-switcher .ui-button"), "dark switcher override must be scoped to .highbay-terminal-pane-label");
 
   // 3. ProposalView renders the active question and moves to the next unanswered question after its answer.
   assert.equal(nextUnansweredDecisionKey([{ key: "q1" }, { key: "q2" }], "q1"), "q2", "answering q1 advances to q2");
@@ -4082,7 +4071,7 @@ test("build preparation steps stream live progress across initial and successor 
   assert.equal(pausedHtml.includes('data-animated="true"'), false, "paused preparing build stays motionless");
 });
 
-test("live report_progress cards, needs_you banner, 4-stage Chorus delivery tracker, Cmd+J messaging, and B2/B4 fixes", async () => {
+test("live report_progress cards, needs_you banner, 4-stage Chorus delivery tracker, Cmd+J messaging, and B2/B4 fixes", async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -4189,23 +4178,18 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
-  const { ActivityPanel } = bundleModule("src/ui/activity-panel.tsx");
-  const panel = renderToStaticMarkup(React.createElement(ActivityPanel, {
-    row: {
-      title: "Architect", detail: "Waiting for your permission", tone: "you",
-      announcement: "Architect needs your permission",
-      action: { label: "Open terminal", onClick: () => {} },
-    },
-    groups: [{ id: "proposal", roles: [{
+  const { ActivityDetails } = bundleModule("src/ui/activity-panel.tsx");
+  const panel = renderToStaticMarkup(React.createElement(ActivityDetails, {
+    cards: [{ subjectID: "proposal", role: {
       handle: "guide-1", title: "Architect", steps: baseRole.progress.steps,
-      messages: { label: "1 recent message · Open in Project channel", onClick: () => {} },
-    }] }],
-    expanded: true,
-    onToggle: () => {},
+      message: { text: "Please also check partial refunds", onOpen: () => {} },
+    } }],
+    active: true,
+    focusHandle: null,
+    onFocusHandled: () => {},
   }));
-  assert.ok(panel.includes('aria-label="Activity"') && panel.includes('aria-expanded="true"'));
   assert.ok(panel.includes("Write service contracts") && panel.includes("Open in Project channel"));
-  assert.equal(panel.includes("please also check partial refunds"), false, "activity links to messages without copying their words");
+  assert.ok(panel.includes("Please also check partial refunds"), "Activity shows the latest message under the checklist");
 
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
   const stoppedArchitect = {
@@ -4213,6 +4197,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [],
     observed: [{
       subject: { type: "change", value: "chg-updating" },
       work: [agentActivityFixture(stoppedArchitect.handle, "stopped")],
@@ -4244,6 +4229,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
       observed: [{
         subject: { type: "change", value: followingRequest },
         work: [agentActivityFixture(stoppedArchitect.handle, "stopped_before_open")],
@@ -4256,26 +4242,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }
 
   const requestTitles = [
-    { change_id: firstRequest, summary: "Show deliveries due today" },
+    { change_id: firstRequest, summary: "Add a pickup-window reminder" },
     { change_id: followingRequest, summary: "Add a pickup-window reminder" },
   ];
   for (const { change_id, summary } of requestTitles) {
-    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    const activityProps = {
+      stageAgents: [],
       observed: [{
         subject: { type: "change", value: change_id },
         work: [agentActivityFixture(baseRole.handle, "working", [], "Checking the pickup workflow")],
       }],
-      workspace: { ...firstBuildWorkspace, team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
-      address: { kind: "change", id: firstRequest },
-      changes: requestTitles, serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+      workspace: { ...firstBuildWorkspace, open_build: { change_id: firstRequest },
+        team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
+      address: { kind: "build" }, displayedChangeID: firstRequest,
+      changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
+    };
+    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...activityProps, agents: { state: {} } }));
+    const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      ...activityProps, agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
     assertAppearsBefore(headline, "<strong>Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
     if (change_id === firstRequest) {
       assert.ok(!headline.includes(summary), "Activity leaves out the title of the request already on the page");
+      assert.ok(!opened.includes(summary), "The open card also leaves out the title already on the page");
     } else {
       assertAppearsBefore(headline, "Checking the pickup workflow", summary, "Another request follows the step");
+      assert.match(opened, /<a [^>]*href="[^"]*chg-next[^>]*>Add a pickup-window reminder<\/a>/,
+        "The open card links to another request with the same title");
     }
   }
 
@@ -4284,14 +4279,15 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
-  const renderProjectActivity = (work, roles = roster) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const renderProjectActivity = (work, roles = roster, open = false) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [],
     observed: [{ subject: { type: "project", value: {} }, work }],
     workspace: {
       designing: [], merged: [], waiting: [],
       team: { roles, recent_messages: [], channel: "#team" },
     },
     address: { kind: "project" },
-    changes: [], serviceTitles: new Map(), agents: { state: {} },
+    changes: [], serviceTitles: new Map(), agents: { state: { open, tab: "activity", terminal: null }, mergedMessages: () => [] },
     disabled: false, disconnected: false,
   }));
   for (const { states, first, order } of [
@@ -4311,11 +4307,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       order: ["builder-loans", "builder-catalog", "tester"],
     },
   ]) {
-    const activity = renderProjectActivity(roster.map((role, index) =>
-      agentActivityFixture(role.handle, states[index])));
+    const work = roster.map((role, index) => agentActivityFixture(role.handle, states[index]));
+    const activity = renderProjectActivity(work);
     assert.ok(activity.includes(`class="activity-panel-line"><strong>${first}</strong>`),
       "the headline names the first agent in the ordered activity");
-    assert.deepEqual(Array.from(activity.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
+    const opened = renderProjectActivity(work, roster, true);
+    assert.deepEqual(Array.from(opened.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
       "the headline and rows prioritize attention, then live work, while keeping team order within each group");
   }
   const mixedRoster = [
@@ -4327,9 +4324,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     role.handle, index === 0 ? "working" : "between_steps",
     [{ title: "Check the saved agreement", status: "in_progress" }],
   ));
-  const mixedActivity = renderProjectActivity(mixedWork, mixedRoster);
+  const mixedActivity = renderProjectActivity(mixedWork, mixedRoster, true);
   assert.equal((mixedActivity.match(/Between steps/g) ?? []).length, 2);
-  assert.doesNotMatch(mixedActivity, /agents working/, "one active role is not multiplied by two retained checklists");
+  assert.match(mixedActivity, /1 working/, "one active role is not multiplied by two retained checklists");
   const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
   const workingHandles = workingAgentHandles([{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
@@ -4494,6 +4491,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const overlayEl = ov.WorkspaceOverlays({
     address: { kind: "project" },
     backgroundWork: [],
+    stageAgents: [],
     working: new Set(["builder-1"]),
     disabled: false,
     buildBusy: false,
@@ -4523,8 +4521,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     singleServiceKey: undefined,
     adoption: { state: { output: { open: false }, diff: { open: false }, storyReport: { open: false } }, closeOutput: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
     agents: {
-      state: { open: true, tab: "terminals", terminal: null, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, teamActionPending: false, teamActionError: null, restartRole: false, terminalRevision: 0, terminalError: null, terminalAutoFocus: false },
+      state: { open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, teamActionPending: false, teamActionError: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
       deliveryTracker: () => undefined,
+      mergedMessages: () => [],
       openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
       closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
       sendChannelMessage: async () => {}, mentionAgentInChannel: () => {}, startModelRole: async () => {},
@@ -4548,11 +4547,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onRender: () => {},
   });
   const children = React.Children.toArray(overlayEl.props.children);
-  const dockEl = children.find((el) => el && typeof el === "object" && el.props && Array.isArray(el.props.tabs));
-  assert.ok(dockEl.props.headerExtra, "Agents dock header renders active crew faces moved off the top bar");
-  const terminalsTab = dockEl.props.tabs.find((tab) => tab.id === "terminals");
-  const terminalsHtml = renderToStaticMarkup(terminalsTab.content);
-  assert.ok(terminalsHtml.includes("Builder · Beta"), "B4(3): Terminals roster must include eligible not_started Builder");
+  const activity = children.find((el) => React.isValidElement(el) && el.props.terminals);
+  const agentsMarkup = renderToStaticMarkup(activity);
+  assert.ok(agentsMarkup.includes(">Models</button>"), "the shared Agents panel keeps the labeled Models action");
+  const terminalsHtml = renderToStaticMarkup(activity.props.terminals);
+  assert.ok(terminalsHtml.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
 
   // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
@@ -4703,6 +4702,71 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
   assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta",
     "B2: live_target context carries the selected second Builder service");
+
+  await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
+    const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
+    const role = { role: "builder", handle: "builder-billing", service_key: "billing" };
+    const channel = "#project";
+    const post = (seq, sender = role.handle) => ({
+      id: `${channel}:${seq}`, seq, target: channel, sender, text: `Message ${seq}`,
+      sender_role: "builder", mentions: [], sent_at_ms: seq * 1000,
+    });
+    const parent = post(1);
+    const latest = post(8);
+    const recent = Array.from({ length: 5 }, (_, index) => post(index + 3, "builder-orders"));
+    const team = { team: "project", channel, roles: [role], chorus_status: "connected",
+      recent_messages: recent, conversation_version: "7" };
+    const sends = [];
+    let transcript = [parent, ...recent];
+    let reads = 0;
+    const controller = createAgentsController({
+      request: async (op, payload) => {
+        if (op === "get_team_conversation") {
+          reads++;
+          return { ok: true, result: { team: team.team, channel, chorus_status: "connected", messages: transcript } };
+        }
+        assert.equal(op, "send_team_message");
+        sends.push(payload);
+        return sends.length === 1 ? { ok: false, message: "Project channel disconnected" }
+          : { ok: true, result: post(9, "you") };
+      },
+      refresh: async () => true,
+      render: () => {},
+      canAct: () => true,
+      isSessionActive: () => true,
+    });
+    const signal = new AbortController().signal;
+    controller.openActivity();
+    await controller.refreshConversationIfNeeded(team, [], signal);
+    assert.equal(reads, 1, "Activity loads the transcript even before the Project channel tab is opened");
+    assert.equal(controller.mergedMessages(team).find(({ sender }) => sender === role.handle).id, parent.id);
+    controller.setChannelWords("Unsent channel note");
+    controller.openAgentMessage(team, role, parent);
+    controller.setAgentMessageWords(role.handle, "Does this apply to refunds?");
+
+    transcript = [...recent, latest];
+    const updated = { ...team, recent_messages: [...recent.slice(1), latest], conversation_version: "8" };
+    controller.selectTab("channel");
+    await controller.refreshConversationIfNeeded(updated, [], signal);
+    controller.selectTab("activity");
+    assert.equal(controller.mergedMessages(updated).at(-1).id, latest.id);
+    assert.ok(!controller.mergedMessages(updated).some(({ id }) => id === parent.id),
+      "a busy channel can move the reply parent beyond the window Activity reads");
+    assert.equal(controller.state.agentComposerHandle, role.handle);
+    assert.equal(controller.state.channelDraft.words, "Unsent channel note");
+
+    await controller.sendAgentMessage(role);
+    const failed = controller.state.agentMessageDrafts.get(role.handle);
+    assert.equal(failed.error, "Project channel disconnected");
+    assert.equal(failed.words, "Does this apply to refunds?");
+    controller.openAgentMessage(updated, role, latest);
+    await controller.sendAgentMessage(role);
+    assert.deepEqual(JSON.parse(JSON.stringify(sends)), Array.from({ length: 2 }, () => ({
+      to: "builder", service_key: "billing", text: "Does this apply to refunds?", reply_to: parent.seq,
+    })));
+    assert.equal(controller.state.agentMessageDrafts.has(role.handle), false);
+    assert.equal(controller.state.channelDraft.words, "Unsent channel note");
+  });
 });
 
 test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {
@@ -7910,9 +7974,15 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     disconnect() { disconnected = true; }
   }
   const origGetRect = dom.window.HTMLElement.prototype.getBoundingClientRect;
+  const originalOffsetHeight = Object.getOwnPropertyDescriptor(dom.window.HTMLElement.prototype, "offsetHeight");
+  Object.defineProperty(dom.window.HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get() {
+      return this.id === "highbay-agents" ? dockHeight : originalOffsetHeight.get.call(this);
+    },
+  });
   dom.window.scrollBy = () => {};
   dom.window.HTMLElement.prototype.getBoundingClientRect = function mockRect() {
-    if (this.id === "highbay-agents") return { height: dockHeight, width: 1200, top: 0, left: 0, bottom: dockHeight, right: 1200 };
     if (this.classList?.contains("goa-source-code")) return { height: 300, width: 700, top: 100, left: 0, bottom: 400, right: 700 };
     const lineNum = Number(this.getAttribute?.("data-line"));
     if (Number.isFinite(lineNum) && lineNum > 0) {
@@ -7976,13 +8046,13 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     root = createRoot(host);
 
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    // 1. Real mounted Dock writes, updates, preserves across 0-height, and removes --workspace-dock-h.
+    // 1. Even without an Activity card list, Dock publishes and updates its height.
     React.act(() => {
       root.render(React.createElement(Dock, {
         open: true,
         label: "Agents",
-        value: "channel",
-        tabs: [{ id: "channel", label: "Project channel", content: React.createElement("p", null, "Channel") }],
+        value: "activity",
+        tabs: [{ id: "activity", label: "Activity", content: React.createElement("p", null, "No active work") }],
         onChange: noop,
         onClose: noop,
       }));
@@ -8468,7 +8538,6 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.restartingHandle, null);
   assert.equal(ctrl.state.restartErrorHandle, "builder-billing");
   assert.equal(ctrl.state.restartErrorMessage, "herdr-core refused restart");
-  assert.equal(ctrl.state.terminalError, null, "closed dock does not dump inline restart error only into hidden terminalError");
   failRestart = false;
   await ctrl.restartTerminal(liveOscErrorBuilder);
   assert.equal(ctrl.state.restartErrorHandle, "builder-billing",
@@ -8809,7 +8878,6 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const noWorking = workFor();
   assert.equal(rolesMod.hasLiveManagedWork([baseRole], noWorking), false,
     "a terminal working without selected workspace work must not pulse the Agents beacon");
-  assert.equal(rolesMod.activeCrewFaces([baseRole], noWorking).length, 0);
 
   const startingRole = { ...baseRole, state: "starting" };
   const progressRole = {
@@ -8840,8 +8908,6 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "managed terminal activity can pulse the Agents beacon before the worker's build is known");
   assert.equal(rolesMod.hasLiveManagedWork([attachedRole], attachedWork), false, "attached session never pulses the managed Agents beacon");
   assert.equal(rolesMod.hasLiveManagedWork([progressRole, assignedBuilder], waitingWork), false, "queued or waiting work stays quiet");
-  assert.equal(rolesMod.activeCrewFaces([progressRole], reading).length, 1);
-  assert.equal(rolesMod.activeCrewFaces([progressRole, assignedBuilder], waitingWork).length, 0);
 
   // 2. WorkspaceBar: constant-width Agents dot, cross-scope Build run pip, attention priority, and offline silence.
   const barProps = {
@@ -8865,7 +8931,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "WorkspaceBar renders constant-width pulsing Agents beacon when managed work is active");
   assert.ok(liveBarHtml.includes('data-working="true"'),
     "WorkspaceBar marks Agents button data-working=true during live managed work");
-  assert.ok(liveBarHtml.includes('aria-label="Agents, working"'),
+  assert.ok(liveBarHtml.includes('aria-describedby="highbay-agents-status"') && liveBarHtml.includes("Agents are working"),
     "WorkspaceBar announces live managed background work on the Agents button for assistive tech");
 
   const attentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
@@ -8875,7 +8941,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.ok(attentionBarHtml.includes('class="workspace-crew-dot" data-tone="attention"'),
     "Attention indicator takes precedence on the constant-width Agents dot when an agent needs input");
-  assert.ok(attentionBarHtml.includes('aria-label="Agents, needs attention"'),
+  assert.ok(attentionBarHtml.includes('aria-describedby="highbay-agents-status"') && attentionBarHtml.includes("Needs attention"),
     "WorkspaceBar announces attention state on the Agents button");
   assert.equal(attentionBarHtml.includes('data-pulse="true"'), false,
     "Agents live pulse yields cleanly when attention indicator is shown");
@@ -9221,21 +9287,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.equal(rolesMod.formatRelativeTime(now - 60_000, now), "1 min ago");
   assert.equal(rolesMod.formatRelativeTime(now - 120_000, now), "2 min ago");
 
-  // 2. Multi-builder crew avatar badge formats as B×3 rather than "B 3".
-  const makeBuilder = (idx, svc) => ({
-    role: "builder", handle: `builder-${idx}`, service_key: svc,
-    state: "working", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running",
-  });
-  const faces = rolesMod.activeCrewFaces([
-    makeBuilder(1, "catalog"),
-    makeBuilder(2, "loans"),
-    makeBuilder(3, "notices"),
-  ], new Set(["builder-1", "builder-2", "builder-3"]));
-  assert.deepEqual(Array.from(faces, (f) => f.initial), ["B×3"],
-    "multiple active builders render with × multiplier rather than a space");
-  assert.deepEqual(Array.from(rolesMod.activeCrewFaces([makeBuilder(1, "catalog")], new Set(["builder-1"])), (f) => f.initial), ["B"]);
-
   // 3. Server-driven Agents attention dot never contradicts empty Waiting.
   assert.equal(rolesMod.hasAgentAttentionWaiting([]), false,
     "empty server waiting list keeps Agents attention dot off");
@@ -9374,9 +9425,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
     // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
     const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
     dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
-    dom.window.localStorage.setItem("highbay.activity-panel", "open");
+    Object.defineProperty(dom.window.document, "scrollingElement", { value: dom.window.document.documentElement });
     let opened;
+    let collapsed = false;
     React.act(() => root.render(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
       observed: [{
         subject: { type: "change", value: "receipts" },
         work: [{ actor: { type: "design_update", value: {
@@ -9390,18 +9443,90 @@ test("Project channel and live workspace rows preserve reading and focus", async
       },
       address: { kind: "change", id: "receipts" },
       changes: [{ change_id: "receipts", summary: "Update receipts" }],
-      serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+      serviceTitles: new Map(), agents: {
+        state: { open: true, tab: "activity", terminal: null },
+        mergedMessages: () => [],
+        collapse: () => { collapsed = true; },
+      }, disabled: false, disconnected: false,
       onNavigate: (address) => { opened = address; },
     })));
-    const activityPanel = host.querySelector(".workspace-activity-panel");
-    assert.equal(activityPanel.dataset.expanded, "true");
+    const activityPanel = host.querySelector("#highbay-agents[data-tab=activity]");
+    assert.equal(activityPanel.dataset.state, "open");
     assert.match(activityPanel.querySelector(".activity-panel-role").textContent, /Document edit.*Applying/);
     React.act(() => activityPanel.querySelector(".activity-panel-actions button").click());
     assert.equal(JSON.stringify(opened), JSON.stringify({
       kind: "change", id: "receipts",
       proposal: { revision: "current-revision", receipt: { kind: "update", updateID: "saved-reply" } },
     }));
-    assert.equal(activityPanel.dataset.expanded, "false");
+    assert.equal(collapsed, true);
+
+    const roster = Array.from({ length: 16 }, (_, index) => ({
+      role: "builder", handle: `builder-${index}`, service_key: `service-${index}`,
+      has_terminal: true, terminal_managed: true, availability: "running",
+    }));
+    const renderRoster = (roles, needingInput) => root.render(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
+      observed: [{ subject: { type: "project", value: {} }, work: roles.map(({ handle }) =>
+        agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
+      workspace: { team: { channel: "#proj", roles, recent_messages: [] } },
+      address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+      agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
+      disabled: false, disconnected: false,
+    }));
+    React.act(() => renderRoster(roster.slice(0, 15)));
+    const message = host.querySelector('[data-activity-role="builder-12"] [data-activity-compose]');
+    assert.ok(message);
+    React.act(() => message.focus());
+    React.act(() => renderRoster(roster, "builder-15"));
+    assert.deepEqual(Array.from(host.querySelectorAll("[data-activity-role]"), (card) => card.dataset.activityRole),
+      roster.map(({ handle }) => handle), "a warning from an arriving agent appends without moving the visible cards");
+    assert.equal(dom.window.document.activeElement, message, "adding a card keeps the reader's focused action");
+    assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Open terminal");
+
+    await t.test("a new phone question takes precedence over the saved open Activity panel", () => {
+      const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts", domGlobals);
+      const preference = "highbay.activity-panel";
+      dom.window.localStorage.setItem(preference, "open");
+      let hasQuestion = false;
+      let hasBackgroundWork = false;
+      const team = { team: "proj", channel: "#proj", roles: [roster[0]], recent_messages: [] };
+      const agents = createAgentsController({
+        render: renderQuestionStage,
+        refresh: async () => true,
+      });
+      function renderQuestionStage() {
+        root.render(React.createElement(React.Fragment, null,
+          React.createElement("main", null, hasQuestion ? React.createElement("section", {
+            "data-activity-question": "expiry-on-saved-revision",
+          }) : null),
+          React.createElement(WorkspaceActivity, {
+            key: "new-phone-question",
+            stageAgents: [],
+            observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
+              work: [agentActivityFixture(roster[0].handle, "working")] }] : [],
+            workspace: { team }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
+            agents, disabled: false, disconnected: false,
+          }),
+        ));
+      }
+      React.act(renderQuestionStage);
+      assert.equal(agents.state.open, false);
+      assert.equal(dom.window.localStorage.getItem(preference), "open");
+      hasQuestion = true;
+      hasBackgroundWork = true;
+      React.act(renderQuestionStage);
+      assert.equal(agents.state.open, false, "the newly visible question wins over the saved disclosure");
+      assert.equal(dom.window.localStorage.getItem(preference), "closed");
+
+      React.act(() => agents.toggle());
+      assert.equal(agents.state.open, true, "the person can reopen Activity on this question");
+      hasQuestion = false;
+      React.act(renderQuestionStage);
+      hasQuestion = true;
+      React.act(renderQuestionStage);
+      assert.equal(agents.state.open, true, "refreshing the same question leaves the reopened Activity panel open");
+      dom.window.localStorage.removeItem(preference);
+    });
     delete dom.window.matchMedia;
 
     const longMessages = Array.from({ length: 24 }, (_, i) => ({
@@ -9638,8 +9763,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
     "dock uses strong top border for clear dark-mode separation");
-  assert.ok(/\.ui-dock\{[^}]*block-size:min\(520px,60dvh\)/.test(css),
-    "the desktop dock reserves the same viewport-scaled height for every tab");
+  assert.ok(/--dock-default-height:\s*min\(300px,\s*60dvh\)/.test(css) &&
+    /\.ui-dock\{[^}]*block-size:var\(--dock-opening-height,\s*var\(--dock-preferred-height,\s*var\(--dock-default-height\)\)\)/.test(css),
+    "the dock holds its opening height and uses the preferred or 300 px default height when it opens");
   assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
     "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
   assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&
@@ -11174,11 +11300,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     !channelHtml.includes("channel-addressed-you") && !channelHtml.includes("@You"),
     "ProjectChannel shows the person question post itself with no addressed-to-you cue");
 
-  // 5. Decorative dock avatars hide on narrow screens so dock tabs stay single-row at 320px.
-  const dockCss = fs.readFileSync(path.join(dirname, "src/styles/dock.css"), "utf8");
-  const narrowDockMedia = dockCss.match(/@media \(max-width:\s*520px\)\s*\{([\s\S]*?)\n\}/);
-  assert.ok(narrowDockMedia && /\.ui-dock-extra\s*\{\s*display:\s*none;\s*\}/.test(narrowDockMedia[1]),
-    "dock.css hides decorative .ui-dock-extra avatars at <=520px so dock tabs do not wrap at 320px");
 });
 
 test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate truth, Story grouping, and arch guardrails", () => {

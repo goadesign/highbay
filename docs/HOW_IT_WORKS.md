@@ -130,8 +130,9 @@ press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full
 dock. The Architect receives a plain note. Use `@Skeptic` or `@Tester` to
 address that agent, `@Builder(billing-v2)` to address the Builder for that
 service, or `@all` to address the whole channel. Clicking an agent's name
-focuses its latest message in **Project channel**; open **Agents** and choose
-**Terminals** when you want direct terminal access. When you reply to an
+focuses its latest message in **Project channel**. To see the live session,
+open **Activity** in **Agents** and choose **Open terminal** on the agent's
+card. When you reply to an
 Architect or Skeptic that stopped, Highbay starts a replacement to read the
 reply. Builders and Testers with a current assignment can be started from
 the delivery line. The browser keeps your reading position as messages
@@ -430,10 +431,11 @@ permission, questions, blocked terminal input, non-responding
 agents that owe work, failed active sessions, and questions agents asked
 you), and passing verifications. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
-to find Project channel, Terminals, and Models, or press `Command+J` (`Ctrl+J`)
-from any view to send a quick message. Selecting an agent focuses its latest
-message in **Project channel**; use **Terminals** under **Agents** (or **Open
-terminal** when an agent needs input) to open its terminal. An attached
+to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
+from any view to send a quick message. In Activity, the agent's card shows its
+latest project message. Choose **Reply** to answer on the card, or **Open in
+Project channel** to read the message in context. Choose **Open terminal** to
+see the live session and use the switcher to open another agent's terminal. An attached
 terminal opens read-only. Reply in the window where you started it. Use Models
 to save a choice for the next start or restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
@@ -444,6 +446,14 @@ records your answer for the asker and wakes them. The question clears when
 you reply, when you dismiss it, or when the asker withdraws it.
 
 ## Workspace reference
+
+Open **Agents** to see work happening outside the stage you are reading.
+**Activity** and **Project channel** share the panel below the stage. When you
+open Activity, the panel fits its cards. The panel keeps its opening height as
+work changes or you switch tabs. On desktop, drag the panel's top edge to choose
+more room, or choose **Expand** in a terminal. On a phone, **Open terminal**
+fills the screen. **All agents** returns to the Activity cards. For **Models**,
+use the desktop panel header or open **Design agents** while composing a request.
 
 Open **Reference** (`?`) in the top bar to see what the design terms mean. When
 you are reading a saved design, Reference includes examples from that revision.

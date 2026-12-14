@@ -290,10 +290,9 @@
   color: var(--muted);
 }
 .agreed-design-links {
-  display: grid;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  padding-block-start: var(--s1);
 }
 
 @media (pointer: coarse) {

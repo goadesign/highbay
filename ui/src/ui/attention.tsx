@@ -50,6 +50,7 @@ export interface NeedsYouTrayProps {
   onOpenAgent: (role: TeamRoleState) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
   onOpenRecovery: (handle: string) => void;
+  onOpenWorkingCopyReview: (handle: string) => void;
   onOpenChannel: (messageID?: string) => void;
   onReplyPersonQuestion: (request: PersonQuestionRequest) => void;
   onDismissQuestion: (questionID: string) => void;
@@ -78,6 +79,7 @@ export function NeedsYouTray({
   onOpenAgent,
   onFocusAgent,
   onOpenRecovery,
+  onOpenWorkingCopyReview,
   onOpenChannel,
   onReplyPersonQuestion,
   onDismissQuestion,
@@ -194,7 +196,7 @@ export function NeedsYouTray({
                         <WorkspaceLink address={{ kind: "build" }} onNavigate={(next) => {
                           closeForAction();
                           onNavigate(next);
-                          if (item !== undefined) onOpenRecovery(item.worker.handle);
+                          if (item !== undefined) onOpenWorkingCopyReview(item.worker.handle);
                         }}>
                           <div className="needs-you-tray-copy">
                             <div className="needs-you-tray-meta">
