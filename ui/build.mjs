@@ -843,7 +843,7 @@ export async function indentationStripIsSafe(rawJs) {
     platform: "browser",
     format: "iife",
     target: ["es2020"],
-    minifyIdentifiers: true,
+    minifyIdentifiers: false,
     minifySyntax: true,
     minifyWhitespace: true,
     legalComments: "none",
@@ -892,10 +892,11 @@ async function buildArtifacts() {
     entryPoints: ["src/styles/index.css"],
     bundle: true,
     write: false,
-    // As with the script bundle below: keep identifier and syntax
-    // minification but keep line breaks, so unrelated stylesheet changes
-    // touch different lines of views.html and merge without conflict.
-    minifyIdentifiers: true,
+    // As with the script bundle below: keep syntax minification but keep
+    // line breaks and leave identifiers alone, so unrelated stylesheet
+    // changes touch different lines of views.html and merge without
+    // conflict.
+    minifyIdentifiers: false,
     minifySyntax: true,
     minifyWhitespace: false,
   });
@@ -914,11 +915,16 @@ async function buildArtifacts() {
     target: ["es2020"],
     // Keep library style strings on one physical line in the embedded script.
     supported: { "template-literal": false },
-    // Keep line breaks while minifying identifiers and syntax: the bundle
-    // then spans many lines, so unrelated UI changes touch different lines
-    // of views.html and Git can merge them instead of conflicting on one
-    // shared line.
-    minifyIdentifiers: true,
+    // Keep line breaks while minifying syntax, and do not minify
+    // identifiers: the bundle then spans many lines, so unrelated UI
+    // changes touch different lines of views.html and Git can merge them
+    // instead of conflicting on one shared line. Identifier minification
+    // renamed symbols across the whole bundle whenever one was added, so
+    // any two UI changes conflicted on views.html despite spanning lines.
+    // Scope-hoisted name collisions can still be renumbered (a second
+    // module-level `state` becomes `state2`); ui/build_test.mjs measures
+    // that residual cascade instead of assuming it away.
+    minifyIdentifiers: false,
     minifySyntax: true,
     minifyWhitespace: false,
     legalComments: "inline",
