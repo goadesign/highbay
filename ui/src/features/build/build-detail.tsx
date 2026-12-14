@@ -5,20 +5,19 @@
 import React from "react";
 import { agentActivityRestartLabel, agentActivityTone, lastAgentReportLine } from "../../domain/activity";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { Transport } from "../../transport";
 import {
   agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorkerBlocker, GetAgentTerminalOutputRequest, TeamRoleState, VerificationAttempt, WorkspaceAgentActivity,
+  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceAgentActivity,
 } from "../../types";
 import {
   describeWorkerBlocker,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
-  Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, TerminalOutputLine, WorkspaceLink,
+  Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, WorkspaceLink,
   useCheckSettling,
 } from "../../ui";
 
@@ -49,7 +48,6 @@ export interface BuildWorkerActions {
 export interface BuildDetailPaneProps {
   selectedRow?: BuildStageListItem;
   targetID?: string;
-  request?: Transport;
   workerActions?: BuildWorkerActions;
   phase: BuildTargetProgress["phase"];
   paused: boolean;
@@ -176,7 +174,7 @@ function filterServiceFailureReasons(
 
 // BuildDetailPane displays the selected stage row inside the fixed-height detail surface.
 export function BuildDetailPane({
-  selectedRow, targetID, request, workerActions, phase, paused, offline, busy, nowMs,
+  selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
@@ -308,11 +306,7 @@ export function BuildDetailPane({
       </>}
       {service.activity === undefined ? null : (
         <BuildWorkerProgress role={role} activity={service.activity} actions={workerActions}
-          label="Builder checklist" offline={offline} busy={busy} request={request}
-          targetID={targetID} serviceTitles={serviceTitles}
-          assignment={targetID === undefined ? undefined : {
-            type: "builder", value: { target_id: targetID, service_key: service.id },
-          }} />
+          label="Builder checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
       )}
     </>;
   }
@@ -362,9 +356,7 @@ export function BuildDetailPane({
       </>}
       {testerActivity === undefined ? null : (
         <BuildWorkerProgress role={role} activity={testerActivity} actions={workerActions}
-          label="Tester checklist" offline={offline} busy={busy} request={request}
-          targetID={targetID} serviceTitles={serviceTitles}
-          assignment={targetID === undefined ? undefined : { type: "tester", value: targetID }} />
+          label="Tester checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
       )}
     </>;
   }
@@ -474,15 +466,13 @@ export function BuildDetailPane({
 }
 
 // BuildWorkerProgress keeps the selected report and terminal with its own agent.
-function BuildWorkerProgress({ role, activity, actions, label, offline, busy, request, assignment, targetID, serviceTitles }: {
+function BuildWorkerProgress({ role, activity, actions, label, offline, busy, targetID, serviceTitles }: {
   role?: TeamRoleState;
   activity: WorkspaceAgentActivity;
   actions?: BuildWorkerActions;
   label: string;
   offline: boolean;
   busy: boolean;
-  request?: Transport;
-  assignment?: GetAgentTerminalOutputRequest["assignment"];
   targetID?: string;
   serviceTitles?: ReadonlyMap<string, string>;
 }) {
@@ -516,9 +506,6 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, re
           {actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
         </Button>
       </div>
-    )}
-    {offline || !working || request === undefined || assignment === undefined || !role?.has_terminal ? null : (
-      <TerminalOutputLine call={request} request={{ agent_handle: role.handle, assignment }} />
     )}
   </>;
 }

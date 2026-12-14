@@ -428,11 +428,6 @@ type Service interface {
 	// using the supplied choice, saved choice, or installed default. External
 	// non-managed sessions are never replaced.
 	RestartTeamRole(context.Context, *RestartTeamRolePayload) (err error)
-	// Read one line from the selected agent's live screen for the project owner.
-	// The workspace calls it while the detail for that exact assignment is open.
-	// It sends no terminal input, observes no history, and returns a reason if
-	// there is no current line.
-	GetAgentTerminalOutput(context.Context, *GetAgentTerminalOutputPayload) (res *GetAgentTerminalOutputResult, err error)
 	// Mint a single-use 30-second WebSocket upgrade ticket for the live terminal
 	// of the registered agent the project owner selected.
 	CreateTerminalTicket(context.Context, *CreateTerminalTicketPayload) (res *TerminalTicketResult, err error)
@@ -833,7 +828,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [115]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [114]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -959,23 +954,6 @@ type AgentReport struct {
 
 // Saved request the agent reported about.
 type AgentReportSubjectBranchRequest string
-
-// Reason the selected agent has no line to display. No terminal means none
-// matched. Several terminals means more than one matching terminal is live.
-// The agent may also have stopped, changed assignment, or have no printable
-// output.
-type AgentTerminalAbsence string
-
-// The change the Architect is working on.
-type AgentTerminalAssignmentBranchArchitect string
-
-// One plain-text line from the live terminal's current screen, for display in
-// the selected agent's detail.
-type AgentTerminalLine struct {
-	// Last printable screen line after dropping terminal controls and spinner-only
-	// lines and replacing registered handles.
-	Line string
-}
 
 // The run used the tests Highbay accepted for the change's build, which a
 // separate agent on this machine wrote.
@@ -1809,15 +1787,6 @@ type BuilderSliceProgress struct {
 	LastCheckAt *string
 	// Number of repair or check findings currently open on this slice.
 	FindingCount int
-}
-
-// The exact build target and service whose Builder terminal the workspace
-// owner selected.
-type BuilderTerminalAssignment struct {
-	// The build target that owns the service assignment.
-	TargetID BuildTargetID
-	// The selected service slice in that target.
-	ServiceKey string
 }
 
 // The builder view of a Checkpoint 4 verification report: counts, verdict and
@@ -3099,22 +3068,6 @@ type GenerateCodeResult struct {
 	FilesWritten []string
 	// Publication warnings that do not prevent using the generated mocks.
 	Warnings []string
-}
-
-// GetAgentTerminalOutputPayload is the payload type of the highbay service
-// get_agent_terminal_output method.
-type GetAgentTerminalOutputPayload struct {
-	// Exact registered handle from the selected workspace activity.
-	AgentHandle string
-	// The exact assignment the selected detail represents.
-	Assignment AgentTerminalAssignment
-}
-
-// GetAgentTerminalOutputResult is the result type of the highbay service
-// get_agent_terminal_output method.
-type GetAgentTerminalOutputResult struct {
-	// The screen line or the reason no line is available.
-	Reading AgentTerminalOutput
 }
 
 // GetBriefPayload is the payload type of the highbay service get_brief method.
@@ -8529,44 +8482,6 @@ func validatejsonAgentReportTransport(value *jsonAgentReportTransport) (err erro
 	return err
 }
 
-// jsonAgentTerminalAbsenceTransport stores JSON fields until they have been validated.
-type jsonAgentTerminalAbsenceTransport string
-
-// validatejsonAgentTerminalAbsenceTransport checks decoded JSON before it becomes a service value.
-func validatejsonAgentTerminalAbsenceTransport(value jsonAgentTerminalAbsenceTransport) (err error) {
-	if !(string(value) == "stopped" || string(value) == "no_terminal" || string(value) == "several_terminals" || string(value) == "assignment_changed" || string(value) == "no_printable_output") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output"}))
-	}
-	return err
-}
-
-// jsonAgentTerminalLineTransport stores JSON fields until they have been validated.
-type jsonAgentTerminalLineTransport struct {
-	// Last printable screen line after dropping terminal controls and spinner-only
-	// lines and replacing registered handles.
-	Line *string `json:"line"`
-}
-
-// validatejsonAgentTerminalLineTransport checks decoded JSON before it becomes a service value.
-func validatejsonAgentTerminalLineTransport(value *jsonAgentTerminalLineTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Line == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("line", "body"))
-	}
-	if value.Line != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.line", *value.Line, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*value.Line) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.line", *value.Line, utf8.RuneCountInString(*value.Line), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Line) > 120 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.line", *value.Line, utf8.RuneCountInString(*value.Line), 120, false))
-		}
-	}
-	return err
-}
-
 // jsonAgentWrittenTestsTransport stores JSON fields until they have been validated.
 type jsonAgentWrittenTestsTransport struct {
 	// Commit Highbay recorded the accepted tests at; the same as suite_commit.
@@ -11001,36 +10916,6 @@ func validatejsonBuilderSliceProgressTransport(value *jsonBuilderSliceProgressTr
 	if value.FindingCount != nil {
 		if int(*value.FindingCount) < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finding_count", int(*value.FindingCount), 0, true))
-		}
-	}
-	return err
-}
-
-// jsonBuilderTerminalAssignmentTransport stores JSON fields until they have been validated.
-type jsonBuilderTerminalAssignmentTransport struct {
-	// The build target that owns the service assignment.
-	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
-	// The selected service slice in that target.
-	ServiceKey *string `json:"service_key"`
-}
-
-// validatejsonBuilderTerminalAssignmentTransport checks decoded JSON before it becomes a service value.
-func validatejsonBuilderTerminalAssignmentTransport(value *jsonBuilderTerminalAssignmentTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
-	if value.ServiceKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
-	}
-	if value.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
-	}
-	if value.ServiceKey != nil {
-		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
 	}
 	return err
@@ -28283,26 +28168,6 @@ func validateProgressStepOriginal(value *ProgressStep) (err error) {
 	return err
 }
 
-// validateAgentTerminalAbsenceOriginal checks the original typed value before JSON conversion.
-func validateAgentTerminalAbsenceOriginal(value AgentTerminalAbsence) (err error) {
-	if !(string(value) == "stopped" || string(value) == "no_terminal" || string(value) == "several_terminals" || string(value) == "assignment_changed" || string(value) == "no_printable_output") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output"}))
-	}
-	return err
-}
-
-// validateAgentTerminalLineOriginal checks the original typed value before JSON conversion.
-func validateAgentTerminalLineOriginal(value *AgentTerminalLine) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.line", value.Line, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-	if utf8.RuneCountInString(value.Line) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.line", value.Line, utf8.RuneCountInString(value.Line), 1, true))
-	}
-	if utf8.RuneCountInString(value.Line) > 120 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.line", value.Line, utf8.RuneCountInString(value.Line), 120, false))
-	}
-	return err
-}
-
 // validateAgreedChangeSummaryOriginal checks the original typed value before JSON conversion.
 func validateAgreedChangeSummaryOriginal(value *AgreedChangeSummary) (err error) {
 	if utf8.RuneCountInString(value.Summary) < 1 {
@@ -30019,15 +29884,6 @@ func validateBuilderSliceProgressOriginal(value *BuilderSliceProgress) (err erro
 	}
 	if value.FindingCount < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.finding_count", value.FindingCount, 0, true))
-	}
-	return err
-}
-
-// validateBuilderTerminalAssignmentOriginal checks the original typed value before JSON conversion.
-func validateBuilderTerminalAssignmentOriginal(value *BuilderTerminalAssignment) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
-	if utf8.RuneCountInString(value.ServiceKey) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", value.ServiceKey, utf8.RuneCountInString(value.ServiceKey), 1, true))
 	}
 	return err
 }
@@ -47519,162 +47375,6 @@ func DecodeAgentReport(data []byte) (out *AgentReport, err error) {
 	return out, nil
 }
 
-// EncodeAgentTerminalAbsence turns a service value into JSON using the field names in the Goa design.
-func EncodeAgentTerminalAbsence(in AgentTerminalAbsence) ([]byte, error) {
-	if err := checkAgentTerminalAbsenceValue(in); err != nil {
-		return nil, fmt.Errorf("encode AgentTerminalAbsence JSON: %w", err)
-	}
-	if err := validateAgentTerminalAbsenceOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate AgentTerminalAbsence value: %w", err)
-	}
-	var body jsonAgentTerminalAbsenceTransport
-	{
-		body = jsonAgentTerminalAbsenceTransport(in)
-	}
-	if err := validatejsonAgentTerminalAbsenceTransport(body); err != nil {
-		return nil, fmt.Errorf("validate AgentTerminalAbsence JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode AgentTerminalAbsence JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateAgentTerminalAbsenceValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateAgentTerminalAbsenceValue(in AgentTerminalAbsence) error {
-	if err := checkAgentTerminalAbsenceValue(in); err != nil {
-		return fmt.Errorf("validate AgentTerminalAbsence value: %w", err)
-	}
-	if err := validateAgentTerminalAbsenceOriginal(in); err != nil {
-		return fmt.Errorf("validate AgentTerminalAbsence value: %w", err)
-	}
-
-	var body jsonAgentTerminalAbsenceTransport
-	{
-		body = jsonAgentTerminalAbsenceTransport(in)
-	}
-	if err := validatejsonAgentTerminalAbsenceTransport(body); err != nil {
-		return fmt.Errorf("validate AgentTerminalAbsence value: %w", err)
-	}
-	return nil
-}
-
-// DecodeAgentTerminalAbsence checks JSON field names from the Goa design and returns a service value.
-func DecodeAgentTerminalAbsence(data []byte) (out AgentTerminalAbsence, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode AgentTerminalAbsence JSON: %w", err)
-	}
-	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
-		return out, fmt.Errorf("decode AgentTerminalAbsence JSON: %w", err)
-	}
-	var body jsonAgentTerminalAbsenceTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode AgentTerminalAbsence JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode AgentTerminalAbsence JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode AgentTerminalAbsence JSON after first value: %w", err)
-	}
-	if err := validatejsonAgentTerminalAbsenceTransport(body); err != nil {
-		return out, fmt.Errorf("validate AgentTerminalAbsence JSON: %w", err)
-	}
-	{
-		out = AgentTerminalAbsence(body)
-	}
-	return out, nil
-}
-
-// EncodeAgentTerminalLine turns a service value into JSON using the field names in the Goa design.
-func EncodeAgentTerminalLine(in *AgentTerminalLine) ([]byte, error) {
-	if err := checkAgentTerminalLineValue(in); err != nil {
-		return nil, fmt.Errorf("encode AgentTerminalLine JSON: %w", err)
-	}
-	if err := validateAgentTerminalLineOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate AgentTerminalLine value: %w", err)
-	}
-	var body *jsonAgentTerminalLineTransport
-	{
-		body = &jsonAgentTerminalLineTransport{
-			Line: &in.Line,
-		}
-	}
-	if err := validatejsonAgentTerminalLineTransport(body); err != nil {
-		return nil, fmt.Errorf("validate AgentTerminalLine JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode AgentTerminalLine JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateAgentTerminalLineValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateAgentTerminalLineValue(in *AgentTerminalLine) error {
-	if err := checkAgentTerminalLineValue(in); err != nil {
-		return fmt.Errorf("validate AgentTerminalLine value: %w", err)
-	}
-	if err := validateAgentTerminalLineOriginal(in); err != nil {
-		return fmt.Errorf("validate AgentTerminalLine value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "AgentTerminalLine")
-	}
-
-	var body *jsonAgentTerminalLineTransport
-	{
-		body = &jsonAgentTerminalLineTransport{
-			Line: &in.Line,
-		}
-	}
-	if err := validatejsonAgentTerminalLineTransport(body); err != nil {
-		return fmt.Errorf("validate AgentTerminalLine value: %w", err)
-	}
-	return nil
-}
-
-// DecodeAgentTerminalLine checks JSON field names from the Goa design and returns a service value.
-func DecodeAgentTerminalLine(data []byte) (out *AgentTerminalLine, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode AgentTerminalLine JSON: %w", err)
-	}
-	if err := validateAgentTerminalLineJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode AgentTerminalLine JSON: %w", err)
-	}
-	var body *jsonAgentTerminalLineTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode AgentTerminalLine JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode AgentTerminalLine JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode AgentTerminalLine JSON after first value: %w", err)
-	}
-	if err := validatejsonAgentTerminalLineTransport(body); err != nil {
-		return out, fmt.Errorf("validate AgentTerminalLine JSON: %w", err)
-	}
-	{
-		out = &AgentTerminalLine{
-			Line: *body.Line,
-		}
-	}
-	return out, nil
-}
-
 // EncodeAgentWrittenTests turns a service value into JSON using the field names in the Goa design.
 func EncodeAgentWrittenTests(in *AgentWrittenTests) ([]byte, error) {
 	if err := checkAgentWrittenTestsValue(in); err != nil {
@@ -54154,94 +53854,6 @@ func DecodeBuilderSliceProgress(data []byte) (out *BuilderSliceProgress, err err
 		out.ConflictPaths = make([]string, len(body.ConflictPaths))
 		for i, val := range body.ConflictPaths {
 			out.ConflictPaths[i] = val
-		}
-	}
-	return out, nil
-}
-
-// EncodeBuilderTerminalAssignment turns a service value into JSON using the field names in the Goa design.
-func EncodeBuilderTerminalAssignment(in *BuilderTerminalAssignment) ([]byte, error) {
-	if err := checkBuilderTerminalAssignmentValue(in); err != nil {
-		return nil, fmt.Errorf("encode BuilderTerminalAssignment JSON: %w", err)
-	}
-	if err := validateBuilderTerminalAssignmentOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate BuilderTerminalAssignment value: %w", err)
-	}
-	var body *jsonBuilderTerminalAssignmentTransport
-	{
-		body = &jsonBuilderTerminalAssignmentTransport{
-			ServiceKey: &in.ServiceKey,
-		}
-		targetID := jsonBuildTargetIDTransport(in.TargetID)
-		body.TargetID = &targetID
-	}
-	if err := validatejsonBuilderTerminalAssignmentTransport(body); err != nil {
-		return nil, fmt.Errorf("validate BuilderTerminalAssignment JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode BuilderTerminalAssignment JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateBuilderTerminalAssignmentValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateBuilderTerminalAssignmentValue(in *BuilderTerminalAssignment) error {
-	if err := checkBuilderTerminalAssignmentValue(in); err != nil {
-		return fmt.Errorf("validate BuilderTerminalAssignment value: %w", err)
-	}
-	if err := validateBuilderTerminalAssignmentOriginal(in); err != nil {
-		return fmt.Errorf("validate BuilderTerminalAssignment value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "BuilderTerminalAssignment")
-	}
-
-	var body *jsonBuilderTerminalAssignmentTransport
-	{
-		body = &jsonBuilderTerminalAssignmentTransport{
-			ServiceKey: &in.ServiceKey,
-		}
-		targetID := jsonBuildTargetIDTransport(in.TargetID)
-		body.TargetID = &targetID
-	}
-	if err := validatejsonBuilderTerminalAssignmentTransport(body); err != nil {
-		return fmt.Errorf("validate BuilderTerminalAssignment value: %w", err)
-	}
-	return nil
-}
-
-// DecodeBuilderTerminalAssignment checks JSON field names from the Goa design and returns a service value.
-func DecodeBuilderTerminalAssignment(data []byte) (out *BuilderTerminalAssignment, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode BuilderTerminalAssignment JSON: %w", err)
-	}
-	if err := validateBuilderTerminalAssignmentJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode BuilderTerminalAssignment JSON: %w", err)
-	}
-	var body *jsonBuilderTerminalAssignmentTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode BuilderTerminalAssignment JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode BuilderTerminalAssignment JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode BuilderTerminalAssignment JSON after first value: %w", err)
-	}
-	if err := validatejsonBuilderTerminalAssignmentTransport(body); err != nil {
-		return out, fmt.Errorf("validate BuilderTerminalAssignment JSON: %w", err)
-	}
-	{
-		out = &BuilderTerminalAssignment{
-			TargetID:   BuildTargetID(*body.TargetID),
-			ServiceKey: *body.ServiceKey,
 		}
 	}
 	return out, nil
@@ -109858,42 +109470,6 @@ func validateAgentReportJSONValue5(path string, value any, description string) e
 	return nil
 }
 
-// validateAgentTerminalLineJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateAgentTerminalLineJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "line":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Last printable screen line after dropping terminal controls and spinner-only lines and replacing registered handles.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"line",
-			})
-		}
-	}
-	return nil
-}
-
 // validateAgentWrittenTestsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateAgentWrittenTestsJSONValue(path string, value any, description string) error {
 	field := path
@@ -117259,50 +116835,6 @@ func validateBuilderSliceProgressJSONValue2(path string, value any, description 
 			item, description,
 		); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-// validateBuilderTerminalAssignmentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderTerminalAssignmentJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "service_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The selected service slice in that target.",
-			); err != nil {
-				return err
-			}
-		case "target_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The build target that owns the service assignment.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"service_key",
-				"target_id",
-			})
 		}
 	}
 	return nil
@@ -143145,53 +142677,6 @@ func checkAgentReportAgentReportSubjectRequestValue(in AgentReportSubjectBranchR
 	return nil
 }
 
-// checkAgentTerminalAbsenceValue checks text and cycles before conversion.
-func checkAgentTerminalAbsenceValue(in AgentTerminalAbsence) error {
-	active := make(map[any]bool)
-	if err := checkAgentTerminalAbsenceAgentTerminalAbsenceValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkAgentTerminalAbsenceAgentTerminalAbsenceValue checks one generated value on the active path.
-func checkAgentTerminalAbsenceAgentTerminalAbsenceValue(in AgentTerminalAbsence, field string, active map[any]bool) error {
-	if !utf8.ValidString(string(in)) {
-		return fmt.Errorf("%s: invalid UTF-8", field)
-	}
-	return nil
-}
-
-// checkAgentTerminalLineValue checks text and cycles before conversion.
-func checkAgentTerminalLineValue(in *AgentTerminalLine) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkAgentTerminalLineAgentTerminalLineValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkAgentTerminalLineAgentTerminalLineValue checks one generated value on the active path.
-func checkAgentTerminalLineAgentTerminalLineValue(in *AgentTerminalLine, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Line)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "line", false))
-		}
-	}
-	return nil
-}
-
 // checkAgentWrittenTestsValue checks text and cycles before conversion.
 func checkAgentWrittenTestsValue(in *AgentWrittenTests) error {
 	if in == nil {
@@ -147045,39 +146530,6 @@ func checkBuilderSliceProgressBuilderSliceProgressValue(in *BuilderSliceProgress
 			if !utf8.ValidString(string(*in.LastCheckAt)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "last_check_at", false))
 			}
-		}
-	}
-	return nil
-}
-
-// checkBuilderTerminalAssignmentValue checks text and cycles before conversion.
-func checkBuilderTerminalAssignmentValue(in *BuilderTerminalAssignment) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkBuilderTerminalAssignmentBuilderTerminalAssignmentValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkBuilderTerminalAssignmentBuilderTerminalAssignmentValue checks one generated value on the active path.
-func checkBuilderTerminalAssignmentBuilderTerminalAssignmentValue(in *BuilderTerminalAssignment, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, generatedJSONChildPath(field, "target_id", false), active); err != nil {
-			return err
-		}
-		if !utf8.ValidString(string(in.ServiceKey)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
 		}
 	}
 	return nil

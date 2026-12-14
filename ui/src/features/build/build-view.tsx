@@ -6,7 +6,6 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { unexpectedCopyFiles } from "../../domain/roles";
-import type { Transport } from "../../transport";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
   TeamRoleState, WorkspaceAgentActivity,
@@ -94,7 +93,6 @@ interface BuildViewProps {
   discarded?: { id: string; title: string };
   onNavigate: (address: WorkspaceAddress) => void;
   offline?: boolean;
-  request?: Transport;
   workerActions?: BuildWorkerActions;
   activityFocusHandle?: string;
   onActivityFocused?: () => void;
@@ -348,7 +346,7 @@ export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
   included, waiting, proposals, discarded, onNavigate,
-  offline = false, request, workerActions, activityFocusHandle, onActivityFocused,
+  offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, copyReviews, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, onRetryRead, recovery, controls, busy,
@@ -677,7 +675,6 @@ export function BuildView({
           <BuildDetailPane
             key={selectedRow?.key}
             targetID={targetID}
-            request={request}
             workerActions={workerActions}
             selectedRow={selectedRow}
             phase={phase}
