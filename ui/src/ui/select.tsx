@@ -15,6 +15,7 @@ export interface SelectOption {
   label: string;
   detail?: string;
   disabled?: boolean;
+  group?: readonly [heading: string, subheading?: string];
 }
 
 interface SelectProps {
@@ -48,10 +49,29 @@ export function Select({
   const [open, setOpen] = React.useState(false);
   const menuOpen = active && open;
   const orderedOptions = useOpenListOrder(menuOpen, options, (option) => option.value);
+  const groups = new Map<string | undefined, Map<string | undefined, SelectOption[]>>();
+  for (const option of orderedOptions) {
+    const [heading, subheading] = option.group ?? [];
+    const sections = groups.get(heading) ?? new Map<string | undefined, SelectOption[]>();
+    const items = sections.get(subheading) ?? [];
+    items.push(option);
+    sections.set(subheading, items);
+    groups.set(heading, sections);
+  }
   React.useEffect(() => {
     if (!active) setOpen(false);
   }, [active]);
   const selected = options.find((option) => option.value === value) ?? options[0];
+  const renderOption = (option: SelectOption) => (
+    <Primitive.Item key={encodeValue(option.value)} value={encodeValue(option.value)} disabled={option.disabled}
+      className="ui-select-item">
+      <span className="ui-select-item-copy">
+        <Primitive.ItemText>{option.label}</Primitive.ItemText>
+        {option.detail === undefined ? null : <span className="ui-select-item-detail">{option.detail}</span>}
+      </span>
+      <Primitive.ItemIndicator className="ui-select-check"><Icon name="check" /></Primitive.ItemIndicator>
+    </Primitive.Item>
+  );
   return (
     <Primitive.Root
       value={encodeValue(value)}
@@ -89,24 +109,20 @@ export function Select({
           }}
         >
           <Primitive.Viewport className="ui-select-viewport">
-            {orderedOptions.map((option) => (
-              <Primitive.Item
-                key={encodeValue(option.value)}
-                value={encodeValue(option.value)}
-                disabled={option.disabled}
-                className="ui-select-item"
-              >
-                <span className="ui-select-item-copy">
-                  <Primitive.ItemText>{option.label}</Primitive.ItemText>
-                  {option.detail === undefined ? null : (
-                    <span className="ui-select-item-detail">{option.detail}</span>
-                  )}
-                </span>
-                <Primitive.ItemIndicator className="ui-select-check">
-                  <Icon name="check" />
-                </Primitive.ItemIndicator>
-              </Primitive.Item>
-            ))}
+            {Array.from(groups, ([heading, sections]) => {
+              const items = Array.from(sections, ([subheading, options]) => subheading === undefined
+                ? options.map(renderOption)
+                : <Primitive.Group key={subheading}>
+                    <Primitive.Label className="ui-select-group-label" data-subgroup="">{subheading}</Primitive.Label>
+                    {options.map(renderOption)}
+                  </Primitive.Group>);
+              return heading === undefined ? items : (
+                <Primitive.Group key={heading}>
+                  <Primitive.Label className="ui-select-group-label">{heading}</Primitive.Label>
+                  {items}
+                </Primitive.Group>
+              );
+            })}
           </Primitive.Viewport>
           <span className="ui-select-scroll-cue" aria-hidden="true"><Icon name="caret" /></span>
         </Primitive.Content>

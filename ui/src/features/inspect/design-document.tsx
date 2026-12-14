@@ -6,7 +6,7 @@ import { documentLines, documentParts, firstChangedCharacter, generatedParts, re
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { Transport } from "../../transport";
-import { Button, Icon, Select, SplitPane, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, renderMessageMarkdown } from "../../ui";
+import { Button, Icon, Select, SplitPane, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, renderMessageMarkdown, type SelectOption } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 import { DesignParagraph, type DocumentReference } from "./design-paragraph";
 
@@ -283,14 +283,6 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     label.toLowerCase().includes(normalizedOutlineQuery) ||
     (normalizedOutlineQuery !== "" && (parentLabel?.toLowerCase().includes(normalizedOutlineQuery) ?? false)),
   );
-  const mobileDocOptions = [
-    ...(firstDocument === undefined ? [] : [{ value: firstDocument, label: firstDocument === generatedFlowsPath ? "Flows" : "System" }]),
-    ...generalDocs.map((item) => ({ value: item, label: documentTitle(item) })),
-    ...serviceEntries.map((entry) => ({ value: entry.file, label: `Service · ${entry.title}` })),
-    ...decisionEntries.map((entry) => ({ value: entry.file, label: `Decision · ${entry.title}` })),
-  ];
-  const hasSelectedDocOption = file !== undefined && mobileDocOptions.some((opt) => opt.value === file);
-  const repositoryOptions = referencePaths.map((item) => ({ value: item, label: item }));
   const repositoryFolders = new Map<string, { path: string; name: string }[]>();
   for (const path of referencePaths) {
     const separator = path.lastIndexOf("/");
@@ -299,6 +291,16 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     entries.push({ path, name: path.slice(separator + 1) });
     repositoryFolders.set(folder, entries);
   }
+  const mobileDocOptions: SelectOption[] = [
+    ...(firstDocument === undefined ? [] : [{ value: firstDocument, label: firstDocument === generatedFlowsPath ? "Flows" : "System" }]),
+    ...generalDocs.map((item) => ({ value: item, label: documentTitle(item) })),
+    ...serviceEntries.map((entry) => ({ value: entry.file, label: `Service · ${entry.title}` })),
+    ...decisionEntries.map((entry) => ({ value: entry.file, label: `Decision · ${entry.title}` })),
+    ...Array.from(repositoryFolders, ([folder, entries]) => entries.map((item): SelectOption => ({
+      value: item.path, label: item.path, group: ["Repository docs", folder === "." ? "Project folder" : folder],
+    }))).flat(),
+  ];
+  const hasSelectedDocOption = file !== undefined && mobileDocOptions.some((opt) => opt.value === file);
   const sourceHeading = headings.find(({ id }) => id === position.section);
   const systemDiagram = position.format === undefined && file === "docs/design/index.md" &&
     !renderedSystemContext && snapshot.system_context_views.length > 0
@@ -477,32 +479,22 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
             </div>
           </div>
         ) : null}
-        {repositoryOptions.length > 0 ? (
-          <>
-            <section className="doc-desktop-nav" aria-label="Repository docs">
-              <h2>Repository docs</h2>
-              {Array.from(repositoryFolders, ([folder, entries]) => (
-                <div className="doc-service-nav" key={folder}>
-                  <h3 className="doc-repository-folder">{folder === "." ? "Project folder" : folder}</h3>
-                  <div className="doc-service-links">
-                    {entries.map((item) => (
-                      <WorkspaceLink key={item.path} title={item.path} address={view(item.path)} current={item.path === file} onNavigate={onNavigate}>
-                        {item.name}
-                      </WorkspaceLink>
-                    ))}
-                  </div>
+        {repositoryFolders.size > 0 ? (
+          <section className="doc-desktop-nav" aria-label="Repository docs">
+            <h2>Repository docs</h2>
+            {Array.from(repositoryFolders, ([folder, entries]) => (
+              <div className="doc-service-nav" key={folder}>
+                <h3 className="doc-repository-folder">{folder === "." ? "Project folder" : folder}</h3>
+                <div className="doc-service-links">
+                  {entries.map((item) => (
+                    <WorkspaceLink key={item.path} title={item.path} address={view(item.path)} current={item.path === file} onNavigate={onNavigate}>
+                      {item.name}
+                    </WorkspaceLink>
+                  ))}
                 </div>
-              ))}
-            </section>
-            <div className="doc-mobile-picker">
-              <label className="doc-mobile-field">
-                Repository docs
-                <Select aria-label="Repository docs" value={repositoryPath ?? ""}
-                  options={[{ value: "", label: "Choose a repository document", disabled: true }, ...repositoryOptions]}
-                  onValueChange={(nextFile) => { if (nextFile !== "") onNavigate(view(nextFile)); }} />
-              </label>
-            </div>
-          </>
+              </div>
+            ))}
+          </section>
         ) : null}
         {repositoryDocs?.state === "unavailable" ? (
           <p role="status">Repository docs could not be listed. <Button variant="ghost" onClick={onRefresh}>Try again</Button></p>
@@ -515,7 +507,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
           <div className="doc-filebar-info">
             {file === undefined ? null : (
               <>
-                <code>{file.slice(file.lastIndexOf("/") + 1)}</code>
+                <code>{repositoryPath ?? file.slice(file.lastIndexOf("/") + 1)}</code>
                 {editor?.actions(file)}
               </>
             )}
