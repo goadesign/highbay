@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -30,6 +32,24 @@ func exportBaselineModule(ctx context.Context, repo, prefix, commit, dest string
 	files, err := listBaselineFiles(ctx, repo, prefix, commit)
 	if err != nil {
 		return err
+	}
+	return exportBaselineFiles(ctx, repo, files, dest)
+}
+
+// exportCommitToDir writes the committed source used by Build and checks.
+// Submodules remain unpopulated. Checkout attributes cannot change the bytes
+// that package discovery and publication use to confirm ownership.
+func exportCommitToDir(ctx context.Context, repo, commit, dest string) error {
+	entries, err := lsCommittedTreeEntries(ctx, repo, commit, "")
+	if err != nil {
+		return err
+	}
+	files := make([]baselineFile, 0, len(entries))
+	for _, name := range slices.Sorted(maps.Keys(entries)) {
+		entry := entries[name]
+		if entry.mode != "160000" {
+			files = append(files, baselineFile{name: name, mode: entry.mode, oid: entry.oid})
+		}
 	}
 	return exportBaselineFiles(ctx, repo, files, dest)
 }

@@ -396,7 +396,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return nil, errors.Join(err, os.RemoveAll(stageDir))
 	}
-	if err := exportCommitToDir(work, ready.repo, headCommit, filepath.Join(stageDir, "check.index"), treeDir); err != nil {
+	if err := exportCommitToDir(work, ready.repo, headCommit, treeDir); err != nil {
 		return nil, errors.Join(err, os.RemoveAll(stageDir))
 	}
 	snap.clean = true

@@ -392,6 +392,8 @@ func readManifest(root *os.Root, name string) (sideManifest, error) {
 	}
 	outputs := make(sideManifest)
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
+		// Preserve the earlier publication's path ownership for cleanup. Remove
+		// this conversion when supported upgrades all start with digest manifests.
 		var names []string
 		if err := json.Unmarshal(data, &names); err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)

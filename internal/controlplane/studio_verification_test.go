@@ -1210,7 +1210,7 @@ func commitStudioMutation(t *testing.T, repo, baseCommit, branch string, files m
 	stage := t.TempDir()
 	treeDir := filepath.Join(stage, "tree")
 	require.NoError(t, os.MkdirAll(treeDir, 0o700))
-	require.NoError(t, exportCommitToDir(t.Context(), repo, baseCommit, filepath.Join(stage, "export.index"), treeDir))
+	require.NoError(t, exportCommitToDir(t.Context(), repo, baseCommit, treeDir))
 	for rel, content := range files {
 		full := filepath.Join(treeDir, filepath.FromSlash(rel))
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
@@ -1229,7 +1229,7 @@ func commitStudioDeletion(t *testing.T, repo, baseCommit, branch, relPath string
 	stage := t.TempDir()
 	treeDir := filepath.Join(stage, "tree")
 	require.NoError(t, os.MkdirAll(treeDir, 0o700))
-	require.NoError(t, exportCommitToDir(t.Context(), repo, baseCommit, filepath.Join(stage, "export.index"), treeDir))
+	require.NoError(t, exportCommitToDir(t.Context(), repo, baseCommit, treeDir))
 	require.NoError(t, os.Remove(filepath.Join(treeDir, filepath.FromSlash(relPath))))
 	commit, err := commitStagedModuleTree(t.Context(), repo, "", baseCommit, treeDir, filepath.Join(stage, "commit.index"), "delete "+relPath)
 	require.NoError(t, err)

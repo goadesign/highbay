@@ -638,7 +638,7 @@ func (c *ControlPlane) verifyExportedSliceTest(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return err
 	}
-	if err := exportCommitToDir(ctx, repo, sliceCommit, filepath.Join(stageDir, "recheck.index"), treeDir); err != nil {
+	if err := exportCommitToDir(ctx, repo, sliceCommit, treeDir); err != nil {
 		return err
 	}
 
@@ -730,7 +730,7 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return nil, err
 	}
-	if err := exportCommitToDir(ctx, repo, prevBaseCommit, filepath.Join(stageDir, "closure.index"), treeDir); err != nil {
+	if err := exportCommitToDir(ctx, repo, prevBaseCommit, treeDir); err != nil {
 		return nil, err
 	}
 	modDir := filepath.Join(treeDir, filepath.FromSlash(prefix))

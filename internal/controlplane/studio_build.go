@@ -159,20 +159,6 @@ func studioGoPackageName(serviceKey string, depsGen []byte) string {
 	return b.String()
 }
 
-// exportCommitToDir materializes commit's tree into destDir using a private
-// GIT_INDEX_FILE without touching repo's index or working tree.
-func exportCommitToDir(ctx context.Context, repo, commit, indexPath, destDir string) error {
-	if _, err := runGitWithIndex(ctx, repo, indexPath, nil, "read-tree", commit); err != nil {
-		return err
-	}
-	prefix := destDir
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
-	}
-	_, err := runGitWithIndex(ctx, repo, indexPath, nil, "checkout-index", "-a", "-f", "--prefix="+prefix)
-	return err
-}
-
 // commitStagedModuleTree updates prefix inside baseCommit's tree with the files
 // in stageModuleDir via a private GIT_INDEX_FILE and creates a commit parented
 // on baseCommit without mutating repo's working tree or real index.
@@ -243,7 +229,7 @@ func commitStagedModuleTree(
 				mode = "100755"
 			}
 			present[repoRel] = true
-			blob, hErr := runGitWithIndex(ctx, repo, indexPath, nil, "hash-object", "-w", "--", full)
+			blob, hErr := runGitWithIndex(ctx, repo, indexPath, nil, "hash-object", "-w", "--no-filters", "--", full)
 			if hErr != nil {
 				return hErr
 			}
@@ -615,7 +601,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return "", nil, fmt.Errorf("create staged project tree: %w", err)
 	}
-	if err := exportCommitToDir(ctx, repo, projectCommit, filepath.Join(stageDir, "export.index"), treeDir); err != nil {
+	if err := exportCommitToDir(ctx, repo, projectCommit, treeDir); err != nil {
 		return "", nil, fmt.Errorf("export the project commit: %w", err)
 	}
 	moduleDir := filepath.Join(treeDir, filepath.FromSlash(prefix))

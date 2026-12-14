@@ -506,7 +506,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return fmt.Errorf("prepare Studio verification gate tree: %w", err)
 	}
-	if err := exportCommitToDir(compileCtx, repo, candidateCommit, filepath.Join(stageDir, "gate.index"), treeDir); err != nil {
+	if err := exportCommitToDir(compileCtx, repo, candidateCommit, treeDir); err != nil {
 		return fmt.Errorf("export candidate commit %s for import boundary check: %w", candidateCommit, err)
 	}
 	modDir := filepath.Join(treeDir, filepath.FromSlash(prefix))

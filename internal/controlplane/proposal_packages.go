@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -127,36 +126,25 @@ func (c *ControlPlane) readCommittedServicePackages(
 		evidence[path.Join(location.Implementation, "dependencies_gen.go")] = true
 		evidence[path.Join(location.Command, "main.go")] = true
 	}
-	var paths []string
+	var files []baselineFile
 	for name, entry := range entries {
 		if entry.mode != "100644" && entry.mode != "100755" {
 			continue
 		}
 		if evidence[name] || path.Base(name) == "go.mod" || path.Base(name) == "go.sum" ||
 			candidates[path.Dir(name)] && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
-			paths = append(paths, path.Join(prefix, name))
+			files = append(files, baselineFile{name: name, mode: entry.mode, oid: entry.oid})
 		}
 	}
-	slices.Sort(paths)
+	slices.SortFunc(files, func(a, b baselineFile) int { return strings.Compare(a.name, b.name) })
 
-	scratch, err := os.MkdirTemp(c.cards.dir, "proposal-go-packages-")
+	module, err := os.MkdirTemp(c.cards.dir, "proposal-go-packages-")
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	defer func() { retErr = errors.Join(retErr, os.RemoveAll(scratch)) }()
-	tree := filepath.Join(scratch, "tree")
-	module := filepath.Join(tree, filepath.FromSlash(prefix))
-	if err := os.MkdirAll(module, 0o700); err != nil {
-		return designeval.ProjectServiceLayout{}, err
-	}
-	index := filepath.Join(scratch, "index")
-	if _, err := runGitWithIndex(ctx, repo, index, nil, "read-tree", commit); err != nil {
-		return designeval.ProjectServiceLayout{}, err
-	}
-	if len(paths) > 0 {
-		input := []byte(strings.Join(paths, "\x00") + "\x00")
-		if _, err := runGitWithIndex(ctx, repo, index, input, "checkout-index", "-z", "--stdin",
-			"--prefix="+tree+string(filepath.Separator)); err != nil {
+	defer func() { retErr = errors.Join(retErr, os.RemoveAll(module)) }()
+	if len(files) > 0 {
+		if err := exportBaselineFiles(ctx, repo, files, module); err != nil {
 			return designeval.ProjectServiceLayout{}, err
 		}
 	}
@@ -181,7 +169,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 func proposalPackageDirectories(
 	ctx context.Context, repo, prefix, commit string, contracts map[string]string,
 ) (map[string]bool, error) {
-	args := []string{"grep", "-I", "-E", "-l", "-z"}
+	args := []string{"grep", "-a", "-E", "-l", "-z"}
 	for _, key := range slices.Sorted(maps.Keys(contracts)) {
 		args = append(args, "-e", regexp.QuoteMeta(contracts[key]))
 	}
