@@ -3100,7 +3100,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
@@ -7565,7 +7565,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
@@ -10937,7 +10937,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
@@ -14263,7 +14263,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("phase")},
 		JSONType:    "string",
-		Description: "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.",
+		Description: "Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -16413,9 +16413,20 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("approval")},
+		JSONType:    "string",
+		Description: "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
 		JSONType:    "object",
-		Description: "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.",
+		Description: "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -16434,6 +16445,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"building",
+			"verification_unreadable",
 			"passed",
 			"merged",
 			"dropped",
@@ -16451,6 +16463,21 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
 				Value:         "building",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
+		JSONType:    "object",
+		Description: "Highbay could not read the latest verification for this build's current target. The open build remains available so the owner can verify the same target again. Decisions that require a passing result wait for readable evidence.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
+				Value:         "verification_unreadable",
 			},
 		},
 	},
@@ -19635,7 +19662,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
@@ -32862,7 +32889,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification")},
 		JSONType:    "object",
-		Description: "The Change Card's most recently accepted verification run; absent when none was started.",
+		Description: "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("run_id")},
@@ -32951,6 +32978,11 @@ var listChangesResultFields = []tools.FieldMetadata{
 				Value:         "running_scenarios",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("verification_unreadable")},
+		JSONType:    "boolean",
+		Description: "True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
@@ -33121,7 +33153,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "The matching owner's brief's first line, when it can be established.",
+		Description: "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
@@ -33866,6 +33898,16 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 				Value:         "written_tests",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_run_ids")},
+		JSONType:    "array",
+		Description: "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_run_ids"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.",
 	},
 }
 var openViewsPayloadFields = []tools.FieldMetadata{
@@ -35244,7 +35286,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
@@ -43391,7 +43433,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval")},
 		JSONType:    "object",
-		Description: "Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read.",
+		Description: "Saved Checkpoint 5 promotion approval recorded on the Change Card whose evidence could not be verified on this read, because the current release binaries or the saved verification record behind the approval could not be read. The approval stands as recorded; re-verify to replace its evidence.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
@@ -43674,7 +43716,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
@@ -45560,7 +45602,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+		Description: "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
@@ -58721,6 +58763,10 @@ func MarshalListVerificationsResult(v *ListVerificationsResult) ([]byte, error) 
 		}
 		out.Runs[i] = encodeVerificationRunToVerificationRunTransport(val)
 	}
+	out.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
+	for i, val := range in.UnreadableRunIds {
+		out.UnreadableRunIds[i] = val
+	}
 	return json.Marshal(out)
 }
 
@@ -58754,6 +58800,10 @@ func UnmarshalListVerificationsResult(data []byte) (*ListVerificationsResult, er
 			continue
 		}
 		out.Runs[i] = decodeVerificationRunTransportToVerificationRun(val)
+	}
+	out.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
+	for i, val := range in.UnreadableRunIds {
+		out.UnreadableRunIds[i] = val
 	}
 	return out, nil
 }
@@ -66907,7 +66957,7 @@ func validateProposeChangeResultUnverifiedApprovalTransportJSONValue(path string
 		case "reason":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+				typed[key], "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.",
 			); err != nil {
 				return err
 			}
@@ -69985,10 +70035,18 @@ func validateListVerificationsResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "unreadable_run_ids":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"runs",
+				"unreadable_run_ids",
 			})
 		}
 	}
@@ -72680,7 +72738,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		case "latest_verification":
 			if err := validateListChangesResultVerificationRunSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The Change Card's most recently accepted verification run; absent when none was started.",
+				typed[key], "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.",
 			); err != nil {
 				return err
 			}
@@ -72719,6 +72777,13 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "verification_unreadable":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
@@ -72729,6 +72794,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 				"saved_at",
 				"status",
 				"summary",
+				"verification_unreadable",
 			})
 		}
 	}
@@ -73134,7 +73200,7 @@ func validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue(path s
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The matching owner's brief's first line, when it can be established.",
+				typed[key], "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.",
 			); err != nil {
 				return err
 			}
@@ -74838,6 +74904,13 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 			); err != nil {
 				return err
 			}
+		case "approval":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.",
+			); err != nil {
+				return err
+			}
 		case "base_generation":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -74918,7 +74991,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 		case "taking":
 			if err := validateGetBuildResultStartedBuildTransportTakingJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.",
+				typed[key], "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
 			); err != nil {
 				return err
 			}
@@ -74939,6 +75012,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answers",
+				"approval",
 				"base_generation",
 				"builder",
 				"coverage_statements",
@@ -75459,7 +75533,7 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"building", "passed", "merged", "dropped"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"building", "verification_unreadable", "passed", "merged", "dropped"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -75470,6 +75544,8 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	switch discriminator {
 	case "building":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "verification_unreadable":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "passed":
 		return validateGetBuildResultBuildPassedTransportJSONValue(path, branch, "")
 	case "merged":
@@ -75477,7 +75553,7 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	case "dropped":
 		return validateGetBuildResultBuildDroppedTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"building", "passed", "merged", "dropped"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"building", "verification_unreadable", "passed", "merged", "dropped"})
 	}
 }
 
@@ -75751,7 +75827,7 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 		case "phase":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.",
+				typed[key], "Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.",
 			); err != nil {
 				return err
 			}
@@ -87223,6 +87299,7 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		InForce:           *v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: *v.RequiredTestCount,
+		Approval:          *v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = decodeBuildTargetProgressTransportToBuildTargetProgress(v.TargetProgress)
@@ -87283,6 +87360,15 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		}
 		u := res.Taking
 		u.SetBuilding((*BuildBuilding)(obj))
+		res.Taking = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *BuildVerificationUnreadable
+		if actual != nil {
+			obj = decodeBuildVerificationUnreadableTransportToBuildVerificationUnreadable(actual)
+		}
+		u := res.Taking
+		u.SetVerificationUnreadable((*BuildVerificationUnreadable)(obj))
 		res.Taking = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
@@ -87832,6 +87918,11 @@ func decodeBuildBuildingTransportToBuildBuilding(v *toolhttp.BuildBuildingTransp
 
 	return res
 }
+func decodeBuildVerificationUnreadableTransportToBuildVerificationUnreadable(v *toolhttp.BuildVerificationUnreadableTransport) *BuildVerificationUnreadable {
+	res := &BuildVerificationUnreadable{}
+
+	return res
+}
 func decodeBuildPassedTransportToBuildPassed(v *toolhttp.BuildPassedTransport) *BuildPassed {
 	res := &BuildPassed{
 		RunID:           *v.RunID,
@@ -87899,6 +87990,7 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		InForce:           &v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: &v.RequiredTestCount,
+		Approval:          &v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = encodeBuildTargetProgressToBuildTargetProgressTransport(v.TargetProgress)
@@ -87960,6 +88052,15 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		}
 		u := takingValue
 		u.SetBuilding((*toolhttp.BuildBuildingTransport)(obj))
+		takingValue = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *toolhttp.BuildVerificationUnreadableTransport
+		if actual != nil {
+			obj = encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(actual)
+		}
+		u := takingValue
+		u.SetVerificationUnreadable((*toolhttp.BuildVerificationUnreadableTransport)(obj))
 		takingValue = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
@@ -88532,6 +88633,11 @@ func encodeTestCoverageStatementToTestCoverageStatementTransport(v *TestCoverage
 }
 func encodeBuildBuildingToBuildBuildingTransport(v *BuildBuilding) *toolhttp.BuildBuildingTransport {
 	res := &toolhttp.BuildBuildingTransport{}
+
+	return res
+}
+func encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(v *BuildVerificationUnreadable) *toolhttp.BuildVerificationUnreadableTransport {
+	res := &toolhttp.BuildVerificationUnreadableTransport{}
 
 	return res
 }
@@ -91930,12 +92036,13 @@ func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *Verifi
 }
 func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransport) *ChangeSummary {
 	res := &ChangeSummary{
-		ChangeID:         *v.ChangeID,
-		Summary:          *v.Summary,
-		Status:           *v.Status,
-		RequestRevision:  *v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          *v.SavedAt,
+		ChangeID:               *v.ChangeID,
+		Summary:                *v.Summary,
+		Status:                 *v.Status,
+		RequestRevision:        *v.RequestRevision,
+		VerificationUnreadable: *v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                *v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestVerification)
@@ -92044,12 +92151,13 @@ func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *toolhttp.OpenBuildSumm
 }
 func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.ChangeSummaryTransport {
 	res := &toolhttp.ChangeSummaryTransport{
-		ChangeID:         &v.ChangeID,
-		Summary:          &v.Summary,
-		Status:           &v.Status,
-		RequestRevision:  &v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          &v.SavedAt,
+		ChangeID:               &v.ChangeID,
+		Summary:                &v.Summary,
+		Status:                 &v.Status,
+		RequestRevision:        &v.RequestRevision,
+		VerificationUnreadable: &v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                &v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestVerification)

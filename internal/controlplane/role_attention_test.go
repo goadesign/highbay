@@ -183,7 +183,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 
 				ws, err := cp.GetWorkspace(userCtx)
 				require.NoError(t, err)
-				progress, err := cp.targetProgress(build, rec, team, nil, false)
+				progress, err := cp.targetProgress(build, rec, team, nil, genhighbay.BuildDispositionKindBuilding)
 				require.NoError(t, err)
 				status, err := cp.ProjectStatus(t.Context())
 				require.NoError(t, err)

@@ -2709,8 +2709,8 @@ func ValidateApproveMergeResultTransport(value *ApproveMergeResultTransport) (er
 type ApproveMergeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ApproveMergeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -7106,8 +7106,8 @@ func ValidateConfirmIntentResultTransport(value *ConfirmIntentResultTransport) (
 type ConfirmIntentResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ConfirmIntentResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -9784,8 +9784,8 @@ func ValidateDeclineRevisionResultTransport(value *DeclineRevisionResultTranspor
 type DeclineRevisionResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *DeclineRevisionResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -11118,8 +11118,9 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	PreviousTarget *GetBuildResultBuildTargetTransport `json:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *GetBuildResultBuildTargetSetupTransport `json:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `json:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `json:"paused"`
@@ -11177,8 +11178,8 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 		}
 	}
 	if value.Phase != nil {
-		if !(*value.Phase == "preparing" || *value.Phase == "setup_blocked" || *value.Phase == "implementing" || *value.Phase == "verifying" || *value.Phase == "verification_blocked" || *value.Phase == "verification_failed" || *value.Phase == "repairing" || *value.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*value.Phase == "preparing" || *value.Phase == "setup_blocked" || *value.Phase == "implementing" || *value.Phase == "verifying" || *value.Phase == "verification_blocked" || *value.Phase == "verification_unreadable" || *value.Phase == "verification_failed" || *value.Phase == "repairing" || *value.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range value.RunningAttachedWorkers {
@@ -11331,6 +11332,19 @@ func ValidateGetBuildResultBuildVerificationProgressTransport(value *GetBuildRes
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// GetBuildResultBuildVerificationUnreadableTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildVerificationUnreadableTransport struct {
+}
+
+// ValidateGetBuildResultBuildVerificationUnreadableTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildVerificationUnreadableTransport(value *GetBuildResultBuildVerificationUnreadableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -12079,12 +12093,16 @@ type GetBuildResultStartedBuildTransport struct {
 	// The waiver and later review evidence for this build's agreement, when the
 	// agreement is still in force and the person waived review.
 	EarlyAgreementReview *GetBuildResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-	// Whether the user has taken this build: building until a verification of it
-	// passes; passed with the commits to merge; merged once the branch checked out
-	// in the project folder holds the commits of one passed run, the builder's
-	// and, for written tests, the tests'; dropped once the user dropped it. A
-	// project has one open build, and another change is built only once it is
-	// merged or dropped.
+	// The current target's recorded approval: none before approval, verified when
+	// the approved verification still supplies its recorded evidence, or
+	// evidence_unreadable when the approval stands but its verification evidence
+	// cannot be read or matched.
+	Approval *string `json:"approval"`
+	// Whether the user has taken this build: building until a verification passes,
+	// verification_unreadable when the latest result cannot be read, passed with
+	// the commits to merge, merged once the project's checked-out branch holds the
+	// commits of one passed run, or dropped after the user drops it. The project
+	// can start a new build after the open build is merged or dropped.
 	Taking *GetBuildResultBuildDispositionTransport `json:"taking"`
 }
 
@@ -12122,6 +12140,9 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 	}
 	if value.CoverageStatements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
+	}
+	if value.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
 	if value.Taking == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("taking", "body"))
@@ -12201,6 +12222,11 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 	if value.EarlyAgreementReview != nil {
 		if err2 := ValidateGetBuildResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Approval != nil {
+		if !(*value.Approval == "none" || *value.Approval == "verified" || *value.Approval == "evidence_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.approval", *value.Approval, []any{"none", "verified", "evidence_unreadable"}))
 		}
 	}
 	if value.Taking != nil {
@@ -16293,8 +16319,8 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 type GetChangeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *GetChangeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -23525,8 +23551,13 @@ type ListChangesResultChangeSummaryTransport struct {
 	// Current request_revision of the Change Card.
 	RequestRevision *string `json:"request_revision"`
 	// The Change Card's most recently accepted verification run; absent when none
-	// was started.
+	// was started, and absent while verification_unreadable is true.
 	LatestVerification *ListChangesResultVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+	// True when Highbay cannot read this Change Card's latest verification or its
+	// verification history, so latest_verification is absent. Start verification
+	// again for this change to provide fresh evidence. False when the newest run
+	// reads normally or no run was started.
+	VerificationUnreadable *bool `json:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -23555,6 +23586,9 @@ func ValidateListChangesResultChangeSummaryTransport(value *ListChangesResultCha
 	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
 	}
 	if value.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))
@@ -23877,7 +23911,9 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 type ListChangesResultUnreadableWorkspaceChangeTransport struct {
 	// Identifier of the owner's matching brief, when it can be established.
 	ChangeID *string `json:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established.
+	// The matching owner's brief's first line, when it can be established; for the
+	// build-history row, the sentence describing what could not be read and what
+	// starting the next build does with it.
 	Summary *string `json:"summary,omitempty"`
 }
 
@@ -24363,6 +24399,10 @@ type ListVerificationsResultTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Verification runs for change_id in newest-first order.
 	Runs []*ListVerificationsResultVerificationRunTransport `json:"runs"`
+	// Run IDs whose saved records could not be read and are therefore missing from
+	// runs, in run ID order. Empty when every started run was read: a non-empty
+	// list means this listing is partial.
+	UnreadableRunIds []string `json:"unreadable_run_ids"`
 }
 
 // ValidateListVerificationsResultTransport checks decoded JSON before it becomes a service value.
@@ -24375,6 +24415,9 @@ func ValidateListVerificationsResultTransport(value *ListVerificationsResultTran
 	}
 	if value.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
+	}
+	if value.UnreadableRunIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
 	}
 	for _, e := range value.Runs {
 		if e != nil {
@@ -28029,8 +28072,8 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 type ProposeChangeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ProposeChangeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -32300,8 +32343,8 @@ func ValidateReviewVerificationResultTransport(value *ReviewVerificationResultTr
 type ReviewVerificationResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ReviewVerificationResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -35776,8 +35819,8 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 type ReviseChangeResultUnverifiedApprovalTransport struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *ReviseChangeResultPromotionApprovalTransport `json:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `json:"reason"`
 }
 
@@ -42213,21 +42256,23 @@ func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
 
 // GetBuildResultBuildDispositionTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultBuildDispositionTransport struct {
-	kind     GetBuildResultBuildDispositionTransportKind
-	Building *GetBuildResultBuildBuildingTransport
-	Passed   *GetBuildResultBuildPassedTransport
-	Merged   *GetBuildResultBuildMergedTransport
-	Dropped  *GetBuildResultBuildDroppedTransport
+	kind                   GetBuildResultBuildDispositionTransportKind
+	Building               *GetBuildResultBuildBuildingTransport
+	VerificationUnreadable *GetBuildResultBuildVerificationUnreadableTransport
+	Passed                 *GetBuildResultBuildPassedTransport
+	Merged                 *GetBuildResultBuildMergedTransport
+	Dropped                *GetBuildResultBuildDroppedTransport
 }
 
 // GetBuildResultBuildDispositionTransportKind identifies the selected branch of GetBuildResultBuildDispositionTransport.
 type GetBuildResultBuildDispositionTransportKind string
 
 const (
-	GetBuildResultBuildDispositionTransportKindBuilding GetBuildResultBuildDispositionTransportKind = "building"
-	GetBuildResultBuildDispositionTransportKindPassed   GetBuildResultBuildDispositionTransportKind = "passed"
-	GetBuildResultBuildDispositionTransportKindMerged   GetBuildResultBuildDispositionTransportKind = "merged"
-	GetBuildResultBuildDispositionTransportKindDropped  GetBuildResultBuildDispositionTransportKind = "dropped"
+	GetBuildResultBuildDispositionTransportKindBuilding               GetBuildResultBuildDispositionTransportKind = "building"
+	GetBuildResultBuildDispositionTransportKindVerificationUnreadable GetBuildResultBuildDispositionTransportKind = "verification_unreadable"
+	GetBuildResultBuildDispositionTransportKindPassed                 GetBuildResultBuildDispositionTransportKind = "passed"
+	GetBuildResultBuildDispositionTransportKindMerged                 GetBuildResultBuildDispositionTransportKind = "merged"
+	GetBuildResultBuildDispositionTransportKindDropped                GetBuildResultBuildDispositionTransportKind = "dropped"
 )
 
 // Kind returns the selected branch.
@@ -42252,6 +42297,25 @@ func (u GetBuildResultBuildDispositionTransport) AsBuilding() (_ *GetBuildResult
 func (u *GetBuildResultBuildDispositionTransport) SetBuilding(value *GetBuildResultBuildBuildingTransport) {
 	u.kind = GetBuildResultBuildDispositionTransportKindBuilding
 	u.Building = value
+}
+
+// NewGetBuildResultBuildDispositionTransportVerificationUnreadable creates GetBuildResultBuildDispositionTransport with its verification_unreadable branch selected.
+func NewGetBuildResultBuildDispositionTransportVerificationUnreadable(value *GetBuildResultBuildVerificationUnreadableTransport) GetBuildResultBuildDispositionTransport {
+	return GetBuildResultBuildDispositionTransport{kind: GetBuildResultBuildDispositionTransportKindVerificationUnreadable, VerificationUnreadable: value}
+}
+
+// AsVerificationUnreadable returns the verification_unreadable branch when it is selected.
+func (u GetBuildResultBuildDispositionTransport) AsVerificationUnreadable() (_ *GetBuildResultBuildVerificationUnreadableTransport, ok bool) {
+	if u.kind != GetBuildResultBuildDispositionTransportKindVerificationUnreadable {
+		return
+	}
+	return u.VerificationUnreadable, true
+}
+
+// SetVerificationUnreadable selects the verification_unreadable branch.
+func (u *GetBuildResultBuildDispositionTransport) SetVerificationUnreadable(value *GetBuildResultBuildVerificationUnreadableTransport) {
+	u.kind = GetBuildResultBuildDispositionTransportKindVerificationUnreadable
+	u.VerificationUnreadable = value
 }
 
 // NewGetBuildResultBuildDispositionTransportPassed creates GetBuildResultBuildDispositionTransport with its passed branch selected.
@@ -42319,6 +42383,11 @@ func (u GetBuildResultBuildDispositionTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
 		}
 		return nil
+	case GetBuildResultBuildDispositionTransportKindVerificationUnreadable:
+		if u.VerificationUnreadable == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
+		}
+		return nil
 	case GetBuildResultBuildDispositionTransportKindPassed:
 		if u.Passed == nil {
 			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
@@ -42337,7 +42406,7 @@ func (u GetBuildResultBuildDispositionTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "GetBuildResultBuildDispositionTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultBuildDispositionTransportKindBuilding), string(GetBuildResultBuildDispositionTransportKindPassed), string(GetBuildResultBuildDispositionTransportKindMerged), string(GetBuildResultBuildDispositionTransportKindDropped)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultBuildDispositionTransportKindBuilding), string(GetBuildResultBuildDispositionTransportKindVerificationUnreadable), string(GetBuildResultBuildDispositionTransportKindPassed), string(GetBuildResultBuildDispositionTransportKindMerged), string(GetBuildResultBuildDispositionTransportKindDropped)})
 	}
 }
 
@@ -42350,6 +42419,8 @@ func (u GetBuildResultBuildDispositionTransport) MarshalJSON() ([]byte, error) {
 	switch u.kind {
 	case GetBuildResultBuildDispositionTransportKindBuilding:
 		value = u.Building
+	case GetBuildResultBuildDispositionTransportKindVerificationUnreadable:
+		value = u.VerificationUnreadable
 	case GetBuildResultBuildDispositionTransportKindPassed:
 		value = u.Passed
 	case GetBuildResultBuildDispositionTransportKindMerged:
@@ -54976,6 +55047,10 @@ func EncodeListVerificationsResult(in *highbay.VerificationListResult) ([]byte, 
 			}
 			body.Runs[i] = encodeVerificationRunToListVerificationsResultVerificationRunTransport(val)
 		}
+		body.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
+		for i, val := range in.UnreadableRunIds {
+			body.UnreadableRunIds[i] = val
+		}
 	}
 	if err := ValidateListVerificationsResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ListVerificationsResult JSON: %w", err)
@@ -58886,6 +58961,12 @@ func encodeBuildVerificationProgressToGetBuildResultBuildVerificationProgressTra
 	return res
 }
 
+func encodeBuildVerificationUnreadableToGetBuildResultBuildVerificationUnreadableTransport(v *highbay.BuildVerificationUnreadable) *GetBuildResultBuildVerificationUnreadableTransport {
+	res := &GetBuildResultBuildVerificationUnreadableTransport{}
+
+	return res
+}
+
 func encodeBuildWorkerBlockNeedsAttentionToGetBuildResultBuildWorkerBlockNeedsAttentionTransport(v *highbay.BuildWorkerBlockBranchNeedsAttention) *GetBuildResultBuildWorkerBlockNeedsAttentionTransport {
 	res := &GetBuildResultBuildWorkerBlockNeedsAttentionTransport{
 		Reason: &v.Reason,
@@ -60498,12 +60579,13 @@ func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport9(v *highbay
 
 func encodeChangeSummaryToListChangesResultChangeSummaryTransport(v *highbay.ChangeSummary) *ListChangesResultChangeSummaryTransport {
 	res := &ListChangesResultChangeSummaryTransport{
-		ChangeID:         &v.ChangeID,
-		Summary:          &v.Summary,
-		Status:           &v.Status,
-		RequestRevision:  &v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          &v.SavedAt,
+		ChangeID:               &v.ChangeID,
+		Summary:                &v.Summary,
+		Status:                 &v.Status,
+		RequestRevision:        &v.RequestRevision,
+		VerificationUnreadable: &v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                &v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToListChangesResultVerificationRunSummaryTransport(v.LatestVerification)
@@ -70536,6 +70618,7 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 		InForce:           &v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: &v.RequiredTestCount,
+		Approval:          &v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v.TargetProgress)
@@ -70597,6 +70680,15 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 		}
 		u := takingValue
 		u.SetBuilding((*GetBuildResultBuildBuildingTransport)(obj))
+		takingValue = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *GetBuildResultBuildVerificationUnreadableTransport
+		if actual != nil {
+			obj = encodeBuildVerificationUnreadableToGetBuildResultBuildVerificationUnreadableTransport(actual)
+		}
+		u := takingValue
+		u.SetVerificationUnreadable((*GetBuildResultBuildVerificationUnreadableTransport)(obj))
 		takingValue = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()

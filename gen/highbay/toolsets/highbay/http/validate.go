@@ -2063,6 +2063,9 @@ func ValidateListVerificationsResultTransport(body *ListVerificationsResultTrans
 	if body.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
 	}
+	if body.UnreadableRunIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	}
 	for _, e := range body.Runs {
 		if e != nil {
 			if err2 := ValidateVerificationRunTransport(e); err2 != nil {
@@ -4221,8 +4224,8 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -5061,6 +5064,9 @@ func ValidateChangeSummaryTransport(body *ChangeSummaryTransport) (err error) {
 	}
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
 	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))
@@ -7781,6 +7787,9 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 	if body.CoverageStatements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
 	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
 	if body.Taking == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("taking", "body"))
 	}
@@ -7859,6 +7868,11 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 	if body.EarlyAgreementReview != nil {
 		if err2 := ValidateEarlyAgreementReviewTransport(body.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+		if !(*body.Approval == "none" || *body.Approval == "verified" || *body.Approval == "evidence_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.approval", *body.Approval, []any{"none", "verified", "evidence_unreadable"}))
 		}
 	}
 	if body.Taking != nil {

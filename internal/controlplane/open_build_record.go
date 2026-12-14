@@ -285,7 +285,7 @@ func decodeOpenBuild(data []byte) (buildFile, error) {
 	if err := validateOpenBuild(saved); err != nil {
 		return buildFile{}, err
 	}
-	if err := validateStoredCoverage(saved); err != nil {
+	if err := validateStoredCoverageShape(saved); err != nil {
 		return buildFile{}, err
 	}
 	if err := validateBuildTargets(saved); err != nil {
@@ -480,6 +480,30 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	return state, nil
 }
 
+// setAsideUnreadableBuildFile renames the project build record next to
+// itself (build.json.unreadable-<UTC time>) after a failed load, keeping the
+// bytes for inspection, so the next build starts empty instead of the
+// project being unable to start any build again. Only a build start calls
+// it: reads never rename, and saving progress over an unreadable history
+// still refuses in loadProjectBuilds. A missing record is not an error.
+func (s *cardStore) setAsideUnreadableBuildFile() error {
+	if s.lock == nil {
+		return errCardsClosed
+	}
+	name := openBuildRecordFile + ".unreadable-" + time.Now().UTC().Format("20060102T150405.999999999Z")
+	err := os.Rename(filepath.Join(s.dir, openBuildRecordFile), filepath.Join(s.dir, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("set aside unreadable project builds: %w", err)
+	}
+	if err := syncDir(s.dir); err != nil {
+		return fmt.Errorf("set aside unreadable project builds: %w", err)
+	}
+	return nil
+}
+
 // saveOpenBuild saves worker progress while preserving the other project build
 // state. Callers hold the card lock throughout the operation.
 func (s *cardStore) saveOpenBuild(saved buildFile) error {
@@ -533,7 +557,7 @@ func validateProjectBuilds(state projectBuilds) error {
 	if err := validateOpenBuild(*state.Current); err != nil {
 		return err
 	}
-	if err := validateStoredCoverage(*state.Current); err != nil {
+	if err := validateStoredCoverageShape(*state.Current); err != nil {
 		return err
 	}
 	if err := state.Current.validateBuilderCopyReviews(); err != nil {

@@ -1637,13 +1637,58 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
 
-	// An unreadable run record makes both get_builder_assignment and
-	// assignmentGenerations fail rather than reporting no work.
+	// A torn run record names no owner, change, or build, so it holds
+	// nothing: both assignment reads keep answering from the readable
+	// runs exactly as before the corruption.
 	corruptDir := filepath.Join(runsDir, verifyrun.NewRunID())
 	require.NoError(t, os.MkdirAll(corruptDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(corruptDir, "request.json"), []byte("{"), 0o600))
 	_, err = builderStateForTest(configured, builder)
-	assert.Error(t, err)
-	_, err = configured.assignmentGenerations(t.Context())
-	assert.Error(t, err)
+	require.NoError(t, err)
+	teams, err := configured.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, teams.BuilderHasWork)
+	assert.False(t, teams.TestWriterHasWork)
+	require.Len(t, teams.Unread, 1)
+	assert.Equal(t, "builder", teams.Unread[0].Role)
+
+	// An attributed damaged run naming this build's target, newer than
+	// the target's newest readable run, makes the target's latest
+	// result unknown: neither assignment read creates work from the
+	// older result. The generations carry no Builder work, and the
+	// Builder assignment read waits for verification, exactly as while
+	// a run is in progress.
+	configured.mu.RLock()
+	savedBuild, foundBuild, buildErr := configured.cards.loadOpenBuild()
+	configured.mu.RUnlock()
+	require.NoError(t, buildErr)
+	require.True(t, foundBuild)
+	target := savedBuild.newestAcceptedTarget()
+	require.NotNil(t, target)
+	damagedID := verifyrun.NewRunID()
+	damagedDir := filepath.Join(runsDir, damagedID)
+	require.NoError(t, os.MkdirAll(damagedDir, 0o700))
+	raw, err := json.Marshal(map[string]any{
+		"run_id":      damagedID,
+		"owner":       "alice@example.com",
+		"change_id":   card.ChangeID,
+		"accepted_at": savedBuild.StartedAt.Add(24 * time.Hour).Format(time.RFC3339Nano),
+		"story_context": map[string]any{
+			"target_id":        target.ID,
+			"build_number":     savedBuild.Number,
+			"build_started_at": savedBuild.StartedAt.Format(time.RFC3339Nano),
+		},
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(damagedDir, "request.json"), raw, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(damagedDir, "result.json"), []byte("{"), 0o600))
+	teams, err = configured.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, teams.BuilderHasWork, "an unknown latest result creates no work from an older result")
+	assert.False(t, teams.TestWriterHasWork)
+	assert.Empty(t, teams.Unread)
+	state, err := builderStateForTest(configured, builder)
+	require.NoError(t, err)
+	assert.True(t, state.waiting(), "the Builder waits while the latest result is unknown")
+	assert.Equal(t, "verification", state.reason, "waiting for verification to run again")
 }

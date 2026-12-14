@@ -460,7 +460,8 @@ export function BuildDetailPane({
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       </div>
     ) : null}
-    {!paused && phase !== "review_ready" && latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
+    {!paused && phase !== "review_ready" && phase !== "verification_unreadable" &&
+      latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
       <p className="build-detail-note">
         {allReady
           ? (testerStatus === undefined

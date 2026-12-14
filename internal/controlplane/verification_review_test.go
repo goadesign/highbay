@@ -387,6 +387,151 @@ func reviewApprovalPayload(f reviewFixture) *genhighbay.ApproveMergePayload {
 		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID), RunID: f.req.RunID}
 }
 
+// TestApproveMergeRefusesWhenNewerRunIsDamaged checks that approval refuses
+// rather than falling back to the older readable passed run when a newer
+// saved run naming this target cannot be read: the refusal names the change
+// and the recovery, and no approval is persisted. A torn record that is not
+// valid JSON names no target and never refuses approval.
+func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+
+	damagedID := verifyrun.NewRunID()
+	dir := filepath.Join(f.cfg.RunsDir, damagedID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	raw, err := json.Marshal(map[string]any{
+		"run_id":        verifyrun.NewRunID(),
+		"owner":         f.req.Owner,
+		"change_id":     f.card.ChangeID,
+		"accepted_at":   f.req.AcceptedAt.Add(time.Hour).Format(time.RFC3339Nano),
+		"story_context": map[string]any{"target_id": f.req.StoryContext.TargetID},
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
+
+	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	require.Error(t, err, "a damaged newer run must refuse approval, not fall back to the older passed run")
+	assert.Contains(t, err.Error(), f.card.ChangeID, "the refusal names the change")
+	assert.Contains(t, err.Error(), unreadableVerificationRecovery, "the refusal names the recovery")
+	card, err := f.cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, card.Approval, "the refused approval persists nothing")
+
+	// Replace the held damage with a torn record: it names no target, so
+	// approval of the readable passed run proceeds.
+	require.NoError(t, os.RemoveAll(dir))
+	tornDir := filepath.Join(f.cfg.RunsDir, verifyrun.NewRunID())
+	require.NoError(t, os.MkdirAll(tornDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(tornDir, "request.json"), []byte(`{not-json`), 0o600))
+	approved, err := f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	require.NoError(t, err, "a torn record must never refuse approval")
+	require.NotNil(t, approved.Approval)
+
+	latest := writeTargetVerificationFixture(t, f.cp, mustOpenBuildFile(t, f.cp), f.report)
+	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, latest.RunID, "result.json"), []byte("{"), 0o600))
+	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	assert.ErrorContains(t, err, unreadableVerificationRecovery, "a damaged newer result offers the same recovery as a damaged request")
+	request := reviewApprovalPayload(f)
+	request.RunID = latest.RunID
+	_, err = f.cp.ApproveMerge(user, request)
+	assert.ErrorContains(t, err, unreadableVerificationRecovery, "direct approval of the damaged result offers the same recovery")
+}
+
+// TestListTargetVerificationsReportsUnreadableHoldsApproval checks that the
+// build history's unreadable_holds_approval is derived server-side from the
+// same newer-than predicate approval applies: false over a readable history,
+// true while a damaged run naming this build is newer than its newest
+// readable run. The unreadable run is named with its acceptance time.
+func TestListTargetVerificationsReportsUnreadableHoldsApproval(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+	payload := &genhighbay.ListTargetVerificationsPayload{
+		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID),
+	}
+
+	history, err := f.cp.ListTargetVerifications(user, payload)
+	require.NoError(t, err)
+	assert.False(t, history.UnreadableHoldsApproval, "a fully readable history holds no approval")
+	assert.Empty(t, history.UnreadableRuns)
+
+	damagedID := verifyrun.NewRunID()
+	dir := filepath.Join(f.cfg.RunsDir, damagedID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	raw, err := json.Marshal(map[string]any{
+		"run_id":      verifyrun.NewRunID(),
+		"owner":       f.req.Owner,
+		"change_id":   f.card.ChangeID,
+		"accepted_at": f.req.AcceptedAt.Add(time.Hour).Format(time.RFC3339Nano),
+		"story_context": map[string]any{
+			"target_id":        f.req.StoryContext.TargetID,
+			"build_number":     f.req.StoryContext.BuildNumber,
+			"build_started_at": f.req.StoryContext.BuildStartedAt,
+		},
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
+
+	history, err = f.cp.ListTargetVerifications(user, payload)
+	require.NoError(t, err)
+	require.Len(t, history.UnreadableRuns, 1)
+	assert.Equal(t, damagedID, history.UnreadableRuns[0].RunID)
+	require.NotNil(t, history.UnreadableRuns[0].AcceptedAt, "the damaged record still names its acceptance time")
+	assert.True(t, history.UnreadableHoldsApproval, "the newer damaged run holds approval until verification runs again")
+}
+
+// TestUnreadableHoldsApprovalFollowsApprovalsTarget checks that the flag
+// follows approval's own scope — the target being listed — not the newest
+// readable run of the change across the build's targets: a readable run
+// on another target accepted after the damage must not clear the warning
+// while approving this target still refuses.
+func TestUnreadableHoldsApprovalFollowsApprovalsTarget(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+
+	// Another target of the same change is verified again after the damage.
+	other := f.req
+	other.RunID = verifyrun.NewRunID()
+	other.AcceptedAt = f.req.AcceptedAt.Add(2 * time.Hour)
+	other.StoryContext.TargetID = strings.Repeat("b", 32)
+	other.Plan.ReportDir = filepath.Join(f.cfg.RunsDir, other.RunID, "work")
+	require.NoError(t, os.MkdirAll(other.Plan.ReportDir, 0o700))
+	writeStudioRunOnDisk(t, f.cp.runsDir, other.Plan.ReportDir, verifyrun.Run{
+		Request: other, State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: f.report},
+	})
+
+	// A damaged run naming this target sits between the two readable runs.
+	damagedID := verifyrun.NewRunID()
+	dir := filepath.Join(f.cfg.RunsDir, damagedID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	raw, err := json.Marshal(map[string]any{
+		"run_id":      verifyrun.NewRunID(),
+		"owner":       f.req.Owner,
+		"change_id":   f.card.ChangeID,
+		"accepted_at": f.req.AcceptedAt.Add(time.Hour).Format(time.RFC3339Nano),
+		"story_context": map[string]any{
+			"target_id":        f.req.StoryContext.TargetID,
+			"build_number":     f.req.StoryContext.BuildNumber,
+			"build_started_at": f.req.StoryContext.BuildStartedAt,
+		},
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
+
+	history, err := f.cp.ListTargetVerifications(user, &genhighbay.ListTargetVerificationsPayload{
+		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID),
+	})
+	require.NoError(t, err)
+	assert.True(t, history.UnreadableHoldsApproval,
+		"damage holding this target warns even though another target was verified later")
+
+	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	assert.ErrorContains(t, err, unreadableVerificationRecovery,
+		"approving this target gives the recovery for the same damage the flag reports")
+}
+
 // changeReviewAgreement changes a real confirmed example while retaining identity.
 func changeReviewAgreement(t *testing.T, f reviewFixture) {
 	t.Helper()

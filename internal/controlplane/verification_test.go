@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -473,18 +474,18 @@ func TestListVerifications(t *testing.T) {
 		assertArtifactTextStaysInSavedReport(t, fx, res, "highbay.controlplane.list_verifications")
 	})
 
-	t.Run("corrupt published request.json records raw error on span and returns safe public error", func(t *testing.T) {
+	t.Run("corrupt published request.json is named in unreadable_run_ids and its raw error stays on the span", func(t *testing.T) {
 		recorder.reset()
 		corruptID := "30000000000000000000000000000003"
 		corruptDir := filepath.Join(cfg.RunsDir, corruptID)
 		require.NoError(t, os.MkdirAll(corruptDir, 0o700))
 		require.NoError(t, os.WriteFile(filepath.Join(corruptDir, "request.json"), []byte(`{"secret_host_path":"/var/lib/secret`), 0o600))
 
-		_, err := cp.ListVerifications(alice, &genhighbay.ListVerificationsPayload{ChangeID: "chg"})
-		require.Error(t, err)
-		assert.Equal(t, `list verifications for "chg": saved verification records could not be read`, err.Error())
-		assert.NotContains(t, err.Error(), cfg.RunsDir)
-		assert.NotContains(t, err.Error(), "secret_host_path")
+		res, err := cp.ListVerifications(alice, &genhighbay.ListVerificationsPayload{ChangeID: "chg"})
+		require.NoError(t, err, "one corrupt record no longer refuses the whole list")
+		assert.Equal(t, []string{corruptID}, res.UnreadableRunIds, "the corrupt run is named, so the listing reads as partial")
+		assert.NotContains(t, fmt.Sprint(res), cfg.RunsDir)
+		assert.NotContains(t, fmt.Sprint(res), "secret_host_path")
 
 		spans := recorder.matching("highbay.controlplane.list_verifications")
 		require.Len(t, spans, 1)

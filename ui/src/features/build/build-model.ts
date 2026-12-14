@@ -314,7 +314,8 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
 // buildHasStageAttention reports whether a person must act on the active build.
 export function buildHasStageAttention(targetProgress: BuildTargetProgress | undefined): boolean {
   if (targetProgress === undefined || targetProgress.paused) return false;
-  return targetProgress.phase === "verification_blocked" || targetProgress.phase === "setup_blocked" ||
+  return targetProgress.phase === "verification_blocked" || targetProgress.phase === "verification_unreadable" ||
+    targetProgress.phase === "setup_blocked" ||
     targetProgress.worker_blockers.length > 0 || activeAutoVerifyFailure(targetProgress) !== undefined;
 }
 
@@ -482,6 +483,9 @@ export function buildVerifySummary(
     const label = latest !== undefined ? `Running · Run #${latest.number}` : "Running";
     return { status: "active", summary: label, pulse: true, settled: false };
   }
+  if (phase === "verification_unreadable") {
+    return { status: "attention", summary: "Result unavailable", pulse: false, settled: false };
+  }
   if (phase === "verification_blocked" || autoVerifyFailure !== undefined) {
     return { status: "attention", summary: "Could not start", pulse: false, settled: false };
   }
@@ -514,7 +518,8 @@ export function defaultSelectedBuildRow(
   if (phase === "preparing" || phase === "setup_blocked") {
     return findKind("prepare") ?? rows[0].key;
   }
-  if (phase === "verifying" || phase === "verification_failed" || phase === "verification_blocked" || phase === "review_ready") {
+  if (phase === "verifying" || phase === "verification_failed" || phase === "verification_blocked" ||
+      phase === "verification_unreadable" || phase === "review_ready") {
     return findKind("verify") ?? rows[0].key;
   }
   const blockedWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && (row.status === "attention" || row.status === "failed"));
@@ -557,6 +562,7 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
     return cause?.state === "not_completed" ? "Verification did not finish" : "Verification failed";
   }
   if (target.phase === "verification_blocked") return "Verification could not start";
+  if (target.phase === "verification_unreadable") return "Verification result unavailable";
   if (target.paused) return "Build paused";
   if (target.setup.progress.state === "preparing") {
     return preparingHeadings[target.setup.progress.step];

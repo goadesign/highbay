@@ -905,7 +905,7 @@ paths:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
                                         paused: false
-                                        phase: verification_blocked
+                                        phase: verification_unreadable
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -1781,7 +1781,7 @@ paths:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
                                         paused: false
-                                        phase: verification_blocked
+                                        phase: verification_unreadable
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -2313,7 +2313,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: true
-                                phase: preparing
+                                phase: verification_failed
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -2624,7 +2624,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: true
-                                phase: setup_blocked
+                                phase: verification_failed
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -2803,7 +2803,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: true
-                                phase: verification_blocked
+                                phase: setup_blocked
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -2986,7 +2986,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: true
-                                phase: implementing
+                                phase: verification_blocked
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -3159,7 +3159,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: true
-                                phase: setup_blocked
+                                phase: preparing
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -3351,7 +3351,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: true
-                                phase: implementing
+                                phase: verification_unreadable
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -3546,7 +3546,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: false
-                                phase: review_ready
+                                phase: repairing
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -3857,6 +3857,12 @@ paths:
                                       target_id: 592dfbd056af2253afdd30b581624d0a
                                       test_source:
                                         source: evaluator
+                                unreadable_holds_approval: true
+                                unreadable_runs:
+                                    - accepted_at: "2003-01-15T01:38:40Z"
+                                      run_id: Commodi officiis qui.
+                                    - accepted_at: "2003-01-15T01:38:40Z"
+                                      run_id: Commodi officiis qui.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -4116,7 +4122,7 @@ paths:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: false
-                                phase: verification_failed
+                                phase: preparing
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -4348,6 +4354,7 @@ paths:
                                       saved_at: "1986-07-03T02:06:58Z"
                                       status: needs_confirmation
                                       summary: Nemo esse exercitationem non.
+                                      verification_unreadable: false
                                     - change_id: Molestiae quam repudiandae error rerum.
                                       last_merge:
                                         change_id: "71"
@@ -4372,6 +4379,7 @@ paths:
                                       saved_at: "1986-07-03T02:06:58Z"
                                       status: needs_confirmation
                                       summary: Nemo esse exercitationem non.
+                                      verification_unreadable: false
                                     - change_id: Molestiae quam repudiandae error rerum.
                                       last_merge:
                                         change_id: "71"
@@ -4396,6 +4404,7 @@ paths:
                                       saved_at: "1986-07-03T02:06:58Z"
                                       status: needs_confirmation
                                       summary: Nemo esse exercitationem non.
+                                      verification_unreadable: false
                                     - change_id: Molestiae quam repudiandae error rerum.
                                       last_merge:
                                         change_id: "71"
@@ -4420,6 +4429,7 @@ paths:
                                       saved_at: "1986-07-03T02:06:58Z"
                                       status: needs_confirmation
                                       summary: Nemo esse exercitationem non.
+                                      verification_unreadable: false
                                 designing:
                                     - architect_read_at: "2010-05-21T10:00:56Z"
                                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
@@ -8422,6 +8432,7 @@ paths:
                                         - answer: Architecto suscipit et vero.
                                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                                           question: Suscipit est et.
+                                    approval: verified
                                     base_generation: 4566220966403765528
                                     builder:
                                         branch: Voluptate voluptas.
@@ -8648,17 +8659,14 @@ paths:
                                     started_at: "2013-09-21T00:38:21Z"
                                     state: started
                                     taking:
-                                        kept_branches:
-                                            - Aperiam deleniti dolorem.
-                                            - Nesciunt rerum dolores quia.
-                                        state: dropped
+                                        state: building
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
                                         paused: false
-                                        phase: verification_blocked
+                                        phase: verification_unreadable
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -8842,6 +8850,7 @@ paths:
                                         - answer: Architecto suscipit et vero.
                                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                                           question: Suscipit est et.
+                                    approval: verified
                                     base_generation: 4566220966403765528
                                     builder:
                                         branch: Voluptate voluptas.
@@ -9068,17 +9077,14 @@ paths:
                                     started_at: "2013-09-21T00:38:21Z"
                                     state: started
                                     taking:
-                                        kept_branches:
-                                            - Aperiam deleniti dolorem.
-                                            - Nesciunt rerum dolores quia.
-                                        state: dropped
+                                        state: building
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
                                         paused: false
-                                        phase: verification_blocked
+                                        phase: verification_unreadable
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -9237,6 +9243,7 @@ paths:
                                         - answer: Architecto suscipit et vero.
                                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                                           question: Suscipit est et.
+                                    approval: verified
                                     base_generation: 4566220966403765528
                                     builder:
                                         branch: Voluptate voluptas.
@@ -9462,17 +9469,14 @@ paths:
                                           worker_handle: Consequatur similique.
                                     started_at: "2013-09-21T00:38:21Z"
                                     taking:
-                                        kept_branches:
-                                            - Aperiam deleniti dolorem.
-                                            - Nesciunt rerum dolores quia.
-                                        state: dropped
+                                        state: building
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
                                         paused: false
-                                        phase: verification_blocked
+                                        phase: verification_unreadable
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -10173,7 +10177,7 @@ paths:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
                                         paused: false
-                                        phase: verification_blocked
+                                        phase: verification_unreadable
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -12163,6 +12167,9 @@ paths:
                                       target_id: 592dfbd056af2253afdd30b581624d0a
                                       test_source:
                                         source: evaluator
+                                unreadable_run_ids:
+                                    - Aperiam enim ullam.
+                                    - Eligendi veniam provident dolore in officiis tempora.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -44584,7 +44591,7 @@ paths:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
                                         paused: false
-                                        phase: verification_blocked
+                                        phase: verification_unreadable
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -50298,14 +50305,15 @@ components:
                     example: false
                 phase:
                     type: string
-                    description: Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.
-                    example: verification_blocked
+                    description: Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.
+                    example: verification_unreadable
                     enum:
                         - preparing
                         - setup_blocked
                         - implementing
                         - verifying
                         - verification_blocked
+                        - verification_unreadable
                         - verification_failed
                         - repairing
                         - review_ready
@@ -50366,7 +50374,7 @@ components:
                     failed_at: "1991-02-13T07:56:09Z"
                     reason: f
                 paused: false
-                phase: verification_blocked
+                phase: verification_unreadable
                 previous_target:
                     agreements:
                         - change_id: "0"
@@ -50651,6 +50659,20 @@ components:
                           target_id: 592dfbd056af2253afdd30b581624d0a
                           test_source:
                             source: evaluator
+                unreadable_holds_approval:
+                    type: boolean
+                    description: True when a damaged run for the requested target can be its latest accepted verification. Approve merge waits for the owner to verify that target again. Earlier damage and damage without a target do not hold approval.
+                    example: true
+                unreadable_runs:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/UnreadableRun'
+                    description: 'Saved runs of this build whose records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.'
+                    example:
+                        - accepted_at: "2003-01-15T01:38:40Z"
+                          run_id: Commodi officiis qui.
+                        - accepted_at: "2003-01-15T01:38:40Z"
+                          run_id: Commodi officiis qui.
             description: Saved runs for the build containing the requested target, newest first, including runs for earlier targets in the same build.
             example:
                 current_target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50767,8 +50789,16 @@ components:
                       target_id: 592dfbd056af2253afdd30b581624d0a
                       test_source:
                         source: evaluator
+                unreadable_holds_approval: true
+                unreadable_runs:
+                    - accepted_at: "2003-01-15T01:38:40Z"
+                      run_id: Commodi officiis qui.
+                    - accepted_at: "2003-01-15T01:38:40Z"
+                      run_id: Commodi officiis qui.
             required:
                 - runs
+                - unreadable_runs
+                - unreadable_holds_approval
         BuildVerificationProgress:
             type: object
             properties:
@@ -52809,6 +52839,7 @@ components:
                             - answer: Architecto suscipit et vero.
                               id: Laborum velit amet repellendus doloremque aliquid facilis.
                               question: Suscipit est et.
+                        approval: verified
                         base_generation: 4566220966403765528
                         builder:
                             branch: Voluptate voluptas.
@@ -53035,17 +53066,14 @@ components:
                         started_at: "2013-09-21T00:38:21Z"
                         state: started
                         taking:
-                            kept_branches:
-                                - Aperiam deleniti dolorem.
-                                - Nesciunt rerum dolores quia.
-                            state: dropped
+                            state: building
                         target_progress:
                             assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                             auto_verify_failure:
                                 failed_at: "1991-02-13T07:56:09Z"
                                 reason: f
                             paused: false
-                            phase: verification_blocked
+                            phase: verification_unreadable
                             previous_target:
                                 agreements:
                                     - change_id: "0"
@@ -53185,6 +53213,14 @@ components:
                                     - answer: Architecto suscipit et vero.
                                       id: Laborum velit amet repellendus doloremque aliquid facilis.
                                       question: Suscipit est et.
+                            approval:
+                                type: string
+                                description: 'The current target''s recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.'
+                                example: evidence_unreadable
+                                enum:
+                                    - none
+                                    - verified
+                                    - evidence_unreadable
                             base_generation:
                                 type: integer
                                 description: Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.
@@ -53367,15 +53403,12 @@ components:
                                     - started
                             taking:
                                 type: object
-                                description: 'Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder''s and, for written tests, the tests''; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.'
+                                description: 'Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project''s checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.'
                                 example:
-                                    base_in_branch: true
-                                    candidate_branch: Aperiam qui consequatur sed autem.
-                                    candidate_commit: fa0dba129bba5d908791d8f1ba74c3b196782ee9
-                                    run_id: Est blanditiis officia.
-                                    state: passed
-                                    tests:
-                                        source: evaluator
+                                    kept_branches:
+                                        - Aperiam deleniti dolorem.
+                                        - Nesciunt rerum dolores quia.
+                                    state: dropped
                                 anyOf:
                                     - type: object
                                       properties:
@@ -53383,6 +53416,15 @@ components:
                                             type: string
                                             enum:
                                                 - building
+                                      example: {}
+                                      required:
+                                        - state
+                                    - type: object
+                                      properties:
+                                        state:
+                                            type: string
+                                            enum:
+                                                - verification_unreadable
                                       example: {}
                                       required:
                                         - state
@@ -53525,6 +53567,7 @@ components:
                                 - answer: Architecto suscipit et vero.
                                   id: Laborum velit amet repellendus doloremque aliquid facilis.
                                   question: Suscipit est et.
+                            approval: evidence_unreadable
                             base_generation: 1315980732969343280
                             builder:
                                 branch: Voluptate voluptas.
@@ -53722,20 +53765,17 @@ components:
                                   worker_handle: Consequatur similique.
                             started_at: "2013-06-28T17:50:06Z"
                             taking:
-                                base_in_branch: true
-                                candidate_branch: Aperiam qui consequatur sed autem.
-                                candidate_commit: fa0dba129bba5d908791d8f1ba74c3b196782ee9
-                                run_id: Est blanditiis officia.
-                                state: passed
-                                tests:
-                                    source: evaluator
+                                kept_branches:
+                                    - Aperiam deleniti dolorem.
+                                    - Nesciunt rerum dolores quia.
+                                state: dropped
                             target_progress:
                                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
                                 paused: false
-                                phase: verification_blocked
+                                phase: verification_unreadable
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -53856,6 +53896,7 @@ components:
                             - answers
                             - examples
                             - coverage_statements
+                            - approval
                             - taking
                             - state
                         - type: object
@@ -53928,6 +53969,7 @@ components:
                         - answer: Architecto suscipit et vero.
                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                           question: Suscipit est et.
+                    approval: verified
                     base_generation: 4566220966403765528
                     builder:
                         branch: Voluptate voluptas.
@@ -54154,17 +54196,14 @@ components:
                     started_at: "2013-09-21T00:38:21Z"
                     state: started
                     taking:
-                        kept_branches:
-                            - Aperiam deleniti dolorem.
-                            - Nesciunt rerum dolores quia.
-                        state: dropped
+                        state: building
                     target_progress:
                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                         auto_verify_failure:
                             failed_at: "1991-02-13T07:56:09Z"
                             reason: f
                         paused: false
-                        phase: verification_blocked
+                        phase: verification_unreadable
                         previous_target:
                             agreements:
                                 - change_id: "0"
@@ -59774,6 +59813,7 @@ components:
                           saved_at: "1986-07-03T02:06:58Z"
                           status: needs_confirmation
                           summary: Nemo esse exercitationem non.
+                          verification_unreadable: false
                         - change_id: Molestiae quam repudiandae error rerum.
                           last_merge:
                             change_id: "71"
@@ -59798,6 +59838,7 @@ components:
                           saved_at: "1986-07-03T02:06:58Z"
                           status: needs_confirmation
                           summary: Nemo esse exercitationem non.
+                          verification_unreadable: false
                         - change_id: Molestiae quam repudiandae error rerum.
                           last_merge:
                             change_id: "71"
@@ -59822,6 +59863,7 @@ components:
                           saved_at: "1986-07-03T02:06:58Z"
                           status: needs_confirmation
                           summary: Nemo esse exercitationem non.
+                          verification_unreadable: false
                         - change_id: Molestiae quam repudiandae error rerum.
                           last_merge:
                             change_id: "71"
@@ -59846,6 +59888,7 @@ components:
                           saved_at: "1986-07-03T02:06:58Z"
                           status: needs_confirmation
                           summary: Nemo esse exercitationem non.
+                          verification_unreadable: false
                 designing:
                     type: array
                     items:
@@ -59938,6 +59981,7 @@ components:
                       saved_at: "1986-07-03T02:06:58Z"
                       status: needs_confirmation
                       summary: Nemo esse exercitationem non.
+                      verification_unreadable: false
                     - change_id: Molestiae quam repudiandae error rerum.
                       last_merge:
                         change_id: "71"
@@ -59962,6 +60006,7 @@ components:
                       saved_at: "1986-07-03T02:06:58Z"
                       status: needs_confirmation
                       summary: Nemo esse exercitationem non.
+                      verification_unreadable: false
                     - change_id: Molestiae quam repudiandae error rerum.
                       last_merge:
                         change_id: "71"
@@ -59986,6 +60031,7 @@ components:
                       saved_at: "1986-07-03T02:06:58Z"
                       status: needs_confirmation
                       summary: Nemo esse exercitationem non.
+                      verification_unreadable: false
                     - change_id: Molestiae quam repudiandae error rerum.
                       last_merge:
                         change_id: "71"
@@ -60010,6 +60056,7 @@ components:
                       saved_at: "1986-07-03T02:06:58Z"
                       status: needs_confirmation
                       summary: Nemo esse exercitationem non.
+                      verification_unreadable: false
                 designing:
                     - architect_read_at: "2010-05-21T10:00:56Z"
                       change_id: Nulla provident voluptas ut recusandae est voluptatem.
@@ -60155,6 +60202,10 @@ components:
                     type: string
                     description: Plain-English summary of the current revision.
                     example: Nemo esse exercitationem non.
+                verification_unreadable:
+                    type: boolean
+                    description: True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.
+                    example: false
             description: One saved Change Card of the project as list_changes reports it.
             example:
                 change_id: Molestiae quam repudiandae error rerum.
@@ -60181,11 +60232,13 @@ components:
                 saved_at: "1986-07-03T02:06:58Z"
                 status: needs_confirmation
                 summary: Nemo esse exercitationem non.
+                verification_unreadable: false
             required:
                 - change_id
                 - summary
                 - status
                 - request_revision
+                - verification_unreadable
                 - saved_at
         CheckOutputPage:
             type: object
@@ -64836,6 +64889,7 @@ components:
                         - answer: Architecto suscipit et vero.
                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                           question: Suscipit est et.
+                    approval: verified
                     base_generation: 4566220966403765528
                     builder:
                         branch: Voluptate voluptas.
@@ -65061,17 +65115,14 @@ components:
                           worker_handle: Consequatur similique.
                     started_at: "2013-09-21T00:38:21Z"
                     taking:
-                        kept_branches:
-                            - Aperiam deleniti dolorem.
-                            - Nesciunt rerum dolores quia.
-                        state: dropped
+                        state: building
                     target_progress:
                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                         auto_verify_failure:
                             failed_at: "1991-02-13T07:56:09Z"
                             reason: f
                         paused: false
-                        phase: verification_blocked
+                        phase: verification_unreadable
                         previous_target:
                             agreements:
                                 - change_id: "0"
@@ -72841,6 +72892,14 @@ components:
                         - answer: Architecto suscipit et vero.
                           id: Laborum velit amet repellendus doloremque aliquid facilis.
                           question: Suscipit est et.
+                approval:
+                    type: string
+                    description: 'The current target''s recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.'
+                    example: verified
+                    enum:
+                        - none
+                        - verified
+                        - evidence_unreadable
                 base_generation:
                     type: integer
                     description: Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.
@@ -73047,12 +73106,9 @@ components:
                     format: date-time
                 taking:
                     type: object
-                    description: 'Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder''s and, for written tests, the tests''; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.'
+                    description: 'Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project''s checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.'
                     example:
-                        kept_branches:
-                            - Aperiam deleniti dolorem.
-                            - Nesciunt rerum dolores quia.
-                        state: dropped
+                        state: building
                     anyOf:
                         - type: object
                           properties:
@@ -73060,6 +73116,15 @@ components:
                                 type: string
                                 enum:
                                     - building
+                          example: {}
+                          required:
+                            - state
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - verification_unreadable
                           example: {}
                           required:
                             - state
@@ -73204,6 +73269,7 @@ components:
                     - answer: Architecto suscipit et vero.
                       id: Laborum velit amet repellendus doloremque aliquid facilis.
                       question: Suscipit est et.
+                approval: verified
                 base_generation: 4566220966403765528
                 builder:
                     branch: Voluptate voluptas.
@@ -73429,17 +73495,14 @@ components:
                       worker_handle: Consequatur similique.
                 started_at: "2013-09-21T00:38:21Z"
                 taking:
-                    kept_branches:
-                        - Aperiam deleniti dolorem.
-                        - Nesciunt rerum dolores quia.
-                    state: dropped
+                    state: building
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
                     paused: false
-                    phase: verification_blocked
+                    phase: verification_unreadable
                     previous_target:
                         agreements:
                             - change_id: "0"
@@ -73560,6 +73623,7 @@ components:
                 - answers
                 - examples
                 - coverage_statements
+                - approval
                 - taking
         StopForUpgradeRequestBody:
             type: object
@@ -102584,6 +102648,24 @@ components:
                 idempotency_key: vai
             required:
                 - idempotency_key
+        UnreadableRun:
+            type: object
+            properties:
+                accepted_at:
+                    type: string
+                    description: When the unreadable run was accepted, when its damaged record still names the time. Absent for a record that is not valid JSON.
+                    example: "2003-01-15T01:38:40Z"
+                    format: date-time
+                run_id:
+                    type: string
+                    description: Run ID of the unreadable saved run.
+                    example: Commodi officiis qui.
+            description: One saved verification run whose record could not be read and is therefore missing from the readable runs beside it. Its acceptance time is present when the damaged record's identity still names it.
+            example:
+                accepted_at: "2003-01-15T01:38:40Z"
+                run_id: Commodi officiis qui.
+            required:
+                - run_id
         UnreadableWorkspaceChange:
             type: object
             properties:
@@ -102593,9 +102675,9 @@ components:
                     example: Voluptas vel quia perferendis provident.
                 summary:
                     type: string
-                    description: The matching owner's brief's first line, when it can be established.
+                    description: The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.
                     example: Iste provident pariatur.
-            description: A saved Change Card or pending brief could not be read. The change's identity is included when the project owner's readable brief proves it.
+            description: A saved Change Card, pending brief, or the project's saved build history could not be read. A change's identity is included when the project owner's readable brief proves it; the build-history row names no change and says what starting the next build will do.
             example:
                 change_id: Voluptas vel quia perferendis provident.
                 summary: Iste provident pariatur.
@@ -102610,9 +102692,9 @@ components:
                     $ref: '#/components/schemas/PromotionApproval'
                 reason:
                     type: string
-                    description: Explanation of why the recorded approval could not be verified against current release binaries and how to recover.
+                    description: Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.
                     example: Minima ea.
-            description: Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read.
+            description: Saved Checkpoint 5 promotion approval recorded on the Change Card whose evidence could not be verified on this read, because the current release binaries or the saved verification record behind the approval could not be read. The approval stands as recorded; re-verify to replace its evidence.
             example:
                 approval:
                     agreements:
@@ -103115,6 +103197,15 @@ components:
                           target_id: 592dfbd056af2253afdd30b581624d0a
                           test_source:
                             source: evaluator
+                unreadable_run_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: Aperiam enim ullam.
+                    description: 'Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.'
+                    example:
+                        - Aperiam enim ullam.
+                        - Eligendi veniam provident dolore in officiis tempora.
             description: All Checkpoint 4 verification runs started by the owner for one Change Card, ordered newest first by accepted_at (tie-broken by run_id).
             example:
                 change_id: Et omnis eligendi minus a a.
@@ -103182,9 +103273,13 @@ components:
                       target_id: 592dfbd056af2253afdd30b581624d0a
                       test_source:
                         source: evaluator
+                unreadable_run_ids:
+                    - Aperiam enim ullam.
+                    - Eligendi veniam provident dolore in officiis tempora.
             required:
                 - change_id
                 - runs
+                - unreadable_run_ids
         VerificationNotCompleted:
             type: object
             properties:
@@ -103436,7 +103531,7 @@ components:
                                 $ref: '#/components/schemas/PromotionApproval'
                             reason:
                                 type: string
-                                description: Explanation of why the recorded approval could not be verified against current release binaries and how to recover.
+                                description: Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.
                                 example: Maiores quis odit nulla placeat eaque.
                             state:
                                 type: string
@@ -109701,7 +109796,7 @@ components:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
                     paused: false
-                    phase: verification_blocked
+                    phase: verification_unreadable
                     previous_target:
                         agreements:
                             - change_id: "0"
@@ -110449,7 +110544,7 @@ components:
                             failed_at: "1991-02-13T07:56:09Z"
                             reason: f
                         paused: false
-                        phase: verification_blocked
+                        phase: verification_unreadable
                         previous_target:
                             agreements:
                                 - change_id: "0"

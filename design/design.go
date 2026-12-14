@@ -176,12 +176,14 @@ var PromotionApproval = Type("PromotionApproval", func() {
 	Required("approved_by", "report_digest", "candidate_commit", "suite_id", "suite_commit", "environment", "artifacts", "scenario_count", "test_source", "target_id", "run_id", "agreements")
 })
 
-// UnverifiedApproval wraps a saved CP5 approval whose current promotion
-// inputs could not be verified on this read.
+// UnverifiedApproval wraps a saved CP5 approval whose evidence could not
+// be verified on this read: the current release binaries, or the saved
+// verification record behind the approval. The approval itself stands as
+// recorded; only its current proof is missing.
 var UnverifiedApproval = Type("UnverifiedApproval", func() {
-	Description("Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read.")
+	Description("Saved Checkpoint 5 promotion approval recorded on the Change Card whose evidence could not be verified on this read, because the current release binaries or the saved verification record behind the approval could not be read. The approval stands as recorded; re-verify to replace its evidence.")
 	Attribute("approval", PromotionApproval, "Recorded promotion approval from the Change Card.")
-	Attribute("reason", String, "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.")
+	Attribute("reason", String, "Explanation of why the recorded approval's evidence could not be verified on this read and how to recover.")
 	Required("approval", "reason")
 })
 
@@ -777,7 +779,8 @@ var VerificationListResult = Type("VerificationListResult", func() {
 	Description("All Checkpoint 4 verification runs started by the owner for one Change Card, ordered newest first by accepted_at (tie-broken by run_id).")
 	Attribute("change_id", String, "Change Card identifier.")
 	Attribute("runs", ArrayOf(VerificationRun), "Verification runs for change_id in newest-first order.")
-	Required("change_id", "runs")
+	Attribute("unreadable_run_ids", ArrayOf(String), "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.")
+	Required("change_id", "runs", "unreadable_run_ids")
 })
 
 var _ = Service("highbay", func() {

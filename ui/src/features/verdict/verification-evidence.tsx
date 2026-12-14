@@ -21,6 +21,23 @@ export interface VerificationEvidencePanelProps {
   error?: string;
 }
 
+// CheckAgainButton starts verification again for the current build through
+// the caller's handler. Evidence & runs and the unreadable-history notice
+// on the Overview share this one control — its label and pending state are
+// not copied — so the action the notice promises is the button itself.
+export function CheckAgainButton({ onCheckAgain, pending, currentRunID, resultRunID }: {
+  onCheckAgain: () => void;
+  pending: boolean;
+  currentRunID?: string;
+  resultRunID?: string;
+}) {
+  return (
+    <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
+      {pending ? "Starting check…" : currentRunID !== undefined && resultRunID !== undefined && currentRunID !== resultRunID ? "Check current build" : "Check again"}
+    </Button>
+  );
+}
+
 // VerificationEvidencePanel reads the selected verification run, run history
 // picker, binary digests, and any saved approval record inside Validate.
 export function VerificationEvidencePanel({
@@ -50,9 +67,8 @@ export function VerificationEvidencePanel({
           </label>
         )}
         {onCheckAgain === undefined ? null : (
-          <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
-            {pending ? "Starting check…" : currentResult !== undefined && currentResult.runID !== result.run_id ? "Check current build" : "Check again"}
-          </Button>
+          <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
+            currentRunID={currentResult?.runID} resultRunID={result.run_id} />
         )}
       </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
@@ -73,6 +89,18 @@ export function VerificationEvidencePanel({
           {history.runs.length < 2 ? <p className="overview-status">Check started {verificationTime(result.accepted_at)}</p> : null}
         </div>
       ) : null}
+      {history.unreadable_runs.length === 0 ? null : (
+        <Ledger label="Saved runs of this build that couldn't be read">
+          {history.unreadable_runs.map((run) => (
+            <LedgerRow key={run.run_id} icon="info">
+              <span>
+                This run couldn't be read
+                {run.accepted_at === undefined ? "" : ` · ${verificationTime(run.accepted_at)}`}
+              </span>
+            </LedgerRow>
+          ))}
+        </Ledger>
+      )}
       {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
       <VerificationGroups result={result} onNavigate={onNavigate} />
       <VerificationRecord result={result} />

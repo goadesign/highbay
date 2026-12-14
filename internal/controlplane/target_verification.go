@@ -34,7 +34,7 @@ func (c *ControlPlane) VerifyBuildTarget(
 	defer span.End()
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
-	saved, _, err := c.buildAtTarget(ctx, workspace, string(p.TargetID))
+	saved, err := c.buildTargetForVerification(ctx, workspace, string(p.TargetID))
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, targetVerificationRefusal(span, err)
@@ -71,7 +71,7 @@ func (c *ControlPlane) ListTargetVerifications(
 	if buildNumber == 0 {
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown target %q", p.TargetID))
 	}
-	list := &genhighbay.BuildVerificationList{Runs: []*genhighbay.VerificationRun{}}
+	list := &genhighbay.BuildVerificationList{Runs: []*genhighbay.VerificationRun{}, UnreadableRuns: []*genhighbay.UnreadableRun{}}
 	if current != nil {
 		id := genhighbay.BuildTargetID(current.newestAcceptedTarget().ID)
 		list.CurrentTargetID = &id
@@ -79,9 +79,27 @@ func (c *ControlPlane) ListTargetVerifications(
 	if c.runsDir == "" {
 		return list, nil
 	}
-	runs, err := verifyrun.ListBuild(c.runsDir, principal.ID, buildNumber, startedAt)
+	runs, damaged, err := verifyrun.ListBuild(c.runsDir, principal.ID, buildNumber, startedAt)
 	if err != nil {
 		return nil, targetVerificationRefusal(span, err)
+	}
+	for _, d := range damaged {
+		row := &genhighbay.UnreadableRun{RunID: d.RunID}
+		if !d.AcceptedAt.IsZero() {
+			acceptedAt := d.AcceptedAt.UTC().Format(time.RFC3339Nano)
+			row.AcceptedAt = &acceptedAt
+		}
+		list.UnreadableRuns = append(list.UnreadableRuns, row)
+	}
+	// Read the same target evidence that approval uses. A damaged request
+	// may name its target even when its build number cannot be recovered.
+	_, _, err = verifyrun.LatestTargetRequest(c.runsDir, principal.ID, string(p.TargetID))
+	list.UnreadableHoldsApproval = err != nil
+	if len(damaged) > 0 {
+		// The readable runs are listed; the damaged record stays off the
+		// list, named in unreadable_runs, and on this span.
+		span.RecordError(damaged[0].Err)
+		span.SetStatus(codes.Error, "read verification runs")
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -124,6 +142,17 @@ func (c *ControlPlane) ListTargetVerifications(
 		return nil, targetVerificationRefusal(span, errors.New("the run recorded by the merged build is missing"))
 	}
 	return list, nil
+}
+
+// buildTargetForVerification permits checking the same saved candidate when
+// its latest evidence cannot be read. It still refuses a replaced target or
+// one known to be closed. The caller holds the card lock.
+func (c *ControlPlane) buildTargetForVerification(ctx context.Context, workspace, targetID string) (buildFile, error) {
+	saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
+	if errors.Is(err, errBuildRunsUnreadable) {
+		return saved, nil
+	}
+	return saved, err
 }
 
 // targetVerificationBuild finds the numbered build that accepted this target.

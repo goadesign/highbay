@@ -298,7 +298,7 @@ func TestVerifyChangeReadsCurrentInputsBeforeAcceptance(t *testing.T) {
 			require.Error(t, err)
 			assert.Equal(t, `start verification for "`+card.ChangeID+`": saved verification inputs could not be read`, err.Error())
 			assert.NotContains(t, err.Error(), cp.cards.dir)
-			runs, err := verifyrun.List(cfg.RunsDir, "alice@example.com", card.ChangeID)
+			runs, _, err := verifyrun.List(cfg.RunsDir, "alice@example.com", card.ChangeID)
 			require.NoError(t, err)
 			assert.Empty(t, runs, "no accepted run is hidden behind a failed open-build read")
 			spans := exporter.GetSpans().Snapshots()

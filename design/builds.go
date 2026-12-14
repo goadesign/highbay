@@ -115,6 +115,11 @@ var BuildBuilding = Type("BuildBuilding", func() {
 	Description("No verification of this build has passed yet, so there is nothing to merge: the builder finishes it, or the user drops it.")
 })
 
+// BuildVerificationUnreadable identifies an open build whose latest result is unknown.
+var BuildVerificationUnreadable = Type("BuildVerificationUnreadable", func() {
+	Description("Highbay could not read the latest verification for this build's current target. The open build remains available so the owner can verify the same target again. Decisions that require a passing result wait for readable evidence.")
+})
+
 // BuildPassedTests names the tests' commit a passed run used and its branch.
 var BuildPassedTests = Type("BuildPassedTests", func() {
 	Description("The accepted tests' commit a passed run used, which the user merges after the builder's commit, and the build's test-writer branch, where this commit was verified.")
@@ -211,16 +216,20 @@ var StartedBuild = Type("StartedBuild", func() {
 	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Examples saved when this build started; later revisions do not replace them.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.")
-	OneOf("taking", "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.", func() {
+	Attribute("approval", String, "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.", func() {
+		Enum("none", "verified", "evidence_unreadable")
+	})
+	OneOf("taking", "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.", func() {
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		TypeName("BuildDisposition")
 		Attribute("building", BuildBuilding)
+		Attribute("verification_unreadable", BuildVerificationUnreadable)
 		Attribute("passed", BuildPassed)
 		Attribute("merged", BuildMerged)
 		Attribute("dropped", BuildDropped)
 	})
-	Required("request_revision", "started_at", "in_force", "builder", "test_writer", "required_test_count", "required_tests", "answers", "examples", "coverage_statements", "taking")
+	Required("request_revision", "started_at", "in_force", "builder", "test_writer", "required_test_count", "required_tests", "answers", "examples", "coverage_statements", "approval", "taking")
 })
 
 // BuildNotStarted says the current agreement has neither an open nor a landed build.

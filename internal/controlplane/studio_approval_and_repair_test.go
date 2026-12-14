@@ -923,15 +923,15 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	assert.False(t, reviewDroppedPreUpdate.InputsCurrent, "dropped Studio build must never flip pre-update run to InputsCurrent=true")
 	assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, reviewDroppedPreUpdate.Review.Approval.Kind())
 
-	// 7 (Pass 7 H1 + H2 + Pass 6 M4/M5): Corrupt run under runsDir returns a
-	// path-free error (never leaking c.runsDir) across Builder repair reads and
-	// ApproveMerge/GetChange; dropped build is never mutated by repair reopen.
+	// 7 (Pass 7 H1 + H2 + Pass 6 M4/M5): A corrupt run under runsDir is
+	// contained by Builder repair reads: the readable runs are still read,
+	// the damage stays on a span, and no error (path-free or otherwise)
+	// refuses the repair read; dropped build is never mutated by repair reopen.
 	corruptRunDir := filepath.Join(f.cfg.RunsDir, verifyrun.NewRunID())
 	require.NoError(t, os.MkdirAll(corruptRunDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(corruptRunDir, "request.json"), []byte("{not-json"), 0o600))
 	_, failedRunErr := cp.latestCurrentStudioFailedRun(t.Context(), build, rec, "alice@example.com")
-	require.Error(t, failedRunErr)
-	assert.NotContains(t, failedRunErr.Error(), f.cfg.RunsDir, "Builder repair read error must not leak private runsDir path")
+	require.NoError(t, failedRunErr, "a damaged run no longer refuses the repair read")
 	require.NoError(t, os.RemoveAll(corruptRunDir))
 
 	// A pre-update passing run lacking attempt_id/base_generation must NOT be

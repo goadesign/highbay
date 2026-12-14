@@ -3,7 +3,6 @@ package controlplane
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -177,7 +176,7 @@ func (c *ControlPlane) projectChangeStage(
 		return "build", "", nil
 	}
 
-	runs, err := verifyrun.List(c.runsDir, record.owner, record.card.ChangeID)
+	runs, damaged, err := verifyrun.List(c.runsDir, record.owner, record.card.ChangeID)
 	if err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,
@@ -187,8 +186,31 @@ func (c *ControlPlane) projectChangeStage(
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read project verification runs")
 		span.End()
-		return "", "", errors.New("saved verification records could not be read")
+		return "", "", errBuildRunsUnreadable
 	}
+	if targetLatestUnknown(runs, damaged, *build) {
+		// The newest target's latest result is unknown: it may hide the
+		// pass that advances the stage, so refuse rather than silently
+		// reporting the build step.
+		_, span := c.tracer("highbay/controlplane").Start(
+			ctx,
+			"highbay.controlplane.read_project_runs",
+			trace.WithAttributes(attribute.String("highbay.change_id", record.card.ChangeID)),
+		)
+		target := build.newestAcceptedTarget()
+		for _, d := range damaged {
+			if target != nil && d.TargetID == target.ID {
+				span.RecordError(d.Err)
+				break
+			}
+		}
+		span.SetStatus(codes.Error, "read project verification runs")
+		span.End()
+		return "", "", errBuildRunsUnreadable
+	}
+	// Older damaged runs simply do not count as passing below; the stage
+	// stays at the build step until a readable run passes.
+	c.recordDamagedRuns(ctx, "highbay.controlplane.read_project_runs", record.card.ChangeID, damaged)
 	stage, attention := "build", ""
 	var passed []verifyrun.Run
 	for _, run := range runs {

@@ -1310,6 +1310,10 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Verification runs for change_id in newest-first order.
 		Runs []*VerificationRunTransport `json:"runs"`
+		// Run IDs whose saved records could not be read and are therefore missing from
+		// runs, in run ID order. Empty when every started run was read: a non-empty
+		// list means this listing is partial.
+		UnreadableRunIds []string `json:"unreadable_run_ids"`
 	}
 	// OpenViewsPayloadTransport is the internal JSON transport type for OpenViewsPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2494,8 +2498,9 @@ type (
 		PreviousTarget *BuildTargetTransport `json:"previous_target,omitempty"`
 		// The saved setup outcome for the newest target.
 		Setup *BuildTargetSetupTransport `json:"setup"`
-		// Work the build is doing or the next outcome the owner can act on. Pause is
-		// recorded independently.
+		// Work the build is doing or the next outcome the owner can act on. In
+		// verification_unreadable, the latest result could not be read and the owner
+		// can verify the current target again. Pause is recorded independently.
 		Phase *string `json:"phase"`
 		// Whether Highbay has paused build assignment and checks for the target.
 		Paused *bool `json:"paused"`
@@ -2547,6 +2552,12 @@ type (
 		// The earlier failed attempt whose repair is being checked. Omitted when that
 		// attempt is still the newest or when the repaired inputs pass.
 		RepairAttempt *VerificationAttemptTransport `json:"repair_attempt,omitempty"`
+	}
+	// BuildVerificationUnreadableTransport is the internal JSON transport type for BuildVerificationUnreadableTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildVerificationUnreadableTransport struct {
 	}
 	// BuildWorkerBlockNeedsAttentionTransport is the internal JSON transport type for BuildWorkerBlockNeedsAttentionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2979,8 +2990,13 @@ type (
 		// Current request_revision of the Change Card.
 		RequestRevision *string `json:"request_revision"`
 		// The Change Card's most recently accepted verification run; absent when none
-		// was started.
+		// was started, and absent while verification_unreadable is true.
 		LatestVerification *VerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+		// True when Highbay cannot read this Change Card's latest verification or its
+		// verification history, so latest_verification is absent. Start verification
+		// again for this change to provide fresh evidence. False when the newest run
+		// reads normally or no run was started.
+		VerificationUnreadable *bool `json:"verification_unreadable"`
 		// The latest landing Highbay recorded for this change, if one exists. It may
 		// name an earlier request_revision. get_build reports the open build's own
 		// result.
@@ -4517,12 +4533,16 @@ type (
 		// The waiver and later review evidence for this build's agreement, when the
 		// agreement is still in force and the person waived review.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-		// Whether the user has taken this build: building until a verification of it
-		// passes; passed with the commits to merge; merged once the branch checked out
-		// in the project folder holds the commits of one passed run, the builder's
-		// and, for written tests, the tests'; dropped once the user dropped it. A
-		// project has one open build, and another change is built only once it is
-		// merged or dropped.
+		// The current target's recorded approval: none before approval, verified when
+		// the approved verification still supplies its recorded evidence, or
+		// evidence_unreadable when the approval stands but its verification evidence
+		// cannot be read or matched.
+		Approval *string `json:"approval"`
+		// Whether the user has taken this build: building until a verification passes,
+		// verification_unreadable when the latest result cannot be read, passed with
+		// the commits to merge, merged once the project's checked-out branch holds the
+		// commits of one passed run, or dropped after the user drops it. The project
+		// can start a new build after the open build is merged or dropped.
 		Taking *BuildDisposition `json:"taking"`
 	}
 	// StoryActorTransport is the internal JSON transport type for StoryActorTransport.
@@ -5767,7 +5787,9 @@ type (
 	UnreadableWorkspaceChangeTransport struct {
 		// Identifier of the owner's matching brief, when it can be established.
 		ChangeID *string `json:"change_id,omitempty"`
-		// The matching owner's brief's first line, when it can be established.
+		// The matching owner's brief's first line, when it can be established; for the
+		// build-history row, the sentence describing what could not be read and what
+		// starting the next build does with it.
 		Summary *string `json:"summary,omitempty"`
 	}
 	// UnverifiedApprovalTransport is the internal JSON transport type for UnverifiedApprovalTransport.
@@ -5777,8 +5799,8 @@ type (
 	UnverifiedApprovalTransport struct {
 		// Recorded promotion approval from the Change Card.
 		Approval *PromotionApprovalTransport `json:"approval"`
-		// Explanation of why the recorded approval could not be verified against
-		// current release binaries and how to recover.
+		// Explanation of why the recorded approval's evidence could not be verified on
+		// this read and how to recover.
 		Reason *string `json:"reason"`
 	}
 	// VerificationAttemptTransport is the internal JSON transport type for VerificationAttemptTransport.

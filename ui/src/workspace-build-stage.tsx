@@ -104,7 +104,14 @@ export function WorkspaceBuildStage({
   const autoVerifyFailure = activeAutoVerifyFailure(targetProgress);
   const startWorkers = () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } });
   const verifyNow = () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } });
-  const recovery = missingAgreementTitle ? {
+  const verificationUnreadable = phase === "verification_unreadable";
+  const recovery = verificationUnreadable ? {
+    reason: work.currentDetails?.approval === "evidence_unreadable"
+      ? "Approved, but the verification run behind this approval can't be read. Verify again, then approve the new run."
+      : "Highbay couldn’t read the latest verification result.",
+    action: "Check again",
+    recover: verifyNow,
+  } : missingAgreementTitle ? {
     reason: "Highbay could not read all request titles.",
     action: "Retry reading request titles",
     recover: onRefresh,
@@ -301,17 +308,17 @@ export function WorkspaceBuildStage({
       ) : undefined}
       controls={{
         title: buildTitle,
-        pause: onPauseBuild !== undefined && !missingAgreementTitle ? onPauseBuild : undefined,
-        resume: paused && !missingAgreementTitle
+        pause: onPauseBuild !== undefined && !missingAgreementTitle && !verificationUnreadable ? onPauseBuild : undefined,
+        resume: paused && !missingAgreementTitle && !verificationUnreadable
           ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })
           : undefined,
-        rebuild: setup.progress.state !== "preparing" && !missingAgreementTitle ? {
+        rebuild: setup.progress.state !== "preparing" && !missingAgreementTitle && !verificationUnreadable ? {
           source: activeTarget.project_branch ?? activeTarget.project_commit,
           start: () => onUpdateBuild({ operation: "rebuild_from_scratch", payload: { target_id: activeTarget.id } }),
         } : undefined,
       }}
       recovery={recovery}
-      onAddWaiting={readyAgreements.length === 0 || missingAgreementTitle ? undefined : () => onUpdateBuild({
+      onAddWaiting={readyAgreements.length === 0 || missingAgreementTitle || verificationUnreadable ? undefined : () => onUpdateBuild({
         operation: "add_to_build",
         payload: { agreements: readyAgreements, base: { kind: "current_target", target_id: activeTarget.id } },
       })}

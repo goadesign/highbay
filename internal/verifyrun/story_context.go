@@ -96,7 +96,9 @@ func (s *StoryContextState) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// UnmarshalJSON validates explicitly present context at the storage boundary.
+// UnmarshalJSON decodes explicitly present context at the storage boundary.
+// It checks shape only: acceptance policy (check) runs in Start, so a saved
+// record is never re-judged by rules that changed after it was accepted.
 // An absent request field leaves the zero value; a present malformed value fails.
 func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 	type plain StoryContext
@@ -126,13 +128,14 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 		value.plain.TestCoverage = &coverage
 	}
 	*s = StoryContext(*value.plain)
-	return s.check()
+	return nil
 }
 
 // check enforces build binding, validates recorded coverage references
 // against each scenario's candidate IDs from the recorded basis (a Studio
 // build's candidates are its flows' own), and forbids evidence on a
-// not-recorded context.
+// not-recorded context. Start calls it when a run is accepted; reading a
+// saved request never does.
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:

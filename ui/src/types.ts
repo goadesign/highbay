@@ -183,7 +183,7 @@ export interface BuildTargetProgress {
   assembled_commit?: string;
   auto_verify_failure?: AutoVerifyFailure;
   paused: boolean;
-  phase: "preparing" | "setup_blocked" | "implementing" | "verifying" | "verification_blocked" | "verification_failed" | "repairing" | "review_ready";
+  phase: "preparing" | "setup_blocked" | "implementing" | "verifying" | "verification_blocked" | "verification_unreadable" | "verification_failed" | "repairing" | "review_ready";
   previous_target?: BuildTarget;
   running_attached_workers: BuildWorker[];
   setup: BuildTargetSetup;
@@ -201,6 +201,8 @@ export interface BuildVerificationList {
   mergeable_previous_target?: VerifiedBuildTarget;
   merged_branch?: MergedBranch;
   runs: VerificationRun[];
+  unreadable_holds_approval: boolean;
+  unreadable_runs: UnreadableRun[];
 }
 
 export interface BuildVerificationProgress {
@@ -256,7 +258,7 @@ export interface BuilderVerificationReport {
 }
 
 export interface ChangeBuild {
-  build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "run_id": string; "state": "merged"; "target_id": string } | { "kept_branches": string[]; "state": "dropped" }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress } | { "change_id": string; "landing"?: BranchCommit; "request_revision": string; "run_id": string; "state": "merged"; "summary": string; "target_id": string });
+  build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "approval": "none" | "verified" | "evidence_unreadable"; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "state": "verification_unreadable" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "run_id": string; "state": "merged"; "target_id": string } | { "kept_branches": string[]; "state": "dropped" }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress } | { "change_id": string; "landing"?: BranchCommit; "request_revision": string; "run_id": string; "state": "merged"; "summary": string; "target_id": string });
   change_id: string;
   drafted_before_drop: boolean;
 }
@@ -1631,6 +1633,11 @@ export interface TraceTick {
 
 export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
+}
+
+export interface UnreadableRun {
+  accepted_at?: string;
+  run_id: string;
 }
 
 export interface UnreadableWorkspaceChange {
@@ -3850,6 +3857,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "implementing",
           "verifying",
           "verification_blocked",
+          "verification_unreadable",
           "verification_failed",
           "repairing",
           "review_ready"
@@ -3967,7 +3975,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "BuildVerificationList": {
     "type": "object",
     "required": [
-      "runs"
+      "runs",
+      "unreadable_runs",
+      "unreadable_holds_approval"
     ],
     "properties": {
       "current_target_id": {
@@ -3983,6 +3993,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/VerificationRun"
+        }
+      },
+      "unreadable_holds_approval": {
+        "type": "boolean"
+      },
+      "unreadable_runs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/UnreadableRun"
         }
       }
     },
@@ -4371,6 +4390,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "answers",
               "examples",
               "coverage_statements",
+              "approval",
               "taking",
               "state"
             ],
@@ -4380,6 +4400,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "items": {
                   "$ref": "#/$defs/ConfirmedAnswer"
                 }
+              },
+              "approval": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "verified",
+                  "evidence_unreadable"
+                ]
               },
               "base_generation": {
                 "type": "integer",
@@ -4448,6 +4476,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                         "type": "string",
                         "enum": [
                           "building"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "state"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "verification_unreadable"
                         ]
                       }
                     },
@@ -12154,6 +12197,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "idempotency_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "UnreadableRun": {
+    "type": "object",
+    "required": [
+      "run_id"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "run_id": {
         "type": "string"
       }
     },

@@ -199,7 +199,7 @@ func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client,
 	require.True(t, complete.IsError != nil && *complete.IsError, "verify_change without a build is refused")
 	assert.Contains(t, toolErrorText(complete.Content), "change \""+changeID+"\" has no build with a test writer")
 	assert.Contains(t, toolErrorText(complete.Content), "the user starts a build on the views page")
-	runs, err := verifyrun.List(runsDir, owner, changeID)
+	runs, _, err := verifyrun.List(runsDir, owner, changeID)
 	require.NoError(t, err)
 	assert.Empty(t, runs, "no run is accepted")
 }

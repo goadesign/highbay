@@ -58,6 +58,8 @@ type (
 	// never expose evaluator filesystem paths to HTTP or MCP clients.
 	studioRunReadError struct {
 		err error
+		// changeID names the affected change without exposing the run store.
+		changeID string
 	}
 )
 
@@ -96,7 +98,7 @@ func (c *ControlPlane) ApproveMerge(
 			span.RecordError(runErr.err)
 			span.SetStatus(codes.Error, "read Studio verification runs")
 			span.End()
-			return nil, errors.New("verification runs could not be read while checking Studio approval")
+			return nil, runErr
 		}
 		return nil, err
 	}
@@ -144,7 +146,7 @@ func (c *ControlPlane) ApproveMerge(
 
 // Error returns a path-free failure for callers; the cause belongs on spans.
 func (e *studioRunReadError) Error() string {
-	return "saved verification runs could not be read"
+	return fmt.Sprintf("Change %q cannot be approved yet. %s", e.changeID, unreadableVerificationRecovery)
 }
 
 // Unwrap exposes the underlying runsDir read error for errors.Is/As.
@@ -183,7 +185,7 @@ func (c *ControlPlane) readApprovalInputs(
 		if errors.Is(err, fs.ErrNotExist) {
 			return approvalInputs{}, genhighbay.MakeUnprocessable(errors.New("The selected verification run does not exist."))
 		}
-		return approvalInputs{}, &studioRunReadError{err: err}
+		return approvalInputs{}, &studioRunReadError{err: err, changeID: p.ChangeID}
 	}
 	return c.approvalInputsForRun(ctx, principal, p, verifyrun.Run{Request: req, State: observed})
 }
@@ -506,11 +508,7 @@ func (c *ControlPlane) observeSavedApproval(
 		reason := "The run saved with this approval could not be read. Verify the current candidate before approving again."
 		return unverifiedSavedApproval(card, reason), verifyrun.Request{}
 	}
-	if req.Owner != owner || req.ChangeID != card.ChangeID || req.RunID != saved.RunID ||
-		req.StoryContext.TargetID != string(saved.TargetID) ||
-		req.Plan.RequestRevision != card.RequestRevision ||
-		req.Plan.CandidateCommit != saved.CandidateCommit || req.Plan.SuiteCommit != saved.SuiteCommit ||
-		state.Kind != verifyrun.StateCompleted || !state.Report.Passed || state.Report.Digest != saved.ReportDigest {
+	if !approvalEvidenceMatches(owner, card, req, state) {
 		reason := "The saved run no longer proves the inputs named by this approval. Review the target and verify again."
 		return unverifiedSavedApproval(card, reason), verifyrun.Request{}
 	}
@@ -545,6 +543,16 @@ func (c *ControlPlane) observeSavedApproval(
 	stale := *card
 	stale.Approval = nil
 	return &stale, req
+}
+
+// approvalEvidenceMatches checks that a readable passing run still proves the
+// target, design, candidate, and tests named by the card's recorded approval.
+func approvalEvidenceMatches(owner string, card *genhighbay.ChangeCard, req verifyrun.Request, state verifyrun.State) bool {
+	saved := card.Approval
+	return req.Owner == owner && req.ChangeID == card.ChangeID && req.RunID == saved.RunID &&
+		req.StoryContext.TargetID == string(saved.TargetID) && req.Plan.RequestRevision == card.RequestRevision &&
+		req.Plan.CandidateCommit == saved.CandidateCommit && req.Plan.SuiteCommit == saved.SuiteCommit &&
+		state.Kind == verifyrun.StateCompleted && state.Report.Passed && state.Report.Digest == saved.ReportDigest
 }
 
 // unverifiedSavedApproval keeps the original approval on record without

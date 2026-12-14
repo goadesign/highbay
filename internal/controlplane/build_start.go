@@ -14,6 +14,7 @@ import (
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -92,12 +93,33 @@ func (c *ControlPlane) startNumberedBuild(
 	}
 	// The user decides against the exact open start before any copy effect.
 	c.mu.RLock()
-	open, openFound, err := c.cards.loadOpenBuild()
+	open, openFound, loadErr := c.cards.loadOpenBuild()
 	var openCard storedChangeCard
-	if err == nil && openFound {
+	if loadErr == nil && openFound {
 		openCard, err = c.ownedCard(principal, open.ChangeID)
 	}
 	c.mu.RUnlock()
+	if loadErr != nil {
+		// Starting a build is the person's action: set the unreadable
+		// history aside (reads never rename) and start empty rather than
+		// leaving the project unable to start any build again.
+		span.RecordError(loadErr)
+		c.mu.Lock()
+		asideErr := c.cards.setAsideUnreadableBuildFile()
+		if asideErr == nil {
+			open, openFound, loadErr = c.cards.loadOpenBuild()
+			if loadErr == nil && openFound {
+				openCard, err = c.ownedCard(principal, open.ChangeID)
+			}
+		}
+		c.mu.Unlock()
+		if asideErr != nil {
+			return nil, recordBuildError(span, asideErr, "set aside the unreadable build history")
+		}
+		if loadErr != nil {
+			return nil, recordBuildError(span, loadErr, "read the open build")
+		}
+	}
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the open build")
 	}
@@ -125,6 +147,14 @@ func (c *ControlPlane) startNumberedBuild(
 			file: open, inForce: buildInForce(open, openCard), storedEvaluator: c.storedEvaluator(),
 		}, base)
 		if err != nil {
+			if errors.Is(err, errBuildRunsUnreadable) {
+				// The open build's newest target has an unknown latest
+				// result: starting over it would silently discard
+				// evidence that may already have passed.
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read the open build's passed runs")
+				return nil, genhighbay.MakeConflict(errors.New("The latest verification run couldn't be read; check again before starting a new build over this one."))
+			}
 			return nil, recordBuildError(span, err, "read the open build's passed runs")
 		}
 		if isOpenTarget(openProgress) {

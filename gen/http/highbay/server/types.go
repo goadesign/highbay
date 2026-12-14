@@ -1413,6 +1413,10 @@ type ListVerificationsResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Verification runs for change_id in newest-first order.
 	Runs []*VerificationRunResponseBody `form:"runs" json:"runs" xml:"runs"`
+	// Run IDs whose saved records could not be read and are therefore missing from
+	// runs, in run ID order. Empty when every started run was read: a non-empty
+	// list means this listing is partial.
+	UnreadableRunIds []string `form:"unreadable_run_ids" json:"unreadable_run_ids" xml:"unreadable_run_ids"`
 }
 
 // ApproveMergeResponseBody is the type of the "highbay" service
@@ -2690,8 +2694,9 @@ type AddToBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -2720,8 +2725,9 @@ type PauseBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -2750,8 +2756,9 @@ type ResumeBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -2780,8 +2787,9 @@ type FinishBuildSetupResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -2810,8 +2818,9 @@ type StartBuildWorkersResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -2840,8 +2849,9 @@ type CheckBuildWorkingCopyResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -2998,8 +3008,9 @@ type RebuildFromScratchResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -3071,6 +3082,14 @@ type ListTargetVerificationsResponseBody struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
+	// Saved runs of this build whose records could not be read and are therefore
+	// missing from runs, in run ID order. Empty when every started run of this
+	// build was read: a non-empty list means this history is partial.
+	UnreadableRuns []*UnreadableRunResponseBody `form:"unreadable_runs" json:"unreadable_runs" xml:"unreadable_runs"`
+	// True when a damaged run for the requested target can be its latest accepted
+	// verification. Approve merge waits for the owner to verify that target again.
+	// Earlier damage and damage without a target do not hold approval.
+	UnreadableHoldsApproval bool `form:"unreadable_holds_approval" json:"unreadable_holds_approval" xml:"unreadable_holds_approval"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -3083,8 +3102,9 @@ type RunChecksAgainResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -12032,8 +12052,8 @@ type AgentWrittenTestsResponseBody struct {
 type UnverifiedApprovalResponseBody struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *PromotionApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
@@ -13536,7 +13556,9 @@ type WorkspaceVerdictResponseBody struct {
 type UnreadableWorkspaceChangeResponseBody struct {
 	// Identifier of the owner's matching brief, when it can be established.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established.
+	// The matching owner's brief's first line, when it can be established; for the
+	// build-history row, the sentence describing what could not be read and what
+	// starting the next build does with it.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
@@ -13570,8 +13592,9 @@ type BuildTargetProgressResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
@@ -13957,8 +13980,13 @@ type ChangeSummaryResponseBody struct {
 	// Current request_revision of the Change Card.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// The Change Card's most recently accepted verification run; absent when none
-	// was started.
+	// was started, and absent while verification_unreadable is true.
 	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// True when Highbay cannot read this Change Card's latest verification or its
+	// verification history, so latest_verification is absent. Start verification
+	// again for this change to provide fresh evidence. False when the newest run
+	// reads normally or no run was started.
+	VerificationUnreadable bool `form:"verification_unreadable" json:"verification_unreadable" xml:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -14224,12 +14252,16 @@ type StartedBuildResponseBody struct {
 	// The waiver and later review evidence for this build's agreement, when the
 	// agreement is still in force and the person waived review.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// Whether the user has taken this build: building until a verification of it
-	// passes; passed with the commits to merge; merged once the branch checked out
-	// in the project folder holds the commits of one passed run, the builder's
-	// and, for written tests, the tests'; dropped once the user dropped it. A
-	// project has one open build, and another change is built only once it is
-	// merged or dropped.
+	// The current target's recorded approval: none before approval, verified when
+	// the approved verification still supplies its recorded evidence, or
+	// evidence_unreadable when the approval stands but its verification evidence
+	// cannot be read or matched.
+	Approval string `form:"approval" json:"approval" xml:"approval"`
+	// Whether the user has taken this build: building until a verification passes,
+	// verification_unreadable when the latest result cannot be read, passed with
+	// the commits to merge, merged once the project's checked-out branch holds the
+	// commits of one passed run, or dropped after the user drops it. The project
+	// can start a new build after the open build is merged or dropped.
 	Taking BuildDispositionResponseBody `form:"taking" json:"taking" xml:"taking"`
 }
 
@@ -14399,6 +14431,11 @@ type TestCoverageStatementResponseBody struct {
 
 // BuildBuildingResponseBody is used to define fields on response body types.
 type BuildBuildingResponseBody struct {
+}
+
+// BuildVerificationUnreadableResponseBody is used to define fields on response
+// body types.
+type BuildVerificationUnreadableResponseBody struct {
 }
 
 // BuildPassedResponseBody is used to define fields on response body types.
@@ -14770,6 +14807,15 @@ type MergedBranchResponseBody struct {
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// Full commit ID on that branch.
 	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
+}
+
+// UnreadableRunResponseBody is used to define fields on response body types.
+type UnreadableRunResponseBody struct {
+	// Run ID of the unreadable saved run.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// When the unreadable run was accepted, when its damaged record still names
+	// the time. Absent for a record that is not valid JSON.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 }
 
 // VerificationReviewResponseBody is used to define fields on response body
@@ -18366,11 +18412,12 @@ func (u *BriefSubmissionStateResponseBody) UnmarshalJSON(data []byte) error {
 
 // BuildDispositionResponseBody holds exactly one of its branch values.
 type BuildDispositionResponseBody struct {
-	kind     BuildDispositionResponseBodyKind
-	building *BuildBuildingResponseBody
-	passed   *BuildPassedResponseBody
-	merged   *BuildMergedResponseBody
-	dropped  *BuildDroppedResponseBody
+	kind                   BuildDispositionResponseBodyKind
+	building               *BuildBuildingResponseBody
+	verificationUnreadable *BuildVerificationUnreadableResponseBody
+	passed                 *BuildPassedResponseBody
+	merged                 *BuildMergedResponseBody
+	dropped                *BuildDroppedResponseBody
 }
 
 // BuildDispositionResponseBodyKind records which BuildDispositionResponseBody branch is selected.
@@ -18379,6 +18426,8 @@ type BuildDispositionResponseBodyKind string
 const (
 	// BuildDispositionResponseBodyKindBuilding identifies the building branch.
 	BuildDispositionResponseBodyKindBuilding BuildDispositionResponseBodyKind = "building"
+	// BuildDispositionResponseBodyKindVerificationUnreadable identifies the verification_unreadable branch.
+	BuildDispositionResponseBodyKindVerificationUnreadable BuildDispositionResponseBodyKind = "verification_unreadable"
 	// BuildDispositionResponseBodyKindPassed identifies the passed branch.
 	BuildDispositionResponseBodyKindPassed BuildDispositionResponseBodyKind = "passed"
 	// BuildDispositionResponseBodyKindMerged identifies the merged branch.
@@ -18413,6 +18462,30 @@ func (u *BuildDispositionResponseBody) SetBuilding(v *BuildBuildingResponseBody)
 	*u = BuildDispositionResponseBody{
 		kind:     BuildDispositionResponseBodyKindBuilding,
 		building: v,
+	}
+}
+
+// NewBuildDispositionResponseBodyVerificationUnreadable constructs BuildDispositionResponseBody with the verification_unreadable branch set.
+func NewBuildDispositionResponseBodyVerificationUnreadable(v *BuildVerificationUnreadableResponseBody) BuildDispositionResponseBody {
+	return BuildDispositionResponseBody{
+		kind:                   BuildDispositionResponseBodyKindVerificationUnreadable,
+		verificationUnreadable: v,
+	}
+}
+
+// AsVerificationUnreadable returns the value when the verification_unreadable branch is selected.
+func (u BuildDispositionResponseBody) AsVerificationUnreadable() (_ *BuildVerificationUnreadableResponseBody, ok bool) {
+	if u.kind != BuildDispositionResponseBodyKindVerificationUnreadable {
+		return
+	}
+	return u.verificationUnreadable, true
+}
+
+// SetVerificationUnreadable selects the verification_unreadable branch and stores v.
+func (u *BuildDispositionResponseBody) SetVerificationUnreadable(v *BuildVerificationUnreadableResponseBody) {
+	*u = BuildDispositionResponseBody{
+		kind:                   BuildDispositionResponseBodyKindVerificationUnreadable,
+		verificationUnreadable: v,
 	}
 }
 
@@ -18501,6 +18574,7 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
 			string(BuildDispositionResponseBodyKindDropped),
@@ -18510,6 +18584,11 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
 		}
 		return u.building, nil
+	case BuildDispositionResponseBodyKindVerificationUnreadable:
+		if u.verificationUnreadable == nil {
+			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
+		}
+		return u.verificationUnreadable, nil
 	case BuildDispositionResponseBodyKindPassed:
 		if u.passed == nil {
 			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
@@ -18528,6 +18607,7 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
 			string(BuildDispositionResponseBodyKindDropped),
@@ -18596,6 +18676,12 @@ func (u *BuildDispositionResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetBuilding(v)
+	case string(BuildDispositionResponseBodyKindVerificationUnreadable):
+		var v *BuildVerificationUnreadableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerificationUnreadable(v)
 	case string(BuildDispositionResponseBodyKindPassed):
 		var v *BuildPassedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -18620,6 +18706,7 @@ func (u *BuildDispositionResponseBody) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
 			string(BuildDispositionResponseBodyKindDropped),
@@ -30645,6 +30732,14 @@ func NewListVerificationsResponseBody(res *highbay.VerificationListResult) *List
 	} else {
 		body.Runs = []*VerificationRunResponseBody{}
 	}
+	if res.UnreadableRunIds != nil {
+		body.UnreadableRunIds = make([]string, len(res.UnreadableRunIds))
+		for i, val := range res.UnreadableRunIds {
+			body.UnreadableRunIds[i] = val
+		}
+	} else {
+		body.UnreadableRunIds = []string{}
+	}
 	return body
 }
 
@@ -33830,7 +33925,9 @@ func NewVerifyBuildTargetResponseBody(res *highbay.VerificationRun) *VerifyBuild
 // the result of the "list_target_verifications" endpoint of the "highbay"
 // service.
 func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) *ListTargetVerificationsResponseBody {
-	body := &ListTargetVerificationsResponseBody{}
+	body := &ListTargetVerificationsResponseBody{
+		UnreadableHoldsApproval: res.UnreadableHoldsApproval,
+	}
 	if res.CurrentTargetID != nil {
 		currentTargetID := string(*res.CurrentTargetID)
 		body.CurrentTargetID = &currentTargetID
@@ -33852,6 +33949,18 @@ func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) 
 	}
 	if res.MergedBranch != nil {
 		body.MergedBranch = marshalHighbayMergedBranchToMergedBranchResponseBody(res.MergedBranch)
+	}
+	if res.UnreadableRuns != nil {
+		body.UnreadableRuns = make([]*UnreadableRunResponseBody, len(res.UnreadableRuns))
+		for i, val := range res.UnreadableRuns {
+			if val == nil {
+				body.UnreadableRuns[i] = nil
+				continue
+			}
+			body.UnreadableRuns[i] = marshalHighbayUnreadableRunToUnreadableRunResponseBody(val)
+		}
+	} else {
+		body.UnreadableRuns = []*UnreadableRunResponseBody{}
 	}
 	return body
 }

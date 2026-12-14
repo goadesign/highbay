@@ -46,7 +46,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -490,99 +489,6 @@ func Read(root, runID string) (Request, State, error) {
 	return req, state, nil
 }
 
-// List returns the saved verification runs under root whose request.json names
-// owner and changeID, ordered by AcceptedAt descending and tie-broken by RunID
-// ascending. A missing root directory returns nil, nil because Start creates
-// root on the first accepted run. A run directory without request.json has no
-// published request in this enumeration snapshot and is skipped; any corrupt
-// or unreadable published request.json returns an error so List never claims
-// complete coverage after skipping a damaged record. Only matching
-// (owner, changeID) runs have their lock, result.json, or report inspected.
-func List(root, owner, changeID string) ([]Run, error) {
-	if strings.TrimSpace(owner) == "" {
-		return nil, errors.New("run owner is required")
-	}
-	if strings.TrimSpace(changeID) == "" {
-		return nil, errors.New("change_id is required")
-	}
-	return matchingRuns(root, func(req Request) bool {
-		return req.Owner == owner && req.ChangeID == changeID
-	})
-}
-
-// ListBuild returns the saved runs for one exact numbered build across all its
-// targets. Only matching requests have their output inspected.
-func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, error) {
-	if owner == "" || number < 1 || startedAt.IsZero() {
-		return nil, errors.New("a build owner, number and start time are required")
-	}
-	return matchingRuns(root, func(req Request) bool {
-		return req.Owner == owner && req.StoryContext.BuildNumber == number &&
-			req.StoryContext.BuildStartedAt.Equal(startedAt) && !req.AcceptedAt.Before(startedAt)
-	})
-}
-
-// matchingRuns reads state only for the requests admitted by match.
-func matchingRuns(root string, match func(Request) bool) ([]Run, error) {
-	reqs, err := publishedRequests(root, match)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(reqs, newestFirst)
-	runs := make([]Run, 0, len(reqs))
-	for _, req := range reqs {
-		state, err := readState(filepath.Join(root, req.RunID), req)
-		if err != nil {
-			return nil, err
-		}
-		runs = append(runs, Run{Request: req, State: state})
-	}
-	return runs, nil
-}
-
-// LatestTargetRequest returns the newest accepted request for the owner's
-// exact target without opening any report or worker result.
-func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
-	requests, err := publishedRequests(root, func(req Request) bool {
-		return req.Owner == owner && req.StoryContext.TargetID == targetID
-	})
-	if err != nil || len(requests) == 0 {
-		return Request{}, false, err
-	}
-	return slices.MinFunc(requests, newestFirst), true, nil
-}
-
-// LatestByChange returns, keyed by change ID, the newest saved run of each of
-// owner's changes under root: the run List would return first for that
-// change. It reads root once, however many changes owner has, so a caller
-// listing every change does not scan root per change. Missing root, runs
-// without request.json, and damaged requests behave as in List. Only the
-// returned runs have their lock, result.json, or report inspected.
-func LatestByChange(root, owner string) (map[string]Run, error) {
-	if strings.TrimSpace(owner) == "" {
-		return nil, errors.New("run owner is required")
-	}
-	reqs, err := publishedRequests(root, func(req Request) bool { return req.Owner == owner })
-	if err != nil {
-		return nil, err
-	}
-	newest := make(map[string]Request)
-	for _, req := range reqs {
-		if current, ok := newest[req.ChangeID]; !ok || newestFirst(req, current) < 0 {
-			newest[req.ChangeID] = req
-		}
-	}
-	latest := make(map[string]Run, len(newest))
-	for changeID, req := range newest {
-		state, err := readState(filepath.Join(root, req.RunID), req)
-		if err != nil {
-			return nil, err
-		}
-		latest[changeID] = Run{Request: req, State: state}
-	}
-	return latest, nil
-}
-
 // RunsInUse reports whether a verification supervisor still holds a run lock.
 // The caller must prevent new runs from being accepted while acting on an idle
 // result. A missing root or an unpublished directory without a lock is idle.
@@ -783,7 +689,7 @@ func decodeResult(raw []byte) (Result, error) {
 	return Result{}, fmt.Errorf("run result %s is inconsistent", raw)
 }
 
-// readRequest strictly decodes the run's request.json and validates its
+// readRequest decodes the run's request.json and validates its
 // directory identity, owner, and acceptance time. Once Decode succeeds, req is
 // returned alongside any validation error so callers can still check req.Owner
 // before reporting read failures.
@@ -795,15 +701,47 @@ func readRequest(dir string) (Request, error) {
 	return decodeRequest(filepath.Base(dir), raw)
 }
 
-// decodeRequest decodes raw request.json bytes for wantRunID and
-// validates its directory identity, owner, acceptance time and test source.
-// Once Decode succeeds, req is returned alongside any validation error so
-// callers can still check req.Owner before reporting read failures.
+// runIdentity contains the fields that attribute a damaged record to its
+// owner, change, target, and build. decodeRequest reads them only when it
+// cannot decode the saved request.
+type runIdentity struct {
+	RunID        string    `json:"run_id"`
+	Owner        string    `json:"owner"`
+	ChangeID     string    `json:"change_id"`
+	AcceptedAt   time.Time `json:"accepted_at"`
+	ReplaysRunID string    `json:"replays_run_id"`
+	StoryContext struct {
+		TargetID       string    `json:"target_id"`
+		BuildNumber    int       `json:"build_number"`
+		BuildStartedAt time.Time `json:"build_started_at"`
+	} `json:"story_context"`
+}
+
+// decodeRequest reads a saved request, ignoring removed fields in its JSON
+// envelope and checking its directory identity, owner, and acceptance time.
+// Start applies the acceptance policy before saving the record. On a read
+// error, the result carries any decoded identity so listings can report
+// the damaged run to its owner.
 func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	var req Request
 	if err := dec.Decode(&req); err != nil {
-		return Request{}, fmt.Errorf("decode run request: %w", err)
+		var identity runIdentity
+		if idErr := json.Unmarshal(raw, &identity); idErr == nil {
+			req = Request{
+				RunID:        identity.RunID,
+				Owner:        identity.Owner,
+				ChangeID:     identity.ChangeID,
+				AcceptedAt:   identity.AcceptedAt,
+				ReplaysRunID: identity.ReplaysRunID,
+				StoryContext: StoryContext{
+					TargetID:       identity.StoryContext.TargetID,
+					BuildNumber:    identity.StoryContext.BuildNumber,
+					BuildStartedAt: identity.StoryContext.BuildStartedAt,
+				},
+			}
+		}
+		return req, fmt.Errorf("decode run request: %w", err)
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return req, errors.New("decode run request: unexpected trailing data")
@@ -811,21 +749,12 @@ func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	if !runIDPattern.MatchString(req.RunID) || req.RunID != wantRunID {
 		return req, fmt.Errorf("decode run request: run_id %q does not match directory %q", req.RunID, wantRunID)
 	}
-	if err := checkReplayIdentity(req); err != nil {
-		return req, fmt.Errorf("decode run request: %w", err)
-	}
 	if strings.TrimSpace(req.Owner) == "" {
 		req.Owner = ""
 		return req, errors.New("decode run request: owner is required")
 	}
 	if req.AcceptedAt.IsZero() {
 		return req, errors.New("decode run request: accepted_at is required")
-	}
-	if err := req.Plan.Tests.Check(); err != nil {
-		return req, fmt.Errorf("decode run request: %w", err)
-	}
-	if req.StoryContext.TestCoverage != nil && req.Plan.Tests != verify.TestsWritten {
-		return req, errors.New("decode run request: only written-test runs may carry test-writer coverage evidence")
 	}
 	return req, nil
 }
@@ -948,44 +877,4 @@ func stopOnRequest(pgid int, timeout time.Duration, signals <-chan os.Signal, ex
 	case <-grace.C:
 		stopGroup(pgid)
 	}
-}
-
-// publishedRequests reads published build and standalone runs under root in one
-// pass and returns those keep accepts. Replays are read by exact ID. A missing root returns nil, nil; a
-// run directory without request.json is skipped as not yet published; any
-// other unreadable or invalid request.json fails the read.
-func publishedRequests(root string, keep func(Request) bool) ([]Request, error) {
-	entries, err := os.ReadDir(root)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read runs directory: %w", err)
-	}
-	var reqs []Request
-	for _, entry := range entries {
-		if !entry.IsDir() || !runIDPattern.MatchString(entry.Name()) {
-			continue
-		}
-		req, err := readRequest(filepath.Join(root, entry.Name()))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		if req.ReplaysRunID == "" && keep(req) {
-			reqs = append(reqs, req)
-		}
-	}
-	return reqs, nil
-}
-
-// newestFirst orders requests by AcceptedAt descending, tie-broken by RunID
-// ascending.
-func newestFirst(a, b Request) int {
-	if byTime := b.AcceptedAt.Compare(a.AcceptedAt); byTime != 0 {
-		return byTime
-	}
-	return strings.Compare(a.RunID, b.RunID)
 }

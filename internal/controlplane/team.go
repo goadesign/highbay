@@ -824,10 +824,13 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		build := *open
 		saved := build.file
 		var runs []verifyrun.Run
+		var damaged []verifyrun.DamagedRun
 		anyPassed := false
 		if c.runsDir != "" {
 			var err error
-			runs, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
+			// Readable runs inform delivery. Unknown latest evidence
+			// blocks work derived from an older result.
+			runs, damaged, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
 			if err != nil {
 				return TeamAssignments{}, err
 			}
@@ -862,7 +865,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					break
 				}
 			}
-			if failed := c.builderRepairRun(build, runs); failed != nil {
+			if failed := c.builderRepairRun(build, runs); failed != nil && !targetLatestUnknown(runs, damaged, saved) {
 				var err error
 				repairUnread, err = studioVerificationRepairUnread(saved, build.record, *failed)
 				if err != nil {
@@ -872,7 +875,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 		} else if !saved.TestWriterOnly {
 			work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: build}
-			builderWork = !c.builderAfterCheck(work, runs).waiting()
+			builderWork = !c.builderAfterCheck(work, runs, damaged).waiting()
 		}
 		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
 			result.WorkerTasks = make(map[string]BuildWork, len(saved.WorkerSlots)+1)
@@ -966,10 +969,10 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		// A historical pass may be merged after agreement or test inputs change.
 		// Merge completion belongs to the build, independently of current work.
 		state, err := c.startedBuild(ctx, c.team.Owner, build)
-		if err != nil {
+		if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
 			return TeamAssignments{}, err
 		}
-		result.Merged = state.Taking.Kind() == genhighbay.BuildDispositionKindMerged
+		result.Merged = err == nil && state.Taking.Kind() == genhighbay.BuildDispositionKindMerged
 		if result.Merged {
 			result.BuilderHasWork = false
 			result.TestWriterHasWork = false

@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,9 +115,9 @@ func TestRebuildFromScratch(t *testing.T) {
 	assert.FileExists(t, filepath.Join(repo, "operator.txt"))
 }
 
-// TestVerifyBuildTargetRecordsCurrentInputs verifies that the owner's check
-// binds a fresh run to the saved candidate and that an obsolete target cannot
-// start another check.
+// TestVerifyBuildTargetRecordsCurrentInputs verifies that the owner can
+// produce fresh evidence for the exact saved candidate when the previous
+// result is damaged. An obsolete target cannot start a check.
 func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
@@ -131,6 +132,18 @@ func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 	saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &build})
 	user := asCaller("alice@example.com", CallerUser)
 	request := &genhighbay.VerifyBuildTargetPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
+	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, f.req.RunID, "result.json"), []byte("{"), 0o600))
+	listRequest := &genhighbay.ListTargetVerificationsPayload{TargetID: request.TargetID}
+	before, err := f.cp.ListTargetVerifications(user, listRequest)
+	require.NoError(t, err)
+	assert.True(t, before.UnreadableHoldsApproval)
+
+	stale := *request
+	stale.TargetID = genhighbay.BuildTargetID(strings.Repeat("f", 32))
+	_, err = f.cp.VerifyBuildTarget(user, &stale)
+	var changed *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &changed)
+	assert.Equal(t, request.TargetID, changed.Target.ID)
 
 	run, err := f.cp.VerifyBuildTarget(user, request)
 	require.NoError(t, err)
@@ -144,16 +157,13 @@ func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 	assert.Equal(t, f.req.StoryContext.Agreements, saved.StoryContext.Agreements)
 	assert.Equal(t, []string{"orders"}, saved.StoryContext.CheckedServices)
 
-	stale := *request
-	stale.TargetID = genhighbay.BuildTargetID(strings.Repeat("f", 32))
-	_, err = f.cp.VerifyBuildTarget(user, &stale)
-	var changed *genhighbay.BuildTargetChanged
-	require.ErrorAs(t, err, &changed)
-	assert.Equal(t, request.TargetID, changed.Target.ID)
-	history, err := f.cp.ListTargetVerifications(user, &genhighbay.ListTargetVerificationsPayload{TargetID: request.TargetID})
+	history, err := f.cp.ListTargetVerifications(user, listRequest)
 	require.NoError(t, err)
-	require.Len(t, history.Runs, 2)
+	assert.False(t, history.UnreadableHoldsApproval)
+	require.Len(t, history.Runs, 1)
 	assert.Equal(t, run.RunID, history.Runs[0].RunID)
+	require.Len(t, history.UnreadableRuns, 1)
+	assert.Equal(t, f.req.RunID, history.UnreadableRuns[0].RunID)
 }
 
 // TestApproveAndMergeExistingSuite binds approval and merge to the committed

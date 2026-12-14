@@ -16,12 +16,18 @@ import (
 // targetProgress uses the same run history that supplied the build disposition.
 // The saved setup, pause, and assignment are independent of any failed attempt.
 func (c *ControlPlane) targetProgress(
-	build buildFile, record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run, reviewReady bool,
+	build buildFile, record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run,
+	disposition genhighbay.BuildDispositionKind,
 ) (*genhighbay.BuildTargetProgress, error) {
 	progress := build.targetProgress(team)
 	if progress == nil || progress.Phase != "implementing" {
 		return progress, nil
 	}
+	if disposition == genhighbay.BuildDispositionKindVerificationUnreadable {
+		progress.Phase = "verification_unreadable"
+		return progress, nil
+	}
+	reviewReady := disposition == genhighbay.BuildDispositionKindPassed
 	var latest, repair *genhighbay.VerificationAttempt
 	var currentRunning, currentFailed bool
 	for i, run := range runs {

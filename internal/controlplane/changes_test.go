@@ -101,9 +101,11 @@ func TestListChangesKeepsBriefOrder(t *testing.T) {
 	assert.Equal(t, relisted.Version, again.Version, "an unchanged list keeps its version")
 }
 
-// TestListChangesRecordsWhyARunCouldNotBeRead damages one saved run and
-// checks that the list fails with a message naming only the kind of record
-// that could not be read, while the span keeps the cause.
+// TestListChangesRecordsWhyARunCouldNotBeRead damages one change's saved run
+// and checks that the list still returns every change: the damaged change is
+// marked verification_unreadable with no latest_verification, the healthy
+// change keeps its latest run, and the span keeps why the record could not
+// be read.
 func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
@@ -113,13 +115,28 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	cp := newControlPlane(t, Options{TracerProvider: provider, RunsDir: runsDir})
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
 	mustPropose(t, cp, alice, "chg-a", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	second := mustPropose(t, cp, alice, "chg-b", "Refunds over $50 wait for a manager.", refundAnalysis("Refunds over $50 wait for a manager."))
+	writeListedRun(t, runsDir, "alice@example.com", second, "22222222222222222222222222222222", time.Date(2026, 10, 2, 9, 0, 0, 0, time.UTC), true)
+	// chg-a's saved run names another run ID than its folder: damaged, but
+	// still attributable to chg-a from its partially decoded request.
 	damaged := filepath.Join(runsDir, "33333333333333333333333333333333")
 	require.NoError(t, os.MkdirAll(damaged, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(damaged, "request.json"), []byte(`{"secret_host_path":"/var/lib/secret`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(damaged, "request.json"),
+		[]byte(`{"run_id":"44444444444444444444444444444444","owner":"alice@example.com","change_id":"chg-a","accepted_at":"2026-10-03T09:00:00Z"}`), 0o600))
 
-	_, err := cp.ListChanges(alice)
-	require.Error(t, err)
-	assert.Equal(t, "list changes: saved verification records could not be read", err.Error())
+	list, err := cp.ListChanges(alice)
+	require.NoError(t, err, "one damaged run no longer refuses the whole list")
+	require.Len(t, list.Changes, 2)
+	healthy := list.Changes[0]
+	require.Equal(t, "chg-b", healthy.ChangeID)
+	require.NotNil(t, healthy.LatestVerification, "the healthy change keeps its latest run")
+	assert.Equal(t, "22222222222222222222222222222222", healthy.LatestVerification.RunID)
+	assert.False(t, healthy.VerificationUnreadable)
+	marked := list.Changes[1]
+	require.Equal(t, "chg-a", marked.ChangeID)
+	assert.True(t, marked.VerificationUnreadable, "the damaged change is marked")
+	assert.Nil(t, marked.LatestVerification, "no latest run is claimed from a damaged record")
+
 	var listed []sdktrace.ReadOnlySpan
 	for _, span := range exporter.GetSpans().Snapshots() {
 		if span.Name() == "highbay.controlplane.list_changes" {
@@ -135,7 +152,119 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 			cause = attr.Value.AsString()
 		}
 	}
-	assert.Contains(t, cause, "decode run request", "the span keeps why the record could not be read")
+	assert.Contains(t, cause, "does not match directory", "the span keeps why the record could not be read")
+}
+
+// TestListChangesDegradesHeldBuildDamagePerChange checks that damage to the
+// only result marks the change without hiding its open target or approval.
+func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+	readBuild := func() *genhighbay.StartedBuild {
+		t.Helper()
+		got, err := f.cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
+		require.NoError(t, err)
+		started, ok := got.Build.AsStarted()
+		require.True(t, ok)
+		return started
+	}
+	assert.Equal(t, "none", readBuild().Approval)
+	approved, err := f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	require.NoError(t, err)
+	require.NotNil(t, approved.Approval)
+	assert.Equal(t, "verified", readBuild().Approval)
+	before, err := f.cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, before.OpenBuild)
+	require.NotNil(t, before.OpenBuild.TargetProgress)
+	targetID := before.OpenBuild.TargetProgress.Target.ID
+	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, f.req.RunID, "result.json"), []byte("{"), 0o600))
+
+	list, err := f.cp.ListChanges(user)
+	require.NoError(t, err, "held build damage degrades this change instead of refusing the whole list")
+	require.Len(t, list.Changes, 1)
+	assert.Equal(t, f.card.ChangeID, list.Changes[0].ChangeID)
+	assert.True(t, list.Changes[0].VerificationUnreadable)
+	assert.Nil(t, list.Changes[0].LatestVerification)
+
+	workspace, err := f.cp.GetWorkspace(user)
+	require.NoError(t, err)
+	if assert.NotNil(t, workspace.OpenBuild, "the browser needs the same open target to offer verification again") {
+		if assert.NotNil(t, workspace.OpenBuild.TargetProgress) {
+			assert.Equal(t, targetID, workspace.OpenBuild.TargetProgress.Target.ID)
+			assert.Equal(t, "verification_unreadable", workspace.OpenBuild.TargetProgress.Phase)
+		}
+	}
+	started := readBuild()
+	assert.Equal(t, genhighbay.BuildDispositionKindVerificationUnreadable, started.Taking.Kind())
+	require.NotNil(t, started.TargetProgress)
+	assert.Equal(t, "verification_unreadable", started.TargetProgress.Phase)
+	assert.Equal(t, "evidence_unreadable", started.Approval)
+
+	newRun := writeTargetVerificationFixture(t, f.cp, mustOpenBuildFile(t, f.cp), f.report)
+	assert.Equal(t, "evidence_unreadable", readBuild().Approval, "the new run cannot replace the recorded approval")
+	request := reviewApprovalPayload(f)
+	request.RunID = newRun.RunID
+	reapproved, err := f.cp.ApproveMerge(user, request)
+	require.NoError(t, err)
+	require.NotNil(t, reapproved.Approval)
+	assert.Equal(t, newRun.RunID, reapproved.Approval.RunID)
+	assert.Equal(t, "verified", readBuild().Approval)
+}
+
+// TestOpenBuildRemainsVisibleWhenRunsCannotBeListed uses a file where the
+// runs directory belongs, so there is a portable read failure even as root.
+func TestOpenBuildRemainsVisibleWhenRunsCannotBeListed(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+	keptRuns := filepath.Join(t.TempDir(), "runs")
+	require.NoError(t, os.Rename(f.cfg.RunsDir, keptRuns))
+	require.NoError(t, os.WriteFile(f.cfg.RunsDir, []byte("not a directory"), 0o600))
+
+	workspace, err := f.cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.OpenBuild)
+	require.NotNil(t, workspace.OpenBuild.TargetProgress)
+	assert.Equal(t, f.req.StoryContext.TargetID, string(workspace.OpenBuild.TargetProgress.Target.ID))
+	assert.Equal(t, "verification_unreadable", workspace.OpenBuild.TargetProgress.Phase)
+	built, err := f.cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	started, ok := built.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.BuildDispositionKindVerificationUnreadable, started.Taking.Kind())
+	_, err = f.cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID)})
+	assert.ErrorContains(t, err, unreadableVerificationRecovery)
+}
+
+// TestListVerificationsMarksUnreadableRuns checks that list_verifications
+// lists the readable runs of a change beside the IDs of its damaged runs in
+// unreadable_run_ids, and reports an empty (non-nil) list when complete.
+func TestListVerificationsMarksUnreadableRuns(t *testing.T) {
+	t.Parallel()
+	runsDir := t.TempDir()
+	cp := newControlPlane(t, Options{RunsDir: runsDir})
+	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
+	card := mustPropose(t, cp, alice, "chg-a", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	writeListedRun(t, runsDir, "alice@example.com", card, "22222222222222222222222222222222", time.Date(2026, 10, 2, 9, 0, 0, 0, time.UTC), true)
+
+	complete, err := cp.ListVerifications(alice, &genhighbay.ListVerificationsPayload{ChangeID: "chg-a"})
+	require.NoError(t, err)
+	require.Len(t, complete.Runs, 1)
+	assert.NotNil(t, complete.UnreadableRunIds, "a complete listing encodes an empty list, not an absent one")
+	assert.Empty(t, complete.UnreadableRunIds)
+
+	damagedID := "33333333333333333333333333333333"
+	dir := filepath.Join(runsDir, damagedID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"),
+		[]byte(`{"run_id":"44444444444444444444444444444444","owner":"alice@example.com","change_id":"chg-a","accepted_at":"2026-10-03T09:00:00Z"}`), 0o600))
+
+	partial, err := cp.ListVerifications(alice, &genhighbay.ListVerificationsPayload{ChangeID: "chg-a"})
+	require.NoError(t, err, "one damaged run no longer refuses the whole list")
+	require.Len(t, partial.Runs, 1, "the readable run still lists")
+	assert.Equal(t, []string{damagedID}, partial.UnreadableRunIds, "the damaged run is named, so the listing reads as partial")
 }
 
 // TestListChangesSaysWhetherApprovalIsAvailable lists the same empty project

@@ -235,8 +235,8 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Attribute("target", BuildTarget, "Newest accepted target, including one whose setup is still underway.")
 	Attribute("previous_target", BuildTarget, "Earlier published target when workers are still on it while the newest target is prepared.")
 	Attribute("setup", BuildTargetSetup, "The saved setup outcome for the newest target.")
-	Attribute("phase", String, "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.", func() {
-		Enum("preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready")
+	Attribute("phase", String, "Work the build is doing or the next outcome the owner can act on. In verification_unreadable, the latest result could not be read and the owner can verify the current target again. Pause is recorded independently.", func() {
+		Enum("preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready")
 	})
 	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
@@ -257,6 +257,17 @@ var VerifiedBuildTarget = Type("VerifiedBuildTarget", func() {
 	Required("target", "run_id", "candidate_commit", "report_digest")
 })
 
+// UnreadableRun names one saved verification run whose record could not be
+// read, beside the readable runs it is missing from.
+var UnreadableRun = Type("UnreadableRun", func() {
+	Description("One saved verification run whose record could not be read and is therefore missing from the readable runs beside it. Its acceptance time is present when the damaged record's identity still names it.")
+	Attribute("run_id", String, "Run ID of the unreadable saved run.")
+	Attribute("accepted_at", String, "When the unreadable run was accepted, when its damaged record still names the time. Absent for a record that is not valid JSON.", func() {
+		Format(FormatDateTime)
+	})
+	Required("run_id")
+})
+
 // BuildVerificationList shows the run history of one numbered build.
 var BuildVerificationList = Type("BuildVerificationList", func() {
 	Description("Saved runs for the build containing the requested target, newest first, including runs for earlier targets in the same build.")
@@ -264,7 +275,9 @@ var BuildVerificationList = Type("BuildVerificationList", func() {
 	Attribute("runs", ArrayOf(VerificationRun), "Saved verification runs for this numbered build, in descending acceptance order.")
 	Attribute("mergeable_previous_target", VerifiedBuildTarget, "An earlier passed target the owner can explicitly approve and land while this build is open.")
 	Attribute("merged_branch", MergedBranch, "Branch, commit, and passed run of the selected target when Highbay can observe its exact merge.")
-	Required("runs")
+	Attribute("unreadable_runs", ArrayOf(UnreadableRun), "Saved runs of this build whose records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.")
+	Attribute("unreadable_holds_approval", Boolean, "True when a damaged run for the requested target can be its latest accepted verification. Approve merge waits for the owner to verify that target again. Earlier damage and damage without a target do not hold approval.")
+	Required("runs", "unreadable_runs", "unreadable_holds_approval")
 })
 
 // BuildTargetChanged gives the owner the accepted membership to review.

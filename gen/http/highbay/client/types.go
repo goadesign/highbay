@@ -1413,6 +1413,10 @@ type ListVerificationsResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Verification runs for change_id in newest-first order.
 	Runs []*VerificationRunResponseBody `form:"runs,omitempty" json:"runs,omitempty" xml:"runs,omitempty"`
+	// Run IDs whose saved records could not be read and are therefore missing from
+	// runs, in run ID order. Empty when every started run was read: a non-empty
+	// list means this listing is partial.
+	UnreadableRunIds []string `form:"unreadable_run_ids,omitempty" json:"unreadable_run_ids,omitempty" xml:"unreadable_run_ids,omitempty"`
 }
 
 // ApproveMergeResponseBody is the type of the "highbay" service
@@ -2690,8 +2694,9 @@ type AddToBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -2720,8 +2725,9 @@ type PauseBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -2750,8 +2756,9 @@ type ResumeBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -2780,8 +2787,9 @@ type FinishBuildSetupResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -2810,8 +2818,9 @@ type StartBuildWorkersResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -2840,8 +2849,9 @@ type CheckBuildWorkingCopyResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -2998,8 +3008,9 @@ type RebuildFromScratchResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -3071,6 +3082,14 @@ type ListTargetVerificationsResponseBody struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
+	// Saved runs of this build whose records could not be read and are therefore
+	// missing from runs, in run ID order. Empty when every started run of this
+	// build was read: a non-empty list means this history is partial.
+	UnreadableRuns []*UnreadableRunResponseBody `form:"unreadable_runs,omitempty" json:"unreadable_runs,omitempty" xml:"unreadable_runs,omitempty"`
+	// True when a damaged run for the requested target can be its latest accepted
+	// verification. Approve merge waits for the owner to verify that target again.
+	// Earlier damage and damage without a target do not hold approval.
+	UnreadableHoldsApproval *bool `form:"unreadable_holds_approval,omitempty" json:"unreadable_holds_approval,omitempty" xml:"unreadable_holds_approval,omitempty"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -3083,8 +3102,9 @@ type RunChecksAgainResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -12032,8 +12052,8 @@ type AgentWrittenTestsResponseBody struct {
 type UnverifiedApprovalResponseBody struct {
 	// Recorded promotion approval from the Change Card.
 	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	// Explanation of why the recorded approval could not be verified against
-	// current release binaries and how to recover.
+	// Explanation of why the recorded approval's evidence could not be verified on
+	// this read and how to recover.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
@@ -13536,7 +13556,9 @@ type WorkspaceVerdictResponseBody struct {
 type UnreadableWorkspaceChangeResponseBody struct {
 	// Identifier of the owner's matching brief, when it can be established.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established.
+	// The matching owner's brief's first line, when it can be established; for the
+	// build-history row, the sentence describing what could not be read and what
+	// starting the next build does with it.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
@@ -13570,8 +13592,9 @@ type BuildTargetProgressResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
-	// Work the build is doing or the next outcome the owner can act on. Pause is
-	// recorded independently.
+	// Work the build is doing or the next outcome the owner can act on. In
+	// verification_unreadable, the latest result could not be read and the owner
+	// can verify the current target again. Pause is recorded independently.
 	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
@@ -13957,8 +13980,13 @@ type ChangeSummaryResponseBody struct {
 	// Current request_revision of the Change Card.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// The Change Card's most recently accepted verification run; absent when none
-	// was started.
+	// was started, and absent while verification_unreadable is true.
 	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// True when Highbay cannot read this Change Card's latest verification or its
+	// verification history, so latest_verification is absent. Start verification
+	// again for this change to provide fresh evidence. False when the newest run
+	// reads normally or no run was started.
+	VerificationUnreadable *bool `form:"verification_unreadable,omitempty" json:"verification_unreadable,omitempty" xml:"verification_unreadable,omitempty"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -14224,12 +14252,16 @@ type StartedBuildResponseBody struct {
 	// The waiver and later review evidence for this build's agreement, when the
 	// agreement is still in force and the person waived review.
 	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// Whether the user has taken this build: building until a verification of it
-	// passes; passed with the commits to merge; merged once the branch checked out
-	// in the project folder holds the commits of one passed run, the builder's
-	// and, for written tests, the tests'; dropped once the user dropped it. A
-	// project has one open build, and another change is built only once it is
-	// merged or dropped.
+	// The current target's recorded approval: none before approval, verified when
+	// the approved verification still supplies its recorded evidence, or
+	// evidence_unreadable when the approval stands but its verification evidence
+	// cannot be read or matched.
+	Approval *string `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	// Whether the user has taken this build: building until a verification passes,
+	// verification_unreadable when the latest result cannot be read, passed with
+	// the commits to merge, merged once the project's checked-out branch holds the
+	// commits of one passed run, or dropped after the user drops it. The project
+	// can start a new build after the open build is merged or dropped.
 	Taking *BuildDispositionResponseBody `form:"taking,omitempty" json:"taking,omitempty" xml:"taking,omitempty"`
 }
 
@@ -14399,6 +14431,11 @@ type TestCoverageStatementResponseBody struct {
 
 // BuildBuildingResponseBody is used to define fields on response body types.
 type BuildBuildingResponseBody struct {
+}
+
+// BuildVerificationUnreadableResponseBody is used to define fields on response
+// body types.
+type BuildVerificationUnreadableResponseBody struct {
 }
 
 // BuildPassedResponseBody is used to define fields on response body types.
@@ -14770,6 +14807,15 @@ type MergedBranchResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Full commit ID on that branch.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+}
+
+// UnreadableRunResponseBody is used to define fields on response body types.
+type UnreadableRunResponseBody struct {
+	// Run ID of the unreadable saved run.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// When the unreadable run was accepted, when its damaged record still names
+	// the time. Absent for a record that is not valid JSON.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 }
 
 // VerificationReviewResponseBody is used to define fields on response body
@@ -18366,11 +18412,12 @@ func (u *BriefSubmissionStateResponseBody) UnmarshalJSON(data []byte) error {
 
 // BuildDispositionResponseBody holds exactly one of its branch values.
 type BuildDispositionResponseBody struct {
-	kind     BuildDispositionResponseBodyKind
-	building *BuildBuildingResponseBody
-	passed   *BuildPassedResponseBody
-	merged   *BuildMergedResponseBody
-	dropped  *BuildDroppedResponseBody
+	kind                   BuildDispositionResponseBodyKind
+	building               *BuildBuildingResponseBody
+	verificationUnreadable *BuildVerificationUnreadableResponseBody
+	passed                 *BuildPassedResponseBody
+	merged                 *BuildMergedResponseBody
+	dropped                *BuildDroppedResponseBody
 }
 
 // BuildDispositionResponseBodyKind records which BuildDispositionResponseBody branch is selected.
@@ -18379,6 +18426,8 @@ type BuildDispositionResponseBodyKind string
 const (
 	// BuildDispositionResponseBodyKindBuilding identifies the building branch.
 	BuildDispositionResponseBodyKindBuilding BuildDispositionResponseBodyKind = "building"
+	// BuildDispositionResponseBodyKindVerificationUnreadable identifies the verification_unreadable branch.
+	BuildDispositionResponseBodyKindVerificationUnreadable BuildDispositionResponseBodyKind = "verification_unreadable"
 	// BuildDispositionResponseBodyKindPassed identifies the passed branch.
 	BuildDispositionResponseBodyKindPassed BuildDispositionResponseBodyKind = "passed"
 	// BuildDispositionResponseBodyKindMerged identifies the merged branch.
@@ -18413,6 +18462,30 @@ func (u *BuildDispositionResponseBody) SetBuilding(v *BuildBuildingResponseBody)
 	*u = BuildDispositionResponseBody{
 		kind:     BuildDispositionResponseBodyKindBuilding,
 		building: v,
+	}
+}
+
+// NewBuildDispositionResponseBodyVerificationUnreadable constructs BuildDispositionResponseBody with the verification_unreadable branch set.
+func NewBuildDispositionResponseBodyVerificationUnreadable(v *BuildVerificationUnreadableResponseBody) BuildDispositionResponseBody {
+	return BuildDispositionResponseBody{
+		kind:                   BuildDispositionResponseBodyKindVerificationUnreadable,
+		verificationUnreadable: v,
+	}
+}
+
+// AsVerificationUnreadable returns the value when the verification_unreadable branch is selected.
+func (u BuildDispositionResponseBody) AsVerificationUnreadable() (_ *BuildVerificationUnreadableResponseBody, ok bool) {
+	if u.kind != BuildDispositionResponseBodyKindVerificationUnreadable {
+		return
+	}
+	return u.verificationUnreadable, true
+}
+
+// SetVerificationUnreadable selects the verification_unreadable branch and stores v.
+func (u *BuildDispositionResponseBody) SetVerificationUnreadable(v *BuildVerificationUnreadableResponseBody) {
+	*u = BuildDispositionResponseBody{
+		kind:                   BuildDispositionResponseBodyKindVerificationUnreadable,
+		verificationUnreadable: v,
 	}
 }
 
@@ -18501,6 +18574,7 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
 			string(BuildDispositionResponseBodyKindDropped),
@@ -18510,6 +18584,11 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
 		}
 		return u.building, nil
+	case BuildDispositionResponseBodyKindVerificationUnreadable:
+		if u.verificationUnreadable == nil {
+			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
+		}
+		return u.verificationUnreadable, nil
 	case BuildDispositionResponseBodyKindPassed:
 		if u.passed == nil {
 			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
@@ -18528,6 +18607,7 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
 			string(BuildDispositionResponseBodyKindDropped),
@@ -18596,6 +18676,12 @@ func (u *BuildDispositionResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetBuilding(v)
+	case string(BuildDispositionResponseBodyKindVerificationUnreadable):
+		var v *BuildVerificationUnreadableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerificationUnreadable(v)
 	case string(BuildDispositionResponseBodyKindPassed):
 		var v *BuildPassedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -18620,6 +18706,7 @@ func (u *BuildDispositionResponseBody) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(BuildDispositionResponseBodyKindBuilding),
+			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
 			string(BuildDispositionResponseBodyKindDropped),
@@ -32401,6 +32488,10 @@ func NewListVerificationsVerificationListResultOK(body *ListVerificationsRespons
 		}
 		v.Runs[i] = unmarshalVerificationRunResponseBodyToHighbayVerificationRun(val)
 	}
+	v.UnreadableRunIds = make([]string, len(body.UnreadableRunIds))
+	for i, val := range body.UnreadableRunIds {
+		v.UnreadableRunIds[i] = val
+	}
 
 	return v
 }
@@ -39750,7 +39841,9 @@ func NewVerifyBuildTargetForbidden(body *VerifyBuildTargetForbiddenResponseBody)
 // NewListTargetVerificationsBuildVerificationListOK builds a "highbay" service
 // "list_target_verifications" endpoint result from a HTTP "OK" response.
 func NewListTargetVerificationsBuildVerificationListOK(body *ListTargetVerificationsResponseBody) *highbay.BuildVerificationList {
-	v := &highbay.BuildVerificationList{}
+	v := &highbay.BuildVerificationList{
+		UnreadableHoldsApproval: *body.UnreadableHoldsApproval,
+	}
 	if body.CurrentTargetID != nil {
 		currentTargetID := highbay.BuildTargetID(*body.CurrentTargetID)
 		v.CurrentTargetID = &currentTargetID
@@ -39768,6 +39861,14 @@ func NewListTargetVerificationsBuildVerificationListOK(body *ListTargetVerificat
 	}
 	if body.MergedBranch != nil {
 		v.MergedBranch = unmarshalMergedBranchResponseBodyToHighbayMergedBranch(body.MergedBranch)
+	}
+	v.UnreadableRuns = make([]*highbay.UnreadableRun, len(body.UnreadableRuns))
+	for i, val := range body.UnreadableRuns {
+		if val == nil {
+			v.UnreadableRuns[i] = nil
+			continue
+		}
+		v.UnreadableRuns[i] = unmarshalUnreadableRunResponseBodyToHighbayUnreadableRun(val)
 	}
 
 	return v
@@ -43536,6 +43637,9 @@ func ValidateListVerificationsResponseBody(body *ListVerificationsResponseBody) 
 	if body.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
 	}
+	if body.UnreadableRunIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	}
 	for _, e := range body.Runs {
 		if e != nil {
 			if err2 := validateVerificationRunResponseBody(e, "body.runs[*]"); err2 != nil {
@@ -46394,8 +46498,8 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -46465,8 +46569,8 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -46536,8 +46640,8 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -46607,8 +46711,8 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -46678,8 +46782,8 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -46749,8 +46853,8 @@ func ValidateCheckBuildWorkingCopyResponseBody(body *CheckBuildWorkingCopyRespon
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -47132,8 +47236,8 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -47280,6 +47384,12 @@ func ValidateListTargetVerificationsResponseBody(body *ListTargetVerificationsRe
 	if body.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
 	}
+	if body.UnreadableRuns == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_runs", "body"))
+	}
+	if body.UnreadableHoldsApproval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_holds_approval", "body"))
+	}
 	if body.CurrentTargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.current_target_id", *body.CurrentTargetID, "^[0-9a-f]{32}$"))
 	}
@@ -47298,6 +47408,13 @@ func ValidateListTargetVerificationsResponseBody(body *ListTargetVerificationsRe
 	if body.MergedBranch != nil {
 		if err2 := validateMergedBranchResponseBody(body.MergedBranch, "body.merged_branch"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.UnreadableRuns {
+		if e != nil {
+			if err2 := validateUnreadableRunResponseBody(e, "body.unreadable_runs[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -47340,8 +47457,8 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -67492,8 +67609,8 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -67563,8 +67680,8 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 		}
 	}
 	if body.Phase != nil {
-		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_unreadable" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
@@ -69278,6 +69395,9 @@ func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err err
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
+	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))
 	}
@@ -69316,6 +69436,9 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	}
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", path))
 	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", path))
@@ -70291,6 +70414,9 @@ func ValidateStartedBuildResponseBody(body *StartedBuildResponseBody) (err error
 	if body.CoverageStatements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
 	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
 	if body.Taking == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("taking", "body"))
 	}
@@ -70371,6 +70497,11 @@ func ValidateStartedBuildResponseBody(body *StartedBuildResponseBody) (err error
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Approval != nil {
+		if !(*body.Approval == "none" || *body.Approval == "verified" || *body.Approval == "evidence_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.approval", *body.Approval, []any{"none", "verified", "evidence_unreadable"}))
+		}
+	}
 	if body.Taking != nil {
 
 		if err2 := body.Taking.Validate(); err2 != nil {
@@ -70437,6 +70568,9 @@ func validateStartedBuildResponseBody(body *StartedBuildResponseBody, path strin
 	}
 	if body.CoverageStatements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", path))
+	}
+	if body.Approval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
 	}
 	if body.Taking == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("taking", path))
@@ -70516,6 +70650,11 @@ func validateStartedBuildResponseBody(body *StartedBuildResponseBody, path strin
 	if body.EarlyAgreementReview != nil {
 		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, path+".early_agreement_review"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Approval != nil {
+		if !(*body.Approval == "none" || *body.Approval == "verified" || *body.Approval == "evidence_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".approval", *body.Approval, []any{"none", "verified", "evidence_unreadable"}))
 		}
 	}
 	if body.Taking != nil {
@@ -72589,6 +72728,30 @@ func validateMergedBranchResponseBody(body *MergedBranchResponseBody, path strin
 	}
 	if body.HeadCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateUnreadableRunResponseBody runs the validations defined on
+// UnreadableRun
+func ValidateUnreadableRunResponseBody(body *UnreadableRunResponseBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateUnreadableRunResponseBody checks UnreadableRun and reports errors
+// using the path supplied by its caller
+func validateUnreadableRunResponseBody(body *UnreadableRunResponseBody, path string) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	return
 }

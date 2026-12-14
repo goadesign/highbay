@@ -1,6 +1,7 @@
 package verifyrun
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -447,6 +448,9 @@ func TestReadRequestValidationPreservesCLIAndRejectsCorruptRecords(t *testing.T)
 		buildBody func(runID string) string
 		wantErr   string
 		wantOwner string
+		// atAcceptance marks test-source policy: reading accepts the shape
+		// and Plan.Tests.Check (run by Start) refuses it.
+		atAcceptance bool
 	}{
 		{
 			name:      "empty JSON object",
@@ -486,16 +490,18 @@ func TestReadRequestValidationPreservesCLIAndRejectsCorruptRecords(t *testing.T)
 			buildBody: func(runID string) string {
 				return `{"run_id":"` + runID + `","owner":"bob","change_id":"chg","accepted_at":"2026-10-31T12:00:00Z"}`
 			},
-			wantErr:   `decode run request: unknown test source ""`,
-			wantOwner: "bob",
+			wantErr:      `unknown test source ""`,
+			wantOwner:    "bob",
+			atAcceptance: true,
 		},
 		{
 			name: "unknown test source preserves decoded owner",
 			buildBody: func(runID string) string {
 				return `{"run_id":"` + runID + `","owner":"bob","change_id":"chg","accepted_at":"2026-10-31T12:00:00Z","plan":{"Tests":"agents"}}`
 			},
-			wantErr:   `decode run request: unknown test source "agents"`,
-			wantOwner: "bob",
+			wantErr:      `unknown test source "agents"`,
+			wantOwner:    "bob",
+			atAcceptance: true,
 		},
 		{
 			name: "trailing JSON data preserves decoded owner",
@@ -510,6 +516,12 @@ func TestReadRequestValidationPreservesCLIAndRejectsCorruptRecords(t *testing.T)
 			runID := NewRunID()
 			writeRawRun(t, runID, tc.buildBody(runID), "")
 			req, _, err := Read(root, runID)
+			if tc.atAcceptance {
+				require.NoError(t, err, "reading checks shape and identity only")
+				assert.Equal(t, tc.wantOwner, req.Owner)
+				assert.ErrorContains(t, req.Plan.Tests.Check(), tc.wantErr)
+				return
+			}
 			require.ErrorContains(t, err, tc.wantErr)
 			assert.Equal(t, tc.wantOwner, req.Owner)
 		})
@@ -518,13 +530,14 @@ func TestReadRequestValidationPreservesCLIAndRejectsCorruptRecords(t *testing.T)
 
 func TestListFiltersByOwnerAndChangeBeforeReadingStateAndSortsDeterministically(t *testing.T) {
 	missingRoot := filepath.Join(t.TempDir(), "not-created-yet")
-	runs, err := List(missingRoot, "alice", "chg-1")
+	runs, damaged, err := List(missingRoot, "alice", "chg-1")
 	require.NoError(t, err)
-	assert.Empty(t, runs, "missing root returns nil, nil before any run is started")
+	assert.Empty(t, runs, "missing root returns no runs before any run is started")
+	assert.Empty(t, damaged)
 
-	_, err = List(missingRoot, "", "chg-1")
+	_, _, err = List(missingRoot, "", "chg-1")
 	assert.ErrorContains(t, err, "run owner is required")
-	_, err = List(missingRoot, "alice", "")
+	_, _, err = List(missingRoot, "alice", "")
 	assert.ErrorContains(t, err, "change_id is required")
 
 	root := t.TempDir()
@@ -559,9 +572,10 @@ func TestListFiltersByOwnerAndChangeBeforeReadingStateAndSortsDeterministically(
 	writeRun(t, idTieA, "alice", "chg-1", sameTime, okResult)
 	writeRun(t, idNewest, "alice", "chg-1", newerSubSec, okResult)
 
-	runs, err = List(root, "alice", "chg-1")
+	runs, damaged, err = List(root, "alice", "chg-1")
 	require.NoError(t, err)
 	require.Len(t, runs, 4)
+	assert.Empty(t, damaged, "foreign and other-change runs are left out before their state is read")
 	assert.Equal(t, []string{idNewest, idTieA, idTieB, idOlder}, []string{
 		runs[0].Request.RunID,
 		runs[1].Request.RunID,
@@ -570,24 +584,30 @@ func TestListFiltersByOwnerAndChangeBeforeReadingStateAndSortsDeterministically(
 	})
 	assert.Equal(t, newerSubSec, runs[0].Request.AcceptedAt)
 
-	// A published request.json that is {} or corrupt must fail List rather than being silently skipped.
+	// A published request.json that is {} or corrupt is reported as damaged
+	// beside the readable runs instead of failing the listing.
 	corruptID := NewRunID()
 	corruptDir := filepath.Join(root, corruptID)
 	require.NoError(t, os.MkdirAll(corruptDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(corruptDir, requestFile), []byte(`{}`), 0o600))
-	_, err = List(root, "alice", "chg-1")
-	require.ErrorContains(t, err, "does not match directory")
+	runs, damaged, err = List(root, "alice", "chg-1")
+	require.NoError(t, err)
+	require.Len(t, runs, 4, "readable runs are still listed")
+	require.Len(t, damaged, 1)
+	assert.Equal(t, corruptID, damaged[0].RunID)
+	assert.ErrorContains(t, damaged[0].Err, "does not match directory")
 }
 
 // TestLatestByChangeReadsEachChangesNewestRunOnly checks that LatestByChange
 // returns each of an owner's changes' newest run, with List's tie-break, reads
-// the state of those runs only, leaves out other owners' runs, and fails on a
-// damaged request rather than leaving it out.
+// the state of those runs only, leaves out other owners' runs, and reports a
+// damaged request beside the readable latest runs instead of failing.
 func TestLatestByChangeReadsEachChangesNewestRunOnly(t *testing.T) {
-	latest, err := LatestByChange(filepath.Join(t.TempDir(), "not-created-yet"), "alice")
+	latest, damaged, err := LatestByChange(filepath.Join(t.TempDir(), "not-created-yet"), "alice")
 	require.NoError(t, err)
 	assert.Empty(t, latest, "missing root has no runs before any run is started")
-	_, err = LatestByChange(t.TempDir(), "")
+	assert.Empty(t, damaged)
+	_, _, err = LatestByChange(t.TempDir(), "")
 	assert.ErrorContains(t, err, "run owner is required")
 
 	root := t.TempDir()
@@ -603,8 +623,9 @@ func TestLatestByChangeReadsEachChangesNewestRunOnly(t *testing.T) {
 	writeListedRun(t, root, "55555555555555555555555555555555", "bob", "chg-1", sameTime.Add(time.Hour), `{corrupt-foreign-result`)
 	require.NoError(t, os.MkdirAll(filepath.Join(root, NewRunID()), 0o700))
 
-	latest, err = LatestByChange(root, "alice")
+	latest, damaged, err = LatestByChange(root, "alice")
 	require.NoError(t, err)
+	assert.Empty(t, damaged, "another owner's damaged-adjacent runs are left out")
 	require.Len(t, latest, 2)
 	assert.Equal(t, "11111111111111111111111111111111", latest["chg-1"].Request.RunID)
 	assert.Equal(t, StateNotCompleted, latest["chg-1"].State.Kind, "the newest run's own result was read")
@@ -613,8 +634,148 @@ func TestLatestByChangeReadsEachChangesNewestRunOnly(t *testing.T) {
 	corruptDir := filepath.Join(root, NewRunID())
 	require.NoError(t, os.MkdirAll(corruptDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(corruptDir, requestFile), []byte(`{}`), 0o600))
-	_, err = LatestByChange(root, "alice")
-	require.ErrorContains(t, err, "does not match directory", "a damaged request fails the read rather than being left out")
+	latest, damaged, err = LatestByChange(root, "alice")
+	require.NoError(t, err, "a damaged request is not fatal")
+	require.Len(t, latest, 2)
+	assert.Empty(t, damaged, "a record naming no change holds nothing and is not reported here; List still reports it")
+}
+
+// TestListBuildReportsOnlyDamageNamingTheBuild checks that a build's
+// damaged list contains only records whose identity names that exact build:
+// damage naming another build, a standalone run naming no build, and a torn
+// record naming nothing never appear on this build's history.
+func TestListBuildReportsOnlyDamageNamingTheBuild(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	startedAt := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+	ok := `{"kind":"no_report","failure":"execution_failed","stage":"build","summary":"Stopped at build."}`
+	write := func(runID string, req Request, retired bool) {
+		t.Helper()
+		dir := filepath.Join(root, runID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		raw, err := json.Marshal(req)
+		require.NoError(t, err)
+		if retired {
+			raw = bytes.Replace(raw, []byte(`"plan":`), []byte(`"plan":"retired-shape","old_plan":`), 1)
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(dir, requestFile), raw, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, lockFile), nil, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, resultFile), []byte(ok), 0o600))
+	}
+	base := func(runID string, number int) Request {
+		return Request{
+			RunID: runID, Owner: "alice", ChangeID: "chg-1", AcceptedAt: startedAt.Add(time.Hour),
+			Plan:         evaluatorPlan,
+			StoryContext: StoryContext{TargetID: "target-1", BuildNumber: number, BuildStartedAt: startedAt},
+		}
+	}
+	write("11111111111111111111111111111111", base("11111111111111111111111111111111", 1), false)
+	write("22222222222222222222222222222222", base("22222222222222222222222222222222", 2), true)
+	standalone := base("33333333333333333333333333333333", 0)
+	standalone.StoryContext = StoryContext{}
+	write("33333333333333333333333333333333", standalone, true)
+	tornDir := filepath.Join(root, "44444444444444444444444444444444")
+	require.NoError(t, os.MkdirAll(tornDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(tornDir, requestFile), []byte(`{not-json`), 0o600))
+
+	_, damaged, err := ListBuild(root, "alice", 1, startedAt)
+	require.NoError(t, err)
+	assert.Empty(t, damaged, "only damage naming build 1 belongs on build 1's history")
+
+	write("55555555555555555555555555555555", base("55555555555555555555555555555555", 1), true)
+	_, damaged, err = ListBuild(root, "alice", 1, startedAt)
+	require.NoError(t, err)
+	require.Len(t, damaged, 1)
+	assert.Equal(t, "55555555555555555555555555555555", damaged[0].RunID)
+	assert.Equal(t, 1, damaged[0].BuildNumber)
+}
+
+// TestDamagedReplayHoldsNothing checks that a damaged replay is skipped
+// like a readable one: replays are never primary runs, so even a newer
+// damaged replay holds neither its change nor its target.
+func TestDamagedReplayHoldsNothing(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	at := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+	ok := `{"kind":"no_report","failure":"execution_failed","stage":"build","summary":"Stopped at build."}`
+	write := func(runID string, req Request, retired bool) {
+		t.Helper()
+		dir := filepath.Join(root, runID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		raw, err := json.Marshal(req)
+		require.NoError(t, err)
+		if retired {
+			raw = bytes.Replace(raw, []byte(`"plan":`), []byte(`"plan":"retired-shape","old_plan":`), 1)
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(dir, requestFile), raw, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, lockFile), nil, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, resultFile), []byte(ok), 0o600))
+	}
+	primary := Request{
+		RunID: "11111111111111111111111111111111", Owner: "alice", ChangeID: "chg-1", AcceptedAt: at,
+		Plan: evaluatorPlan, StoryContext: StoryContext{TargetID: "target-1"},
+	}
+	write(primary.RunID, primary, false)
+	replay := primary
+	replay.RunID = "22222222222222222222222222222222"
+	replay.AcceptedAt = at.Add(time.Hour)
+	replay.ReplaysRunID = primary.RunID
+	write(replay.RunID, replay, true)
+
+	latest, damaged, err := LatestByChange(root, "alice")
+	require.NoError(t, err)
+	assert.Empty(t, damaged, "a damaged replay is skipped, not reported")
+	assert.Equal(t, primary.RunID, latest["chg-1"].Request.RunID)
+	_, found, err := LatestTargetRequest(root, "alice", "target-1")
+	require.NoError(t, err, "a damaged replay must not refuse approval")
+	assert.True(t, found)
+}
+
+// TestTargetLatestUnknown checks the shared latest-result predicate: a
+// damaged run naming the target newer than its newest readable run (or
+// with none left) makes the latest result unknown; damage naming another
+// target, naming no target, or older than a readable run never does.
+func TestTargetLatestUnknown(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+	run := func(id, target string, accepted time.Time) Run {
+		return Run{Request: Request{
+			RunID: id, AcceptedAt: accepted,
+			StoryContext: StoryContext{TargetID: target},
+		}}
+	}
+	damaged := func(id, target string, accepted time.Time) DamagedRun {
+		return DamagedRun{RunID: id, TargetID: target, AcceptedAt: accepted}
+	}
+	readable := []Run{run("11111111111111111111111111111111", "target-1", at)}
+	cases := []struct {
+		name    string
+		runs    []Run
+		damaged []DamagedRun
+		want    bool
+	}{
+		{name: "no damage", runs: readable},
+		{name: "newer damage names the target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at.Add(time.Hour))}, want: true},
+		{name: "older damage names the target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at.Add(-time.Hour))}},
+		{name: "newer damage names another target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-2", at.Add(time.Hour))}},
+		{name: "newer damage names no target", runs: readable,
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "", at.Add(time.Hour))}},
+		{name: "damage with no readable run of the target", runs: []Run{run("11111111111111111111111111111111", "target-2", at)},
+			damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at)}, want: true},
+		{name: "newest readable run of the target governs", runs: []Run{
+			run("11111111111111111111111111111111", "target-1", at),
+			run("33333333333333333333333333333333", "target-1", at.Add(2*time.Hour)),
+		}, damaged: []DamagedRun{damaged("22222222222222222222222222222222", "target-1", at.Add(time.Hour))}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.want, TargetLatestUnknown(tc.runs, tc.damaged, "target-1"))
+		})
+	}
 }
 
 // writeListedRun saves a run under root as Start publishes it: request.json
@@ -639,6 +800,77 @@ func writeListedRun(t *testing.T, root, runID, owner, changeID string, acceptedA
 	}
 }
 
+// TestOneDamagedRunHoldsOnlyItsOwnChange pins the hold predicate shared by
+// LatestByChange and LatestTargetRequest: a damaged run holds only its own
+// change/target, and only while it is newer than that change's newest
+// readable run. A record that is not valid JSON at all names nothing, holds
+// nothing, and never refuses approval; it is still reported in the owner's
+// damaged lists. (Probe from the B66 design review, #8664/#8672.)
+func TestOneDamagedRunHoldsOnlyItsOwnChange(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	at := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+	ok := `{"kind":"no_report","failure":"execution_failed","stage":"build","summary":"Stopped at build."}`
+	write := func(runID, changeID, targetID string, acceptedAt time.Time, retired bool) {
+		t.Helper()
+		dir := filepath.Join(root, runID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		raw, err := json.Marshal(Request{
+			RunID: runID, Owner: "alice", ChangeID: changeID, AcceptedAt: acceptedAt,
+			Plan: evaluatorPlan, StoryContext: StoryContext{TargetID: targetID},
+		})
+		require.NoError(t, err)
+		if retired { // a plan saved in a shape a later build no longer reads
+			raw = bytes.Replace(raw, []byte(`"plan":`), []byte(`"plan":"retired-shape","old_plan":`), 1)
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(dir, requestFile), raw, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, lockFile), nil, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, resultFile), []byte(ok), 0o600))
+	}
+	write("11111111111111111111111111111111", "chg-1", "target-1", at, false)
+	// chg-2's only run is newer than chg-1's and was saved in a retired shape
+	// (a wrong type, so it stays damaged once unknown fields are ignored).
+	write("22222222222222222222222222222222", "chg-2", "target-2", at.Add(time.Hour), true)
+
+	_, found, err := LatestTargetRequest(root, "alice", "target-1")
+	assert.NoError(t, err, "chg-2's damaged run must not refuse approval of chg-1")
+	assert.True(t, found)
+	_, damaged, err := List(root, "alice", "chg-1")
+	require.NoError(t, err)
+	assert.Empty(t, damaged, "chg-2's damaged run is not one of chg-1's unreadable runs")
+	latest, damaged, err := LatestByChange(root, "alice")
+	require.NoError(t, err)
+	require.Len(t, damaged, 1)
+	assert.Equal(t, "chg-2", damaged[0].ChangeID, "the damaged run is attributed to its own change")
+	assert.Contains(t, latest, "chg-1")
+	assert.NotContains(t, latest, "chg-2", "chg-2 is held while its damaged run is its newest")
+
+	// Recovery: chg-2 is verified again; the newer readable run clears the hold.
+	write("33333333333333333333333333333333", "chg-2", "target-2", at.Add(2*time.Hour), false)
+	latest, damaged, err = LatestByChange(root, "alice")
+	require.NoError(t, err)
+	assert.Equal(t, "33333333333333333333333333333333", latest["chg-2"].Request.RunID)
+	assert.Empty(t, damaged, "the older damaged run no longer holds chg-2")
+	_, found, err = LatestTargetRequest(root, "alice", "target-2")
+	assert.NoError(t, err, "a newer readable run lets approval proceed")
+	assert.True(t, found)
+
+	// A record that is not valid JSON names no change or target: it never
+	// refuses approval, but the owner's lists still report it.
+	tornID := NewRunID()
+	tornDir := filepath.Join(root, tornID)
+	require.NoError(t, os.MkdirAll(tornDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(tornDir, requestFile), []byte(`{not-json`), 0o600))
+	_, found, err = LatestTargetRequest(root, "alice", "target-1")
+	assert.NoError(t, err, "a torn record must never refuse approval")
+	assert.True(t, found)
+	_, damaged, err = List(root, "alice", "chg-1")
+	require.NoError(t, err)
+	require.Len(t, damaged, 1)
+	assert.Equal(t, tornID, damaged[0].RunID)
+	assert.Empty(t, damaged[0].ChangeID, "the torn record names no change")
+}
+
 func TestStartCleansUpRunDirectoryWhenSupervisorFailsToStart(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -655,7 +887,7 @@ func TestStartCleansUpRunDirectoryWhenSupervisorFailsToStart(t *testing.T) {
 	}, []string{"/nonexistent-highbay-verifier-binary"}, nil, t.TempDir())
 	require.Error(t, err)
 
-	runs, listErr := List(root, "alice", "chg-1")
+	runs, _, listErr := List(root, "alice", "chg-1")
 	require.NoError(t, listErr)
 	assert.Empty(t, runs, "a failed supervisor launch must not leave an unstarted run directory behind")
 	_, statErr := os.Stat(filepath.Join(root, runID))

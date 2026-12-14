@@ -131,13 +131,29 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		if err != nil {
 			return nil, err
 		}
-		_, reviewReady := build.Taking.AsPassed()
-		build.TargetProgress, err = c.targetProgress(saved, record, observed, runs, reviewReady)
+		build.TargetProgress, err = c.targetProgress(saved, record, observed, runs, build.Taking.Kind())
 		if err != nil {
 			return nil, err
 		}
 	}
 	return result, nil
+}
+
+// buildApproval reports whether the current target has an approval and
+// whether the run still proves it. Reading never changes the saved approval.
+func (c *ControlPlane) buildApproval(record storedChangeCard, saved buildFile) string {
+	approval := record.card.Approval
+	target := saved.newestAcceptedTarget()
+	if approval == nil || target == nil || string(approval.TargetID) != target.ID {
+		return "none"
+	}
+	if c.runsDir != "" {
+		req, state, err := verifyrun.Read(c.runsDir, approval.RunID)
+		if err == nil && approvalEvidenceMatches(record.owner, record.card, req, state) {
+			return "verified"
+		}
+	}
+	return "evidence_unreadable"
 }
 
 // GetTestFindings returns, for the owner's page, the text of the findings of
@@ -190,6 +206,9 @@ func (c *ControlPlane) changeBuild(
 	build, runs, err := c.readStartedBuildAt(ctx, record.owner, held, "")
 	if err != nil {
 		return nil, nil, err
+	}
+	if build.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
+		build.Approval = c.buildApproval(record, saved)
 	}
 	if record.owner == c.team.Owner {
 		for i, slice := range build.Slices {
@@ -261,6 +280,7 @@ func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighb
 		Examples:             held.file.Examples,
 		CoverageStatements:   acceptedCoverageStatements(held),
 		EarlyAgreementReview: earlyReview,
+		Approval:             "none",
 		Taking:               taking,
 	}, nil
 }
@@ -541,9 +561,13 @@ func (c *ControlPlane) startedBuild(ctx context.Context, owner string, held held
 	return c.startedBuildAt(ctx, owner, held, "")
 }
 
-// startedBuildAt uses the caller's captured project commit when provided.
+// startedBuildAt supplies disposition to callers that need a verified answer
+// about the build before they start, drop, or replace work.
 func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held heldBuild, project string) (*genhighbay.StartedBuild, error) {
 	build, _, err := c.readStartedBuildAt(ctx, owner, held, project)
+	if err == nil && build.Taking.Kind() == genhighbay.BuildDispositionKindVerificationUnreadable {
+		return nil, errBuildRunsUnreadable
+	}
 	return build, err
 }
 
@@ -578,6 +602,11 @@ func (c *ControlPlane) readStartedBuildAt(
 		return build, nil, err
 	}
 	history, err := c.readBuildRuns(ctx, owner, held.file)
+	if errors.Is(err, errBuildRunsUnreadable) {
+		taking := genhighbay.NewBuildDispositionVerificationUnreadable(&genhighbay.BuildVerificationUnreadable{})
+		build, renderErr := startedBuild(held, taking)
+		return build, nil, renderErr
+	}
 	if err != nil {
 		return nil, nil, err
 	}

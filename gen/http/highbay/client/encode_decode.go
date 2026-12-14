@@ -21045,12 +21045,13 @@ func unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(
 // type *highbay.ChangeSummary from a value of type *ChangeSummaryResponseBody.
 func unmarshalChangeSummaryResponseBodyToHighbayChangeSummary(v *ChangeSummaryResponseBody) *highbay.ChangeSummary {
 	res := &highbay.ChangeSummary{
-		ChangeID:         *v.ChangeID,
-		Summary:          *v.Summary,
-		Status:           *v.Status,
-		RequestRevision:  *v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          *v.SavedAt,
+		ChangeID:               *v.ChangeID,
+		Summary:                *v.Summary,
+		Status:                 *v.Status,
+		RequestRevision:        *v.RequestRevision,
+		VerificationUnreadable: *v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                *v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v.LatestVerification)
@@ -21565,6 +21566,7 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 		InForce:           *v.InForce,
 		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: *v.RequiredTestCount,
+		Approval:          *v.Approval,
 	}
 	if v.TargetProgress != nil {
 		res.TargetProgress = unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v.TargetProgress)
@@ -21625,6 +21627,15 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 		}
 		u := res.Taking
 		u.SetBuilding((*highbay.BuildBuilding)(obj))
+		res.Taking = u
+	case "verification_unreadable":
+		actual, _ := v.Taking.AsVerificationUnreadable()
+		var obj *highbay.BuildVerificationUnreadable
+		if actual != nil {
+			obj = unmarshalBuildVerificationUnreadableResponseBodyToHighbayBuildVerificationUnreadable(actual)
+		}
+		u := res.Taking
+		u.SetVerificationUnreadable((*highbay.BuildVerificationUnreadable)(obj))
 		res.Taking = u
 	case "passed":
 		actual, _ := v.Taking.AsPassed()
@@ -21900,6 +21911,15 @@ func unmarshalTestCoverageStatementResponseBodyToHighbayTestCoverageStatement(v 
 // type *highbay.BuildBuilding from a value of type *BuildBuildingResponseBody.
 func unmarshalBuildBuildingResponseBodyToHighbayBuildBuilding(v *BuildBuildingResponseBody) *highbay.BuildBuilding {
 	res := &highbay.BuildBuilding{}
+
+	return res
+}
+
+// unmarshalBuildVerificationUnreadableResponseBodyToHighbayBuildVerificationUnreadable
+// builds a value of type *highbay.BuildVerificationUnreadable from a value of
+// type *BuildVerificationUnreadableResponseBody.
+func unmarshalBuildVerificationUnreadableResponseBodyToHighbayBuildVerificationUnreadable(v *BuildVerificationUnreadableResponseBody) *highbay.BuildVerificationUnreadable {
+	res := &highbay.BuildVerificationUnreadable{}
 
 	return res
 }
@@ -22563,6 +22583,17 @@ func unmarshalMergedBranchResponseBodyToHighbayMergedBranch(v *MergedBranchRespo
 			continue
 		}
 		res.MergedAgreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
+	}
+
+	return res
+}
+
+// unmarshalUnreadableRunResponseBodyToHighbayUnreadableRun builds a value of
+// type *highbay.UnreadableRun from a value of type *UnreadableRunResponseBody.
+func unmarshalUnreadableRunResponseBodyToHighbayUnreadableRun(v *UnreadableRunResponseBody) *highbay.UnreadableRun {
+	res := &highbay.UnreadableRun{
+		RunID:      *v.RunID,
+		AcceptedAt: v.AcceptedAt,
 	}
 
 	return res

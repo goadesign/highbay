@@ -11,7 +11,7 @@ import {
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
-import { VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
+import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
   verificationAdditionalScenarios, verificationChecklist, verificationEarlierFailures, verificationFlows,
@@ -327,6 +327,15 @@ export function VerdictView({
                     </WorkspaceLink>
                   </p>
                 )}
+                {history.unreadable_holds_approval ? (
+                  <p className="verdict-unreadable-note" role="status">
+                    <span>The latest verification run couldn't be read. Check again before you approve.</span>
+                    {onCheckAgain === undefined ? null : (
+                      <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
+                        currentRunID={currentResult?.runID} resultRunID={result.run_id} />
+                    )}
+                  </p>
+                ) : null}
 
                 {agreedFlows.length > 0 ? (
                   <section className="verification-record" aria-label="Agreed flows verified">

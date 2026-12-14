@@ -3,6 +3,8 @@ package verifyrun
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -29,20 +31,23 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 		context string
 		state   StoryContextState
 		wantErr string
+		// atCheck marks acceptance policy: decoding accepts the shape and
+		// check (run by Start) refuses it.
+		atCheck bool
 	}{
 		{name: "old request without field", state: StoryNotRecorded},
 		{name: "explicit not recorded", context: `{"state":"not_recorded"}`, state: StoryNotRecorded},
 		{name: "recorded empty Story", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","stories":[]}`, state: StoryRecorded},
 		{name: "recorded Studio attempt and base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","target_id":"att-1","base_generation":2,"stories":[]}`, state: StoryRecorded},
-		{name: "recorded negative base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","base_generation":-1}`, wantErr: "non-negative"},
+		{name: "recorded negative base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","base_generation":-1}`, wantErr: "non-negative", atCheck: true},
 		{name: "missing state", context: `{}`, wantErr: "state is required"},
 		{name: "null context", context: `null`, wantErr: "state is required"},
 		{name: "unknown state", context: `{"state":"guessed"}`, wantErr: "unknown Story context state"},
 		{name: "removed field ignored", context: `{"state":"not_recorded","guess":true}`, state: StoryNotRecorded},
-		{name: "recorded without binding", context: `{"state":"recorded"}`, wantErr: "requires its build"},
-		{name: "unrecorded with evidence", context: `{"state":"not_recorded","build_number":1}`, wantErr: "must not carry"},
-		{name: "unrecorded with target_id", context: `{"state":"not_recorded","target_id":"att-1"}`, wantErr: "must not carry"},
-		{name: "unrecorded with base_generation", context: `{"state":"not_recorded","base_generation":0}`, wantErr: "must not carry"},
+		{name: "recorded without binding", context: `{"state":"recorded"}`, wantErr: "requires its build", atCheck: true},
+		{name: "unrecorded with evidence", context: `{"state":"not_recorded","build_number":1}`, wantErr: "must not carry", atCheck: true},
+		{name: "unrecorded with target_id", context: `{"state":"not_recorded","target_id":"att-1"}`, wantErr: "must not carry", atCheck: true},
+		{name: "unrecorded with base_generation", context: `{"state":"not_recorded","base_generation":0}`, wantErr: "must not carry", atCheck: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			wire := make(map[string]json.RawMessage, len(original))
@@ -57,6 +62,11 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 			input, err := json.Marshal(wire)
 			require.NoError(t, err)
 			got, err := decodeRequest(runID, input)
+			if tc.atCheck {
+				require.NoError(t, err, "reading a saved request checks shape and identity only")
+				assert.ErrorContains(t, got.StoryContext.check(), tc.wantErr)
+				return
+			}
 			if tc.wantErr != "" {
 				assert.ErrorContains(t, err, tc.wantErr)
 				return
@@ -134,10 +144,90 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 	require.Len(t, got.StoryContext.TestCoverage.CoverageStatements, 1)
 	assert.Equal(t, []genhighbay.TestCoverageReference{"ex_open_valid"}, got.StoryContext.TestCoverage.CoverageStatements[0].ExampleIds)
 
-	// Reject a foreign example_id even when TargetID and BaseGeneration are valid.
+	// Acceptance rejects a foreign example_id even when TargetID and
+	// BaseGeneration are valid; reading the saved record still succeeds.
 	req.StoryContext.TestCoverage.CoverageStatements[0].ExampleIds = []genhighbay.TestCoverageReference{"ex_unknown"}
 	badRaw, err := json.Marshal(req)
 	require.NoError(t, err)
-	_, err = decodeRequest(runID, badRaw)
-	assert.ErrorContains(t, err, `example "ex_unknown" outside its candidate Example IDs in the assignment`)
+	got, err = decodeRequest(runID, badRaw)
+	require.NoError(t, err)
+	assert.ErrorContains(t, got.StoryContext.check(), `example "ex_unknown" outside its candidate Example IDs in the assignment`)
+}
+
+// TestSavedRunWithOutdatedCoverageRuleStillReads saves a run whose coverage
+// statement names an example today's candidate rule rejects, as a run
+// accepted under an older rule would look. Reading it back through List and
+// LatestByChange returns the run with its result; acceptance (check) still
+// refuses the same coverage today.
+func TestSavedRunWithOutdatedCoverageRuleStillReads(t *testing.T) {
+	root := t.TempDir()
+	runID := NewRunID()
+	gen := 2
+	plan := evaluatorPlan
+	plan.Tests = verify.TestsWritten
+	req := Request{
+		RunID:      runID,
+		Owner:      "alice",
+		ChangeID:   "chg-1",
+		AcceptedAt: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
+		Plan:       plan,
+		StoryContext: StoryContext{
+			State:          StoryRecorded,
+			BuildNumber:    1,
+			BuildStartedAt: time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC),
+			TargetID:       "attempt-seam-1",
+			BaseGeneration: &gen,
+			StudioBuild:    true,
+			Stories: []designeval.StorySummary{{
+				Name:   "Incidents",
+				Actors: []designeval.StoryActor{{Key: "caller", Title: "Caller"}},
+				Flows: []designeval.StoryFlow{{
+					Key:        "open-incident",
+					Title:      "Open incident",
+					Complete:   true,
+					ExampleIDs: []string{"ex_open_valid"},
+					Steps: []designeval.StoryStep{
+						{Key: "start", ActorKey: "caller", Summary: "Caller submits alert", Kind: "start"},
+						{Key: "done", ActorKey: "caller", Summary: "Incident created", Kind: "outcome"},
+					},
+				}},
+			}},
+			TestCoverage: &TestCoverageSnapshot{
+				Report:   1,
+				Answers:  []*genhighbay.ConfirmedAnswer{},
+				Examples: []*genhighbay.AcceptanceExample{},
+				CoverageStatements: []*genhighbay.TestCoverageStatement{{
+					Scenario:    "open_incident",
+					QuestionIds: []genhighbay.TestCoverageReference{},
+					// ex_unknown was an assignment candidate when this run was
+					// accepted; today's flow-scoped candidates reject it.
+					ExampleIds:  []genhighbay.TestCoverageReference{"ex_unknown"},
+					Explanation: "Exercises open-incident flow example",
+				}},
+			},
+		},
+	}
+	assert.ErrorContains(t, req.StoryContext.check(), `example "ex_unknown" outside its candidate Example IDs in the assignment`,
+		"acceptance still refuses this coverage today")
+	dir := filepath.Join(root, runID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	raw, err := json.Marshal(req)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, requestFile), raw, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, lockFile), nil, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "result.json"),
+		[]byte(`{"kind":"no_report","failure":"execution_failed","stage":"build","summary":"Stopped at build."}`), 0o600))
+
+	runs, damaged, err := List(root, "alice", "chg-1")
+	require.NoError(t, err)
+	assert.Empty(t, damaged)
+	require.Len(t, runs, 1, "the saved run reads with its result")
+	assert.Equal(t, runID, runs[0].Request.RunID)
+	assert.Equal(t, StateNotCompleted, runs[0].State.Kind)
+
+	latest, damaged, err := LatestByChange(root, "alice")
+	require.NoError(t, err)
+	assert.Empty(t, damaged)
+	require.Len(t, latest, 1)
+	assert.Equal(t, runID, latest["chg-1"].Request.RunID)
 }

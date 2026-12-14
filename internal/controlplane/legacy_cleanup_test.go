@@ -178,7 +178,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, found)
 	assert.Equal(t, original.RunID, latest.RunID)
-	history, err := verifyrun.ListBuild(runs, team.Owner, original.StoryContext.BuildNumber, startedAt)
+	history, _, err := verifyrun.ListBuild(runs, team.Owner, original.StoryContext.BuildNumber, startedAt)
 	require.NoError(t, err)
 	require.Len(t, history, 1)
 	assert.Equal(t, original.RunID, history[0].Request.RunID)

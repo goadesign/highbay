@@ -1944,11 +1944,12 @@ func (u *BriefSubmissionState) UnmarshalJSON(data []byte) error {
 
 // BuildDisposition holds exactly one of its branch values.
 type BuildDisposition struct {
-	kind     BuildDispositionKind
-	building *BuildBuilding
-	passed   *BuildPassed
-	merged   *BuildMerged
-	dropped  *BuildDropped
+	kind                   BuildDispositionKind
+	building               *BuildBuilding
+	verificationUnreadable *BuildVerificationUnreadable
+	passed                 *BuildPassed
+	merged                 *BuildMerged
+	dropped                *BuildDropped
 }
 
 // BuildDispositionKind records which BuildDisposition branch is selected.
@@ -1957,6 +1958,8 @@ type BuildDispositionKind string
 const (
 	// BuildDispositionKindBuilding identifies the building branch.
 	BuildDispositionKindBuilding BuildDispositionKind = "building"
+	// BuildDispositionKindVerificationUnreadable identifies the verification_unreadable branch.
+	BuildDispositionKindVerificationUnreadable BuildDispositionKind = "verification_unreadable"
 	// BuildDispositionKindPassed identifies the passed branch.
 	BuildDispositionKindPassed BuildDispositionKind = "passed"
 	// BuildDispositionKindMerged identifies the merged branch.
@@ -1991,6 +1994,30 @@ func (u *BuildDisposition) SetBuilding(v *BuildBuilding) {
 	*u = BuildDisposition{
 		kind:     BuildDispositionKindBuilding,
 		building: v,
+	}
+}
+
+// NewBuildDispositionVerificationUnreadable constructs BuildDisposition with the verification_unreadable branch set.
+func NewBuildDispositionVerificationUnreadable(v *BuildVerificationUnreadable) BuildDisposition {
+	return BuildDisposition{
+		kind:                   BuildDispositionKindVerificationUnreadable,
+		verificationUnreadable: v,
+	}
+}
+
+// AsVerificationUnreadable returns the value when the verification_unreadable branch is selected.
+func (u BuildDisposition) AsVerificationUnreadable() (_ *BuildVerificationUnreadable, ok bool) {
+	if u.kind != BuildDispositionKindVerificationUnreadable {
+		return
+	}
+	return u.verificationUnreadable, true
+}
+
+// SetVerificationUnreadable selects the verification_unreadable branch and stores v.
+func (u *BuildDisposition) SetVerificationUnreadable(v *BuildVerificationUnreadable) {
+	*u = BuildDisposition{
+		kind:                   BuildDispositionKindVerificationUnreadable,
+		verificationUnreadable: v,
 	}
 }
 
@@ -2079,6 +2106,7 @@ func (u BuildDisposition) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(BuildDispositionKindBuilding),
+			string(BuildDispositionKindVerificationUnreadable),
 			string(BuildDispositionKindPassed),
 			string(BuildDispositionKindMerged),
 			string(BuildDispositionKindDropped),
@@ -2088,6 +2116,11 @@ func (u BuildDisposition) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildDisposition")
 		}
 		return u.building, nil
+	case BuildDispositionKindVerificationUnreadable:
+		if u.verificationUnreadable == nil {
+			return nil, goa.MissingFieldError("value", "BuildDisposition")
+		}
+		return u.verificationUnreadable, nil
 	case BuildDispositionKindPassed:
 		if u.passed == nil {
 			return nil, goa.MissingFieldError("value", "BuildDisposition")
@@ -2106,6 +2139,7 @@ func (u BuildDisposition) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(BuildDispositionKindBuilding),
+			string(BuildDispositionKindVerificationUnreadable),
 			string(BuildDispositionKindPassed),
 			string(BuildDispositionKindMerged),
 			string(BuildDispositionKindDropped),
@@ -2174,6 +2208,12 @@ func (u *BuildDisposition) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetBuilding(v)
+	case string(BuildDispositionKindVerificationUnreadable):
+		var v *BuildVerificationUnreadable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerificationUnreadable(v)
 	case string(BuildDispositionKindPassed):
 		var v *BuildPassed
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -2198,6 +2238,7 @@ func (u *BuildDisposition) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(BuildDispositionKindBuilding),
+			string(BuildDispositionKindVerificationUnreadable),
 			string(BuildDispositionKindPassed),
 			string(BuildDispositionKindMerged),
 			string(BuildDispositionKindDropped),

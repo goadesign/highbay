@@ -4609,7 +4609,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           story_context: { state: "not_recorded" },
         },
       },
-      history: { runs: [] },
+      history: { unreadable_runs: [], unreadable_holds_approval: false, runs: [] },
     },
     verdictError: null,
     verdictActionError: undefined,
@@ -5221,7 +5221,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
         approval: { state: "blocked", reason: "Earlier run." },
       },
     },
-    history: { current_target_id: "t".repeat(32), runs: [currentFailSameCommit, earlierPass] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "t".repeat(32), runs: [currentFailSameCommit, earlierPass] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "failed-now" },
     onNavigate: () => {},
     pending: false,
@@ -7149,7 +7149,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const newRun = makeVerdictRun("run-new", true, true);
   const olderEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: oldRun,
-    history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [newRun, oldRun] },
     address: { kind: "verdict", id: "chg-orders", runID: "run-old", tab: "evidence", evidenceRunID: "run-old" },
     currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
     pending: false,
@@ -7160,7 +7160,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.ok(olderEvidenceHtml.includes("simulated dependencies"), "evidence header translates sim environment");
   const currentEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: newRun,
-    history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [newRun, oldRun] },
     address: { kind: "verdict", id: "chg-orders", runID: "run-new", tab: "evidence", evidenceRunID: "run-new" },
     currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
     pending: false,
@@ -8231,7 +8231,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
 
   // WorkspaceBuildStage wires "Run verification now" to verify_build_target and shows inline error notices.
   const sentBuildOps = [];
-  const stageEl = buildStage.WorkspaceBuildStage({
+  const stageProps = {
     workspace: {
       version: "v1",
       team: {
@@ -8267,7 +8267,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onNavigate: () => {},
     onRefresh: () => {},
     onUpdateBuild: (op) => sentBuildOps.push(op),
-  });
+  };
+  const stageEl = buildStage.WorkspaceBuildStage(stageProps);
   assert.equal(stageEl.props.recovery.action, "Run verification now");
   assert.ok(stageEl.props.recovery.reason.includes("Automatic verification could not start: Docker daemon is not running"));
   stageEl.props.recovery.recover();
@@ -8278,6 +8279,28 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const stageHtml = renderToStaticMarkup(stageEl);
   assert.ok(stageHtml.includes("Run verification now") && stageHtml.includes("Docker daemon is still starting"),
     "Build stage renders both retry button and inline rejected-retry error");
+
+  const unreadableTarget = {
+    ...failedAutoVerifyTarget, phase: "verification_unreadable", auto_verify_failure: undefined,
+  };
+  const unreadableStage = buildStage.WorkspaceBuildStage({
+    ...stageProps,
+    workspace: { ...stageProps.workspace, open_build: { ...openBuild, target_progress: unreadableTarget } },
+    heading: buildModel.buildHeading(openBuild, unreadableTarget),
+    work: {
+      ...buildModel.buildStageWork(unreadableTarget, null, [], []),
+      currentDetails: { approval: "evidence_unreadable", test_writer: { tests: { state: "accepted" } } },
+    },
+    buildError: undefined,
+  });
+  const unreadableHTML = renderToStaticMarkup(unreadableStage);
+  assert.match(unreadableHTML, /Verification result unavailable/);
+  assert.match(unreadableHTML, />Check again<\/button>/);
+  assert.match(unreadableHTML, /Verify again, then approve the new run/);
+  assert.doesNotMatch(unreadableHTML, /Verification is starting automatically|The build is no longer open/);
+  unreadableStage.props.recovery.recover();
+  assert.deepEqual(JSON.parse(JSON.stringify(sentBuildOps.at(-1))),
+    { operation: "verify_build_target", payload: { target_id: "tgt-1" } });
 
   // BuildTestFindings stays channel-first without duplicating raw terminal buttons.
   const findingsHtml = renderToStaticMarkup(React.createElement(buildView.BuildTestFindings, {
@@ -10856,7 +10879,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const evalOverviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: evalSuiteResult,
-    history: { current_target_id: "tgt-1", runs: [evalSuiteResult] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [evalSuiteResult] },
     onNavigate: () => {},
     pending: false,
   }));
@@ -10886,7 +10909,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const overviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
     branch: "main",
     branchCommit: "1".repeat(40),
@@ -10922,7 +10945,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const fifteenHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: fifteenResult,
-    history: { current_target_id: "tgt-1", runs: [fifteenResult] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [fifteenResult] },
     branch: "main",
     branchCommit: "1".repeat(40),
     liveTrial: liveTrialStub,
@@ -10942,7 +10965,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" },
     result: passedResult,
     evidenceResult: earlierFailed,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
     liveTrial: liveTrialStub,
     onNavigate: () => {},
@@ -10955,7 +10978,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" },
     result: passedResult,
     evidenceResult: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
     liveTrial: liveTrialStub,
     onNavigate: () => {},
@@ -10968,7 +10991,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const mergedHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [passedResult] },
     merged: { branch: "main", head_commit: "abcdef1234567890", run_id: "run-2", merged_agreements: passedResult.agreements },
     onNavigate: () => {},
     pending: false,
@@ -10987,7 +11010,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const tryTabHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" },
     result: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
     liveTrial: {
       ...liveTrialStub,
       nextModel: { connection: { kind: "none" } },
@@ -11313,7 +11336,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const failedOverviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-9", runID: "run-9" },
     result: sampleRun,
-    history: { current_target_id: "tgt-9", runs: [sampleRun] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-9", runs: [sampleRun] },
     buildAddress: { kind: "build" },
     repairing: true,
     onNavigate: () => {},
@@ -11334,7 +11357,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const evidenceHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-9", runID: "run-9", tab: "evidence" },
     result: sampleRun,
-    history: { current_target_id: "tgt-9", runs: [sampleRun] },
+    history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-9", runs: [sampleRun] },
     onNavigate: () => {},
     pending: false,
   }));
