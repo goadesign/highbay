@@ -966,6 +966,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -987,6 +991,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -1844,6 +1852,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -1865,6 +1877,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -2372,6 +2388,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -2393,6 +2413,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -2689,6 +2713,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -2710,6 +2738,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -2865,6 +2897,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -2886,6 +2922,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3045,6 +3085,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3066,6 +3110,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3218,6 +3266,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3239,6 +3291,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3413,6 +3469,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3434,6 +3494,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3608,6 +3672,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -3629,6 +3697,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -3793,7 +3865,11 @@ paths:
                                         type: not_completed
                                         value:
                                             kind: interrupted
-                                            stage: suite
+                                            stage: report
+                                            startup_failure:
+                                                cause: container_engine_unavailable
+                                                resource: aa
+                                                resource_kind: service
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -3814,7 +3890,11 @@ paths:
                                         type: not_completed
                                         value:
                                             kind: interrupted
-                                            stage: suite
+                                            stage: report
+                                            startup_failure:
+                                                cause: container_engine_unavailable
+                                                resource: aa
+                                                resource_kind: service
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -3835,7 +3915,11 @@ paths:
                                         type: not_completed
                                         value:
                                             kind: interrupted
-                                            stage: suite
+                                            stage: report
+                                            startup_failure:
+                                                cause: container_engine_unavailable
+                                                resource: aa
+                                                resource_kind: service
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -3856,7 +3940,11 @@ paths:
                                         type: not_completed
                                         value:
                                             kind: interrupted
-                                            stage: suite
+                                            stage: report
+                                            startup_failure:
+                                                cause: container_engine_unavailable
+                                                resource: aa
+                                                resource_kind: service
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -4181,6 +4269,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -4202,6 +4294,10 @@ paths:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -8731,6 +8827,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -8752,6 +8852,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -9149,6 +9253,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -9170,6 +9278,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -9541,6 +9653,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -9562,6 +9678,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -10242,6 +10362,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -10263,6 +10387,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -12126,7 +12254,11 @@ paths:
                                         type: not_completed
                                         value:
                                             kind: interrupted
-                                            stage: suite
+                                            stage: report
+                                            startup_failure:
+                                                cause: container_engine_unavailable
+                                                resource: aa
+                                                resource_kind: service
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12147,7 +12279,11 @@ paths:
                                         type: not_completed
                                         value:
                                             kind: interrupted
-                                            stage: suite
+                                            stage: report
+                                            startup_failure:
+                                                cause: container_engine_unavailable
+                                                resource: aa
+                                                resource_kind: service
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12168,7 +12304,11 @@ paths:
                                         type: not_completed
                                         value:
                                             kind: interrupted
-                                            stage: suite
+                                            stage: report
+                                            startup_failure:
+                                                cause: container_engine_unavailable
+                                                resource: aa
+                                                resource_kind: service
                                             summary: Aspernatur et quis voluptates qui.
                                       suite_commit: Cupiditate eveniet voluptatem.
                                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -41728,7 +41868,11 @@ paths:
                                     type: not_completed
                                     value:
                                         kind: interrupted
-                                        stage: suite
+                                        stage: report
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         summary: Aspernatur et quis voluptates qui.
                                 suite_commit: Illum magni numquam accusamus possimus ipsum maiores.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -41850,7 +41994,11 @@ paths:
                                     type: not_completed
                                     value:
                                         kind: interrupted
-                                        stage: suite
+                                        stage: report
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         summary: Aspernatur et quis voluptates qui.
                                 suite_commit: Et et eos perferendis.
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -44713,6 +44861,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                             repair_attempt:
@@ -44734,6 +44886,10 @@ paths:
                                                     value:
                                                         stage: checkout
                                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                startup_failure:
+                                                    cause: container_engine_unavailable
+                                                    resource: aa
+                                                    resource_kind: service
                                                 state: passed
                                                 target_id: 592dfbd056af2253afdd30b581624d0a
                                         worker_blockers:
@@ -50471,6 +50627,10 @@ components:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                     repair_attempt:
@@ -50492,6 +50652,10 @@ components:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                 worker_blockers:
@@ -50624,7 +50788,11 @@ components:
                             type: not_completed
                             value:
                                 kind: interrupted
-                                stage: suite
+                                stage: report
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50645,7 +50813,11 @@ components:
                             type: not_completed
                             value:
                                 kind: interrupted
-                                stage: suite
+                                stage: report
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50666,7 +50838,11 @@ components:
                             type: not_completed
                             value:
                                 kind: interrupted
-                                stage: suite
+                                stage: report
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50687,7 +50863,11 @@ components:
                             type: not_completed
                             value:
                                 kind: interrupted
-                                stage: suite
+                                stage: report
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50754,7 +50934,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50775,7 +50959,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50796,7 +50984,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50817,7 +51009,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -50861,6 +51057,10 @@ components:
                         value:
                             stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
+                    startup_failure:
+                        cause: container_engine_unavailable
+                        resource: aa
+                        resource_kind: service
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
                 repair_attempt:
@@ -50882,6 +51082,10 @@ components:
                         value:
                             stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
+                    startup_failure:
+                        cause: container_engine_unavailable
+                        resource: aa
+                        resource_kind: service
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
             required:
@@ -53202,6 +53406,10 @@ components:
                                         value:
                                             stage: checkout
                                     run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                    startup_failure:
+                                        cause: container_engine_unavailable
+                                        resource: aa
+                                        resource_kind: service
                                     state: passed
                                     target_id: 592dfbd056af2253afdd30b581624d0a
                                 repair_attempt:
@@ -53223,6 +53431,10 @@ components:
                                         value:
                                             stage: checkout
                                     run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                    startup_failure:
+                                        cause: container_engine_unavailable
+                                        resource: aa
+                                        resource_kind: service
                                     state: passed
                                     target_id: 592dfbd056af2253afdd30b581624d0a
                             worker_blockers:
@@ -53901,6 +54113,10 @@ components:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                     repair_attempt:
@@ -53922,6 +54138,10 @@ components:
                                             value:
                                                 stage: checkout
                                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        startup_failure:
+                                            cause: container_engine_unavailable
+                                            resource: aa
+                                            resource_kind: service
                                         state: passed
                                         target_id: 592dfbd056af2253afdd30b581624d0a
                                 worker_blockers:
@@ -54326,6 +54546,10 @@ components:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                             repair_attempt:
@@ -54347,6 +54571,10 @@ components:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:
@@ -65190,6 +65418,10 @@ components:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                             repair_attempt:
@@ -65211,6 +65443,10 @@ components:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:
@@ -73632,6 +73868,10 @@ components:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                         repair_attempt:
@@ -73653,6 +73893,10 @@ components:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
@@ -103002,6 +103246,8 @@ components:
                     type: string
                     description: Verification run identifier; get_verification takes it.
                     example: Accusamus labore nesciunt placeat vero ut iure.
+                startup_failure:
+                    $ref: '#/components/schemas/VerificationStartupFailure'
                 state:
                     type: string
                     description: running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.
@@ -103033,6 +103279,10 @@ components:
                     value:
                         stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                startup_failure:
+                    cause: container_engine_unavailable
+                    resource: aa
+                    resource_kind: service
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
             required:
@@ -103223,7 +103473,11 @@ components:
                             type: not_completed
                             value:
                                 kind: interrupted
-                                stage: suite
+                                stage: report
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -103244,7 +103498,11 @@ components:
                             type: not_completed
                             value:
                                 kind: interrupted
-                                stage: suite
+                                stage: report
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -103265,7 +103523,11 @@ components:
                             type: not_completed
                             value:
                                 kind: interrupted
-                                stage: suite
+                                stage: report
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 summary: Aspernatur et quis voluptates qui.
                           suite_commit: Cupiditate eveniet voluptatem.
                           target_id: 592dfbd056af2253afdd30b581624d0a
@@ -103299,7 +103561,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -103320,7 +103586,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -103341,7 +103611,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -103366,6 +103640,8 @@ components:
                         - interrupted
                 stage:
                     $ref: '#/components/schemas/VerificationStage'
+                startup_failure:
+                    $ref: '#/components/schemas/VerificationStartupFailure'
                 summary:
                     type: string
                     description: Builder-safe description of what stopped the run; never command output.
@@ -103373,7 +103649,11 @@ components:
             description: 'The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.'
             example:
                 kind: interrupted
-                stage: suite
+                stage: report
+                startup_failure:
+                    cause: container_engine_unavailable
+                    resource: aa
+                    resource_kind: service
                 summary: Aspernatur et quis voluptates qui.
             required:
                 - kind
@@ -108456,7 +108736,11 @@ components:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             summary: Aspernatur et quis voluptates qui.
                     anyOf:
                         - type: object
@@ -108588,7 +108872,11 @@ components:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
                         summary: Aspernatur et quis voluptates qui.
                 suite_commit: Et et eos perferendis.
                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -108975,16 +109263,50 @@ components:
                 - scenario_total
         VerificationStage:
             type: string
-            description: checkout checks the request and fetches the candidate commit. build prepares the Go toolchain and builds the candidate services. compile prepares and compiles the accepted tests. describe reads the suite's declarations. suite runs the declared scenarios against the candidate. report assembles and saves the result. supervise means the run's processes stopped before it finished.
-            example: suite
+            description: checkout checks the request and fetches the candidate commit. build prepares the Go toolchain and builds the candidate services. compile prepares and compiles the accepted tests. describe reads the suite's declarations. startup means a service or local dependency could not start. suite runs the declared scenarios against the candidate. report assembles and saves the result. supervise means the run's processes stopped before it finished.
+            example: report
             enum:
                 - checkout
                 - build
                 - compile
                 - describe
+                - startup
                 - suite
                 - report
                 - supervise
+        VerificationStartupFailure:
+            type: object
+            properties:
+                cause:
+                    type: string
+                    description: Why the approved resource could not start.
+                    example: container_engine_unavailable
+                    enum:
+                        - container_engine_unavailable
+                        - port_refused
+                        - readiness_timeout
+                        - process_failed
+                resource:
+                    type: string
+                    description: Key of the service or dependency that could not start.
+                    example: aa
+                    minLength: 1
+                resource_kind:
+                    type: string
+                    description: Which kind of resource the key names.
+                    example: service
+                    enum:
+                        - service
+                        - dependency
+            description: A service or local dependency in the approved setup could not start. The resource key and cause tell the person what to fix before retrying startup.
+            example:
+                cause: container_engine_unavailable
+                resource: aa
+                resource_kind: service
+            required:
+                - resource
+                - resource_kind
+                - cause
         VerifiedBuildTarget:
             type: object
             properties:
@@ -109898,6 +110220,10 @@ components:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                         repair_attempt:
@@ -109919,6 +110245,10 @@ components:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
@@ -110657,6 +110987,10 @@ components:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                             repair_attempt:
@@ -110678,6 +111012,10 @@ components:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:

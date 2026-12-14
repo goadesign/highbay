@@ -171,6 +171,9 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	}
 	runID := verifyrun.NewRunID()
 	plan := verCfg.Plan
+	if err := c.bindVerificationStartup(ctx, workspace, held, &plan); err != nil {
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
+	}
 	// The work directory lives inside the run's own directory, which only
 	// the evaluator can read; it is kept as the run's evidence.
 	plan.WorkDir = filepath.Join(verCfg.RunsDir, runID, "work")
@@ -199,6 +202,9 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		(current.StudioBuild && (current.AssembledCommit != candidate ||
 			(!current.TestWriterOnly && !allSlicesCheckedAt(current)))) {
 		return nil, false, genhighbay.MakeConflict(errors.New("The candidate changed while preparing verification. Review the current build and verify again."))
+	}
+	if err := c.checkStartupApproval(plan.Startup); err != nil {
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
 	if dedupeCurrent {
 		exists, existsErr := c.hasCurrentVerificationRunLocked(principal, current)
@@ -707,13 +713,27 @@ func statusResult(
 			Report:      builderReport(state.Report.ForBuilders()),
 		})
 	case verifyrun.StateNotCompleted:
-		res.State = genhighbay.NewVerificationRunStateNotCompleted(&genhighbay.VerificationNotCompleted{
-			Kind:    string(state.Result.Failure),
-			Stage:   genhighbay.VerificationStage(state.Result.Stage),
-			Summary: state.Result.Summary,
-		})
+		stopped := &genhighbay.VerificationNotCompleted{
+			Kind:           string(state.Result.Failure),
+			Stage:          genhighbay.VerificationStage(state.Result.Stage),
+			Summary:        state.Result.Summary,
+			StartupFailure: verificationStartupFailureResult(state),
+		}
+		res.State = genhighbay.NewVerificationRunStateNotCompleted(stopped)
 	}
 	return res
+}
+
+// verificationStartupFailureResult projects the same safe startup outcome
+// into the Build row and the opened verification run.
+func verificationStartupFailureResult(state verifyrun.State) *genhighbay.VerificationStartupFailure {
+	if state.Kind != verifyrun.StateNotCompleted || state.Result.Startup == nil {
+		return nil
+	}
+	failure := state.Result.Startup
+	return &genhighbay.VerificationStartupFailure{
+		Resource: failure.Resource, ResourceKind: string(failure.Kind), Cause: string(failure.Cause),
+	}
 }
 
 // verificationProgress exposes the same safe stage in every running read.

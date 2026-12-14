@@ -14934,6 +14934,50 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved service or local dependency the person needs to address before retrying startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("run_id")},
 		JSONType:    "string",
 		Description: "Verification run identifier; get_verification takes it.",
@@ -15158,6 +15202,50 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
 		Description: "Agreed service checked by the failure, when the run records an exact match.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved service or local dependency the person needs to address before retrying startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -33070,6 +33158,50 @@ var getVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
 		JSONType:    "object",
 		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
@@ -34163,6 +34295,50 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("summary")},
 		JSONType:    "string",
 		Description: "Builder-safe description of what stopped the run; never command output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -44556,6 +44732,50 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
 		JSONType:    "object",
 		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
@@ -49736,6 +49956,50 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("summary")},
 		JSONType:    "string",
 		Description: "Builder-safe description of what stopped the run; never command output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -70257,6 +70521,13 @@ func validateVerifyChangeResultVerificationNotCompletedTransportJSONValue(path s
 			); err != nil {
 				return err
 			}
+		case "startup_failure":
+			if err := validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The approved resource that could not start, returned when stage is startup.",
+			); err != nil {
+				return err
+			}
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -70268,7 +70539,60 @@ func validateVerifyChangeResultVerificationNotCompletedTransportJSONValue(path s
 			return unknownJSONFieldError(path, key, []string{
 				"kind",
 				"stage",
+				"startup_failure",
 				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateVerifyChangeResultVerificationStartupFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "cause":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the approved resource could not start.",
+			); err != nil {
+				return err
+			}
+		case "resource":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the service or dependency that could not start.",
+			); err != nil {
+				return err
+			}
+		case "resource_kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which kind of resource the key names.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"cause",
+				"resource",
+				"resource_kind",
 			})
 		}
 	}
@@ -76863,6 +77187,13 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "startup_failure":
+			if err := validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The approved service or local dependency the person needs to address before retrying startup.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -76885,6 +77216,7 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 				"number",
 				"progress",
 				"run_id",
+				"startup_failure",
 				"state",
 				"target_id",
 			})
@@ -88467,6 +88799,9 @@ func decodeVerificationAttemptTransportToVerificationAttempt(v *toolhttp.Verific
 		}
 		res.FailureReasons[i] = decodeVerificationFailureTransportToVerificationFailure(val)
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
+	}
 	if v.Progress != nil {
 		switch string(v.Progress.Kind()) {
 		case "preparing":
@@ -88497,6 +88832,15 @@ func decodeVerificationFailureTransportToVerificationFailure(v *toolhttp.Verific
 		Reason:     *v.Reason,
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func decodeVerificationStartupFailureTransportToVerificationStartupFailure(v *toolhttp.VerificationStartupFailureTransport) *VerificationStartupFailure {
+	res := &VerificationStartupFailure{
+		Resource:     *v.Resource,
+		ResourceKind: *v.ResourceKind,
+		Cause:        *v.Cause,
 	}
 
 	return res
@@ -89171,6 +89515,9 @@ func encodeVerificationAttemptToVerificationAttemptTransport(v *VerificationAtte
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToVerificationFailureTransport(val)
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
+	}
 	if v.Progress.Kind() != "" {
 		var progressValue toolhttp.VerificationProgress
 		switch string(v.Progress.Kind()) {
@@ -89203,6 +89550,15 @@ func encodeVerificationFailureToVerificationFailureTransport(v *VerificationFail
 		Reason:     &v.Reason,
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func encodeVerificationStartupFailureToVerificationStartupFailureTransport(v *VerificationStartupFailure) *toolhttp.VerificationStartupFailureTransport {
+	res := &toolhttp.VerificationStartupFailureTransport{
+		Resource:     &v.Resource,
+		ResourceKind: &v.ResourceKind,
+		Cause:        &v.Cause,
 	}
 
 	return res
@@ -92800,6 +93156,9 @@ func decodeVerificationNotCompletedTransportToVerificationNotCompleted(v *toolht
 		Stage:   VerificationStage(*v.Stage),
 		Summary: *v.Summary,
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
+	}
 
 	return res
 }
@@ -92905,6 +93264,9 @@ func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *Verifi
 	}
 	stage := toolhttp.VerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
+	}
 
 	return res
 }

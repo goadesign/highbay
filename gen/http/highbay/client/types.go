@@ -12769,6 +12769,19 @@ type VerificationNotCompletedResponseBody struct {
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
+}
+
+// VerificationStartupFailureResponseBody is used to define fields on response
+// body types.
+type VerificationStartupFailureResponseBody struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `form:"resource,omitempty" json:"resource,omitempty" xml:"resource,omitempty"`
+	// Which kind of resource the key names.
+	ResourceKind *string `form:"resource_kind,omitempty" json:"resource_kind,omitempty" xml:"resource_kind,omitempty"`
+	// Why the approved resource could not start.
+	Cause *string `form:"cause,omitempty" json:"cause,omitempty" xml:"cause,omitempty"`
 }
 
 // VerificationRunResponseBody is used to define fields on response body types.
@@ -13761,6 +13774,9 @@ type VerificationAttemptResponseBody struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons,omitempty" json:"failure_reasons,omitempty" xml:"failure_reasons,omitempty"`
+	// The approved service or local dependency the person needs to address before
+	// retrying startup.
+	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -63504,8 +63520,13 @@ func ValidateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 		}
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, "body.startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -63529,8 +63550,74 @@ func validateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 		}
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, path+".startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerificationStartupFailureResponseBody runs the validations defined
+// on VerificationStartupFailure
+func ValidateVerificationStartupFailureResponseBody(body *VerificationStartupFailureResponseBody) (err error) {
+	if body.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if body.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if body.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if body.Resource != nil {
+		if utf8.RuneCountInString(*body.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
+		}
+	}
+	if body.ResourceKind != nil {
+		if !(*body.ResourceKind == "service" || *body.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *body.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if body.Cause != nil {
+		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	return
+}
+
+// validateVerificationStartupFailureResponseBody checks
+// VerificationStartupFailure and reports errors using the path supplied by its
+// caller
+func validateVerificationStartupFailureResponseBody(body *VerificationStartupFailureResponseBody, path string) (err error) {
+	if body.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", path))
+	}
+	if body.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", path))
+	}
+	if body.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", path))
+	}
+	if body.Resource != nil {
+		if utf8.RuneCountInString(*body.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
+		}
+	}
+	if body.ResourceKind != nil {
+		if !(*body.ResourceKind == "service" || *body.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".resource_kind", *body.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if body.Cause != nil {
+		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
 		}
 	}
 	return
@@ -68064,6 +68151,11 @@ func ValidateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 			}
 		}
 	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, "body.startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -68139,6 +68231,11 @@ func validateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 			if err2 := validateVerificationFailureResponseBody(e, path+".failure_reasons[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, path+".startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.State != nil {

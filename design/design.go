@@ -666,8 +666,8 @@ var BuilderVerificationReport = Type("BuilderVerificationReport", func() {
 
 // VerificationStage names the work a verification performs, or where it stops.
 var VerificationStage = Type("VerificationStage", String, func() {
-	Description("checkout checks the request and fetches the candidate commit. build prepares the Go toolchain and builds the candidate services. compile prepares and compiles the accepted tests. describe reads the suite's declarations. suite runs the declared scenarios against the candidate. report assembles and saves the result. supervise means the run's processes stopped before it finished.")
-	Enum("checkout", "build", "compile", "describe", "suite", "report", "supervise")
+	Description("checkout checks the request and fetches the candidate commit. build prepares the Go toolchain and builds the candidate services. compile prepares and compiles the accepted tests. describe reads the suite's declarations. startup means a service or local dependency could not start. suite runs the declared scenarios against the candidate. report assembles and saves the result. supervise means the run's processes stopped before it finished.")
+	Enum("checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise")
 })
 
 // VerificationPreparation is work before the suite has declared its scenarios.
@@ -718,6 +718,22 @@ var VerificationCompleted = Type("VerificationCompleted", func() {
 	Required("suite_id", "environment", "report")
 })
 
+// VerificationStartupFailure identifies the approved resource that needs
+// attention before the person retries startup.
+var VerificationStartupFailure = Type("VerificationStartupFailure", func() {
+	Description("A service or local dependency in the approved setup could not start. The resource key and cause tell the person what to fix before retrying startup.")
+	Attribute("resource", String, "Key of the service or dependency that could not start.", func() {
+		MinLength(1)
+	})
+	Attribute("resource_kind", String, "Which kind of resource the key names.", func() {
+		Enum("service", "dependency")
+	})
+	Attribute("cause", String, "Why the approved resource could not start.", func() {
+		Enum("container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed")
+	})
+	Required("resource", "resource_kind", "cause")
+})
+
 // VerificationNotCompleted is the state of a run that produced no report.
 var VerificationNotCompleted = Type("VerificationNotCompleted", func() {
 	Description("The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.")
@@ -726,6 +742,7 @@ var VerificationNotCompleted = Type("VerificationNotCompleted", func() {
 	})
 	Attribute("stage", VerificationStage, "Where the run stopped.")
 	Attribute("summary", String, "Builder-safe description of what stopped the run; never command output.")
+	Attribute("startup_failure", VerificationStartupFailure, "The approved resource that could not start, returned when stage is startup.")
 	Required("kind", "stage", "summary")
 })
 

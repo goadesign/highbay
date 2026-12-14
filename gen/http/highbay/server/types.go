@@ -12769,6 +12769,19 @@ type VerificationNotCompletedResponseBody struct {
 	Stage string `form:"stage" json:"stage" xml:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
+}
+
+// VerificationStartupFailureResponseBody is used to define fields on response
+// body types.
+type VerificationStartupFailureResponseBody struct {
+	// Key of the service or dependency that could not start.
+	Resource string `form:"resource" json:"resource" xml:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind string `form:"resource_kind" json:"resource_kind" xml:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause string `form:"cause" json:"cause" xml:"cause"`
 }
 
 // VerificationRunResponseBody is used to define fields on response body types.
@@ -13761,6 +13774,9 @@ type VerificationAttemptResponseBody struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons" json:"failure_reasons" xml:"failure_reasons"`
+	// The approved service or local dependency the person needs to address before
+	// retrying startup.
+	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed

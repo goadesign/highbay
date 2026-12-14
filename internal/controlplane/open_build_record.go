@@ -26,6 +26,8 @@ type (
 		Current  *buildFile       `json:"current,omitempty"`
 		SetAside []buildAgreement `json:"set_aside,omitempty"`
 		Finished []finishedBuild  `json:"finished,omitempty"`
+		// Startup holds the project's approval across numbered builds.
+		Startup serviceStartupRecord `json:"startup,omitzero"`
 	}
 
 	// finishedBuild keeps the build's exact targets and closure after a new
@@ -78,6 +80,9 @@ type (
 	// buildFile is the project's numbered build, including a snapshot of
 	// the agreed revision. Legacy per-change records are not read.
 	buildFile struct {
+		// approvedStartup comes from the project record when this build is read.
+		// The project record, not an individual build, owns the decision.
+		approvedStartup *startupProposal
 		// ChangeID and RequestRevision identify the change and agreed revision built.
 		ChangeID        string `json:"change_id"`
 		RequestRevision string `json:"request_revision"`
@@ -477,6 +482,9 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	if err := validateProjectBuilds(state); err != nil {
 		return projectBuilds{}, err
 	}
+	if state.Current != nil {
+		state.Current.approvedStartup = state.Startup.Approved
+	}
 	return state, nil
 }
 
@@ -518,6 +526,9 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 // validateProjectBuilds rejects an ambiguous agreement or build record before
 // the project uses it to offer work.
 func validateProjectBuilds(state projectBuilds) error {
+	if err := state.Startup.validate(); err != nil {
+		return fmt.Errorf("read project service startup: %w", err)
+	}
 	if err := validateBuildAgreements(state.SetAside); err != nil {
 		return err
 	}

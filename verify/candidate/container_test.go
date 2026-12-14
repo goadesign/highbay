@@ -27,7 +27,9 @@ type scriptedDocker struct {
 	reply func(args []string) (string, string, error)
 }
 
-func (s *scriptedDocker) run(_ context.Context, _ string, args, env []string, stdout, stderr io.Writer) error {
+func (s *scriptedDocker) run(
+	_ context.Context, _ string, args, env []string, _ io.Reader, stdout, stderr io.Writer,
+) error {
 	s.calls = append(s.calls, args)
 	s.envs = append(s.envs, env)
 	out, errOut, err := s.reply(args)
@@ -94,7 +96,7 @@ func TestEngineCreateIsNotAbandonedWhenItsContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var during error
-	r := &ContainerRunner{command: func(cmdCtx context.Context, _ string, _, _ []string, _, _ io.Writer) error {
+	r := &ContainerRunner{command: func(cmdCtx context.Context, _ string, _, _ []string, _ io.Reader, _, _ io.Writer) error {
 		cancel()
 		during = cmdCtx.Err()
 		return nil

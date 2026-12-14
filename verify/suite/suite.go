@@ -171,6 +171,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, c 
 	fs.SetOutput(stderr)
 	describe := fs.Bool("describe", false, "print the suite declaration as JSON and exit")
 	live := fs.Bool("live", false, "start the candidate for interactive use, print its URL, and serve until stopped")
+	startupFile := fs.String("launch-setup", "", "read the verifier's pinned launch setup")
 	fs.Var(&artifacts, "artifact", "candidate binary as name=path (repeatable)")
 	fs.Var(&scenarios, "scenario", "run only this scenario (repeatable)")
 	fs.Var(&tags, "tag", "run only scenarios with this tag (repeatable)")
@@ -186,8 +187,8 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, c 
 		return ExitError
 	}
 	if *live {
-		if *describe || len(scenarios) > 0 || len(tags) > 0 {
-			fmt.Fprintln(stderr, "--live cannot be combined with --describe, --scenario or --tag")
+		if *describe || len(scenarios) > 0 || len(tags) > 0 || *startupFile != "" {
+			fmt.Fprintln(stderr, "--live cannot be combined with --describe, --scenario, --tag or --launch-setup")
 			return ExitError
 		}
 		if err := runLive(ctx, c, artifacts, os.Getenv(LiveKeyEnv), stdout); err != nil {
@@ -203,8 +204,31 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, c 
 		}
 		return ExitPassed
 	}
+	var startup *startupSession
+	if *startupFile != "" {
+		var err error
+		startup, err = openStartupSession(*startupFile)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return ExitError
+		}
+		ctx = context.WithValue(ctx, startupSessionKey{}, startup)
+	}
 	c.MaxConcurrency = *concurrency
 	report, err := run(ctx, c, artifacts, scenarios, tags)
+	if startup != nil {
+		if failure, details := startup.startupFailure(); failure != nil {
+			fmt.Fprintln(stderr, errors.Join(failure, details))
+			result := struct {
+				Report         *eval.Report    `json:"report,omitempty"`
+				StartupFailure *StartupFailure `json:"startup_failure"`
+			}{Report: report, StartupFailure: failure}
+			if writeErr := json.NewEncoder(stdout).Encode(result); writeErr != nil {
+				fmt.Fprintln(stderr, writeErr)
+			}
+			return ExitError
+		}
+	}
 	if report != nil {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")

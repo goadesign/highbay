@@ -18704,6 +18704,22 @@ func unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotComple
 		Stage:   highbay.VerificationStage(*v.Stage),
 		Summary: *v.Summary,
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v.StartupFailure)
+	}
+
+	return res
+}
+
+// unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure
+// builds a value of type *highbay.VerificationStartupFailure from a value of
+// type *VerificationStartupFailureResponseBody.
+func unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v *VerificationStartupFailureResponseBody) *highbay.VerificationStartupFailure {
+	res := &highbay.VerificationStartupFailure{
+		Resource:     *v.Resource,
+		ResourceKind: *v.ResourceKind,
+		Cause:        *v.Cause,
+	}
 
 	return res
 }
@@ -20683,6 +20699,9 @@ func unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v *Ver
 			continue
 		}
 		res.FailureReasons[i] = unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(val)
+	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v.StartupFailure)
 	}
 	if v.Progress != nil {
 		switch string(v.Progress.Kind()) {

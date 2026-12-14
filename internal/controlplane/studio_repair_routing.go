@@ -509,6 +509,9 @@ func (c *ControlPlane) selectUnrepairedStudioFailedRun(
 				newestFailed = &failed
 			}
 		case verifyrun.StateNotCompleted:
+			if run.State.Result.Startup != nil {
+				continue
+			}
 			if newestFailed == nil {
 				failed := run
 				newestFailed = &failed

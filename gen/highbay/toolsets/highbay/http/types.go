@@ -5905,6 +5905,9 @@ type (
 		// A bounded summary for a failed or unfinished attempt. Open the result for
 		// the full report.
 		FailureReasons []*VerificationFailureTransport `json:"failure_reasons"`
+		// The approved service or local dependency the person needs to address before
+		// retrying startup.
+		StartupFailure *VerificationStartupFailureTransport `json:"startup_failure,omitempty"`
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
 		// running while the run builds or evaluates the candidate; passed or failed
@@ -5989,6 +5992,8 @@ type (
 		Stage *VerificationStageTransport `json:"stage"`
 		// Builder-safe description of what stopped the run; never command output.
 		Summary *string `json:"summary"`
+		// The approved resource that could not start, returned when stage is startup.
+		StartupFailure *VerificationStartupFailureTransport `json:"startup_failure,omitempty"`
 	}
 	// VerificationPreparationTransport is the internal JSON transport type for VerificationPreparationTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6118,6 +6123,18 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationStageTransport string
+	// VerificationStartupFailureTransport is the internal JSON transport type for VerificationStartupFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationStartupFailureTransport struct {
+		// Key of the service or dependency that could not start.
+		Resource *string `json:"resource"`
+		// Which kind of resource the key names.
+		ResourceKind *string `json:"resource_kind"`
+		// Why the approved resource could not start.
+		Cause *string `json:"cause"`
+	}
 	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

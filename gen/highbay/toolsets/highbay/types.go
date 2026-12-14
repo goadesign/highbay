@@ -4813,6 +4813,9 @@ type (
 		// A bounded summary for a failed or unfinished attempt. Open the result for
 		// the full report.
 		FailureReasons []*VerificationFailure
+		// The approved service or local dependency the person needs to address before
+		// retrying startup.
+		StartupFailure *VerificationStartupFailure
 		// Verification run identifier; get_verification takes it.
 		RunID string
 		// running while the run builds or evaluates the candidate; passed or failed
@@ -4882,6 +4885,8 @@ type (
 		Stage VerificationStage
 		// Builder-safe description of what stopped the run; never command output.
 		Summary string
+		// The approved resource that could not start, returned when stage is startup.
+		StartupFailure *VerificationStartupFailure
 	}
 	// VerificationPreparation is a nested type used by the generated JSON contract.
 	VerificationPreparation = struct {
@@ -4987,6 +4992,15 @@ type (
 	}
 	// VerificationStage is a nested type used by the generated JSON contract.
 	VerificationStage = string
+	// VerificationStartupFailure is a nested type used by the generated JSON contract.
+	VerificationStartupFailure = struct {
+		// Key of the service or dependency that could not start.
+		Resource string
+		// Which kind of resource the key names.
+		ResourceKind string
+		// Why the approved resource could not start.
+		Cause string
+	}
 	// WorkingCopyBranch is a nested type used by the generated JSON contract.
 	WorkingCopyBranch = struct {
 		// Name of the branch checked out in the copy.

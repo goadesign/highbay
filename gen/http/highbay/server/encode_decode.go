@@ -13936,6 +13936,22 @@ func marshalHighbayVerificationNotCompletedToVerificationNotCompletedResponseBod
 		Stage:   string(v.Stage),
 		Summary: v.Summary,
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody(v.StartupFailure)
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody
+// builds a value of type *VerificationStartupFailureResponseBody from a value
+// of type *highbay.VerificationStartupFailure.
+func marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody(v *highbay.VerificationStartupFailure) *VerificationStartupFailureResponseBody {
+	res := &VerificationStartupFailureResponseBody{
+		Resource:     v.Resource,
+		ResourceKind: v.ResourceKind,
+		Cause:        v.Cause,
+	}
 
 	return res
 }
@@ -15871,6 +15887,9 @@ func marshalHighbayVerificationAttemptToVerificationAttemptResponseBody(v *highb
 		}
 	} else {
 		res.FailureReasons = []*VerificationFailureResponseBody{}
+	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody(v.StartupFailure)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue VerificationProgressResponseBody

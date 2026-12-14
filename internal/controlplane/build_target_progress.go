@@ -68,6 +68,8 @@ func (c *ControlPlane) targetProgress(
 		progress.Phase = "verifying"
 	case progress.AutoVerifyFailure != nil:
 		progress.Phase = "verification_blocked"
+	case latest != nil && latest.InputsCurrent && latest.StartupFailure != nil:
+		progress.Phase = "verification_blocked"
 	case currentFailed && (repair == nil || repair.RunID != latest.RunID):
 		progress.Phase = "verification_failed"
 	case repair != nil:
@@ -87,8 +89,9 @@ func buildVerificationAttempt(
 	return &genhighbay.VerificationAttempt{
 		Number: number, RunID: run.Request.RunID, TargetID: genhighbay.BuildTargetID(run.Request.StoryContext.TargetID),
 		State: verificationRunOutcome(run.State), InputsCurrent: current, FailureReasons: reasons,
-		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
-		Progress:   verificationProgress(run.State),
+		AcceptedAt:     run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+		Progress:       verificationProgress(run.State),
+		StartupFailure: verificationStartupFailureResult(run.State),
 	}, nil
 }
 

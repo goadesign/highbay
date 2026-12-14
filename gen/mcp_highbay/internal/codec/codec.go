@@ -12772,6 +12772,9 @@ type GetBuildResultVerificationAttemptTransport struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*GetBuildResultVerificationFailureTransport `json:"failure_reasons"`
+	// The approved service or local dependency the person needs to address before
+	// retrying startup.
+	StartupFailure *GetBuildResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -12834,6 +12837,11 @@ func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVer
 			if err2 := ValidateGetBuildResultVerificationFailureTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateGetBuildResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.State != nil {
@@ -12961,8 +12969,50 @@ type GetBuildResultVerificationStageTransport string
 
 // ValidateGetBuildResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultVerificationStageTransport(value GetBuildResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// GetBuildResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+}
+
+// ValidateGetBuildResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationStartupFailureTransport(value *GetBuildResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
 	}
 	return err
 }
@@ -23503,6 +23553,8 @@ type GetVerificationResultVerificationNotCompletedTransport struct {
 	Stage *GetVerificationResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *GetVerificationResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
 }
 
 // ValidateGetVerificationResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -23525,8 +23577,13 @@ func ValidateGetVerificationResultVerificationNotCompletedTransport(value *GetVe
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateGetVerificationResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -23681,8 +23738,50 @@ type GetVerificationResultVerificationStageTransport string
 
 // ValidateGetVerificationResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateGetVerificationResultVerificationStageTransport(value GetVerificationResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// GetVerificationResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type GetVerificationResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+}
+
+// ValidateGetVerificationResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultVerificationStartupFailureTransport(value *GetVerificationResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
 	}
 	return err
 }
@@ -24373,8 +24472,8 @@ type ListChangesResultVerificationStageTransport string
 
 // ValidateListChangesResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateListChangesResultVerificationStageTransport(value ListChangesResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -24844,6 +24943,8 @@ type ListVerificationsResultVerificationNotCompletedTransport struct {
 	Stage *ListVerificationsResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *ListVerificationsResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
 }
 
 // ValidateListVerificationsResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -24866,8 +24967,13 @@ func ValidateListVerificationsResultVerificationNotCompletedTransport(value *Lis
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateListVerificationsResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -25170,8 +25276,50 @@ type ListVerificationsResultVerificationStageTransport string
 
 // ValidateListVerificationsResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateListVerificationsResultVerificationStageTransport(value ListVerificationsResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// ListVerificationsResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type ListVerificationsResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+}
+
+// ValidateListVerificationsResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultVerificationStartupFailureTransport(value *ListVerificationsResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
 	}
 	return err
 }
@@ -32782,6 +32930,8 @@ type ReviewVerificationResultVerificationNotCompletedTransport struct {
 	Stage *ReviewVerificationResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *ReviewVerificationResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
 }
 
 // ValidateReviewVerificationResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -32804,8 +32954,13 @@ func ValidateReviewVerificationResultVerificationNotCompletedTransport(value *Re
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateReviewVerificationResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -33037,8 +33192,50 @@ type ReviewVerificationResultVerificationStageTransport string
 
 // ValidateReviewVerificationResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateReviewVerificationResultVerificationStageTransport(value ReviewVerificationResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// ReviewVerificationResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+}
+
+// ValidateReviewVerificationResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultVerificationStartupFailureTransport(value *ReviewVerificationResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
 	}
 	return err
 }
@@ -37554,6 +37751,8 @@ type VerifyChangeResultVerificationNotCompletedTransport struct {
 	Stage *VerifyChangeResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *VerifyChangeResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
 }
 
 // ValidateVerifyChangeResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -37576,8 +37775,13 @@ func ValidateVerifyChangeResultVerificationNotCompletedTransport(value *VerifyCh
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateVerifyChangeResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -37732,8 +37936,50 @@ type VerifyChangeResultVerificationStageTransport string
 
 // ValidateVerifyChangeResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateVerifyChangeResultVerificationStageTransport(value VerifyChangeResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// VerifyChangeResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type VerifyChangeResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+}
+
+// ValidateVerifyChangeResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultVerificationStartupFailureTransport(value *VerifyChangeResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
 	}
 	return err
 }
@@ -77072,6 +77318,9 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v *hi
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport(val)
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
 	if v.Progress.Kind() != "" {
 		var progressValue GetBuildResultVerificationProgressTransport
 		switch string(v.Progress.Kind()) {
@@ -77117,6 +77366,9 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v *h
 			continue
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport2(val)
+	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport2(v.StartupFailure)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue GetBuildResultVerificationProgressTransport
@@ -77301,6 +77553,9 @@ func encodeVerificationNotCompletedToGetVerificationResultVerificationNotComplet
 	}
 	stage := GetVerificationResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToGetVerificationResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
 
 	return res
 }
@@ -77312,6 +77567,9 @@ func encodeVerificationNotCompletedToListVerificationsResultVerificationNotCompl
 	}
 	stage := ListVerificationsResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToListVerificationsResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
 
 	return res
 }
@@ -77323,6 +77581,9 @@ func encodeVerificationNotCompletedToReviewVerificationResultVerificationNotComp
 	}
 	stage := ReviewVerificationResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToReviewVerificationResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
 
 	return res
 }
@@ -77334,6 +77595,9 @@ func encodeVerificationNotCompletedToVerifyChangeResultVerificationNotCompletedT
 	}
 	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToVerifyChangeResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
 
 	return res
 }
@@ -77847,6 +78111,66 @@ func encodeVerificationScenariosToVerifyChangeResultVerificationScenariosTranspo
 	}
 	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *GetBuildResultVerificationStartupFailureTransport {
+	res := &GetBuildResultVerificationStartupFailureTransport{
+		Resource:     &v.Resource,
+		ResourceKind: &v.ResourceKind,
+		Cause:        &v.Cause,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport2(v *highbay.VerificationStartupFailure) *GetBuildResultVerificationStartupFailureTransport {
+	res := &GetBuildResultVerificationStartupFailureTransport{
+		Resource:     &v.Resource,
+		ResourceKind: &v.ResourceKind,
+		Cause:        &v.Cause,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToGetVerificationResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *GetVerificationResultVerificationStartupFailureTransport {
+	res := &GetVerificationResultVerificationStartupFailureTransport{
+		Resource:     &v.Resource,
+		ResourceKind: &v.ResourceKind,
+		Cause:        &v.Cause,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToListVerificationsResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *ListVerificationsResultVerificationStartupFailureTransport {
+	res := &ListVerificationsResultVerificationStartupFailureTransport{
+		Resource:     &v.Resource,
+		ResourceKind: &v.ResourceKind,
+		Cause:        &v.Cause,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToReviewVerificationResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *ReviewVerificationResultVerificationStartupFailureTransport {
+	res := &ReviewVerificationResultVerificationStartupFailureTransport{
+		Resource:     &v.Resource,
+		ResourceKind: &v.ResourceKind,
+		Cause:        &v.Cause,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToVerifyChangeResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *VerifyChangeResultVerificationStartupFailureTransport {
+	res := &VerifyChangeResultVerificationStartupFailureTransport{
+		Resource:     &v.Resource,
+		ResourceKind: &v.ResourceKind,
+		Cause:        &v.Cause,
+	}
 
 	return res
 }

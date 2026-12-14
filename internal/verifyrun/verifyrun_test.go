@@ -19,7 +19,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/eval"
 
+	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/verify/suite"
 )
 
 // TestRequestAndResultIgnoreRemovedFields proves saved verification
@@ -110,11 +112,19 @@ var evaluatorPlan = verify.Plan{Tests: verify.TestsEvaluator}
 
 // fakeRun stands in for verify.Run according to fakeModeEnv.
 func fakeRun(
-	ctx context.Context, plan verify.Plan, environ []string, record verify.ProgressRecorder,
+	ctx context.Context, plan verify.Plan, environ []string, values map[string]string,
+	record verify.ProgressRecorder,
 ) (verify.Report, error) {
 	switch os.Getenv(fakeModeEnv) {
 	case "workspace-preparation":
-		return verify.Run(ctx, plan, environ, os.Args[4], record)
+		return verify.RunWithStartup(ctx, plan, environ, values, os.Args[4], record)
+	case "startup-values":
+		judge, _ := lookupEnv(verify.ProgramEnv(plan, environ, plan.WorkDir), "ANTHROPIC_API_KEY")
+		_, copied := lookupEnv(environ, "VERIFYRUN_TEST_STARTUP")
+		passed := judge == "sentinel-judge" && !copied &&
+			values["ANTHROPIC_API_KEY"] == "sentinel-development" &&
+			values["VERIFYRUN_TEST_STARTUP"] == "sentinel-startup-only" && len(values) == 2
+		return saveReport(plan, passed)
 	case "judge":
 		// An operator's suite whose judge needs its provider key: preparation
 		// runs in this process, the suite from environ.
@@ -284,6 +294,57 @@ func TestRunThatProducesAReportReadsAsCompleted(t *testing.T) {
 	assert.True(t, state.Report.Passed)
 	assert.DirExists(t, filepath.Join(root, runID, "work", "candidate-bin"),
 		"the caller owns the work directory; its built binaries stay readable after the run")
+}
+
+// TestStartupValuesStaySeparateFromEvaluatorSettings proves that the accepted
+// run receives only approved launch values from the server's environment,
+// even when the evaluator settings override a variable with the same name.
+func TestStartupValuesStaySeparateFromEvaluatorSettings(t *testing.T) {
+	t.Setenv(fakeModeEnv, "startup-values")
+	t.Setenv("ANTHROPIC_API_KEY", "sentinel-development")
+	t.Setenv("VERIFYRUN_TEST_STARTUP", "sentinel-startup-only")
+	t.Setenv("VERIFYRUN_TEST_UNUSED_STARTUP", "sentinel-unused")
+	settings, err := modelsettings.New("anthropic", map[string]string{"ANTHROPIC_API_KEY": "sentinel-judge"})
+	require.NoError(t, err)
+
+	root := t.TempDir()
+	runID := NewRunID()
+	dir := filepath.Join(root, runID)
+	startup := verify.ServiceStartup{
+		ID: NewRunID(), SourceCommit: strings.Repeat("a", 40),
+		SourceBlobs: map[string]string{"dev.env.example": strings.Repeat("c", 40)},
+		Launch: suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{
+			"orders": {
+				Env: map[string]suite.LaunchValue{
+					"DEV_KEY": {{DevelopmentEnv: "ANTHROPIC_API_KEY"}},
+					"TOKEN":   {{DevelopmentEnv: "VERIFYRUN_TEST_STARTUP"}},
+				},
+				Listeners: []suite.ListenerKind{suite.HTTPListener},
+				Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+			},
+		}},
+	}
+	req := Request{
+		RunID: runID, Owner: "alice", AcceptedAt: time.Now().UTC(), Timeout: 10 * time.Second,
+		Plan: verify.Plan{
+			CandidateCommit: strings.Repeat("a", 40), SuiteCommit: strings.Repeat("b", 40),
+			ReportDir: t.TempDir(), WorkDir: filepath.Join(dir, "work"),
+			Tests: verify.TestsEvaluator, Startup: &startup,
+		},
+	}
+	_, err = Start(root, req, []string{os.Args[0]}, []modelsettings.Settings{settings}, t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, Wait(root, runID))
+	saved, state, err := Read(root, runID)
+	require.NoError(t, err)
+	require.Equal(t, StateCompleted, state.Kind, "%+v", state.Result)
+	assert.True(t, state.Report.Passed)
+	assert.Equal(t, &startup, saved.Plan.Startup)
+	for _, name := range []string{requestFile, resultFile, "executor.log", "supervisor.log"} {
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "sentinel-", name)
+	}
 }
 
 func TestRunWhoseReportFailedReadsAsCompleted(t *testing.T) {

@@ -10260,6 +10260,11 @@ func ValidateVerificationAttemptTransport(body *VerificationAttemptTransport) (e
 			}
 		}
 	}
+	if body.StartupFailure != nil {
+		if err2 := ValidateVerificationStartupFailureTransport(body.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -10378,8 +10383,13 @@ func ValidateVerificationNotCompletedTransport(body *VerificationNotCompletedTra
 		}
 	}
 	if body.Stage != nil {
-		if !(string(*body.Stage) == "checkout" || string(*body.Stage) == "build" || string(*body.Stage) == "compile" || string(*body.Stage) == "describe" || string(*body.Stage) == "suite" || string(*body.Stage) == "report" || string(*body.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*body.Stage) == "checkout" || string(*body.Stage) == "build" || string(*body.Stage) == "compile" || string(*body.Stage) == "describe" || string(*body.Stage) == "startup" || string(*body.Stage) == "suite" || string(*body.Stage) == "report" || string(*body.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if body.StartupFailure != nil {
+		if err2 := ValidateVerificationStartupFailureTransport(body.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -10700,8 +10710,37 @@ func ValidateVerificationScenariosTransport(body *VerificationScenariosTransport
 
 // ValidateVerificationStageTransport runs the validations defined on VerificationStageTransport.
 func ValidateVerificationStageTransport(body VerificationStageTransport) (err error) {
-	if !(string(body) == "checkout" || string(body) == "build" || string(body) == "compile" || string(body) == "describe" || string(body) == "suite" || string(body) == "report" || string(body) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(body) == "checkout" || string(body) == "build" || string(body) == "compile" || string(body) == "describe" || string(body) == "startup" || string(body) == "suite" || string(body) == "report" || string(body) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return
+}
+
+// ValidateVerificationStartupFailureTransport runs the validations defined on VerificationStartupFailureTransport.
+func ValidateVerificationStartupFailureTransport(body *VerificationStartupFailureTransport) (err error) {
+	if body.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if body.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if body.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if body.Resource != nil {
+		if utf8.RuneCountInString(*body.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
+		}
+	}
+	if body.ResourceKind != nil {
+		if !(*body.ResourceKind == "service" || *body.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *body.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if body.Cause != nil {
+		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
 	}
 	return
 }

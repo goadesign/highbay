@@ -84,6 +84,10 @@ type (
 		// from BaseCommit beside <SuiteCommit>/<SuiteModule> while checking
 		// module graph compatibility before compiling the suite.
 		BaseCommit string `json:",omitempty"`
+		// Startup pins the approved setup for a Studio build that runs
+		// project-owned commands. The control plane derives this requirement
+		// from the accepted service inventory.
+		Startup *ServiceStartup `json:",omitempty"`
 	}
 
 	// TestsSource says who wrote a plan's test program.
@@ -114,6 +118,8 @@ type (
 		Summary string
 		// Err is the full error.
 		Err error
+		// Startup names the resource that could not start, when Stage is startup.
+		Startup *suite.StartupFailure
 	}
 
 	// Prepared is what Prepare built: the binding of the exact commits and
@@ -126,6 +132,8 @@ type (
 		Binding Binding
 		// SuiteBin is the built suite program.
 		SuiteBin string
+		// CandidateModuleDir is the private checkout that contains cited files.
+		CandidateModuleDir string
 		// ArtifactFlags are the suite's --artifact name=path arguments, in
 		// binary-name order.
 		ArtifactFlags []string
@@ -167,6 +175,8 @@ const (
 	StageDescribe Stage = "describe"
 	// StageSuite is running the suite against the candidate.
 	StageSuite Stage = "suite"
+	// StageStartup means the approved service or dependency could not start.
+	StageStartup Stage = "startup"
 	// StageReport is assembling and saving the report.
 	StageReport Stage = "report"
 
@@ -240,11 +250,20 @@ func IsCommitID(commit string) bool {
 func Run(
 	ctx context.Context, p Plan, environ []string, buildCacheDir string, record ProgressRecorder,
 ) (Report, error) {
+	return RunWithStartup(ctx, p, environ, nil, buildCacheDir, record)
+}
+
+// RunWithStartup verifies the prepared candidate with the selected local
+// development values carried separately from the test program's environment.
+func RunWithStartup(
+	ctx context.Context, p Plan, environ []string, values map[string]string,
+	buildCacheDir string, record ProgressRecorder,
+) (Report, error) {
 	prep, err := prepare(ctx, p, buildCacheDir, record)
 	if err != nil {
 		return Report{}, err
 	}
-	return runPrepared(ctx, p, prep, environ, record)
+	return runPrepared(ctx, p, prep, environ, values, record)
 }
 
 // CandidateBinariesDir names the output folder Prepare owns inside the run's
@@ -297,6 +316,16 @@ func prepare(
 	}
 	if err := p.Tests.Check(); err != nil {
 		return Prepared{}, stageError(StageCheckout, summaryPlan, err)
+	}
+	if p.Startup != nil {
+		if err := p.Startup.Validate(); err != nil {
+			return Prepared{}, stageError(StageCheckout, summaryPlan, err)
+		}
+		for key := range p.Startup.Launch.Services {
+			if _, ok := p.Binaries[key]; !ok {
+				return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("startup service %q has no candidate binary", key))
+			}
+		}
 	}
 	if p.WorkDir == "" {
 		return Prepared{}, stageError(StageCheckout, summaryPlan, errors.New("work directory is required"))
@@ -417,12 +446,13 @@ func prepare(
 		}
 	}
 	return Prepared{
-		Binding:       binding,
-		SuiteBin:      suiteBin,
-		ArtifactFlags: artifactFlags,
-		EvidenceDir:   evidenceDir,
-		TmpDir:        tmpDir,
-		runner:        r,
+		Binding:            binding,
+		SuiteBin:           suiteBin,
+		CandidateModuleDir: moduleDir,
+		ArtifactFlags:      artifactFlags,
+		EvidenceDir:        evidenceDir,
+		TmpDir:             tmpDir,
+		runner:             r,
 	}, nil
 }
 
@@ -440,7 +470,7 @@ func (e *StageError) Unwrap() error {
 // built for p, both with the environment ProgramEnv gives p's test program
 // from environ, then assembles the report and saves it in p.ReportDir.
 func runPrepared(
-	ctx context.Context, p Plan, prep Prepared, environ []string, record ProgressRecorder,
+	ctx context.Context, p Plan, prep Prepared, environ []string, values map[string]string, record ProgressRecorder,
 ) (Report, error) {
 	r, binding, suiteBin, artifactFlags := prep.runner, prep.Binding, prep.SuiteBin, prep.ArtifactFlags
 	env := ProgramEnv(p, environ, prep.TmpDir)
@@ -456,8 +486,16 @@ func runPrepared(
 	if err := record.advance(Progress{Stage: StageSuite, ScenarioTotal: &total}); err != nil {
 		return Report{}, err
 	}
-	evidence, exit, err := r.runSuite(ctx, env, suiteBin, artifactFlags)
+	launch, err := prepareLaunchInvocation(ctx, p.Startup, prep, values)
 	if err != nil {
+		return Report{}, err
+	}
+	evidence, exit, err := r.runSuite(ctx, env, suiteBin, artifactFlags, launch)
+	if err != nil {
+		var step *StageError
+		if errors.As(err, &step) && step.Startup != nil {
+			return Report{}, err
+		}
 		return Report{}, stageError(StageSuite, "The evaluator suite ended without a report.", err)
 	}
 	if err := record.advance(Progress{Stage: StageReport, ScenarioTotal: &total}); err != nil {
@@ -575,14 +613,20 @@ func (r *runner) describe(ctx context.Context, env []string, suiteBin string) (S
 // report what it has; it is killed after suiteStopGrace. A report is decoded
 // whatever the outcome; a canceled or abnormal end gets exit status -1 and
 // never passes. Only a missing or undecodable report is an error.
-func (r *runner) runSuite(ctx context.Context, env []string, suiteBin string, artifactFlags []string) (eval.Report, int, error) {
+func (r *runner) runSuite(
+	ctx context.Context, env []string, suiteBin string, artifactFlags []string, launch *launchInvocation,
+) (eval.Report, int, error) {
 	stdout, stderr, err := r.outputs("suite")
 	if err != nil {
 		return eval.Report{}, 0, err
 	}
 	defer stdout.Close()
 	defer stderr.Close()
-	cmd := exec.CommandContext(ctx, suiteBin, artifactFlags...)
+	args := artifactFlags
+	if launch != nil {
+		args = slices.Concat(args, []string{"--launch-setup", launch.file})
+	}
+	cmd := exec.CommandContext(ctx, suiteBin, args...)
 	cmd.Env = env
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	// Cancellation asks the suite to stop its candidates and report; it gets
@@ -590,9 +634,12 @@ func (r *runner) runSuite(ctx context.Context, env []string, suiteBin string, ar
 	// stay in the caller's process group, which owns their cleanup.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = suiteStopGrace
-	runErr := cmd.Run()
-	var report eval.Report
-	decodeErr := decodeFile(filepath.Join(r.evidenceDir, "suite.stdout"), &report)
+	runErr := runSuiteCommand(cmd, launch)
+	var result struct {
+		eval.Report
+		StartupFailure *suite.StartupFailure `json:"startup_failure"`
+	}
+	decodeErr := decodeFile(filepath.Join(r.evidenceDir, "suite.stdout"), &result)
 	exit := 0
 	var exitErr *exec.ExitError
 	switch {
@@ -612,7 +659,13 @@ func (r *runner) runSuite(ctx context.Context, env []string, suiteBin string, ar
 		return eval.Report{}, 0, fmt.Errorf("suite ended without a decodable report: malformed output; diagnostic output is private in %s and %s",
 			stdout.Name(), stderr.Name())
 	}
-	return report, exit, nil
+	if result.StartupFailure != nil {
+		if launch == nil || exit == 0 || !launch.validFailure(*result.StartupFailure) {
+			return eval.Report{}, 0, errors.New("suite returned an invalid startup failure")
+		}
+		return eval.Report{}, exit, startupStageError(*result.StartupFailure, errors.New("see the private suite diagnostics"))
+	}
+	return result.Report, exit, nil
 }
 
 // run runs one command with its stdout and stderr in evidence files named by

@@ -1683,6 +1683,7 @@ export interface VerificationAttempt {
   number: number;
   progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   run_id: string;
+  startup_failure?: VerificationStartupFailure;
   state: "running" | "passed" | "failed" | "not_completed";
   target_id: string;
 }
@@ -1715,7 +1716,8 @@ export interface VerificationFailure {
 
 export interface VerificationNotCompleted {
   kind: "execution_failed" | "interrupted";
-  stage: "checkout" | "build" | "compile" | "describe" | "suite" | "report" | "supervise";
+  stage: "checkout" | "build" | "compile" | "describe" | "startup" | "suite" | "report" | "supervise";
+  startup_failure?: VerificationStartupFailure;
   summary: string;
 }
 
@@ -1775,6 +1777,12 @@ export interface VerificationScenario {
 export interface VerificationScenarios {
   scenario_total: number;
   stage: "suite" | "report";
+}
+
+export interface VerificationStartupFailure {
+  cause: "container_engine_unavailable" | "port_refused" | "readiness_timeout" | "process_failed";
+  resource: string;
+  resource_kind: "service" | "dependency";
 }
 
 export interface VerifiedBuildTarget {
@@ -12340,6 +12348,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "run_id": {
         "type": "string"
       },
+      "startup_failure": {
+        "$ref": "#/$defs/VerificationStartupFailure"
+      },
       "state": {
         "type": "string",
         "enum": [
@@ -12462,10 +12473,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "build",
           "compile",
           "describe",
+          "startup",
           "suite",
           "report",
           "supervise"
         ]
+      },
+      "startup_failure": {
+        "$ref": "#/$defs/VerificationStartupFailure"
       },
       "summary": {
         "type": "string"
@@ -13274,6 +13289,36 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "suite",
           "report"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationStartupFailure": {
+    "type": "object",
+    "required": [
+      "resource",
+      "resource_kind",
+      "cause"
+    ],
+    "properties": {
+      "cause": {
+        "type": "string",
+        "enum": [
+          "container_engine_unavailable",
+          "port_refused",
+          "readiness_timeout",
+          "process_failed"
+        ]
+      },
+      "resource": {
+        "type": "string"
+      },
+      "resource_kind": {
+        "type": "string",
+        "enum": [
+          "service",
+          "dependency"
         ]
       }
     },
