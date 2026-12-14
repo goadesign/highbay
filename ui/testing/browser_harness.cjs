@@ -651,19 +651,6 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if ((await until(views, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
         throw new Error(name + ": opening the detail did not move focus to its heading");
       }
-      if (name === "detail-checks") {
-        // The open proposal's design was never evaluated, so its
-        // blocker's message carries the server's refresh_story
-        // instruction. The pane must show the person's sentence for
-        // that state, never the server's message.
-        const paneText = await evaluate(views, "document.querySelector('.dp')?.textContent ?? ''");
-        if (paneText.includes("system design has not been evaluated yet")) {
-          throw new Error("detail-checks: the pane showed the blocker's server message instead of the person's sentence");
-        }
-        if (!paneText.includes("Highbay hasn't checked the design yet.")) {
-          throw new Error("detail-checks: the pane did not show the person's sentence for the unevaluated design");
-        }
-      }
       await captureBriefScreens(views, input.capture_directory, name);
       await views.dt.send("Input.dispatchKeyEvent", {
         type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
@@ -724,6 +711,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       }
     }
     await detailTab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, detailTab.sessionId);
+    await closeTab(dt, views, detailTab);
   }
   // Rail pane geometry (runs with or without captures): with the
   // seeded answers pane open, scrolling the page scroller, resizing the
@@ -829,6 +817,31 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       await evaluate(geometryTab, `(${historyButton}).click(), true`);
       if ((await until(geometryTab, `${historyPane} === undefined && (${historyButton})?.getAttribute("aria-pressed") !== "true"`)).timed_out) {
         throw new Error(name + ": clicking History again did not close its pane");
+      }
+      // The opened checks pane shows the person's sentence for the
+      // unevaluated design, never the blocker's server message (which
+      // carries the refresh_story instruction). This block runs with
+      // or without captures, so regular CI enforces it.
+      const checksOpener = `Array.from(document.querySelectorAll("main button")).find((el) => el.textContent.includes("View design checks"))`;
+      if (!(await evaluate(geometryTab, `Boolean(${checksOpener})`))) {
+        throw new Error(name + ": the seeded proposal offers no View design checks opener");
+      }
+      await evaluate(geometryTab, `(${checksOpener}).focus(), (${checksOpener}).click(), true`);
+      if ((await until(geometryTab, "document.querySelector('.dp') !== null")).timed_out) {
+        throw new Error(name + ": the checks pane did not open beside the proposal");
+      }
+      const checksPaneText = await evaluate(geometryTab, "document.querySelector('.dp')?.textContent ?? ''");
+      if (checksPaneText.includes("system design has not been evaluated yet")) {
+        throw new Error("detail-checks: the pane showed the blocker's server message instead of the person's sentence");
+      }
+      if (!checksPaneText.includes("Highbay hasn't checked the design yet.")) {
+        throw new Error("detail-checks: the pane did not show the person's sentence for the unevaluated design");
+      }
+      await geometryTab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+      }, geometryTab.sessionId);
+      if ((await until(geometryTab, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error(name + ": Escape did not close the checks pane");
       }
       await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
       await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
