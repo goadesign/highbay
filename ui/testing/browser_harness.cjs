@@ -1406,6 +1406,9 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]') !== null`)).timed_out) {
     throw new Error("Design agent settings did not show the permission choice");
   }
+  if ((await until(tab, `document.querySelector(".model-launch")?.textContent.includes("Permission settings need a check")`)).timed_out) {
+    throw new Error("A saved permission choice must explain its pending check");
+  }
   await captureBriefScreens(tab, input.capture_directory, "brief-design-agents");
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
   if ((await until(tab, `!document.querySelector('[role=dialog][aria-label="Design agents"]') &&

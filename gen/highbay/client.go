@@ -1099,7 +1099,7 @@ func (c *Client) WaitForChanges(ctx context.Context, p *WaitForChangesPayload) (
 // SubmitBrief may return the following errors:
 //   - "conflict" (type *goa.ServiceError): This submission key already saved different words or files.
 //   - "unprocessable" (type *goa.ServiceError): A supplied design agent choice does not match a supported installed client and its options.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not save the supplied design agent preferences before accepting the brief.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *SubmittedBrief, err error) {
@@ -1116,7 +1116,7 @@ func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *S
 // StartRepositoryBrief may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The observed commit has changed or the submission key already saved different input.
 //   - "unprocessable" (type *goa.ServiceError): The repository or a supplied agent choice is not ready to begin design.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not save the supplied design role preferences.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 //   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
 //   - "unavailable" (type *goa.ServiceError): The project server is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -1182,7 +1182,7 @@ func (c *Client) ReadSubmittedBrief(ctx context.Context, p *ReadSubmittedBriefPa
 // "highbay" service.
 // SendBriefToArchitect may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
-//   - "team_unavailable" (type *goa.ServiceError): The project channel or the Architect could not be reached.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the Architect client's launch options, reach the project channel, or wake the Architect.
 //   - "unprocessable" (type *goa.ServiceError): The Architect's selected client or permissions prevent starting it. The message explains how to recover.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

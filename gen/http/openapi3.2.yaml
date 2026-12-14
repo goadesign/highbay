@@ -17142,7 +17142,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not save the supplied design agent preferences before accepting the brief.'
+                    description: 'team_unavailable: Highbay could not check a selected design client''s launch options or save its preference before accepting the brief.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -17565,7 +17565,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: The project channel or the Architect could not be reached.'
+                    description: 'team_unavailable: Highbay could not check the Architect client''s launch options, reach the project channel, or wake the Architect.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -42115,7 +42115,7 @@ paths:
                                 timeout: false
                 "503":
                     description: |-
-                        team_unavailable: Highbay could not save the supplied design role preferences.
+                        team_unavailable: Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 
                         unavailable: The project server is shutting down.
                     content:

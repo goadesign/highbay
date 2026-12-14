@@ -696,6 +696,9 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	guide := vp.agent(t, "guide")
 	server := vp.server.Load()
 	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	require.NoError(t, server.saveChoices(t.Context(), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "codex", Program: "/bin/codex", Yolo: true},
+	}))
 	// The first Codex launch check times out. Refresh and retry use the same
 	// installed executable through the real browser and project endpoints.
 	var probeRecovered atomic.Bool
@@ -708,6 +711,8 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		result := make([]*genhighbay.InstalledAgentOption, 0, len(options))
 		for _, option := range options {
 			work := *option
+			work.YoloSupported = false
+			work.YoloEffect = nil
 			if work.Client == "codex" {
 				work.LaunchOptionsStatus = "unavailable"
 				work.ModelSupported = false
@@ -736,6 +741,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 			return agent, context.DeadlineExceeded
 		}
 		agent.Option.LaunchOptionsStatus = "reported"
+		agent.Option.YoloSupported = true
 		return agent, nil
 	}
 	record, roles := server.currentTeam()
