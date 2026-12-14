@@ -1777,7 +1777,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-agent-terminal-output: Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.`)
 	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
-	fmt.Fprintln(os.Stderr, `    list-team-agent-options: Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.`)
+	fmt.Fprintln(os.Stderr, `    list-team-agent-options: List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-team-notice: Save the user's dismissal of one project notice without changing agent capability or startup behavior.`)
 	fmt.Fprintln(os.Stderr, `    report-progress: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent. Highbay derives server-owned milestone rows (such as accepted tests or the verification state) from saved assignment state and adds them to reads and to this result; the payload carries only the agent's own steps.`)
 	fmt.Fprintln(os.Stderr, `    ask-person: Ask the project owner one question. Highbay derives the asking role and handle from authentication, saves the question, posts it to Project channel as a service message attributed to the asking role, and shows it in Needs you. The result names the saved question_id and carries every answer to this agent's earlier questions that no earlier result delivered, so an answer still reaches the agent when its Chorus wake was missed.`)
@@ -2609,7 +2609,7 @@ func highbayListTeamAgentOptionsUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.`)
+	fmt.Fprintln(os.Stderr, `List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.`)
 
 	// Flags list
 

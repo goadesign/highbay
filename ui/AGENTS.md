@@ -216,6 +216,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Dock`, `DockTabActive` | Open a tabbed companion view below the workspace bar and close portaled menus when their anchor becomes inactive. |
 | `Popover` | Open a small set of choices beside their action. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
+| `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Refresh installed. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, relative design/source links, generated provenance bands, and embedded evaluated diagrams, or reuse the same resolvers in `DesignDocument`. |
 | `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |

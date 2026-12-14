@@ -4,9 +4,11 @@ package project
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -69,7 +71,9 @@ func (s *Server) ListAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgen
 	if options == nil {
 		options = []*genhighbay.InstalledAgentOption{}
 	}
-	choices := s.chooseInstalledRoles([]string{"guide", "skeptic", "builder", "test_writer"}, options, nil)
+	choices := s.chooseInstalledRoles(
+		[]string{"guide", "skeptic", "builder", "test_writer"}, options, s.savedAgentChoices(), nil,
+	)
 	return &genhighbay.ListTeamAgentOptionsResult{Agents: options, SuggestedChoices: choices}, nil
 }
 
@@ -100,7 +104,7 @@ func (s *Server) PrepareAgentChoices(
 	if err != nil {
 		return nil, err
 	}
-	if err := validateAgentChoices(choices, installedOptions(agents)); err != nil {
+	if err := s.validateAgentChoices(ctx, choices, nil, agents); err != nil {
 		return nil, err
 	}
 	return func() error { return s.saveChoices(ctx, choices) }, nil
@@ -143,42 +147,52 @@ func (s *Server) resolveChoices(
 	if err != nil {
 		return nil, err
 	}
-	options := installedOptions(agents)
-	if err := validateAgentChoices(requested, options); err != nil {
-		return nil, err
-	}
+	saved := s.savedAgentChoices()
 	roles := make([]string, 0, len(roster))
 	for _, role := range roster {
 		roles = append(roles, role.Role)
 	}
-	choices := s.chooseInstalledRoles(roles, options, requested)
+	// Select by presence first. Read options for all selected executables in
+	// parallel, then exclude any saved setting the executable refused.
+	choices := s.chooseInstalledRoles(roles, installedOptions(agents), saved, requested)
+	if err := s.validateAgentChoices(ctx, requested, choices, agents); err != nil {
+		return nil, err
+	}
+	choices = s.chooseInstalledRoles(roles, installedOptions(agents), saved, requested)
 	resolved := make(map[string]roleLaunch, len(roles))
 	for _, role := range roles {
 		choice := choices[role]
 		if choice == nil {
 			return nil, genhighbay.MakeTeamUnavailable(errors.New("install a supported coding agent, then start the agents again"))
 		}
-		var launchArgs []string
-		for _, agent := range agents {
-			if agent.Option != nil && choice.Client == agent.Option.Client && choice.Program == agent.Option.Program {
-				launchArgs = slices.Clone(agent.LaunchArgs)
-				break
+		agent := matchInstalledAgent(agents, choice)
+		if choice.Client == "codex" {
+			// A definitively unsupported saved setting can pick a different
+			// default. Check Codex isolation if it is that new default.
+			if err := s.checkAgentOptions(ctx, agent); err != nil {
+				return nil, err
 			}
 		}
-		resolved[role] = roleLaunch{choice: choice, launchArgs: launchArgs}
+		resolved[role] = roleLaunch{choice: choice, launchArgs: slices.Clone(agent.LaunchArgs)}
 	}
 	return resolved, nil
+}
+
+// savedAgentChoices reads one immutable preference map for the operation. A
+// preference write replaces the map under the same lock.
+func (s *Server) savedAgentChoices() map[string]roleChoice {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	return s.state.Record.SavedChoices
 }
 
 // chooseInstalledRoles shares the project's client preferences and independence
 // defaults between the picker and actual launch. It leaves unselectable roles out.
 func (s *Server) chooseInstalledRoles(
 	roles []string, options []*genhighbay.InstalledAgentOption,
+	saved map[string]roleChoice,
 	requested map[string]*genhighbay.RoleAgentChoice,
 ) map[string]*genhighbay.RoleAgentChoice {
-	s.state.mu.Lock()
-	saved := s.state.Record.SavedChoices
-	s.state.mu.Unlock()
 	choices := make(map[string]*genhighbay.RoleAgentChoice, len(roles))
 	seed := make(map[string]*genhighbay.RoleAgentChoice, len(roles)+2)
 	guideClient := s.team.observed.attachedGuideClient()
@@ -212,17 +226,79 @@ func (s *Server) chooseInstalledRoles(
 	return choices
 }
 
-// validateAgentChoices admits literal options only for each explicitly named
-// role and only if the server observed a matching executable and switches.
-func validateAgentChoices(
-	choices map[string]*genhighbay.RoleAgentChoice, options []*genhighbay.InstalledAgentOption,
+// validateAgentChoices checks explicit preferences and the switches selected
+// launches need. Each executable is checked once for the whole operation.
+func (s *Server) validateAgentChoices(
+	ctx context.Context, requested, launches map[string]*genhighbay.RoleAgentChoice,
+	agents []InstalledAgent,
 ) error {
-	for role, choice := range choices {
+	var checks []*InstalledAgent
+	for _, role := range slices.Sorted(maps.Keys(requested)) {
+		choice := requested[role]
 		if !choiceRole(role) || choice == nil || !validChoice(roleChoice(*choice)) ||
-			!installedChoice(choice, options) {
+			hasConflictingAgentOptions(choice) {
+			return invalidWorkerChoice()
+		}
+		agent := matchInstalledAgent(agents, choice)
+		if agent == nil {
+			return invalidWorkerChoice()
+		}
+		if requiresAgentOptions(choice) {
+			checks = append(checks, agent)
+		}
+	}
+	for _, role := range slices.Sorted(maps.Keys(launches)) {
+		choice := launches[role]
+		if requiresAgentOptions(choice) || choice.Client == "codex" {
+			checks = append(checks, matchInstalledAgent(agents, choice))
+		}
+	}
+	failures := make([]error, len(checks))
+	seen := make(map[*InstalledAgent]bool, len(checks))
+	var probes sync.WaitGroup
+	for i, agent := range checks {
+		if seen[agent] {
+			continue
+		}
+		seen[agent] = true
+		probes.Go(func() { failures[i] = s.checkAgentOptions(ctx, agent) })
+	}
+	probes.Wait()
+	for _, err := range failures {
+		if err != nil {
+			return err
+		}
+	}
+	for _, choice := range requested {
+		if requiresAgentOptions(choice) && !supportsAgentOptions(choice, matchInstalledAgent(agents, choice).Option) {
 			return invalidWorkerChoice()
 		}
 	}
+	return nil
+}
+
+// checkAgentOptions reads an executable at most once in this operation. A
+// failed check stops admission without removing the installed executable.
+func (s *Server) checkAgentOptions(ctx context.Context, agent *InstalledAgent) error {
+	if agent.Option.LaunchOptionsStatus == "reported" {
+		return nil
+	}
+	checked, err := s.team.dependencies.CheckAgentOptions(ctx, *agent)
+	if err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return ctx.Err()
+		}
+		title := agent.Option.Title
+		if errors.Is(err, context.DeadlineExceeded) {
+			return genhighbay.MakeTeamUnavailable(fmt.Errorf(
+				"%s did not respond when Highbay checked its launch options. Try again.", title,
+			))
+		}
+		return genhighbay.MakeTeamUnavailable(fmt.Errorf(
+			"Highbay could not read %s's launch options. Try again.", title,
+		))
+	}
+	*agent = checked
 	return nil
 }
 
@@ -262,8 +338,8 @@ func cloneChoiceOption(value *string) *string {
 	return &copy
 }
 
-// installedAgents reads only launch facts. Model and account probes belong to
-// the picker and do not run during admission or independent review.
+// installedAgents reads executable presence. A caller checks launch switches
+// only when its chosen options require them.
 func (s *Server) installedAgents(ctx context.Context) ([]InstalledAgent, error) {
 	installed := s.team.dependencies.InstalledAgents
 	if installed == nil {
@@ -288,21 +364,48 @@ func installedOptions(agents []InstalledAgent) []*genhighbay.InstalledAgentOptio
 	return options
 }
 
-// installedChoice checks the executable and its launch switches. The client
-// resolves the selected model and reasoning effort during launch.
+// installedChoice retains a matching preference while its switches are
+// unknown. A successful check can rule out an unsupported preference.
 func installedChoice(choice *genhighbay.RoleAgentChoice, options []*genhighbay.InstalledAgentOption) bool {
-	if choice.Client == "antigravity" && choice.Model != nil && choice.Thinking != nil &&
-		AntigravityModelSetsEffort(*choice.Model) {
+	if hasConflictingAgentOptions(choice) {
 		return false
 	}
 	for _, option := range options {
 		if choice.Client == option.Client && choice.Program == option.Program {
-			return (choice.Model == nil || option.ModelSupported) &&
-				(choice.Thinking == nil || option.ThinkingSupported) &&
-				(!choice.Yolo || option.YoloSupported)
+			return option.LaunchOptionsStatus != "reported" || supportsAgentOptions(choice, option)
 		}
 	}
 	return false
+}
+
+// matchInstalledAgent finds the exact executable a choice refers to. A client
+// name alone never authorizes executing a supplied program path.
+func matchInstalledAgent(agents []InstalledAgent, choice *genhighbay.RoleAgentChoice) *InstalledAgent {
+	for i := range agents {
+		option := agents[i].Option
+		if option != nil && choice.Client == option.Client && choice.Program == option.Program {
+			return &agents[i]
+		}
+	}
+	return nil
+}
+
+// requiresAgentOptions reports whether a choice needs an advertised switch.
+func requiresAgentOptions(choice *genhighbay.RoleAgentChoice) bool {
+	return choice.Model != nil || choice.Thinking != nil || choice.Yolo
+}
+
+// hasConflictingAgentOptions rejects two ways to set effort for Antigravity.
+func hasConflictingAgentOptions(choice *genhighbay.RoleAgentChoice) bool {
+	return choice.Client == "antigravity" && choice.Model != nil && choice.Thinking != nil &&
+		AntigravityModelSetsEffort(*choice.Model)
+}
+
+// supportsAgentOptions checks requested switches against a completed probe.
+func supportsAgentOptions(choice *genhighbay.RoleAgentChoice, option *genhighbay.InstalledAgentOption) bool {
+	return (choice.Model == nil || option.ModelSupported) &&
+		(choice.Thinking == nil || option.ThinkingSupported) &&
+		(!choice.Yolo || option.YoloSupported)
 }
 
 // defaultChoice prefers separate families when available and reuses the sole

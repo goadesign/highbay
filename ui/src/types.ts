@@ -531,6 +531,7 @@ export interface InstalledAgentOption {
   catalog_status: "reported" | "fallback" | "unavailable";
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   default_efforts: string[];
+  launch_options_status: "reported" | "unavailable";
   login_command?: string;
   model_supported: boolean;
   models: InstalledAgentModel[];
@@ -6636,6 +6637,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "default_efforts",
       "catalog_status",
       "sign_in_status",
+      "launch_options_status",
       "model_supported",
       "thinking_supported",
       "yolo_supported"
@@ -6664,6 +6666,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      },
+      "launch_options_status": {
+        "type": "string",
+        "enum": [
+          "reported",
+          "unavailable"
+        ]
       },
       "login_command": {
         "type": "string"

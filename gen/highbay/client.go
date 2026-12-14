@@ -763,7 +763,7 @@ func (c *Client) GetTeamConversation(ctx context.Context) (res *TeamConversation
 // SendTeamMessage calls the "send_team_message" endpoint of the "highbay"
 // service.
 // SendTeamMessage may return the following errors:
-//   - "team_unavailable" (type *goa.ServiceError): Chorus or herdr-core could not accept the message or start an addressed design agent.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, accept the message in Chorus, or start the addressed design agent.
 //   - "not_found" (type *goa.ServiceError): A revise_answers context names a change_id with no Change Card.
 //   - "conflict" (type *goa.ServiceError): A revise_answers context names a request_revision that is not the change's latest revision (the waiting proposal's, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.
 //   - "unprocessable" (type *goa.ServiceError): Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.
@@ -794,7 +794,7 @@ func (c *Client) DismissPersonQuestion(ctx context.Context, p *DismissPersonQues
 // StartTeamAgents calls the "start_team_agents" endpoint of the "highbay"
 // service.
 // StartTeamAgents may return the following errors:
-//   - "team_unavailable" (type *goa.ServiceError): The project team could not be prepared in herdr-core or Chorus.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a chosen client's launch options or prepare the team in herdr-core or Chorus.
 //   - "unprocessable" (type *goa.ServiceError): A selected client is not installed, does not support the requested options, or the supplied guide choice would replace a running guide.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -811,7 +811,7 @@ func (c *Client) StartTeamAgents(ctx context.Context, p *StartTeamAgentsPayload)
 // StartTeamRole may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The role is already running, attached, or the worker no longer has this assignment. Read the team again.
 //   - "unprocessable" (type *goa.ServiceError): The role and service selection or the chosen client options are invalid.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not read the assignments or start the terminal.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, read the assignments, or start the terminal.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StartTeamRole(ctx context.Context, p *StartTeamRolePayload) (err error) {
@@ -834,7 +834,7 @@ func (c *Client) SetParallelBuilderLimit(ctx context.Context, p *SetParallelBuil
 // "highbay" service.
 // SetTeamAgentChoice may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): The choice names an unavailable client or an unsupported option.
-//   - "team_unavailable" (type *goa.ServiceError): The project could not save the new launch preference.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options or save the preference.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePayload) (err error) {
@@ -847,7 +847,7 @@ func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePa
 // RestartTeamRole may return the following errors:
 //   - "role_not_running" (type *goa.ServiceError): The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
 //   - "unprocessable" (type *goa.ServiceError): The selected coding-agent client is not installed or does not support the requested options.
-//   - "team_unavailable" (type *goa.ServiceError): herdr-core or Chorus could not stop or start the role's terminal.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, stop its current terminal, or start its replacement.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (err error) {
@@ -1596,7 +1596,7 @@ func (c *Client) DeferProposal(ctx context.Context, p *ChangeRevision) (res *Wor
 //   - "working_copy_busy" (type *goa.ServiceError): Another build is starting, a worker is reading its assignment into its working copy, or a test check holds the test writer's working copy; nothing was saved. Start the build again when that has ended.
 //   - "drafted_before_drop" (type *goa.ServiceError): The agreed revision was drafted before the user dropped another change, so its design can hold that change's design; nothing was saved. The guide revises the change from its draft; the user adopts the revision, then builds.
 //   - "design_changed_outside" (type *goa.ServiceError): A design file at the build's base commit is not a version the agreed revision was made from: it was changed outside Highbay; nothing was saved. The message names the file and the commit. When the change is uncommitted, commit the design change in the project folder first; then the guide calls update_draft, refresh_story and revise_change, and the user adopts the revision and builds.
-//   - "team_unavailable" (type *goa.ServiceError): The selected worker preferences could not be saved before accepting the build.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a selected worker client's launch options or save its preference before accepting the build.
 //   - "not_found" (type *goa.ServiceError): An agreement named in the request could not be found.
 //   - "target_changed" (type *BuildTargetChanged): Another action changed the newest accepted target. Review its agreements before adding to the build.
 //   - "conflict" (type *goa.ServiceError): The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.

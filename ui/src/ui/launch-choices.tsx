@@ -443,6 +443,19 @@ export function AgentChoiceFields({
   );
 }
 
+// LaunchOptionsNotice gives a visible retry when an installed client did not
+// report its options. The picker keeps the executable and any saved choice.
+export function LaunchOptionsNotice({ agents }: { agents: readonly InstalledAgentOption[] }) {
+  const unchecked = agents.filter((agent) => agent.launch_options_status === "unavailable");
+  if (unchecked.length === 0) return null;
+  const names = new Intl.ListFormat("en").format(unchecked.map((agent) => agent.title));
+  return (
+    <p className="model-login-notice" role="status">
+      Couldn’t check launch options for {names}. Refresh installed to retry.
+    </p>
+  );
+}
+
 interface LaunchChoicesBoxProps {
   roles: readonly ConfigurableAgentRole[];
   runningArchitect?: boolean;
@@ -514,6 +527,7 @@ export function LaunchChoicesBox({
             </div>
           ) : null}
           {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
+          <LaunchOptionsNotice agents={agents} />
           <div className="model-popover-foot">
             <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
               {refreshing ? "Checking installed coding agents…" : "Refresh installed"}

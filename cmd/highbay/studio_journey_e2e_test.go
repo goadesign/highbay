@@ -34,9 +34,9 @@ func TestStudioThreeServiceJourney(t *testing.T) {
 		deps := fixtureTeam(ctx)
 		options := []*genhighbay.InstalledAgentOption{
 			{Client: "codex", Program: "/fixture/codex", Title: "Codex",
-				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
+				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown", LaunchOptionsStatus: "reported"},
 			{Client: "claude", Program: "/fixture/claude", Title: "Claude Code",
-				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
+				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown", LaunchOptionsStatus: "reported"},
 		}
 		deps.InstalledAgents = func(context.Context) ([]project.InstalledAgent, error) {
 			return []project.InstalledAgent{{Option: options[0]}, {Option: options[1]}}, nil

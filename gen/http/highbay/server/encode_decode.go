@@ -14658,16 +14658,17 @@ func marshalTerminalCreditFrameStreamingBodyToHighbayTerminalCreditFrame(v *Term
 // *highbay.InstalledAgentOption.
 func marshalHighbayInstalledAgentOptionToInstalledAgentOptionResponseBody(v *highbay.InstalledAgentOption) *InstalledAgentOptionResponseBody {
 	res := &InstalledAgentOptionResponseBody{
-		Client:            v.Client,
-		Program:           v.Program,
-		Title:             v.Title,
-		CatalogStatus:     v.CatalogStatus,
-		SignInStatus:      v.SignInStatus,
-		LoginCommand:      v.LoginCommand,
-		ModelSupported:    v.ModelSupported,
-		ThinkingSupported: v.ThinkingSupported,
-		YoloSupported:     v.YoloSupported,
-		YoloEffect:        v.YoloEffect,
+		Client:              v.Client,
+		Program:             v.Program,
+		Title:               v.Title,
+		CatalogStatus:       v.CatalogStatus,
+		SignInStatus:        v.SignInStatus,
+		LoginCommand:        v.LoginCommand,
+		LaunchOptionsStatus: v.LaunchOptionsStatus,
+		ModelSupported:      v.ModelSupported,
+		ThinkingSupported:   v.ThinkingSupported,
+		YoloSupported:       v.YoloSupported,
+		YoloEffect:          v.YoloEffect,
 	}
 	if v.Models != nil {
 		res.Models = make([]*InstalledAgentModelResponseBody, len(v.Models))

@@ -2572,7 +2572,7 @@ paths:
                     description: |-
                         unavailable: The server could not accept the target. Review the saved agreements before retrying.
 
-                        team_unavailable: The selected worker preferences could not be saved before accepting the build.
+                        team_unavailable: Highbay could not check a selected worker client's launch options or save its preference before accepting the build.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -39951,7 +39951,7 @@ paths:
             tags:
                 - highbay
             summary: list_team_agent_options highbay
-            description: Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.
+            description: List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.
             operationId: highbay#list_team_agent_options
             responses:
                 "200":
@@ -39968,6 +39968,7 @@ paths:
                                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                                         - Doloribus repudiandae voluptas non fuga facere.
                                         - Alias asperiores aut et sed sunt molestias.
+                                      launch_options_status: reported
                                       login_command: 45n
                                       model_supported: true
                                       models:
@@ -40001,6 +40002,7 @@ paths:
                                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                                         - Doloribus repudiandae voluptas non fuga facere.
                                         - Alias asperiores aut et sed sunt molestias.
+                                      launch_options_status: reported
                                       login_command: 45n
                                       model_supported: true
                                       models:
@@ -40150,7 +40152,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: The project team could not be prepared in herdr-core or Chorus.'
+                    description: 'team_unavailable: Highbay could not check a chosen client''s launch options or prepare the team in herdr-core or Chorus.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -40466,7 +40468,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Chorus or herdr-core could not accept the message or start an addressed design agent.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, accept the message in Chorus, or start the addressed design agent.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41036,7 +41038,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: The project could not save the new launch preference.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options or save the preference.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41137,7 +41139,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: herdr-core or Chorus could not stop or start the role''s terminal.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, stop its current terminal, or start its replacement.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41238,7 +41240,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not read the assignments or start the terminal.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, read the assignments, or start the terminal.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -63384,6 +63386,13 @@ components:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                launch_options_status:
+                    type: string
+                    description: Whether Highbay could read this executable's launch switches. An executable remains installed when its switches could not be read.
+                    example: reported
+                    enum:
+                        - reported
+                        - unavailable
                 login_command:
                     type: string
                     description: The installed client's login command for the user to run in their terminal.
@@ -63453,6 +63462,7 @@ components:
                     - Nesciunt officia quae velit officiis reprehenderit maiores.
                     - Doloribus repudiandae voluptas non fuga facere.
                     - Alias asperiores aut et sed sunt molestias.
+                launch_options_status: reported
                 login_command: 45n
                 model_supported: true
                 models:
@@ -63488,6 +63498,7 @@ components:
                 - default_efforts
                 - catalog_status
                 - sign_in_status
+                - launch_options_status
                 - model_supported
                 - thinking_supported
                 - yolo_supported
@@ -63730,6 +63741,7 @@ components:
                             - Nesciunt officia quae velit officiis reprehenderit maiores.
                             - Doloribus repudiandae voluptas non fuga facere.
                             - Alias asperiores aut et sed sunt molestias.
+                          launch_options_status: reported
                           login_command: 45n
                           model_supported: true
                           models:
@@ -63763,6 +63775,7 @@ components:
                             - Nesciunt officia quae velit officiis reprehenderit maiores.
                             - Doloribus repudiandae voluptas non fuga facere.
                             - Alias asperiores aut et sed sunt molestias.
+                          launch_options_status: reported
                           login_command: 45n
                           model_supported: true
                           models:
@@ -63835,6 +63848,7 @@ components:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                      launch_options_status: reported
                       login_command: 45n
                       model_supported: true
                       models:
@@ -63868,6 +63882,7 @@ components:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                      launch_options_status: reported
                       login_command: 45n
                       model_supported: true
                       models:

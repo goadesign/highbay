@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -695,6 +696,48 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	guide := vp.agent(t, "guide")
 	server := vp.server.Load()
 	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	// The first Codex launch check times out. Refresh and retry use the same
+	// installed executable through the real browser and project endpoints.
+	var probeRecovered atomic.Bool
+	discover := server.team.dependencies.DiscoverAgents
+	server.team.dependencies.DiscoverAgents = func(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		options, err := discover(ctx)
+		if err != nil || probeRecovered.Load() {
+			return options, err
+		}
+		result := make([]*genhighbay.InstalledAgentOption, 0, len(options))
+		for _, option := range options {
+			work := *option
+			if work.Client == "codex" {
+				work.LaunchOptionsStatus = "unavailable"
+				work.ModelSupported = false
+			}
+			result = append(result, &work)
+		}
+		return result, nil
+	}
+	installed := server.team.dependencies.InstalledAgents
+	server.team.dependencies.InstalledAgents = func(ctx context.Context) ([]InstalledAgent, error) {
+		agents, err := installed(ctx)
+		for i := range agents {
+			if agents[i].Option.Client == "codex" {
+				option := *agents[i].Option
+				option.LaunchOptionsStatus = "unavailable"
+				agents[i].Option = &option
+			}
+		}
+		return agents, err
+	}
+	server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+		if agent.Option.Client != "codex" {
+			return agent, errors.New("unexpected option check for the browser fixture")
+		}
+		if !probeRecovered.Swap(true) {
+			return agent, context.DeadlineExceeded
+		}
+		agent.Option.LaunchOptionsStatus = "reported"
+		return agent, nil
+	}
 	record, roles := server.currentTeam()
 	skeptic := server.skeptic(record, roles)
 	teamChorus, err := server.team.dependencies.ConnectChorus(t.Context())
