@@ -723,7 +723,7 @@ export function bootstrapViewsPage() {
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
     const disconnected = sessionStatus === "ended" || reconnecting;
-    const { buildWork, guideWork, backgroundWork, working } = selectStageActivity(
+    const { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
       buildDetails, showBuild && !(refusedStart && refusedAgreement), disconnected, verdictError === null ? verdict : null);
     const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set());
@@ -918,6 +918,7 @@ export function bootstrapViewsPage() {
         <WorkspaceOverlays
           address={address}
           backgroundWork={backgroundWork}
+          stageAgents={stageAgents}
           proposalArrival={proposalArrival}
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}

@@ -107,6 +107,7 @@ export function WorkspaceNotices({
 export interface WorkspaceOverlaysProps {
   address: WorkspaceAddress;
   backgroundWork: readonly ObservedActivity[];
+  stageAgents: readonly TeamRoleState[];
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
   answerHandoff?: AnswerHandoff;
@@ -173,7 +174,7 @@ function ProposalArrivalFocus({ proposalArrival, workspace }: {
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, backgroundWork, stage, disconnected = false, answerHandoff, proposalArrival, disabled, buildBusy, buildToPause,
+  address, backgroundWork, stageAgents, stage, disconnected = false, answerHandoff, proposalArrival, disabled, buildBusy, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
@@ -456,6 +457,7 @@ export function WorkspaceOverlays({
       <WorkspaceActivity
         address={address}
         observed={backgroundWork}
+        stageAgents={stageAgents}
         answerHandoff={answerHandoff}
         workspace={workspace}
         delivery={backgroundDelivery}
@@ -567,7 +569,7 @@ function WorkspaceTerminals({
                 }} />
             )}
           </>,
-          resize: <Button variant="secondary" aria-label={agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal"}
+          resize: <Button variant="secondary" data-terminal-size="" aria-label={agentsState.terminalExpanded ? "Restore terminal" : "Expand terminal"}
             onClick={agents.toggleTerminalSize}>
             {agentsState.terminalExpanded ? "Restore" : "Expand"}
           </Button>,

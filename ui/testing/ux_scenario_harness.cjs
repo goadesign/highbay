@@ -4175,6 +4175,14 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       panelHeight: panel.offsetHeight,
       height: list.clientHeight,
       footerHeight: panel.querySelector(".activity-panel-overflow")?.offsetHeight ?? 0,
+      naturalHeight: panel.offsetHeight - list.clientHeight + Math.ceil(
+        list.lastElementChild.getBoundingClientRect().bottom - bounds.top + list.scrollTop +
+        parseFloat(getComputedStyle(list).paddingBottom)),
+      heightLimit: Math.floor(innerHeight * 0.72),
+      firstActionsVisible: Array.from(list.firstElementChild.querySelectorAll(".activity-panel-actions button")).every(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+      }),
       builderTop: builder.top,
       builderOffset: builder.top - bounds.top + list.scrollTop,
       contentHeight: list.scrollHeight,
@@ -4201,13 +4209,18 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
     await openScenarioStart(reader, origin, scenario, state);
     const readers = [[tab, viewports[0]], [reader, phone]];
     const before = [];
-    for (const [target] of readers) {
+    for (const [target, viewport] of readers) {
       await activate(target);
       await setQuestionActivity(target, true);
       const ready = await until(target, `document.querySelectorAll(".activity-panel-checklist").length === 1`);
       if (ready.timed_out) throw new Error("Activity overflow requires one visible Builder checklist");
       await waitForFiniteAnimations(target, "document.getAnimations()", "Activity overflow opening");
-      before.push(await evaluate(target, measure));
+      const opened = await evaluate(target, measure);
+      if (viewport.mobile && (Math.abs(opened.panelHeight - Math.min(opened.naturalHeight, opened.heightLimit)) > 1 ||
+          !opened.firstActionsVisible)) {
+        throw new Error(`The phone opened without fitting the first Builder card: ${JSON.stringify(opened)}`);
+      }
+      before.push(opened);
     }
     await advanceStep(origin, scenario + "/tester-joins");
     for (const [index, [target, viewport]] of readers.entries()) {
@@ -4290,7 +4303,10 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       await setQuestionActivity(target, false);
       await setQuestionActivity(target, true);
       const reopened = await until(target,
-        `(() => { const state = ${measure}; return state.panelHeight === ${before[index].panelHeight} && (state.testerVisible || state.cue); })()`);
+        `(() => { const state = ${measure};
+          return Math.abs(state.panelHeight - Math.min(state.naturalHeight, state.heightLimit)) <= 1 &&
+            (state.testerVisible || state.cue);
+        })()`);
       if (reopened.timed_out) {
         throw new Error(`Activity overflow (${size}) lost the Tester on reopening: ${JSON.stringify(await evaluate(target, measure))}`);
       }
@@ -4382,6 +4398,19 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
     const before = await evaluate(phone, builderRecoveryPosition);
     if (!before.expanded || !before.below) {
       throw new Error(`the Builder’s recovery action must arrive below the visible rows: ${JSON.stringify(before)}`);
+    }
+    const tabRow = await evaluate(phone, `(() => {
+      const header = document.querySelector("#highbay-agents .ui-dock-header");
+      const bounds = header.getBoundingClientRect();
+      const buttons = Array.from(header.querySelectorAll("button")).filter(button => button.getClientRects().length > 0);
+      return { labels: buttons.map(button => button.innerText.replace(/\\s+/g, "")),
+        fits: header.scrollWidth <= header.clientWidth && buttons.every(button => {
+          const rect = button.getBoundingClientRect();
+          return rect.left >= bounds.left && rect.right <= bounds.right && button.scrollWidth <= button.clientWidth;
+        }) };
+    })()`);
+    if (!tabRow.fits || tabRow.labels.join("|") !== "Activity1needsyou|Projectchannel|") {
+      throw new Error(`Phone Activity did not fit its two tabs and priority count: ${JSON.stringify(tabRow)}`);
     }
     await focusBuilderRecovery(phone);
     if (captureDir) await capturePNG(phone, path.join(captureDir, scenario, "builder-recovery-focused.png"));
@@ -4641,7 +4670,7 @@ async function checkStageLinkRows(tab, stage) {
     const problems = [];
     for (const section of document.querySelectorAll("main")) {
       for (const action of section.querySelectorAll("a.workspace-link, button.ui-link-button")) {
-        if (!visible(action) || action.closest("li, dl, table, nav, [role=tablist], .section-heading")) continue;
+        if (!visible(action) || action.closest("h1, h2, h3, h4, h5, h6, li, dl, table, nav, [role=tablist], .section-heading")) continue;
         let row = action;
         while (row.parentElement !== section && onlyChild(row.parentElement, row)) row = row.parentElement;
         const parent = row.parentElement;
@@ -4693,10 +4722,13 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     if (opened.timed_out) throw new Error("the Architect's background activity did not expand");
     const room = await until(reader, `(() => {
       const result = ${geometry};
-      return result.clear && result.roles.includes("Architect");
+      const panel = document.getElementById("highbay-agents");
+      const action = panel?.querySelector(".activity-panel-actions button");
+      return result.clear && result.roles.includes("Architect") && panel.offsetHeight < 300 &&
+        action?.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom;
     })()`);
     if (room.timed_out) {
-      throw new Error(`Build did not leave a separate stage scrollport above Activity: ${JSON.stringify(await evaluate(reader, geometry))}`);
+      throw new Error(`Build did not leave a separate stage scrollport above the short Activity card: ${JSON.stringify(await evaluate(reader, geometry))}`);
     }
     await evaluate(reader, `(() => {
       const action = document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button");
@@ -4832,7 +4864,7 @@ async function checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDi
     return {
       x: main.x, width: main.width, bottom: main.bottom,
       panelTop: agents?.top, panelWidth: agents?.width, panelHeight: agents?.height,
-      viewportWidth: document.documentElement.clientWidth,
+      workspaceWidth: document.getElementById("highbay-workspace-view").getBoundingClientRect().width,
     };
   })()`;
   const desktopSizes = viewports.filter(({ width }) => width === 1280 || width === 1440 || width === 1920);
@@ -4850,9 +4882,9 @@ async function checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDi
         if (Math.abs(opened.x - closed.x) > 1 || Math.abs(opened.width - closed.width) > 1) {
           throw new Error(`Opening Agents moved or narrowed ${label}: ${JSON.stringify({ closed, opened })}`);
         }
-        if (opened.bottom > opened.panelTop + 1 || Math.abs(opened.panelWidth - opened.viewportWidth) > 1 ||
-            Math.abs(opened.panelHeight - 300) > 1) {
-          throw new Error(`Agents did not leave a full-width stage above a 300 px panel on ${label}: ${JSON.stringify(opened)}`);
+        if (opened.bottom > opened.panelTop + 1 || Math.abs(opened.panelWidth - opened.workspaceWidth) > 1 ||
+            opened.panelHeight <= 0 || opened.panelHeight > 301) {
+          throw new Error(`Agents did not leave a full-width stage above the content-sized panel on ${label}: ${JSON.stringify(opened)}`);
         }
         if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-${label}.png`));
       }

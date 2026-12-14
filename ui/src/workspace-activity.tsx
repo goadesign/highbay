@@ -27,6 +27,7 @@ const phoneQuery = "(max-width: 600px)";
 interface WorkspaceActivityProps {
   workspace: WorkspaceOverview;
   observed: readonly ObservedActivity[];
+  stageAgents: readonly TeamRoleState[];
   address: WorkspaceAddress;
   delivery?: MessageDeliveryTracker;
   changes: readonly { change_id: string; summary: string }[];
@@ -235,8 +236,6 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const first = summaryRows[0]?.item;
   const workingAgents = summaryRows.filter(({ item }) => item.role.working).length;
   const waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length;
-  const activityCount = [waitingForPerson > 0 ? `${waitingForPerson} needs you` : undefined,
-    workingAgents > 0 ? `${workingAgents} working` : undefined].filter(Boolean).join(" · ");
   const row = first === undefined ? undefined : {
     ...first.row,
     detail: [
@@ -250,7 +249,12 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }));
   // Stage-owned and idle agents can be missing from Activity and still have a terminal.
   const terminalEntry = details.some(({ role }) => role.actions?.some(({ id }) => id === "terminal"))
-    ? undefined : workspace.team.roles.find((role) => role.has_terminal);
+    ? undefined : props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal);
+  const stageNames = props.stageAgents.map((role) =>
+    formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey));
+  const stageWorkMessage = stageNames.length === 0 ? undefined : stageNames.length === 1
+    ? `The ${stageNames[0]}’s work is on this page.`
+    : `This page shows work from ${new Intl.ListFormat("en").format(stageNames)}.`;
   useLayoutEffect(() => {
     // A refresh can temporarily remove the question without leaving the same address.
     const question = document.querySelector<HTMLElement>("[data-activity-question]")?.dataset.activityQuestion;
@@ -288,6 +292,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     <Dock<AgentsTab>
       open={expanded}
       expanded={tab === "activity" && terminalSelected && agents.state.terminalExpanded}
+      terminal={tab === "activity" && terminalSelected}
       hidden={keyboard}
       label="Agents"
       value={tab}
@@ -303,11 +308,16 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
           label: <>
             <span className="activity-panel-dot" data-working={workingAgents > 0 && waitingForPerson === 0 || undefined}
               data-needs-you={waitingForPerson > 0 || undefined} aria-hidden="true" />
-            Activity{activityCount === "" ? null : <span className="activity-panel-working">{activityCount}</span>}
+            Activity{workingAgents === 0 && waitingForPerson === 0 ? null : <span className="activity-panel-working">
+              {waitingForPerson > 0 ? `${waitingForPerson} needs you` : null}
+              {workingAgents === 0 ? null : <span data-background-count={waitingForPerson > 0 || undefined}>
+                {waitingForPerson > 0 ? " · " : ""}{workingAgents} working
+              </span>}
+            </span>}
           </>,
           content: <>
             <ActivityDetails hidden={terminalSelected} active={expanded && !keyboard && tab === "activity" && !terminalSelected}
-              cards={details} focusHandle={focusHandle} onFocusHandled={agents.consumeActivityFocus}
+              cards={details} stageWorkMessage={stageWorkMessage} focusHandle={focusHandle} onFocusHandled={agents.consumeActivityFocus}
               terminalEntry={terminalEntry === undefined ? undefined : <Button variant="secondary" disabled={props.disabled}
                 onClick={(event) => agents.openTerminal(terminalEntry, event.currentTarget)}>
                 Open {formatSenderName(terminalEntry.role, terminalEntry.service_key, props.serviceTitles, props.singleServiceKey)} terminal

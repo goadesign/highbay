@@ -497,7 +497,11 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.modelsOpener = null;
     host.render();
     window.requestAnimationFrame(() => {
-      if (state.modelsOpener === null && opener?.isConnected) opener.focus({ preventScroll: true });
+      if (state.modelsOpener !== null || opener === null) return;
+      opener.focus({ preventScroll: true });
+      if (document.activeElement === opener) return;
+      const selectedTab = document.querySelector<HTMLElement>('#highbay-agents[data-state="open"] [role="tab"][aria-selected="true"]');
+      (selectedTab ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
     });
   }
 

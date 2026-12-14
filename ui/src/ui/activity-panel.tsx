@@ -147,11 +147,12 @@ export function ActivitySummary({
 // ActivityDetails remains mounted across tab switches, preserving the reading
 // position and the exact role action a person used to open its terminal.
 export function ActivityDetails({
-  active, hidden, cards, focusHandle, onFocusHandled, terminalEntry,
+  active, hidden, cards, stageWorkMessage, focusHandle, onFocusHandled, terminalEntry,
 }: {
   active: boolean;
   hidden: boolean;
   cards: readonly ActivityPanelCard[];
+  stageWorkMessage?: string;
   focusHandle: string | null;
   onFocusHandled: () => void;
   terminalEntry?: React.ReactNode;
@@ -273,7 +274,7 @@ export function ActivityDetails({
           scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
           measureWorkingRows(viewport);
         }}>
-        {cards.length === 0 ? <p className="activity-panel-empty">No activity to show.</p> : null}
+        {cards.length === 0 ? <p className="activity-panel-empty">{stageWorkMessage ?? "No activity to show."}</p> : null}
         {cards.map(card => <ActivityCard key={card.role.handle} {...card} />)}
         {terminalEntry === undefined ? null : <div className="activity-panel-terminal-entry">{terminalEntry}</div>}
       </div>

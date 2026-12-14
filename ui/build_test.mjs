@@ -4179,6 +4179,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [],
     observed: [{
       subject: { type: "change", value: "chg-updating" },
       work: [agentActivityFixture(stoppedArchitect.handle, "stopped")],
@@ -4210,6 +4211,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
       observed: [{
         subject: { type: "change", value: followingRequest },
         work: [agentActivityFixture(stoppedArchitect.handle, "stopped_before_open")],
@@ -4227,6 +4229,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   ];
   for (const { change_id, summary } of requestTitles) {
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
       observed: [{
         subject: { type: "change", value: change_id },
         work: [agentActivityFixture(baseRole.handle, "working", [], "Checking the pickup workflow")],
@@ -4251,6 +4254,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
   const renderProjectActivity = (work, roles = roster, open = false) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [],
     observed: [{ subject: { type: "project", value: {} }, work }],
     workspace: {
       designing: [], merged: [], waiting: [],
@@ -4461,6 +4465,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const overlayEl = ov.WorkspaceOverlays({
     address: { kind: "project" },
     backgroundWork: [],
+    stageAgents: [],
     working: new Set(["builder-1"]),
     disabled: false,
     buildBusy: false,
@@ -9392,6 +9397,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     let opened;
     let collapsed = false;
     React.act(() => root.render(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
       observed: [{
         subject: { type: "change", value: "receipts" },
         work: [{ actor: { type: "design_update", value: {
@@ -9427,6 +9433,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       has_terminal: true, terminal_managed: true, availability: "running",
     }));
     const renderRoster = (roles, needingInput) => root.render(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
       observed: [{ subject: { type: "project", value: {} }, work: roles.map(({ handle }) =>
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
       workspace: { team: { channel: "#proj", roles, recent_messages: [] } },
@@ -9462,6 +9469,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           }) : null),
           React.createElement(WorkspaceActivity, {
             key: "new-phone-question",
+            stageAgents: [],
             observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
               work: [agentActivityFixture(roster[0].handle, "working")] }] : [],
             workspace: { team }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
@@ -9723,8 +9731,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
     "dock uses strong top border for clear dark-mode separation");
-  assert.ok(/\.ui-dock\{[^}]*block-size:min\(300px,60dvh\)/.test(css),
-    "the desktop panel defaults to the same 300 px height for every tab");
+  assert.ok(/--dock-default-height:\s*min\(300px,\s*60dvh\)/.test(css) &&
+    /\.ui-dock\{[^}]*block-size:var\(--dock-preferred-height,\s*var\(--dock-default-height\)\)/.test(css),
+    "the dock defaults to a 300 px preferred height on desktop");
   assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
     "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
   assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&

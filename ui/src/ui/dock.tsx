@@ -7,6 +7,7 @@ import { usePresence } from "./motion";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const dockHeightKey = "highbay.agents.dock-height";
+const openingHeight = "--dock-opening-height";
 
 interface DockSize {
   height: number;
@@ -14,34 +15,46 @@ interface DockSize {
   maximum: number;
 }
 
-// syncWorkspaceDockMetrics measures the panel once for both the stage's
-// reserved space and the keyboard separator's current value.
+// measureWorkspaceDock shares the height with the stage and the resize control.
+function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockSize) => void) {
+  const host = dock?.parentElement;
+  if (dock === null || host === null || host === undefined) return;
+  const dockHeight = dock.offsetHeight;
+  if (dockHeight === 0) {
+    if (dock.hidden) host.style.removeProperty("--workspace-dock-h");
+    return;
+  }
+  // New cards scroll within the height Activity had when it opened.
+  if (dock.matches('[data-state="open"]:not([data-terminal])') &&
+      dock.style.getPropertyValue(openingHeight) === "") {
+    dock.style.setProperty(openingHeight, `${dockHeight}px`);
+  }
+  host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
+  if (dock.dataset.state !== "open" || dock.dataset.expanded === "true") return;
+  const style = window.getComputedStyle(dock);
+  const minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum")));
+  const maximum = Number.parseFloat(style.maxBlockSize);
+  if (Number.isFinite(minimum) && Number.isFinite(maximum)) {
+    reportSize({ height: dockHeight, minimum, maximum: Math.max(minimum, Math.round(maximum)) });
+  }
+}
+
 function syncWorkspaceDockMetrics(dock: HTMLElement | null, reportSize: (size: DockSize) => void): () => void {
   const host = dock?.parentElement;
   if (dock === null || host === null || host === undefined) return () => {};
-  const update = () => {
-    const dockHeight = Math.ceil(dock.getBoundingClientRect().height);
-    if (dockHeight === 0) {
-      if (dock.hidden) host.style.removeProperty("--workspace-dock-h");
-      return;
-    }
-    host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
-    if (dock.dataset.state !== "open" || dock.dataset.expanded === "true") return;
-    const style = window.getComputedStyle(dock);
-    const minimum = Number.parseFloat(style.minBlockSize);
-    const maximum = Number.parseFloat(style.maxBlockSize);
-    if (Number.isFinite(minimum) && Number.isFinite(maximum)) {
-      reportSize({ height: dock.offsetHeight, minimum: Math.round(minimum), maximum: Math.round(Math.max(minimum, maximum)) });
-    }
-  };
+  const update = () => measureWorkspaceDock(dock, reportSize);
   update();
   const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
   observer?.observe(dock);
-  // The bounds can change when the capped default renders at the same height.
-  window.addEventListener("resize", update);
+  const resize = () => {
+    dock.style.removeProperty(openingHeight);
+    update();
+  };
+  window.addEventListener("resize", resize);
   return () => {
     observer?.disconnect();
-    window.removeEventListener("resize", update);
+    window.removeEventListener("resize", resize);
+    dock.style.removeProperty(openingHeight);
     host.style.removeProperty("--workspace-dock-h");
   };
 }
@@ -58,6 +71,7 @@ interface DockTab<T extends string> {
 interface DockProps<T extends string> {
   open: boolean;
   expanded: boolean;
+  terminal?: boolean;
   hidden: boolean;
   label: string;
   value: T;
@@ -126,7 +140,7 @@ function useStageScroll(docked: boolean) {
 
 // DockPanel owns the current panel's dimensions and tab interactions.
 function DockPanel<T extends string>({
-  open, expanded, hidden, label, value, tabs, headerExtra, onChange, onClose, pane, state, preferredHeight, onHeightChange,
+  open, expanded, terminal, hidden, label, value, tabs, headerExtra, onChange, onClose, pane, state, preferredHeight, onHeightChange,
 }: DockProps<T> & {
   pane: React.RefObject<HTMLElement | null>;
   state: "open" | "closing";
@@ -137,6 +151,18 @@ function DockPanel<T extends string>({
   const [dragHeight, setDragHeight] = useState<number>();
   const [size, setSize] = useState<DockSize>();
   useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current, setSize), [pane]);
+  useIsomorphicLayoutEffect(() => {
+    if (state !== "open") return;
+    pane.current?.style.removeProperty(openingHeight);
+    measureWorkspaceDock(pane.current, setSize);
+  }, [pane, state]);
+
+  const commitHeight = useCallback((height: number | undefined) => {
+    if (height === undefined) pane.current?.style.removeProperty(openingHeight);
+    else pane.current?.style.setProperty(openingHeight, `${height}px`);
+    onHeightChange(height);
+    if (height === undefined) window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize));
+  }, [pane, onHeightChange]);
 
   if (!open && drag !== undefined) {
     setDrag(undefined);
@@ -148,7 +174,7 @@ function DockPanel<T extends string>({
     const gesture = new AbortController();
     let height = drag.start.height;
     const finish = () => {
-      if (height !== drag.start.height) onHeightChange(height);
+      if (height !== drag.start.height) commitHeight(height);
       setDrag(undefined);
       setDragHeight(undefined);
     };
@@ -170,14 +196,19 @@ function DockPanel<T extends string>({
     window.addEventListener("pointercancel", end, { signal: gesture.signal });
     window.addEventListener("blur", finish, { signal: gesture.signal });
     return () => gesture.abort();
-  }, [drag, onHeightChange]);
+  }, [drag, commitHeight]);
 
+  const height = dragHeight ?? preferredHeight;
+  const panelStyle: React.CSSProperties & { "--dock-preferred-height"?: string } = open && !expanded && height !== undefined
+    ? { "--dock-preferred-height": `${height}px` }
+    : {};
   return (
     <aside ref={pane} id="highbay-agents" className="ui-dock" aria-label={label}
       data-state={state} hidden={hidden} inert={!open || hidden} data-tab={value}
+      data-terminal={terminal || undefined}
       data-expanded={open && expanded || undefined}
       data-dragging={drag !== undefined || undefined}
-      style={!open || expanded ? undefined : { height: dragHeight ?? preferredHeight }}
+      style={panelStyle}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         // Menus rendered outside the dock handle their own Escape.
@@ -189,11 +220,12 @@ function DockPanel<T extends string>({
           aria-orientation="horizontal" aria-valuemin={size?.minimum} aria-valuemax={size?.maximum}
           aria-valuenow={size?.height}
           title="Drag to resize. Double-click to reset."
-          onDoubleClick={() => onHeightChange(undefined)}
+          onDoubleClick={() => commitHeight(undefined)}
           onPointerDown={(event) => {
             if (event.button !== 0 || drag !== undefined || size === undefined) return;
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
+            setDragHeight(size.height);
             setDrag({ pointerID: event.pointerId, y: event.clientY, start: size });
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
@@ -203,7 +235,7 @@ function DockPanel<T extends string>({
             event.preventDefault();
             const pixels = event.key === "Home" ? size.minimum : event.key === "End" ? size.maximum
               : size.height + (event.key === "ArrowUp" ? 24 : -24);
-            onHeightChange(boundedDockHeight(pixels, size));
+            commitHeight(boundedDockHeight(pixels, size));
           }} />
       <Tabs.Root value={value} className="ui-dock-tabs" onValueChange={(next) => {
         const selected = tabs.find((tab) => tab.id === next);

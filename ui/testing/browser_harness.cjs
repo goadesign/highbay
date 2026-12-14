@@ -1617,9 +1617,9 @@ async function runFirstBriefScenario(dt, input, facts) {
     const dockHeaderFits = `(() => {
       const header = document.querySelector(".ui-dock-header");
       const bounds = header.getBoundingClientRect();
-      const buttons = Array.from(header.querySelectorAll("button"));
+      const buttons = Array.from(header.querySelectorAll("button")).filter(button => button.getClientRects().length > 0);
       const boxes = buttons.map((button) => button.getBoundingClientRect());
-      return buttons.length === 4 && boxes.every((box, index) =>
+      return buttons.length === 3 && boxes.every((box, index) =>
         box.left >= bounds.left && box.right <= bounds.right &&
         buttons[index].scrollWidth <= buttons[index].clientWidth &&
         (index === 0 || boxes[index - 1].right <= box.left + 0.5));
@@ -1675,6 +1675,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       document.querySelector('.highbay-terminal-pane-label .terminal-escape-hint') !== null`);
     if (terminal.timed_out) throw new Error("Selecting the Architect did not open its terminal");
     await captureBriefScreens(tab, input.capture_directory, "activity-terminal");
+    await setViewport(tab, 1440, 900);
     const terminalInput = `document.querySelector('.workspace-terminal .xterm-helper-textarea')`;
     if ((await until(tab, `!!(${terminalInput})`)).timed_out) throw new Error("The terminal had no keyboard target");
     await evaluate(tab, `(${terminalInput}).focus(), true`);
@@ -1684,12 +1685,13 @@ async function runFirstBriefScenario(dt, input, facts) {
     if ((await until(tab, "document.activeElement?.id === 'highbay-terminal-back'")).timed_out) {
       throw new Error("Ctrl+Shift+Escape did not return keyboard focus to All agents");
     }
-    const terminalSize = `document.querySelector('.workspace-terminal-toolbar > .ui-button')`;
+    const terminalSize = `document.querySelector('[data-terminal-size]')`;
     await evaluate(tab, `(${terminalSize}).click(), true`);
     if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded=true]') !== null`)).timed_out) {
       throw new Error("Expand terminal did not grow the Agents panel");
     }
     await captureBriefScreens(tab, input.capture_directory, "activity-terminal-expanded");
+    await setViewport(tab, 1440, 900);
     await evaluate(tab, `(${terminalSize}).click(), true`);
     if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded=true]') === null`)).timed_out) {
       throw new Error("Restore terminal did not return to the Agents panel height");
@@ -1698,6 +1700,26 @@ async function runFirstBriefScenario(dt, input, facts) {
     if ((await until(tab, `!document.querySelector('.workspace-terminal') && document.activeElement === window.__terminalOpener`)).timed_out) {
       throw new Error("All agents did not return to the original terminal action");
     }
+    await setViewport(tab, 390, 844, true);
+    await openActivityTerminal();
+    const fullPhoneTerminal = `(() => {
+      const dock = document.querySelector("#highbay-agents[data-terminal]");
+      const resize = ${terminalSize};
+      const terminal = dock?.querySelector(".workspace-terminal");
+      if (!terminal || !resize) return false;
+      const bounds = dock.getBoundingClientRect();
+      return bounds.bottom <= innerHeight + 1 && terminal.offsetHeight >= innerHeight * 0.8 &&
+        getComputedStyle(resize).display === "none" && document.getElementById("highbay-terminal-back")?.offsetWidth > 0;
+    })()`;
+    if ((await until(tab, fullPhoneTerminal)).timed_out) throw new Error("Open terminal did not fill the phone panel immediately");
+    await evaluate(tab, `document.getElementById('highbay-terminal-back').click(), true`);
+    if ((await until(tab, `!document.querySelector('.workspace-terminal') && document.activeElement === window.__terminalOpener`)).timed_out) {
+      throw new Error("All agents did not return to Activity and its terminal action on the phone");
+    }
+    await setViewport(tab, 1440, 900);
+    const stageWork = await until(tab, `document.querySelector(".activity-panel-empty")?.textContent === "The Architect’s work is on this page." &&
+      (${terminalAction})?.textContent.trim() === "Open Architect terminal"`);
+    if (stageWork.timed_out) throw new Error("Activity did not direct the reader to their Architect's stage work");
     const modelsAction = `Array.from(document.querySelectorAll("#highbay-agents button"))
       .find(item => item.textContent.trim() === "Models")`;
     await evaluate(tab, `(${modelsAction}).focus(), (${modelsAction}).click(), true`);
@@ -1709,9 +1731,17 @@ async function runFirstBriefScenario(dt, input, facts) {
     await setViewport(tab, 320, 844, true);
     if (!await evaluate(tab, dockHeaderFits)) throw new Error("The Agents panel header overlapped at 320px");
     await captureBriefScreens(tab, input.capture_directory, "agents-models");
+    await setViewport(tab, 390, 844, true);
     await evaluate(tab, "document.querySelector('#highbay-agents-models-close').click(), true");
-    const modelsClosed = await until(tab, `!document.querySelector("#highbay-agents-models[open]") && document.activeElement === (${modelsAction})`);
-    if (modelsClosed.timed_out) throw new Error("Closing Models did not return focus to its button");
+    const modelsClosed = await until(tab, `!document.querySelector("#highbay-agents-models[open]") && document.activeElement === (${activity})`);
+    if (modelsClosed.timed_out) throw new Error("Closing Models after resizing to a phone did not return focus to Activity");
+    await setViewport(tab, 1440, 900);
+    await evaluate(tab, `(${modelsAction}).focus(), (${modelsAction}).click(), true`);
+    if ((await until(tab, `document.querySelector("#highbay-agents-models[open]")`)).timed_out) throw new Error("Models did not reopen");
+    await evaluate(tab, "document.querySelector('#highbay-agents-models-close').click(), true");
+    if ((await until(tab, `document.activeElement === (${modelsAction})`)).timed_out) {
+      throw new Error("Closing Models did not return focus to its button on desktop");
+    }
     await evaluate(tab, "document.querySelector('#highbay-dock-close').click(), true");
     const restored = await until(tab, `document.activeElement === (${channelBtnExpr})`);
     if (restored.timed_out) throw new Error("The Agents pane did not return focus to its opener");
