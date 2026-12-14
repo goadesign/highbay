@@ -62,6 +62,27 @@ func TestUpdateDraftOpensAProjectWithoutEmbeddedFiles(t *testing.T) {
 	assert.FileExists(t, filepath.Join(result.DraftFolder, "design", "design.go"))
 }
 
+// TestUpdateDraftKeepsImportedProjectPackagesReadOnly opens an existing
+// design without copying its imported Go package into the guide's draft.
+func TestUpdateDraftKeepsImportedProjectPackagesReadOnly(t *testing.T) {
+	t.Parallel()
+	project := t.TempDir()
+	files := validWorkspaceStub("package design\n\nimport _ \"example.com/shop/internal/limits\"\n")
+	files["go.mod"] = "module example.com/shop\n\ngo 1.27.3\n"
+	files["internal/limits/limits.go"] = "package limits\n"
+	writeWorkspaceFiles(t, project, files)
+	productionBuildGit(t, project, "init", "--initial-branch=main")
+	productionBuildGit(t, project, "add", "go.mod", "go.sum", "design", "internal/limits/limits.go")
+	productionBuildGit(t, project, "commit", "-m", "Add a design using a project package")
+	cp := newControlPlane(t, Options{WorkspaceDir: project})
+
+	result, err := cp.UpdateDraft(asCaller("alice@example.com", CallerGuide))
+	require.NoError(t, err)
+	assert.Empty(t, result.ToCorrect)
+	assert.FileExists(t, filepath.Join(result.DraftFolder, "design", "design.go"))
+	assert.NoDirExists(t, filepath.Join(result.DraftFolder, "internal", "limits"))
+}
+
 // TestUpdateDraftRule5Recovery replays all fourteen corrected-rule cases with
 // canonical Go files, real Git history, actual pending writes and UpdateDraft.
 func TestUpdateDraftRule5Recovery(t *testing.T) {

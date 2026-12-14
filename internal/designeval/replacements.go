@@ -42,15 +42,17 @@ type (
 		ReadDir(name string) ([]gomod.Entry, error)
 	}
 
-	// replacementStage owns selected local module files for one evaluator
-	// directory. It retains file hashes, never the replacement source bytes.
-	replacementStage struct {
+	// projectPackageStage owns repository packages staged for one evaluator.
+	// The module-level hashes let overlapping embed patterns share one copy.
+	projectPackageStage struct {
 		dir        string
 		module     string
 		source     ModuleSource
 		replaces   map[string][]string
 		fileHashes map[string]map[string]string
 		imports    map[string][]string
+		// mainPackages binds each staged main-module package's own Go and embedded files.
+		mainPackages map[string]map[string]string
 	}
 )
 
@@ -72,7 +74,7 @@ func AllowsSuiteReplacement(parent *modfile.File, replacement *modfile.Replace, 
 	return false
 }
 
-// StageContractPackageInputs installs the embedded files and replacement
+// StageContractPackageInputs installs the embedded files and repository
 // packages of the authored design into the stripped parent compiled beside
 // a suite. The caller owns dir and source.
 func StageContractPackageInputs(
@@ -88,22 +90,17 @@ func StageContractPackageInputs(
 	if err := stageRootEmbeddedFiles(ctx, dir, files, source); err != nil {
 		return err
 	}
-	_, err = stageLocalReplacements(ctx, dir, mod, source, files, authoredDesignPatterns(files, "."))
+	_, err = stagePackageInputs(ctx, dir, mod, source, files, authoredDesignPatterns(files, "."))
 	return err
 }
 
-// stageLocalReplacements stages manifests, then Go packages reachable from
-// the supplied package patterns. Direct callers use the evaluator's design
-// patterns or the exact external-client packages selected for mock generation.
-func stageLocalReplacements(
+// stagePackageInputs stages replacement manifests and repository packages
+// reachable from the supplied design or external-client package patterns.
+func stagePackageInputs(
 	ctx context.Context, dir string, mod *modfile.File, source ModuleSource,
 	files map[string]string, patterns []string,
-) (*replacementStage, error) {
-	s := &replacementStage{
-		dir: dir, module: mod.Module.Mod.Path, source: source,
-		replaces: make(map[string][]string), fileHashes: make(map[string]map[string]string),
-		imports: make(map[string][]string),
-	}
+) (*projectPackageStage, error) {
+	s := newProjectPackageStage(dir, mod.Module.Mod.Path, source)
 	for _, r := range mod.Replace {
 		if r.New.Version != "" {
 			continue
@@ -132,7 +129,7 @@ func stageLocalReplacements(
 			}
 		}
 	}
-	if len(s.replaces) == 0 {
+	if source == nil {
 		return nil, nil
 	}
 	if err := s.selectPackages(ctx, files, patterns); err != nil {
@@ -141,22 +138,33 @@ func stageLocalReplacements(
 	return s, nil
 }
 
-// digests binds the files selected for evaluation by their path and content.
+// newProjectPackageStage initializes the file and package indexes for a staging tree.
+func newProjectPackageStage(dir, module string, source ModuleSource) *projectPackageStage {
+	return &projectPackageStage{
+		dir: dir, module: module, source: source,
+		replaces: make(map[string][]string), fileHashes: make(map[string]map[string]string),
+		imports: make(map[string][]string), mainPackages: make(map[string]map[string]string),
+	}
+}
+
+// replacementDigests binds each local replacement's selected paths and bytes.
 // Collect it before selecting any extra packages used only for mock generation.
-func (s *replacementStage) digests() map[string]string {
+func (s *projectPackageStage) replacementDigests() map[string]string {
 	if s == nil {
 		return nil
 	}
 	digests := make(map[string]string)
 	for dir, hashes := range s.fileHashes {
-		digests[filepath.Join(s.dir, filepath.FromSlash(dir))] = SnapshotDigest(hashes)
+		if dir != "." {
+			digests[filepath.Join(s.dir, filepath.FromSlash(dir))] = SnapshotDigest(hashes)
+		}
 	}
 	return digests
 }
 
 // archiveImportDiagnostic explains a missing replacement package when Go
 // identifies an archive as the importer and that package exists in the source.
-func (s *replacementStage) archiveImportDiagnostic(moduleCache, targetDir, output string) error {
+func (s *projectPackageStage) archiveImportDiagnostic(moduleCache, targetDir, output string) error {
 	if moduleCache == "" {
 		return nil
 	}
@@ -204,10 +212,10 @@ func (s *replacementStage) archiveImportDiagnostic(moduleCache, targetDir, outpu
 	return nil
 }
 
-// selectPackages follows imports from the staged root and replacement packages.
-// The root snapshot already holds its files. Other files are streamed to the
-// evaluator only when the walk reaches their package.
-func (s *replacementStage) selectPackages(
+// selectPackages follows imports from the staged design. A package already
+// in the snapshot or generated in scratch wins. Otherwise an import can
+// reach the pinned main module or an explicit local replacement.
+func (s *projectPackageStage) selectPackages(
 	ctx context.Context, files map[string]string, patterns []string,
 ) error {
 	packages := make(map[string][]string)
@@ -245,6 +253,12 @@ func (s *replacementStage) selectPackages(
 				loader := build.Default
 				if pkg, err := loader.ImportDir(filepath.Join(s.dir, filepath.FromSlash(sub)), 0); err == nil {
 					queue = append(queue, pkg.Imports...)
+				} else if readOnlyMainPackage(sub) {
+					imports, err := s.stagePackage(ctx, ".", sub)
+					if err != nil {
+						return fmt.Errorf("stage project package %s: %w", imported, err)
+					}
+					queue = append(queue, imports...)
 				}
 			}
 			for _, file := range packages[sub] {
@@ -268,9 +282,17 @@ func (s *replacementStage) selectPackages(
 	return nil
 }
 
-// stagePackage copies a replacement package at most once and reads its
-// imports without compiling it. A nested go.mod belongs to a different module.
-func (s *replacementStage) stagePackage(ctx context.Context, moduleDir, sub string) ([]string, error) {
+// readOnlyMainPackage keeps omitted authored packages omitted and leaves
+// hidden, testdata, and vendored directories to the Go module loader's rules.
+func readOnlyMainPackage(dir string) bool {
+	name := path.Join(dir, "package.go")
+	return !hasHiddenOrTestdataSegment(name) && !slices.Contains(strings.Split(dir, "/"), "vendor") &&
+		!IsAuthoredDesignPath(name)
+}
+
+// stagePackage copies a repository package at most once and reads its imports.
+// A nested go.mod belongs to a different module.
+func (s *projectPackageStage) stagePackage(ctx context.Context, moduleDir, sub string) ([]string, error) {
 	dir := path.Join(moduleDir, sub)
 	if imports, staged := s.imports[dir]; staged {
 		return imports, nil
@@ -291,12 +313,22 @@ func (s *replacementStage) stagePackage(ctx context.Context, moduleDir, sub stri
 	if err != nil {
 		return nil, err
 	}
+	hashes := s.fileHashes[moduleDir]
+	if hashes == nil {
+		hashes = make(map[string]string)
+		s.fileHashes[moduleDir] = hashes
+	}
+	var ownFiles map[string]string
+	if moduleDir == "." {
+		ownFiles = make(map[string]string)
+	}
 	var imports, embedPatterns []string
 	for _, entry := range entries {
 		if entry.Type.IsDir() || !snapshotGoFile(entry.Name) {
 			continue
 		}
 		name := path.Join(dir, entry.Name)
+		_, alreadyEmbedded := hashes[name]
 		if err := s.copyFile(moduleDir, name); err != nil {
 			return nil, err
 		}
@@ -306,11 +338,16 @@ func (s *replacementStage) stagePackage(ctx context.Context, moduleDir, sub stri
 			return nil, err
 		}
 		if ignored {
-			if err := os.Remove(filename); err != nil {
-				return nil, err
+			if !alreadyEmbedded {
+				if err := os.Remove(filename); err != nil {
+					return nil, err
+				}
+				delete(hashes, name)
 			}
-			delete(s.fileHashes[moduleDir], name)
 			continue
+		}
+		if ownFiles != nil {
+			ownFiles[name] = hashes[name]
 		}
 		pkg, err := stagedGoFile(filename)
 		if err != nil {
@@ -323,10 +360,19 @@ func (s *replacementStage) stagePackage(ctx context.Context, moduleDir, sub stri
 		}
 	}
 	err = selectEmbeddedFiles(ctx, s.source, dir, embedPatterns, func(name string) error {
-		return s.copyFile(moduleDir, name)
+		if err := s.copyFile(moduleDir, name); err != nil {
+			return err
+		}
+		if ownFiles != nil {
+			ownFiles[name] = hashes[name]
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if len(ownFiles) > 0 {
+		s.mainPackages[dir] = ownFiles
 	}
 	s.imports[dir] = imports
 	return imports, nil
@@ -352,7 +398,7 @@ func hasModuleManifest(entries []gomod.Entry) bool {
 }
 
 // copyFile streams one original source file through its digest into scratch.
-func (s *replacementStage) copyFile(moduleDir, name string) (err error) {
+func (s *projectPackageStage) copyFile(moduleDir, name string) (err error) {
 	if _, staged := s.fileHashes[moduleDir][name]; staged {
 		return nil
 	}

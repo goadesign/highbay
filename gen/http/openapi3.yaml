@@ -51428,6 +51428,16 @@ components:
                     type: boolean
                     description: True once you read this assignment in full with get_builder_assignment.
                     example: true
+                read_only_packages:
+                    type: array
+                    items:
+                        type: string
+                        example: a
+                        minLength: 1
+                    description: Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.
+                    example:
+                        - a
+                        - 7dh
                 request_revision:
                     type: string
                     description: Change Card revision to build; verify_change takes it.
@@ -51621,6 +51631,9 @@ components:
                     - Eius harum aliquam delectus autem sunt odio.
                     - Omnis distinctio.
                 read: true
+                read_only_packages:
+                    - a
+                    - 7dh
                 request_revision: Qui debitis libero suscipit.
                 service_key: "5"
                 working_folder: Alias labore velit eveniet a molestiae vel.
@@ -51642,6 +51655,7 @@ components:
                 - answers
                 - examples
                 - preserved_behaviors
+                - read_only_packages
         BuilderAssignmentOutcome:
             type: object
             properties:
@@ -51819,6 +51833,9 @@ components:
                                     - Eius harum aliquam delectus autem sunt odio.
                                     - Omnis distinctio.
                                 read: true
+                                read_only_packages:
+                                    - a
+                                    - 7dh
                                 request_revision: Qui debitis libero suscipit.
                                 service_key: "5"
                                 working_folder: Alias labore velit eveniet a molestiae vel.
@@ -51961,6 +51978,9 @@ components:
                                     - Eius harum aliquam delectus autem sunt odio.
                                     - Omnis distinctio.
                                 read: true
+                                read_only_packages:
+                                    - a
+                                    - 7dh
                                 request_revision: Qui debitis libero suscipit.
                                 service_key: "5"
                                 working_folder: Alias labore velit eveniet a molestiae vel.
@@ -52103,6 +52123,9 @@ components:
                                     - Eius harum aliquam delectus autem sunt odio.
                                     - Omnis distinctio.
                                 read: true
+                                read_only_packages:
+                                    - a
+                                    - 7dh
                                 request_revision: Qui debitis libero suscipit.
                                 service_key: "5"
                                 working_folder: Alias labore velit eveniet a molestiae vel.

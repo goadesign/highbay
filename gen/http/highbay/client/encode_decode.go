@@ -22114,6 +22114,10 @@ func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *Builder
 			res.Findings[i] = val
 		}
 	}
+	res.ReadOnlyPackages = make([]string, len(v.ReadOnlyPackages))
+	for i, val := range v.ReadOnlyPackages {
+		res.ReadOnlyPackages[i] = *val
+	}
 
 	return res
 }

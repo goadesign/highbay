@@ -69,17 +69,17 @@ var data embed.FS
 	root, err := os.OpenRoot(sourceDir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	stage := func() (string, *replacementStage) {
+	stage := func() (string, *projectPackageStage) {
 		t.Helper()
 		dest := t.TempDir()
-		selected, err := stageLocalReplacements(t.Context(), dest, mod, SourceFromRoot(root), files, []string{"./design/..."})
+		selected, err := stagePackageInputs(t.Context(), dest, mod, SourceFromRoot(root), files, []string{"./design/..."})
 		require.NoError(t, err)
 		return dest, selected
 	}
 
 	dest, selected := stage()
-	digest := selected.digests()[filepath.Join(dest, replacementDir)]
-	protocolDigest := selected.digests()[filepath.Join(dest, protocolDir)]
+	digest := selected.replacementDigests()[filepath.Join(dest, replacementDir)]
+	protocolDigest := selected.replacementDigests()[filepath.Join(dest, protocolDir)]
 	require.NotEmpty(t, digest)
 	require.NotEmpty(t, protocolDigest)
 	stagedLarge, err := os.ReadFile(filepath.Join(dest, replacementDir, "contract/large_gen.go"))
@@ -103,11 +103,80 @@ var data embed.FS
 	write(replacementDir+"/unrelated/unrelated.go", "package unrelated\nconst Added = true\n")
 	write(protocolDir+"/protocol.go", "package protocol\nconst Changed = true\n")
 	dest, selected = stage()
-	assert.Equal(t, digest, selected.digests()[filepath.Join(dest, replacementDir)])
-	assert.NotEqual(t, protocolDigest, selected.digests()[filepath.Join(dest, protocolDir)])
+	assert.Equal(t, digest, selected.replacementDigests()[filepath.Join(dest, replacementDir)])
+	assert.NotEqual(t, protocolDigest, selected.replacementDigests()[filepath.Join(dest, protocolDir)])
 	write(replacementDir+"/contract/config.yaml", "enabled: false\n")
 	dest, selected = stage()
-	assert.NotEqual(t, digest, selected.digests()[filepath.Join(dest, replacementDir)])
+	assert.NotEqual(t, digest, selected.replacementDigests()[filepath.Join(dest, replacementDir)])
+}
+
+// TestStageLocalReplacementsSelectsMainModulePackages proves that an authored
+// design can read packages from the pinned main module without copying unrelated
+// or independently owned directories into the evaluator.
+func TestStageLocalReplacementsSelectsMainModulePackages(t *testing.T) {
+	t.Parallel()
+	const modulePath = "example.com/store"
+	const shared = "services/orders/rules"
+	const common = "shared/limits"
+	snapshot := map[string]string{
+		"go.mod": "module " + modulePath + "\n",
+		"go.sum": "",
+		"design/design.go": "package design\nimport _ " + strconv.Quote(modulePath+"/"+shared) +
+			"\nimport _ " + strconv.Quote(modulePath+"/design/removed") + "\n",
+	}
+	pinned := t.TempDir()
+	pinnedFiles := map[string]string{
+		shared + "/rules.go": "package rules\nimport _ " + strconv.Quote(modulePath+"/"+common) +
+			"\nimport _ \"embed\"\n//go:embed assets/*.yaml\nvar rule string\n",
+		shared + "/assets/default.yaml": "allow: true\n",
+		common + "/limits.go": "package limits\nimport _ \"embed\"\n" +
+			"//go:embed limits.yaml\nvar limits string\n",
+		common + "/limits.yaml":     "orders: 12\n",
+		"design/removed/removed.go": "package removed\n",
+		"shared/unused/unused.go":   "package unused\n",
+	}
+	require.NoError(t, stageSnapshot(pinned, pinnedFiles))
+	root, err := os.OpenRoot(pinned)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	mod, err := validateSnapshot(snapshot)
+	require.NoError(t, err)
+
+	dest := t.TempDir()
+	inputs, err := stagePackageInputs(t.Context(), dest, mod, SourceFromRoot(root), snapshot, []string{"./design/..."})
+	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(dest, shared, "rules.go"))
+	assert.FileExists(t, filepath.Join(dest, common, "limits.go"))
+	assert.FileExists(t, filepath.Join(dest, common, "limits.yaml"))
+	assert.NoDirExists(t, filepath.Join(dest, "design", "removed"))
+	assert.NoDirExists(t, filepath.Join(dest, "shared", "unused"))
+
+	deps := map[string]string{"./" + shared: SnapshotDigest(inputs.mainPackages[shared])}
+	assert.Equal(t, []string{shared}, ReadOnlyDesignPackages(deps, "orders"))
+	changed, err := ChangedBuildBasePackage(t.Context(), t.TempDir(), SourceFromRoot(root), deps)
+	require.NoError(t, err)
+	assert.Empty(t, changed)
+
+	checkout := t.TempDir()
+	require.NoError(t, stageSnapshot(checkout, pinnedFiles))
+	nested := shared + "/other/child.go"
+	require.NoError(t, stageSnapshot(checkout, map[string]string{nested: "package other\n"}))
+	nextRoot, err := os.OpenRoot(checkout)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, nextRoot.Close()) })
+	beforeSource, afterSource := SourceFromRoot(root), SourceFromRoot(nextRoot)
+	edit, err := ChangedDesignPackage(t.Context(), t.TempDir(), beforeSource, afterSource, deps, "orders", []string{nested})
+	require.NoError(t, err)
+	assert.Nil(t, edit, "a child package outside the design closure stays editable")
+
+	newAsset := shared + "/assets/extra.yaml"
+	require.NoError(t, stageSnapshot(checkout, map[string]string{newAsset: "allow: false\n"}))
+	edit, err = ChangedDesignPackage(t.Context(), t.TempDir(), beforeSource, afterSource, deps, "orders", []string{newAsset})
+	require.NoError(t, err)
+	assert.Equal(t, &DesignPackageEdit{Package: shared, File: newAsset}, edit)
+	changed, err = ChangedBuildBasePackage(t.Context(), t.TempDir(), afterSource, deps)
+	require.NoError(t, err)
+	assert.Equal(t, shared, changed)
 }
 
 // TestLoadDesignExplainsArchiveImportsOfUnstagedReplacements uses a local
@@ -172,7 +241,7 @@ func TestLoadDesignExplainsArchiveImportsOfUnstagedReplacements(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	target := t.TempDir()
 	require.NoError(t, stageSnapshot(target, files))
-	selected, err := stageLocalReplacements(t.Context(), target, mod, SourceFromRoot(root), files, []string{"./design/..."})
+	selected, err := stagePackageInputs(t.Context(), target, mod, SourceFromRoot(root), files, []string{"./design/..."})
 	require.NoError(t, err)
 
 	_, err = gocmd.loadDesign(t.Context(), target, filepath.Join(t.TempDir(), "load.log"), mainModule, mainModule, selected, "./design/...")

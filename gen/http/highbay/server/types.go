@@ -14601,6 +14601,11 @@ type BuilderAssignmentResponseBody struct {
 	// Open check, ownership, rebase, or verification repair findings on this slice
 	// assignment.
 	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// Directories of packages in the assigned service that the agreed design
+	// imports, relative to the working folder. Report a needed change to the
+	// Architect as a Design update. An empty list means the design does not import
+	// any of the assigned service's implementation packages.
+	ReadOnlyPackages []string `form:"read_only_packages" json:"read_only_packages" xml:"read_only_packages"`
 }
 
 // TestsNotYetAcceptedResponseBody is used to define fields on response body

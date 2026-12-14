@@ -2283,10 +2283,13 @@ excludes `*_gen.go` from its authored design. The evaluator also includes
 regular files matched by a selected Go file's `//go:embed` directives, relative
 to its package. The file contents and new matches under an existing pattern
 change `snapshot_digest`. Highbay saves the matching bytes with the design so
-agreement, restore, and build use the evaluated inputs. When `go.mod` has a replacement
-such as `replace example.com/shared => ./shared`, Highbay reads the referenced
-module's manifests and the packages the design imports from the draft's pinned
-repository commit. On the first `refresh_story` after the
+agreement, restore, and build use the evaluated inputs. If the design imports
+a package outside its authored paths, Highbay reads that package from the
+draft's pinned repository commit. The package stays outside the writable
+draft, and its selected Go and embedded files are bound to the evaluated
+design. For a replacement such as `replace example.com/shared => ./shared`,
+Highbay reads that module's manifests and imported packages from the same
+commit. On the first `refresh_story` after the
 user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
@@ -3737,7 +3740,10 @@ The assignment includes the saved answers, examples, preserved behaviors,
 and the status of the written tests.
 
 For a Studio slice, `service_key` names the service whose handwritten
-implementation the Builder can edit. The copy joins its slice branch or
+implementation the Builder can edit. `read_only_packages` lists directories
+in that service whose files the agreed design imports. If the work requires
+changing one of those inputs, report it to the Architect as a Design update.
+The copy joins its slice branch or
 rebases onto the updated base if clean. Each `agreements` item names the
 exact saved change and revision in the published target. It includes the
 authorized commitments on Flows involving this service and counts the other

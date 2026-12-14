@@ -47,9 +47,8 @@ type (
 		// ("succeeded_with_diagnostics"), or OutcomeFailed ("failed").
 		Outcome string `json:"outcome"`
 
-		// DesignDeps maps each module path loaded transitively by the design
-		// packages (go list -deps) to "<effective_version_or_replace>#<go_sum_digest>".
-		// Runtime-only dependencies under services/* stay outside DesignDeps.
+		// DesignDeps binds the archive modules and repository packages the Go
+		// loader selected for the design. Repository package keys start with ./.
 		DesignDeps map[string]string `json:"design_deps,omitempty"`
 
 		// ModelJSON is the serialized goa.design/model JSON string consumed by
@@ -106,15 +105,15 @@ type (
 		Files map[string]string `json:"files"`
 		// Manifests holds the agreed root {"go.mod": ..., "go.sum": ...}.
 		Manifests map[string]string `json:"manifests"`
-		// DesignDeps holds the agreed transitive design dependency graph
-		// ("<effective_version_or_replace>#<go_sum_digest>") compared before executing eval/ DSL.
+		// DesignDeps binds the agreed loaded archives and repository packages
+		// before Highbay executes the eval/ DSL.
 		DesignDeps map[string]string `json:"design_deps"`
-		// Source reads local replacements from the same agreed tree as Files.
+		// Source reads repository packages from the same agreed tree as Files.
 		Source ModuleSource `json:"-"`
 	}
 
 	// SystemSnapshot is the authored design and module inputs evaluated for a
-	// Studio revision. Source supplies directory replacements at the same commit.
+	// Studio revision. Source supplies repository packages at the same commit.
 	SystemSnapshot struct {
 		Authored  map[string]string
 		Manifests map[string]string

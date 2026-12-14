@@ -17478,6 +17478,28 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages")},
+		JSONType:    "array",
+		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
 		Description: "The assigned checkout and findings to repair.",
@@ -18012,6 +18034,28 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages")},
+		JSONType:    "array",
+		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
 		Description: "The checked legacy assignment ready for Builder-started verification.",
@@ -18538,6 +18582,28 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages")},
+		JSONType:    "array",
+		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -77653,6 +77719,13 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 			); err != nil {
 				return err
 			}
+		case "read_only_packages":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
+			); err != nil {
+				return err
+			}
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -77694,6 +77767,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 				"in_force",
 				"preserved_behaviors",
 				"read",
+				"read_only_packages",
 				"request_revision",
 				"service_key",
 				"working_folder",
@@ -89447,6 +89521,10 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssi
 			res.Findings[i] = val
 		}
 	}
+	res.ReadOnlyPackages = make([]string, len(v.ReadOnlyPackages))
+	for i, val := range v.ReadOnlyPackages {
+		res.ReadOnlyPackages[i] = *val
+	}
 
 	return res
 }
@@ -89610,6 +89688,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		for i, val := range v.Findings {
 			res.Findings[i] = val
 		}
+	}
+	res.ReadOnlyPackages = make([]*string, len(v.ReadOnlyPackages))
+	for i, val := range v.ReadOnlyPackages {
+		var transformed string
+		transformed = val
+		res.ReadOnlyPackages[i] = &transformed
 	}
 
 	return res

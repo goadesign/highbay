@@ -299,8 +299,9 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 		Minimum(0)
 	})
 	Attribute("findings", ArrayOf(String), "Open check, ownership, rebase, or verification repair findings on this slice assignment.")
+	Attribute("read_only_packages", ArrayOfRequired(String, func() { MinLength(1) }), "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.")
 	Required("change_id", "request_revision", "in_force", "read", "working_folder", "written_tests",
-		"branch", "base_commit", "agreements", "answers", "examples", "preserved_behaviors")
+		"branch", "base_commit", "agreements", "answers", "examples", "preserved_behaviors", "read_only_packages")
 })
 
 // RequiredTest names one test a build's Story requires.

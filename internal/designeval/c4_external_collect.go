@@ -95,7 +95,7 @@ func generateExternalMocks(
 	if err := stageRootEmbeddedFiles(ctx, targetDir, snapshot.Files, embedded); err != nil {
 		return nil, err
 	}
-	if _, err := stageLocalReplacements(ctx, targetDir, mod, snapshot.Source, snapshot.Files, patterns); err != nil {
+	if _, err := stagePackageInputs(ctx, targetDir, mod, snapshot.Source, snapshot.Files, patterns); err != nil {
 		return nil, err
 	}
 
@@ -172,10 +172,10 @@ func collectExternalMocks(ctx context.Context, output programOutput, sources map
 			}
 		}
 	}
-	if output.replacements != nil {
+	if output.packageStage != nil {
 		// The selected clients use the same pinned source as the design. Their
 		// additional packages are staged after the design dependency digest.
-		if err := output.replacements.selectPackages(ctx, output.targetFiles, importguard.ExternalClientPatterns(inventory)); err != nil {
+		if err := output.packageStage.selectPackages(ctx, output.targetFiles, importguard.ExternalClientPatterns(inventory)); err != nil {
 			return err
 		}
 	}

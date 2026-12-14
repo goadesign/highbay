@@ -4526,6 +4526,9 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 	if body.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if body.ReadOnlyPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
+	}
 	if body.WrittenTests != nil {
 
 		if err2 := body.WrittenTests.Validate(); err2 != nil {
@@ -4589,6 +4592,16 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 	if body.BaseGeneration != nil {
 		if *body.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
+		}
+	}
+	for _, e := range body.ReadOnlyPackages {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.read_only_packages", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.read_only_packages[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	return

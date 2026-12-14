@@ -13262,6 +13262,11 @@ type GetBuilderAssignmentResultBuilderAssignmentTransport struct {
 	// Open check, ownership, rebase, or verification repair findings on this slice
 	// assignment.
 	Findings []string `json:"findings,omitempty"`
+	// Directories of packages in the assigned service that the agreed design
+	// imports, relative to the working folder. Report a needed change to the
+	// Architect as a Design update. An empty list means the design does not import
+	// any of the assigned service's implementation packages.
+	ReadOnlyPackages []*string `json:"read_only_packages"`
 }
 
 // ValidateGetBuilderAssignmentResultBuilderAssignmentTransport checks decoded JSON before it becomes a service value.
@@ -13304,6 +13309,9 @@ func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuil
 	}
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.ReadOnlyPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
 	}
 	if value.WrittenTests != nil {
 
@@ -13368,6 +13376,16 @@ func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuil
 	if value.BaseGeneration != nil {
 		if *value.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *value.BaseGeneration, 0, true))
+		}
+	}
+	for _, e := range value.ReadOnlyPackages {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.read_only_packages", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.read_only_packages[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	return err
@@ -59481,6 +59499,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 			res.Findings[i] = val
 		}
 	}
+	res.ReadOnlyPackages = make([]*string, len(v.ReadOnlyPackages))
+	for i, val := range v.ReadOnlyPackages {
+		var transformed string
+		transformed = val
+		res.ReadOnlyPackages[i] = &transformed
+	}
 
 	return res
 }
@@ -59564,6 +59588,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 			res.Findings[i] = val
 		}
 	}
+	res.ReadOnlyPackages = make([]*string, len(v.ReadOnlyPackages))
+	for i, val := range v.ReadOnlyPackages {
+		var transformed string
+		transformed = val
+		res.ReadOnlyPackages[i] = &transformed
+	}
 
 	return res
 }
@@ -59646,6 +59676,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 		for i, val := range v.Findings {
 			res.Findings[i] = val
 		}
+	}
+	res.ReadOnlyPackages = make([]*string, len(v.ReadOnlyPackages))
+	for i, val := range v.ReadOnlyPackages {
+		var transformed string
+		transformed = val
+		res.ReadOnlyPackages[i] = &transformed
 	}
 
 	return res
