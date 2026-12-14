@@ -431,6 +431,32 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			assert.Equal(t, !scenario.authoredOnly, evaluatedBaseline)
 		})
 	}
+
+	t.Run("old manifest recovery in the Story refresh result", func(t *testing.T) {
+		const manifest = "gen/highbay_manifest.json"
+		writeWorkspaceFiles(t, repo, map[string]string{manifest: "[\"diagram/design.json\"]\n"})
+		productionBuildGit(t, repo, "add", "--", manifest)
+		productionBuildGit(t, repo, "commit", "-m", "Record the earlier generation manifest")
+		readDraftForTest(t, cp)
+		guide := asCaller(studioOwner, CallerGuide)
+		started, err := cp.RefreshStory(guide)
+		require.NoError(t, err)
+		require.NotNil(t, started.OpID)
+		var result *genhighbay.StoryRefresh
+		require.EventuallyWithT(t, func(collect *assert.CollectT) {
+			refreshed, err := cp.GetStoryRefresh(guide)
+			if assert.NoError(collect, err) && assert.NotNil(collect, refreshed) {
+				result = refreshed
+				assert.Contains(collect, []string{storyRefreshStateSucceeded, storyRefreshStateFailed}, refreshed.State)
+			}
+		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
+		require.Equal(t, started.OpID, result.OpID)
+		require.Equal(t, storyRefreshStateFailed, result.State)
+		require.NotNil(t, result.Diagnostic)
+		assert.Equal(t, "gen/highbay_manifest.json was written by an earlier Highbay version without file digests. "+
+			"Move it outside the project and keep your service commands and dependency files in place. "+
+			"If the manifest is tracked, commit its removal before retrying.", *result.Diagnostic)
+	})
 }
 
 // TestSavedBuildRebuildsOlderServiceInventory proves a ready build with an

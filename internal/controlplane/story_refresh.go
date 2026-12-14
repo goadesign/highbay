@@ -21,6 +21,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -800,6 +801,10 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 			return fmt.Sprintf("Story refresh timed out after %s while %s", timeout, rest)
 		}
 		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
+	}
+	var manifest *genpublish.ManifestWithoutDigestsError
+	if errors.As(err, &manifest) {
+		return manifest.Error()
 	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest

@@ -22,6 +22,12 @@ import (
 )
 
 type (
+	// ManifestWithoutDigestsError carries the recovery instruction for an older
+	// generation record. Its path is relative to the project module.
+	ManifestWithoutDigestsError struct {
+		name string
+	}
+
 	// sideManifest records the output paths outside gen and the exact
 	// contents of any generated service composition.
 	sideManifest map[string]string
@@ -80,6 +86,13 @@ func ManagedServiceCommands(root *os.Root) (map[string]bool, error) {
 		return nil, err
 	}
 	return managedServiceCommands(root, published)
+}
+
+// Error names the record the person can archive before retrying generation.
+func (err *ManifestWithoutDigestsError) Error() string {
+	return err.name + " was written by an earlier Highbay version without file digests. " +
+		"Move it outside the project and keep your service commands and dependency files in place. " +
+		"If the manifest is tracked, commit its removal before retrying."
 }
 
 // managedServiceCommands checks each complete pair before either file is changed.
@@ -391,12 +404,7 @@ func readManifest(root *os.Root, name string) (sideManifest, error) {
 		return nil, fmt.Errorf("generation manifest %s is too large", name)
 	}
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
-		return nil, fmt.Errorf(
-			"%s was written by an earlier Highbay version without file digests. "+
-				"Move it outside the project and keep your service commands and dependency files in place. "+
-				"If the manifest is tracked, commit its removal before retrying.",
-			name,
-		)
+		return nil, &ManifestWithoutDigestsError{name: name}
 	}
 	var outputs sideManifest
 	if err := json.Unmarshal(data, &outputs); err != nil {

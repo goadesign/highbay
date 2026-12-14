@@ -93,6 +93,42 @@ func TestServicePackageLinksReportsAmbiguityAndAbsentCommands(t *testing.T) {
 	assert.Empty(t, location.Command)
 }
 
+// TestServicePackageLinksFindsTheHealthOnlyStarter proves that only the
+// starter command's actual listener and implementation imports are enough
+// when it has no Goa endpoint imports.
+func TestServicePackageLinksFindsTheHealthOnlyStarter(t *testing.T) {
+	const (
+		dir      = "services/orders"
+		command  = dir + "/cmd/orders"
+		app      = "example.com/adopted/" + dir
+		listener = "github.com/goadesign/highbay/verify/service"
+	)
+	for _, test := range []struct {
+		name    string
+		command string
+		imports []string
+		linked  bool
+	}{
+		{name: "starter", command: command, imports: []string{app, listener}, linked: true},
+		{name: "another command", command: dir + "/cmd/debug", imports: []string{app, listener}},
+		{name: "no listener import", command: command, imports: []string{app}},
+		{name: "no implementation import", command: command, imports: []string{listener}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			packages := []ProjectPackage{
+				{Path: app, Directory: dir, Name: "orders"},
+				{Directory: test.command, Name: "main", Imports: test.imports},
+			}
+			links := servicePackageLinks(packages, "orders", "example.com/adopted/gen/orders", "")
+			if !test.linked {
+				assert.Empty(t, links)
+				return
+			}
+			assert.Equal(t, []servicePackageLink{{Implementation: dir, Commands: []string{command}}}, links)
+		})
+	}
+}
+
 // TestResolveProjectServiceLocationsRejectsUnassignableLayout checks the
 // same ownership boundary that the generated inventory enforces for Build.
 func TestResolveProjectServiceLocationsRejectsUnassignableLayout(t *testing.T) {
