@@ -90,17 +90,21 @@ export function AdoptionPanel({
           data-quiet={quietNotes || undefined}>
           {findings.map((finding) => {
             const badge = findingBadge(finding.severity);
+            // The server's title and detail for missing assets list file paths
+            // for the Architect, who also reads this finding. The person reads
+            // this panel's plain words for that code instead.
+            const missingAssets = finding.code === "missing_golden_path_assets";
+            const title = missingAssets ? "Missing starting files" : finding.title;
+            const detail = missingAssets
+              ? "Highbay adds the missing starting files after you choose Start designing."
+              : finding.detail;
             return (
               <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
                 <div className="adoption-finding-head">
                   {quietNotes ? null : <Badge variant={badge.variant}>{badge.label}</Badge>}
-                  <strong>{finding.title}</strong>
+                  <strong>{title}</strong>
                 </div>
-                <p className="adoption-finding-detail">
-                  {finding.detail}
-                  {finding.code === "missing_golden_path_assets"
-                    ? " Highbay adds the files after you choose Start designing." : null}
-                </p>
+                <p className="adoption-finding-detail">{detail}</p>
               </li>
             );
           })}

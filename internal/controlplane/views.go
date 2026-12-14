@@ -75,10 +75,9 @@ func viewsPageScriptSourceOf(page string) string {
 // viewsPagePolicy is the views page's Content-Security-Policy for a page
 // loaded from host. The page may run only the script whose digest this
 // package derives from the embedded page, so no other inline, injected or
-// loaded script runs; it may use
-// inline styles, send requests only to the address it was loaded from, load
-// nothing else, never be shown inside another page, submit no form anywhere,
-// and never change its base address.
+// loaded script runs; it may use inline styles, send requests only to the
+// address it was loaded from, load nothing else, never be shown inside
+// another page, submit no form anywhere, and never change its base address.
 //
 // The terminal drawer opens a WebSocket to the same address. Not every
 // browser lets 'self' cover the ws scheme, so the policy also names that one
