@@ -67,6 +67,8 @@ interface ProposalViewProps {
   onOpenChannel?: () => void;
   onOpenUpdate: (id: string) => void;
   onDecision: (key: string | undefined) => void;
+  reviewOpen: boolean;
+  onToggleReview: () => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision?: string, draftUpdateID?: string) =>
     Promise<{ ok: boolean } | undefined>;
   onChangeAnswer: (updateID: string, answer: DecisionSubmission) => Promise<Outcome<DesignUpdate> | undefined>;
@@ -79,6 +81,106 @@ interface ProposalViewProps {
   onSendNote: () => void;
 }
 
+// ReviewRecordContent lists the Skeptic's findings for one proposal snapshot:
+// fixes already rechecked, findings still open, findings the person's answers
+// settled, findings kept as designed, and findings being repaired. It renders
+// in the proposal rail and, over Architecture, in the overlay pane — one
+// content owner for both places. onOpenLinkedQuestion closes the pane and
+// opens the decision that settled a finding.
+export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
+  snapshot: StudioSnapshot;
+  onOpenLinkedQuestion: (key: string | undefined) => void;
+}) {
+  const findings = snapshot.skeptic_findings;
+  const repairIDs = new Set(snapshot.agreement?.blockers
+    .filter((item) => item.kind === "defect").map((item) => item.target_key));
+  const settledFindings = findings.filter((item) => item.addressed_by_decision_key !== undefined);
+  const fixFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
+    && !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed");
+  const repairFindings = findings.filter((item) => repairIDs.has(item.id));
+  const keptFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
+    && !repairIDs.has(item.id) && item.kept_as_designed !== undefined
+    && item.rechecks.at(-1)?.outcome !== "passed");
+  const openFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
+    && !repairIDs.has(item.id) && item.kept_as_designed === undefined
+    && item.rechecks.at(-1)?.outcome !== "passed");
+  const reviewHead = (item: typeof findings[number]) => <>
+    <h3>{item.title}</h3>
+    {renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })}
+  </>;
+  return (
+    <>
+      {findings.length > 0 ? null : (
+        <p className="dp-lead">
+          {snapshot.skeptic_status === "reviewed"
+            ? "The Skeptic reviewed this proposal and found no issues."
+            : "The independent review has yet to report on this proposal."}
+        </p>
+      )}
+      {fixFindings.length === 0 && openFindings.length === 0 ? null : <>
+        <p className="dp-group">
+          {openFindings.length === 0
+            ? `${fixFindings.length} review ${fixFindings.length === 1 ? "fix" : "fixes"}`
+            : "Review fixes"}
+        </p>
+        {fixFindings.map((item) => (
+          <article className="dp-entry" key={item.id}>
+            {reviewHead(item)}
+            {item.rechecks.map((check, index) => (
+              <p className="dp-now" key={index}>
+                <b>{check.outcome === "passed" ? "Now" : "Recheck failed"}</b>
+                {renderMessageMarkdown(check.observation, { softBreak: "space" })}
+              </p>
+            ))}
+            {item.kept_as_designed === undefined ? null : (
+              <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
+            )}
+          </article>
+        ))}
+        {openFindings.map((item) => (
+          <article className="dp-entry" key={item.id}>{reviewHead(item)}</article>
+        ))}
+      </>}
+      {settledFindings.length === 0 ? null : <>
+        <p className="dp-group">Settled by your answer</p>
+        {settledFindings.map((item) => (
+          <article className="dp-entry" key={item.id}>
+            {reviewHead(item)}
+            {item.kept_as_designed === undefined ? null : (
+              <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
+            )}
+            <div className="dp-actions">
+              <LinkButton variant="text" onClick={() => onOpenLinkedQuestion(item.addressed_by_decision_key)}>Open the linked question</LinkButton>
+            </div>
+          </article>
+        ))}
+      </>}
+      {keptFindings.length === 0 ? null : <>
+        <p className="dp-group">Kept as designed</p>
+        {keptFindings.map((item) => (
+          <article className="dp-entry" key={item.id}>
+            {reviewHead(item)}
+            <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed?.reason ?? "", { softBreak: "space" })}</p>
+          </article>
+        ))}
+      </>}
+      {repairFindings.length === 0 ? null : <>
+        <p className="dp-group">Being addressed</p>
+        {repairFindings.map((item) => (
+          <article className="dp-entry" key={item.id}>
+            {reviewHead(item)}
+            <p>
+              {snapshot.defects_to_recheck.includes(item.id)
+                ? "Waiting for the Skeptic to recheck the repair."
+                : "The Architect is revising this part of the design."}
+            </p>
+          </article>
+        ))}
+      </>}
+    </>
+  );
+}
+
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
@@ -86,15 +188,19 @@ export function ProposalView({
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenChannel, onOpenUpdate,
-  onDecision, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
+  onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
   const [declining, setDeclining] = useState(false);
   // The one reading detail open beside the work, if any. Each detail link
-  // toggles its kind; the rail pane replaces the rail's own content.
-  const [detail, setDetail] = useState<"request" | "review" | "answers" | "assumptions" | "checks">();
-  const toggleDetail = (kind: NonNullable<typeof detail>) =>
+  // toggles its kind; the rail pane replaces the rail's own content. The
+  // review record is not local state: reviewOpen is lifted to the stage body
+  // so the same record stays open over Architecture after a tab switch.
+  const [detail, setDetail] = useState<"request" | "answers" | "assumptions" | "checks">();
+  const toggleDetail = (kind: NonNullable<typeof detail>) => {
+    if (reviewOpen) onToggleReview();
     setDetail((current) => current === kind ? undefined : kind);
+  };
   const [flowKey, setFlowKey] = useState<string>();
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, QuestionDraft>>({});
   const [answerEdit, setAnswerEdit] = useState<{
@@ -358,7 +464,7 @@ export function ProposalView({
   }
   if (findings.length > 0) {
     metadataItems.push(
-      <LinkButton key="review" variant="text" aria-pressed={detail === "review"} onClick={() => toggleDetail("review")}>
+      <LinkButton key="review" variant="text" aria-pressed={reviewOpen} onClick={() => onToggleReview()}>
         {fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : `${fixes} review fixes`}
       </LinkButton>,
     );
@@ -383,97 +489,14 @@ export function ProposalView({
   // a focused question, "your request" on the overview.
   const detailPane = (returnTo: string): React.ReactNode => {
     const closeDetail = () => setDetail(undefined);
-    if (detail === "request") {
+    if (detail === "request" && !reviewOpen) {
       return <DetailPane place="rail" title="Your request" returnTo={returnTo} onClose={closeDetail}>{original}</DetailPane>;
     }
-    if (detail === "review") {
-      const settledFindings = findings.filter((item) => item.addressed_by_decision_key !== undefined);
-      const fixFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
-        && !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed");
-      const repairFindings = findings.filter((item) => repairIDs.has(item.id));
-      const keptFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
-        && !repairIDs.has(item.id) && item.kept_as_designed !== undefined
-        && item.rechecks.at(-1)?.outcome !== "passed");
-      const openFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
-        && !repairIDs.has(item.id) && item.kept_as_designed === undefined
-        && item.rechecks.at(-1)?.outcome !== "passed");
-      const reviewHead = (item: typeof findings[number]) => <>
-        <h3>{item.title}</h3>
-        {renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })}
-      </>;
+    if (reviewOpen) {
       return (
         <DetailPane place="rail" title="Independent review" returnTo={returnTo}
-          sub={findings.length > 0 ? "Reviewed by the Skeptic" : undefined} onClose={closeDetail}>
-          {findings.length > 0 ? null : (
-            <p className="dp-lead">
-              {snapshot.skeptic_status === "reviewed"
-                ? "The Skeptic reviewed this proposal and found no issues."
-                : "The independent review has yet to report on this proposal."}
-            </p>
-          )}
-          {fixFindings.length === 0 && openFindings.length === 0 ? null : <>
-            <p className="dp-group">
-              {openFindings.length === 0
-                ? `${fixFindings.length} review ${fixFindings.length === 1 ? "fix" : "fixes"}`
-                : "Review fixes"}
-            </p>
-            {fixFindings.map((item) => (
-              <article className="dp-entry" key={item.id}>
-                {reviewHead(item)}
-                {item.rechecks.map((check, index) => (
-                  <p className="dp-now" key={index}>
-                    <b>{check.outcome === "passed" ? "Now" : "Recheck failed"}</b>
-                    {renderMessageMarkdown(check.observation, { softBreak: "space" })}
-                  </p>
-                ))}
-                {item.kept_as_designed === undefined ? null : (
-                  <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
-                )}
-              </article>
-            ))}
-            {openFindings.map((item) => (
-              <article className="dp-entry" key={item.id}>{reviewHead(item)}</article>
-            ))}
-          </>}
-          {settledFindings.length === 0 ? null : <>
-            <p className="dp-group">Settled by your answer</p>
-            {settledFindings.map((item) => (
-              <article className="dp-entry" key={item.id}>
-                {reviewHead(item)}
-                {item.kept_as_designed === undefined ? null : (
-                  <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
-                )}
-                <div className="dp-actions">
-                  <LinkButton variant="text" onClick={() => {
-                    closeDetail();
-                    onDecision(item.addressed_by_decision_key);
-                  }}>Open the linked question</LinkButton>
-                </div>
-              </article>
-            ))}
-          </>}
-          {keptFindings.length === 0 ? null : <>
-            <p className="dp-group">Kept as designed</p>
-            {keptFindings.map((item) => (
-              <article className="dp-entry" key={item.id}>
-                {reviewHead(item)}
-                <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed?.reason ?? "", { softBreak: "space" })}</p>
-              </article>
-            ))}
-          </>}
-          {repairFindings.length === 0 ? null : <>
-            <p className="dp-group">Being addressed</p>
-            {repairFindings.map((item) => (
-              <article className="dp-entry" key={item.id}>
-                {reviewHead(item)}
-                <p>
-                  {snapshot.defects_to_recheck.includes(item.id)
-                    ? "Waiting for the Skeptic to recheck the repair."
-                    : "The Architect is revising this part of the design."}
-                </p>
-              </article>
-            ))}
-          </>}
+          sub={findings.length > 0 ? "Reviewed by the Skeptic" : undefined} onClose={onToggleReview}>
+          <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={(key) => { onToggleReview(); onDecision(key); }} />
         </DetailPane>
       );
     }
@@ -586,7 +609,7 @@ export function ProposalView({
           {questionCard}
           {receiptNotice}
         </StageLead>
-        {detail !== undefined ? (
+        {detail !== undefined || reviewOpen ? (
           <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionFlow?.title ?? "your request")}</div>
         ) : removingQuestion ? null : previewOpen || questionFlow !== undefined ? (
           <StageRail
@@ -685,7 +708,7 @@ export function ProposalView({
           boundary={boundary}
           actions={agreementBlock}
           architectWork={architectWork}
-          detailPane={detail === undefined ? undefined : detailPane("the diagram")}
+          detailPane={detail === undefined && !reviewOpen ? undefined : detailPane("the diagram")}
         />
         {declineDialog}
       </WorkspaceStage>
@@ -728,7 +751,7 @@ export function ProposalView({
                     {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
                   </Badge>
                 </div>
-                <Button variant="ghost" aria-pressed={detail === "review"} onClick={() => toggleDetail("review")}>
+                <Button variant="ghost" aria-pressed={reviewOpen} onClick={() => onToggleReview()}>
                   Open review record
                 </Button>
               </div>
@@ -786,7 +809,7 @@ export function ProposalView({
           {receiptNotice === undefined ? agreementBlock : questionCard === null ? receiptNotice : null}
           {questionRail ? null : architectWork}
         </StageLead>
-        {detail !== undefined ? (
+        {detail !== undefined || reviewOpen ? (
           <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionRail && questionFlow !== undefined ? questionFlow.title : "your request")}</div>
         ) : questionRail ? (
           <StageRail

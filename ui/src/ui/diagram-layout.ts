@@ -41,8 +41,9 @@ export function computeDiagramFit(params: {
   sequence: boolean;
   readable: boolean;
   fitWhole?: boolean;
+  insetRight?: number;
 }): DiagramViewportLayout {
-  const { box, width, height, sequence, readable, fitWhole = false } = params;
+  const { box, width, height, sequence, readable, fitWhole = false, insetRight = 0 } = params;
   const padding = Math.min(36, width / 4, height / 4);
   const widthScale = (width - 2 * padding) / box.width;
   const heightScale = (height - 2 * padding) / box.height;
@@ -58,11 +59,11 @@ export function computeDiagramFit(params: {
   const scrollY = scaledHeight > height - 2 * padding + 1;
   const canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width;
   const canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height;
-  const tx = scrollX ? padding - box.x * scale : width / 2 - (box.x + box.width / 2) * scale;
+  const tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale;
   const ty = scrollY
     ? padding - box.y * scale
     : height / 2 - (box.y + box.height / 2) * scale;
-  const scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2, canvasWidth - width);
+  const scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2 + insetRight / 2, canvasWidth - width);
   const scrollTop = 0;
   return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
@@ -86,13 +87,14 @@ export function computeResizedDiagramState(params: {
   readable: boolean;
   userZoomed: boolean;
   hasPanned: boolean;
+  insetRight?: number;
 }): DiagramViewportLayout {
   const {
     box, width, height, prevWidth, prevHeight, curScale, curTx, curTy,
-    curScrollLeft, curScrollTop = 0, sequence, readable, userZoomed, hasPanned,
+    curScrollLeft, curScrollTop = 0, sequence, readable, userZoomed, hasPanned, insetRight = 0,
   } = params;
   if (!userZoomed && !hasPanned) {
-    return computeDiagramFit({ box, width, height, sequence, readable });
+    return computeDiagramFit({ box, width, height, sequence, readable, insetRight });
   }
   const padding = Math.min(36, width / 4, height / 4);
   const scale = curScale;
@@ -130,10 +132,11 @@ export function computeCenteredZoomLayout(params: {
   hasPanned: boolean;
   sequence: boolean;
   cursor?: { x: number; y: number };
+  insetRight?: number;
 }): DiagramViewportLayout | undefined {
   const {
     box, width, height, curScale, curTx, curTy, curScrollLeft, curScrollTop,
-    factor, hasPanned, sequence, cursor,
+    factor, hasPanned, sequence, cursor, insetRight = 0,
   } = params;
   const padding = Math.min(36, width / 4, height / 4);
   const wholeScale = Math.min((width - 2 * padding) / box.width, (height - 2 * padding) / box.height);
@@ -148,10 +151,10 @@ export function computeCenteredZoomLayout(params: {
   const canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height;
   const visTx = curTx - curScrollLeft;
   const visTy = curTy - curScrollTop;
-  const centeredVisTx = width / 2 - (box.x + box.width / 2) * scale;
+  const centeredVisTx = (width - insetRight) / 2 - (box.x + box.width / 2) * scale;
   const centeredVisTy = height / 2 - (box.y + box.height / 2) * scale;
   const preserveView = hasPanned || cursor !== undefined || curScrollLeft > 0 || curScrollTop > 0;
-  const pivotX = cursor?.x ?? width / 2;
+  const pivotX = cursor?.x ?? (width - insetRight) / 2;
   const pivotY = cursor?.y ?? height / 2;
   const nextVisTx = !scrollX || !preserveView
     ? centeredVisTx

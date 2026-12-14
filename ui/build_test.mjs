@@ -3504,6 +3504,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
+    export { computeCenteredZoomLayout, computeDiagramFit } from "./src/ui/diagram-layout.ts";
     export { QuestionCard } from "./src/ui/design-review.tsx";
     export { default as React } from "react";
     export { renderToStaticMarkup } from "react-dom/server";
@@ -3561,7 +3562,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   });
   const {
     DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, nextUnansweredDecisionKey, agreementBlockerPersonText,
-    WorkspaceStageBody, createAdoptionController, React, renderToStaticMarkup,
+    WorkspaceStageBody, createAdoptionController, computeCenteredZoomLayout, computeDiagramFit,
+    React, renderToStaticMarkup,
   } = module.exports;
 
   // 1. Diagram legend shows only visible roles/edges/marks; embedded sets data-model-compact; sequence omits legend.
@@ -3767,6 +3769,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     designAddress: addr,
     onNavigate: () => {},
     onDecision: () => {},
+    reviewOpen: false,
+    onToggleReview: () => {},
     onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
@@ -3877,6 +3881,39 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(restingHtml.includes('class="req-card"'), "overview rests the submitted request as a card in the rail column");
   assert.ok(restingHtml.includes("<h3>Your request</h3>"), "the resting card carries the request heading");
   assert.ok(!restingHtml.includes("Read your request"), "with the card resting, no link opens the request pane onto itself");
+  // The lifted reviewOpen state renders the record in the rail pane (and,
+  // at the stage body, the same record over Architecture).
+  const reviewRailHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    reviewOpen: true,
+    snapshot: {
+      ...proposalSnapshot,
+      skeptic_findings: [{
+        id: "f-release", title: "Release the copy first",
+        skeptic_view: "If sending the notice fails, the copy stays held.",
+        rechecks: [{ outcome: "passed", observation: "loans releases the copy first." }],
+      }],
+    },
+  }));
+  assert.ok(reviewRailHtml.includes('data-place="rail"'), reviewRailHtml);
+  assert.ok(reviewRailHtml.includes("Release the copy first"), reviewRailHtml);
+  assert.ok(reviewRailHtml.includes("1 review fix"), reviewRailHtml);
+  // A pane docked over the canvas insets the fit centre by half the pane
+  // width without changing scale: the diagram pans left, never shrinks.
+  // computeDiagramFit and computeCenteredZoomLayout come from the entry bundle above.
+  const fitBox = { x: 0, y: 0, width: 400, height: 200 };
+  const plainFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, readable: false });
+  const insetFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, readable: false, insetRight: 432 });
+  assert.equal(insetFit.scrollX, false);
+  assert.equal(insetFit.scale, plainFit.scale);
+  assert.equal(insetFit.tx, plainFit.tx - 216);
+  const zoomParams = {
+    box: fitBox, width: 1600, height: 800, curScale: 1, curTx: 600, curTy: 300,
+    curScrollLeft: 0, curScrollTop: 0, factor: 1.5, hasPanned: false, sequence: false,
+  };
+  const zoomed = computeCenteredZoomLayout(zoomParams);
+  const zoomedInset = computeCenteredZoomLayout({ ...zoomParams, insetRight: 432 });
+  assert.equal(zoomedInset.tx, zoomed.tx - 216);
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
@@ -4759,6 +4796,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(baselineHtml.includes('class="dp-expand">Expand<'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
+
+  // The review record content is shared by the proposal rail and the
+  // Architecture overlay: the same findings render in both places.
+  const { ReviewRecordContent } = bundleModule("src/features/proposal/proposal-view.tsx");
+  const reviewHtml = renderToStaticMarkup(React.createElement(ReviewRecordContent, {
+    snapshot: {
+      skeptic_status: "reviewed",
+      skeptic_findings: [
+        {
+          id: "f-release", title: "Release the copy first",
+          skeptic_view: "If sending the notice fails, the copy stays held.",
+          rechecks: [{ outcome: "passed", observation: "loans releases the copy first." }],
+        },
+        {
+          id: "f-card", title: "Check the card first",
+          skeptic_view: "An expired card could hold a copy nobody collects.",
+          rechecks: [], addressed_by_decision_key: "check-card",
+        },
+      ],
+      agreement: { state: "blocked", blockers: [] },
+      defects_to_recheck: [],
+    },
+    onOpenLinkedQuestion: () => {},
+  }));
+  assert.ok(reviewHtml.includes("1 review fix"), reviewHtml);
+  assert.ok(reviewHtml.includes("Release the copy first"), reviewHtml);
+  assert.ok(reviewHtml.includes("<b>Now</b>"), reviewHtml);
+  assert.ok(reviewHtml.includes("Settled by your answer"), reviewHtml);
+  assert.ok(reviewHtml.includes("Open the linked question"), reviewHtml);
 
   // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
@@ -7618,6 +7684,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     designAddress: (design) => ({ kind: "project-design", design }),
     onNavigate: () => {},
     onDecision: () => {},
+    reviewOpen: false,
+    onToggleReview: () => {},
     onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
@@ -8143,6 +8211,8 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     onNavigate: noop,
     onWalk: noop,
     onDecision: noop,
+    reviewOpen: false,
+    onToggleReview: noop,
     onDraft: noop,
     onAnswer: noop,
     replacingBuild: false,

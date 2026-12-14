@@ -241,3 +241,24 @@ function walkFromURL(query: URLSearchParams): WalkPosition | undefined {
     sequence: query.get("diagram") === "sequence" ? true : undefined,
   };
 }
+
+// createReviewOpenState tracks whether the Independent review record is open
+// beside the work. The record stays open across the Overview → Architecture
+// tab switch (same change and revision); syncAddress closes it when the
+// change or revision changes. onChange re-renders the workspace root.
+export function createReviewOpenState(initial: WorkspaceAddress, onChange: () => void) {
+  let open = false;
+  let key = reviewKeyForAddress(initial);
+  return {
+    get open() { return open; },
+    toggle: () => { open = !open; onChange(); },
+    syncAddress: (address: WorkspaceAddress) => {
+      const nextKey = reviewKeyForAddress(address);
+      if (nextKey !== key) { key = nextKey; open = false; }
+    },
+  };
+}
+
+function reviewKeyForAddress(address: WorkspaceAddress): string {
+  return address.kind === "change" ? `${address.id}:${address.proposal?.revision ?? ""}` : address.kind;
+}

@@ -15,7 +15,7 @@ import {
 } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
-import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
+import { ProposalReadFallback, ProposalVersionNotice, ProposalView, ReviewRecordContent } from "./features/proposal/proposal-view";
 import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
@@ -23,7 +23,7 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  Button, DesignMarkdown, DetailPane, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
@@ -52,6 +52,8 @@ import {
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
+  reviewOpen: boolean;
+  onToggleReview: () => void;
   mergeNotice?: ProjectMergeNotice;
   proposalArrival?: ProposalArrival;
   address: WorkspaceAddress;
@@ -170,6 +172,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
     onSendBrief, composer, adoption,
+    reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
 
@@ -744,13 +747,21 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onHold: target === undefined ? undefined : () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
     };
     if (address.proposal?.design !== undefined) {
+      const openReviewDecision = (key: string | undefined) => {
+        onToggleReview();
+        if (key !== undefined) {
+          onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision: key } }, selected);
+        }
+      };
       return (
+        <>
         <InspectView
           request={request} onRefresh={onRefresh}
           snapshot={design.snapshot}
           position={address.proposal.design}
           openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+          reviewOpen={reviewOpen}
           documentEditing={documentEditing}
           documentHistory={historyButton}
           notice={revisionNotice}
@@ -768,6 +779,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             latestRevision: successor?.request_revision ?? card?.request_revision,
           }}
         />
+        {reviewOpen && address.proposal.design.kind === "architecture" ? (
+          <DetailPane place="overlay" title="Independent review" returnTo="the design"
+            sub={design.snapshot.skeptic_findings.length > 0 ? "Reviewed by the Skeptic" : undefined}
+            onClose={onToggleReview}>
+            <ReviewRecordContent snapshot={design.snapshot} onOpenLinkedQuestion={openReviewDecision} />
+          </DetailPane>
+        ) : null}
+        </>
       );
     }
     if (walk !== undefined) {
@@ -871,6 +890,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
+        reviewOpen={reviewOpen}
+        onToggleReview={onToggleReview}
         onAnswer={async (question, answer, nextDecision, draftUpdateID) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
