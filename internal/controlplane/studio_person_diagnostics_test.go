@@ -138,7 +138,7 @@ func TestStudioPersonDiagnosticsNoDSLInstructions(t *testing.T) {
 		personDiag("missing_service_doc", "intake", "missing intake"),
 		{Code: "unresolved_key", FlowKey: &draftKey, Message: "draft note"},
 	}
-	person := studioPersonDiagnostics(diagnostics, map[string]bool{"intake": true}, &designeval.SystemEvaluation{Flows: []*genhighbay.StudioFlow{{Key: "draft_flow"}}})
+	person := studioPersonDiagnostics(diagnostics, map[string]bool{"intake": true}, map[string]bool{"draft_flow": true})
 	require.Len(t, person, 7, "six naming findings plus the affected service document; the draft note stays out")
 	for _, diagnostic := range person {
 		assert.NotContains(t, diagnostic.Message, "Prop(",
@@ -160,7 +160,7 @@ func TestStudioPersonDiagnosticsDropsUnfinishedFlowNotes(t *testing.T) {
 		{Code: "unresolved_key", FlowKey: &doneKey, Message: "finished note"},
 		{Code: "unresolved_key", Message: "untargeted note"},
 	}
-	person := studioPersonDiagnostics(diagnostics, map[string]bool{}, &designeval.SystemEvaluation{Flows: []*genhighbay.StudioFlow{{Key: "draft_flow"}}})
+	person := studioPersonDiagnostics(diagnostics, map[string]bool{}, map[string]bool{"draft_flow": true})
 	require.Len(t, person, 2)
 	assert.Equal(t, "finished note", person[0].Message)
 	assert.Equal(t, "untargeted note", person[1].Message)
@@ -219,7 +219,7 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)}, eval,
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
 	)
-	filtered := studioPersonDiagnostics(eval.Diagnostics, affected, eval)
+	filtered := studioPersonDiagnostics(eval.Diagnostics, affected, unfinishedFlowKeysOf(eval))
 	readiness := computeStudioAgreementReadiness(
 		base, revisionDecisionAssessment{}, personTestEval(nil),
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},

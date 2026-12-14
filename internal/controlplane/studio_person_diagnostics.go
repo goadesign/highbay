@@ -19,15 +19,14 @@ import (
 // removed, and client package naming failures are rewritten from their
 // structured fields. The evaluator's raw diagnostics stay unchanged for
 // the Architect. Input diagnostics is the raw evaluation list; affected
-// holds the changed service keys. The evaluation supplies service titles and
-// the keys of Flows still being drafted.
+// holds the changed service keys (never nil: an empty set means the view
+// compares a design with itself); unfinishedFlows holds the keys of Flows
+// still being drafted.
 func studioPersonDiagnostics(
 	diagnostics []*genhighbay.StudioDesignDiagnostic,
-	affected map[string]bool,
-	evaluation *designeval.SystemEvaluation,
+	affected, unfinishedFlows map[string]bool,
 ) []*genhighbay.StudioDesignDiagnostic {
 	person := make([]*genhighbay.StudioDesignDiagnostic, 0, len(diagnostics))
-	unfinishedFlows := unfinishedFlowKeysOf(evaluation)
 	for _, diagnostic := range diagnostics {
 		if diagnostic == nil {
 			continue
@@ -35,19 +34,6 @@ func studioPersonDiagnostics(
 		switch diagnostic.Code {
 		case "client_package_name":
 			person = append(person, personClientPackageDiagnostic(diagnostic))
-		case "service_location":
-			location := *diagnostic
-			service := "this service"
-			if evaluation != nil && location.TargetKey != nil {
-				for _, contract := range evaluation.ServiceContracts {
-					if contract.ServiceKey == *location.TargetKey {
-						service = contract.Title
-						break
-					}
-				}
-			}
-			location.Message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", service)
-			person = append(person, &location)
 		case "missing_service_doc":
 			if studioDocDiagnosticApplies(diagnostic, affected) {
 				person = append(person, diagnostic)

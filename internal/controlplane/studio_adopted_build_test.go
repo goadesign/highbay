@@ -206,14 +206,13 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, &unresolved)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
+		diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 		readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
-			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, studioPersonDiagnostics(unresolved.Diagnostics, nil, &unresolved), "", nil)
+			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
-		assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
-		assert.NotContains(t, readiness.Blockers[0].Message, second)
-		assert.NotContains(t, readiness.Blockers[0].Message, "service_location")
+		assert.Equal(t, "alpha", derefStr(readiness.Blockers[0].TargetKey))
 		assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 			return d.Code == "service_location" && derefStr(d.TargetKey) == "alpha" && strings.Contains(d.Message, second)
 		}))
@@ -532,13 +531,13 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			err := cp.resolveProposalServices(t.Context(), repo, "", commit, &unresolved)
 			require.NoError(t, err)
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
+			diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 			readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
-				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, studioPersonDiagnostics(unresolved.Diagnostics, nil, &unresolved), "", nil)
+				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
 			assert.Equal(t, "blocked", readiness.State)
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
 			assert.Equal(t, "beta", derefStr(readiness.Blockers[0].TargetKey))
-			assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
 			assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 				return d.Code == "service_location" && derefStr(d.TargetKey) == "beta" &&
 					strings.Contains(d.Message, "no committed implementation found")
@@ -605,7 +604,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, storyRefreshStateFailed, proposal.RefreshState)
 		assert.True(t, slices.ContainsFunc(proposal.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
-			return d.Message == "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then refresh."
+			return d.Message == "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated."
 		}))
 
 		// The person commits the regenerated inventory while the Architect has

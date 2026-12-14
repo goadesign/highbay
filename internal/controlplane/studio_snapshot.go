@@ -355,7 +355,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	res.RepositoryDocuments = repositoryDocs
 	// The committed design compared with itself has no affected services:
 	// documentation requirements for untouched services stay out of this view.
-	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, sysEval)
+	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))
 	return res, nil
 }
 
@@ -503,7 +503,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 	affected := affectedServiceKeys(baseline, targetRev.systemEval, serviceChanges)
 	res.Diagnostics = studioPersonDiagnostics(
-		res.Diagnostics, affected, targetRev.systemEval,
+		res.Diagnostics, affected, unfinishedFlowKeysOf(targetRev.systemEval),
 	)
 	if subjectKind == "proposal" && !historical {
 		res.Agreement = computeStudioAgreementReadiness(

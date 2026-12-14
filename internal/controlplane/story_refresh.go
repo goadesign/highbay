@@ -128,7 +128,7 @@ type (
 
 const (
 	// generationUpgradeForPerson is the next action for an older published record.
-	generationUpgradeForPerson = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then refresh."
+	generationUpgradeForPerson = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated."
 	// storyRefreshStateNone reports that no Story refresh has run yet for the
 	// owner and bound workspace in this server process.
 	storyRefreshStateNone = "none"

@@ -119,7 +119,7 @@ func validateStudioAgreementGate(
 		opDiag,
 	)
 	affected := affectedServiceKeys(baseline, base.systemEval, serviceChanges)
-	allDiagnostics = studioPersonDiagnostics(allDiagnostics, affected, base.systemEval)
+	allDiagnostics = studioPersonDiagnostics(allDiagnostics, affected, unfinishedFlowKeysOf(base.systemEval))
 	readiness := computeStudioAgreementReadiness(
 		base,
 		decisions,
@@ -314,7 +314,7 @@ func computeStudioAgreementReadiness(
 			switch d.Code {
 			case "missing_service_doc":
 				specBlockers = append(specBlockers, d)
-			case "client_package_name", "service_location":
+			case "client_package_name":
 				nameBlockers = append(nameBlockers, d)
 			default:
 				diagBlockers = append(diagBlockers, d)
@@ -330,6 +330,16 @@ func computeStudioAgreementReadiness(
 				"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
 				d.Code, d.Message,
 			)
+			if d.Code == "service_location" {
+				serviceName := "this service"
+				for _, service := range base.systemEval.ServiceContracts {
+					if service.ServiceKey == derefStr(target) {
+						serviceName = service.Title
+						break
+					}
+				}
+				message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", serviceName)
+			}
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind: "diagnostic", TargetKey: target, Message: message,
 			})

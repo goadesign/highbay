@@ -47,6 +47,12 @@ func TestViewsPageShowsServicePlacementInARealBrowser(t *testing.T) {
 		Message: "no committed implementation found. Declare both implementationPackage and commandPackage.",
 	}}
 	unresolved := propose("placement-choosing", choosing)
+	// The Skeptic uses the diagnostic to tell the Architect what to fix.
+	snapshot, err := cp.GetStudioSnapshot(asCaller(pageOwner, CallerSkeptic), &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &unresolved.ChangeID, RequestRevision: &unresolved.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Contains(t, snapshot.Diagnostics, choosing.Diagnostics[0])
 
 	reserved := baseStudioSystemEval()
 	reserved.ServiceContracts = append(reserved.ServiceContracts,
