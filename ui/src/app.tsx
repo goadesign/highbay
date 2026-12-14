@@ -689,7 +689,7 @@ export function bootstrapViewsPage() {
     const readingReceipt = address.kind === "change" && address.proposal?.receipt !== undefined;
     const historyButton = card === undefined || changeUpdates === undefined ? undefined : (
       <Button variant="ghost" onClick={() => companion.showDesignUpdates(card.change_id)}>
-        {pendingUpdates > 0 && !readingReceipt ? `Design updates · ${pendingUpdates} pending` : "Design updates"}
+        {pendingUpdates > 0 && !readingReceipt ? `History · ${pendingUpdates} pending` : "History"}
       </Button>
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;

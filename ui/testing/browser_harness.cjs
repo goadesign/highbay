@@ -590,7 +590,10 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll(".workspace-rows a")).find((link) =>
       new URL(link.href).searchParams.get("change") === ${JSON.stringify(input.open_change_id)})?.click(), true`
   );
-  const selectedReady = await until(views, "document.querySelector('.brief-original') !== null");
+  // The proposal split body is the opened-change marker: the submitted
+  // request no longer lives in a closed modal's DOM, so brief-original
+  // only appears when the rail fallback or the request pane shows it.
+  const selectedReady = await until(views, "document.querySelector('.proposal-split-body') !== null");
   const selectedMeasured = selectedReady.timed_out
     ? { found: false, document_scroll_width: 0, viewport_width: 0, panes_right: 0, stage_right: 0 }
     : await evaluate(
@@ -608,6 +611,45 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         })()`
       );
   if (!selectedReady.timed_out) await captureBriefScreens(views, input.capture_directory, "brief");
+
+  // Reading beside the work: open each rail detail the seeded proposal
+  // offers (answers, review, history), capture every viewport and theme
+  // with the pane beside the work, then prove Escape closes it and
+  // returns focus to the link that opened it. No modal dialog may open.
+  if (input.capture_directory && !selectedReady.timed_out) {
+    const detailSpecs = [
+      ["detail-answers", ["Design decisions", "answers", "answer"]],
+      ["detail-review", ["review fix", "Review record"]],
+      ["detail-checks", ["View design checks"]],
+      ["detail-request", ["Read your request"]],
+      ["detail-history", ["History"]],
+    ];
+    for (const [name, labels] of detailSpecs) {
+      const opener = `Array.from(document.querySelectorAll("main button")).find((el) => ${JSON.stringify(labels)}.some((label) => el.textContent.includes(label)))`;
+      if (!(await evaluate(views, `Boolean(${opener})`))) continue;
+      await evaluate(views, `(${opener}).focus(), (${opener}).click(), true`);
+      if ((await until(views, "document.querySelector('.dp') !== null")).timed_out) {
+        throw new Error(name + ": detail pane did not open beside the proposal");
+      }
+      if ((await evaluate(views, "document.querySelectorAll('dialog[open]').length")) !== 0) {
+        throw new Error(name + ": a modal dialog opened instead of the rail pane");
+      }
+      if ((await until(views, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
+        throw new Error(name + ": opening the detail did not move focus to its heading");
+      }
+      await captureBriefScreens(views, input.capture_directory, name);
+      await views.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+      }, views.sessionId);
+      if ((await until(views, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error(name + ": Escape did not close the detail pane");
+      }
+      if ((await until(views, `document.activeElement === (${opener})`)).timed_out) {
+        throw new Error(name + ": Escape did not return focus to the opener");
+      }
+    }
+    await views.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, views.sessionId);
+  }
   const vAfterChange = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeChange + ")");
   facts.selected = {
     ...selectedMeasured,

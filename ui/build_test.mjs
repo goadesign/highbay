@@ -9134,6 +9134,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-focus-wash",
     "highbay-count-bump",
     "highbay-check-settle",
+    "highbay-pane-in",
   ];
   const composited = new Set(["opacity", "transform", "translate", "rotate", "scale"]);
   const embeddedKeyframes = [];
@@ -9665,7 +9666,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         onClose: () => {}, onNavigate: () => {}, onCancel: () => {},
         onResolve: () => {}, onUndo: () => {}, onRestore: () => {},
       })));
-      const currentRow = () => host.querySelector("#design-update-edit-1")?.closest(".request-card");
+      const currentRow = () => host.querySelector("#design-update-edit-1")?.closest(".he");
       renderUpdates(update);
       const before = currentRow();
       const read = [...before.querySelectorAll("button")].find((button) => button.textContent === "Read saved text");
@@ -9686,8 +9687,46 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(dom.window.document.activeElement, cancel);
       renderUpdates({ ...update, status: { state: "cancelled" } }, "cancel-update");
       assert.equal(cancel.isConnected, false);
-      assert.equal(dom.window.document.activeElement, currentRow().querySelector(".request-card-head"),
+      assert.equal(dom.window.document.activeElement, currentRow().querySelector(".he-top"),
         "when Cancel update disappears, focus stays in that update");
+    });
+
+    await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
+      const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
+      function Harness({ place }) {
+        const [open, setOpen] = React.useState(false);
+        return React.createElement(React.Fragment, null,
+          React.createElement("button", { id: "pane-opener", onClick: () => setOpen(true) }, "Open detail"),
+          open ? React.createElement(DetailPane, {
+            place, title: "Your answers", returnTo: "your request",
+            onClose: () => setOpen(false),
+          }, React.createElement("p", null, "Saved answers")) : null,
+        );
+      }
+      for (const place of ["rail", "side"]) {
+        React.act(() => root.render(React.createElement(Harness, { key: place, place })));
+        const opener = host.querySelector("#pane-opener");
+        React.act(() => opener.focus());
+        React.act(() => opener.click());
+        const pane = host.querySelector(".dp");
+        assert.ok(pane !== null, `${place} pane renders beside the work`);
+        assert.equal(host.querySelector("dialog"), null, `${place} pane is not a modal dialog`);
+        const heading = pane.querySelector("h2");
+        assert.equal(dom.window.document.activeElement, heading,
+          `${place} pane opening moves focus to its heading`);
+        assert.equal(pane.querySelector(".dp-back")?.getAttribute("aria-label"), "Back to your request",
+          `${place} pane back button is named from returnTo, which the phone sheet uses`);
+        assert.equal(pane.querySelector(".dp-close")?.getAttribute("aria-label"), "Close Your answers",
+          `${place} pane close button is named Close + title`);
+        assert.equal(pane.querySelector(".dp-expand"), null,
+          `${place} pane shows no Expand control without onExpand`);
+        React.act(() => {
+          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        });
+        assert.equal(host.querySelector(".dp"), null, `${place} pane Escape closes it`);
+        assert.equal(dom.window.document.activeElement, opener,
+          `${place} pane closing returns focus to the opener`);
+      }
     });
   } finally {
     if (root !== null) React.act(() => { root.render(null); });
@@ -9723,6 +9762,65 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "Send shortcut keycap derives contrast from currentColor for light/dark WCAG AA");
   assert.equal(/\.channel-send-hint\{[^}]*opacity:\s*0\.85/.test(css), false,
     "Send shortcut hint does not dim below WCAG AA contrast");
+});
+
+test("DetailPane places derive the desktop close control from the place and always carry returnTo", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      TextEncoder,
+      navigator: { platform: "MacIntel" },
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return uiRequire("react/jsx-runtime");
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+  const { DetailPane } = bundleModule("src/ui/detail-pane.tsx");
+  const render = (props) => renderToStaticMarkup(
+    React.createElement(DetailPane, props, React.createElement("p", null, "Body")));
+
+  // Every pane carries both names in the DOM; CSS keyed by data-place shows
+  // Back on desktop for rail/sheet and × for side/overlay, and the phone
+  // sheet bar always uses the Back name. No combination lets a host pass a
+  // place with a label and get the other control.
+  const rail = render({ place: "rail", title: "Your answers", returnTo: "Search the catalog", onClose: () => {} });
+  assert.ok(rail.includes('data-place="rail"'), "rail pane declares its place");
+  assert.ok(rail.includes("Back to Search the catalog"), "rail pane renders Back to {returnTo}");
+  assert.ok(rail.includes('aria-label="Close Your answers"'), "close control stays in the DOM for the phone bar");
+  assert.equal(rail.includes("<dialog"), false, "the pane is never a modal dialog");
+  assert.equal(rail.includes(">Expand<"), false, "no Expand control without onExpand");
+
+  const side = render({ place: "side", title: "Baseline check output", returnTo: "Build", onClose: () => {}, onExpand: () => {} });
+  assert.ok(side.includes('aria-label="Close Baseline check output"'), "side pane close is named Close + title");
+  assert.ok(side.includes('aria-label="Back to Build"'),
+    "side pane still carries returnTo for its phone-width back button");
+  assert.ok(side.includes(">Expand<"), "Expand renders when onExpand is present");
+
+  const sheet = render({ place: "sheet", title: "Your answers", returnTo: "Question 1 of 2", onClose: () => {} });
+  assert.ok(sheet.includes('data-place="sheet"'), "sheet pane declares its place");
+  assert.ok(sheet.includes('aria-label="Back to Question 1 of 2"'), "sheet back button is named from returnTo");
 });
 
 test("Design reading scales diagrams into readable bounds, preserves zoom on resize, filters Flows, cleans Contracts, and docks Goa source", () => {

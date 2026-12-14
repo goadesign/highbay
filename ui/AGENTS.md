@@ -37,7 +37,7 @@ on that wording.
 | Project and request navigation | Work, Current design, Discover, Design, Build, Validate, Merged |
 | Parts of a design | Outcome, flow, branch, step, example, backward check, system boundary |
 | Reading the design | Overview, All flows, Walk the design, Architecture, Contracts, Goa source, Design doc, Before and after, History |
-| Editing or restoring a design | Markdown, Design updates, Restore this version |
+| Editing or restoring a design | Markdown, History, Restore this version |
 | Implementation and its requests | Build, In this build, Requests in this build, Requests for the next build |
 | Work within a build | Prepare, named services, Acceptance tests, Verify |
 | Executing checks and reviewing the result | Verification, scenario, test, verification run, verification result, Evidence & runs, Try it live, Check again |
@@ -225,6 +225,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a centered dialog or right-hand side sheet using the browser's modal behavior. |
+| `DetailPane`, `DetailPanePlace`, `DetailPaneProps` | Open reading detail beside the work (saved answers, independent review, assumptions, design checks, design history, check output) in the rail, side, overlay, or sheet place without hiding or blocking the page. The place alone decides the desktop close control ("← Back to {returnTo}" for rail/sheet, × named "Close {title}" for side/overlay); `returnTo` is required for every place because the phone sheet's 48 px back button is named from it. The pane owns heading focus on open, Escape to close, and focus return to the opener. |
 | `Stage` | Show where the Architect is in the design. |
 | `Ledger`, `LedgerRow`, `RowRequest` | List design items inside an elevated card and open an inline correction request directly beneath a row. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |

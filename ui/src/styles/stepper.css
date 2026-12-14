@@ -20,7 +20,7 @@
   padding: 24px clamp(16px, 3vw, 40px) 72px;
 }
 
-.proposal-split-body:not(:has(> .stage-rail)) {
+.proposal-split-body:not(:has(> .stage-rail)):not(:has(> .dp-slot)) {
   grid-template-columns: minmax(0, 760px);
 }
 
