@@ -19,7 +19,7 @@ interface DockSize {
 function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockSize) => void) {
   const host = dock?.parentElement;
   if (dock === null || host === null || host === undefined) return;
-  const dockHeight = dock.offsetHeight;
+  let dockHeight = dock.offsetHeight;
   if (dockHeight === 0) {
     if (dock.hidden) host.style.removeProperty("--workspace-dock-h");
     return;
@@ -27,6 +27,14 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   // New cards scroll within the height Activity had when it opened.
   if (dock.matches('[data-state="open"]:not([data-terminal])') &&
       dock.style.getPropertyValue(openingHeight) === "") {
+    if (dock.dataset.tab === "activity") {
+      const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
+      const cards = content?.querySelector<HTMLElement>(".activity-panel-details");
+      if (content === null || content === undefined || cards === null || cards === undefined) return;
+      // The list can overflow even while the dock is measuring its natural height.
+      dock.style.setProperty(openingHeight, `${dockHeight - content.clientHeight + cards.scrollHeight}px`);
+      dockHeight = dock.offsetHeight;
+    }
     dock.style.setProperty(openingHeight, `${dockHeight}px`);
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);

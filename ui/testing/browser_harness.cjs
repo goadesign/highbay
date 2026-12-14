@@ -1762,8 +1762,13 @@ async function runFirstBriefScenario(dt, input, facts) {
     const modelsClosed = await until(tab, `!document.querySelector("#highbay-agents-models[open]") && document.activeElement === (${activity})`);
     if (modelsClosed.timed_out) throw new Error("Closing Models after resizing to a phone did not return focus to Activity");
     await setViewport(tab, 1440, 900);
+    if ((await until(tab, `(${modelsAction})?.getClientRects().length > 0`)).timed_out) {
+      throw new Error("The desktop Models button did not return after resizing");
+    }
     await evaluate(tab, `(${modelsAction}).focus(), (${modelsAction}).click(), true`);
-    if ((await until(tab, `document.querySelector("#highbay-agents-models[open]")`)).timed_out) throw new Error("Models did not reopen");
+    if ((await until(tab, `document.querySelector("#highbay-agents-models[open]") !== null`)).timed_out) {
+      throw new Error("Models did not reopen");
+    }
     await evaluate(tab, "document.querySelector('#highbay-agents-models-close').click(), true");
     if ((await until(tab, `document.activeElement === (${modelsAction})`)).timed_out) {
       throw new Error("Closing Models did not return focus to its button on desktop");

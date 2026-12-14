@@ -62,11 +62,7 @@
 }
 
 .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal]) {
-  block-size: var(--dock-opening-height, auto);
-}
-
-.ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal]) .ui-dock-tabs {
-  max-block-size: calc(var(--dock-preferred-height, var(--dock-default-height)) - 7px);
+  block-size: min(var(--dock-opening-height), var(--dock-preferred-height, var(--dock-default-height)));
 }
 
 .ui-dock[data-state="open"][data-dragging] {
@@ -228,13 +224,10 @@
   }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal]) {
+    block-size: min(var(--dock-opening-height), var(--dock-preferred-height, 72dvh));
     max-block-size: 72dvh;
     border-start-start-radius: var(--r-lg);
     border-start-end-radius: var(--r-lg);
-  }
-
-  .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal]) .ui-dock-tabs {
-    max-block-size: var(--dock-preferred-height, none);
   }
 
   .ui-dock[data-state="open"][data-terminal] {
