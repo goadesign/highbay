@@ -114,6 +114,12 @@
    the Design tabs), and the pane fills that container's right edge from
    its top. Hosts that inset their canvas by the pane read the width
    from --dp-overlay-width so the two cannot drift. */
+/* A side pane docks beside the stage: the stage reflows into the width
+   left of it in the same frame, so nothing sits under the pane. */
+#highbay-workspace-view:has(> .dp[data-place="side"]) > main {
+  margin-right: min(480px, 100vw);
+}
+
 .dp[data-place="overlay"] {
   position: absolute;
   top: 0;
@@ -439,6 +445,10 @@
 
   .dp[data-place="overlay"] {
     position: fixed;
+  }
+
+  #highbay-workspace-view:has(> .dp[data-place="side"]) > main {
+    margin-right: 0;
   }
 
   .dp .dp-close {

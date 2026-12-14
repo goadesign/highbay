@@ -4659,7 +4659,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 8. B4(3) regression: Terminals roster includes eligible not_started Builder
   // and Agents dock header carries active crew faces off the invariant top bar.
-  const overlayEl = ov.WorkspaceOverlays({
+  const overlayProps = {
     address: { kind: "project" },
     backgroundWork: [],
     stageAgents: [],
@@ -4716,13 +4716,34 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
     onNavigate: () => {},
     onRender: () => {},
-  });
+  };
+  const overlayEl = ov.WorkspaceOverlays(overlayProps);
   const children = React.Children.toArray(overlayEl.props.children);
   const activity = children.find((el) => React.isValidElement(el) && el.props.terminals);
   const agentsMarkup = renderToStaticMarkup(activity);
   assert.ok(agentsMarkup.includes(">Models</button>"), "the shared Agents panel keeps the labeled Models action");
   const terminalsHtml = renderToStaticMarkup(activity.props.terminals);
   assert.ok(terminalsHtml.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
+
+  // The reference opens as a side detail pane beside the work, never a modal:
+  // nothing covers the stage, and the term list renders inside the pane.
+  const referenceEl = ov.WorkspaceOverlays({
+    ...overlayProps,
+    companion: { ...overlayProps.companion, state: { ...overlayProps.companion.state, referenceOpen: true } },
+  });
+  const referenceChildren = React.Children.toArray(referenceEl.props.children);
+  const referencePane = referenceChildren.find((el) =>
+    React.isValidElement(el) && el.props.place === "side" && el.props.title === "How Highbay designs your system");
+  assert.ok(referencePane, "reference opens as a side detail pane");
+  assert.equal(typeof referencePane.props.returnTo, "string");
+  assert.ok(referencePane.props.returnTo.length > 0, "side pane names what it returns to");
+  const referencePaneHtml = renderToStaticMarkup(referencePane);
+  assert.ok(referencePaneHtml.includes('aria-label="Close How Highbay designs your system"'), referencePaneHtml);
+  assert.ok(referencePaneHtml.includes("Backward check"), referencePaneHtml);
+  assert.equal(referencePaneHtml.includes('role="dialog"'), false);
+  assert.equal(
+    referenceChildren.some((el) => React.isValidElement(el) && el.props.id === "workspace-reference"),
+    false, "the reference modal is gone");
 
   // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
