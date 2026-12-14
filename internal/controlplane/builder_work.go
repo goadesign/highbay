@@ -72,6 +72,9 @@ func (c *ControlPlane) GetBuilderAssignment(ctx context.Context) (*genhighbay.Bu
 		func(work builderWorkSnapshot) bool { return !work.waiting() || work.answersPending },
 	)
 	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, err
+		}
 		return nil, recordBuildError(span, err, "read Builder work")
 	}
 	outcome, err := c.serveBuilderWork(ctx, principal, work)

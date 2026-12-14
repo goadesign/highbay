@@ -12,6 +12,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -497,4 +500,33 @@ func TestCancelledBuilderMaterialReadNeverMarksRead(t *testing.T) {
 	after, err := cp.deriveBuilderWork(builder, principal)
 	require.NoError(t, err)
 	require.False(t, after.held.file.Builder.Read, "a cancelled material read marked the assignment read")
+}
+
+// TestCancelledBuilderReadIsNotASpanFailure proves a gone Builder caller
+// is classified like the other roles' reads: the context error returns
+// without recording a span failure.
+func TestCancelledBuilderReadIsNotASpanFailure(t *testing.T) {
+	t.Parallel()
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	cp := newBuildControlPlane(t, Options{TracerProvider: tracer})
+	confirmAgreedTerms(t, cp, "chg")
+
+	cancelled, cancel := context.WithCancel(WithPrincipal(t.Context(), Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}))
+	cancel()
+	_, err := cp.GetBuilderAssignment(cancelled)
+	require.ErrorIs(t, err, context.Canceled)
+
+	var readSpan sdktrace.ReadOnlySpan
+	for _, span := range spans.Ended() {
+		if span.Name() == "highbay.controlplane.get_builder_work" {
+			readSpan = span
+		}
+	}
+	require.NotNil(t, readSpan, "the Builder read span was recorded")
+	assert.NotEqual(t, codes.Error, readSpan.Status().Code)
+	for _, event := range readSpan.Events() {
+		assert.NotEqual(t, "exception", event.Name)
+	}
 }
