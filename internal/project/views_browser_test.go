@@ -1097,6 +1097,25 @@ func proposeAnsweredChange(t *testing.T, vp *viewsProject, subject string) *genh
 		}),
 	})
 	require.NoError(t, err)
+	// Seed one Skeptic finding so the review record has an opener and
+	// content on the seeded proposal (the detail captures drive it).
+	skeptic := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "skeptic", Kind: controlplane.CallerSkeptic})
+	current, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	_, err = cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         card.ChangeID,
+		ReviewedRevision: current.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			TargetKey:   "packages",
+			Kind:        "defect",
+			Title:       "A forklift package can be routed twice",
+			SkepticView: "Two managers can send the same crate to different bays.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
 	return card
 }
 
