@@ -119740,18 +119740,6 @@ children: c ? g ? "Updating build\u2026" : "Starting build\u2026" : g ? "Agree a
 }
 ) : V ? /* @__PURE__ */ (0, Kc.jsx)(We, { variant: "secondary", disabled: a, onClick: () => U(!0), children: "Agree before the review finishes" }) : null, fe = ue ? re : oe, be = ue ? oe : re, H = !i && !ue;
 return oe === null && N === void 0 && z === void 0 && y.length === 0 ? null : /* @__PURE__ */ (0, Kc.jsxs)("div", { className: "proposal-agreement", children: [
-y.length === 0 ? null : /* @__PURE__ */ (0, Kc.jsx)(Vl, { label: "New service code", children: y.map((le) => /* @__PURE__ */ (0, Kc.jsxs)(ol, { children: [
-/* @__PURE__ */ (0, Kc.jsxs)("p", { children: [
-le.title,
-": new code in ",
-/* @__PURE__ */ (0, Kc.jsx)("code", { className: "change-file-text", children: le.implementation_dir })
-] }),
-le.command_dir === void 0 ? null : /* @__PURE__ */ (0, Kc.jsxs)("p", { children: [
-le.title,
-": command in ",
-/* @__PURE__ */ (0, Kc.jsx)("code", { className: "change-file-text", children: le.command_dir })
-] })
-] }, le.service_key)) }),
 fe === null && N === void 0 ? null : /* @__PURE__ */ (0, Kc.jsxs)("div", { className: "workspace-actions", children: [
 H ? N : fe,
 H ? fe : N,
@@ -119767,6 +119755,18 @@ be === null && z === void 0 ? null : /* @__PURE__ */ (0, Kc.jsxs)("div", { class
 be,
 z
 ] }),
+y.length === 0 ? null : /* @__PURE__ */ (0, Kc.jsx)(Vl, { label: "New service code", children: y.map((le) => /* @__PURE__ */ (0, Kc.jsxs)(ol, { children: [
+/* @__PURE__ */ (0, Kc.jsxs)("p", { children: [
+le.title,
+": new code in ",
+/* @__PURE__ */ (0, Kc.jsx)("code", { className: "change-file-text", children: le.implementation_dir })
+] }),
+le.command_dir === void 0 ? null : /* @__PURE__ */ (0, Kc.jsxs)("p", { children: [
+le.title,
+": command in ",
+/* @__PURE__ */ (0, Kc.jsx)("code", { className: "change-file-text", children: le.command_dir })
+] })
+] }, le.service_key)) }),
 /* @__PURE__ */ (0, Kc.jsxs)(
 Lc,
 {

@@ -8123,7 +8123,8 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
     "Design Overview renders resizable SplitPane between flows and architecture");
-  assertAppearsBefore(proposalHtml, "Refunds: new code in", "Agree and build", "the reserved folder is visible before Agreement");
+  assertAppearsBefore(proposalHtml, "Agree and build", "Refunds: new code in",
+    "the primary action keeps its position when the reserved paths change");
   assert.match(proposalHtml, /Refunds: new code in <code[^>]*>services\/refudns-api<\/code>/);
   assert.match(proposalHtml, /Refunds: command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
 

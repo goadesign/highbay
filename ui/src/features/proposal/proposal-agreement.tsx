@@ -63,18 +63,6 @@ export function ProposalAgreement({
   if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0) return null;
 
   return <div className="proposal-agreement">
-    {newServiceCode.length === 0 ? null : (
-      <Ledger label="New service code">
-        {newServiceCode.map((placement) => (
-          <LedgerRow key={placement.service_key}>
-            <p>{placement.title}: new code in <code className="change-file-text">{placement.implementation_dir}</code></p>
-            {placement.command_dir === undefined ? null : (
-              <p>{placement.title}: command in <code className="change-file-text">{placement.command_dir}</code></p>
-            )}
-          </LedgerRow>
-        ))}
-      </Ledger>
-    )}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
@@ -96,6 +84,18 @@ export function ProposalAgreement({
       {alternateAgreement}
       {moreActions}
     </div>}
+    {newServiceCode.length === 0 ? null : (
+      <Ledger label="New service code">
+        {newServiceCode.map((placement) => (
+          <LedgerRow key={placement.service_key}>
+            <p>{placement.title}: new code in <code className="change-file-text">{placement.implementation_dir}</code></p>
+            {placement.command_dir === undefined ? null : (
+              <p>{placement.title}: command in <code className="change-file-text">{placement.command_dir}</code></p>
+            )}
+          </LedgerRow>
+        ))}
+      </Ledger>
+    )}
     <ModalDialog id="workspace-agree-early" open={reviewing && earlyAgreement} title="Agree before the review finishes?"
       onClose={() => setEarlyAgreement(false)} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable}
