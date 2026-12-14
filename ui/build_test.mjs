@@ -9992,6 +9992,17 @@ test("DetailPane places derive the desktop close control from the place and alwa
   assert.ok(sheet.includes('data-place="sheet"'), "sheet pane declares its place");
   assert.ok(sheet.includes('aria-label="Back to Question 1 of 2"'), "sheet back button is named from returnTo");
 
+  const page = fs.readFileSync(path.join(dirname, "../internal/controlplane/views.html"), "utf8");
+  const css = postcss.parse(page.match(/<style>([\s\S]*?)<\/style>/)[1]);
+  const hiddenBackAt = [];
+  css.walkRules((rule) => {
+    if (rule.selectors.some((selector) => /\.dp\[data-place=(?:"side"|side)\] \.dp-back$/.test(selector)) &&
+        rule.nodes.some((node) => node.type === "decl" && node.prop === "display" && node.value === "none")) {
+      hiddenBackAt.push(rule.parent.type === "atrule" && rule.parent.name === "media" ? rule.parent.params.replaceAll(" ", "") : "all widths");
+    }
+  });
+  assert.deepEqual(hiddenBackAt, ["(width>600px)"], "the side pane hides Back only above the phone breakpoint");
+
   // A rail pane starts at the stage body's top edge, not the app bar: it
   // measures its host column's resting top, and a pane hosted over the
   // whole stage anchors to the first stage-body element below the design
