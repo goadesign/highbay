@@ -7358,7 +7358,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     onCheckAgain: () => {},
   }));
   assert.ok(olderEvidenceHtml.includes("Check current build"), "older run labels re-check action as Check current build");
-  assert.ok(olderEvidenceHtml.includes("simulated dependencies"), "evidence header translates sim environment");
+  assert.ok(!olderEvidenceHtml.includes("simulated dependencies"), "environment rides in the page heading chip, not repeated in the panel");
   const currentEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: newRun,
     history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [newRun, oldRun] },
@@ -11619,12 +11619,16 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(evidenceHtml.includes("Catalog discovery") && evidenceHtml.includes("Member loans") && evidenceHtml.includes("evidence-case-id"),
-    "Evidence & runs renders Story names and structured outcome badges alongside muted technical IDs");
+  assert.ok(evidenceHtml.includes("Catalog discovery") && evidenceHtml.includes("Member loans"),
+    "Evidence & runs renders Story names and structured outcome badges");
   assert.equal(evidenceHtml.includes("Scenario passed"), false,
     "Evidence & runs omits redundant Scenario passed boilerplate");
-  assert.match(evidenceHtml, /class="evidence-case-id">catalog_flow_1<\/code>(?:(?!<\/li>).)*>Did not run<\/span>/,
-    "Evidence & runs orders technical ID before the flush-right status badge");
+  assert.match(evidenceHtml, />Did not run<\/span>/,
+    "Evidence & runs shows the structured outcome badge");
+  assert.doesNotMatch(evidenceHtml, /catalog_flow_1/, "Evidence & runs shows scenarios by title, never raw IDs");
+  assert.doesNotMatch(evidenceHtml, /evidence-case-id/, "Evidence & runs renders no technical ID chips");
+  assert.ok(evidenceHtml.includes("Copy technical details"), "commit and digest values are copied, never shown at rest");
+  assert.doesNotMatch(evidenceHtml, /fedcba0987654321|sha256:abc/, "no commit or digest values are visible at rest");
 
   // 5. buildServices surfaces active needs_attention on checked slices, buildBarStatus handles setup_blocked,
   //    and workspaceStageAddressesFor keeps Validate clickable on merged changes.
@@ -12576,6 +12580,157 @@ test("agreement blocker person text names evaluation states plainly", () => {
   const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
   assert.ok(proposalView.includes("agreementBlockerPersonText(item)"), "the Design checks list renders the person's sentence");
 });
+
+test("person-facing copy removes internal plumbing words", () => {
+  const loadDomain = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+    return module.exports;
+  };
+
+  const { buildPreparationSteps } = loadDomain("src/features/build/build-model.ts");
+  const steps = buildPreparationSteps({
+    setup: { progress: { state: "preparing", step: "carry_work" } },
+    previous_target: {},
+  });
+  assert.equal(
+    steps.find((step) => step.key === "carry_work")?.label,
+    "Keep the services already checked",
+  );
+
+  const { contextualQuickPrompts } = loadDomain("src/domain/conversation.ts");
+  const prompts = contextualQuickPrompts("build", false);
+  assert.equal(
+    prompts.find((prompt) => prompt.label === "Implementation note")?.text,
+    "Quick note: ",
+  );
+
+  const { cleanupStatusSummary, cleanupStoryCheckSummary } = loadDomain("src/domain/migration.ts");
+  const verifying = cleanupStatusSummary({
+    state: "verifying_story",
+    base_commit: "1111111111111111111111111111111111111111",
+    candidate: { commit: "2222222222222222222222222222222222222222" },
+  }, "main");
+  assert.ok(!verifying.detail.includes("evaluation suite"), verifying.detail);
+  assert.ok(verifying.detail.includes("test suite"), verifying.detail);
+  const passed = cleanupStoryCheckSummary({ story_state: "passed" });
+  assert.ok(!passed.detail.includes("evaluation suite"), passed.detail);
+  assert.ok(passed.detail.includes("test suite passed"), passed.detail);
+
+  const readSource = (relative) => fs.readFileSync(path.join(dirname, relative), "utf8");
+  const repairPanel = readSource("src/features/project/test-repair-panel.tsx");
+  assert.ok(repairPanel.includes("This fix also changed the project's dependency list."));
+  assert.ok(!repairPanel.includes("Module manifest files changed"));
+  const buildDetail = readSource("src/features/build/build-detail.tsx");
+  assert.ok(buildDetail.includes("once the updated services are checked."));
+  assert.ok(!buildDetail.includes("updated slices are checked"));
+
+  const evidence = readSource("src/features/verdict/verification-evidence.tsx");
+  assert.ok(evidence.includes("Copy technical details"), "digests ride behind one copy action, never at rest");
+  assert.ok(!evidence.includes("Show technical details"), "no in-place expander for technical details");
+  assert.ok(!evidence.includes("Service binaries (SHA-256)"));
+  assert.ok(!evidence.includes('className="evidence-case-id"'), "scenario IDs are not person-facing copy");
+
+  // Rendered fold: silent scenarios in one flow group collapse into count
+  // lines instead of anonymous identical rows, and no scenario ID appears.
+  const componentRequire = createRequire(path.join(dirname, "package.json"));
+  const React = componentRequire("react");
+  const jsxRuntime = componentRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = componentRequire("react-dom/server");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/verdict/verification-evidence.tsx")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+  });
+  const componentModule = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: componentModule,
+    exports: componentModule.exports,
+    URLSearchParams,
+    document: { activeElement: null },
+    HTMLElement: class {},
+    require: (id) => {
+      if (id === "react") return React;
+      if (id === "react/jsx-runtime") return jsxRuntime;
+      if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+      return componentRequire(id);
+    },
+  });
+  const silentScenario = (id, outcome) => ({ id, outcome });
+  const foldedResult = {
+    story_id: "story-1",
+    change_id: "change-1",
+    request_revision: 1,
+    run_id: "run-1",
+    candidate_commit: "candidate-commit",
+    suite_commit: "suite-commit",
+    test_source: { source: "written_tests", commit: "tests-commit" },
+    agreements: [],
+    state: {
+      type: "completed",
+      value: {
+        environment: { kind: "isolated_service_tests" },
+        report: {
+          passed: true,
+          report_digest: "report-digest",
+          scenarios: [
+            silentScenario("scenario-alpha", "passed"),
+            silentScenario("scenario-beta", "passed"),
+            silentScenario("scenario-gamma", "not_run"),
+          ],
+        },
+      },
+    },
+    review: {
+      approval: { state: "not_recorded" },
+      binary_digests: {},
+      story_context: {
+        state: "recorded",
+        changed_flow_keys: [],
+        stories: [{ name: "StoryOne", flows: [{ key: "flow-1", title: "Checkout flow" }] }],
+        mapping: {
+          state: "mapped",
+          required_tests: [
+            { scenario: "scenario-alpha", story: "StoryOne", flow_key: "flow-1", touching_agreements: [] },
+            { scenario: "scenario-beta", story: "StoryOne", flow_key: "flow-1", touching_agreements: [] },
+            { scenario: "scenario-gamma", story: "StoryOne", flow_key: "flow-1", touching_agreements: [] },
+          ],
+        },
+        test_coverage: { state: "recorded", coverage_statements: [] },
+      },
+    },
+  };
+  const { VerificationGroups } = componentModule.exports;
+  const foldedHtml = renderToStaticMarkup(
+    React.createElement(VerificationGroups, { result: foldedResult, onNavigate: () => {}, preview: false }),
+  );
+  assert.ok(foldedHtml.includes("2 checks passed"), foldedHtml);
+  assert.ok(foldedHtml.includes("1 check did not run"), foldedHtml);
+  assert.ok(!foldedHtml.includes("more checks passed"), "an all-silent group has nothing above its counts");
+  assert.ok(!foldedHtml.includes("scenario-alpha"), "scenario IDs never render");
+  assert.ok(!foldedHtml.includes(">Passed<"), "silent rows do not render as anonymous Passed rows");
+
+  // Mixed group: one row carries a reason, so the silent counts say "more".
+  const mixedResult = structuredClone(foldedResult);
+  mixedResult.state.value.report.scenarios[0] = { id: "scenario-alpha", outcome: "failed", error: "Alpha reason" };
+  mixedResult.state.value.report.scenarios[2].outcome = "passed";
+  const mixedHtml = renderToStaticMarkup(
+    React.createElement(VerificationGroups, { result: mixedResult, onNavigate: () => {}, preview: false }),
+  );
+  assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
+  assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
+});
+
 // B93: the Current design landing carries no tab, resolves to the first tab
 // with content, and empty tabs show no dead search chrome.
 
