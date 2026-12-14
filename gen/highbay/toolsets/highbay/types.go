@@ -594,6 +594,9 @@ type (
 		NextAction *BriefNextActionOutcome
 		// The repository commit and any service the owner selected for this request.
 		RepositoryScope *RepositoryScope
+		// Committed Markdown references for the Architect, using the authorized
+		// repository scope when present.
+		RepositoryDocuments *RepositoryDocumentWindow
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomes
 	}
@@ -875,6 +878,9 @@ type (
 		AgreedPredecessors []*BuildAgreement
 		// Repository HEAD commit when subject_kind is repository_head.
 		HeadCommit *string
+		// Read-only repository Markdown paths at head_commit for the user in Current
+		// design.
+		RepositoryDocuments *RepositoryDocumentCatalog
 		// True when repository_head has a passed verification report; false shows
 		// Design read from repository · Not yet checked.
 		HeadVerified bool
@@ -3377,6 +3383,35 @@ type (
 	}
 	// RepositoryCommit is a nested type used by the generated JSON contract.
 	RepositoryCommit = string
+	// RepositoryDocumentCatalog is a nested type used by the generated JSON contract.
+	RepositoryDocumentCatalog = struct {
+		// Commit whose paths are listed. Omitted when Git could not identify a commit.
+		Commit *RepositoryCommit
+		// Whether Git completed the listing.
+		State string
+		// Paths relative to the project folder, ordered by directory depth, then path.
+		// Empty if there are none or the listing is unavailable.
+		Paths []string
+	}
+	// RepositoryDocumentFolder is a nested type used by the generated JSON contract.
+	RepositoryDocumentFolder = struct {
+		// Folder relative to the project folder, or . for the project folder itself.
+		Folder string
+		// Additional paths directly in this folder.
+		Count int
+	}
+	// RepositoryDocumentWindow is a nested type used by the generated JSON contract.
+	RepositoryDocumentWindow = struct {
+		// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+		Catalog *RepositoryDocumentCatalog
+		// Exact number of paths after the shown paths.
+		Remaining int
+		// Folders containing additional paths, up to 20 folders and 2 KiB in the
+		// serialized array.
+		Folders []*RepositoryDocumentFolder
+		// Number of additional folders omitted from the folder counts.
+		RemainingFolders int
+	}
 	// RepositoryFinding is a nested type used by the generated JSON contract.
 	RepositoryFinding = struct {
 		// Stable name of the observed condition.

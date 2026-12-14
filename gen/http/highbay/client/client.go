@@ -400,6 +400,10 @@ type Client struct {
 	// review_verification endpoint.
 	ReviewVerificationDoer goahttp.Doer
 
+	// GetRepositoryDocument Doer is the HTTP client used to make requests to the
+	// get_repository_document endpoint.
+	GetRepositoryDocumentDoer goahttp.Doer
+
 	// GetStudioSnapshot Doer is the HTTP client used to make requests to the
 	// get_studio_snapshot endpoint.
 	GetStudioSnapshotDoer goahttp.Doer
@@ -602,6 +606,7 @@ func NewClient(
 		ListTargetVerificationsDoer:     doer,
 		RunChecksAgainDoer:              doer,
 		ReviewVerificationDoer:          doer,
+		GetRepositoryDocumentDoer:       doer,
 		GetStudioSnapshotDoer:           doer,
 		GetStudioSourceIndexDoer:        doer,
 		AnswerDecisionsDoer:             doer,
@@ -2711,6 +2716,30 @@ func (c *Client) ReviewVerification() goa.Endpoint {
 		resp, err := c.ReviewVerificationDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "review_verification", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetRepositoryDocument returns an endpoint that makes HTTP requests to the
+// highbay service get_repository_document server.
+func (c *Client) GetRepositoryDocument() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetRepositoryDocumentRequest(c.encoder)
+		decodeResponse = DecodeGetRepositoryDocumentResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetRepositoryDocumentRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetRepositoryDocumentDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_repository_document", err)
 		}
 		return decodeResponse(resp)
 	}

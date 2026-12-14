@@ -10397,6 +10397,121 @@ func ValidateGetBriefResultRepositoryCommitTransport(value GetBriefResultReposit
 	return err
 }
 
+// GetBriefResultRepositoryDocumentCatalogTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryDocumentCatalogTransport struct {
+	// Commit whose paths are listed. Omitted when Git could not identify a commit.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit,omitempty"`
+	// Whether Git completed the listing.
+	State *string `json:"state"`
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
+	Paths []string `json:"paths"`
+}
+
+// ValidateGetBriefResultRepositoryDocumentCatalogTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryDocumentCatalogTransport(value *GetBriefResultRepositoryDocumentCatalogTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "listed" || *value.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return err
+}
+
+// GetBriefResultRepositoryDocumentFolderTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryDocumentFolderTransport struct {
+	// Folder relative to the project folder, or . for the project folder itself.
+	Folder *string `json:"folder"`
+	// Additional paths directly in this folder.
+	Count *int `json:"count"`
+}
+
+// ValidateGetBriefResultRepositoryDocumentFolderTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryDocumentFolderTransport(value *GetBriefResultRepositoryDocumentFolderTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	return err
+}
+
+// GetBriefResultRepositoryDocumentWindowTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryDocumentWindowTransport struct {
+	// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+	Catalog *GetBriefResultRepositoryDocumentCatalogTransport `json:"catalog"`
+	// Exact number of paths after the shown paths.
+	Remaining *int `json:"remaining"`
+	// Folders containing additional paths, up to 20 folders and 2 KiB in the
+	// serialized array.
+	Folders []*GetBriefResultRepositoryDocumentFolderTransport `json:"folders"`
+	// Number of additional folders omitted from the folder counts.
+	RemainingFolders *int `json:"remaining_folders"`
+}
+
+// ValidateGetBriefResultRepositoryDocumentWindowTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryDocumentWindowTransport(value *GetBriefResultRepositoryDocumentWindowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Catalog == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog", "body"))
+	}
+	if value.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	if value.Folders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folders", "body"))
+	}
+	if value.RemainingFolders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_folders", "body"))
+	}
+	if value.Catalog != nil {
+		if err2 := ValidateGetBriefResultRepositoryDocumentCatalogTransport(value.Catalog); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Remaining != nil {
+		if *value.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *value.Remaining, 0, true))
+		}
+	}
+	for _, e := range value.Folders {
+		if e != nil {
+			if err2 := ValidateGetBriefResultRepositoryDocumentFolderTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.RemainingFolders != nil {
+		if *value.RemainingFolders < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_folders", *value.RemainingFolders, 0, true))
+		}
+	}
+	return err
+}
+
 // GetBriefResultRepositoryFindingTransport stores JSON fields until they have been validated.
 type GetBriefResultRepositoryFindingTransport struct {
 	// Stable name of the observed condition.
@@ -10605,6 +10720,9 @@ type GetBriefResultTransport struct {
 	NextAction *GetBriefResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
 	RepositoryScope *GetBriefResultRepositoryScopeTransport `json:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *GetBriefResultRepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *GetBriefResultBriefOutcomesTransport `json:"outcomes,omitempty"`
 }
@@ -10642,6 +10760,11 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 	}
 	if value.RepositoryScope != nil {
 		if err2 := ValidateGetBriefResultRepositoryScopeTransport(value.RepositoryScope); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepositoryDocuments != nil {
+		if err2 := ValidateGetBriefResultRepositoryDocumentWindowTransport(value.RepositoryDocuments); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -18381,6 +18504,48 @@ func ValidateGetStudioSnapshotResultRecordedDecisionTransport(value *GetStudioSn
 	return err
 }
 
+// GetStudioSnapshotResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultRepositoryCommitTransport string
+
+// ValidateGetStudioSnapshotResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultRepositoryCommitTransport(value GetStudioSnapshotResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// GetStudioSnapshotResultRepositoryDocumentCatalogTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultRepositoryDocumentCatalogTransport struct {
+	// Commit whose paths are listed. Omitted when Git could not identify a commit.
+	Commit *GetStudioSnapshotResultRepositoryCommitTransport `json:"commit,omitempty"`
+	// Whether Git completed the listing.
+	State *string `json:"state"`
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
+	Paths []string `json:"paths"`
+}
+
+// ValidateGetStudioSnapshotResultRepositoryDocumentCatalogTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultRepositoryDocumentCatalogTransport(value *GetStudioSnapshotResultRepositoryDocumentCatalogTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "listed" || *value.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultRevisionDecisionTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultRevisionDecisionTransport struct {
 	// Stable Decision key.
@@ -20973,6 +21138,9 @@ type GetStudioSnapshotResultTransport struct {
 	AgreedPredecessors []*GetStudioSnapshotResultBuildAgreementTransport `json:"agreed_predecessors"`
 	// Repository HEAD commit when subject_kind is repository_head.
 	HeadCommit *string `json:"head_commit,omitempty"`
+	// Read-only repository Markdown paths at head_commit for the user in Current
+	// design.
+	RepositoryDocuments *GetStudioSnapshotResultRepositoryDocumentCatalogTransport `json:"repository_documents,omitempty"`
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `json:"head_verified"`
@@ -21151,6 +21319,11 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 			if err2 := ValidateGetStudioSnapshotResultBuildAgreementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.RepositoryDocuments != nil {
+		if err2 := ValidateGetStudioSnapshotResultRepositoryDocumentCatalogTransport(value.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.RefreshState != nil {
@@ -53813,6 +53986,9 @@ func EncodeGetBriefResult(in *highbay.ArchitectBrief) ([]byte, error) {
 		if in.RepositoryScope != nil {
 			body.RepositoryScope = encodeRepositoryScopeToGetBriefResultRepositoryScopeTransport(in.RepositoryScope)
 		}
+		if in.RepositoryDocuments != nil {
+			body.RepositoryDocuments = encodeRepositoryDocumentWindowToGetBriefResultRepositoryDocumentWindowTransport(in.RepositoryDocuments)
+		}
 		if in.Outcomes != nil {
 			body.Outcomes = encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(in.Outcomes)
 		}
@@ -54456,6 +54632,9 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 				continue
 			}
 			body.AgreedPredecessors[i] = encodeBuildAgreementToGetStudioSnapshotResultBuildAgreementTransport(val)
+		}
+		if in.RepositoryDocuments != nil {
+			body.RepositoryDocuments = encodeRepositoryDocumentCatalogToGetStudioSnapshotResultRepositoryDocumentCatalogTransport(in.RepositoryDocuments)
 		}
 		body.Diagnostics = make([]*GetStudioSnapshotResultStudioDesignDiagnosticTransport, len(in.Diagnostics))
 		for i, val := range in.Diagnostics {
@@ -68891,6 +69070,65 @@ func encodeRepairCheckToGetLegacyCleanupAssignmentResultRepairCheckTransport(v *
 	res.BuildFailedPackages = make([]string, len(v.BuildFailedPackages))
 	for i, val := range v.BuildFailedPackages {
 		res.BuildFailedPackages[i] = val
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentCatalogToGetBriefResultRepositoryDocumentCatalogTransport(v *highbay.RepositoryDocumentCatalog) *GetBriefResultRepositoryDocumentCatalogTransport {
+	res := &GetBriefResultRepositoryDocumentCatalogTransport{
+		State: &v.State,
+	}
+	if v.Commit != nil {
+		commit := GetBriefResultRepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentCatalogToGetStudioSnapshotResultRepositoryDocumentCatalogTransport(v *highbay.RepositoryDocumentCatalog) *GetStudioSnapshotResultRepositoryDocumentCatalogTransport {
+	res := &GetStudioSnapshotResultRepositoryDocumentCatalogTransport{
+		State: &v.State,
+	}
+	if v.Commit != nil {
+		commit := GetStudioSnapshotResultRepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentFolderToGetBriefResultRepositoryDocumentFolderTransport(v *highbay.RepositoryDocumentFolder) *GetBriefResultRepositoryDocumentFolderTransport {
+	res := &GetBriefResultRepositoryDocumentFolderTransport{
+		Folder: &v.Folder,
+		Count:  &v.Count,
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentWindowToGetBriefResultRepositoryDocumentWindowTransport(v *highbay.RepositoryDocumentWindow) *GetBriefResultRepositoryDocumentWindowTransport {
+	res := &GetBriefResultRepositoryDocumentWindowTransport{
+		Remaining:        &v.Remaining,
+		RemainingFolders: &v.RemainingFolders,
+	}
+	res.Catalog = encodeRepositoryDocumentCatalogToGetBriefResultRepositoryDocumentCatalogTransport(v.Catalog)
+	res.Folders = make([]*GetBriefResultRepositoryDocumentFolderTransport, len(v.Folders))
+	for i, val := range v.Folders {
+		if val == nil {
+			res.Folders[i] = nil
+			continue
+		}
+		res.Folders[i] = encodeRepositoryDocumentFolderToGetBriefResultRepositoryDocumentFolderTransport(val)
 	}
 
 	return res

@@ -71,7 +71,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   const evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale;
   const evaluatedTab = position.kind === "overview" || position.kind === "architecture" || position.kind === "contracts";
   const hasSourceFiles = Object.keys(snapshot.design_docs.source_files).length > 0;
-  const hasDesignDocs = snapshot.design_docs.files.length > 0;
+  const hasDesignDocs = snapshot.design_docs.files.length > 0 || (snapshot.repository_documents?.paths.length ?? 0) > 0;
   return (
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind} motionKey={position.kind}>
       {subject === undefined ? (
@@ -152,6 +152,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           {position.kind === "source" ? <SourceView snapshot={snapshot} position={position} address={address}
             request={request} onRefresh={onRefresh} onNavigate={onNavigate} /> : null}
           {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
+            request={request} onRefresh={onRefresh}
             flowAddress={subject === undefined || saved ? undefined :
               (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } })}
             onNavigate={onNavigate} onAsk={onQuestion === undefined ? undefined :

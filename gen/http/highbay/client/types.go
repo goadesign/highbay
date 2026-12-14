@@ -2248,6 +2248,9 @@ type GetBriefResponseBody struct {
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
 	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *RepositoryDocumentWindowResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
@@ -3164,6 +3167,13 @@ type ReviewVerificationResponseBody struct {
 	TestSource *VerificationTestSourceResponseBody `form:"test_source,omitempty" json:"test_source,omitempty" xml:"test_source,omitempty"`
 }
 
+// GetRepositoryDocumentResponseBody is the type of the "highbay" service
+// "get_repository_document" endpoint HTTP response body.
+type GetRepositoryDocumentResponseBody struct {
+	// Committed UTF-8 Markdown for the selected file.
+	Markdown *string `form:"markdown,omitempty" json:"markdown,omitempty" xml:"markdown,omitempty"`
+}
+
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body.
 type GetStudioSnapshotResponseBody struct {
@@ -3182,6 +3192,9 @@ type GetStudioSnapshotResponseBody struct {
 	AgreedPredecessors []*BuildAgreementResponseBody `form:"agreed_predecessors,omitempty" json:"agreed_predecessors,omitempty" xml:"agreed_predecessors,omitempty"`
 	// Repository HEAD commit when subject_kind is repository_head.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+	// Read-only repository Markdown paths at head_commit for the user in Current
+	// design.
+	RepositoryDocuments *RepositoryDocumentCatalogResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `form:"head_verified,omitempty" json:"head_verified,omitempty" xml:"head_verified,omitempty"`
@@ -10477,6 +10490,82 @@ type ReviewVerificationForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetRepositoryDocumentNotFoundResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "not_found" error.
+type GetRepositoryDocumentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetRepositoryDocumentConflictResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "conflict" error.
+type GetRepositoryDocumentConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetRepositoryDocumentUnprocessableResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetRepositoryDocumentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetRepositoryDocumentForbiddenResponseBody is the type of the "highbay"
+// service "get_repository_document" endpoint HTTP response body for the
+// "forbidden" error.
+type GetRepositoryDocumentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetStudioSnapshotNotFoundResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "not_found" error.
 type GetStudioSnapshotNotFoundResponseBody struct {
@@ -14179,6 +14268,41 @@ type RepositoryScopeResponseBody struct {
 	Strategy *string `form:"strategy,omitempty" json:"strategy,omitempty" xml:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *AdoptionServiceResponseBody `form:"service,omitempty" json:"service,omitempty" xml:"service,omitempty"`
+}
+
+// RepositoryDocumentWindowResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentWindowResponseBody struct {
+	// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+	Catalog *RepositoryDocumentCatalogResponseBody `form:"catalog,omitempty" json:"catalog,omitempty" xml:"catalog,omitempty"`
+	// Exact number of paths after the shown paths.
+	Remaining *int `form:"remaining,omitempty" json:"remaining,omitempty" xml:"remaining,omitempty"`
+	// Folders containing additional paths, up to 20 folders and 2 KiB in the
+	// serialized array.
+	Folders []*RepositoryDocumentFolderResponseBody `form:"folders,omitempty" json:"folders,omitempty" xml:"folders,omitempty"`
+	// Number of additional folders omitted from the folder counts.
+	RemainingFolders *int `form:"remaining_folders,omitempty" json:"remaining_folders,omitempty" xml:"remaining_folders,omitempty"`
+}
+
+// RepositoryDocumentCatalogResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentCatalogResponseBody struct {
+	// Commit whose paths are listed. Omitted when Git could not identify a commit.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Whether Git completed the listing.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
+	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
+}
+
+// RepositoryDocumentFolderResponseBody is used to define fields on response
+// body types.
+type RepositoryDocumentFolderResponseBody struct {
+	// Folder relative to the project folder, or . for the project folder itself.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// Additional paths directly in this folder.
+	Count *int `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
 }
 
 // TestRepairProgressResponseBody is used to define fields on response body
@@ -36253,6 +36377,9 @@ func NewGetBriefArchitectBriefOK(body *GetBriefResponseBody) *highbay.ArchitectB
 	if body.RepositoryScope != nil {
 		v.RepositoryScope = unmarshalRepositoryScopeResponseBodyToHighbayRepositoryScope(body.RepositoryScope)
 	}
+	if body.RepositoryDocuments != nil {
+		v.RepositoryDocuments = unmarshalRepositoryDocumentWindowResponseBodyToHighbayRepositoryDocumentWindow(body.RepositoryDocuments)
+	}
 	if body.Outcomes != nil {
 		v.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(body.Outcomes)
 	}
@@ -40139,6 +40266,76 @@ func NewReviewVerificationForbidden(body *ReviewVerificationForbiddenResponseBod
 	return v
 }
 
+// NewGetRepositoryDocumentResultOK builds a "highbay" service
+// "get_repository_document" endpoint result from a HTTP "OK" response.
+func NewGetRepositoryDocumentResultOK(body *GetRepositoryDocumentResponseBody) *highbay.GetRepositoryDocumentResult {
+	v := &highbay.GetRepositoryDocumentResult{
+		Markdown: *body.Markdown,
+	}
+
+	return v
+}
+
+// NewGetRepositoryDocumentNotFound builds a highbay service
+// get_repository_document endpoint not_found error.
+func NewGetRepositoryDocumentNotFound(body *GetRepositoryDocumentNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetRepositoryDocumentConflict builds a highbay service
+// get_repository_document endpoint conflict error.
+func NewGetRepositoryDocumentConflict(body *GetRepositoryDocumentConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetRepositoryDocumentUnprocessable builds a highbay service
+// get_repository_document endpoint unprocessable error.
+func NewGetRepositoryDocumentUnprocessable(body *GetRepositoryDocumentUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetRepositoryDocumentForbidden builds a highbay service
+// get_repository_document endpoint forbidden error.
+func NewGetRepositoryDocumentForbidden(body *GetRepositoryDocumentForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetStudioSnapshotStudioSnapshotOK builds a "highbay" service
 // "get_studio_snapshot" endpoint result from a HTTP "OK" response.
 func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *highbay.StudioSnapshot {
@@ -40173,6 +40370,9 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 			continue
 		}
 		v.AgreedPredecessors[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
+	}
+	if body.RepositoryDocuments != nil {
+		v.RepositoryDocuments = unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog(body.RepositoryDocuments)
 	}
 	v.Diagnostics = make([]*highbay.StudioDesignDiagnostic, len(body.Diagnostics))
 	for i, val := range body.Diagnostics {
@@ -45278,6 +45478,11 @@ func ValidateGetBriefResponseBody(body *GetBriefResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RepositoryDocuments != nil {
+		if err2 := validateRepositoryDocumentWindowResponseBody(body.RepositoryDocuments, "body.repository_documents"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Outcomes != nil {
 		if err2 := validateBriefOutcomesResponseBody(body.Outcomes, "body.outcomes"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -47607,6 +47812,15 @@ func ValidateReviewVerificationResponseBody(body *ReviewVerificationResponseBody
 	return
 }
 
+// ValidateGetRepositoryDocumentResponseBody runs the validations defined on
+// GetRepositoryDocumentResponseBody
+func ValidateGetRepositoryDocumentResponseBody(body *GetRepositoryDocumentResponseBody) (err error) {
+	if body.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return
+}
+
 // ValidateGetStudioSnapshotResponseBody runs the validations defined on
 // GetStudioSnapshotResponseBody
 func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) (err error) {
@@ -47711,6 +47925,11 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 			if err2 := validateBuildAgreementResponseBody(e, "body.agreed_predecessors[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.RepositoryDocuments != nil {
+		if err2 := validateRepositoryDocumentCatalogResponseBody(body.RepositoryDocuments, "body.repository_documents"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.RefreshState != nil {
@@ -58102,6 +58321,102 @@ func ValidateReviewVerificationNotImplementedResponseBody(body *ReviewVerificati
 // ValidateReviewVerificationForbiddenResponseBody runs the validations defined
 // on ReviewVerificationForbiddenResponseBody
 func ValidateReviewVerificationForbiddenResponseBody(body *ReviewVerificationForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRepositoryDocumentNotFoundResponseBody runs the validations
+// defined on GetRepositoryDocumentNotFoundResponseBody
+func ValidateGetRepositoryDocumentNotFoundResponseBody(body *GetRepositoryDocumentNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRepositoryDocumentConflictResponseBody runs the validations
+// defined on GetRepositoryDocumentConflictResponseBody
+func ValidateGetRepositoryDocumentConflictResponseBody(body *GetRepositoryDocumentConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRepositoryDocumentUnprocessableResponseBody runs the validations
+// defined on GetRepositoryDocumentUnprocessableResponseBody
+func ValidateGetRepositoryDocumentUnprocessableResponseBody(body *GetRepositoryDocumentUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRepositoryDocumentForbiddenResponseBody runs the validations
+// defined on GetRepositoryDocumentForbiddenResponseBody
+func ValidateGetRepositoryDocumentForbiddenResponseBody(body *GetRepositoryDocumentForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -70274,6 +70589,161 @@ func validateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody, path
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateRepositoryDocumentWindowResponseBody runs the validations defined on
+// RepositoryDocumentWindow
+func ValidateRepositoryDocumentWindowResponseBody(body *RepositoryDocumentWindowResponseBody) (err error) {
+	if body.Catalog == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog", "body"))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	if body.Folders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folders", "body"))
+	}
+	if body.RemainingFolders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_folders", "body"))
+	}
+	if body.Catalog != nil {
+		if err2 := validateRepositoryDocumentCatalogResponseBody(body.Catalog, "body.catalog"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *body.Remaining, 0, true))
+		}
+	}
+	for _, e := range body.Folders {
+		if e != nil {
+			if err2 := validateRepositoryDocumentFolderResponseBody(e, "body.folders[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.RemainingFolders != nil {
+		if *body.RemainingFolders < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_folders", *body.RemainingFolders, 0, true))
+		}
+	}
+	return
+}
+
+// validateRepositoryDocumentWindowResponseBody checks RepositoryDocumentWindow
+// and reports errors using the path supplied by its caller
+func validateRepositoryDocumentWindowResponseBody(body *RepositoryDocumentWindowResponseBody, path string) (err error) {
+	if body.Catalog == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog", path))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", path))
+	}
+	if body.Folders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folders", path))
+	}
+	if body.RemainingFolders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_folders", path))
+	}
+	if body.Catalog != nil {
+		if err2 := validateRepositoryDocumentCatalogResponseBody(body.Catalog, path+".catalog"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".remaining", *body.Remaining, 0, true))
+		}
+	}
+	for _, e := range body.Folders {
+		if e != nil {
+			if err2 := validateRepositoryDocumentFolderResponseBody(e, path+".folders[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.RemainingFolders != nil {
+		if *body.RemainingFolders < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".remaining_folders", *body.RemainingFolders, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryDocumentCatalogResponseBody runs the validations defined
+// on RepositoryDocumentCatalog
+func ValidateRepositoryDocumentCatalogResponseBody(body *RepositoryDocumentCatalogResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "listed" || *body.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return
+}
+
+// validateRepositoryDocumentCatalogResponseBody checks
+// RepositoryDocumentCatalog and reports errors using the path supplied by its
+// caller
+func validateRepositoryDocumentCatalogResponseBody(body *RepositoryDocumentCatalogResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "listed" || *body.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateRepositoryDocumentFolderResponseBody runs the validations defined on
+// RepositoryDocumentFolder
+func ValidateRepositoryDocumentFolderResponseBody(body *RepositoryDocumentFolderResponseBody) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 1, true))
+		}
+	}
+	return
+}
+
+// validateRepositoryDocumentFolderResponseBody checks RepositoryDocumentFolder
+// and reports errors using the path supplied by its caller
+func validateRepositoryDocumentFolderResponseBody(body *RepositoryDocumentFolderResponseBody, path string) (err error) {
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", path))
+	}
+	if body.Count != nil {
+		if *body.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".count", *body.Count, 1, true))
+		}
 	}
 	return
 }

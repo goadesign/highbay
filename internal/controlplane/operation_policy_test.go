@@ -252,6 +252,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"report_tests_finished":          {CallerTestWriter},
 		"get_studio_snapshot":            designReads,
 		"get_studio_source_index":        {CallerUser},
+		"get_repository_document":        {CallerUser},
 		"submit_design_update":           {CallerUser},
 		"open_design_document":           {CallerUser},
 		"cancel_design_update":           {CallerUser},
