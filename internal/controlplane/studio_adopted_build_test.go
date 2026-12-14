@@ -158,7 +158,7 @@ type Service = beta.Service
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(repo, root)
 	require.NoError(t, err)
-	generated, err := cp.evaluator.GenerateRepository(t.Context(), root,
+	generated, _, err := cp.evaluator.GenerateRepository(t.Context(), root,
 		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)})
 	require.NoError(t, err)
 	_, err = genpublish.Publish(t.Context(), root, generated)
@@ -567,21 +567,23 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		require.Equal(t, started.OpID, result.OpID)
 		require.Equal(t, storyRefreshStateFailed, result.State)
 		require.NotNil(t, result.Diagnostic)
-		assert.Equal(t, "gen/highbay_manifest.json was written by an earlier Highbay version without file digests. "+
-			"Move it outside the project and keep your service commands and dependency files in place. "+
-			"If the manifest is tracked, commit its removal before retrying.", *result.Diagnostic)
+		assert.Contains(t, *result.Diagnostic, "Run highbay gen in the project folder once")
+		assert.Contains(t, *result.Diagnostic, "call update_draft and refresh_story")
 	})
 
 	t.Run("old inventory recovery reaches the person and the Architect", func(t *testing.T) {
 		// A draft pins the project commit when it is first materialized.
 		// Start with a fresh workspace so this operation reads this inventory.
 		repo, cp, _, _, _ := adoptedStudioBuildProject(t)
+		currentInventory, err := os.ReadFile(filepath.Join(repo, importguard.InventoryPath))
+		require.NoError(t, err)
 		writeWorkspaceFiles(t, repo, map[string]string{
 			importguard.InventoryPath: `{"alpha":{"service_package":"gen/alpha","generated":[],"clients":[]}}`,
 		})
 		productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
 		productionBuildGit(t, repo, "commit", "-m", "Record the earlier service inventory")
-		readDraftForTest(t, cp)
+		card := saveProposedCardFixture(t, cp, studioOwner, "older-inventory", "Add refunds", studioCP1Analysis())
+		before, provenance := readDraftForTest(t, cp)
 		guide := asCaller(studioOwner, CallerGuide)
 		started, err := cp.RefreshStory(guide)
 		require.NoError(t, err)
@@ -596,11 +598,34 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
 		require.Equal(t, started.OpID, result.OpID)
 		require.Equal(t, storyRefreshStateFailed, result.State)
-		assert.Contains(t, derefStr(result.Diagnostic), "Run highbay gen in the project module")
-		wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
-		state, diagnostic := cp.storyOpStateAt(studioOwner, wsDir, wsDev, wsIno)
-		assert.Equal(t, storyRefreshStateFailed, state)
-		assert.Equal(t, "Highbay needs to update this project's service list once. Ask the Architect to run the update.", diagnostic)
+		assert.Contains(t, derefStr(result.Diagnostic), "Tell the person to run the command and commit it. Do not run it yourself.")
+		assert.Contains(t, derefStr(result.Diagnostic), "call update_draft and refresh_story")
+		proposal, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerUser),
+			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, storyRefreshStateFailed, proposal.RefreshState)
+		assert.True(t, slices.ContainsFunc(proposal.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
+			return d.Message == "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then refresh."
+		}))
+
+		// The person commits the regenerated inventory while the Architect has
+		// an unsaved specification edit in the draft.
+		const doc = "docs/design/alpha.md"
+		edited := before[doc] + "\nRecord which gateway received the call.\n"
+		writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), map[string]string{doc: edited})
+		writeWorkspaceFiles(t, repo, map[string]string{importguard.InventoryPath: string(currentInventory)})
+		productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
+		productionBuildGit(t, repo, "commit", "-m", "Publish the current service inventory")
+		updated, err := cp.UpdateDraft(guide)
+		require.NoError(t, err)
+		require.Empty(t, updated.ToCorrect)
+		refreshed := mustRefreshStory(t, cp, guide)
+		assert.True(t, slices.ContainsFunc(refreshed.ServicePlacements, func(p *genhighbay.ServicePlacement) bool {
+			return p.ServiceKey == "alpha" && derefStr(p.CommandDir) == "services/alpha-api/cmd/run"
+		}))
+		after, next := readDraftForTest(t, cp)
+		assert.Equal(t, provenance.Start, next.Start)
+		assert.Equal(t, edited, after[doc])
 	})
 }
 

@@ -116,8 +116,9 @@ type (
 		// diagnostic holds the safe failure or timeout message when state is
 		// storyRefreshStateFailed.
 		diagnostic string
-		// inventoryOutdated identifies a failed read that needs regeneration.
-		inventoryOutdated bool
+		// generationOutdated identifies a published record that needs a
+		// one-time update in the project folder.
+		generationOutdated bool
 		// cancel ends this operation's evaluation context when superseded.
 		cancel context.CancelFunc
 		// done is closed after runStoryRefresh stores this operation's final state.
@@ -126,6 +127,8 @@ type (
 )
 
 const (
+	// generationUpgradeForPerson is the next action for an older published record.
+	generationUpgradeForPerson = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then refresh."
 	// storyRefreshStateNone reports that no Story refresh has run yet for the
 	// owner and bound workspace in this server process.
 	storyRefreshStateNone = "none"
@@ -380,7 +383,7 @@ func (c *ControlPlane) runStoryRefresh(
 		op.stories = nil
 		op.systemEval = sysEval
 		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
-		op.inventoryOutdated = !timedOut && errors.Is(err, importguard.ErrServiceLocationsMissing)
+		op.generationOutdated = !timedOut && needsGenerationUpgrade(err)
 		return
 	}
 	if sysEval.Outcome == designeval.OutcomeFailed {
@@ -799,17 +802,21 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 		}
 		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
 	}
-	var manifest *genpublish.ManifestWithoutDigestsError
-	if errors.As(err, &manifest) {
-		return manifest.Error()
-	}
-	if errors.Is(err, importguard.ErrServiceLocationsMissing) {
-		return "The project's service inventory predates recorded service locations. Run highbay gen in the project module, commit the updated inventory, and refresh the draft."
+	if needsGenerationUpgrade(err) {
+		return generationUpgradeForPerson + " Tell the person to run the command and commit it. Do not run it yourself. After they commit, call update_draft and refresh_story."
 	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest
 	}
 	return diag
+}
+
+// needsGenerationUpgrade translates both older publication records to the
+// same one-time project action while leaving interrupted writes separate.
+func needsGenerationUpgrade(err error) bool {
+	var manifest *genpublish.ManifestWithoutDigestsError
+	return errors.Is(err, importguard.ErrServiceLocationsMissing) ||
+		errors.As(err, &manifest) && manifest.IsPublished()
 }
 
 // newStoryRefreshOpID returns a 32-character lowercase hex identifier.

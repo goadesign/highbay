@@ -49,7 +49,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 func TestPublishRejectsInvalidOutputBeforeWriting(t *testing.T) {
 	for _, name := range []string{
 		"go.mod", "go.sum", "outside.go", "../escape.go", "/gen/a.go", "gen",
-		"gen/", "gen/../a.go", "gen/a/../b.go", "gen//a.go", "gen/a\x00.go",
+		"gen/", "gen/../a.go", "gen/a/../b.go", "gen//a.go", "gen/a\x00.go", LegacyManifestArchivePath,
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir, root := moduleRoot(t)
@@ -68,6 +68,33 @@ func TestPublishRejectsInvalidOutputBeforeWriting(t *testing.T) {
 			assert.Empty(t, leftoverStages(root))
 		})
 	}
+}
+
+// TestPublishKeepsAnOlderManifestEditedDuringExchange protects bytes written
+// by another editor after the upgrade prepared its archive.
+func TestPublishKeepsAnOlderManifestEditedDuringExchange(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const original = "[\"diagram/design.json\"]\n"
+	const edited = "[\"diagram/design.json\",\"AGENTS_QUICKSTART.md\"]\n"
+	layout(t, dir, map[string]string{ManifestPath: original})
+	_, _, upgrade, err := GenerationServiceOwnership(root)
+	require.NoError(t, err)
+	require.NotNil(t, upgrade)
+	exchangeNames = func(sourceFD int, source string, targetFD int, target string) error {
+		if err := root.WriteFile(ManifestPath, []byte(edited), 0o644); err != nil {
+			return err
+		}
+		return defaultExchangeNames(sourceFD, source, targetFD, target)
+	}
+	t.Cleanup(func() { exchangeNames = defaultExchangeNames })
+	result, err := upgrade.Publish(t.Context(), root, generatedFiles)
+	require.ErrorContains(t, err, "kept the previous gen/")
+	assert.Equal(t, LegacyManifestArchivePath, result.ArchivedManifest)
+	left := leftoverStages(root)
+	require.Len(t, left, 1)
+	retained := files(t, dir, ".")
+	assert.Equal(t, original, retained[LegacyManifestArchivePath])
+	assert.Equal(t, edited, retained[filepath.ToSlash(filepath.Join(left[0], ManifestPath))])
 }
 
 // TestPublishCancellationLeavesGenUntouched checks that cancellation prevents
@@ -419,7 +446,7 @@ func TestPublishFinishesPruningServiceComposition(t *testing.T) {
 	})
 	require.NoError(t, err)
 	next := map[string][]byte{"gen/orders/service.go": []byte("package orders\n")}
-	side, err := planSidePublication(root, next)
+	side, err := planSidePublication(root, next, nil)
 	require.NoError(t, err)
 	require.NoError(t, side.prepare(root))
 	require.NoError(t, root.Remove(ManifestPath))
@@ -440,7 +467,7 @@ func TestPublishFinishesInitialServiceComposition(t *testing.T) {
 		main:         []byte("package main\nfunc main() {}\n"),
 		dependencies: []byte("package worker\ntype Dependencies struct{}\n"),
 	}
-	side, err := planSidePublication(root, generated)
+	side, err := planSidePublication(root, generated, nil)
 	require.NoError(t, err)
 	require.NoError(t, side.prepare(root))
 	require.NoError(t, root.MkdirAll("gen", 0o700))

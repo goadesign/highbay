@@ -56,17 +56,18 @@ func (snapshot ModuleSnapshot) HasC4ServiceDesign() bool {
 // regenerates the files that owner has asked Highbay to generate.
 func (e *Evaluator) GenerateRepository(
 	ctx context.Context, root *os.Root, snapshot ModuleSnapshot,
-) (map[string][]byte, error) {
-	if !snapshot.HasC4ServiceDesign() {
-		return e.Generate(ctx, snapshot)
-	}
-	managed, outputs, err := genpublish.ServiceOwnership(root)
+) (map[string][]byte, *genpublish.ManifestUpgrade, error) {
+	managed, outputs, upgrade, err := genpublish.GenerationServiceOwnership(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if !snapshot.HasC4ServiceDesign() {
+		generated, err := e.Generate(ctx, snapshot)
+		return generated, upgrade, err
 	}
 	raw, err := root.ReadFile(importguard.InventoryPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+		return nil, nil, err
 	}
 	var published map[string]importguard.ServiceLocation
 	designOnly := false
@@ -79,24 +80,24 @@ func (e *Evaluator) GenerateRepository(
 			// Replace the earlier file using current packages and publication
 			// digests. The earlier format supplies no placement facts.
 		default:
-			return nil, err
+			return nil, nil, err
 		}
-	} else {
+	} else if upgrade == nil {
 		application, err := hasWorkingApplicationGo(root)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		designOnly = !application
 	}
 	packages, err := ReadProjectPackages(ctx, root.Name())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	workingDir, err := filepath.Abs(root.Name())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return e.generateSources(ctx, snapshot, studioGeneration{
+	generated, err := e.generateSources(ctx, snapshot, studioGeneration{
 		composition:  projectComposition,
 		workingDir:   workingDir,
 		priorOutputs: outputs,
@@ -105,6 +106,7 @@ func (e *Evaluator) GenerateRepository(
 			UnpublishedDesignOnly: designOnly,
 		},
 	})
+	return generated, upgrade, err
 }
 
 // generateSources holds an evaluator slot until generation releases its staged inputs.
