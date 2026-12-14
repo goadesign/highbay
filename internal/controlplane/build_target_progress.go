@@ -128,7 +128,7 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 		if i := slices.IndexFunc(scenarios, func(s designeval.StoryScenario) bool { return s.Scenario == scenario.ID }); i >= 0 {
 			failure.FlowKey = &scenarios[i].Key
 		}
-		if services := matchScenarioServicePaths(build.Slices, scenario); len(services) == 1 {
+		if services := matchScenarioServicePaths(build.Slices, run.Request.StoryContext.ServiceLocations, scenario); len(services) == 1 {
 			for service := range services {
 				if slices.Contains(run.Request.StoryContext.CheckedServices, service) {
 					failure.ServiceKey = &service

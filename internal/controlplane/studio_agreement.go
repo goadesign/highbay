@@ -285,13 +285,22 @@ func computeStudioAgreementReadiness(
 				t := *d.TargetKey
 				target = &t
 			}
+			message := fmt.Sprintf(
+				"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
+				d.Code, d.Message,
+			)
+			if d.Code == "service_location" {
+				serviceName := "this service"
+				for _, service := range base.systemEval.ServiceContracts {
+					if service.ServiceKey == derefStr(target) {
+						serviceName = service.Title
+						break
+					}
+				}
+				message = fmt.Sprintf("The Architect needs to confirm where %s runs before Agreement.", serviceName)
+			}
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
-				Kind:      "diagnostic",
-				TargetKey: target,
-				Message: fmt.Sprintf(
-					"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
-					d.Code, d.Message,
-				),
+				Kind: "diagnostic", TargetKey: target, Message: message,
 			})
 		}
 		for _, d := range specBlockers {

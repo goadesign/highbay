@@ -179,7 +179,7 @@ type (
 
 	// sliceAssignment tracks one affected service slice in a Studio build.
 	sliceAssignment struct {
-		// ServiceKey is the service key under services/<service_key>/.
+		// ServiceKey names the service in the agreed design.
 		ServiceKey string `json:"service_key"`
 		// State is "queued", "active", "needs_changes", or "checked".
 		State string `json:"state"`

@@ -30,6 +30,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	suitecmd "github.com/goadesign/highbay/verify/suite"
@@ -771,10 +772,15 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 
 	// 2. scanSliceServicePaths non-identifier prefix boundary check (including
 	// overlapping self-prefix when serviceKey itself is "services").
-	assert.Empty(t, scanSliceServicePaths(saved.Slices, "external_services/intake/stub.go", "my-services/triage/mock.go"))
-	assert.Equal(t, map[string]bool{"intake": true}, scanSliceServicePaths(saved.Slices, "/repo/services/intake/handler.go"))
-	assert.Equal(t, map[string]bool{"intake": true}, scanSliceServicePaths(saved.Slices, "external_services/intake/x and services/intake/handler.go"))
-	assert.Equal(t, map[string]bool{"services": true}, scanSliceServicePaths([]sliceAssignment{{ServiceKey: "services"}}, "external_services/services/services/handler.go"))
+	locations := map[string]importguard.ServiceLocation{
+		"intake":   importguard.HighbayServiceLocation("intake"),
+		"triage":   importguard.HighbayServiceLocation("triage"),
+		"services": importguard.HighbayServiceLocation("services"),
+	}
+	assert.Empty(t, scanSliceServicePaths(saved.Slices, locations, "external_services/intake/stub.go", "my-services/triage/mock.go"))
+	assert.Equal(t, map[string]bool{"intake": true}, scanSliceServicePaths(saved.Slices, locations, "/repo/services/intake/handler.go"))
+	assert.Equal(t, map[string]bool{"intake": true}, scanSliceServicePaths(saved.Slices, locations, "external_services/intake/x and services/intake/handler.go"))
+	assert.Equal(t, map[string]bool{"services": true}, scanSliceServicePaths([]sliceAssignment{{ServiceKey: "services"}}, locations, "external_services/services/services/handler.go"))
 
 	// 3. Unknown Area container, unresolved Dispatch pool job, and empty Publish
 	// topic all fail closed (fall back to all slices).

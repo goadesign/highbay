@@ -9,6 +9,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -25,10 +26,26 @@ import (
 // moduleImports identifies packages in the main module and its explicit
 // in-module replacements. A replacement does not grant access to another
 // service or to private generated packages.
-type moduleImports struct {
-	main  string
-	local map[string]string
-}
+type (
+	moduleImports struct {
+		main  string
+		local map[string]string
+		// services resolves actual package roots to their logical service key.
+		services map[string]string
+		// commands associates an exact project-owned command package with a service.
+		commands map[string]string
+	}
+
+	// importScope distinguishes business code from the packages that wire its
+	// transports and dependencies.
+	importScope uint8
+)
+
+const (
+	businessScope importScope = iota
+	generatedWiringScope
+	projectWiringScope
+)
 
 // checkReplacementPackages verifies the root module resolves each changed
 // package to the directory it will inspect and test.
@@ -75,7 +92,7 @@ func checkReplacementPackages(
 
 // readModuleImports identifies the main module and the in-module replacements
 // declared at the root whose sources the guard may inspect.
-func readModuleImports(root *os.Root) (moduleImports, error) {
+func readModuleImports(root *os.Root, inventory Inventory) (moduleImports, error) {
 	if info, err := root.Lstat("go.mod"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 		return moduleImports{}, errors.New("checked go.mod is a symbolic link")
 	}
@@ -90,7 +107,17 @@ func readModuleImports(root *os.Root) (moduleImports, error) {
 	if manifest.Module == nil {
 		return moduleImports{}, errors.New("the checked go.mod must declare a module path")
 	}
-	modules := moduleImports{main: manifest.Module.Mod.Path, local: make(map[string]string)}
+	modules := moduleImports{
+		main: manifest.Module.Mod.Path, local: make(map[string]string),
+		services: make(map[string]string, len(inventory)),
+		commands: make(map[string]string),
+	}
+	for key, service := range inventory {
+		modules.services[service.Implementation] = key
+		if service.Composition == ProjectComposition {
+			modules.commands[service.Command] = key
+		}
+	}
 	for _, r := range manifest.Replace {
 		if dir, inside := gomod.LocalReplacementDir(r.New.Path); r.New.Version == "" && inside {
 			modules.local[r.Old.Path] = dir
@@ -107,36 +134,64 @@ func checkServiceSources(
 	if info, err := root.Lstat("services"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 		return nil, errors.New("service directory services is a symbolic link")
 	}
+	serviceDirs := map[string]bool{"services": true}
+	for dir := range modules.services {
+		if !strings.HasPrefix(dir, "services/") {
+			serviceDirs[dir] = true
+		}
+	}
+	for dir := range modules.commands {
+		if !strings.HasPrefix(dir, "services/") {
+			covered := false
+			for parent := dir; parent != "."; parent = path.Dir(parent) {
+				if serviceDirs[parent] {
+					covered = true
+					break
+				}
+			}
+			if !covered {
+				serviceDirs[dir] = false
+			}
+		}
+	}
 	var findings []Finding
-	err := fs.WalkDir(root.FS(), "services", func(name string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			if name == "services" && errors.Is(walkErr, fs.ErrNotExist) {
+	for _, dir := range slices.Sorted(maps.Keys(serviceDirs)) {
+		recursive := serviceDirs[dir]
+		err := fs.WalkDir(root.FS(), dir, func(name string, entry fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				if name == "services" && errors.Is(walkErr, fs.ErrNotExist) {
+					return nil
+				}
+				return walkErr
+			}
+			if entry.IsDir() {
+				if !recursive && name != dir || name != "." && isSkippedPackageName(entry.Name()) {
+					return fs.SkipDir
+				}
+				if name != "." {
+					if _, err := root.Lstat(path.Join(name, "go.mod")); err == nil {
+						return fs.SkipDir
+					} else if !errors.Is(err, fs.ErrNotExist) {
+						return err
+					}
+				}
 				return nil
 			}
-			return walkErr
-		}
-		if entry.IsDir() {
-			if isSkippedPackageName(entry.Name()) {
-				return fs.SkipDir
+			if entry.Type()&fs.ModeSymlink != 0 {
+				return symlinks.validate(name)
 			}
-			if _, err := root.Lstat(path.Join(name, "go.mod")); err == nil {
-				return fs.SkipDir
-			} else if !errors.Is(err, fs.ErrNotExist) {
+			if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
+				issues, err := checkServiceSource(root, modules, name, inventory)
+				findings = append(findings, issues...)
 				return err
 			}
 			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
-		if entry.Type()&fs.ModeSymlink != 0 {
-			return symlinks.validate(name)
-		}
-		if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
-			issues, err := checkServiceSource(root, modules, name, inventory)
-			findings = append(findings, issues...)
-			return err
-		}
-		return nil
-	})
-	return findings, err
+	}
+	return findings, nil
 }
 
 // checkReplacementSources checks every Go file in the changed package,
@@ -158,7 +213,7 @@ func checkReplacementSources(
 		if !entry.Type().IsRegular() {
 			return nil, fmt.Errorf("replacement source %s must be a regular file", name)
 		}
-		if key, _, owned := servicePath(pkg.Directory); owned && (serviceKey == "" || key == serviceKey) {
+		if key, _, owned := modules.serviceAt(pkg.Directory); owned && (serviceKey == "" || key == serviceKey) {
 			issues, err := checkServiceSource(root, modules, name, inventory)
 			if err != nil {
 				return nil, err
@@ -179,7 +234,7 @@ func checkReplacementSources(
 			if err != nil {
 				return nil, err
 			}
-			if rel, within := modules.directory(imported); within && protectedModuleDirectory(rel) {
+			if rel, within := modules.directory(imported); within && modules.protectedModuleDirectory(rel) {
 				findings = append(findings, Finding{Package: pkg.Directory, File: name,
 					Message: fmt.Sprintf("replacement package imports %s from the main module's service or contract tree", imported)})
 			}
@@ -197,7 +252,7 @@ func isSkippedPackageName(name string) bool {
 // checkServiceSource classifies one source file and validates all its imports.
 func checkServiceSource(root *os.Root, modules moduleImports, name string, inventory Inventory) ([]Finding, error) {
 	rel := path.Dir(name)
-	key, local, valid := servicePath(rel)
+	key, local, valid := modules.serviceAt(rel)
 	service, known := inventory[key]
 	issue := func(msg string) Finding { return Finding{Package: rel, File: name, Message: msg} }
 	if !valid || !known {
@@ -231,14 +286,20 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 	if err != nil {
 		return nil, fmt.Errorf("read source imports: %w", err)
 	}
-	wiring = wiring || local == "cmd/"+key && file.Name.Name == "main"
+	var scope importScope
+	switch {
+	case service.Composition == ProjectComposition && rel == service.Command:
+		scope = projectWiringScope
+	case wiring || rel == service.Command && file.Name.Name == "main":
+		scope = generatedWiringScope
+	}
 	var findings []Finding
 	for _, spec := range file.Imports {
 		imported, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
 			return nil, fmt.Errorf("read import in %s: %w", name, err)
 		}
-		if msg := checkImport(imported, modules, key, local, service, wiring); msg != "" {
+		if msg := checkImport(imported, modules, key, local, service, scope); msg != "" {
 			findings = append(findings, issue(msg))
 		}
 	}
@@ -247,14 +308,19 @@ func checkServiceSource(root *os.Root, modules moduleImports, name string, inven
 
 // checkImport enforces one dependency at its authored source. Business files
 // can reach only their own service tree and exact generated contract packages.
-func checkImport(imported string, modules moduleImports, key, local string, service Service, wiring bool) string {
+func checkImport(imported string, modules moduleImports, key, local string, service Service, scope importScope) string {
 	dependency, relative := modules.directory(imported)
 	if relative {
-		other, importedLocal, isService := servicePath(dependency)
+		other, importedLocal, declared := modules.serviceAt(dependency)
+		_, fallbackLocal, belowServices := servicePath(dependency)
+		if !declared {
+			importedLocal = fallbackLocal
+		}
+		isService := declared || belowServices
 		authored := isDesign(dependency) || dependency == "diagram" || strings.HasPrefix(dependency, "diagram/")
 		switch {
-		case isService && other != key && !(isDesign(local) && isDesign(importedLocal)):
-			return fmt.Sprintf("imports %s from another service. Call it through services/%s/clients", imported, key)
+		case isService && (!declared || other != key) && !(isDesign(local) && isDesign(importedLocal)):
+			return fmt.Sprintf("imports %s from another service. Call it through %s/clients", imported, service.Implementation)
 		case !isDesign(local) && (authored || isService && isDesign(importedLocal)):
 			return fmt.Sprintf("imports authored design package %s. Runtime code uses the generated contract", imported)
 		case (isService || authored || dependency == "gen" || strings.HasPrefix(dependency, "gen/")) &&
@@ -263,16 +329,19 @@ func checkImport(imported string, modules moduleImports, key, local string, serv
 		case isService || authored:
 			return ""
 		case dependency == "gen" || strings.HasPrefix(dependency, "gen/"):
-			if wiring || dependency == service.ServicePackage ||
+			if scope != businessScope || dependency == service.ServicePackage ||
 				strings.HasPrefix(dependency, service.ServicePackage+"/") || slices.Contains(service.Generated, dependency) {
 				return ""
 			}
 			return fmt.Sprintf("imports generated package %s outside this service's contract. Use a declared client", imported)
 		default:
+			if scope == projectWiringScope {
+				return ""
+			}
 			return fmt.Sprintf("imports module package %s outside this service's directory and generated contract", imported)
 		}
 	}
-	if !wiring && (imported == "goa.design/pulse" || strings.HasPrefix(imported, "goa.design/pulse/")) {
+	if scope == businessScope && (imported == "goa.design/pulse" || strings.HasPrefix(imported, "goa.design/pulse/")) {
 		return fmt.Sprintf("imports %s directly. Use the service's generated Pulse client", imported)
 	}
 	return ""
@@ -286,7 +355,7 @@ func (m moduleImports) directory(imported string) (string, bool) {
 		return "", true
 	}
 	rel, within := strings.CutPrefix(imported, m.main+"/")
-	if within && protectedModuleDirectory(rel) {
+	if within && m.protectedModuleDirectory(rel) {
 		return rel, true
 	}
 	var best, physical string
@@ -300,13 +369,30 @@ func (m moduleImports) directory(imported string) (string, bool) {
 		}
 	}
 	if best != "" {
-		return physical, protectedModuleDirectory(physical)
+		return physical, m.protectedModuleDirectory(physical)
 	}
 	return rel, within
 }
 
-// protectedModuleDirectory identifies the main module's architectural trees.
-func protectedModuleDirectory(rel string) bool {
+// serviceAt classifies a path by its recorded service root. Undeclared
+// folders beneath services stay inside the service import boundary.
+func (m moduleImports) serviceAt(rel string) (key, local string, found bool) {
+	if key, known := m.commands[rel]; known {
+		return key, "cmd", true
+	}
+	for dir := rel; dir != "."; dir = path.Dir(dir) {
+		if key, known := m.services[dir]; known {
+			local := strings.TrimPrefix(strings.TrimPrefix(rel, dir), "/")
+			return key, local, true
+		}
+	}
+	return "", "", false
+}
+
+// protectedModuleDirectory identifies the service and contract trees that
+// packages reached through local replacements cannot bypass.
+func (m moduleImports) protectedModuleDirectory(rel string) bool {
+	_, _, service := m.serviceAt(rel)
 	first, _, _ := strings.Cut(rel, "/")
-	return first == "services" || first == "gen" || first == "design" || first == "diagram"
+	return service || first == "services" || first == "gen" || first == "design" || first == "diagram"
 }

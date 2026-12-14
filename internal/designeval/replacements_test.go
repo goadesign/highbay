@@ -152,7 +152,7 @@ func TestStageLocalReplacementsSelectsMainModulePackages(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(dest, "shared", "unused"))
 
 	deps := map[string]string{"./" + shared: SnapshotDigest(inputs.mainPackages[shared])}
-	assert.Equal(t, []string{shared}, ReadOnlyDesignPackages(deps, "orders"))
+	assert.Equal(t, []string{shared}, ReadOnlyDesignPackages(deps, "services/orders"))
 	changed, err := ChangedBuildBasePackage(t.Context(), t.TempDir(), SourceFromRoot(root), deps)
 	require.NoError(t, err)
 	assert.Empty(t, changed)
@@ -165,13 +165,13 @@ func TestStageLocalReplacementsSelectsMainModulePackages(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, nextRoot.Close()) })
 	beforeSource, afterSource := SourceFromRoot(root), SourceFromRoot(nextRoot)
-	edit, err := ChangedDesignPackage(t.Context(), t.TempDir(), beforeSource, afterSource, deps, "orders", []string{nested})
+	edit, err := ChangedDesignPackage(t.Context(), t.TempDir(), beforeSource, afterSource, deps, "services/orders", []string{nested})
 	require.NoError(t, err)
 	assert.Nil(t, edit, "a child package outside the design closure stays editable")
 
 	newAsset := shared + "/assets/extra.yaml"
 	require.NoError(t, stageSnapshot(checkout, map[string]string{newAsset: "allow: false\n"}))
-	edit, err = ChangedDesignPackage(t.Context(), t.TempDir(), beforeSource, afterSource, deps, "orders", []string{newAsset})
+	edit, err = ChangedDesignPackage(t.Context(), t.TempDir(), beforeSource, afterSource, deps, "services/orders", []string{newAsset})
 	require.NoError(t, err)
 	assert.Equal(t, &DesignPackageEdit{Package: shared, File: newAsset}, edit)
 	changed, err = ChangedBuildBasePackage(t.Context(), t.TempDir(), afterSource, deps)

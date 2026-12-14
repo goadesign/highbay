@@ -38,8 +38,13 @@ func TestBuilderAssignmentReportsInterruptedReplay(t *testing.T) {
 	productionBuildGit(t, copyDir, "commit", "-m", "Keep the Builder's work")
 	originalTip := productionBuildGit(t, copyDir, "rev-parse", "HEAD")
 	const baseFile = "new-base.txt"
-	writeWorkspaceFiles(t, project, map[string]string{baseFile: "new base\n"})
-	productionBuildGit(t, repo, "add", "--", baseFile)
+	const inventory = "gen/highbay_imports.json"
+	writeWorkspaceFiles(t, project, map[string]string{
+		baseFile: "new base\n",
+		inventory: `{"shop":{"service_package":"gen/shop","composition":"highbay","implementation_dir":"services/shop",
+			"command_dir":"services/shop/cmd/shop","generated":[],"clients":[]}}`,
+	})
+	productionBuildGit(t, repo, "add", "--", baseFile, inventory)
 	productionBuildGit(t, repo, "commit", "-m", "Advance the shared base")
 	newBase := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	productionBuildGit(t, repo, "branch", testwriter.BaseBranch(saved.Number, 1), newBase)

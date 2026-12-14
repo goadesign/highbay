@@ -48,6 +48,8 @@ type (
 		prefix string
 		// importInventory holds immutable gen/highbay_imports.json bytes from baseCommit.
 		importInventory []byte
+		// location pins the service's implementation and composition paths.
+		location importguard.ServiceLocation
 		// baseGoMod holds immutable go.mod bytes from baseCommit so check_project
 		// never runs package type-checking against a tampered working-tree go.mod.
 		baseGoMod []byte
@@ -67,42 +69,75 @@ type (
 // maxSliceFailureMessageBytes bounds the saved summary returned on assignment reads.
 const maxSliceFailureMessageBytes = 512
 
-// sliceTestTargets returns the Go package patterns check_project and additive
-// Studio update_dependencies operate on inside modRoot when SliceServiceKey is
-// set, excluding sibling services under services/<other>/, authored DSL
-// packages, and the Tester's eval/ module.
-func sliceTestTargets(modRoot, sliceServiceKey string) []string {
-	if sliceServiceKey == "" {
-		return []string{"./..."}
+// sliceTestTargets selects the assigned implementation, its main package,
+// and the project's shared packages. It leaves sibling services to their
+// own Builders even when their directories share a common parent.
+func sliceTestTargets(modRoot, serviceKey string, inventory importguard.Inventory) []string {
+	service := inventory[serviceKey]
+	targets := []string{"./" + service.Implementation + "/..."}
+	command := service.Command
+	if command != "" && command != "." && command != service.Implementation &&
+		!strings.HasPrefix(command, service.Implementation+"/") {
+		targets = append(targets, "./"+command)
 	}
-	targets := []string{"./services/" + sliceServiceKey + "/..."}
-	entries, err := os.ReadDir(modRoot)
+	excluded := []string{"services", "eval", "design", "diagram", "docs", "skills", "ui"}
+	for _, service := range inventory {
+		excluded = append(excluded, service.Implementation)
+		if service.Command != "" && service.Command != "." {
+			excluded = append(excluded, service.Command)
+		}
+	}
+	shared := sharedSliceTestTargets(modRoot, ".", excluded)
+	if len(shared) > 0 && shared[0] == "." {
+		return append(append([]string{"."}, targets...), shared[1:]...)
+	}
+	return append(targets, shared...)
+}
+
+// sharedSliceTestTargets uses a recursive Go pattern only when that pattern
+// cannot include another service's implementation or command.
+func sharedSliceTestTargets(modRoot, relative string, excluded []string) []string {
+	if slices.Contains(excluded, relative) {
+		return nil
+	}
+	dir := filepath.Join(modRoot, filepath.FromSlash(relative))
+	if relative != "." {
+		if !slices.ContainsFunc(excluded, func(scope string) bool {
+			return strings.HasPrefix(scope, relative+"/")
+		}) {
+			if dirHasGoFiles(dir) {
+				return []string{"./" + relative + "/..."}
+			}
+			return nil
+		}
+		if _, err := os.Lstat(filepath.Join(dir, "go.mod")); !errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+	}
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return targets
+		return nil
 	}
-	hasRootGo := false
+	var targets []string
+	hasLocalGo := false
 	for _, entry := range entries {
 		name := entry.Name()
 		if !entry.IsDir() {
 			if strings.HasSuffix(name, ".go") {
-				hasRootGo = true
+				hasLocalGo = true
 			}
 			continue
 		}
-		if strings.HasPrefix(name, ".") {
-			continue
-		}
-		switch name {
-		case "services", "eval", "design", "diagram", "docs", "skills", "ui":
-			continue
-		default:
-			if dirHasGoFiles(filepath.Join(modRoot, name)) {
-				targets = append(targets, "./"+name+"/...")
-			}
+		if !strings.HasPrefix(name, ".") {
+			targets = append(targets, sharedSliceTestTargets(modRoot, path.Join(relative, name), excluded)...)
 		}
 	}
-	if hasRootGo {
-		targets = append([]string{"."}, targets...)
+	if hasLocalGo {
+		local := relative
+		if relative != "." {
+			local = "./" + relative
+		}
+		targets = append([]string{local}, targets...)
 	}
 	return targets
 }
@@ -278,45 +313,6 @@ func formatImportGuardFinding(f importguard.Finding) string {
 	return fmt.Sprintf("%s: %s", loc, f.Message)
 }
 
-// readStudioBaseCheckInputs reads immutable gen/highbay_imports.json and go.mod
-// from baseCommit and verifies that serviceKey is declared in the inventory.
-func readStudioBaseCheckInputs(
-	ctx context.Context, repo, prefix, baseCommit, serviceKey string,
-) (invBytes, goModBytes []byte, baseModules []string, err error) {
-	if baseCommit == "" {
-		return nil, nil, nil, errors.New("Studio build is missing base commit")
-	}
-	cleanPrefix := strings.Trim(filepath.ToSlash(prefix), "/")
-	invPath := path.Join(cleanPrefix, importguard.InventoryPath)
-	invBytes, hasInv, err := readGitBlob(ctx, repo, baseCommit, invPath)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if !hasInv {
-		return nil, nil, nil, fmt.Errorf("Studio base commit %s is missing %s", baseCommit[:min(12, len(baseCommit))], importguard.InventoryPath)
-	}
-	inv, err := importguard.ParseInventory(invBytes)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("parse Studio base %s: %w", importguard.InventoryPath, err)
-	}
-	if _, ok := inv[serviceKey]; !ok {
-		return nil, nil, nil, fmt.Errorf("Studio base %s does not declare service %q", importguard.InventoryPath, serviceKey)
-	}
-	goModPath := path.Join(cleanPrefix, "go.mod")
-	goModBytes, hasGoMod, err := readGitBlob(ctx, repo, baseCommit, goModPath)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if !hasGoMod {
-		return nil, nil, nil, fmt.Errorf("Studio base commit %s is missing go.mod", baseCommit[:min(12, len(baseCommit))])
-	}
-	files, err := lsCommittedTreeEntries(ctx, repo, baseCommit, cleanPrefix)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	return invBytes, goModBytes, nestedModuleDirs(files), nil
-}
-
 // prepareStudioSliceCheckSnapshot inspects ready's slice working copy before
 // launching check_project. It reads immutable gen/highbay_imports.json and
 // go.mod from baseCommit so check_project enforces package boundaries and
@@ -349,7 +345,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	sliceBranch := testwriter.SliceBranch(ready.build.file.Number, svc)
 	baseGen := ready.build.file.BaseGeneration
 	baseCommit := ready.build.file.BaseCommits[baseGen]
-	invBytes, goModBytes, baseModules, err := readStudioBaseCheckInputs(work, ready.repo, prefix, baseCommit, svc)
+	invBytes, goModBytes, baseModules, location, err := readStudioBaseCheckInputs(work, ready.repo, prefix, baseCommit, svc)
 	if err != nil {
 		return nil, err
 	}
@@ -358,12 +354,12 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 		return nil, err
 	}
 	headCommit := strings.TrimSpace(string(tipBytes))
-	changed, _, _, err := testwriter.CheckSliceOwnedPaths(work, ready.repo, prefix, baseCommit, headCommit, svc)
+	changed, _, _, err := testwriter.CheckSliceOwnedPaths(work, ready.repo, prefix, baseCommit, headCommit, location)
 	if err != nil {
 		return nil, err
 	}
 	if facts.UncommittedCount > 0 {
-		dirty, _, err := testwriter.CheckSliceWorkingTreePaths(work, ready.repo, ready.copyRoot, prefix, baseCommit, svc)
+		dirty, _, err := testwriter.CheckSliceWorkingTreePaths(work, ready.repo, ready.copyRoot, prefix, baseCommit, location)
 		if err != nil {
 			return nil, err
 		}
@@ -371,7 +367,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	}
 	packages, refusal, err := studioNestedChanges(goModBytes, baseModules, changed)
 	if err == nil && refusal == "" {
-		refusal, err = c.designPackageSliceRefusal(work, ready, prefix, baseCommit, headCommit,
+		refusal, err = c.designPackageSliceRefusal(work, ready, prefix, baseCommit, headCommit, location.Implementation,
 			facts.UncommittedCount != 0, changed)
 	}
 	if err != nil {
@@ -383,6 +379,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 		baseCommit:          baseCommit,
 		prefix:              prefix,
 		importInventory:     invBytes,
+		location:            location,
 		baseGoMod:           goModBytes,
 		baseModules:         baseModules,
 		replacementPackages: packages,
@@ -399,7 +396,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return nil, errors.Join(err, os.RemoveAll(stageDir))
 	}
-	if err := exportCommitToDir(work, ready.repo, headCommit, filepath.Join(stageDir, "check.index"), treeDir); err != nil {
+	if err := exportCommitToDir(work, ready.repo, headCommit, treeDir); err != nil {
 		return nil, errors.Join(err, os.RemoveAll(stageDir))
 	}
 	snap.clean = true
@@ -472,7 +469,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	}
 
 	_, disallowedCommitted, treeDigest, err := testwriter.CheckSliceOwnedPaths(
-		work, ready.repo, prefix, baseCommit, checkedCommit, svc,
+		work, ready.repo, prefix, baseCommit, checkedCommit, snap.location,
 	)
 	if err != nil {
 		return err
@@ -480,7 +477,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	var disallowedDirty []string
 	if !snap.clean || postFacts.UncommittedCount > 0 {
 		_, disallowedDirty, err = testwriter.CheckSliceWorkingTreePaths(
-			work, ready.repo, ready.copyRoot, prefix, baseCommit, svc,
+			work, ready.repo, ready.copyRoot, prefix, baseCommit, snap.location,
 		)
 		if err != nil {
 			return err
@@ -489,11 +486,16 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	allDisallowed := append(slices.Clone(disallowedCommitted), disallowedDirty...)
 	slices.Sort(allDisallowed)
 	allDisallowed = slices.Compact(allDisallowed)
+	changeScope := "under " + snap.location.Implementation + "/"
+	if snap.location.Composition == importguard.ProjectComposition &&
+		!strings.HasPrefix(snap.location.Command, snap.location.Implementation+"/") {
+		changeScope += " and in the project's command package under " + snap.location.Command + "/"
+	}
 	if len(allDisallowed) > 0 {
 		check.Passed = false
 		check.Message = fmt.Sprintf(
-			"Slice ownership check failed for service %q. The checked work must contain only allowed changes under services/%s/. Preserve the existing work and submit an in-scope commit based on %s. Disallowed modified paths: %s.",
-			svc, svc,
+			"Slice ownership check failed for service %q. The checked work must contain only allowed changes %s. Preserve the existing work and submit an in-scope commit based on %s. Disallowed modified paths: %s.",
+			svc, changeScope,
 			testwriter.BaseBranch(ready.build.file.Number, baseGen),
 			strings.Join(allDisallowed, ", "),
 		)
@@ -513,8 +515,8 @@ func (c *ControlPlane) recordStudioSliceCheck(
 			return saveErr
 		}
 		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Working-tree check passed for slice %s, but uncommitted files were present when check_project started. Commit your changes under services/%s/ on %s and call check_project again on a clean tree so Highbay verifies and seals the immutable commit.",
-			svc, svc, sliceBranch,
+			" Working-tree check passed for slice %s, but uncommitted files were present when check_project started. Commit your changes %s on %s and call check_project again on a clean tree so Highbay verifies and seals the immutable commit.",
+			svc, changeScope, sliceBranch,
 		)
 		return nil
 	}
@@ -967,16 +969,12 @@ func (op *checkOperation) checkStudioImportGuard(
 	fmt.Fprintf(op.out, "==> importguard .: checking Studio package boundaries and external client mocks for service %s\n", op.sliceServiceKey)
 	start := op.out.size()
 
-	inv, err := importguard.ParseInventory(op.studioImportInventory)
-	if err != nil {
-		return moduleOutcome{}, false, fmt.Errorf("parse Studio import inventory in check helper: %w", err)
-	}
 	guardCache := op.path("guard-gocache")
 	if err := os.MkdirAll(guardCache, 0o700); err != nil {
 		return moduleOutcome{}, false, fmt.Errorf("create importguard build cache: %w", err)
 	}
 	findings, err := importguard.CheckService(ctx, modRoot, studioImportGuardEnv(op.moduleCacheDir, guardCache),
-		inv, op.sliceServiceKey, op.studioReplacementPackages)
+		op.studioImportInventory, op.sliceServiceKey, op.studioReplacementPackages)
 	if err != nil {
 		if ctx.Err() != nil {
 			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during importguard of .: %w", op.checkTimeout, err)

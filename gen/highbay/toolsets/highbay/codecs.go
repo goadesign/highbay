@@ -17436,7 +17436,51 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Goa service assigned to this Builder in a system build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files")},
+		JSONType:    "array",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -17992,7 +18036,51 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Goa service assigned to this Builder in a system build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files")},
+		JSONType:    "array",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -18548,7 +18636,51 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
 		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Description: "Goa service assigned to this Builder in a system build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
+		JSONType:    "string",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files")},
+		JSONType:    "array",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -77599,6 +77731,20 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 			); err != nil {
 				return err
 			}
+		case "highbay_generated_files":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
+			); err != nil {
+				return err
+			}
+		case "implementation_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
+			); err != nil {
+				return err
+			}
 		case "in_force":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -77637,7 +77783,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "service_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+				typed[key], "Goa service assigned to this Builder in a system build.",
 			); err != nil {
 				return err
 			}
@@ -77645,6 +77791,13 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
+			); err != nil {
+				return err
+			}
+		case "writable_command_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
 			); err != nil {
 				return err
 			}
@@ -77665,6 +77818,8 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 				"change_id",
 				"examples",
 				"findings",
+				"highbay_generated_files",
+				"implementation_dir",
 				"in_force",
 				"preserved_behaviors",
 				"read",
@@ -77672,6 +77827,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 				"request_revision",
 				"service_key",
 				"working_folder",
+				"writable_command_dir",
 				"written_tests",
 			})
 		}
@@ -89349,15 +89505,17 @@ func decodeBuilderAssignedTransportToBuilderAssigned(v *toolhttp.BuilderAssigned
 }
 func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssignmentTransport) *BuilderAssignment {
 	res := &BuilderAssignment{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		InForce:         *v.InForce,
-		Read:            *v.Read,
-		WorkingFolder:   *v.WorkingFolder,
-		Branch:          *v.Branch,
-		BaseCommit:      *v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           *v.ChangeID,
+		RequestRevision:    *v.RequestRevision,
+		InForce:            *v.InForce,
+		Read:               *v.Read,
+		WorkingFolder:      *v.WorkingFolder,
+		Branch:             *v.Branch,
+		BaseCommit:         *v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
@@ -89415,6 +89573,10 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssi
 	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = *val
+	}
+	res.HighbayGeneratedFiles = make([]string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		res.HighbayGeneratedFiles[i] = *val
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
@@ -89513,15 +89675,17 @@ func encodeBuilderAssignedToBuilderAssignedTransport(v *BuilderAssigned) *toolht
 }
 func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *toolhttp.BuilderAssignmentTransport {
 	res := &toolhttp.BuilderAssignmentTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		InForce:         &v.InForce,
-		Read:            &v.Read,
-		WorkingFolder:   &v.WorkingFolder,
-		Branch:          &v.Branch,
-		BaseCommit:      &v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           &v.ChangeID,
+		RequestRevision:    &v.RequestRevision,
+		InForce:            &v.InForce,
+		Read:               &v.Read,
+		WorkingFolder:      &v.WorkingFolder,
+		Branch:             &v.Branch,
+		BaseCommit:         &v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	var writtenTestsValue toolhttp.AcceptedTestSnapshot
 	switch string(v.WrittenTests.Kind()) {
@@ -89583,6 +89747,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		var transformed string
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
+	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))

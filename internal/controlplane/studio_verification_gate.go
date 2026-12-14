@@ -69,7 +69,16 @@ func studioServiceBinariesAt(
 	}
 	binaries := make(map[string]string, len(inv))
 	for _, svc := range slices.Sorted(maps.Keys(inv)) {
-		binaries[svc] = "./services/" + svc + "/cmd/" + svc
+		service := inv[svc]
+		if service.Composition != importguard.ProjectServiceWithoutCommand {
+			binaries[svc] = "./" + service.Command
+		}
+	}
+	if len(binaries) == 0 {
+		return nil, &layoutRefusal{
+			reason: refusedNoLayout, commit: baseCommit, actor: builderActs,
+			missing: invPath + " declares no service commands for the tests",
+		}
 	}
 	return binaries, nil
 }
@@ -464,7 +473,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	if err := os.MkdirAll(treeDir, 0o700); err != nil {
 		return fmt.Errorf("prepare Studio verification gate tree: %w", err)
 	}
-	if err := exportCommitToDir(compileCtx, repo, candidateCommit, filepath.Join(stageDir, "gate.index"), treeDir); err != nil {
+	if err := exportCommitToDir(compileCtx, repo, candidateCommit, treeDir); err != nil {
 		return fmt.Errorf("export candidate commit %s for import boundary check: %w", candidateCommit, err)
 	}
 	modDir := filepath.Join(treeDir, filepath.FromSlash(prefix))

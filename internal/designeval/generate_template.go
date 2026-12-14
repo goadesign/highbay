@@ -24,11 +24,30 @@ type studioGeneration struct {
 	pulse bool
 	// legacyModel selects the authored packages used by the Goa Model plugin.
 	legacyModel designLoad
+	// composition identifies who provides the service commands.
+	composition compositionOwner
+	// packages records the pinned adopted module imports for service resolution.
+	packages []ProjectPackage
+	// locations holds service locations already established by publication
+	// or saved in the Build's inventory.
+	locations map[string]importguard.ServiceLocation
+	// previous records which service keys the CLI is regenerating.
+	previous map[string]bool
 }
+
+// compositionOwner controls which source renderer the generator links.
+type compositionOwner uint8
+
+const (
+	// highbayComposition includes Highbay's service mains and constructors.
+	highbayComposition compositionOwner = iota + 1
+	// projectComposition leaves service composition to the application.
+	projectComposition
+)
 
 // c4GeneratorFiles are compiled using the target's own Goa and Model versions.
 //
-//go:embed c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go studio_nodes.go studio_clients.go studio_pulse_links.go
+//go:embed c4_adopted_layout.go c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go studio_nodes.go studio_clients.go studio_pulse_links.go
 var c4GeneratorFiles embed.FS
 
 // c4HTTPContractSource is also compiled into the Studio evaluation program.
@@ -176,7 +195,7 @@ const generateClients = `
 			fail(err)
 		}
 		generator.RegisterPluginLast("highbay-c4-clients", "gen", func() generator.Plugin {
-			return generator.Plugin{Plan: clients.plan, Generate: clients.render}
+			return generator.Plugin{Plan: {{CLIENT_PLANNER}}, Generate: clients.{{CLIENT_RENDERER}}}
 		})
 	}`
 
@@ -234,6 +253,13 @@ func generateProgram(studio studioGeneration) map[string]string {
 	}
 	sections.WriteString("}\n")
 	var model, modelOutput, clientPlugin, clientSources string
+	renderComposition := studio.composition == highbayComposition || studio.previous != nil
+	for _, location := range studio.locations {
+		if location.Composition == importguard.HighbayComposition {
+			renderComposition = true
+			break
+		}
+	}
 	if studio.model {
 		model, modelOutput = "model, _ := evaluatedStudioModel()", generateModelOutput
 	}
@@ -247,7 +273,19 @@ func generateProgram(studio studioGeneration) map[string]string {
 			fail(pulseErr)
 		}`
 		}
-		clientPlugin = strings.NewReplacer("{{PULSE_PREPARE}}", prepare, "{{PULSE_RESOURCES}}", pulse).Replace(generateClients)
+		planner, renderer := "clients.planHighbayProject", "renderHighbayProject"
+		if studio.composition == projectComposition {
+			planner = "func(plan *generator.Plan) error { return clients.planAdoptedProject(plan, adoptedPackages, savedServiceLocations, previousServiceKeys) }"
+			if !renderComposition {
+				renderer = "renderContracts"
+			}
+		}
+		clientPlugin = strings.NewReplacer(
+			"{{PULSE_PREPARE}}", prepare,
+			"{{PULSE_RESOURCES}}", pulse,
+			"{{CLIENT_PLANNER}}", planner,
+			"{{CLIENT_RENDERER}}", renderer,
+		).Replace(generateClients)
 		clientSources = generateClientSources
 	}
 	files := map[string]string{
@@ -271,12 +309,27 @@ func generateProgram(studio studioGeneration) map[string]string {
 		}
 		for _, entry := range entries {
 			name := entry.Name()
+			switch studio.composition {
+			case projectComposition:
+				switch name {
+				case "c4_eval_externals.go", "c4_eval_topology.go", "c4_suite_command.go":
+					continue
+				case "c4_service_command.go":
+					if !renderComposition {
+						continue
+					}
+				}
+			case highbayComposition:
+				if name == "c4_adopted_layout.go" {
+					continue
+				}
+			}
 			source, err := c4GeneratorFiles.ReadFile(name)
 			if err != nil {
 				panic(err)
 			}
 			main := asMain(name, string(source))
-			if name == "c4_generate.go" {
+			if name == "c4_generate.go" || name == "c4_adopted_layout.go" || name == "c4_service_command.go" {
 				main = strings.ReplaceAll(main, "\n\t\"github.com/goadesign/highbay/internal/importguard\"\n", "\n")
 				main = strings.ReplaceAll(main, "importguard.", "")
 			}
@@ -287,6 +340,41 @@ func generateProgram(studio studioGeneration) map[string]string {
 		if studio.pulse {
 			files["pulse_resource_types.go"] = pulseResourceSource
 		}
+		if studio.composition == projectComposition {
+			files["adopted_packages.go"] = adoptedPackageSource(studio.packages, studio.locations, studio.previous)
+		}
 	}
 	return files
+}
+
+// adoptedPackageSource records the package data used by the staged generator.
+func adoptedPackageSource(
+	packages []ProjectPackage, locations map[string]importguard.ServiceLocation, previous map[string]bool,
+) string {
+	var source strings.Builder
+	source.WriteString("package main\n\nvar adoptedPackages = []ProjectPackage{\n")
+	for _, pkg := range packages {
+		fmt.Fprintf(&source, "\t{Path: %q, Directory: %q, Name: %q, Imports: []string{", pkg.Path, pkg.Directory, pkg.Name)
+		for _, imported := range pkg.Imports {
+			fmt.Fprintf(&source, "%q,", imported)
+		}
+		source.WriteString("}},\n")
+	}
+	source.WriteString("}\n\nvar savedServiceLocations = map[string]ServiceLocation{\n")
+	for _, key := range slices.Sorted(maps.Keys(locations)) {
+		location := locations[key]
+		fmt.Fprintf(&source, "\t%q: {Composition: %q, Implementation: %q, Command: %q},\n",
+			key, location.Composition, location.Implementation, location.Command)
+	}
+	source.WriteString("}\n")
+	if previous == nil {
+		source.WriteString("\nvar previousServiceKeys map[string]bool\n")
+	} else {
+		source.WriteString("\nvar previousServiceKeys = map[string]bool{\n")
+		for _, key := range slices.Sorted(maps.Keys(previous)) {
+			fmt.Fprintf(&source, "\t%q: true,\n", key)
+		}
+		source.WriteString("}\n")
+	}
+	return source.String()
 }

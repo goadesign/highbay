@@ -13,6 +13,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -518,8 +519,8 @@ func TestOwnWordsDecisionHandoffAndStarterBaselineReadiness(t *testing.T) {
 	guide := asCaller(studioOwner, CallerGuide)
 	skeptic := asCaller(studioOwner, CallerSkeptic)
 
-	// Commit a 0-flow starter design (1 service contract, 0 complete flows)
-	// matching init_project's blank starter before the first proposal.
+	// Commit a starter with no complete flows and the command ownership that
+	// init_project publishes before the first proposal.
 	starterFiles, _, _, module := studioTwoServiceDesign(t)
 	starterFiles["design/stories/flows.go"] = `package stories
 
@@ -530,6 +531,21 @@ var _ = Story("starter", func() {
 })
 `
 	writeAndCommitStudioTree(t, repo, starterFiles, module, "Commit blank 0-flow starter")
+	root, err := os.OpenRoot(repo)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	starter, err := designeval.ReadModuleSnapshotFromRoot(repo, root)
+	require.NoError(t, err)
+	generated, err := cp.evaluator.Generate(t.Context(), designeval.ModuleSnapshot{
+		Files: starter, Source: designeval.SourceFromRoot(root),
+	})
+	require.NoError(t, err)
+	_, err = genpublish.Publish(t.Context(), root, generated)
+	require.NoError(t, err)
+	productionBuildGit(t, repo, "add", "--", "gen", "diagram/design.json",
+		"services/alpha/cmd/alpha/main.go", "services/alpha/dependencies_gen.go",
+		"services/beta/cmd/beta/main.go", "services/beta/dependencies_gen.go")
+	productionBuildGit(t, repo, "commit", "-m", "Record the starter's generated commands")
 
 	// Author the first proposal with one finished flow and one open Decision.
 	files, _, _, _ := studioTwoServiceDesign(t)
