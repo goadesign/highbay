@@ -46,10 +46,12 @@ export interface VerdictAddress {
   evidenceRunID?: string;
 }
 
-// WorkspaceAddress is what an ordinary link or a history entry opens.
+// WorkspaceAddress is what an ordinary link or a history entry opens. A
+// project-design address without a design position is the Current design
+// landing: it opens the first tab that has content rather than a named tab.
 export type WorkspaceAddress =
   | { kind: "project" | "build" | "build-requests" }
-  | { kind: "project-design"; design: DesignPosition }
+  | { kind: "project-design"; design?: DesignPosition }
   | { kind: "change"; id: string; discover: true; proposal?: never }
   | { kind: "change"; id: string; discover?: undefined; proposal?: ProposalAddress }
   | VerdictAddress;
@@ -144,11 +146,19 @@ export function addressFromURL(search: string): WorkspaceAddress {
   const design = designFromURL(query);
   if (design !== undefined) return { kind: "project-design", design };
   const view = query.get("view");
+  if (view === "current") return { kind: "project-design" };
   return { kind: view === "build" || view === "build-requests" ? view : "project" };
 }
 
 // writeDesignPosition encodes only the identifiers the current design view reads.
-function writeDesignPosition(query: URLSearchParams, design: DesignPosition) {
+// An undefined design is the Current design landing and is written as the
+// distinct view value "current", so it can never be confused with a missing
+// or defaulted tab in an existing link.
+function writeDesignPosition(query: URLSearchParams, design: DesignPosition | undefined) {
+  if (design === undefined) {
+    query.set("view", "current");
+    return;
+  }
   query.set("view", design.kind);
   switch (design.kind) {
     case "overview":

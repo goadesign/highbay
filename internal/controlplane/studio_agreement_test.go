@@ -745,3 +745,30 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, status)
 }
+
+// TestComputeStudioAgreementReadinessEvaluationKinds pins the evaluation
+// blocker kinds: a running check is its own kind so the UI can write its own
+// words for it, while every server message stays the Architect's actionable
+// text.
+func TestComputeStudioAgreementReadinessEvaluationKinds(t *testing.T) {
+	running := computeStudioAgreementReadiness(storedRevision{}, revisionDecisionAssessment{}, nil, nil, storyRefreshStateRunning, nil, "", nil)
+	require.Len(t, running.Blockers, 1)
+	assert.Equal(t, "evaluation_running", running.Blockers[0].Kind)
+	assert.Equal(t, "system design evaluation is currently running; wait for it to finish before confirming Agreement", running.Blockers[0].Message)
+
+	notRun := computeStudioAgreementReadiness(storedRevision{}, revisionDecisionAssessment{}, nil, nil, storyRefreshStateNone, nil, "", nil)
+	require.Len(t, notRun.Blockers, 1)
+	assert.Equal(t, "evaluation_not_run", notRun.Blockers[0].Kind)
+	assert.Equal(t, "system design has not been evaluated yet; run refresh_story before confirming Agreement", notRun.Blockers[0].Message)
+
+	failed := computeStudioAgreementReadiness(storedRevision{}, revisionDecisionAssessment{}, nil, nil, storyRefreshStateFailed,
+		[]*genhighbay.StudioDesignDiagnostic{{Code: "compile_error", Message: "undefined: MissingStatusType"}}, "", nil)
+	require.Len(t, failed.Blockers, 1)
+	assert.Equal(t, "evaluation_failed", failed.Blockers[0].Kind)
+	assert.Contains(t, failed.Blockers[0].Message, "undefined: MissingStatusType")
+
+	succeeded := computeStudioAgreementReadiness(storedRevision{}, revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, nil, "", nil)
+	for _, blocker := range succeeded.Blockers {
+		assert.NotContains(t, blocker.Kind, "evaluation_")
+	}
+}

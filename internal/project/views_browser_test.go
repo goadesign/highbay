@@ -49,6 +49,7 @@ type (
 		Link             string   `json:"link"`
 		ChangeIDs        []string `json:"change_ids"`
 		OpenChangeID     string   `json:"open_change_id,omitempty"`
+		DetailChangeID   string   `json:"detail_change_id,omitempty"`
 		ConfirmBody      string   `json:"confirm_body,omitempty"`
 		BriefGuide       string   `json:"brief_guide,omitempty"`
 		GoaSource        bool     `json:"goa_source,omitempty"`
@@ -843,7 +844,8 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	require.NoError(t, err)
 	invoices := proposeChange(t, origin, guide, "invoices")
 	shipment := proposeChange(t, origin, guide, "a shipment")
-	changeIDs := []string{target.ChangeID, invoices.ChangeID, shipment.ChangeID}
+	detail := proposeAnsweredChange(t, vp, "packages")
+	changeIDs := []string{target.ChangeID, invoices.ChangeID, shipment.ChangeID, detail.ChangeID}
 	link, err := vp.link()
 	require.NoError(t, err)
 
@@ -857,6 +859,7 @@ func checkViewsSessionInBrowser(t *testing.T) {
 		Link:             link,
 		ChangeIDs:        changeIDs,
 		OpenChangeID:     shipment.ChangeID,
+		DetailChangeID:   detail.ChangeID,
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 		ConfirmBody:      string(confirmBody),
 	})
@@ -1038,6 +1041,61 @@ func proposeChange(t *testing.T, origin, credential, subject string) *genhighbay
 	require.NoError(t, resp.Body.Close())
 	require.Equal(t, http.StatusOK, resp.StatusCode, "proposing %s: %s", brief.ChangeID, answer)
 	card, err := genhighbay.DecodeChangeCard(answer)
+	require.NoError(t, err)
+	return card
+}
+
+// proposeAnsweredChange seeds the change the detail-pane captures open: a
+// proposal with two questions: one the owner answered with an option the
+// draft does not implement (waiting for the guide), one still unanswered.
+// It records the answer through
+// the controlplane service the page reads, so the saved card is the state
+// a real run leaves behind. Skeptic findings cannot be seeded this way:
+// SubmitDesignReview only accepts targets from an evaluated design, and a
+// CP1 proposal has none.
+func proposeAnsweredChange(t *testing.T, vp *viewsProject, subject string) *genhighbay.ChangeCard {
+	t.Helper()
+	cp := vp.cp.Load()
+	owner := vp.state.Record.Owner
+	guide := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "guide", Kind: controlplane.CallerGuide})
+	user := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "user-1", Kind: controlplane.CallerUser})
+	prompt := "Route " + subject + " to a manager."
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: prompt})
+	require.NoError(t, err)
+	draftOption := "To the forklift bay"
+	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID: brief.ChangeID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary: prompt,
+			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{
+				{
+					Question:    "Where does a package that needs a forklift go?",
+					Options:     []string{"To the forklift bay", "To the manager's desk"},
+					DraftOption: &draftOption,
+				},
+				{
+					Question: "Who is told when a forklift package is routed?",
+					Options:  []string{"Nobody", "The warehouse team"},
+				},
+			},
+			Examples: []*genhighbay.CP1AnalysisExample{{
+				Scenario: "Forklift package", InputSummary: "One crate, 80 kg",
+				ExpectedOutcome: "Routed to the forklift bay", VerificationKind: "deterministic",
+			}},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, card.Ambiguities, 2)
+	_, err = cp.SendTeamMessage(user, &genhighbay.SendTeamMessagePayload{
+		To: "guide", Text: "Please update the plan for my answers.",
+		Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			Answers: map[string]string{
+				card.Ambiguities[0].ID: "To the manager's desk",
+			},
+		}),
+	})
 	require.NoError(t, err)
 	return card
 }

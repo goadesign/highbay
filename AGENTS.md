@@ -325,7 +325,6 @@ evidence.
   - `internal/targetprompt/gen/`
   - `ui/src/types.ts`
   - `internal/controlplane/views.html`
-  - `internal/controlplane/views_page_script_gen.go`
 
   Regenerate with the module-pinned generator (closing stdin):
 

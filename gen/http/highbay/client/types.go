@@ -15290,9 +15290,9 @@ type StudioAgreementReadinessResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Conditions ordered by priority: unfinished Design updates, user choices
 	// (decision, review_note), evaluation state (evaluation_failed,
-	// evaluation_not_run), team obligations (defect, diagnostic,
-	// missing_specification, missing_flow_or_example), and skeptic_running only
-	// when no other blocker exists.
+	// evaluation_running, evaluation_not_run), team obligations (defect,
+	// diagnostic, missing_specification, missing_flow_or_example), and
+	// skeptic_running only when no other blocker exists.
 	Blockers []*StudioAgreementBlockerResponseBody `form:"blockers,omitempty" json:"blockers,omitempty" xml:"blockers,omitempty"`
 }
 
@@ -68559,8 +68559,8 @@ func ValidateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody) 
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
 		}
 	}
 	if body.Severity != nil {
@@ -68587,8 +68587,8 @@ func validateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody, 
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "custom_service_wiring" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
 		}
 	}
 	if body.Severity != nil {
@@ -74475,8 +74475,8 @@ func ValidateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {
@@ -74497,8 +74497,8 @@ func validateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {

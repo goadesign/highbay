@@ -673,15 +673,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -1586,15 +1586,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -10000,15 +10000,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -16936,15 +16936,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -17289,15 +17289,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -26470,15 +26470,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -36256,16 +36256,16 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 agreement:
                                     blockers:
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
                                     state: blocked
@@ -44543,15 +44543,15 @@ paths:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         dirty: true
                                         findings:
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: local_replace
+                                            - code: non_highbay_eval_dir
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
@@ -49232,15 +49232,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
@@ -49924,15 +49924,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
@@ -71262,7 +71262,7 @@ components:
                 code:
                     type: string
                     description: Stable name of the observed condition.
-                    example: local_replace
+                    example: non_highbay_eval_dir
                     enum:
                         - no_git_head
                         - uncommitted_changes
@@ -71277,7 +71277,6 @@ components:
                         - non_highbay_eval_dir
                         - unadopted_go_services
                         - missing_golden_path_assets
-                        - custom_service_wiring
                         - existing_git_head_on_new
                         - unreadable_go_mod
                         - missing_go_mod
@@ -71301,7 +71300,7 @@ components:
                     example: Labore sed voluptatum et.
             description: A finding from inspection of the selected repository.
             example:
-                code: local_replace
+                code: non_highbay_eval_dir
                 detail: Dolores dolorem nesciunt dicta.
                 severity: info
                 title: Labore sed voluptatum et.
@@ -71339,15 +71338,15 @@ components:
                         $ref: '#/components/schemas/RepositoryFinding'
                     description: Observed findings that affect the next step, in inspection order.
                     example:
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -71377,15 +71376,15 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 dirty: true
                 findings:
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
@@ -79325,10 +79324,11 @@ components:
                 kind:
                     type: string
                     description: Blocker category.
-                    example: evaluation_failed
+                    example: defect
                     enum:
                         - pending_design_updates
                         - evaluation_not_run
+                        - evaluation_running
                         - evaluation_failed
                         - diagnostic
                         - missing_specification
@@ -79348,7 +79348,7 @@ components:
                     example: Eum recusandae cum magnam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:
-                kind: evaluation_failed
+                kind: defect
                 message: h
                 target_key: Eum recusandae cum magnam.
             required:
@@ -79361,18 +79361,18 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioAgreementBlocker'
-                    description: 'Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.'
+                    description: 'Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.'
                     example:
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
                 state:
@@ -79386,16 +79386,16 @@ components:
             description: 'Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent''s gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.'
             example:
                 blockers:
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
                 state: blocked
@@ -87063,16 +87063,16 @@ components:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                 agreement:
                     blockers:
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
                     state: blocked
@@ -110029,15 +110029,15 @@ components:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dirty: true
                     findings:
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -111054,15 +111054,15 @@ components:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         dirty: true
                         findings:
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: local_replace
+                            - code: non_highbay_eval_dir
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.

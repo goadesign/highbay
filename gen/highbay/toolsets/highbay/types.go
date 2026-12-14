@@ -3890,9 +3890,9 @@ type (
 		State string
 		// Conditions ordered by priority: unfinished Design updates, user choices
 		// (decision, review_note), evaluation state (evaluation_failed,
-		// evaluation_not_run), team obligations (defect, diagnostic,
-		// missing_specification, missing_flow_or_example), and skeptic_running only
-		// when no other blocker exists.
+		// evaluation_running, evaluation_not_run), team obligations (defect,
+		// diagnostic, missing_specification, missing_flow_or_example), and
+		// skeptic_running only when no other blocker exists.
 		Blockers []*StudioAgreementBlocker
 	}
 	// StudioArea is a nested type used by the generated JSON contract.

@@ -184,9 +184,6 @@ type (
 		// HasNonHighbayEvalDir is true when eval/ contains files without a
 		// matching <module>/eval go.mod.
 		HasNonHighbayEvalDir bool
-		// HasGeneratedServiceWiring is true when at least one Goa service under
-		// services/<key>/ has Highbay-generated dependencies_gen.go or main.go.
-		HasGeneratedServiceWiring bool
 		// MissingAssets lists human-readable names of missing Golden Path assets.
 		MissingAssets []string
 	}
@@ -277,9 +274,6 @@ const (
 	FindingUnadoptedGoServices FindingCode = "unadopted_go_services"
 	// FindingMissingGoldenPathAssets flags missing stories, diagrams, docs, or eval.
 	FindingMissingGoldenPathAssets FindingCode = "missing_golden_path_assets"
-	// FindingCustomServiceWiring flags Golden Path service designs using custom
-	// wiring instead of Highbay-generated service commands and dependencies_gen.go.
-	FindingCustomServiceWiring FindingCode = "custom_service_wiring"
 	// FindingExistingGitHeadOnNew flags a ClassNew folder with a committed HEAD.
 	FindingExistingGitHeadOnNew FindingCode = "existing_git_head_on_new"
 	// FindingUnreadableGoMod flags a malformed, oversized, or symlinked go.mod.
