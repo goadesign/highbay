@@ -19,7 +19,7 @@ var RepositoryFinding = Type("RepositoryFinding", func() {
 			"no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin",
 			"unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets",
 			"existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod",
-			"unreadable_go_file", "scan_incomplete",
+			"unreadable_go_file", "scan_incomplete", "dependency_resolution",
 		)
 	})
 	Attribute("severity", String, "Effect of the finding on adoption.", func() {
@@ -28,6 +28,22 @@ var RepositoryFinding = Type("RepositoryFinding", func() {
 	Attribute("title", String, "Short name of the condition.")
 	Attribute("detail", String, "Observed evidence and what the owner can do.")
 	Required("code", "severity", "title", "detail")
+})
+
+// ModuleFloorBlock compares one resolved dependency against Highbay's compiler.
+var ModuleFloorBlock = Type("ModuleFloorBlock", func() {
+	Description("One dependency version Go selected for the project that Highbay's evaluator cannot use.")
+	Attribute("module", String, "Dependency path the project uses.", func() { MinLength(1) })
+	Attribute("resolved_version", String, "Effective Go version after applying any versioned replacement.", func() { MinLength(1) })
+	Attribute("floor", String, "Minimum version required by the running Highbay evaluator.", func() { MinLength(1) })
+	Required("module", "resolved_version", "floor")
+})
+
+// DependencyFloorBlock lists the version changes the design requires.
+var DependencyFloorBlock = Type("DependencyFloorBlock", func() {
+	Description("Go selected dependencies below the minimum versions Highbay needs to evaluate this project's design.")
+	Attribute("modules", ArrayOf(ModuleFloorBlock), "Dependencies below the floor, in the compiler's check order.", func() { MinLength(1) })
+	Required("modules")
 })
 
 // RepositoryInspection describes the first-use target as the server observed it.
@@ -44,6 +60,7 @@ var RepositoryInspection = Type("RepositoryInspection", func() {
 	Attribute("module_path", String, "Go module import path when the observed workspace has a readable go.mod.")
 	Attribute("main_packages", ArrayOf(String), "Directories of main packages in this module that the owner can select, relative to the module.")
 	Attribute("findings", ArrayOf(RepositoryFinding), "Observed findings that affect the next step, in inspection order.")
+	Attribute("dependency_floor_block", DependencyFloorBlock, "Selected versions that block design evaluation, when a committed Go module has them.")
 	Required("class", "source", "dirty", "main_packages", "findings")
 })
 
@@ -97,7 +114,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
 	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.")
-	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request")
+	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request")
 })
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.

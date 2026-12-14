@@ -36,6 +36,9 @@ func TestEvaluateSystemEnforcesMinimumModuleMatrixBeforeRunningDSL(t *testing.T)
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	assert.Contains(t, sysEval.Declarations, "Service:orders/Method:get_order")
+	blocks, err := testEvaluator.InspectModuleFloors(t.Context(), manifests, nil)
+	require.NoError(t, err)
+	assert.Empty(t, blocks)
 
 	// 2. Older goa/v3 version fails in phaseLoadModules BEFORE executing init().
 	panicMarker := filepath.Join(t.TempDir(), "dsl-ran")
@@ -59,6 +62,9 @@ var _ = API("orders", func() {})
 		SystemSnapshot{Authored: map[string]string{"design/design.go": oldSnap["design/design.go"]}, Manifests: map[string]string{"go.mod": oldSnap["go.mod"], "go.sum": oldSnap["go.sum"]}},
 	)
 	require.Error(t, err)
+	assert.Contains(t, ModuleFloorBlocks(err), ModuleFloorBlock{
+		Module: harnessGoaModule, ResolvedVersion: preCompleteSourcesGoa, Floor: wantGoa,
+	})
 	assert.True(t, FailedOnModule(err))
 	assert.True(t, FailedLoadingDependencies(err))
 	_, statErr := os.Stat(panicMarker)
@@ -66,6 +72,20 @@ var _ = API("orders", func() {})
 
 	diag := GenerationDiagnostic(err)
 	assert.Contains(t, diag, "GOWORK=off go get goa.design/goa/v3@"+wantGoa)
+
+	// The archive selected by a replace sets the effective floor even when
+	// the declared require version already meets Highbay's minimum.
+	replaced := testmodule.Tidy(t, map[string]string{
+		"go.mod":           validSnap["go.mod"] + "\nreplace goa.design/goa/v3 => goa.design/goa/v3 " + preCompleteSourcesGoa + "\n",
+		"design/design.go": minimalDesign,
+	})
+	blocks, err = testEvaluator.InspectModuleFloors(t.Context(), map[string]string{
+		"go.mod": replaced["go.mod"], "go.sum": replaced["go.sum"],
+	}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []ModuleFloorBlock{{
+		Module: harnessGoaModule, ResolvedVersion: preCompleteSourcesGoa, Floor: wantGoa,
+	}}, blocks)
 }
 
 // TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator verifies
@@ -115,6 +135,7 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 	assert.Contains(t, err.Error(), "active replace v3.99.0 => ../fake-goa")
 	assert.Contains(t, err.Error(), "upgrade the replaced goa.design/goa/v3 checkout/fork or drop the replace directive")
 	assert.Contains(t, err.Error(), "Plan, RegisterPluginLast")
+	assert.Empty(t, ModuleFloorBlocks(err), "a local replacement has no selected version")
 	_, runCmd, hasRunCmd := strings.Cut(err.Error(), "; run: ")
 	require.True(t, hasRunCmd)
 	assert.Equal(t, "GOWORK=off go mod edit -dropreplace=goa.design/goa/v3 -dropreplace=goa.design/goa/v3@v3.99.0 && GOWORK=off go get goa.design/goa/v3@"+wantGoa, runCmd)

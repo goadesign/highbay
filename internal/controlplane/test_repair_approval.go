@@ -133,6 +133,9 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 		repair.Candidate.CandidateCheck.State != "passed" || !originalRepairProofComplete(repair.Candidate.OriginalTestProof) {
 		return genhighbay.MakeUnprocessable(errors.New("the repair needs passing candidate tests and a complete original test proof before approval"))
 	}
+	if repair.DependencyFloor != nil && (repair.Candidate.DesignCheck == nil || repair.Candidate.DesignCheck.State != "passed") {
+		return genhighbay.MakeUnprocessable(errors.New("the dependency update needs a passing design check before approval"))
+	}
 	if c.serverCtx.Err() != nil {
 		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
@@ -212,6 +215,15 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 	}
 	if err := c.requireRepairProjectTip(ctx, repair, expected); err != nil {
 		return testRepairRecord{}, err
+	}
+	if expected != commit && repair.DependencyFloor != nil {
+		block, err := c.committedModuleFloors(ctx, repair.Repo, repair.Prefix, string(commit))
+		if err != nil {
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not confirm the candidate's dependency versions. Try applying the update again."))
+		}
+		if block != nil {
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("the candidate is below the current dependency requirements. Check a new candidate before approving."))
+		}
 	}
 	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 		return testRepairRecord{}, err

@@ -1,0 +1,169 @@
+package controlplane
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/verify/candidate"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestDependencyUpdateRepairsTheSelectedDesign exercises the committed
+// dependency gate, isolated revision, authored example diagnostic, and review.
+func TestDependencyUpdateRepairsTheSelectedDesign(t *testing.T) {
+	if testing.Short() {
+		t.Skip("evaluates and regenerates a real Goa design")
+	}
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		switch container.Args[0] {
+		case "mod", "list":
+			return "", "", 0
+		case "test":
+			return `{"Action":"pass","Package":"example.com/design/design"}` + "\n", "", 0
+		default:
+			return "unexpected command", "", 1
+		}
+	})
+
+	const file = "design/design.go"
+	const authored = `package design
+
+import . "goa.design/goa/v3/dsl"
+
+var OrderPayload = Type("OrderPayload", func() {
+	Attribute("order_id", String)
+	Example(Val{"orderId": "order-1"})
+})
+
+var _ = API("orders", func() {})
+
+var _ = Service("orders", func() {
+	Method("get", func() { Payload(OrderPayload) })
+})
+`
+	repo := realTempDir(t)
+	module := filepath.Join(repo, "backend")
+	startingVersion := testmodule.MinimumGoaAIGoaVersion
+	starting := testmodule.Snapshot(t, startingVersion, authored)
+	writeWorkspaceFiles(t, module, starting)
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file)
+	adoptionTestGit(t, repo, "commit", "-m", "Commit starting design")
+	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	team := testTeamBinding()
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
+	})
+
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_dependency_update"), workspace.Adoption.NextAction)
+	block := workspace.Adoption.Repository.DependencyFloorBlock
+	require.NotNil(t, block)
+	require.Len(t, block.Modules, 1)
+	assert.Equal(t, startingVersion, block.Modules[0].ResolvedVersion)
+	assert.Equal(t, testmodule.HighbayVersion(t, "goa.design/goa/v3"), block.Modules[0].Floor)
+	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	assert.Equal(t, block, studio.DependencyFloorBlock)
+
+	// A passing starting baseline cannot satisfy the design dependency gate.
+	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: base})
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption.Baseline)
+	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_dependency_update"), workspace.Adoption.NextAction)
+
+	repair, err := cp.StartTestRepair(user, &genhighbay.StartTestRepairPayload{Commit: base})
+	require.NoError(t, err)
+	reason, ok := repair.Reason.AsDependencyFloor()
+	require.True(t, ok)
+	assert.Equal(t, block, reason)
+	cp.work.wait(checkWork)
+	worker := WithPrincipal(t.Context(), Principal{
+		ID: team.Owner, Kind: CallerTestRepair, CallerID: "repair-" + string(repair.RepairID[:24]),
+	})
+	assignment, err := cp.GetTestRepairAssignment(worker)
+	require.NoError(t, err)
+	folder := assignment.Folder
+	updated := testmodule.Snapshot(t, "", authored)
+	writeWorkspaceFiles(t, folder, updated)
+	adoptionTestGit(t, folder, "add", "go.mod", "go.sum")
+	adoptionTestGit(t, folder, "commit", "-m", "Raise Goa to its required version")
+	_, err = cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	assignment, err = cp.GetTestRepairAssignment(worker)
+	require.NoError(t, err)
+	require.NotNil(t, assignment.DesignOutput)
+	assert.Contains(t, *assignment.DesignOutput, `example value contains unknown field "orderId"`)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.TestRepair)
+	require.NotNil(t, workspace.TestRepair.Candidate)
+	design := workspace.TestRepair.Candidate.DesignCheck
+	require.NotNil(t, design)
+	assert.Equal(t, "failed", design.State)
+	require.Len(t, design.ExampleLocations, 1, "%s", *assignment.DesignOutput)
+	assert.Equal(t, file, design.ExampleLocations[0].File)
+	assert.Equal(t, 5, design.ExampleLocations[0].Line)
+	assert.Equal(t, base, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
+
+	corrected := strings.Replace(authored, `"orderId":`, `"order_id":`, 1)
+	writeWorkspaceFiles(t, folder, map[string]string{file: corrected})
+	root, err := os.OpenRoot(folder)
+	require.NoError(t, err)
+	files, err := designeval.ReadModuleSnapshotFromRoot(folder, root)
+	require.NoError(t, err)
+	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
+		Files: files, Source: designeval.SourceFromRoot(root),
+	})
+	require.NoError(t, err)
+	published, err := genpublish.Publish(t.Context(), root, generated)
+	require.NoError(t, err)
+	require.NoError(t, root.Close())
+	stage := []string{"add", "--", file, "gen"}
+	for _, name := range published.WrittenFiles {
+		if !strings.HasPrefix(name, "gen/") {
+			stage = append(stage, name)
+		}
+	}
+	adoptionTestGit(t, folder, stage...)
+	adoptionTestGit(t, folder, "commit", "--amend", "--no-edit")
+	head := genhighbay.RepositoryCommit(adoptionTestGit(t, folder, "rev-parse", "HEAD"))
+	_, err = cp.CheckTestRepair(worker)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.TestRepair)
+	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), workspace.TestRepair.State, "%+v", workspace.TestRepair.Candidate)
+	merged, err := cp.ApproveTestRepair(user, &genhighbay.ApproveTestRepairPayload{
+		RepairID: repair.RepairID, CandidateCommit: head,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)
+	assert.Equal(t, head, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
+	studio, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	assert.Nil(t, studio.DependencyFloorBlock)
+	assert.Contains(t, []string{designeval.OutcomeSucceeded, designeval.OutcomeSucceededWithDiagnostics}, studio.RefreshState)
+	assert.NotEmpty(t, studio.ServiceContracts)
+}

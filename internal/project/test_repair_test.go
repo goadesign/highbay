@@ -30,7 +30,7 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 		labelProject: state.Record.ID, labelRole: role, labelManaged: "true", "chorus.handle": "repair-other",
 	}, Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}}})
 
-	require.NoError(t, server.StartTestRepairWorker(t.Context(), handle, folder))
+	require.NoError(t, server.StartTestRepairWorker(t.Context(), handle, folder, genhighbay.RepairReasonKindFailedBaseline))
 	require.Len(t, fakes.core.runs, 1)
 	run := fakes.core.runs[0]
 	assert.Equal(t, role, run.Labels[labelRole])
@@ -89,7 +89,7 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 	const replacement = "repair-fedcba9876543210fedcba98"
 	newFolder := filepath.Join(stateDir, "cards", ".highbay-test-repair-fedcba9876543210fedcba9876543210")
 	require.NoError(t, os.MkdirAll(newFolder, 0o700))
-	require.NoError(t, server.StartTestRepairWorker(t.Context(), replacement, newFolder))
+	require.NoError(t, server.StartTestRepairWorker(t.Context(), replacement, newFolder, genhighbay.RepairReasonKindFailedBaseline))
 	_, err = server.CreateTerminalTicket(owner, open)
 	assert.Equal(t, "terminal_unavailable", errorName(err))
 	attach := &genhighbay.AttachRoleTerminalPayload{Role: role, Ticket: firstTicket.Ticket, Cols: 80, Rows: 24}

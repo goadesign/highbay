@@ -195,6 +195,11 @@ func prepareHarnessModule(
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("list target modules: %w", err)
 	}
+	if requireSystemMatrix && input.suiteParent == "" {
+		if err := checkSystemModuleFloors(evalMod, targetModules); err != nil {
+			return preparedHarness{}, err
+		}
+	}
 
 	var designDeps map[string]string
 	if input.suiteParent != "" {

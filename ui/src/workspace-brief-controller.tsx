@@ -227,7 +227,9 @@ export function createBriefController(host: BriefControllerHost) {
     const selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : undefined;
     const repoCommitShort = shortCommit(adoption?.repository.commit);
     const submitHint = blocked
-      ? "Resolve the repository blocker above, then select Check again to start."
+      ? adoption?.next_action === "resolve_findings"
+        ? "Resolve the repository blocker above, then select Check again to start."
+        : undefined
       : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
         ? selectedStrategy === "migrate_first"
           ? adoption?.next_action === "fix_tests"

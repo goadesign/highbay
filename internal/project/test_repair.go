@@ -7,25 +7,32 @@ import (
 	"path/filepath"
 	"strings"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 )
 
-// StartTestRepairWorker starts one credential-bound role without registering a
-// Studio build. It reuses the owner's installed Builder client choice.
-func (s *Server) StartTestRepairWorker(ctx context.Context, handle, folder string) error {
-	return s.startRepositoryWorker(ctx, controlplane.CallerTestRepair, handle, folder)
+// StartTestRepairWorker uses the Architect's client for a dependency update
+// and the Builder's client for a failed baseline. Both get only repair access.
+func (s *Server) StartTestRepairWorker(
+	ctx context.Context, handle, folder string, reason genhighbay.RepairReasonKind,
+) error {
+	clientRole := "builder"
+	if reason == genhighbay.RepairReasonKindDependencyFloor {
+		clientRole = "guide"
+	}
+	return s.startRepositoryWorker(ctx, controlplane.CallerTestRepair, handle, folder, clientRole)
 }
 
 // StartLegacyCleanupWorker launches the credential assigned to this exact cleanup.
 func (s *Server) StartLegacyCleanupWorker(ctx context.Context, handle, folder string) error {
-	return s.startRepositoryWorker(ctx, controlplane.CallerLegacyCleanup, handle, folder)
+	return s.startRepositoryWorker(ctx, controlplane.CallerLegacyCleanup, handle, folder, "builder")
 }
 
-// startRepositoryWorker starts a short-lived repository worker using the Builder choice.
+// startRepositoryWorker gives the isolated role the selected coding client.
 func (s *Server) startRepositoryWorker(
-	ctx context.Context, kind controlplane.CallerKind, handle, folder string,
+	ctx context.Context, kind controlplane.CallerKind, handle, folder, clientRole string,
 ) error {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
@@ -49,11 +56,11 @@ func (s *Server) startRepositoryWorker(
 			return nil
 		}
 	}
-	choices, err := s.resolveChoices(ctx, []teamRole{{Role: "builder"}}, nil)
+	choices, err := s.resolveChoices(ctx, []teamRole{{Role: clientRole}}, nil)
 	if err != nil {
 		return err
 	}
-	launch := choices["builder"]
+	launch := choices[clientRole]
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{role},
 		map[string]roleLaunch{role.Role: launch}, true); err != nil {
 		return err

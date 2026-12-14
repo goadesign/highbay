@@ -1016,6 +1016,9 @@ type (
 		// True when repository_head has a passed verification report; false shows
 		// Design read from repository · Not yet checked.
 		HeadVerified *bool `json:"head_verified"`
+		// Selected module versions that prevent Current design from being evaluated at
+		// head_commit.
+		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
 		// Latest system design evaluation state.
 		RefreshState *string `json:"refresh_state"`
 		// True when the latest draft evaluation failed and the canvas retains the last
@@ -1102,11 +1105,12 @@ type (
 		Folder *string `json:"folder"`
 		// Local repair branch where the worker commits its changes.
 		Branch *string `json:"branch"`
-		// Failed starting-commit baseline. Its operation ID opens the captured Go
-		// output.
-		Baseline *BaselineCheckTransport `json:"baseline"`
 		// The latest check status for this worker.
 		Progress *TestRepairProgressTransport `json:"progress"`
+		// The compiler's output for the latest candidate when the design check failed.
+		DesignOutput *string `json:"design_output,omitempty"`
+		// The starting evidence the server observed for the repair.
+		Reason *RepairReason `json:"reason"`
 	}
 	// GetTestWriterAssignmentPayloadTransport is the internal JSON transport type for GetTestWriterAssignmentPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3128,6 +3132,14 @@ type (
 		// Name of the change where this Decision belongs.
 		Summary *string `json:"summary"`
 	}
+	// DependencyFloorBlockTransport is the internal JSON transport type for DependencyFloorBlockTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DependencyFloorBlockTransport struct {
+		// Dependencies below the floor, in the compiler's check order.
+		Modules []*ModuleFloorBlockTransport `json:"modules"`
+	}
 	// DesignAnswerTransport is the internal JSON transport type for DesignAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3704,6 +3716,18 @@ type (
 	// the public tool type.
 	ModelNoneTransport struct {
 	}
+	// ModuleFloorBlockTransport is the internal JSON transport type for ModuleFloorBlockTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ModuleFloorBlockTransport struct {
+		// Dependency path the project uses.
+		Module *string `json:"module"`
+		// Effective Go version after applying any versioned replacement.
+		ResolvedVersion *string `json:"resolved_version"`
+		// Minimum version required by the running Highbay evaluator.
+		Floor *string `json:"floor"`
+	}
 	// NewServiceTransport is the internal JSON transport type for NewServiceTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4270,6 +4294,9 @@ type (
 		MainPackages []string `json:"main_packages"`
 		// Observed findings that affect the next step, in inspection order.
 		Findings []*RepositoryFindingTransport `json:"findings"`
+		// Selected versions that block design evaluation, when a committed Go module
+		// has them.
+		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
 	}
 	// RepositoryScopeTransport is the internal JSON transport type for RepositoryScopeTransport.
 	// It lives in the toolset-local http package and is used only for JSON

@@ -211,6 +211,13 @@ evaluated design and its agreement inputs.
 
 These files own the design and build steps in the control plane and evaluator.
 
+Discover resolves the selected commit's Go dependency graph from its
+manifests. Current design uses the evaluator's check against the same
+minimum versions. If a version is too low, the control plane can open an
+isolated repository repair with that evidence. The repair store saves
+exactly one starting reason and ties the design, generation, and test
+results to the candidate commit. [Repair API](REFERENCE.md#start_test_repair).
+
 | Concern | Source |
 | --- | --- |
 | First-use repository adoption, baseline tests, isolated baseline test repair, migrate-first holding, isolated legacy cleanup, and per-request brief delivery | [`adoption.go`](../internal/controlplane/adoption.go), [`baseline_check.go`](../internal/controlplane/baseline_check.go), [`isolated_worktree.go`](../internal/controlplane/isolated_worktree.go), [`test_repair.go`](../internal/controlplane/test_repair.go), [`test_repair_checks.go`](../internal/controlplane/test_repair_checks.go), [`test_repair_approval.go`](../internal/controlplane/test_repair_approval.go), [`test_repair_diff.go`](../internal/controlplane/test_repair_diff.go), [`repository_migration.go`](../internal/controlplane/repository_migration.go), [`repository_migration_finish.go`](../internal/controlplane/repository_migration_finish.go), [`legacy_cleanup.go`](../internal/controlplane/legacy_cleanup.go), [`legacy_cleanup_check.go`](../internal/controlplane/legacy_cleanup_check.go), [`legacy_cleanup_approval.go`](../internal/controlplane/legacy_cleanup_approval.go), [`repository_briefs.go`](../internal/controlplane/repository_briefs.go), [`existing_starter.go`](../internal/controlplane/existing_starter.go) |

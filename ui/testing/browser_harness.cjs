@@ -956,6 +956,7 @@ async function main() {
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
+    else if (input.dependency_update) await runDependencyUpdateScenario(dt, input);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else if (input.obligations) await runObligationsScenario(dt, input, facts);
@@ -964,6 +965,37 @@ async function main() {
   } finally {
     dt.close();
   }
+}
+
+// runDependencyUpdateScenario checks the selected version and the same main
+// action on both project views, before and after starting the update.
+async function runDependencyUpdateScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+  const getButton = `Array.from(document.querySelectorAll("main button"))
+    .filter((button) => button.textContent.trim() === "Prepare dependency update")`;
+  const showsBlock = `document.querySelector('[aria-label="Dependency update"]')?.innerText.includes("goa.design/goa/v3")
+    && ${getButton}.length === 1`;
+  if ((await until(tab, showsBlock)).timed_out) throw new Error("Discover did not show one dependency update action");
+  await evaluate(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Add an order lookup.");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
+  if (!await evaluate(tab, `document.querySelector('[data-brief-form] button[type=submit]')?.disabled`)) {
+    throw new Error("Discover allowed design to start before updating its dependencies");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "dependency-update-discover");
+  await navigate(tab, input.origin + "/views?view=overview");
+  if ((await until(tab, showsBlock)).timed_out) throw new Error("Current design did not show one dependency update action");
+  await captureBriefScreens(tab, input.capture_directory, "dependency-update-current");
+  await evaluate(tab, `${getButton}[0].click(), true`);
+  const active = `document.querySelector('.repair-card h2')?.textContent === "Dependency update" && ${getButton}.length === 0`;
+  if ((await until(tab, active)).timed_out) throw new Error("Starting the update did not show its isolated repair");
+  await navigate(tab, input.origin + "/views?view=overview");
+  if ((await until(tab, active)).timed_out) throw new Error("Reopening Current design did not show the active update");
 }
 
 // runGoaSourceScenario follows a real Markdown link into the committed Go files.

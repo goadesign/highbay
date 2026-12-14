@@ -306,6 +306,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		sysEval      *designeval.SystemEvaluation
 		refreshState = storyRefreshStateNone
 		extraDiags   []*genhighbay.StudioDesignDiagnostic
+		floorBlock   *genhighbay.DependencyFloorBlock
 	)
 	if hasGo {
 		goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
@@ -323,12 +324,14 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 			}
 			evalRes, evalErr := c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
 			if evalErr != nil {
-				msg := designeval.GenerationDiagnostic(evalErr)
 				refreshState = storyRefreshStateFailed
-				extraDiags = []*genhighbay.StudioDesignDiagnostic{{
-					Code:    "compile_error",
-					Message: msg,
-				}}
+				floorBlock = dependencyFloorBlock(designeval.ModuleFloorBlocks(evalErr))
+				if floorBlock == nil {
+					extraDiags = []*genhighbay.StudioDesignDiagnostic{{
+						Code:    "compile_error",
+						Message: designeval.GenerationDiagnostic(evalErr),
+					}}
+				}
 			} else {
 				sysEval = evalRes
 				refreshState = evalRes.Outcome
@@ -349,6 +352,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	res.HeadCommit = &commit
 	res.HeadVerified = headVerified
 	res.RepositoryDocuments = repositoryDocs
+	res.DependencyFloorBlock = floorBlock
 	// The committed design compared with itself has no affected services:
 	// documentation requirements for untouched services stay out of this view.
 	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))

@@ -55,6 +55,7 @@ type (
 		DiagramExport    bool     `json:"diagram_export,omitempty"`
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`
+		DependencyUpdate bool     `json:"dependency_update,omitempty"`
 		Migration        bool     `json:"migration,omitempty"`
 		Obligations      bool     `json:"obligations,omitempty"`
 		// ObligationsTargets names the seeded proposals whose agreed-obligation
@@ -324,6 +325,7 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("Goa source", checkGoaSourceInBrowser)
 	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
 	t.Run("baseline test repair", checkTestRepairInBrowser)
+	t.Run("dependency update", checkDependencyUpdateInBrowser)
 	t.Run("migrate first adoption", checkRepositoryMigrationInBrowser)
 	t.Run("agreed obligations", checkAgreedObligationsInBrowser)
 }

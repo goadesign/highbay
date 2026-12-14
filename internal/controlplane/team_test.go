@@ -234,7 +234,7 @@ func (f *teamServiceFixture) WakeRepositoryMigration(context.Context, string, ge
 }
 
 // StartTestRepairWorker records the distinct handle and folder used by the repair.
-func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, folder string) error {
+func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, folder string, _ genhighbay.RepairReasonKind) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "start-repair:"+handle+":"+folder)

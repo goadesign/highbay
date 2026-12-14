@@ -47,7 +47,7 @@ export function canStartTestRepair(
   repair: TestRepair | undefined,
 ): boolean {
   if (adoption === undefined || adoption.repository.commit === undefined) return false;
-  if (adoption.next_action !== "fix_tests") return false;
+  if (adoption.next_action !== "fix_tests" && adoption.next_action !== "prepare_dependency_update") return false;
   return !isActiveTestRepair(repair);
 }
 
@@ -119,6 +119,7 @@ export function repairConfirmationLabel(candidate: RepairCandidate): string {
 
 // repairStatusSummary describes the overall lifecycle state of a TestRepair.
 export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
+  const dependencyUpdate = repair.reason.type === "dependency_floor";
   const baseShort = shortCommit(repair.base_commit) ?? repair.base_commit;
   const candidateShort = shortCommit(repair.candidate?.commit);
   switch (repair.state) {
@@ -139,9 +140,10 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
       }
       return {
         badgeVariant: "accent",
-        badgeLabel: "Fixing tests",
-        detail: repair.message ??
-          `The repair worker is fixing the failing tests on an isolated branch from commit ${baseShort} on ${repair.target_branch}.`,
+        badgeLabel: dependencyUpdate ? "Preparing update" : "Fixing tests",
+        detail: repair.message ?? (dependencyUpdate
+          ? "The Architect is preparing the dependency update on an isolated branch."
+          : `The repair worker is fixing the failing tests on an isolated branch from commit ${baseShort} on ${repair.target_branch}.`),
       };
     case "checking":
       return {
@@ -149,14 +151,16 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         badgeLabel: "Checking fix",
         detail: repair.candidate?.original_test_proof?.state === "running"
           ? `Candidate tests passed on commit ${candidateShort ?? "latest"}. Now running the starting commit’s unmodified tests and fixtures against the fix.`
-          : `Running candidate tests on isolated commit ${candidateShort ?? "latest"} and capturing the full diff.`,
+          : dependencyUpdate
+            ? `Checking the design, generated files, and candidate tests on commit ${candidateShort ?? "latest"}.`
+            : `Running candidate tests on isolated commit ${candidateShort ?? "latest"} and capturing the full diff.`,
       };
     case "ready_for_approval":
       if (repair.approval.type === "available") {
         return {
           badgeVariant: "success",
           badgeLabel: "Ready to review",
-          detail: `Review the candidate diff and both test results before merging commit ${candidateShort ?? ""} onto ${repair.target_branch}.`,
+          detail: `Review the candidate diff and ${dependencyUpdate ? "its design and test results" : "both test results"} before merging commit ${candidateShort ?? ""} onto ${repair.target_branch}.`,
         };
       }
       return {
@@ -180,7 +184,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
       return {
         badgeVariant: "warning",
         badgeLabel: "Interrupted",
-        detail: repair.message ?? "The server stopped while this baseline repair was running. Resume or discard the repair.",
+        detail: repair.message ?? "The server stopped while this repair was running. Resume or discard the repair.",
       };
     case "setup_failed":
       return {
@@ -265,29 +269,30 @@ export function repairCheckSummary(
 }
 
 // repairHeadingForBrief returns the Discover Saved Brief headline when an
-// active baseline repair owns the user's next step.
+// active repository repair owns the user's next step.
 export function repairHeadingForBrief(repair: TestRepair): string {
+  const update = repair.reason.type === "dependency_floor";
   switch (repair.state) {
     case "ready_for_approval":
       return repair.approval.type === "available"
-        ? "Review the baseline test fix before starting"
-        : "Baseline test fix cannot be approved yet";
+        ? update ? "Review the dependency update before starting" : "Review the baseline test fix before starting"
+        : update ? "Dependency update cannot be approved yet" : "Baseline test fix cannot be approved yet";
     case "merging":
-      return "Applying the baseline test fix";
+      return update ? "Applying the dependency update" : "Applying the baseline test fix";
     case "discarding":
-      return "Discarding the baseline test repair";
+      return update ? "Discarding the dependency update" : "Discarding the baseline test repair";
     case "setup_failed":
     case "interrupted":
-      return "Baseline test repair needs attention";
+      return update ? "Dependency update needs attention" : "Baseline test repair needs attention";
     case "working":
       return repair.worker_action !== "none"
-        ? "Baseline test repair needs attention"
-        : "Fixing failing baseline tests before starting";
+        ? update ? "Dependency update needs attention" : "Baseline test repair needs attention"
+        : update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
     case "preparing":
     case "checking":
     case "merged":
     case "discarded":
-      return "Fixing failing baseline tests before starting";
+      return update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
   }
 }
 
@@ -295,20 +300,24 @@ export function repairHeadingForBrief(repair: TestRepair): string {
 // while an isolated baseline repair is active.
 export function repairRowLabel(repair: TestRepair | undefined): string | undefined {
   if (!isActiveTestRepair(repair)) return undefined;
+  const update = repair.reason.type === "dependency_floor";
   switch (repair.state) {
     case "ready_for_approval":
-      return repair.approval.type === "available" ? "Review test fix" : "Test fix blocked";
+      return repair.approval.type === "available"
+        ? update ? "Review dependency update" : "Review test fix"
+        : update ? "Dependency update blocked" : "Test fix blocked";
     case "setup_failed":
     case "interrupted":
-      return "Test fix needs attention";
+      return update ? "Dependency update needs attention" : "Test fix needs attention";
     case "merging":
-      return "Merging test fix";
+      return update ? "Merging dependency update" : "Merging test fix";
     case "discarding":
-      return "Discarding test fix";
+      return update ? "Discarding dependency update" : "Discarding test fix";
     case "working":
-      return repair.worker_action !== "none" ? "Test fix needs attention" : "Fixing baseline tests";
+      if (repair.worker_action !== "none") return update ? "Dependency update needs attention" : "Test fix needs attention";
+      return update ? "Preparing dependency update" : "Fixing baseline tests";
     case "preparing":
     case "checking":
-      return "Fixing baseline tests";
+      return update ? "Preparing dependency update" : "Fixing baseline tests";
   }
 }

@@ -488,7 +488,7 @@ type ApproveLegacyCleanupRequestBody struct {
 // StartTestRepairRequestBody is the type of the "highbay" service
 // "start_test_repair" endpoint HTTP request body.
 type StartTestRepairRequestBody struct {
-	// Current commit whose saved baseline failed.
+	// Current commit shown with the failed baseline or dependency floor block.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
@@ -2395,7 +2395,7 @@ type CheckLegacyCleanupResponseBody struct {
 type StartTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
@@ -2410,6 +2410,8 @@ type StartTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	// The starting evidence the server observed for the repair.
+	Reason *RepairReasonResponseBody `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // ApproveTestRepairResponseBody is the type of the "highbay" service
@@ -2417,7 +2419,7 @@ type StartTestRepairResponseBody struct {
 type ApproveTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
@@ -2432,6 +2434,8 @@ type ApproveTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	// The starting evidence the server observed for the repair.
+	Reason *RepairReasonResponseBody `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // DiscardTestRepairResponseBody is the type of the "highbay" service
@@ -2439,7 +2443,7 @@ type ApproveTestRepairResponseBody struct {
 type DiscardTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
@@ -2454,6 +2458,8 @@ type DiscardTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	// The starting evidence the server observed for the repair.
+	Reason *RepairReasonResponseBody `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // GetTestRepairDiffResponseBody is the type of the "highbay" service
@@ -2474,11 +2480,12 @@ type GetTestRepairAssignmentResponseBody struct {
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
 	// Local repair branch where the worker commits its changes.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// Failed starting-commit baseline. Its operation ID opens the captured Go
-	// output.
-	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
 	// The latest check status for this worker.
 	Progress *TestRepairProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+	// The compiler's output for the latest candidate when the design check failed.
+	DesignOutput *string `form:"design_output,omitempty" json:"design_output,omitempty" xml:"design_output,omitempty"`
+	// The starting evidence the server observed for the repair.
+	Reason *RepairReasonResponseBody `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // CheckTestRepairResponseBody is the type of the "highbay" service
@@ -3184,6 +3191,9 @@ type GetStudioSnapshotResponseBody struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `form:"head_verified,omitempty" json:"head_verified,omitempty" xml:"head_verified,omitempty"`
+	// Selected module versions that prevent Current design from being evaluated at
+	// head_commit.
+	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -13838,6 +13848,9 @@ type RepositoryInspectionResponseBody struct {
 	MainPackages []string `form:"main_packages,omitempty" json:"main_packages,omitempty" xml:"main_packages,omitempty"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*RepositoryFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// Selected versions that block design evaluation, when a committed Go module
+	// has them.
+	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
 }
 
 // RepositoryFindingResponseBody is used to define fields on response body
@@ -13851,6 +13864,23 @@ type RepositoryFindingResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Observed evidence and what the owner can do.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// DependencyFloorBlockResponseBody is used to define fields on response body
+// types.
+type DependencyFloorBlockResponseBody struct {
+	// Dependencies below the floor, in the compiler's check order.
+	Modules []*ModuleFloorBlockResponseBody `form:"modules,omitempty" json:"modules,omitempty" xml:"modules,omitempty"`
+}
+
+// ModuleFloorBlockResponseBody is used to define fields on response body types.
+type ModuleFloorBlockResponseBody struct {
+	// Dependency path the project uses.
+	Module *string `form:"module,omitempty" json:"module,omitempty" xml:"module,omitempty"`
+	// Effective Go version after applying any versioned replacement.
+	ResolvedVersion *string `form:"resolved_version,omitempty" json:"resolved_version,omitempty" xml:"resolved_version,omitempty"`
+	// Minimum version required by the running Highbay evaluator.
+	Floor *string `form:"floor,omitempty" json:"floor,omitempty" xml:"floor,omitempty"`
 }
 
 // BaselineCheckResponseBody is used to define fields on response body types.
@@ -13871,7 +13901,7 @@ type BaselineCheckResponseBody struct {
 type TestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
@@ -13886,6 +13916,8 @@ type TestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval *RepairApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	// The starting evidence the server observed for the repair.
+	Reason *RepairReasonResponseBody `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // RepairCandidateResponseBody is used to define fields on response body types.
@@ -13899,6 +13931,8 @@ type RepairCandidateResponseBody struct {
 	// Results using the starting commit's original tests and fixtures. Absent
 	// until candidate tests pass.
 	OriginalTestProof *RepairCheckResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
+	// Design and generation proof for a dependency update, once checked.
+	DesignCheck *RepairDesignCheckResponseBody `form:"design_check,omitempty" json:"design_check,omitempty" xml:"design_check,omitempty"`
 }
 
 // RepairFileChangeResponseBody is used to define fields on response body types.
@@ -13933,6 +13967,30 @@ type TestPackageFailureResponseBody struct {
 	Package *string `form:"package,omitempty" json:"package,omitempty" xml:"package,omitempty"`
 	// Failing test names. Empty when Go reports only a package failure.
 	FailedTests []string `form:"failed_tests,omitempty" json:"failed_tests,omitempty" xml:"failed_tests,omitempty"`
+}
+
+// RepairDesignCheckResponseBody is used to define fields on response body
+// types.
+type RepairDesignCheckResponseBody struct {
+	// Whether the design and generated sources passed their check.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Design check outcome for the project owner.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Declarations where Goa rejected authored examples.
+	ExampleLocations []*RepairExampleLocationResponseBody `form:"example_locations,omitempty" json:"example_locations,omitempty" xml:"example_locations,omitempty"`
+}
+
+// RepairExampleLocationResponseBody is used to define fields on response body
+// types.
+type RepairExampleLocationResponseBody struct {
+	// Name Goa reported for the declaration.
+	Declaration *string `form:"declaration,omitempty" json:"declaration,omitempty" xml:"declaration,omitempty"`
+	// Module-relative Go file containing the declaration.
+	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
+	// Line of the declaration.
+	Line *int `form:"line,omitempty" json:"line,omitempty" xml:"line,omitempty"`
+	// Number of reported example validation errors at this declaration.
+	ErrorCount *int `form:"error_count,omitempty" json:"error_count,omitempty" xml:"error_count,omitempty"`
 }
 
 // RepairApprovalAvailableResponseBody is used to define fields on response
@@ -24632,6 +24690,164 @@ func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepairApprovalResponseBodyKindAvailable),
 			string(RepairApprovalResponseBodyKindUnavailable),
+		})
+	}
+	return nil
+}
+
+// RepairReasonResponseBody holds exactly one of its branch values.
+type RepairReasonResponseBody struct {
+	kind            RepairReasonResponseBodyKind
+	failedBaseline  *BaselineCheckResponseBody
+	dependencyFloor *DependencyFloorBlockResponseBody
+}
+
+// RepairReasonResponseBodyKind records which RepairReasonResponseBody branch is selected.
+type RepairReasonResponseBodyKind string
+
+const (
+	// RepairReasonResponseBodyKindFailedBaseline identifies the failed_baseline branch.
+	RepairReasonResponseBodyKindFailedBaseline RepairReasonResponseBodyKind = "failed_baseline"
+	// RepairReasonResponseBodyKindDependencyFloor identifies the dependency_floor branch.
+	RepairReasonResponseBodyKindDependencyFloor RepairReasonResponseBodyKind = "dependency_floor"
+)
+
+// Kind returns the selected branch.
+func (u RepairReasonResponseBody) Kind() RepairReasonResponseBodyKind {
+	return u.kind
+}
+
+// NewRepairReasonResponseBodyFailedBaseline constructs RepairReasonResponseBody with the failed_baseline branch set.
+func NewRepairReasonResponseBodyFailedBaseline(v *BaselineCheckResponseBody) RepairReasonResponseBody {
+	return RepairReasonResponseBody{
+		kind:           RepairReasonResponseBodyKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// AsFailedBaseline returns the value when the failed_baseline branch is selected.
+func (u RepairReasonResponseBody) AsFailedBaseline() (_ *BaselineCheckResponseBody, ok bool) {
+	if u.kind != RepairReasonResponseBodyKindFailedBaseline {
+		return
+	}
+	return u.failedBaseline, true
+}
+
+// SetFailedBaseline selects the failed_baseline branch and stores v.
+func (u *RepairReasonResponseBody) SetFailedBaseline(v *BaselineCheckResponseBody) {
+	*u = RepairReasonResponseBody{
+		kind:           RepairReasonResponseBodyKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// NewRepairReasonResponseBodyDependencyFloor constructs RepairReasonResponseBody with the dependency_floor branch set.
+func NewRepairReasonResponseBodyDependencyFloor(v *DependencyFloorBlockResponseBody) RepairReasonResponseBody {
+	return RepairReasonResponseBody{
+		kind:            RepairReasonResponseBodyKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// AsDependencyFloor returns the value when the dependency_floor branch is selected.
+func (u RepairReasonResponseBody) AsDependencyFloor() (_ *DependencyFloorBlockResponseBody, ok bool) {
+	if u.kind != RepairReasonResponseBodyKindDependencyFloor {
+		return
+	}
+	return u.dependencyFloor, true
+}
+
+// SetDependencyFloor selects the dependency_floor branch and stores v.
+func (u *RepairReasonResponseBody) SetDependencyFloor(v *DependencyFloorBlockResponseBody) {
+	*u = RepairReasonResponseBody{
+		kind:            RepairReasonResponseBodyKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairReasonResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairReasonResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairReasonResponseBodyKindFailedBaseline),
+			string(RepairReasonResponseBodyKindDependencyFloor),
+		})
+	case RepairReasonResponseBodyKindFailedBaseline:
+		if u.failedBaseline == nil {
+			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
+		}
+		return u.failedBaseline, nil
+	case RepairReasonResponseBodyKindDependencyFloor:
+		if u.dependencyFloor == nil {
+			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
+		}
+		return u.dependencyFloor, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairReasonResponseBodyKindFailedBaseline),
+			string(RepairReasonResponseBodyKindDependencyFloor),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairReasonResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairReasonResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairReasonResponseBodyKindFailedBaseline):
+		var v *BaselineCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFailedBaseline(v)
+	case string(RepairReasonResponseBodyKindDependencyFloor):
+		var v *DependencyFloorBlockResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyFloor(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairReasonResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairReasonResponseBodyKindFailedBaseline),
+			string(RepairReasonResponseBodyKindDependencyFloor),
 		})
 	}
 	return nil
@@ -36681,6 +36897,26 @@ func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *hi
 		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
 		v.Approval = u
 	}
+	switch string(body.Reason.Kind()) {
+	case "failed_baseline":
+		actual, _ := body.Reason.AsFailedBaseline()
+		var obj *highbay.BaselineCheck
+		if actual != nil {
+			obj = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(actual)
+		}
+		u := v.Reason
+		u.SetFailedBaseline((*highbay.BaselineCheck)(obj))
+		v.Reason = u
+	case "dependency_floor":
+		actual, _ := body.Reason.AsDependencyFloor()
+		var obj *highbay.DependencyFloorBlock
+		if actual != nil {
+			obj = unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(actual)
+		}
+		u := v.Reason
+		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		v.Reason = u
+	}
 
 	return v
 }
@@ -36794,6 +37030,26 @@ func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *high
 		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
 		v.Approval = u
 	}
+	switch string(body.Reason.Kind()) {
+	case "failed_baseline":
+		actual, _ := body.Reason.AsFailedBaseline()
+		var obj *highbay.BaselineCheck
+		if actual != nil {
+			obj = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(actual)
+		}
+		u := v.Reason
+		u.SetFailedBaseline((*highbay.BaselineCheck)(obj))
+		v.Reason = u
+	case "dependency_floor":
+		actual, _ := body.Reason.AsDependencyFloor()
+		var obj *highbay.DependencyFloorBlock
+		if actual != nil {
+			obj = unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(actual)
+		}
+		u := v.Reason
+		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		v.Reason = u
+	}
 
 	return v
 }
@@ -36906,6 +37162,26 @@ func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *high
 		u := v.Approval
 		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
 		v.Approval = u
+	}
+	switch string(body.Reason.Kind()) {
+	case "failed_baseline":
+		actual, _ := body.Reason.AsFailedBaseline()
+		var obj *highbay.BaselineCheck
+		if actual != nil {
+			obj = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(actual)
+		}
+		u := v.Reason
+		u.SetFailedBaseline((*highbay.BaselineCheck)(obj))
+		v.Reason = u
+	case "dependency_floor":
+		actual, _ := body.Reason.AsDependencyFloor()
+		var obj *highbay.DependencyFloorBlock
+		if actual != nil {
+			obj = unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(actual)
+		}
+		u := v.Reason
+		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		v.Reason = u
 	}
 
 	return v
@@ -37032,11 +37308,31 @@ func NewGetTestRepairDiffForbidden(body *GetTestRepairDiffForbiddenResponseBody)
 // "get_test_repair_assignment" endpoint result from a HTTP "OK" response.
 func NewGetTestRepairAssignmentTestRepairAssignmentOK(body *GetTestRepairAssignmentResponseBody) *highbay.TestRepairAssignment {
 	v := &highbay.TestRepairAssignment{
-		Folder: *body.Folder,
-		Branch: *body.Branch,
+		Folder:       *body.Folder,
+		Branch:       *body.Branch,
+		DesignOutput: body.DesignOutput,
 	}
-	v.Baseline = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(body.Baseline)
 	v.Progress = unmarshalTestRepairProgressResponseBodyToHighbayTestRepairProgress(body.Progress)
+	switch string(body.Reason.Kind()) {
+	case "failed_baseline":
+		actual, _ := body.Reason.AsFailedBaseline()
+		var obj *highbay.BaselineCheck
+		if actual != nil {
+			obj = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(actual)
+		}
+		u := v.Reason
+		u.SetFailedBaseline((*highbay.BaselineCheck)(obj))
+		v.Reason = u
+	case "dependency_floor":
+		actual, _ := body.Reason.AsDependencyFloor()
+		var obj *highbay.DependencyFloorBlock
+		if actual != nil {
+			obj = unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(actual)
+		}
+		u := v.Reason
+		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		v.Reason = u
+	}
 
 	return v
 }
@@ -39897,6 +40193,9 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 	}
 	if body.RepositoryDocuments != nil {
 		v.RepositoryDocuments = unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog(body.RepositoryDocuments)
+	}
+	if body.DependencyFloorBlock != nil {
+		v.DependencyFloorBlock = unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(body.DependencyFloorBlock)
 	}
 	v.Diagnostics = make([]*highbay.StudioDesignDiagnostic, len(body.Diagnostics))
 	for i, val := range body.Diagnostics {
@@ -45352,6 +45651,9 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
@@ -45383,6 +45685,30 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 				actual, _ := body.Approval.AsUnavailable()
 				if actual != nil {
 					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Reason != nil {
+
+		if err2 := body.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Reason.Kind()) {
+			case "failed_baseline":
+				actual, _ := body.Reason.AsFailedBaseline()
+				if actual != nil {
+					if err2 := validateBaselineCheckResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_floor":
+				actual, _ := body.Reason.AsDependencyFloor()
+				if actual != nil {
+					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -45414,6 +45740,9 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
@@ -45452,6 +45781,30 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 		}
 
 	}
+	if body.Reason != nil {
+
+		if err2 := body.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Reason.Kind()) {
+			case "failed_baseline":
+				actual, _ := body.Reason.AsFailedBaseline()
+				if actual != nil {
+					if err2 := validateBaselineCheckResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_floor":
+				actual, _ := body.Reason.AsDependencyFloor()
+				if actual != nil {
+					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return
 }
 
@@ -45475,6 +45828,9 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
@@ -45507,6 +45863,30 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 				actual, _ := body.Approval.AsUnavailable()
 				if actual != nil {
 					if err2 := validateRepairApprovalUnavailableResponseBody(actual, "body.approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Reason != nil {
+
+		if err2 := body.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Reason.Kind()) {
+			case "failed_baseline":
+				actual, _ := body.Reason.AsFailedBaseline()
+				if actual != nil {
+					if err2 := validateBaselineCheckResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_floor":
+				actual, _ := body.Reason.AsDependencyFloor()
+				if actual != nil {
+					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -45541,21 +45921,40 @@ func ValidateGetTestRepairAssignmentResponseBody(body *GetTestRepairAssignmentRe
 	if body.Branch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
 	}
-	if body.Baseline == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("baseline", "body"))
-	}
 	if body.Progress == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
 	}
-	if body.Baseline != nil {
-		if err2 := validateBaselineCheckResponseBody(body.Baseline, "body.baseline"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if body.Progress != nil {
 		if err2 := validateTestRepairProgressResponseBody(body.Progress, "body.progress"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.Reason != nil {
+
+		if err2 := body.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Reason.Kind()) {
+			case "failed_baseline":
+				actual, _ := body.Reason.AsFailedBaseline()
+				if actual != nil {
+					if err2 := validateBaselineCheckResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_floor":
+				actual, _ := body.Reason.AsDependencyFloor()
+				if actual != nil {
+					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -47425,6 +47824,11 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	}
 	if body.RepositoryDocuments != nil {
 		if err2 := validateRepositoryDocumentCatalogResponseBody(body.RepositoryDocuments, "body.repository_documents"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DependencyFloorBlock != nil {
+		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, "body.dependency_floor_block"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -68279,8 +68683,8 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return
@@ -68306,8 +68710,8 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return
@@ -68351,6 +68755,11 @@ func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 			}
 		}
 	}
+	if body.DependencyFloorBlock != nil {
+		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, "body.dependency_floor_block"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -68392,6 +68801,11 @@ func validateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 			}
 		}
 	}
+	if body.DependencyFloorBlock != nil {
+		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, path+".dependency_floor_block"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -68411,8 +68825,8 @@ func ValidateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody) 
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete" || *body.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if body.Severity != nil {
@@ -68439,13 +68853,111 @@ func validateRepositoryFindingResponseBody(body *RepositoryFindingResponseBody, 
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*body.Code == "no_git_head" || *body.Code == "uncommitted_changes" || *body.Code == "uncommitted_go_mod" || *body.Code == "go_work_present" || *body.Code == "local_replace" || *body.Code == "no_serving_entrypoint" || *body.Code == "legacy_goa" || *body.Code == "custom_protoc_cmd" || *body.Code == "third_party_goa_plugin" || *body.Code == "unmarked_gen_files" || *body.Code == "non_highbay_eval_dir" || *body.Code == "unadopted_go_services" || *body.Code == "missing_golden_path_assets" || *body.Code == "existing_git_head_on_new" || *body.Code == "unreadable_go_mod" || *body.Code == "missing_go_mod" || *body.Code == "unreadable_go_file" || *body.Code == "scan_incomplete" || *body.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if body.Severity != nil {
 		if !(*body.Severity == "blocker" || *body.Severity == "warning" || *body.Severity == "info") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".severity", *body.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return
+}
+
+// ValidateDependencyFloorBlockResponseBody runs the validations defined on
+// DependencyFloorBlock
+func ValidateDependencyFloorBlockResponseBody(body *DependencyFloorBlockResponseBody) (err error) {
+	if body.Modules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("modules", "body"))
+	}
+	if len(body.Modules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.modules", body.Modules, len(body.Modules), 1, true))
+	}
+	for _, e := range body.Modules {
+		if e != nil {
+			if err2 := validateModuleFloorBlockResponseBody(e, "body.modules[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateDependencyFloorBlockResponseBody checks DependencyFloorBlock and
+// reports errors using the path supplied by its caller
+func validateDependencyFloorBlockResponseBody(body *DependencyFloorBlockResponseBody, path string) (err error) {
+	if body.Modules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("modules", path))
+	}
+	if len(body.Modules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".modules", body.Modules, len(body.Modules), 1, true))
+	}
+	for _, e := range body.Modules {
+		if e != nil {
+			if err2 := validateModuleFloorBlockResponseBody(e, path+".modules[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateModuleFloorBlockResponseBody runs the validations defined on
+// ModuleFloorBlock
+func ValidateModuleFloorBlockResponseBody(body *ModuleFloorBlockResponseBody) (err error) {
+	if body.Module == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module", "body"))
+	}
+	if body.ResolvedVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_version", "body"))
+	}
+	if body.Floor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("floor", "body"))
+	}
+	if body.Module != nil {
+		if utf8.RuneCountInString(*body.Module) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module", *body.Module, utf8.RuneCountInString(*body.Module), 1, true))
+		}
+	}
+	if body.ResolvedVersion != nil {
+		if utf8.RuneCountInString(*body.ResolvedVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_version", *body.ResolvedVersion, utf8.RuneCountInString(*body.ResolvedVersion), 1, true))
+		}
+	}
+	if body.Floor != nil {
+		if utf8.RuneCountInString(*body.Floor) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *body.Floor, utf8.RuneCountInString(*body.Floor), 1, true))
+		}
+	}
+	return
+}
+
+// validateModuleFloorBlockResponseBody checks ModuleFloorBlock and reports
+// errors using the path supplied by its caller
+func validateModuleFloorBlockResponseBody(body *ModuleFloorBlockResponseBody, path string) (err error) {
+	if body.Module == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module", path))
+	}
+	if body.ResolvedVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_version", path))
+	}
+	if body.Floor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("floor", path))
+	}
+	if body.Module != nil {
+		if utf8.RuneCountInString(*body.Module) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".module", *body.Module, utf8.RuneCountInString(*body.Module), 1, true))
+		}
+	}
+	if body.ResolvedVersion != nil {
+		if utf8.RuneCountInString(*body.ResolvedVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".resolved_version", *body.ResolvedVersion, utf8.RuneCountInString(*body.ResolvedVersion), 1, true))
+		}
+	}
+	if body.Floor != nil {
+		if utf8.RuneCountInString(*body.Floor) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".floor", *body.Floor, utf8.RuneCountInString(*body.Floor), 1, true))
 		}
 	}
 	return
@@ -68523,6 +69035,9 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", "body"))
 	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
@@ -68561,6 +69076,30 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 		}
 
 	}
+	if body.Reason != nil {
+
+		if err2 := body.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Reason.Kind()) {
+			case "failed_baseline":
+				actual, _ := body.Reason.AsFailedBaseline()
+				if actual != nil {
+					if err2 := validateBaselineCheckResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_floor":
+				actual, _ := body.Reason.AsDependencyFloor()
+				if actual != nil {
+					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return
 }
 
@@ -68584,6 +69123,9 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 	}
 	if body.Approval == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("approval", path))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
@@ -68616,6 +69158,30 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 				actual, _ := body.Approval.AsUnavailable()
 				if actual != nil {
 					if err2 := validateRepairApprovalUnavailableResponseBody(actual, path+".approval.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Reason != nil {
+
+		if err2 := body.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Reason.Kind()) {
+			case "failed_baseline":
+				actual, _ := body.Reason.AsFailedBaseline()
+				if actual != nil {
+					if err2 := validateBaselineCheckResponseBody(actual, path+".reason.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_floor":
+				actual, _ := body.Reason.AsDependencyFloor()
+				if actual != nil {
+					if err2 := validateDependencyFloorBlockResponseBody(actual, path+".reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -68658,6 +69224,11 @@ func ValidateRepairCandidateResponseBody(body *RepairCandidateResponseBody) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DesignCheck != nil {
+		if err2 := validateRepairDesignCheckResponseBody(body.DesignCheck, "body.design_check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -68690,6 +69261,11 @@ func validateRepairCandidateResponseBody(body *RepairCandidateResponseBody, path
 	}
 	if body.OriginalTestProof != nil {
 		if err2 := validateRepairCheckResponseBody(body.OriginalTestProof, path+".original_test_proof"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DesignCheck != nil {
+		if err2 := validateRepairDesignCheckResponseBody(body.DesignCheck, path+".design_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -68860,6 +69436,136 @@ func validateTestPackageFailureResponseBody(body *TestPackageFailureResponseBody
 	if body.Package != nil {
 		if utf8.RuneCountInString(*body.Package) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRepairDesignCheckResponseBody runs the validations defined on
+// RepairDesignCheck
+func ValidateRepairDesignCheckResponseBody(body *RepairDesignCheckResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.ExampleLocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_locations", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "passed" || *body.State == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"passed", "failed"}))
+		}
+	}
+	for _, e := range body.ExampleLocations {
+		if e != nil {
+			if err2 := validateRepairExampleLocationResponseBody(e, "body.example_locations[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateRepairDesignCheckResponseBody checks RepairDesignCheck and reports
+// errors using the path supplied by its caller
+func validateRepairDesignCheckResponseBody(body *RepairDesignCheckResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.ExampleLocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_locations", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "passed" || *body.State == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"passed", "failed"}))
+		}
+	}
+	for _, e := range body.ExampleLocations {
+		if e != nil {
+			if err2 := validateRepairExampleLocationResponseBody(e, path+".example_locations[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateRepairExampleLocationResponseBody runs the validations defined on
+// RepairExampleLocation
+func ValidateRepairExampleLocationResponseBody(body *RepairExampleLocationResponseBody) (err error) {
+	if body.Declaration == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("declaration", "body"))
+	}
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if body.Line == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("line", "body"))
+	}
+	if body.ErrorCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("error_count", "body"))
+	}
+	if body.Declaration != nil {
+		if utf8.RuneCountInString(*body.Declaration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.declaration", *body.Declaration, utf8.RuneCountInString(*body.Declaration), 1, true))
+		}
+	}
+	if body.File != nil {
+		if utf8.RuneCountInString(*body.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", *body.File, utf8.RuneCountInString(*body.File), 1, true))
+		}
+	}
+	if body.Line != nil {
+		if *body.Line < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *body.Line, 1, true))
+		}
+	}
+	if body.ErrorCount != nil {
+		if *body.ErrorCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.error_count", *body.ErrorCount, 1, true))
+		}
+	}
+	return
+}
+
+// validateRepairExampleLocationResponseBody checks RepairExampleLocation and
+// reports errors using the path supplied by its caller
+func validateRepairExampleLocationResponseBody(body *RepairExampleLocationResponseBody, path string) (err error) {
+	if body.Declaration == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("declaration", path))
+	}
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", path))
+	}
+	if body.Line == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("line", path))
+	}
+	if body.ErrorCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("error_count", path))
+	}
+	if body.Declaration != nil {
+		if utf8.RuneCountInString(*body.Declaration) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".declaration", *body.Declaration, utf8.RuneCountInString(*body.Declaration), 1, true))
+		}
+	}
+	if body.File != nil {
+		if utf8.RuneCountInString(*body.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".file", *body.File, utf8.RuneCountInString(*body.File), 1, true))
+		}
+	}
+	if body.Line != nil {
+		if *body.Line < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".line", *body.Line, 1, true))
+		}
+	}
+	if body.ErrorCount != nil {
+		if *body.ErrorCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".error_count", *body.ErrorCount, 1, true))
 		}
 	}
 	return
@@ -69929,8 +70635,8 @@ func ValidateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return
@@ -69943,8 +70649,8 @@ func validateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return

@@ -5883,6 +5883,164 @@ func (u *QuestionSubject) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepairReason holds exactly one of its branch values.
+type RepairReason struct {
+	kind            RepairReasonKind
+	failedBaseline  *BaselineCheckTransport
+	dependencyFloor *DependencyFloorBlockTransport
+}
+
+// RepairReasonKind records which RepairReason branch is selected.
+type RepairReasonKind string
+
+const (
+	// RepairReasonKindFailedBaseline identifies the failed_baseline branch.
+	RepairReasonKindFailedBaseline RepairReasonKind = "failed_baseline"
+	// RepairReasonKindDependencyFloor identifies the dependency_floor branch.
+	RepairReasonKindDependencyFloor RepairReasonKind = "dependency_floor"
+)
+
+// Kind returns the selected branch.
+func (u RepairReason) Kind() RepairReasonKind {
+	return u.kind
+}
+
+// NewRepairReasonFailedBaseline constructs RepairReason with the failed_baseline branch set.
+func NewRepairReasonFailedBaseline(v *BaselineCheckTransport) RepairReason {
+	return RepairReason{
+		kind:           RepairReasonKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// AsFailedBaseline returns the value when the failed_baseline branch is selected.
+func (u RepairReason) AsFailedBaseline() (_ *BaselineCheckTransport, ok bool) {
+	if u.kind != RepairReasonKindFailedBaseline {
+		return
+	}
+	return u.failedBaseline, true
+}
+
+// SetFailedBaseline selects the failed_baseline branch and stores v.
+func (u *RepairReason) SetFailedBaseline(v *BaselineCheckTransport) {
+	*u = RepairReason{
+		kind:           RepairReasonKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// NewRepairReasonDependencyFloor constructs RepairReason with the dependency_floor branch set.
+func NewRepairReasonDependencyFloor(v *DependencyFloorBlockTransport) RepairReason {
+	return RepairReason{
+		kind:            RepairReasonKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// AsDependencyFloor returns the value when the dependency_floor branch is selected.
+func (u RepairReason) AsDependencyFloor() (_ *DependencyFloorBlockTransport, ok bool) {
+	if u.kind != RepairReasonKindDependencyFloor {
+		return
+	}
+	return u.dependencyFloor, true
+}
+
+// SetDependencyFloor selects the dependency_floor branch and stores v.
+func (u *RepairReason) SetDependencyFloor(v *DependencyFloorBlockTransport) {
+	*u = RepairReason{
+		kind:            RepairReasonKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairReason) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairReason) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairReasonKindFailedBaseline),
+			string(RepairReasonKindDependencyFloor),
+		})
+	case RepairReasonKindFailedBaseline:
+		if u.failedBaseline == nil {
+			return nil, goa.MissingFieldError("value", "RepairReason")
+		}
+		return u.failedBaseline, nil
+	case RepairReasonKindDependencyFloor:
+		if u.dependencyFloor == nil {
+			return nil, goa.MissingFieldError("value", "RepairReason")
+		}
+		return u.dependencyFloor, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairReasonKindFailedBaseline),
+			string(RepairReasonKindDependencyFloor),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairReason) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairReason) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairReason")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairReasonKindFailedBaseline):
+		var v *BaselineCheckTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFailedBaseline(v)
+	case string(RepairReasonKindDependencyFloor):
+		var v *DependencyFloorBlockTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyFloor(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairReason")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairReasonKindFailedBaseline),
+			string(RepairReasonKindDependencyFloor),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacle holds exactly one of its branch values.
 type ReportedDesignUpdateObstacle struct {
 	kind           ReportedDesignUpdateObstacleKind

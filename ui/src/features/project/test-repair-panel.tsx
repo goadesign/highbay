@@ -145,6 +145,7 @@ export function TestRepairPanel({
   const headingID = useId();
   const confirmID = useId();
   const status = repairStatusSummary(repair);
+  const dependencyUpdate = repair.reason.type === "dependency_floor";
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;
   const candidateShort = shortCommit(candidate?.commit);
@@ -162,7 +163,8 @@ export function TestRepairPanel({
   const showResume = repair.worker_action !== "none";
   const showDiscard = canDiscardTestRepair(repair);
   const busy = disabled || pending !== null;
-  const canOpenDiff = candidate !== undefined && candidate.candidate_check.state !== "running";
+  const canOpenDiff = candidate !== undefined && candidate.candidate_check.state !== "running" &&
+    candidate.design_check?.state !== "failed";
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
   const showTopActions = showTopResume || canOpenDiff || showTopDiscard;
@@ -177,7 +179,7 @@ export function TestRepairPanel({
     >
       <header className="adoption-head">
         <div className="adoption-title">
-          <h2 id={headingID}>Baseline test repair</h2>
+          <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
           <div className="adoption-meta">
             <span>Branch <code>{repair.target_branch}</code></span>
             {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
@@ -208,7 +210,7 @@ export function TestRepairPanel({
           <div className="repair-alert-row">
             <span>{attentionTerminal.detail}</span>
             <Button variant="secondary" disabled={disabled} onClick={attentionTerminal.onOpen}>
-              Open Test repair terminal
+              {dependencyUpdate ? "Open Architect terminal" : "Open Test repair terminal"}
             </Button>
           </div>
         </Alert>
@@ -257,7 +259,23 @@ export function TestRepairPanel({
       {candidate !== undefined ? (
         <div className="repair-evidence">
           <div className="repair-checks">
-            <RepairCheckCard
+            {candidate.design_check === undefined ? null : (
+              <section className="repair-check">
+                <h3>Design check</h3>
+                <p>{candidate.design_check.message}</p>
+                {candidate.design_check.example_locations.length === 0 ? null : (
+                  <ul>
+                    {candidate.design_check.example_locations.map((item) => (
+                      <li key={JSON.stringify([item.file, item.line, item.declaration])}>
+                        {item.error_count === 1 ? "1 example error" : `${item.error_count} example errors`} in {item.declaration}
+                        {" "}<code>{item.file}:{item.line}</code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+            {candidate.design_check?.state === "failed" ? null : <RepairCheckCard
               heading="Candidate tests"
               kind="candidate"
               check={candidate.candidate_check}
@@ -266,7 +284,7 @@ export function TestRepairPanel({
               outputTitle="Candidate test output"
               disabled={disabled}
               onOpenOutput={onOpenOutput}
-            />
+            />}
             {candidate.original_test_proof === undefined ? null : (
               <RepairCheckCard
                 heading="Original tests"

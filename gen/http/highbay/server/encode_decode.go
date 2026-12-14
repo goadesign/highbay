@@ -15994,6 +15994,9 @@ func marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v *hig
 	} else {
 		res.Findings = []*RepositoryFindingResponseBody{}
 	}
+	if v.DependencyFloorBlock != nil {
+		res.DependencyFloorBlock = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(v.DependencyFloorBlock)
+	}
 
 	return res
 }
@@ -16007,6 +16010,40 @@ func marshalHighbayRepositoryFindingToRepositoryFindingResponseBody(v *highbay.R
 		Severity: v.Severity,
 		Title:    v.Title,
 		Detail:   v.Detail,
+	}
+
+	return res
+}
+
+// marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody builds
+// a value of type *DependencyFloorBlockResponseBody from a value of type
+// *highbay.DependencyFloorBlock.
+func marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(v *highbay.DependencyFloorBlock) *DependencyFloorBlockResponseBody {
+	res := &DependencyFloorBlockResponseBody{}
+	if v.Modules != nil {
+		res.Modules = make([]*ModuleFloorBlockResponseBody, len(v.Modules))
+		for i, val := range v.Modules {
+			if val == nil {
+				res.Modules[i] = nil
+				continue
+			}
+			res.Modules[i] = marshalHighbayModuleFloorBlockToModuleFloorBlockResponseBody(val)
+		}
+	} else {
+		res.Modules = []*ModuleFloorBlockResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayModuleFloorBlockToModuleFloorBlockResponseBody builds a value
+// of type *ModuleFloorBlockResponseBody from a value of type
+// *highbay.ModuleFloorBlock.
+func marshalHighbayModuleFloorBlockToModuleFloorBlockResponseBody(v *highbay.ModuleFloorBlock) *ModuleFloorBlockResponseBody {
+	res := &ModuleFloorBlockResponseBody{
+		Module:          v.Module,
+		ResolvedVersion: v.ResolvedVersion,
+		Floor:           v.Floor,
 	}
 
 	return res
@@ -16062,6 +16099,28 @@ func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *Te
 			res.Approval = u
 		}
 	}
+	if v.Reason.Kind() != "" {
+		switch string(v.Reason.Kind()) {
+		case "failed_baseline":
+			actual, _ := v.Reason.AsFailedBaseline()
+			var obj *BaselineCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayBaselineCheckToBaselineCheckResponseBody(actual)
+			}
+			u := res.Reason
+			u.SetFailedBaseline((*BaselineCheckResponseBody)(obj))
+			res.Reason = u
+		case "dependency_floor":
+			actual, _ := v.Reason.AsDependencyFloor()
+			var obj *DependencyFloorBlockResponseBody
+			if actual != nil {
+				obj = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(actual)
+			}
+			u := res.Reason
+			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			res.Reason = u
+		}
+	}
 
 	return res
 }
@@ -16090,6 +16149,9 @@ func marshalHighbayRepairCandidateToRepairCandidateResponseBody(v *highbay.Repai
 	}
 	if v.OriginalTestProof != nil {
 		res.OriginalTestProof = marshalHighbayRepairCheckToRepairCheckResponseBody(v.OriginalTestProof)
+	}
+	if v.DesignCheck != nil {
+		res.DesignCheck = marshalHighbayRepairDesignCheckToRepairDesignCheckResponseBody(v.DesignCheck)
 	}
 
 	return res
@@ -16154,6 +16216,44 @@ func marshalHighbayTestPackageFailureToTestPackageFailureResponseBody(v *highbay
 		}
 	} else {
 		res.FailedTests = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayRepairDesignCheckToRepairDesignCheckResponseBody builds a
+// value of type *RepairDesignCheckResponseBody from a value of type
+// *highbay.RepairDesignCheck.
+func marshalHighbayRepairDesignCheckToRepairDesignCheckResponseBody(v *highbay.RepairDesignCheck) *RepairDesignCheckResponseBody {
+	res := &RepairDesignCheckResponseBody{
+		State:   v.State,
+		Message: v.Message,
+	}
+	if v.ExampleLocations != nil {
+		res.ExampleLocations = make([]*RepairExampleLocationResponseBody, len(v.ExampleLocations))
+		for i, val := range v.ExampleLocations {
+			if val == nil {
+				res.ExampleLocations[i] = nil
+				continue
+			}
+			res.ExampleLocations[i] = marshalHighbayRepairExampleLocationToRepairExampleLocationResponseBody(val)
+		}
+	} else {
+		res.ExampleLocations = []*RepairExampleLocationResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayRepairExampleLocationToRepairExampleLocationResponseBody
+// builds a value of type *RepairExampleLocationResponseBody from a value of
+// type *highbay.RepairExampleLocation.
+func marshalHighbayRepairExampleLocationToRepairExampleLocationResponseBody(v *highbay.RepairExampleLocation) *RepairExampleLocationResponseBody {
+	res := &RepairExampleLocationResponseBody{
+		Declaration: v.Declaration,
+		File:        v.File,
+		Line:        v.Line,
+		ErrorCount:  v.ErrorCount,
 	}
 
 	return res

@@ -11,17 +11,37 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
+	"golang.org/x/mod/modfile"
 )
+
+// goaValidationLocation matches the declaration prefix Goa prints for
+// validation errors. The example values and field names stay in its output.
+var goaValidationLocation = regexp.MustCompile(`^\[(.+\.go):([0-9]+)\] (.+?): (.*)$`)
 
 // verifyTestRepair runs both proofs against the saved candidate, recording a
 // second output ID only after the candidate's own tests pass.
 func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRecord) {
 	candidate := *repair.Candidate
-	check := c.runRepairCheck(ctx, repair, candidate.CandidateCheck.OpID, checkToolRepair)
+	var verifyDesign func(context.Context, string) error
+	var designOutput *string
+	if repair.DependencyFloor != nil {
+		verifyDesign = func(ctx context.Context, root string) error {
+			candidate.DesignCheck, designOutput = c.checkDependencyRepairDesign(ctx, repair, root)
+			if candidate.DesignCheck.State == "failed" {
+				return errors.New(candidate.DesignCheck.Message)
+			}
+			return nil
+		}
+	}
+	check := c.runRepairCheck(ctx, repair, candidate.CandidateCheck.OpID, checkToolRepair, verifyDesign)
 	candidate.CandidateCheck = check
 	if check.State != "passed" {
 		c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
@@ -30,6 +50,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 				current.State = "interrupted"
 			}
 			current.Candidate = &candidate
+			current.DesignOutput = designOutput
 		})
 		return
 	}
@@ -37,7 +58,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	candidate.OriginalTestProof = repairSetupFailure(originalID, "Checking the starting commit's original tests and fixtures.")
 	candidate.OriginalTestProof.State = "running"
 	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) { current.Candidate = &candidate })
-	proof := c.runRepairCheck(ctx, repair, originalID, checkToolOriginalTests)
+	proof := c.runRepairCheck(ctx, repair, originalID, checkToolOriginalTests, nil)
 	candidate.OriginalTestProof = proof
 	c.updateTestRepair(repair.ID, "checking", func(current *testRepairRecord) {
 		current.State = "working"
@@ -54,6 +75,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 // and container cleanup to the supervised helper.
 func (c *ControlPlane) runRepairCheck(
 	ctx context.Context, repair testRepairRecord, opID, tool string,
+	verify func(context.Context, string) error,
 ) *genhighbay.RepairCheck {
 	work, cancel := c.checkDeadline(ctx)
 	defer cancel()
@@ -64,7 +86,13 @@ func (c *ControlPlane) runRepairCheck(
 		if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit), string(repair.Candidate.Commit), filepath.Dir(destination)); err != nil {
 			return err
 		}
-		return exportBaselineModule(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit), destination)
+		if err := exportBaselineModule(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit), destination); err != nil {
+			return err
+		}
+		if verify != nil {
+			return verify(work, destination)
+		}
+		return nil
 	})
 	if err == nil {
 		return result.Repair
@@ -75,6 +103,154 @@ func (c *ControlPlane) runRepairCheck(
 		check.Message = new("The repair check was interrupted before it produced a verdict.")
 	}
 	return check
+}
+
+// checkDependencyRepairDesign evaluates the candidate and regenerates only
+// inside its exported copy. A mismatch means the diff has stale generated code.
+func (c *ControlPlane) checkDependencyRepairDesign(
+	ctx context.Context, repair testRepairRecord, dir string,
+) (*genhighbay.RepairDesignCheck, *string) {
+	result := &genhighbay.RepairDesignCheck{State: "failed", ExampleLocations: []*genhighbay.RepairExampleLocation{}}
+	commit := string(repair.Candidate.Commit)
+	prefix := repair.Prefix
+	if prefix != "" {
+		prefix = strings.TrimSuffix(prefix, "/") + "/"
+	}
+	result.Message = "Highbay could not read the candidate's design files."
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return result, new(err.Error())
+	}
+	defer root.Close()
+	files, err := designeval.ReadModuleSnapshotFromRoot(dir, root)
+	if err != nil {
+		return result, new(err.Error())
+	}
+	if err := preserveRepairReplacements(ctx, repair, files["go.mod"]); err != nil {
+		result.Message = "The dependency update must keep the project's existing replacement modules."
+		return result, new(err.Error())
+	}
+	authored, err := committedDesignFiles(ctx, repair.Repo, prefix, commit)
+	if err != nil {
+		return result, new(err.Error())
+	}
+	manifests := map[string]string{"go.mod": files["go.mod"], "go.sum": files["go.sum"]}
+	if _, err := c.evaluateSystemAt(ctx, repair.Repo, prefix, commit, "", authored, manifests); err != nil {
+		result.Message = "The updated dependencies could not evaluate this design."
+		output := designeval.GenerationDiagnostic(err)
+		result.ExampleLocations = repairExampleLocations(output, repair.Target.Module, authored)
+		if len(result.ExampleLocations) > 0 {
+			result.Message = "Goa rejected examples in the candidate's design. The Architect can correct them in this update."
+		}
+		return result, &output
+	}
+	generated, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
+		Files: files, Source: designeval.SourceFromRoot(root),
+	})
+	if err != nil {
+		result.Message = "Highbay could not regenerate the candidate's design."
+		return result, new(designeval.GenerationDiagnostic(err))
+	}
+	published, err := genpublish.Publish(ctx, root, generated)
+	if err != nil {
+		result.Message = "Highbay could not verify the candidate's generated files."
+		return result, new(err.Error())
+	}
+	if len(published.Warnings) > 0 {
+		result.Message = "Highbay could not complete the comparison of generated files."
+		return result, new(strings.Join(published.Warnings, "\n"))
+	}
+	changed := slices.Concat(published.Added, published.Changed, published.Removed)
+	for _, name := range published.WrittenFiles {
+		if strings.HasPrefix(name, "gen/") {
+			continue
+		}
+		before, found, err := readGitBlob(ctx, repair.Repo, commit, prefix+name)
+		if err != nil {
+			result.Message = "Highbay could not compare a generated file with the candidate."
+			return result, new(err.Error())
+		}
+		after, err := root.ReadFile(filepath.FromSlash(name))
+		if err != nil {
+			result.Message = "Highbay could not read a regenerated file."
+			return result, new(err.Error())
+		}
+		if !found || !bytes.Equal(before, after) {
+			changed = append(changed, name)
+		}
+	}
+	if len(changed) > 0 {
+		result.Message = "The candidate's generated files need to be updated."
+		return result, new("Regeneration changed these paths:\n" + strings.Join(changed, "\n"))
+	}
+	result.State = "passed"
+	result.Message = "The design evaluated and regenerated without changes to its generated contracts."
+	return result, nil
+}
+
+// preserveRepairReplacements requires the same replacement targets. A
+// versioned replacement may move to a compatible version of its own module.
+func preserveRepairReplacements(ctx context.Context, repair testRepairRecord, manifest string) error {
+	base, found, err := readGitBlob(ctx, repair.Repo, string(repair.Target.Commit), path.Join(repair.Prefix, "go.mod"))
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errors.New("the starting commit's go.mod is missing")
+	}
+	start, err := modfile.Parse("starting go.mod", base, nil)
+	if err != nil {
+		return err
+	}
+	next, err := modfile.Parse("candidate go.mod", []byte(manifest), nil)
+	if err != nil {
+		return err
+	}
+	for _, before := range start.Replace {
+		if !slices.ContainsFunc(next.Replace, func(after *modfile.Replace) bool {
+			return after.Old == before.Old && after.New.Path == before.New.Path &&
+				(after.New.Version == "") == (before.New.Version == "")
+		}) {
+			return fmt.Errorf("keep the replacement for %s with %s", before.Old, before.New.Path)
+		}
+	}
+	return nil
+}
+
+// repairExampleLocations groups Goa's displayed example errors at known
+// declarations. Multiple errors may come from one example.
+func repairExampleLocations(output, module string, authored map[string]string) []*genhighbay.RepairExampleLocation {
+	locations := []*genhighbay.RepairExampleLocation{}
+	type location struct {
+		file, declaration string
+		line              int
+	}
+	group := map[location]*genhighbay.RepairExampleLocation{}
+	for text := range strings.SplitSeq(output, "\n") {
+		fields := goaValidationLocation.FindStringSubmatch(text)
+		if len(fields) == 0 || !strings.Contains(fields[4], "example value") {
+			continue
+		}
+		file := path.Clean(filepath.ToSlash(fields[1]))
+		if trimmed, ok := strings.CutPrefix(file, module+"/"); ok {
+			file = trimmed
+		} else if versioned, ok := strings.CutPrefix(file, module+"@"); ok {
+			_, file, _ = strings.Cut(versioned, "/")
+		}
+		line, err := strconv.Atoi(fields[2])
+		if _, found := authored[file]; !found || err != nil || line < 1 {
+			continue
+		}
+		key := location{file: file, declaration: fields[3], line: line}
+		if row := group[key]; row != nil {
+			row.ErrorCount++
+			continue
+		}
+		row := &genhighbay.RepairExampleLocation{File: file, Line: line, Declaration: key.declaration, ErrorCount: 1}
+		group[key] = row
+		locations = append(locations, row)
+	}
+	return locations
 }
 
 // exportRepairProofTrees prepares the original inventory and a hybrid test

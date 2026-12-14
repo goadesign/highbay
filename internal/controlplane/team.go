@@ -88,7 +88,7 @@ type (
 		// WakeRepositoryMigration asks the Architect to frame a separate migration.
 		WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
-		StartTestRepairWorker(ctx context.Context, handle, folder string) error
+		StartTestRepairWorker(ctx context.Context, handle, folder string, reason genhighbay.RepairReasonKind) error
 		// RepositoryWorkerNeedsResume observes whether an exact repair or cleanup worker stopped.
 		RepositoryWorkerNeedsResume(kind CallerKind, handle string) bool
 		// StopTestRepairWorker removes only the terminal and credential for this repair.

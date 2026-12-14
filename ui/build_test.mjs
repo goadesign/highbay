@@ -1534,6 +1534,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     worker_action: "none",
     candidate: editedTestsCandidate,
     approval: { type: "available", value: {} },
+    reason: { type: "failed_baseline", value: failedAdoption.baseline },
   };
 
   // Domain helper invariants.
@@ -7333,6 +7334,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     base_commit: "abc1234",
     target_branch: "main",
     worker_action: "none",
+    reason: {
+      type: "failed_baseline",
+      value: { op_id: "0123456789abcdef0123456789abcdef", state: "tests_failed", commit: "abc1234", module_path: "example.com/orders" },
+    },
     started_at: "2026-12-09T20:00:00Z",
   };
   const silentRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {

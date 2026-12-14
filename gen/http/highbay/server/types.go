@@ -488,7 +488,7 @@ type ApproveLegacyCleanupRequestBody struct {
 // StartTestRepairRequestBody is the type of the "highbay" service
 // "start_test_repair" endpoint HTTP request body.
 type StartTestRepairRequestBody struct {
-	// Current commit whose saved baseline failed.
+	// Current commit shown with the failed baseline or dependency floor block.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 }
 
@@ -2395,7 +2395,7 @@ type CheckLegacyCleanupResponseBody struct {
 type StartTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
@@ -2410,6 +2410,8 @@ type StartTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+	// The starting evidence the server observed for the repair.
+	Reason RepairReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
 }
 
 // ApproveTestRepairResponseBody is the type of the "highbay" service
@@ -2417,7 +2419,7 @@ type StartTestRepairResponseBody struct {
 type ApproveTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
@@ -2432,6 +2434,8 @@ type ApproveTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+	// The starting evidence the server observed for the repair.
+	Reason RepairReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
 }
 
 // DiscardTestRepairResponseBody is the type of the "highbay" service
@@ -2439,7 +2443,7 @@ type ApproveTestRepairResponseBody struct {
 type DiscardTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
@@ -2454,6 +2458,8 @@ type DiscardTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+	// The starting evidence the server observed for the repair.
+	Reason RepairReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
 }
 
 // GetTestRepairDiffResponseBody is the type of the "highbay" service
@@ -2474,11 +2480,12 @@ type GetTestRepairAssignmentResponseBody struct {
 	Folder string `form:"folder" json:"folder" xml:"folder"`
 	// Local repair branch where the worker commits its changes.
 	Branch string `form:"branch" json:"branch" xml:"branch"`
-	// Failed starting-commit baseline. Its operation ID opens the captured Go
-	// output.
-	Baseline *BaselineCheckResponseBody `form:"baseline" json:"baseline" xml:"baseline"`
 	// The latest check status for this worker.
 	Progress *TestRepairProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+	// The compiler's output for the latest candidate when the design check failed.
+	DesignOutput *string `form:"design_output,omitempty" json:"design_output,omitempty" xml:"design_output,omitempty"`
+	// The starting evidence the server observed for the repair.
+	Reason RepairReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
 }
 
 // CheckTestRepairResponseBody is the type of the "highbay" service
@@ -3184,6 +3191,9 @@ type GetStudioSnapshotResponseBody struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified bool `form:"head_verified" json:"head_verified" xml:"head_verified"`
+	// Selected module versions that prevent Current design from being evaluated at
+	// head_commit.
+	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState string `form:"refresh_state" json:"refresh_state" xml:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -13838,6 +13848,9 @@ type RepositoryInspectionResponseBody struct {
 	MainPackages []string `form:"main_packages" json:"main_packages" xml:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*RepositoryFindingResponseBody `form:"findings" json:"findings" xml:"findings"`
+	// Selected versions that block design evaluation, when a committed Go module
+	// has them.
+	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
 }
 
 // RepositoryFindingResponseBody is used to define fields on response body
@@ -13851,6 +13864,23 @@ type RepositoryFindingResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Observed evidence and what the owner can do.
 	Detail string `form:"detail" json:"detail" xml:"detail"`
+}
+
+// DependencyFloorBlockResponseBody is used to define fields on response body
+// types.
+type DependencyFloorBlockResponseBody struct {
+	// Dependencies below the floor, in the compiler's check order.
+	Modules []*ModuleFloorBlockResponseBody `form:"modules" json:"modules" xml:"modules"`
+}
+
+// ModuleFloorBlockResponseBody is used to define fields on response body types.
+type ModuleFloorBlockResponseBody struct {
+	// Dependency path the project uses.
+	Module string `form:"module" json:"module" xml:"module"`
+	// Effective Go version after applying any versioned replacement.
+	ResolvedVersion string `form:"resolved_version" json:"resolved_version" xml:"resolved_version"`
+	// Minimum version required by the running Highbay evaluator.
+	Floor string `form:"floor" json:"floor" xml:"floor"`
 }
 
 // BaselineCheckResponseBody is used to define fields on response body types.
@@ -13871,7 +13901,7 @@ type BaselineCheckResponseBody struct {
 type TestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
-	// Starting commit with the failed baseline.
+	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
 	TargetBranch string `form:"target_branch" json:"target_branch" xml:"target_branch"`
@@ -13886,6 +13916,8 @@ type TestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Whether the owner can approve the checked candidate now.
 	Approval RepairApprovalResponseBody `form:"approval" json:"approval" xml:"approval"`
+	// The starting evidence the server observed for the repair.
+	Reason RepairReasonResponseBody `form:"reason" json:"reason" xml:"reason"`
 }
 
 // RepairCandidateResponseBody is used to define fields on response body types.
@@ -13899,6 +13931,8 @@ type RepairCandidateResponseBody struct {
 	// Results using the starting commit's original tests and fixtures. Absent
 	// until candidate tests pass.
 	OriginalTestProof *RepairCheckResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
+	// Design and generation proof for a dependency update, once checked.
+	DesignCheck *RepairDesignCheckResponseBody `form:"design_check,omitempty" json:"design_check,omitempty" xml:"design_check,omitempty"`
 }
 
 // RepairFileChangeResponseBody is used to define fields on response body types.
@@ -13933,6 +13967,30 @@ type TestPackageFailureResponseBody struct {
 	Package string `form:"package" json:"package" xml:"package"`
 	// Failing test names. Empty when Go reports only a package failure.
 	FailedTests []string `form:"failed_tests" json:"failed_tests" xml:"failed_tests"`
+}
+
+// RepairDesignCheckResponseBody is used to define fields on response body
+// types.
+type RepairDesignCheckResponseBody struct {
+	// Whether the design and generated sources passed their check.
+	State string `form:"state" json:"state" xml:"state"`
+	// Design check outcome for the project owner.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Declarations where Goa rejected authored examples.
+	ExampleLocations []*RepairExampleLocationResponseBody `form:"example_locations" json:"example_locations" xml:"example_locations"`
+}
+
+// RepairExampleLocationResponseBody is used to define fields on response body
+// types.
+type RepairExampleLocationResponseBody struct {
+	// Name Goa reported for the declaration.
+	Declaration string `form:"declaration" json:"declaration" xml:"declaration"`
+	// Module-relative Go file containing the declaration.
+	File string `form:"file" json:"file" xml:"file"`
+	// Line of the declaration.
+	Line int `form:"line" json:"line" xml:"line"`
+	// Number of reported example validation errors at this declaration.
+	ErrorCount int `form:"error_count" json:"error_count" xml:"error_count"`
 }
 
 // RepairApprovalAvailableResponseBody is used to define fields on response
@@ -24637,6 +24695,164 @@ func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepairReasonResponseBody holds exactly one of its branch values.
+type RepairReasonResponseBody struct {
+	kind            RepairReasonResponseBodyKind
+	failedBaseline  *BaselineCheckResponseBody
+	dependencyFloor *DependencyFloorBlockResponseBody
+}
+
+// RepairReasonResponseBodyKind records which RepairReasonResponseBody branch is selected.
+type RepairReasonResponseBodyKind string
+
+const (
+	// RepairReasonResponseBodyKindFailedBaseline identifies the failed_baseline branch.
+	RepairReasonResponseBodyKindFailedBaseline RepairReasonResponseBodyKind = "failed_baseline"
+	// RepairReasonResponseBodyKindDependencyFloor identifies the dependency_floor branch.
+	RepairReasonResponseBodyKindDependencyFloor RepairReasonResponseBodyKind = "dependency_floor"
+)
+
+// Kind returns the selected branch.
+func (u RepairReasonResponseBody) Kind() RepairReasonResponseBodyKind {
+	return u.kind
+}
+
+// NewRepairReasonResponseBodyFailedBaseline constructs RepairReasonResponseBody with the failed_baseline branch set.
+func NewRepairReasonResponseBodyFailedBaseline(v *BaselineCheckResponseBody) RepairReasonResponseBody {
+	return RepairReasonResponseBody{
+		kind:           RepairReasonResponseBodyKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// AsFailedBaseline returns the value when the failed_baseline branch is selected.
+func (u RepairReasonResponseBody) AsFailedBaseline() (_ *BaselineCheckResponseBody, ok bool) {
+	if u.kind != RepairReasonResponseBodyKindFailedBaseline {
+		return
+	}
+	return u.failedBaseline, true
+}
+
+// SetFailedBaseline selects the failed_baseline branch and stores v.
+func (u *RepairReasonResponseBody) SetFailedBaseline(v *BaselineCheckResponseBody) {
+	*u = RepairReasonResponseBody{
+		kind:           RepairReasonResponseBodyKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// NewRepairReasonResponseBodyDependencyFloor constructs RepairReasonResponseBody with the dependency_floor branch set.
+func NewRepairReasonResponseBodyDependencyFloor(v *DependencyFloorBlockResponseBody) RepairReasonResponseBody {
+	return RepairReasonResponseBody{
+		kind:            RepairReasonResponseBodyKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// AsDependencyFloor returns the value when the dependency_floor branch is selected.
+func (u RepairReasonResponseBody) AsDependencyFloor() (_ *DependencyFloorBlockResponseBody, ok bool) {
+	if u.kind != RepairReasonResponseBodyKindDependencyFloor {
+		return
+	}
+	return u.dependencyFloor, true
+}
+
+// SetDependencyFloor selects the dependency_floor branch and stores v.
+func (u *RepairReasonResponseBody) SetDependencyFloor(v *DependencyFloorBlockResponseBody) {
+	*u = RepairReasonResponseBody{
+		kind:            RepairReasonResponseBodyKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairReasonResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairReasonResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairReasonResponseBodyKindFailedBaseline),
+			string(RepairReasonResponseBodyKindDependencyFloor),
+		})
+	case RepairReasonResponseBodyKindFailedBaseline:
+		if u.failedBaseline == nil {
+			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
+		}
+		return u.failedBaseline, nil
+	case RepairReasonResponseBodyKindDependencyFloor:
+		if u.dependencyFloor == nil {
+			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
+		}
+		return u.dependencyFloor, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairReasonResponseBodyKindFailedBaseline),
+			string(RepairReasonResponseBodyKindDependencyFloor),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairReasonResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairReasonResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairReasonResponseBodyKindFailedBaseline):
+		var v *BaselineCheckResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFailedBaseline(v)
+	case string(RepairReasonResponseBodyKindDependencyFloor):
+		var v *DependencyFloorBlockResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyFloor(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairReasonResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairReasonResponseBodyKindFailedBaseline),
+			string(RepairReasonResponseBodyKindDependencyFloor),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacleRequestBody holds exactly one of its branch values.
 type ReportedDesignUpdateObstacleRequestBody struct {
 	kind           ReportedDesignUpdateObstacleRequestBodyKind
@@ -32152,6 +32368,28 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 			body.Approval = u
 		}
 	}
+	if res.Reason.Kind() != "" {
+		switch string(res.Reason.Kind()) {
+		case "failed_baseline":
+			actual, _ := res.Reason.AsFailedBaseline()
+			var obj *BaselineCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayBaselineCheckToBaselineCheckResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetFailedBaseline((*BaselineCheckResponseBody)(obj))
+			body.Reason = u
+		case "dependency_floor":
+			actual, _ := res.Reason.AsDependencyFloor()
+			var obj *DependencyFloorBlockResponseBody
+			if actual != nil {
+				obj = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			body.Reason = u
+		}
+	}
 	return body
 }
 
@@ -32189,6 +32427,28 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 			u := body.Approval
 			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
 			body.Approval = u
+		}
+	}
+	if res.Reason.Kind() != "" {
+		switch string(res.Reason.Kind()) {
+		case "failed_baseline":
+			actual, _ := res.Reason.AsFailedBaseline()
+			var obj *BaselineCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayBaselineCheckToBaselineCheckResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetFailedBaseline((*BaselineCheckResponseBody)(obj))
+			body.Reason = u
+		case "dependency_floor":
+			actual, _ := res.Reason.AsDependencyFloor()
+			var obj *DependencyFloorBlockResponseBody
+			if actual != nil {
+				obj = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			body.Reason = u
 		}
 	}
 	return body
@@ -32230,6 +32490,28 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 			body.Approval = u
 		}
 	}
+	if res.Reason.Kind() != "" {
+		switch string(res.Reason.Kind()) {
+		case "failed_baseline":
+			actual, _ := res.Reason.AsFailedBaseline()
+			var obj *BaselineCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayBaselineCheckToBaselineCheckResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetFailedBaseline((*BaselineCheckResponseBody)(obj))
+			body.Reason = u
+		case "dependency_floor":
+			actual, _ := res.Reason.AsDependencyFloor()
+			var obj *DependencyFloorBlockResponseBody
+			if actual != nil {
+				obj = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			body.Reason = u
+		}
+	}
 	return body
 }
 
@@ -32249,14 +32531,34 @@ func NewGetTestRepairDiffResponseBody(res *highbay.RepairDiffPage) *GetTestRepai
 // service.
 func NewGetTestRepairAssignmentResponseBody(res *highbay.TestRepairAssignment) *GetTestRepairAssignmentResponseBody {
 	body := &GetTestRepairAssignmentResponseBody{
-		Folder: res.Folder,
-		Branch: res.Branch,
-	}
-	if res.Baseline != nil {
-		body.Baseline = marshalHighbayBaselineCheckToBaselineCheckResponseBody(res.Baseline)
+		Folder:       res.Folder,
+		Branch:       res.Branch,
+		DesignOutput: res.DesignOutput,
 	}
 	if res.Progress != nil {
 		body.Progress = marshalHighbayTestRepairProgressToTestRepairProgressResponseBody(res.Progress)
+	}
+	if res.Reason.Kind() != "" {
+		switch string(res.Reason.Kind()) {
+		case "failed_baseline":
+			actual, _ := res.Reason.AsFailedBaseline()
+			var obj *BaselineCheckResponseBody
+			if actual != nil {
+				obj = marshalHighbayBaselineCheckToBaselineCheckResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetFailedBaseline((*BaselineCheckResponseBody)(obj))
+			body.Reason = u
+		case "dependency_floor":
+			actual, _ := res.Reason.AsDependencyFloor()
+			var obj *DependencyFloorBlockResponseBody
+			if actual != nil {
+				obj = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(actual)
+			}
+			u := body.Reason
+			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			body.Reason = u
+		}
 	}
 	return body
 }
@@ -33883,6 +34185,9 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 	}
 	if res.RepositoryDocuments != nil {
 		body.RepositoryDocuments = marshalHighbayRepositoryDocumentCatalogToRepositoryDocumentCatalogResponseBody(res.RepositoryDocuments)
+	}
+	if res.DependencyFloorBlock != nil {
+		body.DependencyFloorBlock = marshalHighbayDependencyFloorBlockToDependencyFloorBlockResponseBody(res.DependencyFloorBlock)
 	}
 	if res.Diagnostics != nil {
 		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))

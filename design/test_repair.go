@@ -65,6 +65,25 @@ var RepairCheck = Type("RepairCheck", func() {
 	Required("failed_packages", "build_failed_packages")
 })
 
+// RepairExampleLocation identifies the declaration whose examples Goa rejected.
+var RepairExampleLocation = Type("RepairExampleLocation", func() {
+	Description("The owning declaration of one or more example validation errors reported by Goa.")
+	Attribute("declaration", String, "Name Goa reported for the declaration.", func() { MinLength(1) })
+	Attribute("file", String, "Module-relative Go file containing the declaration.", func() { MinLength(1) })
+	Attribute("line", Int, "Line of the declaration.", func() { Minimum(1) })
+	Attribute("error_count", Int, "Number of reported example validation errors at this declaration.", func() { Minimum(1) })
+	Required("declaration", "file", "line", "error_count")
+})
+
+// RepairDesignCheck reports whether a dependency update can generate its design.
+var RepairDesignCheck = Type("RepairDesignCheck", func() {
+	Description("Result of evaluating and regenerating the design on the exact dependency update candidate.")
+	Attribute("state", String, "Whether the design and generated sources passed their check.", func() { Enum("passed", "failed") })
+	Attribute("message", String, "Design check outcome for the project owner.")
+	Attribute("example_locations", ArrayOf(RepairExampleLocation), "Declarations where Goa rejected authored examples.")
+	Required("state", "message", "example_locations")
+})
+
 // RepairCandidate binds the reviewed diff and both test results to one commit.
 var RepairCandidate = Type("RepairCandidate", func() {
 	Description("One exact candidate commit, its changes, and the test evidence Highbay has collected for it.")
@@ -72,6 +91,7 @@ var RepairCandidate = Type("RepairCandidate", func() {
 	Attribute("changed_files", ArrayOf(RepairFileChange), "All changed paths, including added or removed tests, fixtures, and manifests.")
 	Attribute("candidate_check", RepairCheck, "Go test results using the candidate's own tests.")
 	Attribute("original_test_proof", RepairCheck, "Results using the starting commit's original tests and fixtures. Absent until candidate tests pass.")
+	Attribute("design_check", RepairDesignCheck, "Design and generation proof for a dependency update, once checked.")
 	Required("commit", "changed_files", "candidate_check")
 })
 
@@ -87,11 +107,23 @@ var RepairApprovalUnavailable = Type("RepairApprovalUnavailable", func() {
 	Required("reason")
 })
 
+// RepairStartingPoint carries the starting evidence owned by an isolated repair.
+var RepairStartingPoint = Type("RepairStartingPoint", func() {
+	Description("The observed problem the server binds to an isolated repair of the current commit.")
+	OneOf("reason", "The starting evidence the server observed for the repair.", func() {
+		TypeName("RepairReason")
+		Attribute("failed_baseline", BaselineCheck, "Failed baseline whose original tests the repair must check.")
+		Attribute("dependency_floor", DependencyFloorBlock, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
+	})
+	Required("reason")
+})
+
 // TestRepair is the owner's saved repair and its current ability to land.
 var TestRepair = Type("TestRepair", func() {
-	Description("One isolated attempt to fix the selected module's failing baseline tests.")
+	Description("One isolated attempt to fix failed baseline tests or dependencies that block the selected module's design.")
+	Extend(RepairStartingPoint)
 	Attribute("repair_id", TestRepairID, "Identifier for reading the diff, approving, or discarding this repair.")
-	Attribute("base_commit", RepositoryCommit, "Starting commit with the failed baseline.")
+	Attribute("base_commit", RepositoryCommit, "Starting commit on which Highbay observed the repair reason.")
 	Attribute("target_branch", String, "Local branch checked out when the owner started the repair.")
 	Attribute("state", TestRepairState, "Progress of the isolated repair.")
 	Attribute("worker_action", RepairWorkerAction, "Action available now for this repair using Start test repair with its starting commit.")
@@ -124,28 +156,29 @@ var TestRepairProgress = Type("TestRepairProgress", func() {
 	Required("state")
 })
 
-// TestRepairAssignment tells this worker which copy and failing baseline it owns.
+// TestRepairAssignment tells this worker which copy and starting evidence it owns.
 var TestRepairAssignment = Type("TestRepairAssignment", func() {
-	Description("The isolated working copy, failed baseline, and check progress of the repair assigned to this worker.")
+	Description("The isolated working copy, starting evidence, and check progress of the repair assigned to this worker.")
+	Extend(RepairStartingPoint)
 	Attribute("folder", String, "Absolute module folder of this repair's isolated worktree.")
 	Attribute("branch", String, "Local repair branch where the worker commits its changes.")
-	Attribute("baseline", BaselineCheck, "Failed starting-commit baseline. Its operation ID opens the captured Go output.")
 	Attribute("progress", TestRepairProgress, "The latest check status for this worker.")
-	Required("folder", "branch", "baseline", "progress")
+	Attribute("design_output", String, "The compiler's output for the latest candidate when the design check failed.")
+	Required("folder", "branch", "progress")
 })
 
 // testRepairMethods declares the owner's explicit transitions and the worker's
 // access to its own attempt.
 func testRepairMethods() {
 	Method("start_test_repair", func() {
-		Description("Start an isolated repair for the selected module's failed baseline. Highbay binds the current local branch and commit and prepares a separate worker copy.")
+		Description("Start an isolated repair for a failed baseline or a dependency floor block. Highbay observes the reason at the current commit and prepares a separate copy.")
 		Payload(func() {
-			Attribute("commit", RepositoryCommit, "Current commit whose saved baseline failed.")
+			Attribute("commit", RepositoryCommit, "Current commit shown with the failed baseline or dependency floor block.")
 			Required("commit")
 		})
 		Result(TestRepair)
 		Error("conflict", ErrorResult, "The repository changed or an attempt is already active.")
-		Error("unprocessable", ErrorResult, "The current repository has no failed baseline that can be repaired.")
+		Error("unprocessable", ErrorResult, "The current repository has no failed baseline or supported dependency floor update to repair.")
 		Error("unavailable", ErrorResult, "The server cannot start a repair while shutting down.")
 		Error("not_implemented", ErrorResult, "The project server has no configured check runner.")
 		HTTP(func() {

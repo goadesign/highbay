@@ -38,6 +38,10 @@ func (c *ControlPlane) checkedRepairCandidate(
 	if !insp.ScanComplete || !insp.Class.IsGo() {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New("the repair candidate must retain the selected Go module"))
 	}
+	if repair.DependencyFloor != nil &&
+		(!insp.Class.IsGoa() || insp.Module == nil || insp.Module.Path != repair.Target.Module) {
+		return "", nil, genhighbay.MakeUnprocessable(errors.New("the dependency update must retain the project module path and Goa design"))
+	}
 	for _, finding := range insp.Findings {
 		if finding.Severity == repoclass.SeverityBlocker {
 			return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf("the repair candidate cannot be tested: %s", finding.Title))

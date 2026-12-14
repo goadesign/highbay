@@ -1233,12 +1233,14 @@ or `unavailable` (`503`) during shutdown.
 #### `start_test_repair`
 
 `POST /workspace/adoption/repairs`, the browser user. Input is the current
-committed `commit` whose saved baseline check failed (`tests_failed`). Binds the
+committed `commit`. The server derives the reason from the Go-selected
+dependency versions or a saved failing baseline at that commit. It binds the
 current local branch and commit, prepares an isolated worktree and repair branch
 under private project state, registers a dedicated `test_repair` worker
 credential scoped to that attempt, and starts the repair worker. Returns
 `TestRepair` (`202 Accepted`) with `repair_id`, `base_commit`, `target_branch`,
-`state`, `worker_action` (`none`, `resume`, or `retry`), optional `message`,
+`reason` (`dependency_floor` or `failed_baseline`), `state`,
+`worker_action` (`none`, `resume`, or `retry`), optional `message`,
 optional `candidate`, and server-computed `approval` (`available` or
 `unavailable` with `reason`). Repeating `start_test_repair` for the same
 `commit` resumes an interrupted, ended-worker, or setup-failed repair without
@@ -1251,7 +1253,9 @@ losing checked evidence. Returns `conflict` (`409`),
 is `repair_id` and the exact reviewed `candidate_commit`. Verifies that the
 candidate passed its own tests, completed the starting commit's unmodified
 original-test proof, has a complete saved diff, and that the local branch is
-still clean at `base_commit`, then stops the repair worker, fast-forwards the
+still clean at `base_commit`. A dependency update also needs a passing design
+and generation check and dependency versions that meet the current minimum.
+Approval stops the repair worker, fast-forwards the
 original branch (`--ff-only`) to `candidate_commit`, records the passing
 baseline for `candidate_commit`, and removes the isolated worktree and repair
 branch. Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict`
@@ -1279,9 +1283,12 @@ not yet recorded.
 
 `GET /workspace/adoption/repair-assignment`, the authenticated `test_repair`
 worker (MCP tool and HTTP). Returns `TestRepairAssignment` with the isolated
-module `folder`, repair `branch`, failed starting `baseline` (whose `op_id` can
-be read with [`read_check_output`](#read_check_output)), and current check
-`progress`. Waits while a repair preparation or check is running. Returns
+module `folder`, repair `branch`, `reason`, and check `progress`. A
+`failed_baseline` contains the baseline `op_id` for
+[`read_check_output`](#read_check_output). A `dependency_floor` contains each
+module's Go-selected version and minimum version. When its design check
+fails, `design_output` gives the worker the compiler's diagnostic. The
+assignment waits while a repair preparation or check is running. Returns
 `not_found` (`404`) when the credential has no active repair.
 
 #### `check_test_repair`
@@ -1289,7 +1296,9 @@ be read with [`read_check_output`](#read_check_output)), and current check
 `POST /workspace/adoption/repair-assignment/check`, the authenticated
 `test_repair` worker (MCP tool and HTTP). Validates that the isolated worktree
 is clean with one commit directly on `base_commit` touching only the selected
-module, captures the full diff, runs candidate tests (`go test -count=1 -json
+module and captures the full diff. For a dependency update, the server first
+evaluates the committed design and checks its generated contracts in the
+exported copy. The server runs candidate tests (`go test -count=1 -json
 ./...`), and when they pass runs the starting commit's unmodified `*_test.go`
 and `testdata/**` files against the candidate production code. Returns
 `TestRepairProgress` (`202 Accepted`), or `not_found` (`404`), `conflict`

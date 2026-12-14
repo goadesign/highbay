@@ -73,6 +73,13 @@ observed repository class, module path, commit, and any readiness findings:
   the matching files to the Architect's draft and saves the exact bytes with
   each evaluated version. Open **Before and after** to review changed files
   and short text previews.
+- When an existing Goa design uses dependencies older than Highbay requires,
+  **Discover** and **Current design** show each selected version and the
+  minimum version. Select **Prepare dependency update** to have the Architect
+  prepare the update on an isolated branch. If Goa rejects an authored
+  example, the update shows the owning declaration and the Architect can
+  correct the example in the same branch. Review the diff, design check,
+  and test results before choosing **Approve and merge**.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
   the observed commit inside the project server. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request

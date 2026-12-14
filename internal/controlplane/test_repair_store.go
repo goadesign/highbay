@@ -1,4 +1,4 @@
-// This file stores one project owner's isolated baseline repair outside Git.
+// This file stores one project owner's isolated repository repair outside Git.
 package controlplane
 
 import (
@@ -17,15 +17,17 @@ import (
 // testRepairRecord keeps the branch, starting evidence, and exact candidate
 // together. The current checkout's ability to merge is derived on each read.
 type testRepairRecord struct {
-	ID        genhighbay.TestRepairID     `json:"id"`
-	Target    adoptionTarget              `json:"target"`
-	Baseline  genhighbay.BaselineCheck    `json:"baseline"`
-	Repo      string                      `json:"repo"`
-	Prefix    string                      `json:"prefix"`
-	TargetRef string                      `json:"target_ref"`
-	State     genhighbay.TestRepairState  `json:"state"`
-	Message   string                      `json:"message,omitempty"`
-	Candidate *genhighbay.RepairCandidate `json:"candidate,omitempty"`
+	ID              genhighbay.TestRepairID          `json:"id"`
+	Target          adoptionTarget                   `json:"target"`
+	Baseline        *genhighbay.BaselineCheck        `json:"baseline,omitempty"`
+	DependencyFloor *genhighbay.DependencyFloorBlock `json:"dependency_floor,omitempty"`
+	Repo            string                           `json:"repo"`
+	Prefix          string                           `json:"prefix"`
+	TargetRef       string                           `json:"target_ref"`
+	State           genhighbay.TestRepairState       `json:"state"`
+	Message         string                           `json:"message,omitempty"`
+	Candidate       *genhighbay.RepairCandidate      `json:"candidate,omitempty"`
+	DesignOutput    *string                          `json:"design_output,omitempty"`
 }
 
 const testRepairFile = "test-repair.json"
@@ -55,13 +57,14 @@ func (s *cardStore) loadTestRepair() (testRepairRecord, bool, error) {
 	if err := decodeObject(raw, &repair); err != nil {
 		return testRepairRecord{}, false, fmt.Errorf("decode test repair: %w", err)
 	}
-	if !opIDPattern.MatchString(string(repair.ID)) || !opIDPattern.MatchString(repair.Baseline.OpID) ||
-		repair.Baseline.State != "tests_failed" || repair.Baseline.Commit != repair.Target.Commit ||
-		repair.Baseline.ModulePath != repair.Target.Module || repair.Target.Device == 0 || repair.Target.Inode == 0 ||
+	if !opIDPattern.MatchString(string(repair.ID)) || repair.Target.Device == 0 || repair.Target.Inode == 0 ||
 		!filepath.IsAbs(repair.Repo) || !filepath.IsAbs(repair.Target.Directory) ||
 		!strings.HasPrefix(repair.TargetRef, "refs/heads/") ||
 		(repair.Prefix != "" && !fs.ValidPath(repair.Prefix)) {
-		return testRepairRecord{}, false, errors.New("saved test repair is missing its starting branch or baseline identity")
+		return testRepairRecord{}, false, errors.New("saved repair is missing its starting branch or module identity")
+	}
+	if err := repair.validateStartingPoint(); err != nil {
+		return testRepairRecord{}, false, err
 	}
 	if err := genhighbay.ValidateTestRepairStateValue(repair.State); err != nil {
 		return testRepairRecord{}, false, fmt.Errorf("decode test repair state: %w", err)
@@ -83,6 +86,9 @@ func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
+	if err := repair.validateStartingPoint(); err != nil {
+		return err
+	}
 	raw, err := json.Marshal(repair)
 	if err != nil {
 		return fmt.Errorf("encode test repair: %w", err)
@@ -103,6 +109,30 @@ func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 		return fmt.Errorf("publish test repair: %w", err)
 	}
 	return syncDir(s.dir)
+}
+
+// validateStartingPoint requires exactly one complete reason. Previously
+// saved baseline repairs already contain every field for that variant.
+func (repair testRepairRecord) validateStartingPoint() error {
+	if (repair.Baseline == nil) == (repair.DependencyFloor == nil) {
+		return errors.New("saved repair must have one starting reason")
+	}
+	if b := repair.Baseline; b != nil {
+		if !opIDPattern.MatchString(b.OpID) || b.State != "tests_failed" ||
+			b.Commit != repair.Target.Commit || b.ModulePath != repair.Target.Module {
+			return errors.New("saved repair baseline does not match its starting commit and module")
+		}
+		return nil
+	}
+	return genhighbay.ValidateDependencyFloorBlockValue(repair.DependencyFloor)
+}
+
+// reason projects the validated saved variant into the shared service result.
+func (repair testRepairRecord) reason() genhighbay.RepairReason {
+	if repair.Baseline != nil {
+		return genhighbay.NewRepairReasonFailedBaseline(repair.Baseline)
+	}
+	return genhighbay.NewRepairReasonDependencyFloor(repair.DependencyFloor)
 }
 
 // workerHandle names a credential for this attempt alone. It fits Chorus's

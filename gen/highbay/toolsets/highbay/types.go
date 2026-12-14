@@ -884,6 +884,9 @@ type (
 		// True when repository_head has a passed verification report; false shows
 		// Design read from repository · Not yet checked.
 		HeadVerified bool
+		// Selected module versions that prevent Current design from being evaluated at
+		// head_commit.
+		DependencyFloorBlock *DependencyFloorBlock
 		// Latest system design evaluation state.
 		RefreshState string
 		// True when the latest draft evaluation failed and the canvas retains the last
@@ -964,11 +967,12 @@ type (
 		Folder string
 		// Local repair branch where the worker commits its changes.
 		Branch string
-		// Failed starting-commit baseline. Its operation ID opens the captured Go
-		// output.
-		Baseline *BaselineCheck
 		// The latest check status for this worker.
 		Progress *TestRepairProgress
+		// The compiler's output for the latest candidate when the design check failed.
+		DesignOutput *string
+		// The starting evidence the server observed for the repair.
+		Reason RepairReason
 	}
 	// GetTestWriterAssignmentPayload defines the JSON payload for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentPayload = struct {
@@ -2630,6 +2634,11 @@ type (
 		// Name of the change where this Decision belongs.
 		Summary string
 	}
+	// DependencyFloorBlock is a nested type used by the generated JSON contract.
+	DependencyFloorBlock = struct {
+		// Dependencies below the floor, in the compiler's check order.
+		Modules []*ModuleFloorBlock
+	}
 	// DesignAnswer is a nested type used by the generated JSON contract.
 	DesignAnswer = struct {
 		// Decision whose answer will change.
@@ -3043,6 +3052,15 @@ type (
 	}
 	// ModelNone is a nested type used by the generated JSON contract.
 	ModelNone = struct {
+	}
+	// ModuleFloorBlock is a nested type used by the generated JSON contract.
+	ModuleFloorBlock = struct {
+		// Dependency path the project uses.
+		Module string
+		// Effective Go version after applying any versioned replacement.
+		ResolvedVersion string
+		// Minimum version required by the running Highbay evaluator.
+		Floor string
 	}
 	// NewService is a nested type used by the generated JSON contract.
 	NewService = struct {
@@ -3490,6 +3508,9 @@ type (
 		MainPackages []string
 		// Observed findings that affect the next step, in inspection order.
 		Findings []*RepositoryFinding
+		// Selected versions that block design evaluation, when a committed Go module
+		// has them.
+		DependencyFloorBlock *DependencyFloorBlock
 	}
 	// RepositoryScope is a nested type used by the generated JSON contract.
 	RepositoryScope = struct {

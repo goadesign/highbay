@@ -178,7 +178,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const result = await host.request("start_test_repair", { commit });
     state.repairPending = null;
     if (result.ok) {
-      host.announceStatus("Baseline test repair started.");
+      host.announceStatus(result.result.reason.type === "dependency_floor"
+        ? "Preparing a dependency update." : "Baseline test repair started.");
       host.render();
       void host.refresh();
       return;
@@ -204,7 +205,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
         diffSeq += 1;
         state.diff = emptyDiff();
       }
-      host.announceStatus("Baseline test repair merged.");
+      host.announceStatus(result.result.reason.type === "dependency_floor"
+        ? "Dependency update merged." : "Baseline test repair merged.");
       host.render();
       void host.refresh();
       return;
