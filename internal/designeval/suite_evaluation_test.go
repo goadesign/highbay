@@ -104,7 +104,7 @@ import _ "github.com/davecgh/go-spew/spew"
 	require.NoError(t, stageSnapshot(suiteDir, generatedText))
 	build := exec.CommandContext(t.Context(), "go", "build", "-mod=readonly", "./gen/evals/...")
 	build.Dir = suiteDir
-	build.Env = append(goEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	build.Env = append(GoEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	output, err := build.CombinedOutput()
 	require.NoError(t, err, "compile the staged suite's generated package:\n%s", output)
 
@@ -170,7 +170,7 @@ func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[str
 	require.NoError(t, stageSnapshot(suiteDir, files))
 	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
 	tidy.Dir = suiteDir
-	tidy.Env = append(goEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
+	tidy.Env = append(GoEnv(), "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	output, err := tidy.CombinedOutput()
 	require.NoError(t, err, "tidy the suite against its actual parent:\n%s", output)
 	for _, name := range []string{"go.mod", "go.sum"} {

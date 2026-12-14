@@ -130,6 +130,18 @@ type (
 	}
 )
 
+// CompileGOFLAGS is the GOFLAGS value in the environment of every Go
+// command Highbay runs to compile generated code: candidate builds (see
+// buildEnv) and the design evaluator's module commands (see
+// designeval.GoEnv). Carrying the flags in the environment, one spelling
+// owned here, makes all of them select the same build-cache entries, so
+// a package compiled by one command is reused by the others instead of
+// being recompiled under different flags. -trimpath drops absolute
+// source paths from compiled output (and from stack traces in it);
+// -buildvcs=false stamps no version-control facts into binaries and
+// runs no git while building.
+const CompileGOFLAGS = "-trimpath -buildvcs=false"
+
 var (
 	// ErrDigestMismatch reports that the binary on disk is not the pinned artifact.
 	ErrDigestMismatch = errors.New("candidate binary does not match its pinned digest")
@@ -356,7 +368,7 @@ func BuildModule(ctx context.Context, spec BuildSpec, run func(*exec.Cmd) error)
 
 // BuildTest compiles the tests of one candidate package into a single test
 // binary at spec.Out, with the same environment, staging and process-group
-// contract as Build. It runs `go test -c -trimpath -vet=off`, so go vet
+// contract as Build. It runs `go test -c -vet=off`, so go vet
 // findings do not fail it, and a compile error in the package or its tests
 // fails it with the toolchain output in spec.LogFile. Test-only imports must
 // already be in go.mod, go.sum and ModCache, as for any Build.
@@ -407,7 +419,7 @@ func BuildTest(ctx context.Context, spec BuildSpec, run func(*exec.Cmd) error) (
 	}
 	defer os.RemoveAll(stageDir)
 	stageOut := filepath.Join(stageDir, filepath.Base(out))
-	if err := b.goRun(ctx, run, stageOut, "test", "-c", "-trimpath", "-vet=off"); err != nil {
+	if err := b.goRun(ctx, run, stageOut, "test", "-c", "-vet=off"); err != nil {
 		return false, fmt.Errorf("test build of %s: %w", spec.Package, err)
 	}
 	return publishStagedTestBinary(stageOut, out)
@@ -639,7 +651,7 @@ func (b resolvedBuild) build(ctx context.Context, run func(*exec.Cmd) error) err
 	}
 	defer os.RemoveAll(stageDir)
 	stageOut := filepath.Join(stageDir, filepath.Base(b.spec.Out))
-	if err := b.goRun(ctx, run, stageOut, "build", "-trimpath"); err != nil {
+	if err := b.goRun(ctx, run, stageOut, "build"); err != nil {
 		return fmt.Errorf("build of %s: %w", b.spec.Package, err)
 	}
 	if err := publishStagedOutput(stageOut, b.spec.Out); err != nil {
@@ -657,8 +669,10 @@ func (b resolvedBuild) build(ctx context.Context, run func(*exec.Cmd) error) err
 // always had it (turning it on would link C code into binaries that never had
 // it), with Go workspaces off, and
 // with TMPDIR in WorkDir, GOCACHE in BuildCacheDir and no HOME, so os.UserConfigDir leaves Go
-// telemetry disabled without starting its detached child process. A build gets
-// -buildvcs=false, so it never runs git and stamps no version-control facts.
+// telemetry disabled without starting its detached child process. Compile
+// flags ride in the environment (CompileGOFLAGS), never on the command
+// line, so every Highbay compile of generated code selects the same
+// build-cache entries.
 func (b resolvedBuild) goRun(
 	ctx context.Context,
 	run func(*exec.Cmd) error,
@@ -693,9 +707,6 @@ func (b resolvedBuild) goRun(
 		return errors.Join(cacheErr, logErr)
 	}
 	goArgs := append([]string{}, args...)
-	if args[0] == "build" {
-		goArgs = append(goArgs, "-buildvcs=false")
-	}
 	goArgs = append(goArgs, "-o", outPath, spec.Package)
 	cmd := exec.CommandContext(ctx, filepath.Join(spec.GOROOT, "bin", "go"), goArgs...)
 	cmd.Dir = spec.ModuleDir
@@ -725,7 +736,7 @@ func (b resolvedBuild) buildEnv() []string {
 		"GOMODCACHE=" + spec.ModCache,
 		"GOTOOLCHAIN=local",
 		"GOWORK=off",
-		"GOFLAGS=-mod=readonly",
+		"GOFLAGS=-mod=readonly " + CompileGOFLAGS,
 		"GOPROXY=off",
 		"GONOSUMDB=*",
 	}, HostBuildTargetEnv()...)

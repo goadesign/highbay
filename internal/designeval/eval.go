@@ -768,7 +768,7 @@ func runProgram(
 	phase = "reading the generated output"
 	output := programOutput{stateDir: stateDir, targetDir: targetDir}
 	if execution.isGeneration {
-		output.moduleEnv = append(goEnv(),
+		output.moduleEnv = append(GoEnv(),
 			"PATH="+filepath.Join(tc.goroot, "bin"), "GOROOT="+tc.goroot,
 			"GOMODCACHE="+tc.modCache, "GOCACHE="+buildCacheDir, "GOENV=off",
 		)
@@ -795,7 +795,7 @@ func generatorEnv(tc toolchainEnv, buildCacheDir, protobufDir string) []string {
 // runProgram resolves it after dependency preparation. ctx bounds the command.
 func resolveToolchainEnv(ctx context.Context) (toolchainEnv, error) {
 	cmd := exec.CommandContext(ctx, "go", "env", "GOROOT", "GOMODCACHE")
-	cmd.Env = goEnv()
+	cmd.Env = GoEnv()
 	out, err := cmd.Output()
 	if err != nil {
 		return toolchainEnv{}, fmt.Errorf("resolve go env GOROOT GOMODCACHE: %w", err)

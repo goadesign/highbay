@@ -77,9 +77,7 @@ var _ = Design("Order system", func() {
 `,
 	}
 	snapshot := testmodule.Module(t, "example.com/design", "", authored)
-	done := b78Phase(t, "parent small Generate (incl protoc)")
 	out, err := evaluator.Generate(t.Context(), snapshot)
-	done()
 	require.NoError(t, err)
 	names := slices.Sorted(maps.Keys(out))
 	const protobuf = "gen/grpc/orders/pb/goagen_design_orders"
@@ -111,10 +109,8 @@ var _ = Design("Order system", func() {
 	assert.Contains(t, string(model), `"key":"order_api"`)
 	compile := exec.CommandContext(t.Context(), "go", "build", "-mod=mod", "./gen/grpc/orders/pb")
 	compile.Dir = module
-	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
-	done = b78Phase(t, "parent pb compile")
+	compile.Env = append(GoEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
 	output, err := compile.CombinedOutput()
-	done()
 	require.NoError(t, err, "%s", output)
 
 	t.Run("publishes independent incident clients", func(t *testing.T) {
@@ -223,13 +219,9 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	}
 	files["go.mod"] = manifests.String() + pinned.String() + ")\n"
 	files["runtimeimports.go"] = runtimeImports.String() + ")\n"
-	done := b78Phase(t, "incidents initial Tidy")
 	files = testmodule.Tidy(t, files)
-	done()
 	delete(files, "runtimeimports.go")
-	done = b78Phase(t, "incidents evaluator.Generate")
 	output, err := evaluator.Generate(t.Context(), files)
-	done()
 	require.NoError(t, err)
 	for _, name := range []string{
 		"services/commander/clients/correlator/client_gen.go",
@@ -271,17 +263,13 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	require.NoError(t, target.WriteFile("proof/clients_test.go", []byte(c4NativeConsumers), 0o600))
 	require.NoError(t, target.WriteFile("proof/pulse_test.go", []byte(c4NativePulseConsumer), 0o600))
 	// Resolve dependencies from the generated sources before the offline build.
-	tidyEnv := append(goEnv(), "GOCACHE="+testmodule.CompilerCache(t))
-	done = b78Phase(t, "incidents tidyC4Fixture")
+	tidyEnv := append(GoEnv(), "GOCACHE="+testmodule.CompilerCache(t))
 	tidyC4Fixture(t, dir, tidyEnv)
-	done()
 	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=readonly", "-v", "-timeout=45s", "./services/...", "./proof")
 	compile.Dir = dir
 	compile.Env = append(tidyEnv, "GOPROXY=off")
 	if redisExecutable != "" {
-		done = b78Phase(t, "incidents redis start")
 		server, err := pulsedev.Start(t.Context(), redisExecutable, t.TempDir())
-		done()
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, server.Close()) })
 		options := server.ClientOptions()
@@ -290,13 +278,10 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	} else {
 		t.Log("Pulse clients compile; the runtime test needs native Redis or Valkey 7+")
 	}
-	done = b78Phase(t, "incidents go test compile+run")
 	compiled, err := compile.CombinedOutput()
-	done()
 	require.NoError(t, err, "%s", compiled)
 	t.Logf("native clients:\n%s", compiled)
 
-	done = b78Phase(t, "incidents importguard tail")
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
 	for _, name := range []string{"intake", "correlator", "commander"} {
@@ -306,7 +291,6 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	findings, err := importguard.Check(t.Context(), dir, inventory)
 	require.NoError(t, err)
 	assert.Empty(t, findings)
-	done()
 }
 
 // c4NativeStreamMethods adds all Goa gRPC stream directions to the fixture.

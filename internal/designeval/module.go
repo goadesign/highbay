@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/goadesign/highbay/verify/candidate"
 	"golang.org/x/mod/modfile"
 )
 
@@ -335,9 +336,11 @@ func (g goCommand) run(ctx context.Context, dir, logPath string, args ...string)
 }
 
 // runTo runs one go command in dir with stdout in outPath and stderr in
-// logPath. The environment is replaced: cgo is off, workspaces and toolchain
-// switching are off, GOFLAGS cannot inject flags such as -toolexec, and only
-// the operator's module download settings are passed through.
+// logPath. The environment is replaced (GoEnv): cgo is off, workspaces
+// and toolchain switching are off, GOFLAGS is fixed to
+// candidate.CompileGOFLAGS rather than inherited, so no caller setting
+// such as -toolexec reaches the command, and only the operator's module
+// download settings are passed through.
 func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args ...string) error {
 	stdout, err := os.Create(outPath)
 	if err != nil {
@@ -353,7 +356,7 @@ func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args
 	}
 	cmd := exec.CommandContext(ctx, g.bin, args...)
 	cmd.Dir = dir
-	cmd.Env = goEnv()
+	cmd.Env = GoEnv()
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("go %s: %w%s", strings.Join(args, " "), err, tail(logPath))
@@ -361,12 +364,20 @@ func (g goCommand) runTo(ctx context.Context, dir, logPath, outPath string, args
 	return nil
 }
 
-// goEnv is the environment of the evaluator's module commands: the operator's
-// Go settings, unlike a build's fixed environment.
-func goEnv() []string {
+// GoEnv is the environment of the Go commands Highbay runs on generated
+// code outside candidate builds: the design evaluator's module commands
+// (go list loads and toolchain queries) and, through testwriter, module
+// downloads. Unlike a candidate build's fixed environment it forwards
+// the operator's Go settings (GOPATH, GOMODCACHE, GOCACHE, GOPROXY and
+// the other download settings) when set, but cgo, workspaces and
+// toolchain switching are off, and GOFLAGS is fixed to
+// candidate.CompileGOFLAGS instead of inherited: the same compile flags
+// candidate builds use, so both select the same build-cache entries.
+func GoEnv() []string {
 	env := []string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"),
-		"CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=",
+		"CGO_ENABLED=0", "GOWORK=off", "GOTOOLCHAIN=local",
+		"GOFLAGS=" + candidate.CompileGOFLAGS,
 	}
 	for _, name := range []string{"GOPATH", "GOMODCACHE", "GOCACHE", "GOPROXY", "GOSUMDB", "GOPRIVATE", "GONOPROXY", "GONOSUMDB"} {
 		if v, ok := os.LookupEnv(name); ok {
