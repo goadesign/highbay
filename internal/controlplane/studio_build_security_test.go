@@ -1064,8 +1064,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 //     waking Builder polling, preserved across restart, and cleared by the next
 //     successful verification start.
 func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
-	const localHighbayVer = "v0.99.0-test-cp"
-	configureStudioGateHighbayProxy(t, localHighbayVer)
+	localHighbayVer := configureStudioGateHighbayProxy(t)
 
 	twoFiles, _, _, _ := studioTwoServiceDesign(t)
 	modInput := maps.Clone(twoFiles)

@@ -3,7 +3,10 @@
 package testmodule
 
 import (
+	"crypto/rand"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -11,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/mod/modfile"
 )
@@ -306,6 +310,83 @@ func DownloadCacheProxy() (string, error) {
 		return "", fmt.Errorf("go env GOMODCACHE returned an empty path")
 	}
 	return "file://" + filepath.Join(cache, "cache", "download"), nil
+}
+
+// UniqueSyntheticVersion returns prefix made unique to this call and
+// process (for example "v0.99.0-test-cp.4213-9f2ab1c4d5e60718"). Hermetic
+// fixtures publish a synthetic Highbay module into the shared host module
+// cache, which is keyed by version: a fixed synthetic version would let
+// concurrent runs from different working trees read each other's source
+// (and let one run's cleanup delete a version another run is reading).
+// A unique version per helper call makes each publication private to its
+// run; cleanup removes exactly that version.
+func UniqueSyntheticVersion(prefix string) (string, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("generate synthetic module version: %w", err)
+	}
+	return fmt.Sprintf("%s.%d-%x", prefix, os.Getpid(), b), nil
+}
+
+// SweepStaleSyntheticVersions removes downloaded and extracted cache
+// entries for synthetic Highbay versions starting with prefix whose files
+// are older than maxAge, so a killed run's residue does not accumulate in
+// the shared cache. Fresh entries and unrelated versions are kept. It is
+// best-effort: callers log the returned error and continue.
+func SweepStaleSyntheticVersions(cacheDir, prefix string, maxAge time.Duration) error {
+	cutoff := time.Now().Add(-maxAge)
+	var errs []error
+	modVerDir := filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v")
+	if entries, err := os.ReadDir(modVerDir); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasPrefix(entry.Name(), prefix) {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if info.ModTime().Before(cutoff) {
+				if err := os.Remove(filepath.Join(modVerDir, entry.Name())); err != nil {
+					errs = append(errs, err)
+				}
+			}
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	extractedParent := filepath.Join(cacheDir, "github.com", "goadesign")
+	if entries, err := os.ReadDir(extractedParent); err == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "highbay@"+prefix) {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if !info.ModTime().Before(cutoff) {
+				continue
+			}
+			tree := filepath.Join(extractedParent, entry.Name())
+			if err := filepath.WalkDir(tree, func(p string, d fs.DirEntry, err error) error {
+				if err == nil && d.IsDir() {
+					return os.Chmod(p, 0o700)
+				}
+				return nil
+			}); err != nil {
+				errs = append(errs, err)
+			}
+			if err := os.RemoveAll(tree); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // proxyValueIsNetwork reports whether any entry of a GOPROXY value consults

@@ -46,8 +46,7 @@ import (
 //   - StartLiveTarget enforces checkStudioCandidateContracts before stopping an
 //     already-running live target.
 func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
-	const localHighbayVer = "v0.99.0-test-cp"
-	configureStudioGateHighbayProxy(t, localHighbayVer)
+	localHighbayVer := configureStudioGateHighbayProxy(t)
 
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		if opts.BuildCacheDir == "" {
@@ -1140,12 +1139,22 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 // host cache is shared, never copied: fixture commands keep the ambient
 // GOMODCACHE, whose primed extracted trees need no writes, and cleanup
 // removes only the synthetic module version this test downloaded into it.
-func configureStudioGateHighbayProxy(t *testing.T, ver string) {
+// The synthetic version is unique per call
+// (testmodule.UniqueSyntheticVersion) and versions older than a day are
+// swept at startup, so concurrent runs from different working trees
+// never read each other's module from the shared cache and a killed run
+// leaves no residue. It returns that version.
+func configureStudioGateHighbayProxy(t *testing.T) string {
 	t.Helper()
 	origCacheBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOMODCACHE").Output()
 	require.NoError(t, err)
 	origCache := strings.TrimSpace(string(origCacheBytes))
 	require.NotEmpty(t, origCache)
+	ver, err := testmodule.UniqueSyntheticVersion("v0.99.0-test-cp")
+	require.NoError(t, err)
+	if err := testmodule.SweepStaleSyntheticVersions(origCache, "v0.99.0-test-cp", 24*time.Hour); err != nil {
+		t.Logf("sweep stale synthetic module versions: %v", err)
+	}
 
 	repoRoot, err := filepath.Abs("../..")
 	require.NoError(t, err)
@@ -1208,6 +1217,7 @@ func configureStudioGateHighbayProxy(t *testing.T, ver string) {
 	t.Setenv("GOPROXY", proxy)
 	t.Setenv("GONOSUMDB", "*")
 	t.Setenv("GOSUMDB", "off")
+	return ver
 }
 
 // commitStudioMutation exports baseCommit into a temporary staging tree, writes
