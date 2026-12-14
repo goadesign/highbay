@@ -49,7 +49,19 @@ func TestEvaluateSuiteUsesAgreedContract(t *testing.T) {
 	root := testmodule.Module(t, "example.com/design", "", map[string]string{
 		"design/design.go": grpcTestDesign(),
 		"diagram/view.go": `package diagram
-import _ "github.com/kr/text"
+import (
+	_ "embed"
+	_ "github.com/kr/text"
+)
+
+//go:embed templates/*.md
+var DiagramTemplate string
+
+func init() {
+	if DiagramTemplate != "Shared diagram\n" {
+		panic("wrong embedded diagram input")
+	}
+}
 `,
 		"services/extra/design/design.go": `package design
 import _ "github.com/davecgh/go-spew/spew"
@@ -59,10 +71,12 @@ import _ "github.com/davecgh/go-spew/spew"
 	const serviceDependency = "github.com/davecgh/go-spew"
 	const platformDependency = "example.com/design/platform"
 	root["go.mod"] += "\nrequire " + platformDependency + " v0.0.0\nreplace " + platformDependency + " => ./platform\n"
-	root["diagram/view.go"] += "\nimport _ \"" + platformDependency + "/contract\"\n"
+	root["diagram/view.go"] = strings.Replace(root["diagram/view.go"],
+		"\n\t_ \"github.com/kr/text\"", "\n\t_ \"github.com/kr/text\"\n\t_ \""+platformDependency+"/contract\"", 1)
 	local := t.TempDir()
 	require.NoError(t, stageSnapshot(local, map[string]string{
-		"platform/go.mod": "module " + platformDependency + "\n\ngo 1.24\n",
+		"diagram/templates/shared.md": "Shared diagram\n",
+		"platform/go.mod":             "module " + platformDependency + "\n\ngo 1.24\n",
 		"platform/contract/contract.go": `package contract
 import _ "embed"
 //go:embed config.yaml
@@ -214,7 +228,7 @@ func stageSuiteFixture(t *testing.T, base ContractFilesClosure) (string, map[str
 	suiteDir := filepath.Join(staged, "eval")
 	require.NoError(t, stageSnapshot(staged, base.Files))
 	require.NoError(t, stageSnapshot(staged, base.Manifests))
-	require.NoError(t, StageContractReplacements(t.Context(), staged, base.Files, base.Manifests, base.Source))
+	require.NoError(t, StageContractPackageInputs(t.Context(), staged, base.Files, base.Manifests, base.Source))
 	require.NoError(t, stageSnapshot(suiteDir, files))
 	tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
 	tidy.Dir = suiteDir

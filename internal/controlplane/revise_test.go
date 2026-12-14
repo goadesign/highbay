@@ -846,7 +846,7 @@ func seedStoryRefreshForTest(
 	t.Helper()
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	require.NotEmpty(t, wsDir)
-	files, madeFrom, err := cp.readDraftSnapshot(context.Background(), wsDir, wsDev, wsIno)
+	files, madeFrom, _, err := cp.readDraftSnapshot(context.Background(), wsDir, wsDev, wsIno)
 	require.NoError(t, err)
 	digest := designeval.SnapshotDigest(files)
 	opID, err := newStoryRefreshOpID()

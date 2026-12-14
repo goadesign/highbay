@@ -480,13 +480,19 @@ func readAtNoFollow(dirFD int, name string) ([]byte, bool, error) {
 // whether the rename happened; an error after it means name holds data but
 // the directory entry may not yet be durable.
 func writeAtomic(dirFD int, name string, data []byte, create bool) (bool, error) {
+	return writeAtomicReader(dirFD, name, bytes.NewReader(data), create)
+}
+
+// writeAtomicReader shares the publication and durability guarantees of
+// writeAtomic for inputs that are streamed from an immutable source.
+func writeAtomicReader(dirFD int, name string, input io.Reader, create bool) (bool, error) {
 	tmp := "." + name + ".highbay-" + newOperationID()
 	fd, err := unix.Openat(dirFD, tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
 	if err != nil {
 		return false, fmt.Errorf("create temporary %s: %w", name, err)
 	}
 	f := os.NewFile(uintptr(fd), tmp)
-	_, werr := f.Write(data)
+	_, werr := io.Copy(f, input)
 	serr := f.Sync()
 	cerr := f.Close()
 	if err := errors.Join(werr, serr, cerr); err != nil {

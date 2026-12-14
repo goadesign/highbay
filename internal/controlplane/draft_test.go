@@ -150,7 +150,7 @@ func TestDraftRefusesUnownedStagingAndLinkedFolders(t *testing.T) {
 			require.NoError(t, os.Symlink(outside, filepath.Join(project, name)))
 			cp := newControlPlane(t, Options{WorkspaceDir: project})
 			ws, dev, ino := cp.currentWorkspaceTarget()
-			_, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+			_, _, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 			require.Error(t, err)
 			kept, err := os.ReadFile(filepath.Join(outside, "keep"))
 			require.NoError(t, err)
@@ -163,7 +163,7 @@ func TestDraftRefusesUnownedStagingAndLinkedFolders(t *testing.T) {
 		writeWorkspaceFiles(t, filepath.Join(project, draftStagingName), map[string]string{"keep": "user work"})
 		cp := newControlPlane(t, Options{WorkspaceDir: project})
 		ws, dev, ino := cp.currentWorkspaceTarget()
-		_, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+		_, _, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 		require.ErrorContains(t, err, "unowned")
 		kept, err := os.ReadFile(filepath.Join(project, draftStagingName, "keep"))
 		require.NoError(t, err)
@@ -243,7 +243,7 @@ func TestDraftRevalidatesAfterUnlockedGit(t *testing.T) {
 					return
 				}
 				ws, dev, ino := cp.currentWorkspaceTarget()
-				_, _, err := cp.readDraftSnapshot(ctx, ws, dev, ino)
+				_, _, _, err := cp.readDraftSnapshot(ctx, ws, dev, ino)
 				result <- outcome{err: err}
 			}()
 			var early *outcome
@@ -709,7 +709,7 @@ func TestDroppedUnmarkedDraftIsRemovedBeforeTheListWrite(t *testing.T) {
 			blockedWrite := filepath.Join(cp.cards.dir, madeFromStagingFile)
 			require.NoError(t, os.Mkdir(blockedWrite, 0o700))
 			ws, dev, ino := cp.currentWorkspaceTarget()
-			_, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+			_, _, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 			require.Error(t, err)
 			_, err = os.Stat(filepath.Join(project, draftFolderName))
 			assert.ErrorIs(t, err, os.ErrNotExist, "the old dropped folder must already be gone")
@@ -729,7 +729,7 @@ func TestDroppedUnmarkedDraftIsRemovedBeforeTheListWrite(t *testing.T) {
 func readDraftForTest(t *testing.T, cp *ControlPlane) (map[string]string, madeFromSnapshot) {
 	t.Helper()
 	ws, dev, ino := cp.currentWorkspaceTarget()
-	files, saved, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
+	files, saved, _, err := cp.readDraftSnapshot(context.Background(), ws, dev, ino)
 	require.NoError(t, err)
 	require.NoError(t, designeval.ValidateUTF8Snapshot(files))
 	return files, madeFromSnapshot{Start: saved.Start, Entries: saved.Entries}

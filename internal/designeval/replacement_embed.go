@@ -1,4 +1,4 @@
-// This file selects the regular files used by replacement package embeddings.
+// This file selects the regular files used by a Go package's embed directives.
 package designeval
 
 import (
@@ -13,20 +13,29 @@ import (
 	"github.com/goadesign/highbay/internal/gomod"
 )
 
-// stageEmbeddedFiles applies Go's package-relative patterns to the original
-// module tree and streams only matching files into the compiler's snapshot.
-func (s *replacementStage) stageEmbeddedFiles(
-	ctx context.Context, moduleDir, packageDir string, patterns []string,
+// embedSelection resolves patterns through one module source. Its caller owns
+// the destination, such as a private compiler directory or a saved Git tree.
+type embedSelection struct {
+	ctx     context.Context
+	source  ModuleSource
+	include func(string) error
+}
+
+// selectEmbeddedFiles visits the regular files matched by package-relative Go
+// patterns. It cannot follow a link or enter another module.
+func selectEmbeddedFiles(
+	ctx context.Context, source ModuleSource, packageDir string, patterns []string, include func(string) error,
 ) error {
+	selection := embedSelection{ctx: ctx, source: source, include: include}
 	for _, pattern := range patterns {
 		glob, all := strings.CutPrefix(pattern, "all:")
 		if _, err := path.Match(glob, ""); err != nil || !fs.ValidPath(glob) || glob == "." {
 			return fmt.Errorf("%s: invalid //go:embed pattern %q", packageDir, pattern)
 		}
 		parts := strings.Split(glob, "/")
-		entries, err := s.source.ReadDir(packageDir)
+		entries, err := source.ReadDir(packageDir)
 		if err == nil {
-			_, err = s.stageEmbedMatches(ctx, moduleDir, packageDir, parts, entries, all, "")
+			_, err = selection.match(packageDir, parts, entries, all, "")
 		}
 		if err != nil {
 			return fmt.Errorf("%s: stage //go:embed %q: %w", packageDir, pattern, err)
@@ -37,14 +46,14 @@ func (s *replacementStage) stageEmbeddedFiles(
 	return nil
 }
 
-// stageEmbedMatches advances one path component at a time. An empty pattern
+// match advances one path component at a time. An empty pattern
 // means a directory matched directly, and its descendants are included.
-func (s *replacementStage) stageEmbedMatches(
-	ctx context.Context, moduleDir, dir string, parts []string, entries []gomod.Entry, all bool, foreign string,
+func (s embedSelection) match(
+	dir string, parts []string, entries []gomod.Entry, all bool, foreign string,
 ) (bool, error) {
 	matched := false
 	for _, entry := range entries {
-		if err := ctx.Err(); err != nil {
+		if err := s.ctx.Err(); err != nil {
 			return false, err
 		}
 		if len(parts) == 0 {
@@ -86,7 +95,7 @@ func (s *replacementStage) stageEmbedMatches(
 			if len(remaining) != 0 {
 				remaining = remaining[1:]
 			}
-			found, err := s.stageEmbedMatches(ctx, moduleDir, name, remaining, children, all, boundary)
+			found, err := s.match(name, remaining, children, all, boundary)
 			if err != nil {
 				return false, err
 			}
@@ -102,7 +111,10 @@ func (s *replacementStage) stageEmbedMatches(
 		if foreign != "" {
 			return false, fmt.Errorf("cannot embed %s: it belongs to the nested module %s", name, foreign)
 		}
-		if err := s.copyFile(moduleDir, name); err != nil {
+		if !entry.Type.IsRegular() {
+			return false, fmt.Errorf("cannot embed %s: it is not a regular file", name)
+		}
+		if err := s.include(name); err != nil {
 			return false, err
 		}
 		matched = true

@@ -201,15 +201,15 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	changedCall := makeEval("202 Accepted", false)
 	changedCall.Structural.Calls = map[string]CallSnap{call: {GRPC: "v2"}}
 	assert.Equal(t, []string{"correlator", "intake"},
-		AffectedServices(before, changedCall, beforeFiles, beforeFiles),
+		AffectedServices(before, changedCall, beforeFiles, beforeFiles, nil),
 		"a changed call contract affects its consumer and provider")
 	before.Structural.Calls = nil
 
 	// Identical before/after derives 0 affected services.
-	assert.Empty(t, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, beforeFiles))
+	assert.Empty(t, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, beforeFiles, nil))
 
 	// Example update touching intake's hosted Area marks only intake.
-	assert.Equal(t, []string{"intake"}, AffectedServices(before, makeEval("200 OK", false), beforeFiles, beforeFiles))
+	assert.Equal(t, []string{"intake"}, AffectedServices(before, makeEval("200 OK", false), beforeFiles, beforeFiles, nil))
 
 	// A Flow can address a service by its Model container key. Its modified
 	// Example still belongs to that service when the step's Area is elsewhere.
@@ -219,26 +219,26 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 		step.AreaKey = nil
 		step.Calls[0].ServiceKey = intakeCtr
 	}
-	assert.Equal(t, []string{"intake"}, AffectedServices(beforeAlias, afterAlias, beforeFiles, beforeFiles))
+	assert.Equal(t, []string{"intake"}, AffectedServices(beforeAlias, afterAlias, beforeFiles, beforeFiles, nil))
 
 	// Updating docs/design/correlator.md marks only correlator.
 	afterDocFiles := map[string]string{
 		"docs/design/correlator.md": "# Correlator v2\n",
 	}
-	assert.Equal(t, []string{"correlator"}, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, afterDocFiles))
+	assert.Equal(t, []string{"correlator"}, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, afterDocFiles, nil))
 
 	// Adding an unbound draft service (ContainerKey == nil) does not panic and marks draft_svc.
-	assert.Equal(t, []string{"draft_svc"}, AffectedServices(before, makeEval("202 Accepted", true), beforeFiles, beforeFiles))
+	assert.Equal(t, []string{"draft_svc"}, AffectedServices(before, makeEval("202 Accepted", true), beforeFiles, beforeFiles, nil))
 
 	// Mixed persisted pre-ServiceGenerated vs fresh evaluation produces zero phantom slices,
 	// while differing ServiceGenerated digests on both sides mark only that service.
 	withGenOnlyAfter := makeEval("202 Accepted", false)
 	withGenOnlyAfter.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v1"}
-	assert.Empty(t, AffectedServices(before, withGenOnlyAfter, beforeFiles, beforeFiles))
+	assert.Empty(t, AffectedServices(before, withGenOnlyAfter, beforeFiles, beforeFiles, nil))
 
 	withGenBefore := makeEval("202 Accepted", false)
 	withGenBefore.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v1", "ServiceGenerated:correlator": "corr-v1"}
 	withGenChanged := makeEval("202 Accepted", false)
 	withGenChanged.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v2", "ServiceGenerated:correlator": "corr-v1"}
-	assert.Equal(t, []string{"intake"}, AffectedServices(withGenBefore, withGenChanged, beforeFiles, beforeFiles))
+	assert.Equal(t, []string{"intake"}, AffectedServices(withGenBefore, withGenChanged, beforeFiles, beforeFiles, nil))
 }

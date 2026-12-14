@@ -456,8 +456,12 @@ managed role. Builder actions use the service's current assignment.
 
 `refresh_story` reads the Architect's draft: its `go.mod`, `go.sum` and the
 authored design files under `design/`, `services/<svc>/design/`, `diagram/` and
-`docs/design/`. Hidden paths, `testdata`, `*_test.go` and `*_gen.go` files are
-not design files. The control plane treats the draft as a Studio system when a
+`docs/design/`. The source scan excludes hidden paths, `testdata`,
+`*_test.go`, and `*_gen.go`. The evaluator uses Go embed patterns to select
+regular files relative to each authored package. The control plane captures
+those exact bytes with the evaluated revision and replays them into a build
+before generation. Studio reviews list changed files and include short
+text when it fits. The control plane treats the draft as a Studio system when a
 path starts with `services/`, `diagram/`, `docs/` or `design/stories/`, is
 `design/events.go`, or a `design/*.go` file uses `story/pulse`, `Area(`,
 `Trigger(` or `Decision(`. It then runs `EvaluateSystem`, which compiles the

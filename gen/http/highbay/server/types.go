@@ -3265,6 +3265,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChangeResponseBody `form:"changes" json:"changes" xml:"changes"`
+	// Changes to files used by Go embed in this design compared with the same
+	// baseline. Present when at least one embedded file changed.
+	EmbeddedDesignChanges *EmbeddedDesignChangesResponseBody `form:"embedded_design_changes,omitempty" json:"embedded_design_changes,omitempty" xml:"embedded_design_changes,omitempty"`
 }
 
 // GetStudioSourceIndexResponseBody is the type of the "highbay" service
@@ -15741,6 +15744,32 @@ type StudioDesignDocRefResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// Referenced target identifier.
 	Target string `form:"target" json:"target" xml:"target"`
+}
+
+// EmbeddedDesignChangesResponseBody is used to define fields on response body
+// types.
+type EmbeddedDesignChangesResponseBody struct {
+	// Files included in path order.
+	Files []*EmbeddedDesignChangeResponseBody `form:"files" json:"files" xml:"files"`
+	// Number of changed embedded files left out to keep this result within its
+	// byte budget.
+	Remaining int `form:"remaining" json:"remaining" xml:"remaining"`
+}
+
+// EmbeddedDesignChangeResponseBody is used to define fields on response body
+// types.
+type EmbeddedDesignChangeResponseBody struct {
+	// Path relative to the project's Go module.
+	Path string `form:"path" json:"path" xml:"path"`
+	// How the file changed relative to the design baseline.
+	Change string `form:"change" json:"change" xml:"change"`
+	// Size of the current file, or of the baseline file if it was removed.
+	SizeBytes int64 `form:"size_bytes" json:"size_bytes" xml:"size_bytes"`
+	// Complete UTF-8 text from the baseline when it fits within the preview budget.
+	Before *string `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// Complete UTF-8 text from the current design when it fits within the preview
+	// budget.
+	After *string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 }
 
 // GoSourceSymbolResponseBody is used to define fields on response body types.
@@ -34474,6 +34503,9 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.Changes = []*StudioChangeResponseBody{}
+	}
+	if res.EmbeddedDesignChanges != nil {
+		body.EmbeddedDesignChanges = marshalHighbayEmbeddedDesignChangesToEmbeddedDesignChangesResponseBody(res.EmbeddedDesignChanges)
 	}
 	return body
 }

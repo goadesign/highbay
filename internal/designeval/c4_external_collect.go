@@ -88,6 +88,13 @@ func generateExternalMocks(
 	if len(patterns) == 0 {
 		return map[string][]byte{}, nil
 	}
+	embedded := snapshot.Embedded
+	if embedded == nil {
+		embedded = snapshot.Source
+	}
+	if err := stageRootEmbeddedFiles(ctx, targetDir, snapshot.Files, embedded); err != nil {
+		return nil, err
+	}
 	if _, err := stageLocalReplacements(ctx, targetDir, mod, snapshot.Source, snapshot.Files, patterns); err != nil {
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 // designHistory holds bounded immutable Git reads prepared outside state locks.
@@ -20,6 +21,9 @@ type designHistory struct {
 	start madeFromStart
 	// design is the head's design, even when head belongs to Start's history.
 	design map[string]string
+	// repo and prefix identify the files in the observed project module.
+	repo   string
+	prefix string
 	// versions contains the canonical snapshots in head's history after Start.
 	versions map[string]map[string]string
 	// gained records C5's incomparable history for each existing take.
@@ -43,6 +47,24 @@ func checkDesignBase(ctx context.Context, dir, commit string, saved *madeFromSna
 			return genhighbay.MakeDesignChangedOutside(fmt.Errorf("%s in commit %s is not a version this revision was made from: it was changed outside Highbay. Commit the design change in the project folder, then ask your coding agent to call update_draft, refresh_story and revise_change; adopt the revision, then build.", file, commit))
 		}
 	}
+	if base := saved.projectCommit(); base != "" && commit != "" && base != commit {
+		baseline, err := committedDesignAt(ctx, dir, history.repo, history.prefix, base)
+		if err != nil {
+			return err
+		}
+		before := gitread.NewModuleSource(ctx, history.repo, history.prefix, base)
+		after := gitread.NewModuleSource(ctx, history.repo, history.prefix, commit)
+		changed, err := changedEmbeddedDesignPaths(ctx, baseline, before, history.design, after)
+		if err := errors.Join(err, before.Close(), after.Close()); err != nil {
+			return err
+		}
+		if len(changed) != 0 {
+			return genhighbay.MakeDesignChangedOutside(fmt.Errorf(
+				"Embedded design file %s changed outside this agreement. Ask the Architect to update the draft, refresh the design and propose a revision before building.",
+				changed[0],
+			))
+		}
+	}
 	return nil
 }
 
@@ -61,6 +83,7 @@ func readDesignHistory(
 	if err != nil {
 		return h, err
 	}
+	h.repo, h.prefix = repo, prefix
 	h.design, err = committedDesignAt(ctx, dir, repo, prefix, head)
 	if err != nil {
 		return h, err

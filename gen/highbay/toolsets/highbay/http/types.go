@@ -1083,6 +1083,9 @@ type (
 		// Added, changed, and removed items relative to compared_with (empty when
 		// compared_with is none or nothing changed).
 		Changes []*StudioChangeTransport `json:"changes"`
+		// Changes to files used by Go embed in this design compared with the same
+		// baseline. Present when at least one embedded file changed.
+		EmbeddedDesignChanges *EmbeddedDesignChangesTransport `json:"embedded_design_changes,omitempty"`
 	}
 	// GetTestRepairAssignmentPayloadTransport is the internal JSON transport type for GetTestRepairAssignmentPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3484,6 +3487,34 @@ type (
 		// Observations on that proposal received after agreement. An empty array with
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFindingTransport `json:"late_findings"`
+	}
+	// EmbeddedDesignChangeTransport is the internal JSON transport type for EmbeddedDesignChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EmbeddedDesignChangeTransport struct {
+		// Path relative to the project's Go module.
+		Path *string `json:"path"`
+		// How the file changed relative to the design baseline.
+		Change *string `json:"change"`
+		// Size of the current file, or of the baseline file if it was removed.
+		SizeBytes *int64 `json:"size_bytes"`
+		// Complete UTF-8 text from the baseline when it fits within the preview budget.
+		Before *string `json:"before,omitempty"`
+		// Complete UTF-8 text from the current design when it fits within the preview
+		// budget.
+		After *string `json:"after,omitempty"`
+	}
+	// EmbeddedDesignChangesTransport is the internal JSON transport type for EmbeddedDesignChangesTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EmbeddedDesignChangesTransport struct {
+		// Files included in path order.
+		Files []*EmbeddedDesignChangeTransport `json:"files"`
+		// Number of changed embedded files left out to keep this result within its
+		// byte budget.
+		Remaining *int `json:"remaining"`
 	}
 	// EndedManagedWorkerTransport is the internal JSON transport type for EndedManagedWorkerTransport.
 	// It lives in the toolset-local http package and is used only for JSON

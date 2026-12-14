@@ -4,8 +4,12 @@ package controlplane
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
+	"io"
 	"maps"
 	"os"
 	"path"
@@ -110,6 +114,109 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 		}
 	}
 	return nil
+}
+
+// writeDesignAssets materializes the root package's selected embeds from
+// their original source. The caller holds an isolated draft or build tree.
+func writeDesignAssets(
+	ctx context.Context, root *os.Root, design map[string]string, source designeval.ModuleSource,
+) (retErr error) {
+	names, err := designeval.EmbeddedDesignPaths(ctx, design, source)
+	if err != nil || len(names) == 0 {
+		return err
+	}
+	dir, err := root.Open(".")
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, dir.Close()) }()
+	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := writeDesignAsset(int(dir.Fd()), source, name, ""); err != nil {
+			return fmt.Errorf("write embedded design file %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// removeUnagreedBuildEmbeds keeps a staged wildcard from including a file
+// the agreement never saw. Only former design inputs can be removed here.
+func removeUnagreedBuildEmbeds(
+	ctx context.Context, root *os.Root, design map[string]string,
+	agreement designeval.ModuleSource, previous []string,
+) error {
+	agreed, err := designeval.EmbeddedDesignPaths(ctx, design, agreement)
+	if err != nil {
+		return err
+	}
+	actual, err := designeval.EmbeddedDesignPaths(ctx, design, designeval.SourceFromRoot(root))
+	if err != nil {
+		return err
+	}
+	for _, name := range actual {
+		if _, kept := slices.BinarySearch(agreed, name); kept {
+			continue
+		}
+		if _, owned := slices.BinarySearch(previous, name); !owned {
+			return fmt.Errorf("the project would embed %s, which was outside the agreed design. Ask the Architect to include it or narrow the embed pattern, then agree the revision", name)
+		}
+		if err := writeUpdatedDraftFile(root, name, "", absentDesignVersion); err != nil {
+			return fmt.Errorf("remove the old embedded design file %s from the staged build: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// writeDesignAsset keeps an asset from overwriting a link or special file.
+// A digest binds a transfer from a working folder to the compared file.
+func writeDesignAsset(base int, source designeval.ModuleSource, name, digest string) (retErr error) {
+	parent, err := openBuildDesignParent(base, path.Dir(name))
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, unix.Close(parent)) }()
+	var stat unix.Stat_t
+	basename := path.Base(name)
+	err = unix.Fstatat(parent, basename, &stat, unix.AT_SYMLINK_NOFOLLOW)
+	create := errors.Is(err, unix.ENOENT)
+	if err != nil && !create {
+		return err
+	}
+	if !create && stat.Mode&unix.S_IFMT != unix.S_IFREG {
+		return errors.New("expected a regular file")
+	}
+	input, err := source.OpenFile(name)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, input.Close()) }()
+	var reader io.Reader = input
+	if digest != "" {
+		reader = &checkedAssetReader{source: input, digest: digest, hash: sha256.New()}
+	}
+	_, err = writeAtomicReader(parent, basename, reader, create)
+	return err
+}
+
+// checkedAssetReader refuses a changed working file before the writer renames
+// its temporary copy. The destination therefore stays at the compared version.
+type checkedAssetReader struct {
+	source io.Reader
+	digest string
+	hash   hash.Hash
+}
+
+func (r *checkedAssetReader) Read(buffer []byte) (int, error) {
+	n, err := r.source.Read(buffer)
+	if _, hashErr := r.hash.Write(buffer[:n]); hashErr != nil {
+		return n, hashErr
+	}
+	if errors.Is(err, io.EOF) && hex.EncodeToString(r.hash.Sum(nil)) != r.digest {
+		return n, errors.New("the project embedded file changed while it was being copied; call update_draft again")
+	}
+	return n, err
 }
 
 // openBuildDesignParent creates missing design directories through held,

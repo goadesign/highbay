@@ -21898,6 +21898,101 @@ definitions:
         required:
             - editable_path
             - base
+    EmbeddedDesignChange:
+        title: EmbeddedDesignChange
+        type: object
+        properties:
+            after:
+                type: string
+                description: Complete UTF-8 text from the current design when it fits within the preview budget.
+                example: Libero sit.
+            before:
+                type: string
+                description: Complete UTF-8 text from the baseline when it fits within the preview budget.
+                example: Animi architecto.
+            change:
+                type: string
+                description: How the file changed relative to the design baseline.
+                example: added
+                enum:
+                    - added
+                    - modified
+                    - removed
+            path:
+                type: string
+                description: Path relative to the project's Go module.
+                example: hg
+                minLength: 1
+            size_bytes:
+                type: integer
+                description: Size of the current file, or of the baseline file if it was removed.
+                example: 6881766759038845024
+                format: int64
+                minimum: 0
+        description: An asset added, edited or removed between two saved designs. The review shows its path, byte size, and short text when it fits.
+        example:
+            after: Libero sit.
+            before: Animi architecto.
+            change: added
+            path: hg
+            size_bytes: 6881766759038845024
+        required:
+            - path
+            - change
+            - size_bytes
+    EmbeddedDesignChanges:
+        title: EmbeddedDesignChanges
+        type: object
+        properties:
+            files:
+                type: array
+                items:
+                    $ref: '#/definitions/EmbeddedDesignChange'
+                description: Files included in path order.
+                example:
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+            remaining:
+                type: integer
+                description: Number of changed embedded files left out to keep this result within its byte budget.
+                example: 1073062100278895857
+                format: int64
+                minimum: 0
+        description: Changed embedded files in path order. The response fits its metadata and any short text previews within the result's byte budget.
+        example:
+            files:
+                - after: Libero sit.
+                  before: Animi architecto.
+                  change: added
+                  path: hg
+                  size_bytes: 6881766759038845024
+                - after: Libero sit.
+                  before: Animi architecto.
+                  change: added
+                  path: hg
+                  size_bytes: 6881766759038845024
+                - after: Libero sit.
+                  before: Animi architecto.
+                  change: added
+                  path: hg
+                  size_bytes: 6881766759038845024
+            remaining: 1073062100278895857
+        required:
+            - files
+            - remaining
     EmptyAgentReport:
         title: EmptyAgentReport
         type: object
@@ -63086,6 +63181,8 @@ definitions:
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
+            embedded_design_changes:
+                $ref: '#/definitions/EmbeddedDesignChanges'
             flows:
                 type: array
                 items:
@@ -66362,6 +66459,24 @@ definitions:
                   line: 8700192173967439402
                   message: a
                   target_key: Assumenda cum consequuntur quis.
+            embedded_design_changes:
+                files:
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                    - after: Libero sit.
+                      before: Animi architecto.
+                      change: added
+                      path: hg
+                      size_bytes: 6881766759038845024
+                remaining: 1073062100278895857
             flows:
                 - branches:
                     - diagram_view_key: 1r6

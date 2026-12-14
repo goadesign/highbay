@@ -459,7 +459,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	// 5. Verify DesignDeps identity against the candidate under GOWORK=off.
 	compileCtx, compileCancel := context.WithTimeout(gateCtx, studioGateCompileTimeout)
 	defer compileCancel()
-	evalRes, evalErr := c.evaluateSystemAt(compileCtx, repo, prefix, candidateCommit, expected, map[string]string{
+	evalRes, evalErr := c.evaluateSystemAt(compileCtx, repo, prefix, candidateCommit, "", expected, map[string]string{
 		"go.mod": string(goModBytes),
 		"go.sum": string(goSumBytes),
 	})

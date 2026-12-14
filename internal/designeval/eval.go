@@ -38,6 +38,9 @@ type (
 	ModuleSnapshot struct {
 		Files  map[string]string
 		Source ModuleSource
+		// Embedded is the captured authored source when the draft or agreed
+		// tree differs from the module providing its replacement packages.
+		Embedded ModuleSource
 	}
 
 	// programOutput identifies files and the exact Go module used by the
@@ -667,6 +670,9 @@ func runProgram(
 		if err := stageSnapshot(baseDir, execution.suiteBase.Files); err != nil {
 			return nil, err
 		}
+		if err := stageRootEmbeddedFiles(ctx, baseDir, execution.suiteBase.Files, execution.suiteBase.Source); err != nil {
+			return nil, err
+		}
 		replacements, err = stageLocalReplacements(ctx, baseDir, parent, execution.suiteBase.Source,
 			execution.suiteBase.Files, authoredDesignPatterns(execution.suiteBase.Files, "."))
 		if err != nil {
@@ -678,6 +684,13 @@ func runProgram(
 		return nil, err
 	}
 	if parent == nil {
+		embedded := snapshot.Embedded
+		if embedded == nil {
+			embedded = snapshot.Source
+		}
+		if err := stageRootEmbeddedFiles(ctx, targetDir, files, embedded); err != nil {
+			return nil, err
+		}
 		replacements, err = stageLocalReplacements(ctx, targetDir, target, snapshot.Source,
 			files, authoredDesignPatterns(files, "."))
 		if err != nil {
