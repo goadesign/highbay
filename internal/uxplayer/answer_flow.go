@@ -93,7 +93,7 @@ func reviewAnswerFlow(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision, true); err != nil {
 		return err
 	}
 	ws.run.summary = "Two open choices on the saved proposal."

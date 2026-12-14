@@ -16,6 +16,7 @@ export { FlowStepLane } from "./flow-lane";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
+export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export {
   StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
 } from "./stage";

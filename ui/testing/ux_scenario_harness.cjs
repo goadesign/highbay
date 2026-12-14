@@ -5105,6 +5105,30 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     await setViewportAndTheme(tab, viewports[0], themes[0]);
     const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
     await waitForRenderedVersion(tab, origin, "the reviewed proposal");
+    if (captureDir !== "") {
+      // The scripted Skeptic recorded a checked finding and a kept
+      // dissent on this proposal; open its review record beside the
+      // focused question and capture the pane at every size and theme.
+      const reviewOffered = await until(tab, `Array.from(document.querySelectorAll("main button")).some((el) => el.innerText.trim() === "Review record")`);
+      if (reviewOffered.timed_out) throw new Error("answer-receipt: the reviewed proposal offers no Review record link");
+      await evaluate(tab, `Array.from(document.querySelectorAll("main button")).find((el) => el.innerText.trim() === "Review record")?.click(), true`);
+      if ((await until(tab, "document.querySelector('.dp') !== null")).timed_out) {
+        throw new Error("answer-receipt: the review pane did not open beside the proposal");
+      }
+      if ((await evaluate(tab, "document.querySelectorAll('dialog[open]').length")) !== 0) {
+        throw new Error("answer-receipt: a modal dialog opened instead of the rail pane");
+      }
+      if ((await until(tab, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
+        throw new Error("answer-receipt: opening the review pane did not move focus to its heading");
+      }
+      await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review", viewports, themes);
+      const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+      if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error("answer-receipt: Escape did not close the review pane");
+      }
+    }
     for (const { reader, viewport } of phones) {
       await activate(reader);
       await waitForRenderedVersion(reader, origin, "the live proposal on the open brief");

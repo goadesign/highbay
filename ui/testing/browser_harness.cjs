@@ -590,7 +590,10 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll(".workspace-rows a")).find((link) =>
       new URL(link.href).searchParams.get("change") === ${JSON.stringify(input.open_change_id)})?.click(), true`
   );
-  const selectedReady = await until(views, "document.querySelector('.brief-original') !== null");
+  // The proposal split body is the opened-change marker: the submitted
+  // request no longer lives in a closed modal's DOM, so brief-original
+  // only appears when the rail fallback or the request pane shows it.
+  const selectedReady = await until(views, "document.querySelector('.proposal-split-body') !== null");
   const selectedMeasured = selectedReady.timed_out
     ? { found: false, document_scroll_width: 0, viewport_width: 0, panes_right: 0, stage_right: 0 }
     : await evaluate(
@@ -608,6 +611,203 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         })()`
       );
   if (!selectedReady.timed_out) await captureBriefScreens(views, input.capture_directory, "brief");
+
+  // Reading beside the work: open each rail detail the seeded proposal
+  // offers (answers, review, history), capture every viewport and theme
+  // with the pane beside the work, then prove Escape closes it and
+  // returns focus to the link that opened it. No modal dialog may open.
+  if (input.capture_directory && !selectedReady.timed_out) {
+    const detailSpecs = [
+      ["detail-answers", ["Design decisions", "answers", "answer"]],
+      ["detail-review", ["Open review record"]],
+      ["detail-checks", ["View design checks"]],
+      ["detail-request", ["Read your request"]],
+      ["detail-history", ["History"]],
+    ];
+    for (const [name, labels] of detailSpecs) {
+      const opener = `Array.from(document.querySelectorAll("main button")).find((el) => ${JSON.stringify(labels)}.some((label) => el.textContent.includes(label)))`;
+      if (!(await evaluate(views, `Boolean(${opener})`))) continue;
+      await evaluate(views, `(${opener}).focus(), (${opener}).click(), true`);
+      if ((await until(views, "document.querySelector('.dp') !== null")).timed_out) {
+        throw new Error(name + ": detail pane did not open beside the proposal");
+      }
+      if ((await evaluate(views, "document.querySelectorAll('dialog[open]').length")) !== 0) {
+        throw new Error(name + ": a modal dialog opened instead of the rail pane");
+      }
+      if ((await until(views, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
+        throw new Error(name + ": opening the detail did not move focus to its heading");
+      }
+      await captureBriefScreens(views, input.capture_directory, name);
+      await views.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+      }, views.sessionId);
+      if ((await until(views, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error(name + ": Escape did not close the detail pane");
+      }
+      if ((await until(views, `document.activeElement === (${opener})`)).timed_out) {
+        throw new Error(name + ": Escape did not return focus to the opener");
+      }
+    }
+    await views.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, views.sessionId);
+  }
+
+  // The seeded change carries an answered question, so its answers
+  // pane must open here; a missing opener fails loudly instead
+  // of being skipped like the unseeded proposal's details. The change
+  // list is unmounted while a change is open, so open the seeded change
+  // in a fresh tab by its URL, the way the obligations scenario opens
+  // its seeded proposals.
+  if (input.capture_directory && input.detail_change_id && !selectedReady.timed_out) {
+    const detailTab = await openTab(dt);
+    await navigate(detailTab, input.origin + "/views?change=" + input.detail_change_id);
+    if ((await until(detailTab, "document.querySelector('.proposal-split-body') !== null")).timed_out) {
+      throw new Error("detail-answers: the seeded proposal did not open");
+    }
+    // The review pane's capture lives in the build-turn-pause UX
+    // scenario, whose scripted Skeptic files real findings through the
+    // service; this seeded CP1 proposal has no evaluated design for
+    // findings to target.
+    const seededSpecs = [
+      ["detail-answers", ["answer", "Design decisions"]],
+    ];
+    for (const [name, labels] of seededSpecs) {
+      const opener = `Array.from(document.querySelectorAll("main button")).find((el) => ${JSON.stringify(labels)}.some((label) => el.textContent.includes(label)))`;
+      if (!(await evaluate(detailTab, `Boolean(${opener})`))) {
+        throw new Error(name + ": the seeded proposal offers no opener (" + labels.join(", ") + ")");
+      }
+      await evaluate(detailTab, `(${opener}).focus(), (${opener}).click(), true`);
+      if ((await until(detailTab, "document.querySelector('.dp') !== null")).timed_out) {
+        throw new Error(name + ": detail pane did not open beside the proposal");
+      }
+      if ((await evaluate(detailTab, "document.querySelectorAll('dialog[open]').length")) !== 0) {
+        throw new Error(name + ": a modal dialog opened instead of the rail pane");
+      }
+      if ((await until(detailTab, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
+        throw new Error(name + ": opening the detail did not move focus to its heading");
+      }
+      await captureBriefScreens(detailTab, input.capture_directory, name);
+      await detailTab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+      }, detailTab.sessionId);
+      if ((await until(detailTab, "document.querySelector('.dp') === null")).timed_out) {
+        throw new Error(name + ": Escape did not close the detail pane");
+      }
+      if ((await until(detailTab, `document.activeElement === (${opener})`)).timed_out) {
+        throw new Error(name + ": Escape did not return focus to the opener");
+      }
+    }
+    await detailTab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, detailTab.sessionId);
+  }
+  // Rail pane geometry (runs with or without captures): with the
+  // seeded answers pane open, scrolling the page scroller, resizing the
+  // viewport, and toggling the dock each keep the pane's top flush
+  // below the Design tabs at rest and under the app bar scrolled, with
+  // its bottom at the viewport bottom. The pane records its resting
+  // top through a ResizeObserver and CSS travels it on the named
+  // --dp-scroll timeline while scrolling; no scroll listener runs.
+  if (input.detail_change_id && !selectedReady.timed_out) {
+    const geometryTab = await openTab(dt);
+    await navigate(geometryTab, input.origin + "/views?change=" + input.detail_change_id);
+    if ((await until(geometryTab, "document.querySelector('.proposal-split-body') !== null")).timed_out) {
+      throw new Error("detail-geometry: the seeded proposal did not open");
+    }
+    // The seeded proposal fits the viewport; a spacer makes the page
+    // scroller scrollable before the pane opens, so its scroll timeline
+    // binds to the element that scrolls. Removed before closing.
+    await evaluate(geometryTab, `(() => {
+      const spacer = document.createElement("div");
+      spacer.id = "detail-geometry-spacer";
+      spacer.style.height = "900px";
+      document.getElementById("highbay-workspace-view").appendChild(spacer);
+      return true;
+    })()`);
+    const geometryOpener = `Array.from(document.querySelectorAll("main button")).find((el) => ["answer", "Design decisions"].some((label) => el.textContent.includes(label)))`;
+    await evaluate(geometryTab, `(${geometryOpener}).focus(), (${geometryOpener}).click(), true`);
+    if ((await until(geometryTab, "document.querySelector('.dp') !== null")).timed_out) {
+      throw new Error("detail-geometry: detail pane did not open beside the proposal");
+    }
+    const name = "detail-geometry";
+      // Geometry while the pane stays open (the measured-anchor cases):
+      // at rest its top sits flush below the Design tabs; scrolling the
+      // window travels its top flush under the app bar through the CSS
+      // scroll timeline on top (no scroll listener runs); resizing and
+      // toggling the dock re-record the resting top through the pane's
+      // ResizeObserver. Its bottom stays at the viewport bottom at
+      // every step.
+      await setViewport(geometryTab, 1280, 820, false);
+      const paneGeometry = () => evaluate(geometryTab, `(() => {
+        const pane = document.querySelector(".dp")?.getBoundingClientRect();
+        const tabs = document.querySelector(".overview-tabs")?.getBoundingClientRect();
+        const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+        return { top: pane.top, bottom: pane.bottom, tabsBottom: tabs.bottom, topbarH, innerHeight: window.innerHeight };
+      })()`);
+      const settled = () => evaluate(geometryTab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+      const atRest = async (label) => {
+        const g = await paneGeometry();
+        if (!(g.top >= g.tabsBottom - 1 && g.top <= g.tabsBottom + 48)) {
+          throw new Error(name + ": " + label + " pane top " + g.top + " is not flush below the tabs (tabs bottom " + g.tabsBottom + ")");
+        }
+        if (Math.abs(g.bottom - g.innerHeight) > 2) {
+          throw new Error(name + ": " + label + " pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
+        }
+      };
+      const atScrolled = async (label) => {
+        const g = await paneGeometry();
+        if (Math.abs(g.top - g.topbarH) > 3) {
+          throw new Error(name + ": " + label + " scrolled pane top " + g.top + " is not flush under the app bar " + g.topbarH);
+        }
+        if (Math.abs(g.bottom - g.innerHeight) > 2) {
+          throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
+        }
+      };
+      await evaluate(geometryTab, "document.body.scrollTop = 0, true");
+      await settled();
+      await atRest("resting");
+      await evaluate(geometryTab, "document.body.scrollTop = 600, true");
+      await settled();
+      await atScrolled("window-scrolled");
+      await setViewport(geometryTab, 1024, 768, false);
+      await settled();
+      await atScrolled("resized-while-scrolled");
+      await setViewport(geometryTab, 1280, 820, false);
+      await evaluate(geometryTab, "document.body.scrollTop = 0, true");
+      await settled();
+      await atRest("resized-back-at-rest");
+      await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), true");
+      if ((await until(geometryTab, "document.querySelector('#highbay-agents [role=tab]') !== null")).timed_out) {
+        throw new Error(name + ": the dock did not open");
+      }
+      await settled();
+      await atRest("dock-open");
+      // History shows pressed while its pane is open, and not after
+      // Back or after clicking the button again (toggle-to-close).
+      const historyButton = `Array.from(document.querySelectorAll("main button")).find((el) => el.textContent.trim().startsWith("History"))`;
+      const historyPane = `Array.from(document.querySelectorAll(".dp")).find((el) => el.querySelector("h2")?.textContent === "History")`;
+      const historyPressed = () => evaluate(geometryTab, `(${historyButton})?.getAttribute("aria-pressed")`);
+      await evaluate(geometryTab, `(${historyButton}).click(), true`);
+      if ((await until(geometryTab, `${historyPane} !== undefined`)).timed_out) {
+        throw new Error(name + ": the History pane did not open");
+      }
+      if ((await historyPressed()) !== "true") {
+        throw new Error(name + ": History did not show pressed while its pane is open");
+      }
+      await evaluate(geometryTab, `(${historyPane}).querySelector('button[aria-label="Back to your request"]').click(), true`);
+      if ((await until(geometryTab, `${historyPane} === undefined && (${historyButton})?.getAttribute("aria-pressed") !== "true"`)).timed_out) {
+        throw new Error(name + ": Back did not close History or unpress its button");
+      }
+      await evaluate(geometryTab, `(${historyButton}).click(), true`);
+      if ((await until(geometryTab, `${historyPane} !== undefined && (${historyButton})?.getAttribute("aria-pressed") === "true"`)).timed_out) {
+        throw new Error(name + ": History did not reopen pressed on toggle");
+      }
+      await evaluate(geometryTab, `(${historyButton}).click(), true`);
+      if ((await until(geometryTab, `${historyPane} === undefined && (${historyButton})?.getAttribute("aria-pressed") !== "true"`)).timed_out) {
+        throw new Error(name + ": clicking History again did not close its pane");
+      }
+      await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
+      await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
+    await evaluate(geometryTab, "window.scrollTo(0, 0), true");
+    await geometryTab.dt.send("Target.closeTarget", { targetId: geometryTab.targetId });
+  }
   const vAfterChange = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeChange + ")");
   facts.selected = {
     ...selectedMeasured,
