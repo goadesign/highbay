@@ -277,11 +277,40 @@ func CheckSliceWorkingTreePaths(
 	return slices.Compact(changed), slices.Compact(disallowed), nil
 }
 
+// SliceHighbayGeneratedFiles lists the generated files a Builder must leave
+// alone in its assigned directories. It reads the same immutable base record
+// as the slice checks and returns sorted paths relative to the module.
+func SliceHighbayGeneratedFiles(
+	ctx context.Context, repo, repoPrefix, baseCommit string,
+	location importguard.ServiceLocation,
+) ([]string, error) {
+	outputs, err := sliceBaseOutputs(ctx, repo, cleanRepoPrefix(repoPrefix), baseCommit)
+	if err != nil {
+		return nil, err
+	}
+	files := append([]string{}, sliceHighbayCompositionFiles(location)...)
+	for rel := range outputs {
+		if isSliceWriteScope(location, rel) {
+			files = append(files, rel)
+		}
+	}
+	slices.Sort(files)
+	return slices.Compact(files), nil
+}
+
 // IsSliceWritablePath reports whether the assignment admits a change to rel
 // using the generated output paths from its immutable build base.
 func IsSliceWritablePath(location importguard.ServiceLocation, rel string, outputs map[string]string) bool {
 	_, generated := outputs[rel]
-	if generated || strings.HasPrefix(rel, "gen/") || rel == "gen" {
+	return !generated && isSliceWriteScope(location, rel) &&
+		!slices.Contains(sliceHighbayCompositionFiles(location), rel)
+}
+
+// isSliceWriteScope identifies paths in the assigned implementation or exact
+// project command package that the Builder could edit before file ownership
+// is checked. The contract, design, and module files have separate owners.
+func isSliceWriteScope(location importguard.ServiceLocation, rel string) bool {
+	if strings.HasPrefix(rel, "gen/") || rel == "gen" {
 		return false
 	}
 	sub, owned := strings.CutPrefix(rel, location.Implementation+"/")
@@ -293,16 +322,24 @@ func IsSliceWritablePath(location importguard.ServiceLocation, rel string, outpu
 	if owned && (sub == "" || strings.HasPrefix(sub, "design/") || sub == "design") {
 		return false
 	}
-	if location.Composition == importguard.HighbayComposition &&
-		(rel == path.Join(location.Command, "main.go") || rel == path.Join(location.Implementation, "dependencies_gen.go")) {
-		return false
-	}
 	base := path.Base(rel)
 	if base == "go.mod" || base == "go.sum" ||
 		base == "go.work" || base == "go.work.sum" {
 		return false
 	}
 	return true
+}
+
+// sliceHighbayCompositionFiles names the entrypoint and dependencies that
+// Highbay owns when the pinned service location assigns it composition.
+func sliceHighbayCompositionFiles(location importguard.ServiceLocation) []string {
+	if location.Composition != importguard.HighbayComposition {
+		return nil
+	}
+	return []string{
+		path.Join(location.Command, "main.go"),
+		path.Join(location.Implementation, "dependencies_gen.go"),
+	}
 }
 
 // sliceBaseOutputs reads the generation record from the base the assignment

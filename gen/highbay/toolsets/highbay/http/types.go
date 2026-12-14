@@ -2668,6 +2668,11 @@ type (
 		// Package directory relative to working_folder whose project-owned service
 		// command files the Builder can edit.
 		WritableCommandDir *string `json:"writable_command_dir,omitempty"`
+		// Read-only Highbay-generated files in the assigned implementation or command
+		// package, sorted by path relative to working_folder. Highbay derives the list
+		// from base_commit. An empty list means no files in the assignment have this
+		// protection. The separate gen/ directory is always read-only.
+		HighbayGeneratedFiles []*string `json:"highbay_generated_files"`
 		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 		// this assignment is bound to.
 		BaseGeneration *int `json:"base_generation,omitempty"`

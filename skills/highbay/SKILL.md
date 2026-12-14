@@ -224,7 +224,8 @@ Read `highbay://golden-path` for the review rules and
   (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
   the Tester alone when only Flows or Examples changed). Edit project-owned
   files under the assignment's `implementation_dir` and, when present,
-  `writable_command_dir`. Highbay-generated files are read-only. Highbay advances
+  `writable_command_dir`. Leave `gen/` and the files listed in
+  `highbay_generated_files` to Highbay. Highbay advances
   `base_generation` cleanly on `update_dependencies`, and assembles the combined
   candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
 - `list_verifications` and `get_verification` read the verification runs

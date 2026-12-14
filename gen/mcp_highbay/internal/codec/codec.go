@@ -13260,6 +13260,11 @@ type GetBuilderAssignmentResultBuilderAssignmentTransport struct {
 	// Package directory relative to working_folder whose project-owned service
 	// command files the Builder can edit.
 	WritableCommandDir *string `json:"writable_command_dir,omitempty"`
+	// Read-only Highbay-generated files in the assigned implementation or command
+	// package, sorted by path relative to working_folder. Highbay derives the list
+	// from base_commit. An empty list means no files in the assignment have this
+	// protection. The separate gen/ directory is always read-only.
+	HighbayGeneratedFiles []*string `json:"highbay_generated_files"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `json:"base_generation,omitempty"`
@@ -13313,6 +13318,9 @@ func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuil
 	}
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", "body"))
 	}
 	if value.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
@@ -13385,6 +13393,16 @@ func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuil
 	if value.WritableCommandDir != nil {
 		if utf8.RuneCountInString(*value.WritableCommandDir) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *value.WritableCommandDir, utf8.RuneCountInString(*value.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range value.HighbayGeneratedFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.highbay_generated_files", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.highbay_generated_files[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	if value.BaseGeneration != nil {
@@ -59482,6 +59500,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
 	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -59573,6 +59597,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
 	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -59663,6 +59693,12 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 		var transformed string
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
+	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))

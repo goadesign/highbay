@@ -301,13 +301,15 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 	Attribute("writable_command_dir", String, "Package directory relative to working_folder whose project-owned service command files the Builder can edit.", func() {
 		MinLength(1)
 	})
+	Attribute("highbay_generated_files", ArrayOfRequired(String, func() { MinLength(1) }), "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.")
 	Attribute("base_generation", Int, "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.", func() {
 		Minimum(0)
 	})
 	Attribute("findings", ArrayOf(String), "Open check, ownership, rebase, or verification repair findings on this slice assignment.")
 	Attribute("read_only_packages", ArrayOfRequired(String, func() { MinLength(1) }), "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.")
 	Required("change_id", "request_revision", "in_force", "read", "working_folder", "written_tests",
-		"branch", "base_commit", "agreements", "answers", "examples", "preserved_behaviors", "read_only_packages")
+		"branch", "base_commit", "agreements", "answers", "examples", "preserved_behaviors",
+		"highbay_generated_files", "read_only_packages")
 })
 
 // RequiredTest names one test a build's Story requires.

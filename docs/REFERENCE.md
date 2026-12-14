@@ -3741,7 +3741,12 @@ For a Studio slice, `service_key` names the service whose
 implementation the Builder can edit. `implementation_dir` names it relative
 to the working copy. When this service has an existing project-owned command,
 `writable_command_dir` names the package whose project-owned files the
-Builder can edit. `read_only_packages` lists directories
+Builder can edit. `highbay_generated_files` lists the read-only files
+Highbay generates in these assigned directories, sorted by path relative to
+`working_folder` and read from `base_commit`. For example, a generated
+client appears in the list. A project-owned `dependencies_gen.go` stays
+editable even if it still carries its original generated header. The
+`gen/` directory is also read-only. `read_only_packages` lists directories
 in that service whose files the agreed design imports. If the work requires
 changing one of those inputs, report it to the Architect as a Design update.
 The copy joins its slice branch or

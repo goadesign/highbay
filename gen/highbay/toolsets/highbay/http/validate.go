@@ -4526,6 +4526,9 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 	if body.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
 	}
+	if body.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", "body"))
+	}
 	if body.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
 	}
@@ -4597,6 +4600,16 @@ func ValidateBuilderAssignmentTransport(body *BuilderAssignmentTransport) (err e
 	if body.WritableCommandDir != nil {
 		if utf8.RuneCountInString(*body.WritableCommandDir) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *body.WritableCommandDir, utf8.RuneCountInString(*body.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range body.HighbayGeneratedFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.highbay_generated_files", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.highbay_generated_files[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	if body.BaseGeneration != nil {

@@ -17351,6 +17351,14 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 	} else {
 		res.PreservedBehaviors = []string{}
 	}
+	if v.HighbayGeneratedFiles != nil {
+		res.HighbayGeneratedFiles = make([]string, len(v.HighbayGeneratedFiles))
+		for i, val := range v.HighbayGeneratedFiles {
+			res.HighbayGeneratedFiles[i] = val
+		}
+	} else {
+		res.HighbayGeneratedFiles = []string{}
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {

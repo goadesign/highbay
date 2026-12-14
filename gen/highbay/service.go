@@ -1662,6 +1662,11 @@ type BuilderAssignment struct {
 	// Package directory relative to working_folder whose project-owned service
 	// command files the Builder can edit.
 	WritableCommandDir *string
+	// Read-only Highbay-generated files in the assigned implementation or command
+	// package, sorted by path relative to working_folder. Highbay derives the list
+	// from base_commit. An empty list means no files in the assignment have this
+	// protection. The separate gen/ directory is always read-only.
+	HighbayGeneratedFiles []string
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int
@@ -10558,6 +10563,11 @@ type jsonBuilderAssignmentTransport struct {
 	// Package directory relative to working_folder whose project-owned service
 	// command files the Builder can edit.
 	WritableCommandDir *string `json:"writable_command_dir,omitempty"`
+	// Read-only Highbay-generated files in the assigned implementation or command
+	// package, sorted by path relative to working_folder. Highbay derives the list
+	// from base_commit. An empty list means no files in the assignment have this
+	// protection. The separate gen/ directory is always read-only.
+	HighbayGeneratedFiles []*string `json:"highbay_generated_files"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *builderAssignedIntTransport `json:"base_generation,omitempty"`
@@ -10611,6 +10621,9 @@ func validatejsonBuilderAssignmentTransport(value *jsonBuilderAssignmentTranspor
 	}
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", "body"))
 	}
 	if value.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "body"))
@@ -10683,6 +10696,16 @@ func validatejsonBuilderAssignmentTransport(value *jsonBuilderAssignmentTranspor
 	if value.WritableCommandDir != nil {
 		if utf8.RuneCountInString(*value.WritableCommandDir) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.writable_command_dir", *value.WritableCommandDir, utf8.RuneCountInString(*value.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range value.HighbayGeneratedFiles {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.highbay_generated_files", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.highbay_generated_files[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
 		}
 	}
 	if value.BaseGeneration != nil {
@@ -29713,6 +29736,9 @@ func validateBuilderAssignmentOriginal(value *BuilderAssignment) (err error) {
 	if value.PreservedBehaviors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "value"))
 	}
+	if value.HighbayGeneratedFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("highbay_generated_files", "value"))
+	}
 	if value.ReadOnlyPackages == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_only_packages", "value"))
 	}
@@ -29770,6 +29796,11 @@ func validateBuilderAssignmentOriginal(value *BuilderAssignment) (err error) {
 	if value.WritableCommandDir != nil {
 		if utf8.RuneCountInString(*value.WritableCommandDir) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.writable_command_dir", *value.WritableCommandDir, utf8.RuneCountInString(*value.WritableCommandDir), 1, true))
+		}
+	}
+	for _, e := range value.HighbayGeneratedFiles {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.highbay_generated_files[*]", e, utf8.RuneCountInString(e), 1, true))
 		}
 	}
 	if value.BaseGeneration != nil {
@@ -52667,6 +52698,12 @@ func EncodeBuilderAssignment(in *BuilderAssignment) ([]byte, error) {
 			transformed = val
 			body.PreservedBehaviors[i] = &transformed
 		}
+		body.HighbayGeneratedFiles = make([]*string, len(in.HighbayGeneratedFiles))
+		for i, val := range in.HighbayGeneratedFiles {
+			var transformed string
+			transformed = val
+			body.HighbayGeneratedFiles[i] = &transformed
+		}
 		if in.Findings != nil {
 			body.Findings = make([]string, len(in.Findings))
 			for i, val := range in.Findings {
@@ -52784,6 +52821,12 @@ func ValidateBuilderAssignmentValue(in *BuilderAssignment) error {
 			transformed = val
 			body.PreservedBehaviors[i] = &transformed
 		}
+		body.HighbayGeneratedFiles = make([]*string, len(in.HighbayGeneratedFiles))
+		for i, val := range in.HighbayGeneratedFiles {
+			var transformed string
+			transformed = val
+			body.HighbayGeneratedFiles[i] = &transformed
+		}
 		if in.Findings != nil {
 			body.Findings = make([]string, len(in.Findings))
 			for i, val := range in.Findings {
@@ -52900,6 +52943,10 @@ func DecodeBuilderAssignment(data []byte) (out *BuilderAssignment, err error) {
 		out.PreservedBehaviors = make([]string, len(body.PreservedBehaviors))
 		for i, val := range body.PreservedBehaviors {
 			out.PreservedBehaviors[i] = *val
+		}
+		out.HighbayGeneratedFiles = make([]string, len(body.HighbayGeneratedFiles))
+		for i, val := range body.HighbayGeneratedFiles {
+			out.HighbayGeneratedFiles[i] = *val
 		}
 		if body.Findings != nil {
 			out.Findings = make([]string, len(body.Findings))
@@ -56808,7 +56855,7 @@ func DecodeConfirmedAnswer(data []byte) (out *ConfirmedAnswer, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ConfirmedAnswer JSON: %w", err)
 	}
-	if err := validateBuilderAssignedJSONValue8("", root, ""); err != nil {
+	if err := validateBuilderAssignedJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ConfirmedAnswer JSON: %w", err)
 	}
 	var body *jsonConfirmedAnswerTransport
@@ -87530,7 +87577,7 @@ func DecodeTestsAccepted(data []byte) (out *TestsAccepted, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsAccepted JSON: %w", err)
 	}
-	if err := validateBuilderAssignedJSONValue5("", root, ""); err != nil {
+	if err := validateBuilderAssignedJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsAccepted JSON: %w", err)
 	}
 	var body *jsonTestsAcceptedTransport
@@ -87853,7 +87900,7 @@ func DecodeTestsNotUsed(data []byte) (out *TestsNotUsed, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsNotUsed JSON: %w", err)
 	}
-	if err := validateBuilderAssignedJSONValue3("", root, ""); err != nil {
+	if err := validateBuilderAssignedJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsNotUsed JSON: %w", err)
 	}
 	var body *jsonTestsNotUsedTransport
@@ -87924,7 +87971,7 @@ func DecodeTestsNotYetAccepted(data []byte) (out *TestsNotYetAccepted, err error
 	if err != nil {
 		return out, fmt.Errorf("decode TestsNotYetAccepted JSON: %w", err)
 	}
-	if err := validateBuilderAssignedJSONValue4("", root, ""); err != nil {
+	if err := validateBuilderAssignedJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsNotYetAccepted JSON: %w", err)
 	}
 	var body *jsonTestsNotYetAcceptedTransport
@@ -95517,6 +95564,10 @@ func decodeBuilderAssignmentTransportToBuilderAssignment(v *jsonBuilderAssignmen
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = *val
 	}
+	res.HighbayGeneratedFiles = make([]string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		res.HighbayGeneratedFiles[i] = *val
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -101691,6 +101742,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
 	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -101785,6 +101842,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport2(v *BuilderAssignment) 
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
 	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -101878,6 +101941,12 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport3(v *BuilderAssignment) 
 		var transformed string
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
+	}
+	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
+	for i, val := range v.HighbayGeneratedFiles {
+		var transformed string
+		transformed = val
+		res.HighbayGeneratedFiles[i] = &transformed
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
@@ -115897,14 +115966,14 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 	for _, key := range keys {
 		switch key {
 		case "agreements":
-			if err := validateBuilderAssignedJSONValue6(
+			if err := validateBuilderAssignedJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
 			); err != nil {
 				return err
 			}
 		case "answers":
-			if err := validateBuilderAssignedJSONValue7(
+			if err := validateBuilderAssignedJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Confirmed answers saved with this build.",
 			); err != nil {
@@ -115939,16 +116008,23 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 				return err
 			}
 		case "examples":
-			if err := validateBuilderAssignedJSONValue9(
+			if err := validateBuilderAssignedJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Acceptance examples saved with this build.",
 			); err != nil {
 				return err
 			}
 		case "findings":
-			if err := validateBuilderAssignedJSONValue10(
+			if err := validateBuilderAssignedJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+			); err != nil {
+				return err
+			}
+		case "highbay_generated_files":
+			if err := validateBuilderAssignedJSONValue12(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
 			); err != nil {
 				return err
 			}
@@ -115967,7 +116043,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 				return err
 			}
 		case "preserved_behaviors":
-			if err := validateBuilderAssignedJSONValue11(
+			if err := validateBuilderAssignedJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Behaviors the agreed build must preserve.",
 			); err != nil {
@@ -115981,7 +116057,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 				return err
 			}
 		case "read_only_packages":
-			if err := validateBuilderAssignedJSONValue12(
+			if err := validateBuilderAssignedJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
 			); err != nil {
@@ -116016,7 +116092,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 				return err
 			}
 		case "written_tests":
-			if err := validateBuilderAssignedJSONValue13(
+			if err := validateBuilderAssignedJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
 			); err != nil {
@@ -116032,6 +116108,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 				"change_id",
 				"examples",
 				"findings",
+				"highbay_generated_files",
 				"implementation_dir",
 				"in_force",
 				"preserved_behaviors",
@@ -116048,8 +116125,8 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 	return nil
 }
 
-// validateBuilderAssignedJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignedJSONValue6(path string, value any, description string) error {
+// validateBuilderAssignedJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignedJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -116072,8 +116149,8 @@ func validateBuilderAssignedJSONValue6(path string, value any, description strin
 	return nil
 }
 
-// validateBuilderAssignedJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignedJSONValue7(path string, value any, description string) error {
+// validateBuilderAssignedJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignedJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -116086,7 +116163,7 @@ func validateBuilderAssignedJSONValue7(path string, value any, description strin
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuilderAssignedJSONValue8(
+		if err := validateBuilderAssignedJSONValue9(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -116096,8 +116173,8 @@ func validateBuilderAssignedJSONValue7(path string, value any, description strin
 	return nil
 }
 
-// validateBuilderAssignedJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignedJSONValue8(path string, value any, description string) error {
+// validateBuilderAssignedJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignedJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -116148,30 +116225,6 @@ func validateBuilderAssignedJSONValue8(path string, value any, description strin
 	return nil
 }
 
-// validateBuilderAssignedJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignedJSONValue9(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateBuilderAssignedJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuilderAssignedJSONValue10(path string, value any, description string) error {
 	field := path
@@ -116186,7 +116239,7 @@ func validateBuilderAssignedJSONValue10(path string, value any, description stri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if err := validateAcceptanceExampleJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -116251,6 +116304,54 @@ func validateBuilderAssignedJSONValue13(path string, value any, description stri
 		field = "$payload"
 	}
 	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuilderAssignedJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignedJSONValue14(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuilderAssignedJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignedJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
 		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
 	typed, ok := value.(map[string]any)
@@ -116269,41 +116370,14 @@ func validateBuilderAssignedJSONValue13(path string, value any, description stri
 	}
 	switch discriminator {
 	case "not_used":
-		return validateBuilderAssignedJSONValue3(path, branch, "")
-	case "not_yet_accepted":
 		return validateBuilderAssignedJSONValue4(path, branch, "")
-	case "accepted":
+	case "not_yet_accepted":
 		return validateBuilderAssignedJSONValue5(path, branch, "")
+	case "accepted":
+		return validateBuilderAssignedJSONValue6(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
-}
-
-// validateBuilderAssignedJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignedJSONValue3(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
 }
 
 // validateBuilderAssignedJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
@@ -116335,6 +116409,33 @@ func validateBuilderAssignedJSONValue4(path string, value any, description strin
 
 // validateBuilderAssignedJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuilderAssignedJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateBuilderAssignedJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignedJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -117680,7 +117781,7 @@ func validateChangeBuildJSONValue23(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuilderAssignedJSONValue8(
+		if err := validateBuilderAssignedJSONValue9(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -118482,7 +118583,7 @@ func validateChangeBuildJSONValue17(path string, value any, description string) 
 	}
 	switch discriminator {
 	case "not_used":
-		return validateBuilderAssignedJSONValue3(path, branch, "")
+		return validateBuilderAssignedJSONValue4(path, branch, "")
 	case "assigned":
 		return validateChangeBuildJSONValue18(path, branch, "")
 	case "reported":
@@ -118490,7 +118591,7 @@ func validateChangeBuildJSONValue17(path string, value any, description string) 
 	case "needs_changes":
 		return validateChangeBuildJSONValue20(path, branch, "")
 	case "accepted":
-		return validateBuilderAssignedJSONValue5(path, branch, "")
+		return validateBuilderAssignedJSONValue6(path, branch, "")
 	case "could_not_run":
 		return validateChangeBuildJSONValue21(path, branch, "")
 	default:
@@ -129672,7 +129773,7 @@ func validateRecordedRunStoryJSONValue3(path string, value any, description stri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuilderAssignedJSONValue8(
+		if err := validateBuilderAssignedJSONValue9(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -139299,7 +139400,7 @@ func validateTestWriterAssignedJSONValue3(path string, value any, description st
 		if item == nil {
 			continue
 		}
-		if err := validateBuilderAssignedJSONValue8(
+		if err := validateBuilderAssignedJSONValue9(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -146192,6 +146293,13 @@ func checkBuilderAssignedBuilderAssignmentValue(in *BuilderAssignment, field str
 		if in.WritableCommandDir != nil {
 			if !utf8.ValidString(string(*in.WritableCommandDir)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "writable_command_dir", false))
+			}
+		}
+		for index1, item1 := range in.HighbayGeneratedFiles {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "highbay_generated_files", false), strconv.Itoa(index1), true))
 			}
 		}
 		for index1, item1 := range in.Findings {

@@ -326,18 +326,19 @@ func requiredStoryTests(
 // assignment.
 func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderAssignment {
 	return &genhighbay.BuilderAssignment{
-		ChangeID:           held.file.ChangeID,
-		RequestRevision:    held.file.RequestRevision,
-		InForce:            held.inForce,
-		Read:               held.file.Builder.Read,
-		WrittenTests:       writtenTests(held),
-		WorkingFolder:      folder,
-		Branch:             testwriter.BuilderRole.Branch(held.file.Number),
-		BaseCommit:         held.file.Base,
-		Answers:            nonNilSlice(held.file.Answers),
-		Examples:           nonNilSlice(held.file.Examples),
-		PreservedBehaviors: nonNilSlice(held.file.PreservedBehaviors),
-		ReadOnlyPackages:   []string{},
+		ChangeID:              held.file.ChangeID,
+		RequestRevision:       held.file.RequestRevision,
+		InForce:               held.inForce,
+		Read:                  held.file.Builder.Read,
+		WrittenTests:          writtenTests(held),
+		WorkingFolder:         folder,
+		Branch:                testwriter.BuilderRole.Branch(held.file.Number),
+		BaseCommit:            held.file.Base,
+		Answers:               nonNilSlice(held.file.Answers),
+		Examples:              nonNilSlice(held.file.Examples),
+		PreservedBehaviors:    nonNilSlice(held.file.PreservedBehaviors),
+		HighbayGeneratedFiles: []string{},
+		ReadOnlyPackages:      []string{},
 	}
 }
 

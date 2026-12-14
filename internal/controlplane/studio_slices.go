@@ -583,9 +583,14 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	if err != nil {
 		return builderAssignmentRead{}, recordBuildError(span, err, "resolve the Builder module")
 	}
-	location, err := readStudioServiceLocation(work, repo, prefix, owned.file.BaseCommits[rebasedGen], sl.ServiceKey)
+	baseCommit := owned.file.BaseCommits[rebasedGen]
+	location, err := readStudioServiceLocation(work, repo, prefix, baseCommit, sl.ServiceKey)
 	if err != nil {
 		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder service location")
+	}
+	generatedFiles, err := testwriter.SliceHighbayGeneratedFiles(work, repo, prefix, baseCommit, location)
+	if err != nil {
+		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder generated files")
 	}
 
 	c.mu.Lock()
@@ -644,10 +649,11 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	if location.Composition == importguard.ProjectComposition {
 		assignment.WritableCommandDir = &location.Command
 	}
+	assignment.HighbayGeneratedFiles = generatedFiles
 	assignment.ReadOnlyPackages = designeval.ReadOnlyDesignPackages(held.file.DesignDeps, location.Implementation)
 	assignment.Branch = testwriter.SliceBranch(held.file.Number, sl.ServiceKey)
 	assignment.BaseGeneration = &curSlice.BaseGeneration
-	assignment.BaseCommit = held.file.BaseCommits[curSlice.BaseGeneration]
+	assignment.BaseCommit = baseCommit
 	assignment.Read = curSlice.Read && curSlice.PendingBaseGen == nil
 	assignment.Agreements = agreements
 	assignment.Findings = slices.Clone(curSlice.Findings)
