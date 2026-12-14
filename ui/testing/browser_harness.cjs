@@ -1189,15 +1189,17 @@ async function runServicePlacementScenario(dt, input) {
     throw new Error("The proposal did not offer Design checks: " + await evaluate(tab, "document.body.innerText"));
   }
   await showChecks();
+  const designChecksPane = `Array.from(document.querySelectorAll("[data-detail-pane]"))
+    .find((pane) => pane.querySelector("h2")?.textContent === "Design checks")`;
   const personText = `(() => {
-    const text = document.querySelector("dialog[open]")?.innerText ?? "";
+    const text = (${designChecksPane})?.innerText ?? "";
     return text.includes("Refunds") && text.includes("The Architect") && !/implementationPackage|commandPackage|no committed implementation/.test(text);
   })()`;
   if ((await until(tab, personText)).timed_out) {
     throw new Error("Design checks did not present the person's location diagnostic: " + await evaluate(tab, "document.body.innerText"));
   }
   await captureBriefScreens(tab, input.capture_directory, "service-placement-choosing", async () => {
-    if (!await evaluate(tab, 'Boolean(document.querySelector("dialog[open]"))')) await showChecks();
+    if (!await evaluate(tab, `Boolean(${designChecksPane})`)) await showChecks();
   });
   await navigate(tab, input.origin + "/views" + input.reserved_url);
   const placement = `(() => {
