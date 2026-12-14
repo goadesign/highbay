@@ -300,6 +300,9 @@ export function WorkspaceOverlays({
             } else onRender();
           }}
           onNavigate={(next) => { companionState.openDesignUpdates = null; onNavigate(next, selected); }}
+          onViewVersion={(next) => onNavigate(next, selected)}
+          address={address}
+          onForceClose={() => { companionState.openDesignUpdates = null; onRender(); }}
           onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
             change_id: card.change_id, update_id: updateID,
           })}

@@ -2,13 +2,13 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useRef, useState } from "react";
 import {
-  Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Badge, Button, DesignDiagram, DesignStudioHeader, DetailPane, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
 import { agreementCheckLines, designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import { formatBranchLabel } from "../../domain/roles";
+import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
 import type {
   ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
@@ -22,6 +22,7 @@ import {
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
+import { ProposalFlow, ProposalPreview } from "./proposal-preview";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
 
@@ -89,12 +90,12 @@ export function ProposalView({
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
   const [declining, setDeclining] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [checksOpen, setChecksOpen] = useState(false);
-  const [answersOpen, setAnswersOpen] = useState(false);
-  const [assumptionsOpen, setAssumptionsOpen] = useState(false);
+  // The one reading detail open beside the work, if any. Each detail link
+  // toggles its kind; the rail pane replaces the rail's own content.
+  const [detail, setDetail] = useState<"request" | "review" | "answers" | "assumptions" | "checks">();
+  const toggleDetail = (kind: NonNullable<typeof detail>) =>
+    setDetail((current) => current === kind ? undefined : kind);
   const [flowKey, setFlowKey] = useState<string>();
-  const [requestOpen, setRequestOpen] = useState(false);
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, QuestionDraft>>({});
   const [answerEdit, setAnswerEdit] = useState<{
     scope: string; key: string; later?: DecisionSubmission; error?: string;
@@ -103,7 +104,7 @@ export function ProposalView({
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const submittedRequest = (
-    <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
+    <LinkButton variant="text" aria-pressed={detail === "request"} onClick={() => toggleDetail("request")}>
       Read your request
     </LinkButton>
   );
@@ -118,7 +119,8 @@ export function ProposalView({
   const repairIDs = new Set(snapshot.agreement?.blockers
     .filter((item) => item.kind === "defect").map((item) => item.target_key));
   const repairs = findings.filter((item) => repairIDs.has(item.id));
-  const fixes = findings.filter((item) => !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed").length;
+  const fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === undefined
+    && item.rechecks.at(-1)?.outcome === "passed").length;
   const editScope = JSON.stringify([revision.request_revision, receipt]);
   const openEdit = answerEdit?.scope === editScope ? answerEdit : undefined;
   const editingAnswer = openEdit?.key;
@@ -160,9 +162,14 @@ export function ProposalView({
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
   const onlyEvaluation = blockers.length > 0 &&
-    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_failed");
+    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
-  const checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
+  // A running check is quiet progress, not a blocker item: it never joins the
+  // Design checks list above.
+  const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
+  const evaluationRunning = runningBlocker !== undefined;
+  const checksLabel = runningBlocker !== undefined ? agreementBlockerPersonText(runningBlocker)
+    : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft."
     : "Agreement opens after the design checks pass.";
   const savedAnswers = new Map<string, "pending" | "applying">();
   for (const update of designUpdates) {
@@ -337,21 +344,21 @@ export function ProposalView({
   );
   if (earlier.length > 0 || answered.some((item) => !receiptChoices.has(item.key))) {
     metadataItems.push(
-      <LinkButton key="answers" variant="text" onClick={() => setAnswersOpen(true)}>
+      <LinkButton key="answers" variant="text" aria-pressed={detail === "answers"} onClick={() => toggleDetail("answers")}>
         {earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : `${answered.length} answers`}
       </LinkButton>,
     );
   }
   if (assumptions.length > 0) {
     metadataItems.push(
-      <LinkButton key="assumptions" variant="text" onClick={() => setAssumptionsOpen(true)}>
+      <LinkButton key="assumptions" variant="text" aria-pressed={detail === "assumptions"} onClick={() => toggleDetail("assumptions")}>
         {assumptions.length === 1 ? "1 assumption" : `${assumptions.length} assumptions`}
       </LinkButton>,
     );
   }
   if (findings.length > 0) {
     metadataItems.push(
-      <LinkButton key="review" variant="text" onClick={() => setReviewOpen(true)}>
+      <LinkButton key="review" variant="text" aria-pressed={detail === "review"} onClick={() => toggleDetail("review")}>
         {fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : `${fixes} review fixes`}
       </LinkButton>,
     );
@@ -360,110 +367,191 @@ export function ProposalView({
     metadataItems.push(<React.Fragment key="sources">{privateSources}</React.Fragment>);
   }
 
-  const modals = <>
-    <ModalDialog id="workspace-submitted-request" variant="sheet" open={requestOpen}
-      title="Your request" onClose={() => setRequestOpen(false)}>
-      {original}
-    </ModalDialog>
+  // Declining is a decision, not reading, so it stays a modal. Every
+  // reading detail below opens in the rail pane beside the work instead.
+  const declineDialog = (
     <ModalDialog id="workspace-decline-proposal" open={declining && canDecline}
       title={replacingBuild ? "Discard this update?" : "Decline this proposal?"}
       onClose={() => setDeclining(false)} footer={<Button variant="primary" disabled={disabled}
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
       <p>Continue with the design you already agreed to.</p>
     </ModalDialog>
-    <ModalDialog id="workspace-review-record" open={reviewOpen} title="Independent review" onClose={() => setReviewOpen(false)}>
-      {findings.length > 0 ? (
-        <Ledger label="Review record">
-          {findings.map((item) => (
-            <LedgerRow key={item.id}>
-              <strong>{item.title}</strong>
-              {renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })}
-              {item.rechecks.map((check, index) => (
-                <div key={index}><strong>{check.outcome === "passed" ? "Now" : "Recheck failed"}</strong>{renderMessageMarkdown(check.observation, { softBreak: "space" })}</div>
-              ))}
-              {item.kept_as_designed === undefined ? null : (
-                <div><strong>Kept as designed</strong>{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</div>
-              )}
-              {repairIDs.has(item.id) ? (
-                <p className="overview-status">
+  );
+
+  // detailPane renders the one open reading detail in the rail place.
+  // returnTo names what the rail shows behind the pane: the flow title on
+  // a focused question, "your request" on the overview.
+  const detailPane = (returnTo: string): React.ReactNode => {
+    const closeDetail = () => setDetail(undefined);
+    if (detail === "request") {
+      return <DetailPane place="rail" title="Your request" returnTo={returnTo} onClose={closeDetail}>{original}</DetailPane>;
+    }
+    if (detail === "review") {
+      const settledFindings = findings.filter((item) => item.addressed_by_decision_key !== undefined);
+      const fixFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
+        && !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed");
+      const repairFindings = findings.filter((item) => repairIDs.has(item.id));
+      const keptFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
+        && !repairIDs.has(item.id) && item.kept_as_designed !== undefined
+        && item.rechecks.at(-1)?.outcome !== "passed");
+      const openFindings = findings.filter((item) => item.addressed_by_decision_key === undefined
+        && !repairIDs.has(item.id) && item.kept_as_designed === undefined
+        && item.rechecks.at(-1)?.outcome !== "passed");
+      const reviewHead = (item: typeof findings[number]) => <>
+        <h3>{item.title}</h3>
+        {renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })}
+      </>;
+      return (
+        <DetailPane place="rail" title="Independent review" returnTo={returnTo}
+          sub={findings.length > 0 ? "Reviewed by the Skeptic" : undefined} onClose={closeDetail}>
+          {findings.length > 0 ? null : (
+            <p className="dp-lead">
+              {snapshot.skeptic_status === "reviewed"
+                ? "The Skeptic reviewed this proposal and found no issues."
+                : "The independent review has yet to report on this proposal."}
+            </p>
+          )}
+          {fixFindings.length === 0 && openFindings.length === 0 ? null : <>
+            <p className="dp-group">
+              {openFindings.length === 0
+                ? `${fixFindings.length} review ${fixFindings.length === 1 ? "fix" : "fixes"}`
+                : "Review fixes"}
+            </p>
+            {fixFindings.map((item) => (
+              <article className="dp-entry" key={item.id}>
+                {reviewHead(item)}
+                {item.rechecks.map((check, index) => (
+                  <p className="dp-now" key={index}>
+                    <b>{check.outcome === "passed" ? "Now" : "Recheck failed"}</b>
+                    {renderMessageMarkdown(check.observation, { softBreak: "space" })}
+                  </p>
+                ))}
+                {item.kept_as_designed === undefined ? null : (
+                  <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
+                )}
+              </article>
+            ))}
+            {openFindings.map((item) => (
+              <article className="dp-entry" key={item.id}>{reviewHead(item)}</article>
+            ))}
+          </>}
+          {settledFindings.length === 0 ? null : <>
+            <p className="dp-group">Settled by your answer</p>
+            {settledFindings.map((item) => (
+              <article className="dp-entry" key={item.id}>
+                {reviewHead(item)}
+                {item.kept_as_designed === undefined ? null : (
+                  <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</p>
+                )}
+                <div className="dp-actions">
+                  <LinkButton variant="text" onClick={() => {
+                    closeDetail();
+                    onDecision(item.addressed_by_decision_key);
+                  }}>Open the linked question</LinkButton>
+                </div>
+              </article>
+            ))}
+          </>}
+          {keptFindings.length === 0 ? null : <>
+            <p className="dp-group">Kept as designed</p>
+            {keptFindings.map((item) => (
+              <article className="dp-entry" key={item.id}>
+                {reviewHead(item)}
+                <p className="dp-note">{renderMessageMarkdown(item.kept_as_designed?.reason ?? "", { softBreak: "space" })}</p>
+              </article>
+            ))}
+          </>}
+          {repairFindings.length === 0 ? null : <>
+            <p className="dp-group">Being addressed</p>
+            {repairFindings.map((item) => (
+              <article className="dp-entry" key={item.id}>
+                {reviewHead(item)}
+                <p>
                   {snapshot.defects_to_recheck.includes(item.id)
                     ? "Waiting for the Skeptic to recheck the repair."
                     : "The Architect is revising this part of the design."}
                 </p>
-              ) : null}
-              {item.addressed_by_decision_key === undefined ? null : (
-                <LinkButton variant="text" onClick={() => {
-                  setReviewOpen(false);
-                  onDecision(item.addressed_by_decision_key);
-                }}>Open the linked question</LinkButton>
-              )}
-            </LedgerRow>
+              </article>
+            ))}
+          </>}
+        </DetailPane>
+      );
+    }
+    if (detail === "answers") {
+      return (
+        <DetailPane place="rail" title={earlier.length > 0 ? "Design decisions" : "Your answers"}
+          returnTo={returnTo} onClose={closeDetail}>
+          {answered.length === 0 ? null : <p className="dp-lead">Changing an answer updates the proposal.</p>}
+          {answered.map((item) => {
+            const promise = appliedFinalizedPromise(item);
+            const marked = item.key === activeQuestionKey;
+            return (
+              <article className="dp-entry" key={item.key} data-mark={marked || undefined}>
+                {marked ? <span className="dp-tag">On the page now</span> : null}
+                <p className="dp-q">{item.text}</p>
+                {item.answer === undefined ? null : (
+                  <p className="dp-a">{renderMessageMarkdown(item.answer, { softBreak: "space" })}</p>
+                )}
+                {promise === undefined ? null : <p>This draft promises: {promise}</p>}
+                {!marked || draft.words.trim() === "" ? null : (
+                  <div className="dp-unsent"><span>Your unsent answer</span><p>{draft.words}</p></div>
+                )}
+                <div className="dp-actions">
+                  <LinkButton variant="text" aria-label={"Edit answer: " + item.text} disabled={disabled}
+                    onClick={() => { closeDetail(); onDecision(item.key); }}>Edit answer</LinkButton>
+                </div>
+              </article>
+            );
+          })}
+          {earlier.map((item) => item.earlier === undefined ? null : (
+            <article className="dp-entry" key={item.key}>
+              <p className="dp-q">{item.text}</p>
+              <EarlierDecision decisionKey={item.key} standing={item.earlier} implemented={item.decision?.options.find((option) => option.in_draft)} onNavigate={(target) => {
+                closeDetail();
+                onNavigate(target);
+              }} />
+            </article>
           ))}
-        </Ledger>
-      ) : snapshot.skeptic_status === "reviewed" ? <p>The Skeptic reviewed this proposal and found no issues.</p>
-        : <p>The independent review has yet to report on this proposal.</p>}
-    </ModalDialog>
-    <ModalDialog id="workspace-proposal-answers" open={answersOpen} title={earlier.length > 0 ? "Design decisions" : "Your answers"} onClose={() => setAnswersOpen(false)}>
-      {answered.length === 0 ? null : <p className="overview-status">Changing an answer updates the proposal.</p>}
-      <Ledger label="Recorded answers">
-        {answered.map((item) => {
-          const promise = appliedFinalizedPromise(item);
-          return (
-          <LedgerRow key={item.key} correction={{ label: "Edit answer: " + item.text, disabled, onClick: () => {
-            setAnswersOpen(false);
-            onDecision(item.key);
-          } }}>
-            <strong>{item.text}</strong>
-            {item.answer === undefined ? null : renderMessageMarkdown(item.answer, { softBreak: "space" })}
-            {promise === undefined ? null : <span> This draft promises: {promise}</span>}
-          </LedgerRow>
-          );
-        })}
-        {earlier.map((item) => item.earlier === undefined ? null : <LedgerRow key={item.key}>
-          <strong>{item.text}</strong>
-          <EarlierDecision decisionKey={item.key} standing={item.earlier} implemented={item.decision?.options.find((option) => option.in_draft)} onNavigate={(target) => {
-            setAnswersOpen(false);
-            onNavigate(target);
-          }} />
-        </LedgerRow>)}
-      </Ledger>
-    </ModalDialog>
-    <ModalDialog id="workspace-proposal-assumptions" open={assumptionsOpen} title="What the Architect assumed" onClose={() => setAssumptionsOpen(false)}>
-      <p className="overview-status">
-        {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
-      </p>
-      <Ledger label="Design assumptions">
-        {assumptions.map((item) => {
-          const subject = `${item.flow} · ${item.step}\n${item.text}`;
-          return (
-            <LedgerRow
-              key={item.key}
-              correction={{
-                label: "Correct " + item.text,
-                expanded: rowNoteFor(subject) !== null,
-                disabled,
-                onClick: () => toggleCorrection(subject),
-              }}
-              request={renderCorrectionBox(subject)}
-            >
-              <strong>{item.text}</strong>
-              <p>{item.flow} · {item.step}</p>
-            </LedgerRow>
-          );
-        })}
-      </Ledger>
-    </ModalDialog>
-    <ModalDialog id="workspace-design-checks" open={checksOpen} title="Design checks" onClose={() => setChecksOpen(false)}>
-      {designChecks.length === 0 ? <p>The design checks have passed.</p> : (
-        <Ledger label="Checks that need work">
-          {/* agreementCheckLines renders diagnostic blockers from the matching snapshot diagnostic; a blocker's own message is the Architect's text and never prints here. */}
-          {agreementCheckLines(designChecks, snapshot).map((line, index) => (
-            <LedgerRow key={`${designChecks[index].kind}-${designChecks[index].target_key ?? index}`}>{line}</LedgerRow>
-          ))}
-        </Ledger>
-      )}
-    </ModalDialog>
-  </>;
+        </DetailPane>
+      );
+    }
+    if (detail === "assumptions") {
+      return (
+        <DetailPane place="rail" title="What the Architect assumed" returnTo={returnTo} onClose={closeDetail}>
+          <p className="dp-lead">
+            {assumptions.length === 1 ? "One detail" : `${assumptions.length} details`} your request leaves to common sense. Each is written as what will happen. Change any of them by saying what should happen instead.
+          </p>
+          {assumptions.map((item) => {
+            const subject = `${item.flow} · ${item.step}\n${item.text}`;
+            return (
+              <article className="dp-entry" key={item.key}>
+                <h3>{item.text}</h3>
+                <p>{item.flow} · {item.step}</p>
+                <div className="dp-actions">
+                  <LinkButton variant="text" aria-label={"Correct " + item.text}
+                    aria-expanded={rowNoteFor(subject) !== null} disabled={disabled}
+                    onClick={() => toggleCorrection(subject)}>Correct</LinkButton>
+                </div>
+                {renderCorrectionBox(subject)}
+              </article>
+            );
+          })}
+        </DetailPane>
+      );
+    }
+    if (detail === "checks") {
+      return (
+        <DetailPane place="rail" title="Design checks" returnTo={returnTo} onClose={closeDetail}>
+          {designChecks.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
+            agreementCheckLines(designChecks, snapshot).map((line, index) => (
+              <article className="dp-entry" key={`${designChecks[index].kind}-${designChecks[index].target_key ?? index}`}><p>{line}</p></article>
+            ))
+          )}
+        </DetailPane>
+      );
+    }
+    return null;
+  };
 
   const statusNotices = <>
     {savedReceipt === null ? updateNotice : undefined}
@@ -498,11 +586,13 @@ export function ProposalView({
           {questionCard}
           {receiptNotice}
         </StageLead>
-        {removingQuestion ? null : (
+        {detail !== undefined ? (
+          <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionFlow?.title ?? "your request")}</div>
+        ) : removingQuestion ? null : previewOpen || questionFlow !== undefined ? (
           <StageRail
-            title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : "Submitted request"}
-            label={previewOpen ? "Architecture impact" : questionFlow !== undefined ? "This is about" : "Submitted request"}
-            action={previewOpen ? undefined : questionFlow === undefined ? submittedRequest : wholeFlowLink(questionFlow.key)}
+            title={previewOpen ? undefined : "This is about"}
+            label={previewOpen ? "Architecture impact" : "This is about"}
+            action={previewOpen || questionFlow === undefined ? undefined : wholeFlowLink(questionFlow.key)}
           >
             <DecisionImpactRail
               snapshot={snapshot}
@@ -516,8 +606,15 @@ export function ProposalView({
               fallback={null}
             />
           </StageRail>
+        ) : (
+          <StageRail label="Your request">
+            <div className="req-card">
+              <h3>Your request</h3>
+              {original}
+            </div>
+          </StageRail>
         )}
-        {modals}
+        {declineDialog}
       </WorkspaceStage>
     );
   }
@@ -533,7 +630,8 @@ export function ProposalView({
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
     {(missingCarry) => <ProposalAgreement {...agreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
-        : designChecks.length === 0 ? agreement.blocker : { message: checksLabel, onOpenChecks: () => setChecksOpen(true) }}
+        : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
+        : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
         <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
@@ -547,6 +645,11 @@ export function ProposalView({
   </ProposalCarriedAnswers>;
 
   // Unified Design Studio header shared across walk-ready and in-progress states.
+  // The submitted-request link stands in the title row only on the ready
+  // walk, whose resting secondary is the diagram; in progress the request
+  // already rests as a card in the rail column, so the link would open a
+  // pane onto itself.
+  const walkHeader = readyToWalk && savedReceipt === null && stagedQuestion === undefined;
   const studioHeader = (
     <DesignStudioHeader
       title={revision.summary}
@@ -556,7 +659,7 @@ export function ProposalView({
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
-      titleAction={submittedRequest}
+      titleAction={walkHeader ? submittedRequest : undefined}
       actions={architectSummary === undefined && designUpdatesAction === undefined ? undefined : (
         <div className="proposal-header-tools">{architectSummary}{designUpdatesAction}</div>
       )}
@@ -582,8 +685,9 @@ export function ProposalView({
           boundary={boundary}
           actions={agreementBlock}
           architectWork={architectWork}
+          detailPane={detail === undefined ? undefined : detailPane("the diagram")}
         />
-        {modals}
+        {declineDialog}
       </WorkspaceStage>
     );
   }
@@ -624,7 +728,7 @@ export function ProposalView({
                     {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
                   </Badge>
                 </div>
-                <Button variant="ghost" aria-haspopup="dialog" onClick={() => setReviewOpen(true)}>
+                <Button variant="ghost" aria-pressed={detail === "review"} onClick={() => toggleDetail("review")}>
                   Open review record
                 </Button>
               </div>
@@ -682,7 +786,9 @@ export function ProposalView({
           {receiptNotice === undefined ? agreementBlock : questionCard === null ? receiptNotice : null}
           {questionRail ? null : architectWork}
         </StageLead>
-        {questionRail ? (
+        {detail !== undefined ? (
+          <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionRail && questionFlow !== undefined ? questionFlow.title : "your request")}</div>
+        ) : questionRail ? (
           <StageRail
             title={previewOpen ? undefined : questionFlow === undefined ? "Your request" : "This is about"}
             label={previewOpen ? "Architecture impact" : questionFlow === undefined ? "Your request" : "This is about"}
@@ -701,9 +807,16 @@ export function ProposalView({
             />
             {architectWork}
           </StageRail>
-        ) : null}
+        ) : (
+          <StageRail label="Your request">
+            <div className="req-card">
+              <h3>Your request</h3>
+              {original}
+            </div>
+          </StageRail>
+        )}
       </div>
-      {modals}
+      {declineDialog}
     </WorkspaceStage>
   );
 }
@@ -765,221 +878,6 @@ export function ProposalReadFallback({
   );
 }
 
-// ProposalPreview renders DDD's walk-ready split: cases to check and flow rows beside sticky C4 architecture.
-function ProposalPreview({
-  snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
-  isSubjectOpen, onToggleCorrection, renderCorrectionBox,
-  metadata, boundary, actions, architectWork,
-}: {
-  snapshot: StudioSnapshot;
-  flows: StudioFlow[];
-  questionsToAnswer: ReadonlySet<string>;
-  disabled: boolean;
-  onWalk: (position: WalkPosition) => void;
-  designAddress: (position: DesignPosition) => WorkspaceAddress;
-  onNavigate: (address: WorkspaceAddress) => void;
-  isSubjectOpen: (subject: string) => boolean;
-  onToggleCorrection: (subject: string) => void;
-  renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
-  metadata: readonly React.ReactNode[];
-  boundary?: React.ReactNode;
-  actions: React.ReactNode;
-  architectWork?: React.ReactNode;
-}) {
-  const [picked, setPicked] = useState<{ flowKey: string; exampleKey?: string }>();
-  const [showUnchanged, setShowUnchanged] = useState(false);
-  const changed = new Set(flows.map(({ key }) => key));
-  const unchanged = snapshot.flows.filter(({ key }) => !changed.has(key));
-  const caseFlows = flows.filter((item) => item.examples.length > 0);
-  const activeFlow = snapshot.flows.find((item) => item.key === picked?.flowKey) ?? caseFlows[0] ?? flows[0];
-  const activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0];
-  const path = activeFlow === undefined ? undefined :
-    designPath(activeFlow, snapshot.trace_ticks, activeExample === undefined ? undefined : { kind: "example", key: activeExample.key });
-  const previewViewKey = snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key ?? snapshot.system_context_views[0]?.view_key;
-  return (
-    <div className="proposal-preview">
-      <SplitPane
-        storageKey="highbay:design-overview-split"
-        layout="content"
-        defaultRatio={0.56}
-        minRatio={0.34}
-        maxRatio={0.72}
-        label="Resize design overview and architecture panes"
-        primary={
-          <div className="walk-ready-main">
-        {caseFlows.length === 0 ? null : (
-          <section className="proposal-section" aria-label="Cases to check">
-            <div className="walk-section-head">
-              <h2>Cases to check</h2>
-              <p>The Architect chose examples from the proposal where a branch or an assumption changes what happens.</p>
-            </div>
-            <div className="walk-cases-list">
-              {caseFlows.map((item) => {
-                const show = item.key === activeFlow?.key && activeExample !== undefined ? activeExample : item.examples[0];
-                if (show === undefined) return null;
-                const flowAssumptions = item.steps.flatMap((step) => step.assumptions);
-                const caseSubject = `${item.title} · ${show.title}`;
-                const caseBox = renderCorrectionBox(caseSubject);
-                return (
-                  <article key={item.key} className="walk-case-card" data-lit={item.key === activeFlow?.key || undefined}>
-                    <div className="walk-case-head">
-                      <h3>{item.title}</h3>
-                      {item.examples.length > 1 ? (
-                        <PillSwitch label={item.title} options={item.examples.map((entry) => ({
-                          key: entry.key,
-                          label: entry.title,
-                          selected: entry.key === show.key,
-                          onSelect: () => setPicked({ flowKey: item.key, exampleKey: entry.key }),
-                        }))} />
-                      ) : null}
-                    </div>
-                    <p className="walk-outcome">
-                      {show.input} <span className="walk-result"><span className="walk-then" aria-hidden="true">→</span> <strong>{show.expect}</strong></span>
-                    </p>
-                    {flowAssumptions.length === 0 ? null : (
-                      <p className="walk-assumed"><strong>Assumed:</strong> {flowAssumptions[0]}</p>
-                    )}
-                    <div className="walk-card-actions">
-                      <LinkButton
-                        variant="text"
-                        aria-expanded={isSubjectOpen(caseSubject)}
-                        disabled={disabled}
-                        onClick={() => onToggleCorrection(caseSubject)}
-                      >
-                        Change what happens
-                      </LinkButton>
-                      <LinkButton variant="text" onClick={() => onWalk({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}>
-                        Walk this flow <Icon name="arrow" />
-                      </LinkButton>
-                    </div>
-                    {caseBox === undefined ? null : <div className="row-request-slot">{caseBox}</div>}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
-        <section className="proposal-section" aria-label="Flows">
-          <div className="walk-section-head">
-            <h2>{snapshot.compared_with === "none" ? "Flows" : "Changed flows"} <small>{flows.length}</small></h2>
-          </div>
-          <div className="overview-lanes" aria-label="Flows">
-            {flows.map((item) => (
-              <FlowStepLane
-                key={item.key}
-                flow={item}
-                snapshot={snapshot}
-                openDecisionKeys={questionsToAnswer}
-                heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>}
-                contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
-                correction={{
-                  label: "Correct " + item.title,
-                  expanded: isSubjectOpen(item.title),
-                  disabled,
-                  onClick: () => onToggleCorrection(item.title),
-                }}
-                request={renderCorrectionBox(item.title)}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </div>
-          {unchanged.length === 0 ? null : <div className="walk-unchanged">
-            <Button variant="ghost" aria-controls="proposal-unchanged-flows" aria-expanded={showUnchanged}
-              onClick={() => setShowUnchanged(!showUnchanged)}>
-              {showUnchanged
-                ? "Hide unchanged"
-                : `${unchanged.length} unchanged ${unchanged.length === 1 ? "flow" : "flows"} · Show unchanged`}
-            </Button>
-            <div hidden={!showUnchanged} id="proposal-unchanged-flows">
-              <Ledger label="Unchanged flows">
-                {unchanged.map(({ key, title }) => <LedgerRow key={key}>
-                  <WorkspaceLink address={designAddress({ kind: "overview", flowKey: key })}
-                    onNavigate={onNavigate}>{title}</WorkspaceLink>
-                </LedgerRow>)}
-              </Ledger>
-            </div>
-          </div>}
-        </section>
-        {metadata.length === 0 ? null : (
-          <nav className="walk-foot" aria-label="Design details">{metadata}</nav>
-        )}
-        {boundary === undefined ? null : (
-          <section className="proposal-section">
-            <h2>System boundary</h2>
-            <div className="surface-card">{boundary}</div>
-          </section>
-        )}
-        {actions}
-          </div>
-        }
-        secondary={
-          previewViewKey === undefined && architectWork === undefined ? undefined : (
-            <>
-              {previewViewKey === undefined ? null : <aside className="overview-pane" aria-label="Architecture">
-                <div className="overview-pane-head">
-                  <h2>Architecture</h2>
-                  <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
-                </div>
-                <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
-                  address={designAddress} onNavigate={onNavigate}
-                  diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
-                  dimUnhighlighted />
-              </aside>}
-              {architectWork}
-            </>
-          )
-        }
-      />
-    </div>
-  );
-}
-
-// ProposalFlow preserves the actual causal predecessors and authored branch labels.
-function ProposalFlow({ flow, disabled, isSubjectOpen, onToggleCorrection, renderCorrectionBox }: {
-  flow: StudioFlow;
-  disabled: boolean;
-  isSubjectOpen: (subject: string) => boolean;
-  onToggleCorrection: (subject: string) => void;
-  renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
-}) {
-  const stepNames = new Map(flow.steps.map((step) => [step.key, step.summary]));
-  return (
-    <>
-      <Ledger label={flow.title}>
-        {flow.steps.map((step, index) => (
-          <LedgerRow
-            key={step.key}
-            index={index + 1}
-            correction={{
-              label: "Correct " + step.summary,
-              expanded: isSubjectOpen(step.summary),
-              disabled,
-              onClick: () => onToggleCorrection(step.summary),
-            }}
-            request={renderCorrectionBox(step.summary)}
-          >
-            <strong>{step.summary}</strong>
-            {step.branch_label !== undefined && step.branch_label !== flow.steps[index - 1]?.branch_label ? (
-              <p>{formatBranchLabel(step.branch_label)}</p>
-            ) : null}
-            {step.after.length === 0 ? null : (
-              <p>After {step.after.map((key) => stepNames.get(key) ?? key).join(" and ")}</p>
-            )}
-            {step.assumptions.length === 0 ? null : <p>{step.assumptions.map((item) => `Assumed · ${item}`).join(" · ")}</p>}
-          </LedgerRow>
-        ))}
-      </Ledger>
-      {flow.examples.length === 0 ? null : <div className="proposal-section">
-        <h3>Examples</h3>
-        <Ledger label="Examples">
-          {flow.examples.map((example) => (
-            <LedgerRow key={example.key}><strong>{example.title}</strong><p>{example.input}</p><p>{example.expect}</p></LedgerRow>
-          ))}
-        </Ledger>
-      </div>}
-    </>
-  );
-}
 
 // nextUnansweredDecisionKey selects the next unanswered question to open after
 // answering currentKey, wrapping to an earlier unanswered question when the

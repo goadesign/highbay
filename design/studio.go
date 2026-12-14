@@ -534,6 +534,7 @@ var StudioAgreementBlocker = Type("StudioAgreementBlocker", func() {
 		Enum(
 			"pending_design_updates",
 			"evaluation_not_run",
+			"evaluation_running",
 			"evaluation_failed",
 			"diagnostic",
 			"missing_specification",
@@ -555,7 +556,7 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Attribute("state", String, "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.", func() {
 		Enum("ready", "skeptic_running", "blocked")
 	})
-	Attribute("blockers", ArrayOf(StudioAgreementBlocker), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
+	Attribute("blockers", ArrayOf(StudioAgreementBlocker), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
 	Required("state", "blockers")
 })
 

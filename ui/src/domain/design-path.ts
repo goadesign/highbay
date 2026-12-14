@@ -1,5 +1,6 @@
 // The selected case and branch identify the evaluated trace and diagram to show.
 import type { DesignPosition, WalkPath, WalkPosition } from "./journey";
+import { agreementBlockerPersonText } from "./roles";
 import type { StudioAgreementBlocker, StudioChange, StudioDesignDiagnostic, StudioFlow, StudioSnapshot, TraceTick } from "../types";
 
 // startFlow opens a flow at its first authored case, or at its main path.
@@ -138,7 +139,9 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where:
 // missing_flow_or_example gets its own person line, so no diagnostic-family
 // blocker prints the server's message. A diagnostic blocker whose
 // diagnostic is absent falls back to the agreement default sentence. Every
-// other kind keeps the server's own person line.
+// other kind goes through agreementBlockerPersonText, the one writer of
+// evaluation-state person lines, so no dialog line is a blocker's raw
+// message.
 export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot): string[] {
   const used = new Set<number>();
   const match = (blocker: StudioAgreementBlocker, inFamily: (diagnostic: StudioDesignDiagnostic) => boolean) => {
@@ -162,7 +165,7 @@ export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[],
     if (blocker.kind === "missing_flow_or_example") {
       return "The Architect adds or updates a finished flow for this change before Agreement.";
     }
-    return blocker.message;
+    return agreementBlockerPersonText(blocker);
   });
 }
 
