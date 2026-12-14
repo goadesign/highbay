@@ -675,6 +675,16 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if (!(await evaluate(detailTab, `Boolean(${opener})`))) {
         throw new Error(name + ": the seeded proposal offers no opener (" + labels.join(", ") + ")");
       }
+      // The seeded proposal fits the viewport; a spacer makes the page
+      // scroller scrollable before the pane opens, so the pane's scroll
+      // timeline binds to it. Removed during the geometry steps below.
+      await evaluate(detailTab, `(() => {
+        const spacer = document.createElement("div");
+        spacer.id = "detail-geometry-spacer";
+        spacer.style.height = "900px";
+        document.getElementById("highbay-workspace-view").appendChild(spacer);
+        return true;
+      })()`);
       await evaluate(detailTab, `(${opener}).focus(), (${opener}).click(), true`);
       if ((await until(detailTab, "document.querySelector('.dp') !== null")).timed_out) {
         throw new Error(name + ": detail pane did not open beside the proposal");
@@ -719,17 +729,17 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
           throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
         }
       };
-      await evaluate(detailTab, "window.scrollTo(0, 0), true");
+      await evaluate(detailTab, "document.body.scrollTop = 0, true");
       await settled();
       await atRest("resting");
-      await evaluate(detailTab, "window.scrollTo(0, 600), true");
+      await evaluate(detailTab, "document.body.scrollTop = 600, true");
       await settled();
       await atScrolled("window-scrolled");
       await setViewport(detailTab, 1024, 768, false);
       await settled();
       await atScrolled("resized-while-scrolled");
       await setViewport(detailTab, 1280, 820, false);
-      await evaluate(detailTab, "window.scrollTo(0, 0), true");
+      await evaluate(detailTab, "document.body.scrollTop = 0, true");
       await settled();
       await atRest("resized-back-at-rest");
       await evaluate(detailTab, "document.getElementById('highbay-agents-toggle').click(), true");
@@ -738,7 +748,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       }
       await settled();
       await atRest("dock-open");
-      await evaluate(detailTab, "document.getElementById('highbay-agents-toggle').click(), window.scrollTo(0, 0), true");
+      await evaluate(detailTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
+      await evaluate(detailTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
       await detailTab.dt.send("Input.dispatchKeyEvent", {
         type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
       }, detailTab.sessionId);

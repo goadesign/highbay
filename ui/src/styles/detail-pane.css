@@ -75,9 +75,18 @@
      per scroll. bottom: 0 keeps the pane's bottom at the viewport
      bottom in both positions. */
   top: var(--dp-rest-top, var(--topbar-h));
-  animation: highbay-pane-in var(--dur-panel) var(--ease-decel), dp-rail-top linear both;
-  animation-timeline: auto, scroll();
-  animation-range: normal, 0px max(0px, calc(var(--dp-rest-top, var(--topbar-h)) - var(--topbar-h)));
+}
+
+/* The travel runs on the named --dp-scroll timeline (frame.css puts it
+   on whichever element actually scrolls: body, or the stage main when
+   the dock is open). Browsers without scroll timelines keep the
+   resting top at every scroll position. */
+@supports (animation-timeline: scroll(block)) {
+  .dp[data-place="rail"] {
+    animation: highbay-pane-in var(--dur-panel) var(--ease-decel), dp-rail-top linear both;
+    animation-timeline: auto, --dp-scroll;
+    animation-range: normal, 0px max(0px, calc(var(--dp-rest-top, var(--topbar-h)) - var(--topbar-h)));
+  }
 }
 
 @keyframes dp-rail-top {

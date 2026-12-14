@@ -624,6 +624,19 @@ button.workspace-link:disabled {
   overflow: auto;
 }
 
+/* The page's scroll timelines for the detail pane's top travel
+   (detail-pane.css): the window scrolls body normally, and the stage
+   main when the dock opens. Both carry the same timeline name; a pane
+   inside the stage finds the nearest ancestor carrying it, so it
+   follows whichever element actually scrolls. */
+body {
+  scroll-timeline-name: --dp-scroll;
+}
+
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
+  scroll-timeline-name: --dp-scroll;
+}
+
 /* Responsive Stage & Bar Breakpoints */
 @media (max-width: 1080px) {
   .workspace-bar { padding-inline: 16px; gap: 8px; }

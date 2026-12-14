@@ -9880,7 +9880,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "resting request card carries the board card shape");
   assert.ok(/\.dp,\.dp\[data-place=(?:"overlay"|overlay)\]\{[^}]*top:var\(--topbar-h\)\s*!important/.test(css),
     "phone sheet top overrides the rail pane's measured inline top");
-  assert.ok(/@keyframes dp-rail-top/.test(css) && /animation-timeline:[^;]*scroll\(\)/.test(css),
+  assert.ok(/@keyframes dp-rail-top/.test(css) && /animation-timeline:[^;]*--dp-scroll/.test(css),
     "rail pane top travels from its resting position to the app bar on the window scroll timeline");
   assert.ok(/--dp-overlay-width:\s*480px/.test(css),
     "overlay place width is the 480px token hosts inset their canvases by");
