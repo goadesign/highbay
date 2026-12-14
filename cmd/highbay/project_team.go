@@ -124,6 +124,7 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 		ConnectChorus:      commands.connectChorus,
 		Processes:          psProcessReader{},
 		InstalledAgents:    commands.installedAgents,
+		CheckAgentOptions:  commands.checkAgentOptions,
 		DiscoverAgents:     commands.discoverAgents,
 		PrepareWorkerTrust: bindPrepareWorkerTrust(loginEnv),
 		AgentCommand:       buildAgentCommand,

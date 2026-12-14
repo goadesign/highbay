@@ -157,9 +157,9 @@ esac`)
 	assert.Equal(t, "signed_out", options[3].SignInStatus)
 }
 
-// TestAgentDiscoveryReturnsPartialResultsAtDeadline simulates two slow probes
-// and checks that the fast catalog and authentication results remain usable.
-func TestAgentDiscoveryReturnsPartialResultsAtDeadline(t *testing.T) {
+// TestAgentDiscoveryKeepsInstalledClients verifies slow and failed option
+// checks keep executables visible while independent results remain usable.
+func TestAgentDiscoveryKeepsInstalledClients(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	for _, client := range []string{"codex", "agy", "cursor-agent"} {
@@ -169,8 +169,19 @@ func TestAgentDiscoveryReturnsPartialResultsAtDeadline(t *testing.T) {
 		started := time.Now()
 		commands := teamCommands{
 			run: func(ctx context.Context, _ []string, _ string, program string, args ...string) ([]byte, error) {
+				ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+				defer cancel()
 				switch args[0] {
 				case "--help":
+					if filepath.Base(program) == "codex" {
+						timer := time.NewTimer(6 * time.Second)
+						defer timer.Stop()
+						select {
+						case <-timer.C:
+						case <-ctx.Done():
+							return nil, ctx.Err()
+						}
+					}
 					if filepath.Base(program) != "agy" {
 						return []byte("--model MODEL"), nil
 					}
@@ -185,14 +196,17 @@ func TestAgentDiscoveryReturnsPartialResultsAtDeadline(t *testing.T) {
 		}
 		options, err := commands.discoverAgents(t.Context())
 		require.NoError(t, err)
-		assert.Equal(t, agentDiscoveryTimeout, time.Since(started))
-		require.Len(t, options, 2)
+		assert.Equal(t, 20*time.Second, time.Since(started))
+		require.Len(t, options, 3)
 		assert.Equal(t, "codex", options[0].Client)
+		assert.Equal(t, "reported", options[0].LaunchOptionsStatus)
 		assert.Equal(t, "reported", options[0].CatalogStatus)
 		assert.Equal(t, "unknown", options[0].SignInStatus)
-		assert.Equal(t, "cursor", options[1].Client)
-		assert.Equal(t, "unavailable", options[1].CatalogStatus)
-		assert.Equal(t, "signed_in", options[1].SignInStatus)
+		assert.Equal(t, "antigravity", options[1].Client)
+		assert.Equal(t, "unavailable", options[1].LaunchOptionsStatus)
+		assert.Equal(t, "cursor", options[2].Client)
+		assert.Equal(t, "unavailable", options[2].CatalogStatus)
+		assert.Equal(t, "signed_in", options[2].SignInStatus)
 	})
 }
 
@@ -216,10 +230,13 @@ esac`)
 		agents, err := commands.installedAgents(t.Context())
 		require.NoError(t, err)
 		require.Len(t, agents, 2)
-		assert.Equal(t, "codex", agents[0].Option.Client)
-		assert.Equal(t, []string{"--no-daemon"}, agents[0].LaunchArgs)
-		assert.Equal(t, "claude", agents[1].Option.Client)
-		assert.Empty(t, agents[1].LaunchArgs)
+		assert.Equal(t, "unavailable", agents[0].Option.LaunchOptionsStatus)
+		codex, err := commands.checkAgentOptions(t.Context(), agents[0])
+		require.NoError(t, err)
+		assert.Equal(t, []string{"--no-daemon"}, codex.LaunchArgs)
+		claude, err := commands.checkAgentOptions(t.Context(), agents[1])
+		require.NoError(t, err)
+		assert.Empty(t, claude.LaunchArgs)
 	})
 
 	t.Run("older codex without --no-daemon leaves launch args empty", func(t *testing.T) {
@@ -233,8 +250,9 @@ esac`)
 		agents, err := commands.installedAgents(t.Context())
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
-		assert.Equal(t, "codex", agents[0].Option.Client)
-		assert.Empty(t, agents[0].LaunchArgs)
+		codex, err := commands.checkAgentOptions(t.Context(), agents[0])
+		require.NoError(t, err)
+		assert.Empty(t, codex.LaunchArgs)
 	})
 
 	t.Run("broken codex help probe fails instead of launching without isolation", func(t *testing.T) {
@@ -242,7 +260,10 @@ esac`)
 		t.Setenv("PATH", bin)
 		writeAgentProbeFixture(t, bin, "codex", "exit 2")
 		commands := teamCommands{run: runTeamCommand, agentEnv: []string{}}
-		_, err := commands.installedAgents(t.Context())
+		agents, err := commands.installedAgents(t.Context())
+		require.NoError(t, err)
+		require.Len(t, agents, 1)
+		_, err = commands.checkAgentOptions(t.Context(), agents[0])
 		require.Error(t, err)
 	})
 }

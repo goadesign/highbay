@@ -4074,6 +4074,8 @@ expired, or reused tickets return `422`.
 role with an optional `choice`. Include `service_key` for a Builder. If the
 agent has started, is attached, or no longer has that assignment, Highbay
 returns `conflict` and leaves the current terminal alone.
+When Highbay cannot check the chosen client's launch options, it returns
+`503` (`team_unavailable`) with the client name and a retry message.
 
 `PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves `choice` for
 the next launch. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
@@ -4089,8 +4091,8 @@ user-attached sessions are never replaced. It returns `204` on success, `409`
 (`role_not_running`) when the role runs in a session Highbay did not start or
 is a worker no build has registered, `422` (`unprocessable`) when the selected
 coding-agent client is not installed or does not support the requested options,
-or `503` (`team_unavailable`) when Herdr Core or Chorus cannot perform the
-restart.
+or `503` (`team_unavailable`) when Highbay cannot check the client's launch
+options or restart its terminal.
 
 ### `start_team_agents`
 
@@ -4123,7 +4125,10 @@ new launches with the installed clients.
 
 Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional
-`yolo_effect`. Each model in `models` includes an `id`, `display_name`, and
+`yolo_effect`. `launch_options_status` is `reported` when Highbay checked
+the executable's switches. If the check fails, the client stays in the list
+with status `unavailable`. Use Refresh installed to retry the check.
+Each model in `models` includes an `id`, `display_name`, and
 its own `efforts` list. A model can also report a `resolved_model` for an
 alias or a `default_effort`. The picker shows a listed model's efforts when
 the user selects it, or `default_efforts` when they leave the model blank.

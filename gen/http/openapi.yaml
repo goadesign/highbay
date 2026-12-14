@@ -479,7 +479,7 @@ paths:
                     description: |-
                         unavailable: The server could not accept the target. Review the saved agreements before retrying.
 
-                        team_unavailable: The selected worker preferences could not be saved before accepting the build.
+                        team_unavailable: Highbay could not check a selected worker client's launch options or save its preference before accepting the build.
                     schema:
                         $ref: '#/definitions/HighbayAddToBuildUnavailableResponseBody'
                     examples:
@@ -3127,7 +3127,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not save the supplied design agent preferences before accepting the brief.'
+                    description: 'team_unavailable: Highbay could not check a selected design client''s launch options or save its preference before accepting the brief.'
                     schema:
                         $ref: '#/definitions/HighbaySubmitBriefTeamUnavailableResponseBody'
                     examples:
@@ -3386,7 +3386,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: The project channel or the Architect could not be reached.'
+                    description: 'team_unavailable: Highbay could not check the Architect client''s launch options, reach the project channel, or wake the Architect.'
                     schema:
                         $ref: '#/definitions/HighbaySendBriefToArchitectTeamUnavailableResponseBody'
                     examples:
@@ -5415,7 +5415,7 @@ paths:
             tags:
                 - highbay
             summary: list_team_agent_options highbay
-            description: Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.
+            description: List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.
             operationId: highbay#list_team_agent_options
             responses:
                 "200":
@@ -5499,7 +5499,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: The project team could not be prepared in herdr-core or Chorus.'
+                    description: 'team_unavailable: Highbay could not check a chosen client''s launch options or prepare the team in herdr-core or Chorus.'
                     schema:
                         $ref: '#/definitions/HighbayStartTeamAgentsTeamUnavailableResponseBody'
                     examples:
@@ -5688,7 +5688,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: Chorus or herdr-core could not accept the message or start an addressed design agent.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, accept the message in Chorus, or start the addressed design agent.'
                     schema:
                         $ref: '#/definitions/HighbaySendTeamMessageTeamUnavailableResponseBody'
                     examples:
@@ -6139,7 +6139,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: The project could not save the new launch preference.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options or save the preference.'
                     schema:
                         $ref: '#/definitions/HighbaySetTeamAgentChoiceTeamUnavailableResponseBody'
                     examples:
@@ -6221,7 +6221,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: herdr-core or Chorus could not stop or start the role''s terminal.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, stop its current terminal, or start its replacement.'
                     schema:
                         $ref: '#/definitions/HighbayRestartTeamRoleTeamUnavailableResponseBody'
                     examples:
@@ -6303,7 +6303,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not read the assignments or start the terminal.'
+                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, read the assignments, or start the terminal.'
                     schema:
                         $ref: '#/definitions/HighbayStartTeamRoleTeamUnavailableResponseBody'
                     examples:
@@ -6893,7 +6893,7 @@ paths:
                             timeout: false
                 "503":
                     description: |-
-                        team_unavailable: Highbay could not save the supplied design role preferences.
+                        team_unavailable: Highbay could not check a selected design client's launch options or save its preference before accepting the brief.
 
                         unavailable: The project server is shutting down.
                     schema:
@@ -31523,6 +31523,7 @@ definitions:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                      launch_options_status: reported
                       login_command: 45n
                       model_supported: true
                       models:
@@ -31556,6 +31557,7 @@ definitions:
                         - Nesciunt officia quae velit officiis reprehenderit maiores.
                         - Doloribus repudiandae voluptas non fuga facere.
                         - Alias asperiores aut et sed sunt molestias.
+                      launch_options_status: reported
                       login_command: 45n
                       model_supported: true
                       models:
@@ -31628,6 +31630,7 @@ definitions:
                     - Nesciunt officia quae velit officiis reprehenderit maiores.
                     - Doloribus repudiandae voluptas non fuga facere.
                     - Alias asperiores aut et sed sunt molestias.
+                  launch_options_status: reported
                   login_command: 45n
                   model_supported: true
                   models:
@@ -31661,6 +31664,7 @@ definitions:
                     - Nesciunt officia quae velit officiis reprehenderit maiores.
                     - Doloribus repudiandae voluptas non fuga facere.
                     - Alias asperiores aut et sed sunt molestias.
+                  launch_options_status: reported
                   login_command: 45n
                   model_supported: true
                   models:
@@ -42299,6 +42303,13 @@ definitions:
                     - Nesciunt officia quae velit officiis reprehenderit maiores.
                     - Doloribus repudiandae voluptas non fuga facere.
                     - Alias asperiores aut et sed sunt molestias.
+            launch_options_status:
+                type: string
+                description: Whether Highbay could read this executable's launch switches. An executable remains installed when its switches could not be read.
+                example: reported
+                enum:
+                    - reported
+                    - unavailable
             login_command:
                 type: string
                 description: The installed client's login command for the user to run in their terminal.
@@ -42368,6 +42379,7 @@ definitions:
                 - Nesciunt officia quae velit officiis reprehenderit maiores.
                 - Doloribus repudiandae voluptas non fuga facere.
                 - Alias asperiores aut et sed sunt molestias.
+            launch_options_status: reported
             login_command: 45n
             model_supported: true
             models:
@@ -42403,6 +42415,7 @@ definitions:
             - default_efforts
             - catalog_status
             - sign_in_status
+            - launch_options_status
             - model_supported
             - thinking_supported
             - yolo_supported

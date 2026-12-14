@@ -13,7 +13,7 @@ import {
   ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button } from "../../ui";
+import { AgentChoiceFields, Button, LaunchOptionsNotice } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
@@ -111,6 +111,7 @@ export function ModelsView({
         </Button>
         {discoveryError === null ? null : <p role="alert" className="model-error">{discoveryError}</p>}
       </div>
+      <LaunchOptionsNotice agents={agents} />
       {actionError === null ? null : <p role="alert" className="model-error">{actionError}</p>}
       {options === null ? null : (
         <>

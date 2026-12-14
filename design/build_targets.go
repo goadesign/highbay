@@ -329,7 +329,7 @@ func buildTargetMethods() {
 		})
 		Result(BuildTargetProgress)
 		buildStartRefusals()
-		Error("team_unavailable", ErrorResult, "The selected worker preferences could not be saved before accepting the build.")
+		Error("team_unavailable", ErrorResult, "Highbay could not check a selected worker client's launch options or save its preference before accepting the build.")
 		Error("not_found", ErrorResult, "An agreement named in the request could not be found.")
 		Error("target_changed", BuildTargetChanged, "Another action changed the newest accepted target. Review its agreements before adding to the build.")
 		Error("conflict", ErrorResult, "The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.")
