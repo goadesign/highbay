@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
 import postcss from "postcss";
-import { generateTypesModule } from "./build.mjs";
+import { generateTypesModule, inlineScriptText } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
 
@@ -101,6 +101,21 @@ function generatedConsumer(openApi) {
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams, console });
   return module.exports;
 }
+
+test("inlineScriptText escapes every script closing tag in the bundle", () => {
+  // The server extracts the served script as the text between the first
+  // <script> tag and the page's only </script> and digests it at init, so
+  // an unescaped closing tag in the bundle would give the page a second
+  // closer and fail startup. The escape must cover any case.
+  const rawJs = `const marker = "</script>"; const other = "</SCRIPT >";`;
+  const text = inlineScriptText(rawJs);
+  assert.equal(text.toLowerCase().includes("</script"), false,
+    "an unescaped closing tag survives in the inline script text");
+  assert.ok(text.includes("<\\/script>"), "the closing tag must be escaped");
+  assert.ok(text.includes("const marker"), "the rest of the script must survive unchanged");
+  assert.ok(text.startsWith("\n  ") && text.endsWith("\n  "),
+    "the text keeps the exact padding the served page has always had");
+});
 
 test("launch choices retain saved permissions while the selected executable is unchecked", () => {
   const bundle = buildSync({

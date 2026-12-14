@@ -814,6 +814,24 @@ function verifyVendoredModelViewer() {
   return { version, digest, license };
 }
 
+// inlineScriptText returns the exact text placed between the views page's
+// <script> tags. It escapes every "</script" sequence in the bundle so the
+// inline script is never prematurely closed by the HTML parser, and it
+// refuses text holding a carriage return or NUL, which browser line-ending
+// normalization would change before hashing. internal/controlplane relies
+// on the escape: at init it extracts this text as everything between the
+// first <script> tag and the page's only </script> and digests it for the
+// Content-Security-Policy header, so an unescaped second closing tag would
+// fail server startup. ui/build_test.mjs pins the escape.
+export function inlineScriptText(rawJs) {
+  const safeJs = rawJs.replace(/<\/script/gi, "<\\/script");
+  const scriptText = `\n  ${safeJs}\n  `;
+  if (/[\r\0]/.test(scriptText)) {
+    throw new Error("the views page script contains a carriage return or NUL character");
+  }
+  return scriptText;
+}
+
 async function buildArtifacts() {
   checkWorkspaceArchitecture(__dirname, pageShell);
   const viewer = verifyVendoredModelViewer();
@@ -859,18 +877,7 @@ async function buildArtifacts() {
   });
 
   const rawJs = appBundle.outputFiles[0].text.trim();
-  // Escape any "</script" sequence inside string literals so the inline <script>
-  // tag in views.html is never prematurely closed by the HTML parser.
-  const safeJs = rawJs.replace(/<\/script/gi, "<\\/script");
-
-  // scriptText is the exact text between the page's <script> tags. A browser
-  // hashes this text as UTF-8 after normalizing line endings and refuses to
-  // run it unless the digest matches the policy, so it must contain no
-  // carriage return or NUL that parsing would change.
-  const scriptText = `\n  ${safeJs}\n  `;
-  if (/[\r\0]/.test(scriptText)) {
-    throw new Error("the views page script contains a carriage return or NUL character");
-  }
+  const scriptText = inlineScriptText(rawJs);
   // The page is a fixed shell with no project data. Its security policy is
   // sent by the server as a response header (internal/controlplane/views.go).
   const html = `<!doctype html>

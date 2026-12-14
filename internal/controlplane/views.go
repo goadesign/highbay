@@ -57,8 +57,10 @@ func ViewsPage() http.Handler {
 // page's one inline script: 'sha256-<digest>', the base64 SHA-256 of the
 // script's exact text. The script runs from the first <script> tag to the
 // page's only </script>: the UI build escapes every </script> inside the
-// script text, so the closing tag appears exactly once, while <script>
-// may also occur inside the script's own string literals. It panics when
+// script text (inlineScriptText in ui/build.mjs, pinned by
+// ui/build_test.mjs), so the closing tag appears exactly once, while
+// <script> may also occur inside the script's own string literals. Keep
+// the build's escape and this extractor in step. It panics when
 // the page does not hold that one script, because a server that cannot
 // name its page's script in its policy must fail at startup instead of
 // serving a page its own policy would block.
