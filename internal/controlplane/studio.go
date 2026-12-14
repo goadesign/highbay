@@ -561,8 +561,8 @@ func applyRevisionStudioTransitions(
 			continue
 		}
 		updatedAnswers = append(updatedAnswers, ans)
-		if ans.Commitment == nil || ans.Status == decisionStatusOptionsUpdated {
-			if ans.Commitment == nil && ans.Status != decisionStatusOptionsUpdated && refreshed &&
+		if ans.Commitment == nil {
+			if ans.Status != decisionStatusOptionsUpdated && refreshed &&
 				hasFinalizedDecisionOption(nextDec) && appliedFinalizedOption(nextDec, ans) == nil &&
 				(appliedAnswers[ans.DecisionKey] || !sameDecisionOptions(prior.systemEval, ans.DecisionKey, nextDec)) {
 				ans.Status = decisionStatusOptionsUpdated
@@ -580,6 +580,12 @@ func applyRevisionStudioTransitions(
 			ans.SupersededBy = nil
 			delete(pendingChecks, ans.DecisionKey)
 			next.verifiedTransitions = removeDecisionTransition(next.verifiedTransitions, ans.DecisionKey)
+			continue
+		}
+		if ans.Status == decisionStatusOptionsUpdated && opt.NoStructuralChange {
+			// The draft implements the exact commitment the person already authorized.
+			ans.Status = decisionStatusConfirmed
+			ans.VerifiedAtRevision = &next.card.RequestRevision
 			continue
 		}
 		if !refreshed {
@@ -742,9 +748,9 @@ func prepareDecisionAnswer(
 	}, nil
 }
 
-// revisedDecisionMechanism starts a fresh check when the Architect declares
-// different structural changes for the same commitment. Earlier unfinished
-// checks keep their original expectations and baseline.
+// revisedDecisionMechanism checks a returned commitment or newly declared
+// structural effects against the preceding design. Unfinished checks keep
+// their original expectations and baseline.
 func revisedDecisionMechanism(
 	prior storedRevision,
 	decision *genhighbay.StudioDecision,
@@ -757,14 +763,12 @@ func revisedDecisionMechanism(
 	if before == nil {
 		return pendingDecisionOptionCheck{}, false
 	}
-	prevOpt := optionWithCommitment(before, *opt.Commitment)
-	if prevOpt == nil {
-		return pendingDecisionOptionCheck{}, false
-	}
-	previous := optionExpectationFromItem(before.FlowKey, prevOpt)
 	expectation := optionExpectationFromItem(decision.FlowKey, opt)
-	if previous.FlowKey == expectation.FlowKey && slices.Equal(previous.Deltas, expectation.Deltas) {
-		return pendingDecisionOptionCheck{}, false
+	if prevOpt := optionWithCommitment(before, *opt.Commitment); prevOpt != nil {
+		previous := optionExpectationFromItem(before.FlowKey, prevOpt)
+		if previous.FlowKey == expectation.FlowKey && slices.Equal(previous.Deltas, expectation.Deltas) {
+			return pendingDecisionOptionCheck{}, false
+		}
 	}
 	return pendingDecisionOptionCheck{
 		Expectation: expectation,

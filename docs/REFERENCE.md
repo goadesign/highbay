@@ -1828,14 +1828,15 @@ Decision answers:
   over, and a note whose target changed or disappeared is marked
   `stale_target`. Notes the Skeptic submitted after the user agreed without
   waiting for the review attach to this revision.
-- **Decision answers.** On a revision made with `story_refresh_op_id`, an
-  answer waiting for the Architect (`pending_architect`) on an option that
-  declares structural changes is checked against the revision: when the
-  revision makes those changes, the answer becomes `confirmed`; otherwise it
-  stays `pending_architect` and the evaluation gains an `option_mismatch`
-  diagnostic. Without such a check:
-  - an answer that now names an option declaring `NoStructuralChange()`
-    becomes `confirmed`;
+- **Decision answers.** When the Architect saves a revision with
+  `story_refresh_op_id`, Highbay checks the structural changes required by
+  an answer that is `pending_architect`. It also checks them when an answer
+  is `options_updated` and the draft offers the exact commitment again.
+  If the draft makes those changes, the answer becomes `confirmed`.
+  Otherwise it becomes or stays `pending_architect`, and the evaluation
+  reports `option_mismatch`. Without such a check:
+  - a returning commitment becomes `confirmed` when its option declares
+    `NoStructuralChange()`;
   - an answer in the user's own words, which names no option, stays
     `pending_architect` until the Decision's prompt or options change, and
     then becomes `options_updated`;
