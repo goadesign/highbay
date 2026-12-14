@@ -528,8 +528,8 @@ func TestUnreadableHoldsApprovalFollowsApprovalsTarget(t *testing.T) {
 		"damage holding this target warns even though another target was verified later")
 
 	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
-	require.Error(t, err, "approving this target refuses on the same damage the flag reports")
-	assert.Contains(t, err.Error(), "could not be read")
+	assert.ErrorContains(t, err, unreadableVerificationRecovery,
+		"approving this target gives the recovery for the same damage the flag reports")
 }
 
 // changeReviewAgreement changes a real confirmed example while retaining identity.
