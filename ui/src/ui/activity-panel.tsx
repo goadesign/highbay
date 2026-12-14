@@ -123,7 +123,10 @@ export function ActivitySummary({
     <span className="activity-panel-dot" aria-hidden="true" />
     <span className="activity-panel-line">
       <strong>{row.title}</strong>
-      {row.detail === "" ? null : <> <span className="activity-panel-separator">·</span> <span>{row.detail}</span></>}
+      {row.detail === "" ? null : <>
+        {" "}<span className="activity-panel-separator">·</span>{" "}
+        {compact === undefined ? row.detail : <span>{row.detail}</span>}
+      </>}
     </span>
     {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
   </>;
