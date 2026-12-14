@@ -1931,16 +1931,50 @@ async function checkFirstManagedTurnRecovery(tab, input) {
       }
       try {
         const line = shelf.querySelector(".activity-panel-line");
-        return { text: line.textContent.trim(), width: line.clientWidth, contentWidth: line.scrollWidth };
+        const title = line.querySelector("strong");
+        const action = buttons[1];
+        const caption = action.querySelector(".activity-panel-compact-action").getBoundingClientRect();
+        const subject = action.querySelector(".activity-panel-compact-action > span").getBoundingClientRect();
+        const fullActionVisible = subject.bottom <= caption.bottom + 1 && subject.right <= caption.right + 1;
+        return {
+          text: line.textContent.trim(),
+          width: line.clientWidth,
+          contentWidth: line.scrollWidth,
+          titleFits: title.scrollWidth <= title.clientWidth,
+          accessibleAction: action.getAttribute("aria-label"),
+          fullActionVisible,
+        };
       } finally {
         buttons.forEach((button, i) => { button.style.fontSize = previous[i]; });
       }
     })()`);
-    if (label.contentWidth > label.width || label.width === 0) {
+    if (label.contentWidth > label.width || label.width === 0 || !label.titleFits) {
       throw new Error(`The collapsed recovery label was truncated at ${width}px and ${textScale * 100}% text: ${JSON.stringify(label)}`);
     }
     if (label.text !== "Architect · Needs you") {
       throw new Error(`The collapsed recovery label should name Needs you: ${label.text}`);
+    }
+    if (label.accessibleAction !== "Restart Architect" || (textScale === 1 && !label.fullActionVisible)) {
+      throw new Error(`The shelf lost the named Restart action at ${width}px: ${JSON.stringify(label)}`);
+    }
+    if (width === 1280 && textScale === 1) {
+      const ordinaryWidth = await evaluate(tab, `(() => {
+        const shelf = document.querySelector(".workspace-activity-panel");
+        const working = shelf.cloneNode(true);
+        working.dataset.tone = "working";
+        working.style.visibility = "hidden";
+        working.querySelector(".activity-panel-header").removeAttribute("data-compact-action");
+        working.querySelector(".activity-panel-compact-action").closest("button").remove();
+        working.querySelector(".activity-panel-line").textContent =
+          "Architect · Reviewing the pickup questions and recovery choices for the next design revision";
+        shelf.after(working);
+        const width = working.getBoundingClientRect().width;
+        working.remove();
+        return width;
+      })()`);
+      if (ordinaryWidth > 385) {
+        throw new Error(`A working agent's long status widened the 384 px shelf to ${ordinaryWidth}px`);
+      }
     }
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-shelf");

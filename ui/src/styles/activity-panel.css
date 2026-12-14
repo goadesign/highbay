@@ -4,9 +4,7 @@
   z-index: 28;
   inset-inline-end: var(--s6);
   inset-block-end: var(--s6);
-  inline-size: max-content;
-  min-inline-size: min(var(--activity-panel-w), calc(100vw - 2 * var(--s6)));
-  max-inline-size: calc(100vw - 2 * var(--s6));
+  inline-size: min(var(--activity-panel-w), calc(100vw - 2 * var(--s6)));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -45,10 +43,9 @@
   min-inline-size: 0;
   align-items: center;
   justify-content: flex-start;
-  gap: var(--s2);
+  gap: 10px;
   min-block-size: 48px;
-  padding: var(--s2);
-  padding-inline-start: var(--s3);
+  padding: 8px 10px 8px 14px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -73,6 +70,7 @@
   color: var(--muted);
   inline-size: 14px;
   block-size: 14px;
+  margin-inline: 4px;
   transform: rotate(180deg);
   transition: transform var(--dur-short) var(--ease-standard);
 }
@@ -98,6 +96,52 @@
 .activity-panel-line strong,
 .activity-panel-role-title strong {
   font-weight: 650;
+}
+
+/* Keep the recovery status readable. Only the button's role name can wrap
+   out of its visible line. The button's accessible name stays complete. */
+.activity-panel-header[data-compact-action] {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr);
+}
+
+.activity-panel-header[data-compact-action] > .ui-button[aria-expanded] {
+  gap: var(--s2);
+  padding-inline: var(--s3) var(--s2);
+}
+
+.activity-panel-header[data-compact-action] .icon { margin-inline: 0; }
+
+.activity-panel-header[data-compact-action] .activity-panel-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
+.activity-panel-header[data-compact-action] .activity-panel-line > strong {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-panel-header[data-compact-action] .activity-panel-line > span { flex: none; }
+
+.activity-panel-header[data-compact-action] > .ui-button:not([aria-expanded]) {
+  justify-self: end;
+  white-space: normal;
+}
+
+.activity-panel-compact-action {
+  display: block;
+  max-block-size: 1lh;
+  overflow: hidden;
+  text-align: start;
+}
+
+.activity-panel-compact-action > span {
+  display: inline-block;
+  vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 .activity-panel-separator,
@@ -436,8 +480,6 @@
     inset-inline: 0;
     inset-block-end: 0;
     inline-size: auto;
-    min-inline-size: 0;
-    max-inline-size: none;
     border-inline: 0;
     border-block-end: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;

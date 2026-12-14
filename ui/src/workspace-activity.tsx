@@ -408,6 +408,9 @@ function describeAgent(
   const action = tone === "you" ? terminal : undefined;
   const recovery = state.type === "stopped" ? restart ?? start
     : firstTurnRecovery || (state.type === "current" && state.value.status === "error") ? restart : undefined;
+  const shelfAction = firstTurnRecovery && recovery !== undefined && agents.state.restartingHandle !== role.handle
+    ? { ...recovery, compact: { verb: "Restart", subject: name } }
+    : recovery ?? action;
 
   // A browser send can report immediate delivery before the next workspace read.
   const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
@@ -451,7 +454,7 @@ function describeAgent(
     row: {
       title: name,
       detail: firstTurnRecovery ? needsYouLabel : sent ?? (tone === "working" ? step?.title ?? detail : detail),
-      tone, count: step?.count, action: recovery ?? action,
+      tone, count: step?.count, action: shelfAction,
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,
     },
