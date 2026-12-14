@@ -76,7 +76,7 @@ func checkPackages(
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	symlinks := newSymlinkChecker(ctx, root)
-	modules, err := readModuleImports(root)
+	modules, err := readModuleImports(root, inventory)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func checkPackages(
 	for _, key := range serviceKeys {
 		service := inventory[key]
 		for _, client := range service.Clients {
-			clientRel := path.Join("services", key, "clients", client)
+			clientRel := path.Join(service.Implementation, "clients", client)
 			hasGo, err := dirHasGoFilesInRoot(root, symlinks, clientRel)
 			if err != nil {
 				return nil, err
@@ -136,7 +136,7 @@ func checkPackages(
 			}
 			module := pkg.Module.Path + "/"
 			rel := strings.TrimPrefix(pkg.PkgPath, module)
-			key, local, valid := servicePath(rel)
+			key, local, valid := modules.serviceAt(rel)
 			service, known := inventory[key]
 			if !valid || !known {
 				continue

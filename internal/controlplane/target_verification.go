@@ -198,13 +198,21 @@ func (c *ControlPlane) acceptedVerificationStory(
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: target.ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
 		StudioBuild: build.StudioBuild, TestCoverage: coverage, Agreements: agreements,
-	}
-	for _, slice := range build.Slices {
-		if slice.State == "checked" && slice.BaseGeneration == build.BaseGeneration {
-			story.CheckedServices = append(story.CheckedServices, slice.ServiceKey)
-		}
+		CheckedServices: build.checkedServiceKeys(),
 	}
 	return story, nil
+}
+
+// checkedServiceKeys identifies the services whose slice checks cover the
+// current generation of the candidate accepted for verification.
+func (build buildFile) checkedServiceKeys() []string {
+	var services []string
+	for _, slice := range build.Slices {
+		if slice.State == "checked" && slice.BaseGeneration == build.BaseGeneration {
+			services = append(services, slice.ServiceKey)
+		}
+	}
+	return services
 }
 
 // acceptedAgreementEvidence compares the first agreement to the project

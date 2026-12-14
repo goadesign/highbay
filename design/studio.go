@@ -281,7 +281,6 @@ var TraceTick = Type("TraceTick", func() {
 	Required("flow_key", "tick_index", "steps")
 })
 
-// StudioDesignDiagnostic reports one structured system design evaluation diagnostic.
 // ClientPackageNaming carries the structured facts of a client_package_name
 // diagnostic: which systems could not be given a client package name, which
 // services call them, and the package name that was attempted.
@@ -305,6 +304,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 			"missing_doc_anchor",
 			"missing_service_doc",
 			"client_package_name",
+			"service_location",
 		)
 	})
 	Attribute("file", String, "Repository-relative file path when known.")

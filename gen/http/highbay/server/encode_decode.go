@@ -17294,15 +17294,17 @@ func marshalHighbayBuilderAssignedToBuilderAssignedResponseBody(v *highbay.Build
 // *highbay.BuilderAssignment.
 func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.BuilderAssignment) *BuilderAssignmentResponseBody {
 	res := &BuilderAssignmentResponseBody{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-		InForce:         v.InForce,
-		Read:            v.Read,
-		WorkingFolder:   v.WorkingFolder,
-		Branch:          v.Branch,
-		BaseCommit:      v.BaseCommit,
-		ServiceKey:      v.ServiceKey,
-		BaseGeneration:  v.BaseGeneration,
+		ChangeID:           v.ChangeID,
+		RequestRevision:    v.RequestRevision,
+		InForce:            v.InForce,
+		Read:               v.Read,
+		WorkingFolder:      v.WorkingFolder,
+		Branch:             v.Branch,
+		BaseCommit:         v.BaseCommit,
+		ServiceKey:         v.ServiceKey,
+		ImplementationDir:  v.ImplementationDir,
+		WritableCommandDir: v.WritableCommandDir,
+		BaseGeneration:     v.BaseGeneration,
 	}
 	if v.WrittenTests.Kind() != "" {
 		switch string(v.WrittenTests.Kind()) {
@@ -17378,6 +17380,14 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 		}
 	} else {
 		res.PreservedBehaviors = []string{}
+	}
+	if v.HighbayGeneratedFiles != nil {
+		res.HighbayGeneratedFiles = make([]string, len(v.HighbayGeneratedFiles))
+		for i, val := range v.HighbayGeneratedFiles {
+			res.HighbayGeneratedFiles[i] = val
+		}
+	} else {
+		res.HighbayGeneratedFiles = []string{}
 	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))

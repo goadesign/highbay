@@ -1157,7 +1157,7 @@ export interface StudioDecisionOption {
 
 export interface StudioDesignDiagnostic {
   client_package?: ClientPackageNaming;
-  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name";
+  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
   file?: string;
   flow_key?: string;
   line?: number;
@@ -9651,7 +9651,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "option_mismatch",
           "missing_doc_anchor",
           "missing_service_doc",
-          "client_package_name"
+          "client_package_name",
+          "service_location"
         ]
       },
       "file": {

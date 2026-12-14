@@ -54,6 +54,12 @@ func (c *studioCompiler) bindModel(raw json.RawMessage, diagnostics map[string]s
 		}
 		node := matches[0]
 		c.out.Bindings.ServiceContainers[item.ServiceKey] = node.key
+		if node.servicePackages != (ProjectServiceSelection{}) {
+			if c.out.ServiceSelections == nil {
+				c.out.ServiceSelections = make(map[string]ProjectServiceSelection)
+			}
+			c.out.ServiceSelections[item.ServiceKey] = node.servicePackages
+		}
 		item.ContainerKey, item.Title = &node.key, node.name
 		for _, method := range item.Methods {
 			if method.Kind != "mcp_resource" {

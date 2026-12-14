@@ -50,7 +50,7 @@ func carryTesterWork(ctx context.Context, copy testwriter.WorkingCopy, repo stri
 			Branch: &branch, BuildBranch: &branch, Operation: "none", Uncommitted: []string{},
 		}
 	}
-	outcome, _, facts, err := copy.RebaseSliceOntoBase(ctx, testwriter.TestsRole, branch, oldBase, newBase)
+	outcome, _, facts, err := copy.RebaseSliceOntoBase(ctx, testwriter.TestsRole, branch, oldBase, newBase, "")
 	if err != nil {
 		return false, err
 	}

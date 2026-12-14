@@ -111,6 +111,8 @@ type (
 	evaluatedService struct {
 		// ServiceKey is the authored Goa service name used for Model binding.
 		ServiceKey string
+		// ContractImport is the Goa package selected for the service contract.
+		ContractImport string
 		// Title and Description are displayed before a Model container is bound.
 		Title       string
 		Description *string
@@ -404,20 +406,6 @@ func (e *Evaluator) Evaluate(ctx context.Context, snapshot ModuleSnapshot) (Resu
 	return res, err
 }
 
-// Generate returns the files Goa writes for a staged module snapshot,
-// including files produced by finalizers. The design runs with the dependency
-// versions selected by the target module. A gRPC design asks the host-provided
-// ProtobufResolver for the pinned compiler before Goa runs its finalizers.
-func (e *Evaluator) Generate(ctx context.Context, snapshot ModuleSnapshot) (map[string][]byte, error) {
-	var out map[string][]byte
-	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
-		var err error
-		out, err = generate(ctx, snapshot, workDir, e.buildCacheDir, e.protobufResolver)
-		return err
-	})
-	return out, err
-}
-
 // SetProtobufResolver installs the host's pinned-tool resolver. The owner
 // calls it during construction, before sharing the evaluator with callers.
 func (e *Evaluator) SetProtobufResolver(resolve func(context.Context) (string, error)) {
@@ -463,45 +451,6 @@ func (e *stuckGroupError) Error() string {
 // Unwrap returns procgroup.Run's stop error.
 func (e *stuckGroupError) Unwrap() error {
 	return e.err
-}
-
-// generate runs one generation in a temporary directory of its own, with
-// workDir as the build's TMPDIR and buildCacheDir as its package cache. It returns
-// generated files keyed by module-relative path.
-func generate(
-	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
-	resolveProtobuf func(context.Context) (string, error),
-) (map[string][]byte, error) {
-	var out map[string][]byte
-	patterns := authoredDesignPatterns(snapshot.Files, ".")
-	studioDiagram := slices.Contains(patterns, "./diagram/...")
-	studioServices := slices.ContainsFunc(patterns, func(pattern string) bool {
-		return strings.HasPrefix(pattern, "./services/")
-	})
-	_, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
-		func(loaded designLoad) map[string]string {
-			model := studioDiagram && loaded.modules[harnessModelModule]
-			return generateProgram(studioGeneration{
-				model: model, clients: model && studioServices, pulse: loaded.modules[harnessStoryModule],
-				legacyModel: loaded,
-			})
-		},
-		programExecution{
-			args: func(stateDir string) []string {
-				return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
-			},
-			isGeneration:    true,
-			resolveProtobuf: resolveProtobuf,
-		},
-		func(output programOutput) error {
-			var err error
-			out, err = readSources(output.stateDir)
-			if err != nil {
-				return err
-			}
-			return collectExternalMocks(ctx, output, out)
-		})
-	return out, err
 }
 
 // readSources reads the generation program's sources.json from stateDir. The

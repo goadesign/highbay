@@ -41,10 +41,9 @@ type (
 // declarations before Goa picks final names.
 func planC4RPC(
 	plan *generator.Plan, root *expr.RootExpr, target *expr.ServiceExpr,
-	client *studioClient,
+	client *studioClient, dir string,
 ) (*c4RPC, error) {
 	generation := plan.Generation()
-	dir := path.Join("services", client.Caller, "clients", client.Package)
 	pkg, err := generation.ClaimOutputPackage(path.Join(path.Dir(generation.GenPkg()), dir), dir)
 	if err != nil {
 		return nil, err

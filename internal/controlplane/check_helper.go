@@ -91,7 +91,7 @@ type (
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
 		StoredEvaluator bool `json:"stored_evaluator,omitempty"`
-		// SliceServiceKey scopes check_project package targets to services/<key>/
+		// SliceServiceKey selects the Build inventory entry for package checks
 		// and shared non-service packages when checking a Studio service slice.
 		SliceServiceKey string `json:"slice_service_key,omitempty"`
 		// StudioImportInventory carries the immutable gen/highbay_imports.json
@@ -317,6 +317,16 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 	case uint64(ws.Dev) != spec.WorkspaceDev || ws.Ino != spec.WorkspaceIno:
 		return nil, nil, fmt.Errorf("descriptor %d is not the verified workspace", checkHelperWorkspaceFD)
 	}
+	var inventory importguard.Inventory
+	if spec.SliceServiceKey != "" {
+		inventory, err = importguard.ParseInventory(spec.StudioImportInventory)
+		if err != nil {
+			return nil, nil, fmt.Errorf("parse Studio import inventory in check helper: %w", err)
+		}
+		if _, found := inventory[spec.SliceServiceKey]; !found {
+			return nil, nil, fmt.Errorf("build inventory is missing the assigned service %q", spec.SliceServiceKey)
+		}
+	}
 	op := &checkOperation{
 		id:                        spec.OpID,
 		dir:                       spec.Dir,
@@ -332,7 +342,7 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		buildCacheDir:             spec.BuildCacheDir,
 		storedEvaluator:           spec.StoredEvaluator,
 		sliceServiceKey:           spec.SliceServiceKey,
-		studioImportInventory:     spec.StudioImportInventory,
+		studioImportInventory:     inventory,
 		studioBaseGoMod:           spec.StudioBaseGoMod,
 		studioBaseModules:         spec.StudioBaseModules,
 		studioReplacementPackages: spec.StudioReplacementPackages,
@@ -522,6 +532,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		onCopyReady(ready.folder)
 	}
 	var sliceSnap *studioSliceCheckSnapshot
+	var inventoryBytes []byte
 	if tool == checkToolProject && ready.build.file.StudioBuild && ready.sliceServiceKey != "" {
 		sliceSnap, err = c.prepareStudioSliceCheckSnapshot(ctx, ready)
 		if err != nil {
@@ -533,6 +544,18 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 					otel.Handle(rmErr)
 				}
 			}()
+		}
+		inventoryBytes = sliceSnap.importInventory
+	} else if ready.sliceServiceKey != "" {
+		_, prefix, err := resolveStarterRepo(ctx, wsDir)
+		if err != nil {
+			return checkHelperResult{}, err
+		}
+		inventoryBytes, _, err = readStudioImportInventory(
+			ctx, ready.repo, prefix, ready.build.file.CurrentBaseCommit(),
+		)
+		if err != nil {
+			return checkHelperResult{}, err
 		}
 	}
 	_, project, err := openModuleRootWithIdentity(wsDir, c.boundWorkspaceDev, c.boundWorkspaceIno)
@@ -558,23 +581,23 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 		return checkHelperResult{}, err
 	}
 	spec := checkHelperSpec{
-		Tool:            tool,
-		OpID:            op.id,
-		Dir:             op.dir,
-		GrantRoot:       op.grantRoot,
-		WorkspaceRel:    op.workspaceRel,
-		WorkspaceDev:    op.workspaceID.dev,
-		WorkspaceIno:    op.workspaceID.ino,
-		GoProxyEnv:      c.goProxyEnv,
-		ModuleCacheDir:  c.checkModuleCacheDir,
-		BuildCacheDir:   c.checkBuildCacheDir,
-		CheckTimeout:    c.checkTimeout,
-		StoredEvaluator: c.storedEvaluator(),
-		SliceServiceKey: ready.sliceServiceKey,
-		TraceContext:    map[string]string{},
+		Tool:                  tool,
+		OpID:                  op.id,
+		Dir:                   op.dir,
+		GrantRoot:             op.grantRoot,
+		WorkspaceRel:          op.workspaceRel,
+		WorkspaceDev:          op.workspaceID.dev,
+		WorkspaceIno:          op.workspaceID.ino,
+		GoProxyEnv:            c.goProxyEnv,
+		ModuleCacheDir:        c.checkModuleCacheDir,
+		BuildCacheDir:         c.checkBuildCacheDir,
+		CheckTimeout:          c.checkTimeout,
+		StoredEvaluator:       c.storedEvaluator(),
+		SliceServiceKey:       ready.sliceServiceKey,
+		StudioImportInventory: inventoryBytes,
+		TraceContext:          map[string]string{},
 	}
 	if sliceSnap != nil {
-		spec.StudioImportInventory = sliceSnap.importInventory
 		spec.StudioBaseGoMod = sliceSnap.baseGoMod
 		spec.StudioBaseModules = sliceSnap.baseModules
 		spec.StudioReplacementPackages = sliceSnap.replacementPackages
@@ -735,8 +758,10 @@ func (s checkHelperSpec) validate() error {
 		return fmt.Errorf("check helper workspace %q is not inside the grant", s.WorkspaceRel)
 	case s.CheckTimeout <= 0:
 		return fmt.Errorf("check helper timeout %s must be positive", s.CheckTimeout)
-	case s.Tool == checkToolProject && s.SliceServiceKey != "" && (len(s.StudioImportInventory) == 0 || len(s.StudioBaseGoMod) == 0):
-		return errors.New("Studio slice check helper requires base import inventory and base go.mod")
+	case s.SliceServiceKey != "" && len(s.StudioImportInventory) == 0:
+		return errors.New("Studio slice check helper requires the base import inventory")
+	case s.Tool == checkToolProject && s.SliceServiceKey != "" && len(s.StudioBaseGoMod) == 0:
+		return errors.New("Studio slice check helper requires the base go.mod")
 	}
 	if s.ModuleCacheDir != "" {
 		if err := validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir), s.BuildCacheDir); err != nil {

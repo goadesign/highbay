@@ -11212,6 +11212,21 @@ definitions:
                     - Ut sint illum dolorem omnis.
                     - Dignissimos iste.
                     - Minus ex rem.
+            highbay_generated_files:
+                type: array
+                items:
+                    type: string
+                    example: "99"
+                    minLength: 1
+                description: Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.
+                example:
+                    - "99"
+                    - jb
+            implementation_dir:
+                type: string
+                description: Directory relative to working_folder where the Builder edits the assigned service's implementation files.
+                example: w8
+                minLength: 1
             in_force:
                 type: boolean
                 description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.
@@ -11245,13 +11260,18 @@ definitions:
                 example: Qui debitis libero suscipit.
             service_key:
                 type: string
-                description: Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.
+                description: Goa service assigned to this Builder in a system build.
                 example: "5"
                 minLength: 1
             working_folder:
                 type: string
                 description: 'Absolute path of the folder to build in: the project''s folder inside your working copy, on the build''s branch. Run git and go there, never in the project folder.'
                 example: Alias labore velit eveniet a molestiae vel.
+            writable_command_dir:
+                type: string
+                description: Package directory relative to working_folder whose project-owned service command files the Builder can edit.
+                example: o
+                minLength: 1
             written_tests:
                 type: object
                 description: 'Where the test writer''s tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.'
@@ -11421,6 +11441,10 @@ definitions:
                 - Ut sint illum dolorem omnis.
                 - Dignissimos iste.
                 - Minus ex rem.
+            highbay_generated_files:
+                - "99"
+                - jb
+            implementation_dir: w8
             in_force: false
             preserved_behaviors:
                 - Eius harum aliquam delectus autem sunt odio.
@@ -11432,6 +11456,7 @@ definitions:
             request_revision: Qui debitis libero suscipit.
             service_key: "5"
             working_folder: Alias labore velit eveniet a molestiae vel.
+            writable_command_dir: o
             written_tests:
                 checked_at: "1975-03-03T12:52:35Z"
                 commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
@@ -11450,6 +11475,7 @@ definitions:
             - answers
             - examples
             - preserved_behaviors
+            - highbay_generated_files
             - read_only_packages
     BuilderAssignmentOutcome:
         title: BuilderAssignmentOutcome
@@ -58959,6 +58985,7 @@ definitions:
                     - missing_doc_anchor
                     - missing_service_doc
                     - client_package_name
+                    - service_location
             file:
                 type: string
                 description: Repository-relative file path when known.

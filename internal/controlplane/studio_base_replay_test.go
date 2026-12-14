@@ -110,7 +110,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			productionBuildGit(t, repo, "config", "user.email", "base-replay-test@example.test")
 			writeTree(t, repo, map[string]string{
 				"go.mod":                  manifest,
-				importguard.InventoryPath: `{"one":{"service_package":"gen/one","generated":[],"clients":[]}}`,
+				importguard.InventoryPath: `{"one":{"service_package":"gen/one","composition":"highbay","implementation_dir":"services/one","command_dir":"services/one/cmd/one","generated":[],"clients":[]}}`,
 			})
 			productionBuildGit(t, repo, "add", "go.mod", importguard.InventoryPath)
 			productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")

@@ -407,7 +407,8 @@ func writeStarterAt(t *testing.T, dir, modulePath string) {
 func fixtureServiceInventory(t *testing.T, service string) string {
 	t.Helper()
 	data, err := json.Marshal(importguard.Inventory{
-		service: {ServicePackage: "gen/" + service, Generated: []string{}, Clients: []string{}},
+		service: {ServiceLocation: importguard.HighbayServiceLocation(service), ServicePackage: "gen/" + service,
+			Generated: []string{}, Clients: []string{}},
 	})
 	require.NoError(t, err)
 	return string(data)

@@ -63,7 +63,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	if err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
-	repo, _, err := resolveStarterRepo(ctx, workspace)
+	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
@@ -72,6 +72,8 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
 	moved := branch != target.ProjectBranch || commit != target.ProjectCommit
+	baseCommit := saved.CurrentBaseCommit()
+	oldLayout := !moved && buildNeedsServiceLocations(ctx, repo, prefix, saved)
 	if moved {
 		if err := checkDesignBase(ctx, workspace, commit, revision.madeFrom); err != nil {
 			return buildTarget{}, false, genhighbay.MakeConflict(errors.New("The project design changed while the build was paused. Reconcile the agreed design before resuming."))
@@ -98,6 +100,12 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 		}
 		saved.PendingTargets = append(saved.PendingTargets, buildTargetTransition{buildTarget: target, PredecessorID: targetID})
 		saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	} else if oldLayout && saved.CurrentBaseCommit() == baseCommit {
+		saved, err = buildFromSameInputs(saved)
+		if err != nil {
+			return buildTarget{}, false, genhighbay.MakeUnavailable(err)
+		}
+		target = *saved.newestAcceptedTarget()
 	}
 	saved.Paused = false
 	if err := c.cards.saveOpenBuild(saved); err != nil {

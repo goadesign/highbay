@@ -23,7 +23,7 @@ func (g *c4Generation) addExternalScaffolds(sources map[string][]byte) error {
 		if client.Kind != "external" {
 			continue
 		}
-		dir := path.Join("services", client.Caller, "clients", client.Package)
+		dir := g.clientDirectory(client)
 		name := path.Join(dir, "client.go")
 		_, err := os.Stat(name)
 		switch {

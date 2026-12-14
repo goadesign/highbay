@@ -151,9 +151,9 @@ func collectExternalMocks(ctx context.Context, output programOutput, sources map
 		return fmt.Errorf("open staged target for external mocks: %w", err)
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	for key, service := range inventory {
+	for _, service := range inventory {
 		for _, external := range service.ExternalClients {
-			dir := path.Join("services", key, "clients", external)
+			dir := path.Join(service.Implementation, "clients", external)
 			name := path.Join(dir, "client.go")
 			source, scaffolded := sources[name]
 			if !scaffolded {
