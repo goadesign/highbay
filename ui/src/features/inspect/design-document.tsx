@@ -297,7 +297,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     ...serviceEntries.map((entry) => ({ value: entry.file, label: `Service · ${entry.title}` })),
     ...decisionEntries.map((entry) => ({ value: entry.file, label: `Decision · ${entry.title}` })),
     ...Array.from(repositoryFolders, ([folder, entries]) => entries.map((item): SelectOption => ({
-      value: item.path, label: item.path, group: ["Repository docs", folder === "." ? "Project folder" : folder],
+      value: item.path, label: item.name, group: ["Repository docs", folder === "." ? "Project folder" : folder],
     }))).flat(),
   ];
   const hasSelectedDocOption = file !== undefined && mobileDocOptions.some((opt) => opt.value === file);
@@ -376,6 +376,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
               <Select
                 aria-label="Design document"
                 value={hasSelectedDocOption ? file ?? "" : ""}
+                selectedLabel={repositoryPath}
                 options={hasSelectedDocOption ? mobileDocOptions : [
                   { value: "", label: "Choose a document", disabled: true },
                   ...mobileDocOptions,
@@ -425,7 +426,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
         </div>
         {outlineHeadings.length > 0 ? (
           <div className="doc-outline">
-            <h2>In this document</h2>
+            <h2>{repositoryPath === undefined ? "In this document" : `In ${repositoryPath.split("/").at(-1)}`}</h2>
             {!filterableOutline ? null : (
               <TextInput type="search" aria-label="Filter section headings" placeholder="Find a section…" value={outlineQuery}
                 onChange={(event) => setOutlineFilter({ file, query: event.currentTarget.value })}
@@ -504,7 +505,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
         secondary={
           <article className="doc-paper" aria-label="Selected design document" ref={article}>
         <div className="doc-filebar">
-          <div className="doc-filebar-info">
+          <div className="doc-filebar-info" data-repository={repositoryPath === undefined ? undefined : true}>
             {file === undefined ? null : (
               <>
                 <code>{repositoryPath ?? file.slice(file.lastIndexOf("/") + 1)}</code>

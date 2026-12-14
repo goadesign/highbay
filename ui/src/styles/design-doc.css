@@ -613,6 +613,10 @@
     position: static;
   }
 
+  .doc-filebar-info[data-repository] code {
+    display: none;
+  }
+
   .doc-outline-links {
     display: none;
   }

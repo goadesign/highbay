@@ -973,9 +973,14 @@ async function runGoaSourceScenario(dt, input, facts) {
   await navigate(tab, input.origin + "/views?view=document#link=" + input.link);
   const reference = `document.querySelector('section[aria-label="Repository docs"] a[title="docs/ARCHITECTURE.md"]')`;
   if ((await until(tab, `Boolean(${reference})`)).timed_out) {
-    await captureBriefScreens(tab, input.capture_directory, "repository-doc-main");
     throw new Error("Design doc did not list the committed repository Markdown");
   }
+  if ((await until(tab, `document.querySelector(".doc-paper")?.textContent.includes("Orders") &&
+    Boolean(document.querySelector('.doc-desktop-nav a[aria-current="page"]'))`)).timed_out) {
+    throw new Error("Design doc did not open on the managed System document");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "repository-doc-system");
+  await setViewport(tab, 1440, 900);
   const readReferences = () => tab.requests.filter((entry) => new URL(entry.url).pathname === "/studio/repository-document");
   if (readReferences().length !== 0) throw new Error("Design doc fetched a repository document before selection");
   await evaluate(tab, `${reference}.click(), true`);
@@ -1002,8 +1007,10 @@ async function runGoaSourceScenario(dt, input, facts) {
       const bounds = item.getBoundingClientRect();
       return bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight && (${mobile}
         ? picker?.textContent.includes("docs/ARCHITECTURE.md") &&
+          getComputedStyle(document.querySelector(".doc-filebar-info code")).display === "none" &&
           !document.querySelector('button[aria-label="Repository docs"]')
-        : Boolean(block.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING));
+        : block.querySelector("h2")?.textContent === "In ARCHITECTURE.md" &&
+          Boolean(block.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING));
     })()`);
     if (outline.timed_out) throw new Error(`The document outline was obscured by the repository list at ${width}px`);
   }
@@ -1026,17 +1033,17 @@ async function runGoaSourceScenario(dt, input, facts) {
     }
   }
   await keyDown("End", "End", 35);
-  if ((await until(tab, `document.activeElement?.textContent.includes("docs/adr/decision-45.md")`)).timed_out) {
+  if ((await until(tab, `document.activeElement?.textContent.trim() === "decision-45.md"`)).timed_out) {
     throw new Error("The phone document picker did not reach the last repository document");
   }
   await keyDown("Enter", "Enter", 13);
-  if ((await until(tab, `document.querySelector(".doc-filebar-info code")?.textContent === "docs/adr/decision-45.md" &&
+  if ((await until(tab, `(${picker})?.textContent.includes("docs/adr/decision-45.md") &&
     document.querySelector(".doc-paper")?.textContent.includes("Architecture decision")`)).timed_out) {
     throw new Error("The phone document picker did not open the full project-relative path");
   }
   await openDocumentPicker();
   await evaluate(tab, `Array.from(document.querySelectorAll('[role=option]'))
-    .find(option => option.textContent.trim() === "docs/ARCHITECTURE.md").click(), true`);
+    .find(option => option.textContent.trim() === "ARCHITECTURE.md").click(), true`);
   if ((await until(tab, opened)).timed_out) throw new Error("The phone document picker did not return to the architecture document");
   await captureBriefScreens(tab, input.capture_directory, "repository-doc");
   await setViewport(tab, 1440, 900);
