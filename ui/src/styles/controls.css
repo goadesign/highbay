@@ -255,6 +255,19 @@
   white-space: nowrap;
 }
 
+.ui-select-group-label {
+  padding: 6px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ui-select-group-label[data-subgroup] {
+  padding-inline-start: 18px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
 .ui-select-item {
   inline-size: 100%;
   display: grid;

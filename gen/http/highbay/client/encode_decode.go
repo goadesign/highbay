@@ -13914,6 +13914,152 @@ func DecodeReviewVerificationResponse(decoder func(*http.Response) goahttp.Decod
 	}
 }
 
+// BuildGetRepositoryDocumentRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "get_repository_document"
+// endpoint
+func (c *Client) BuildGetRepositoryDocumentRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetRepositoryDocumentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_repository_document", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetRepositoryDocumentRequest returns an encoder for requests sent to
+// the highbay get_repository_document server.
+func EncodeGetRepositoryDocumentRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetRepositoryDocumentPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_repository_document", "*highbay.GetRepositoryDocumentPayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("commit", string(p.Commit))
+		values.Add("path", p.Path)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetRepositoryDocumentResponse returns a decoder for responses returned
+// by the highbay get_repository_document endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeGetRepositoryDocumentResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetRepositoryDocumentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_repository_document", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetRepositoryDocumentResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			res := NewGetRepositoryDocumentResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetRepositoryDocumentNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetRepositoryDocumentConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetRepositoryDocumentUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentUnprocessable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetRepositoryDocumentForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			err = ValidateGetRepositoryDocumentForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_repository_document", err)
+			}
+			return nil, NewGetRepositoryDocumentForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_repository_document", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_repository_document", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetStudioSnapshotRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "get_studio_snapshot" endpoint
 func (c *Client) BuildGetStudioSnapshotRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -21423,6 +21569,58 @@ func unmarshalRepositoryScopeResponseBodyToHighbayRepositoryScope(v *RepositoryS
 			u.SetNewService((*highbay.NewService)(obj))
 			res.Service = u
 		}
+	}
+
+	return res
+}
+
+// unmarshalRepositoryDocumentWindowResponseBodyToHighbayRepositoryDocumentWindow
+// builds a value of type *highbay.RepositoryDocumentWindow from a value of
+// type *RepositoryDocumentWindowResponseBody.
+func unmarshalRepositoryDocumentWindowResponseBodyToHighbayRepositoryDocumentWindow(v *RepositoryDocumentWindowResponseBody) *highbay.RepositoryDocumentWindow {
+	res := &highbay.RepositoryDocumentWindow{
+		Remaining:        *v.Remaining,
+		RemainingFolders: *v.RemainingFolders,
+	}
+	res.Catalog = unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog(v.Catalog)
+	res.Folders = make([]*highbay.RepositoryDocumentFolder, len(v.Folders))
+	for i, val := range v.Folders {
+		if val == nil {
+			res.Folders[i] = nil
+			continue
+		}
+		res.Folders[i] = unmarshalRepositoryDocumentFolderResponseBodyToHighbayRepositoryDocumentFolder(val)
+	}
+
+	return res
+}
+
+// unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog
+// builds a value of type *highbay.RepositoryDocumentCatalog from a value of
+// type *RepositoryDocumentCatalogResponseBody.
+func unmarshalRepositoryDocumentCatalogResponseBodyToHighbayRepositoryDocumentCatalog(v *RepositoryDocumentCatalogResponseBody) *highbay.RepositoryDocumentCatalog {
+	res := &highbay.RepositoryDocumentCatalog{
+		State: *v.State,
+	}
+	if v.Commit != nil {
+		commit := highbay.RepositoryCommit(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+
+// unmarshalRepositoryDocumentFolderResponseBodyToHighbayRepositoryDocumentFolder
+// builds a value of type *highbay.RepositoryDocumentFolder from a value of
+// type *RepositoryDocumentFolderResponseBody.
+func unmarshalRepositoryDocumentFolderResponseBodyToHighbayRepositoryDocumentFolder(v *RepositoryDocumentFolderResponseBody) *highbay.RepositoryDocumentFolder {
+	res := &highbay.RepositoryDocumentFolder{
+		Folder: *v.Folder,
+		Count:  *v.Count,
 	}
 
 	return res

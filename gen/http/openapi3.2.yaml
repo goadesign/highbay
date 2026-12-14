@@ -17337,6 +17337,20 @@ paths:
                                               read_at: "1978-02-20T04:06:01Z"
                                         system_scope: foo
                                     revision: 9195167714726826265
+                                repository_documents:
+                                    catalog:
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        paths:
+                                            - Ea saepe placeat et possimus sit.
+                                            - Facilis ea recusandae nihil ut consequatur quam.
+                                        state: unavailable
+                                    folders:
+                                        - count: 6063478571650003712
+                                          folder: Illo qui sed.
+                                        - count: 6063478571650003712
+                                          folder: Illo qui sed.
+                                    remaining: 8687821910758010362
+                                    remaining_folders: 1960303561975898359
                                 repository_scope:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     service:
@@ -36103,6 +36117,97 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /studio/repository-document:
+        get:
+            tags:
+                - highbay
+            summary: get_repository_document highbay
+            description: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.
+            operationId: highbay#get_repository_document
+            parameters:
+                - name: commit
+                  in: query
+                  description: Commit shown by Current design.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Commit shown by Current design.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: path
+                  in: query
+                  description: Path relative to the project folder selected from Repository docs.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Path relative to the project folder selected from Repository docs.
+                    example: "5"
+                    minLength: 1
+                  example: "5"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetRepositoryDocumentResponseBody'
+                            example:
+                                markdown: Veritatis voluptatem ut voluptas itaque dolores.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The path is not an eligible committed Markdown file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The repository has moved to a different commit. Refresh Current design and reopen the document.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The committed file exceeds the document read limit or is not UTF-8 text.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /studio/snapshot:
         get:
             tags:
@@ -38148,6 +38253,12 @@ paths:
                                           type_key: p
                                       unbounded: true
                                 refresh_state: succeeded_with_diagnostics
+                                repository_documents:
+                                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    paths:
+                                        - Ea saepe placeat et possimus sit.
+                                        - Facilis ea recusandae nihil ut consequatur quam.
+                                    state: unavailable
                                 request_revision: Exercitationem modi iure qui.
                                 service_contracts:
                                     - agent_tools:
@@ -49035,6 +49146,8 @@ components:
                     $ref: '#/components/schemas/BriefNextActionOutcome'
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
+                repository_documents:
+                    $ref: '#/components/schemas/RepositoryDocumentWindow'
                 repository_scope:
                     $ref: '#/components/schemas/RepositoryScope'
             description: The submitted words and files for one change, available to its project's Architect and Skeptic.
@@ -49105,6 +49218,20 @@ components:
                               read_at: "1978-02-20T04:06:01Z"
                         system_scope: foo
                     revision: 9195167714726826265
+                repository_documents:
+                    catalog:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        paths:
+                            - Ea saepe placeat et possimus sit.
+                            - Facilis ea recusandae nihil ut consequatur quam.
+                        state: unavailable
+                    folders:
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                    remaining: 8687821910758010362
+                    remaining_folders: 1960303561975898359
                 repository_scope:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     service:
@@ -63034,6 +63161,17 @@ components:
                         line: "8"
             required:
                 - reading
+        GetRepositoryDocumentResponseBody:
+            type: object
+            properties:
+                markdown:
+                    type: string
+                    description: Committed UTF-8 Markdown for the selected file.
+                    example: Veritatis voluptatem ut voluptas itaque dolores.
+            example:
+                markdown: Veritatis voluptatem ut voluptas itaque dolores.
+            required:
+                - markdown
         GoSourceLocation:
             type: object
             properties:
@@ -70741,6 +70879,104 @@ components:
             description: Full Git commit ID of the inspected or tested snapshot.
             example: 5774a94cd50f91930cbc7e8babc05b24303346c9
             pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        RepositoryDocumentCatalog:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                paths:
+                    type: array
+                    items:
+                        type: string
+                        example: Ea saepe placeat et possimus sit.
+                    description: Paths relative to the project folder, ordered by directory depth, then path. Empty if there are none or the listing is unavailable.
+                    example:
+                        - Ea saepe placeat et possimus sit.
+                        - Facilis ea recusandae nihil ut consequatur quam.
+                state:
+                    type: string
+                    description: Whether Git completed the listing.
+                    example: unavailable
+                    enum:
+                        - listed
+                        - unavailable
+            description: Read-only Markdown references in the project folder and its docs/, outside the managed docs/design/ specification.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                paths:
+                    - Ea saepe placeat et possimus sit.
+                    - Facilis ea recusandae nihil ut consequatur quam.
+                state: unavailable
+            required:
+                - state
+                - paths
+        RepositoryDocumentFolder:
+            type: object
+            properties:
+                count:
+                    type: integer
+                    description: Additional paths directly in this folder.
+                    example: 6063478571650003712
+                    format: int64
+                    minimum: 1
+                folder:
+                    type: string
+                    description: Folder relative to the project folder, or . for the project folder itself.
+                    example: Illo qui sed.
+            description: Additional committed Markdown references in a directory, excluding files already shown.
+            example:
+                count: 6063478571650003712
+                folder: Illo qui sed.
+            required:
+                - folder
+                - count
+        RepositoryDocumentWindow:
+            type: object
+            properties:
+                catalog:
+                    $ref: '#/components/schemas/RepositoryDocumentCatalog'
+                folders:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/RepositoryDocumentFolder'
+                    description: Folders containing additional paths, up to 20 folders and 2 KiB in the serialized array.
+                    example:
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                        - count: 6063478571650003712
+                          folder: Illo qui sed.
+                remaining:
+                    type: integer
+                    description: Exact number of paths after the shown paths.
+                    example: 8687821910758010362
+                    format: int64
+                    minimum: 0
+                remaining_folders:
+                    type: integer
+                    description: Number of additional folders omitted from the folder counts.
+                    example: 1960303561975898359
+                    format: int64
+                    minimum: 0
+            description: Committed Markdown paths to read for context, relative to the project folder, with the commit the Architect reads.
+            example:
+                catalog:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    paths:
+                        - Ea saepe placeat et possimus sit.
+                        - Facilis ea recusandae nihil ut consequatur quam.
+                    state: unavailable
+                folders:
+                    - count: 6063478571650003712
+                      folder: Illo qui sed.
+                    - count: 6063478571650003712
+                      folder: Illo qui sed.
+                remaining: 8687821910758010362
+                remaining_folders: 1960303561975898359
+            required:
+                - catalog
+                - remaining
+                - folders
+                - remaining_folders
         RepositoryFinding:
             type: object
             properties:
@@ -85107,6 +85343,8 @@ components:
                         - succeeded
                         - succeeded_with_diagnostics
                         - failed
+                repository_documents:
+                    $ref: '#/components/schemas/RepositoryDocumentCatalog'
                 request_revision:
                     type: string
                     description: Bound request_revision when subject_kind is proposal or confirmed.
@@ -88335,6 +88573,12 @@ components:
                           type_key: p
                       unbounded: true
                 refresh_state: succeeded_with_diagnostics
+                repository_documents:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    paths:
+                        - Ea saepe placeat et possimus sit.
+                        - Facilis ea recusandae nihil ut consequatur quam.
+                    state: unavailable
                 request_revision: Exercitationem modi iure qui.
                 service_contracts:
                     - agent_tools:
