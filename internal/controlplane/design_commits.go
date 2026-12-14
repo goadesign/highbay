@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -14,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/renameat"
 )
 
@@ -76,21 +76,13 @@ func (s *cardStore) prepareDesignTree(
 	}
 	names := append(slices.Collect(maps.Keys(files)), embedded.names...)
 	slices.Sort(names)
-	for _, file := range slices.Compact(names) {
-		var blob string
-		var err error
+	if err := writeDesignIndex(ctx, repo, index, slices.Compact(names), func(file string) (io.ReadCloser, error) {
 		if _, selected := slices.BinarySearch(embedded.names, file); selected {
-			blob, err = hashDesignAsset(ctx, repo, embedded.source, file)
-		} else {
-			blob, err = runGitPlumbingWithStdin(ctx, repo, index, []byte(files[file]), "hash-object", "-w", "--stdin")
+			return embedded.source.OpenFile(file)
 		}
-		if err != nil {
-			return preparedDesignCommit{}, fmt.Errorf("record design file %q: %w", file, err)
-		}
-		cacheEntry := "100644," + blob + "," + file
-		if _, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "update-index", "--add", "--cacheinfo", cacheEntry); err != nil {
-			return preparedDesignCommit{}, fmt.Errorf("index design file %q: %w", file, err)
-		}
+		return io.NopCloser(strings.NewReader(files[file])), nil
+	}); err != nil {
+		return preparedDesignCommit{}, err
 	}
 	tree, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "write-tree")
 	if err != nil {
@@ -107,25 +99,6 @@ func (s *cardStore) prepareDesignTree(
 		return preparedDesignCommit{}, err
 	}
 	return preparedDesignCommit{tree: tree, commit: commit}, nil
-}
-
-// hashDesignAsset streams exact bytes to Git, without the source file size
-// limits used to send design text to a model or render it in the browser.
-func hashDesignAsset(
-	ctx context.Context, repo string, source designeval.ModuleSource, name string,
-) (_ string, retErr error) {
-	file, err := source.OpenFile(name)
-	if err != nil {
-		return "", err
-	}
-	defer func() { retErr = errors.Join(retErr, file.Close()) }()
-	cmd := gitread.Command(ctx, repo, "hash-object", "-w", "--stdin")
-	cmd.Stdin = file
-	raw, err := cmd.Output()
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(raw)), nil
 }
 
 // anchorDesignCommit makes the commit durable before a card references it.
@@ -203,7 +176,7 @@ func (s *cardStore) readAuthoredDesign(ctx context.Context, commit string) (map[
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	repo := filepath.Join(s.dir, designRepoName)
-	files, err := committedDesignFiles(ctx, repo, repo, "", commit)
+	files, err := committedDesignFiles(ctx, repo, "", commit)
 	if err != nil {
 		return nil, fmt.Errorf("read recorded design commit: %w", err)
 	}

@@ -465,12 +465,11 @@ func (c *ControlPlane) startStudioBuild(
 // byte-identical no-op agreements synchronously without compiling or generating.
 func (c *ControlPlane) agreedDesignMatchesCommit(
 	ctx context.Context, revision storedRevision, repo, prefix, commit string,
-) (bool, error) {
-	agreedFiles, err := c.cards.readDesignCommit(ctx, revision.designCommit)
+) (matches bool, retErr error) {
+	authored, err := c.cards.readAuthoredDesign(ctx, revision.designCommit)
 	if err != nil {
 		return false, fmt.Errorf("read the agreed design: %w", err)
 	}
-	authored, _ := splitAuthoredAndManifests(agreedFiles)
 	if len(authored) == 0 {
 		return false, nil
 	}
@@ -478,52 +477,31 @@ func (c *ControlPlane) agreedDesignMatchesCommit(
 	if cleanPrefix == "." {
 		cleanPrefix = ""
 	}
-	args := []string{"ls-tree", "-r", "-z", commit}
-	if cleanPrefix != "" {
-		args = append(args, "--", cleanPrefix)
-	}
-	out, err := runGitRead(ctx, repo, args...)
+	committed, err := lsCommittedTreeEntries(ctx, repo, commit, cleanPrefix)
 	if err != nil {
 		return false, fmt.Errorf("list committed design files at %s: %w", commit, err)
 	}
-	committedPaths := make(map[string]string)
-	for _, entry := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
-		if entry == "" {
-			continue
-		}
-		meta, treePath, ok := strings.Cut(entry, "\t")
-		if !ok {
-			continue
-		}
-		fields := strings.Fields(meta)
-		if len(fields) < 2 || fields[1] != "blob" {
-			continue
-		}
-		rel := treePath
-		if cleanPrefix != "" {
-			trimmed, has := strings.CutPrefix(treePath, cleanPrefix+"/")
-			if !has {
-				continue
-			}
-			rel = trimmed
-		}
-		if validProvenancePath(rel) {
-			committedPaths[rel] = treePath
-		}
-	}
-	if len(committedPaths) != len(authored) {
+	maps.DeleteFunc(committed, func(rel string, entry committedTreeEntry) bool {
+		return entry.mode == "160000" || !validProvenancePath(rel)
+	})
+	if len(committed) != len(authored) {
 		return false, nil
 	}
-	for rel, content := range authored {
-		treePath, exists := committedPaths[rel]
-		if !exists {
+	blobs := gitread.NewBlobReader(ctx, repo)
+	defer func() {
+		retErr = errors.Join(retErr, blobs.Close())
+		matches = matches && retErr == nil
+	}()
+	for _, rel := range slices.Sorted(maps.Keys(authored)) {
+		entry := committed[rel]
+		if !entry.regular() {
 			return false, nil
 		}
-		blob, found, err := readGitBlob(ctx, repo, commit, treePath)
+		blob, err := readGitBlobByID(blobs, entry.oid)
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("read committed design file %q at commit %s: %w", rel, commit, err)
 		}
-		if !found || string(blob) != content {
+		if string(blob) != authored[rel] {
 			return false, nil
 		}
 	}

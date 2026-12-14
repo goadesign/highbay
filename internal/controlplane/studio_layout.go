@@ -917,15 +917,10 @@ func buildMergedProjectFiles(
 	if _, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "read-tree", parentCommit); err != nil {
 		return "", "", err
 	}
-	for _, file := range slices.Sorted(maps.Keys(files)) {
-		blob, err := runGitPlumbingWithStdin(ctx, repo, index, files[file], "hash-object", "-w", "--stdin")
-		if err != nil {
-			return "", "", err
-		}
-		entry := fmt.Sprintf("100644,%s,%s", blob, file)
-		if _, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "update-index", "--add", "--cacheinfo", entry); err != nil {
-			return "", "", err
-		}
+	if err := writeDesignIndex(ctx, repo, index, slices.Sorted(maps.Keys(files)), func(file string) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(files[file])), nil
+	}); err != nil {
+		return "", "", err
 	}
 	tree, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "write-tree")
 	if err != nil {
