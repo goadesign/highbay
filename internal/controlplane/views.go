@@ -3,7 +3,9 @@
 package controlplane
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/base64"
 	"io"
 	"net"
 	"net/http"
@@ -21,11 +23,19 @@ import (
 //go:embed views.html
 var viewsPageHTML string
 
+// viewsPageScriptSource is the Content-Security-Policy source that allows
+// the views page's one inline script: the SHA-256 digest of its exact
+// text, computed once at init from the embedded page itself
+// (viewsPageScriptSourceOf). Deriving it from the served bytes means the
+// policy can never name the digest of any other script than the page this
+// server actually serves, so no second copy of the digest is kept.
+var viewsPageScriptSource = viewsPageScriptSourceOf(viewsPageHTML)
+
 // ViewsPageScriptSHA256 is the base64 SHA-256 digest of the views page's one
-// inline script, as the build recorded it. It identifies the page this
-// server serves: the project server reports it to an open page, which
-// compares it with its own to notice that a newer server has replaced the
-// one it was loaded from.
+// inline script, derived from the embedded page at init. It identifies the
+// page this server serves: the project server reports it to an open page,
+// which compares it with its own to notice that a newer server has
+// replaced the one it was loaded from.
 var ViewsPageScriptSHA256 = strings.TrimSuffix(strings.TrimPrefix(viewsPageScriptSource, "'sha256-"), "'")
 
 // ViewsPage returns the handler for the views page. The composition root
@@ -43,9 +53,29 @@ func ViewsPage() http.Handler {
 	})
 }
 
+// viewsPageScriptSourceOf returns the Content-Security-Policy source for
+// page's one inline script: 'sha256-<digest>', the base64 SHA-256 of the
+// script's exact text. The script runs from the first <script> tag to the
+// page's only </script>: the UI build escapes every </script> inside the
+// script text, so the closing tag appears exactly once, while <script>
+// may also occur inside the script's own string literals. It panics when
+// the page does not hold that one script, because a server that cannot
+// name its page's script in its policy must fail at startup instead of
+// serving a page its own policy would block.
+func viewsPageScriptSourceOf(page string) string {
+	open := strings.Index(page, "<script>")
+	end := strings.Index(page, "</script>")
+	if open < 0 || end < open+len("<script>") || strings.Count(page, "</script>") != 1 {
+		panic("controlplane: views.html does not hold exactly one inline script")
+	}
+	digest := sha256.Sum256([]byte(page[open+len("<script>") : end]))
+	return "'sha256-" + base64.StdEncoding.EncodeToString(digest[:]) + "'"
+}
+
 // viewsPagePolicy is the views page's Content-Security-Policy for a page
-// loaded from host. The page may run only the script whose digest the build
-// recorded, so no other inline, injected or loaded script runs; it may use
+// loaded from host. The page may run only the script whose digest this
+// package derives from the embedded page, so no other inline, injected or
+// loaded script runs; it may use
 // inline styles, send requests only to the address it was loaded from, load
 // nothing else, never be shown inside another page, submit no form anywhere,
 // and never change its base address.
