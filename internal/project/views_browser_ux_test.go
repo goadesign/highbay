@@ -161,6 +161,7 @@ type (
 		HasDesignChecks        bool `json:"has_design_checks"`
 		HasEvalFailedCopy      bool `json:"has_eval_failed_copy"`
 		HasDiagnostic          bool `json:"has_diagnostic"`
+		HasRawDiagnostic       bool `json:"has_raw_diagnostic"`
 		HasQuickLinks          bool `json:"has_quick_links"`
 		HasDeadFlowsChrome     bool `json:"has_dead_flows_chrome"`
 		HasDeadArchPlaceholder bool `json:"has_dead_arch_placeholder"`
@@ -706,7 +707,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 					require.True(t, ok, "missing failed-design check for %s", tabKey)
 					assert.True(t, check.HasDesignChecks, "%s must render Design checks heading on failed evaluation", tabKey)
 					assert.True(t, check.HasEvalFailedCopy, "%s must explain evaluation failure consistently", tabKey)
-					assert.True(t, check.HasDiagnostic, "%s must display MissingStatusType diagnostic", tabKey)
+					assert.True(t, check.HasDiagnostic, "%s must display the compile failure as a person sentence", tabKey)
+					assert.False(t, check.HasRawDiagnostic, "%s must not print the evaluator's raw compile message", tabKey)
 					assert.True(t, check.HasQuickLinks, "%s must offer quick links to Goa source and Design doc", tabKey)
 					assert.False(t, check.HasDeadFlowsChrome, "%s must suppress dead FLOWS 0 / Filter flows chrome on failed evaluation", tabKey)
 					assert.False(t, check.HasDeadArchPlaceholder, "%s must suppress empty Architecture placeholder on failed evaluation", tabKey)

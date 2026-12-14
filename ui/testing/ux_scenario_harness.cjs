@@ -2228,7 +2228,8 @@ async function exploreFailedDesignSubtabs(tab, captureDir, scenarioName, viewpor
         return {
           has_design_checks: text.includes("Design checks"),
           has_eval_failed_copy: text.includes("This design could not be evaluated."),
-          has_diagnostic: text.includes("MissingStatusType"),
+          has_diagnostic: text.includes("The design's Goa source doesn't compile."),
+          has_raw_diagnostic: text.includes("MissingStatusType"),
           has_quick_links: text.includes("Browse Goa source") && text.includes("Read Design doc"),
           has_dead_flows_chrome:
             text.includes("Filter flows") ||

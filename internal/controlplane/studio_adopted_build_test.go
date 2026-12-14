@@ -195,12 +195,13 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
-		assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
-		assert.NotContains(t, readiness.Blockers[0].Message, second)
-		assert.NotContains(t, readiness.Blockers[0].Message, "service_location")
-		assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
+		assert.Equal(t, "alpha", derefStr(readiness.Blockers[0].TargetKey))
+		locationAt := slices.IndexFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 			return d.Code == "service_location" && derefStr(d.TargetKey) == "alpha" && strings.Contains(d.Message, second)
-		}))
+		})
+		require.GreaterOrEqual(t, locationAt, 0)
+		assert.Equal(t, unresolved.Diagnostics[locationAt].Message, readiness.Blockers[0].Message,
+			"the blocker carries the evaluator's message unchanged")
 
 		chosen := maps.Clone(files)
 		const model = "diagram/model/model.go"
@@ -465,11 +466,13 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
 			assert.Equal(t, "beta", derefStr(readiness.Blockers[0].TargetKey))
-			assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
-			assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
+			locationAt := slices.IndexFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 				return d.Code == "service_location" && derefStr(d.TargetKey) == "beta" &&
 					strings.Contains(d.Message, "no committed implementation found")
-			}))
+			})
+			require.GreaterOrEqual(t, locationAt, 0)
+			assert.Equal(t, unresolved.Diagnostics[locationAt].Message, readiness.Blockers[0].Message,
+				"the blocker carries the evaluator's message unchanged")
 			require.NotNil(t, previous)
 			require.NotEmpty(t, previous.design.commit)
 			evaluatedBaseline := previous.evaluation != nil && previous.evaluation.Outcome != designeval.OutcomeFailed
