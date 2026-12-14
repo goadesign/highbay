@@ -491,7 +491,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 		}
 		if sl.State == "checked" {
 			transplanted[sl.ServiceKey] = c.transplantAndRecheckSlice(
-				ctx, repo, prefix, nextGen, prevBaseCommit, nextBaseCommit, sl,
+				ctx, repo, prefix, nextGen, prevBaseCommit, nextBaseCommit, sl, current.DesignDeps,
 			)
 		}
 	}

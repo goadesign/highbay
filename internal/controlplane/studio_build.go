@@ -702,6 +702,17 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		if combined.Outcome == designeval.OutcomeFailed || !maps.Equal(combined.DesignDeps, revision.designDeps) {
 			return "", nil, genhighbay.MakeUnprocessable(errors.New("The build base resolves different dependencies from the agreed design. Ask the Architect to reconcile the requirements before finishing setup."))
 		}
+	} else {
+		changedPackage, err := designeval.ChangedBuildBasePackage(ctx, stageDir, previousAssets, revision.designDeps)
+		if err != nil {
+			return "", nil, err
+		}
+		if changedPackage != "" {
+			return "", nil, genhighbay.MakeDesignChangedOutside(fmt.Errorf(
+				"Project package %s changed outside this agreement. Ask the Architect to update the draft, refresh the design and propose a revision before building.",
+				changedPackage,
+			))
+		}
 	}
 	commit, err := c.generateStudioBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,

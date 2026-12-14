@@ -621,7 +621,7 @@ The current build keeps these inputs and progress fields:
 | `report_number` | The Tester's latest report, 0 before the first |
 | `studio_build`, `attempt_id` | Marks a Studio build, and identifies this start across base advances |
 | `base_generation`, `base_commits`, `pending_base_gen` | The current base generation `k`, the commit of each `highbay/base-<n>-g<k>`, and an advance saved before its commit was published |
-| `design_deps` | The agreed archive versions and checksums, and content digests for the packages reached through local module replacements |
+| `design_deps` | The agreed archive versions and checksums, and content digests for imported repository packages outside the authored design |
 | `worker_slots`, `slices` | Each Builder slot's handle, and each affected service's slice: its state, slot, base generation and checked commit |
 | `assembled_commit` | The candidate commit on `highbay/build-<n>` once every slice is checked; the first base commit on a Tester-only build |
 | `last_repaired_run_id` | The failed run that last reopened slices, so one run reopens them once |
@@ -876,13 +876,20 @@ commit's inventory. A run then builds
 `gen/highbay_imports.json`, and the test program `eval/gen/cmd/<system>-evals`
 from the tests commit.
 
-For a replacement such as `replace example.com/shared => ./shared`, the
-evaluator streams the replacement manifests, Go files, and embedded files of
-the selected packages from the repository snapshot into its build directory.
-It records a digest for each loaded replacement in `design_deps`. The Test
-Writer and verifier read the same files from the immutable build base when
-preparing the suite's parent.
-The suite can mirror the replacement as `replace example.com/shared => ../shared`.
+When authored Goa code imports a repository package outside the draft, the
+evaluator streams its Go and embedded files from the pinned project commit.
+It records a package digest in `design_deps` under its module-relative
+directory, such as `./internal/limits`. For a local replacement such as
+`replace example.com/shared => ./shared`, the evaluator also reads its
+manifests and records a digest under the replaced module's path. The Tester
+and verifier read the same inputs from the immutable build base when they
+prepare the suite. The suite can mirror the replacement as
+`replace example.com/shared => ../shared`.
+
+A Builder assignment lists the packages in its service that the agreed
+design reads. Slice checks and carried work compare changes against the same
+agreement before they record a passing slice. The build base cannot contain
+different bytes for the pinned packages.
 
 The build read returns `required_tests` for every caller, derived from its
 saved Story with `designeval.StoryScenarios`. Build, assignment and run-review

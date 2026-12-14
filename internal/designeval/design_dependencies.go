@@ -69,13 +69,13 @@ func verifySuiteDependencies(
 ) (map[string]string, error) {
 	loaded, err := gocmd.loadDesign(
 		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
-		input.suiteParent, input.suiteParent, input.replacements, input.contractPatterns...,
+		input.suiteParent, input.suiteParent, input.packageStage, input.contractPatterns...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("load the agreed system design from eval: %w", err)
 	}
 	delete(loaded.modules, input.suiteParent)
-	actual, err := designDependencyDigests(loaded.modules, resolved, input.replacements.digests())
+	actual, err := designDependencyDigests(loaded, resolved, input.packageStage.replacementDigests())
 	if err != nil {
 		return nil, err
 	}
@@ -92,15 +92,15 @@ func verifySuiteDependencies(
 	return actual, nil
 }
 
-// designDependencyDigests binds the actual module archive selected for every
-// design import. The main module's authored bytes are bound by DesignSource.
-// Dependencies selected only for business code or the compiler stay outside
-// this map. A versioned replacement identifies both its module and version.
+// designDependencyDigests binds the Go packages the design loads. Repository
+// packages outside the authored source use ./ keys, which cannot name Go
+// modules. Other entries hold the actual selected archives or local replacements.
 func designDependencyDigests(
-	loaded map[string]bool, resolved map[string]listedModule, localDigests map[string]string,
+	loaded designLoad, resolved map[string]listedModule, localDigests map[string]string,
 ) (map[string]string, error) {
-	digests := make(map[string]string, len(loaded))
-	for _, name := range slices.Sorted(maps.Keys(loaded)) {
+	digests := make(map[string]string, len(loaded.modules)+len(loaded.projectPackages))
+	maps.Copy(digests, loaded.projectPackages)
+	for _, name := range slices.Sorted(maps.Keys(loaded.modules)) {
 		module, ok := resolved[name]
 		if !ok {
 			return nil, fmt.Errorf("loaded design dependency %s has no resolved module", name)

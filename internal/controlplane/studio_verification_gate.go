@@ -219,7 +219,7 @@ func nestedModuleDirs(entries map[string]committedTreeEntry) []string {
 	return dirs
 }
 
-// diffDesignDeps returns sorted module paths whose effective DesignDeps digest
+// diffDesignDeps returns sorted package directories and module paths whose effective DesignDeps digest
 // differs between want and got.
 func diffDesignDeps(want, got map[string]string) []string {
 	var diffs []string
@@ -480,7 +480,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	}
 	if depDiffs := diffDesignDeps(saved.DesignDeps, evalRes.DesignDeps); len(depDiffs) > 0 {
 		return genhighbay.MakeConflict(fmt.Errorf(
-			"candidate commit %s altered agreed design dependencies (%s); Studio builds allow adding runtime libraries only while preserving design module versions",
+			"candidate commit %s altered agreed design dependencies (%s); Ask the Architect to revise the agreement before changing an imported project package or design module",
 			candidateCommit, formatBoundedPaths(depDiffs),
 		))
 	}

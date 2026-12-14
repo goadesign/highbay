@@ -17355,6 +17355,14 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 			res.Findings[i] = val
 		}
 	}
+	if v.ReadOnlyPackages != nil {
+		res.ReadOnlyPackages = make([]string, len(v.ReadOnlyPackages))
+		for i, val := range v.ReadOnlyPackages {
+			res.ReadOnlyPackages[i] = val
+		}
+	} else {
+		res.ReadOnlyPackages = []string{}
+	}
 
 	return res
 }

@@ -72,11 +72,20 @@ import _ "github.com/davecgh/go-spew/spew"
 	const platformDependency = "example.com/design/platform"
 	root["go.mod"] += "\nrequire " + platformDependency + " v0.0.0\nreplace " + platformDependency + " => ./platform\n"
 	root["diagram/view.go"] = strings.Replace(root["diagram/view.go"],
-		"\n\t_ \"github.com/kr/text\"", "\n\t_ \"github.com/kr/text\"\n\t_ \""+platformDependency+"/contract\"", 1)
+		"\n\t_ \"github.com/kr/text\"", "\n\t_ \"github.com/kr/text\"\n\t_ \""+platformDependency+"/contract\"\n\t_ \"example.com/design/internal/limits\"", 1)
 	local := t.TempDir()
 	require.NoError(t, stageSnapshot(local, map[string]string{
 		"diagram/templates/shared.md": "Shared diagram\n",
-		"platform/go.mod":             "module " + platformDependency + "\n\ngo 1.24\n",
+		"internal/limits/limits.go": `package limits
+import _ "embed"
+
+//go:embed defaults.yaml
+var defaults string
+
+func Read() string { return defaults }
+`,
+		"internal/limits/defaults.yaml": "cases: 12\n",
+		"platform/go.mod":               "module " + platformDependency + "\n\ngo 1.24\n",
 		"platform/contract/contract.go": `package contract
 import _ "embed"
 //go:embed config.yaml
@@ -117,6 +126,7 @@ var _ = C.this_symbol_does_not_exist
 	require.Contains(t, base.DesignDeps, diagramDependency)
 	require.Contains(t, base.DesignDeps, serviceDependency)
 	require.Contains(t, base.DesignDeps, platformDependency)
+	require.NotEmpty(t, base.DesignDeps["./internal/limits"])
 	assert.True(t, strings.HasPrefix(base.DesignDeps[platformDependency], "local:"+platformDependency+"@v0.0.0#"))
 	assert.NotContains(t, base.DesignDeps, harnessGoaAIModule,
 		"the suite and compiler may load Goa-AI even when the authored design does not")
@@ -194,6 +204,16 @@ func init() { panic("suite design must not have run") }
 		_, err = testEvaluator.GenerateSuite(t.Context(), stale, wrong)
 		require.ErrorContains(t, err, "suite resolves different design dependency "+harnessGoaModule)
 		assert.NotContains(t, err.Error(), "suite design must not have run")
+	})
+
+	t.Run("agreed repository package asset changes", func(t *testing.T) {
+		config := filepath.Join(local, "internal/limits/defaults.yaml")
+		require.NoError(t, os.WriteFile(config, []byte("cases: 13\n"), 0o600))
+		t.Cleanup(func() {
+			assert.NoError(t, os.WriteFile(config, []byte("cases: 12\n"), 0o600))
+		})
+		_, err := testEvaluator.EvaluateSuite(t.Context(), base, files)
+		require.ErrorContains(t, err, "suite resolves different design dependency ./internal/limits")
 	})
 
 	t.Run("additional design dependency", func(t *testing.T) {

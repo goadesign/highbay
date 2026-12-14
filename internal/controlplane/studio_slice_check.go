@@ -56,8 +56,8 @@ type (
 		// replacementPackages are changed package directories resolved by the
 		// root Go module and checked in the same immutable snapshot.
 		replacementPackages []importguard.ReplacementPackage
-		// nestedRefusal names a change outside the root's package graph.
-		nestedRefusal string
+		// pathRefusal names an edit the slice cannot make.
+		pathRefusal string
 		// stageDir and treeDir hold the private exported commit tree when clean.
 		stageDir string
 		treeDir  string
@@ -370,6 +370,10 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 		changed = append(changed, dirty...)
 	}
 	packages, refusal, err := studioNestedChanges(goModBytes, baseModules, changed)
+	if err == nil && refusal == "" {
+		refusal, err = c.designPackageSliceRefusal(work, ready, prefix, baseCommit, headCommit,
+			facts.UncommittedCount != 0, changed)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +386,7 @@ func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
 		baseGoMod:           goModBytes,
 		baseModules:         baseModules,
 		replacementPackages: packages,
-		nestedRefusal:       refusal,
+		pathRefusal:         refusal,
 	}
 	if facts.UncommittedCount != 0 || facts.Detached || facts.Branch != sliceBranch || facts.Operation != "none" {
 		return snap, nil
@@ -880,8 +884,8 @@ func (op *checkOperation) preflightStudioSliceRoot(
 			return fail(fmt.Sprintf("%s/go.mod: new nested Go modules are not allowed inside a Studio build. Remove %s/go.mod and manage dependencies in root go.mod via update_dependencies.", mod, mod))
 		}
 	}
-	if op.studioNestedRefusal != "" {
-		return fail(op.studioNestedRefusal)
+	if op.studioPathRefusal != "" {
+		return fail(op.studioPathRefusal)
 	}
 	root, err := os.OpenRoot(modRoot)
 	if err != nil {

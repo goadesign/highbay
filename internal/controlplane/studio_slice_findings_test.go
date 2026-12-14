@@ -3,6 +3,8 @@
 package controlplane
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,6 +25,10 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "refunds")
 	saved := numberedTargetFixture(t, cp, card, 1)
+	saved.DesignDeps = map[string]string{
+		"./services/shop/rules": "package used by design",
+		"./shared/constants":    "package outside the slice",
+	}
 	const carried = "The earlier slice did not pass on the new build base."
 	saved.Slices[0].State = "needs_changes"
 	saved.Slices[0].FindingCount = 1
@@ -33,6 +40,7 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	assigned, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.Equal(t, []string{carried}, assigned.Findings)
+	assert.Equal(t, []string{"services/shop/rules"}, assigned.ReadOnlyPackages)
 
 	const first = "The first check found missing Go requirements."
 	require.NoError(t, cp.saveFailedSliceCheck(saved.AttemptID, 0, "shop", 1, first))
@@ -89,4 +97,53 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuilderWorkKindWaiting, work.kind)
 	assert.Equal(t, "accepted_tests", work.reason)
+}
+
+// TestStudioSliceRefusesAgreedPackageEdits covers both a working-tree check
+// and the commit check that could otherwise seal the slice.
+func TestStudioSliceRefusesAgreedPackageEdits(t *testing.T) {
+	t.Parallel()
+	const rules = "services/shop/rules"
+	const source = rules + "/rules.go"
+	const prior = "package rules\n\nconst Limit = 12\n"
+	repo := t.TempDir()
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	writeWorkspaceFiles(t, repo, map[string]string{
+		source:                    prior,
+		"shared/limits/limits.go": "package limits\n",
+	})
+	productionBuildGit(t, repo, "add", source, "shared/limits/limits.go")
+	productionBuildGit(t, repo, "commit", "-m", "Save the agreed package inputs")
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	cp := newBuildControlPlane(t, Options{})
+	ready := builderReadyCopy{
+		build: heldBuild{file: buildFile{DesignDeps: map[string]string{
+			"./" + rules: designeval.SnapshotDigest(map[string]string{
+				source: fmt.Sprintf("%x", sha256.Sum256([]byte(prior))),
+			}),
+			"./shared/limits": "outside the assigned service",
+		}}},
+		repo: repo, folder: repo, sliceServiceKey: "shop",
+	}
+	writeWorkspaceFiles(t, repo, map[string]string{source: "package rules\n\nconst Limit = 13\n"})
+	refusal, err := cp.designPackageSliceRefusal(t.Context(), ready, "", base, base, true, []string{source})
+	require.NoError(t, err)
+	assert.Contains(t, refusal, source+": "+rules+" is read-only because the agreed design imports it.")
+	assert.Contains(t, refusal, "Report this to the Architect as a Design update.")
+
+	productionBuildGit(t, repo, "add", source)
+	productionBuildGit(t, repo, "commit", "-m", "Change the agreed package")
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	committed, err := cp.designPackageSliceRefusal(t.Context(), ready, "", base, head, false, []string{source})
+	require.NoError(t, err)
+	assert.Equal(t, refusal, committed)
+
+	writeWorkspaceFiles(t, repo, map[string]string{"shared/limits/limits.go": "package limits\n\nconst New = true\n"})
+	productionBuildGit(t, repo, "add", "shared/limits/limits.go")
+	productionBuildGit(t, repo, "commit", "-m", "Change a shared package")
+	shared := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	_, disallowed, _, err := testwriter.CheckSliceOwnedPaths(t.Context(), repo, "", head, shared, "shop")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"shared/limits/limits.go"}, disallowed)
 }

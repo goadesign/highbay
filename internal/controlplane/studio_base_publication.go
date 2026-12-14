@@ -15,6 +15,7 @@ import (
 	"golang.org/x/mod/semver"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -270,6 +271,7 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	nextGen int,
 	prevBaseCommit, nextBaseCommit string,
 	sl sliceAssignment,
+	designDeps map[string]string,
 ) transplantedSliceOutcome {
 	newCommit, conflict, err := testwriter.TransplantServiceOntoBase(
 		ctx, repo, prefix, sl.ServiceKey, prevBaseCommit, nextBaseCommit, sl.SliceCommit,
@@ -286,6 +288,17 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 		return transplantedSliceOutcome{finding: "Transplanted slice violated owned path rules."}
 	}
 	outcome := transplantedSliceOutcome{sliceCommit: newCommit, treeDigest: treeDigest}
+	base := gitread.NewModuleSource(ctx, repo, prefix, nextBaseCommit)
+	candidate := gitread.NewModuleSource(ctx, repo, prefix, newCommit)
+	refusal, err := c.changedSliceDesignPackage(ctx, base, candidate, designDeps, sl.ServiceKey, changed)
+	if err := errors.Join(err, base.Close(), candidate.Close()); err != nil {
+		outcome.finding = fmt.Sprintf("Check the transplanted slice's agreed design inputs: %v", err)
+		return outcome
+	}
+	if refusal != "" {
+		outcome.finding = refusal
+		return outcome
+	}
 	if err := c.verifyExportedSliceTest(ctx, repo, prefix, nextBaseCommit, newCommit, sl.ServiceKey, changed); err != nil {
 		outcome.finding = fmt.Sprintf("Slice %s failed checks under base_generation g%d: %v", sl.ServiceKey, nextGen, err)
 		return outcome
