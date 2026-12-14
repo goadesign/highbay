@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
 import postcss from "postcss";
-import { generateTypesModule, inlineScriptText } from "./build.mjs";
+import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
 
@@ -117,6 +117,21 @@ test("inlineScriptText escapes every script closing tag in the bundle", () => {
   assert.ok(text.includes("const marker"), "the rest of the script must survive unchanged");
   assert.ok(text.startsWith("\n  ") && text.endsWith("\n  "),
     "the text keeps the exact padding the served page has always had");
+});
+
+test("indentation strip proof rejects a multi-line template literal", async () => {
+  // The build strips line-leading indentation from the bundle, which is
+  // safe only while no string literal spans lines (the bundle build lowers
+  // template literals today). The proof re-minifies stripped and
+  // unstripped text and demands byte-identical output, so this template
+  // literal — whose second line's indentation is string content — must be
+  // refused, while ordinary indented statements pass.
+  const templated = "console.log(`first\n    second`);";
+  assert.equal(await indentationStripIsSafe(templated), false,
+    "stripping indentation inside a template literal changes the string, so the proof must refuse");
+  const ordinary = "console.log(1);\n    console.log(2);";
+  assert.equal(await indentationStripIsSafe(ordinary), true,
+    "stripping indentation between statements changes nothing");
 });
 
 test("launch choices retain saved permissions while the selected executable is unchecked", () => {

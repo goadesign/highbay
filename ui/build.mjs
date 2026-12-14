@@ -814,21 +814,62 @@ function verifyVendoredModelViewer() {
   return { version, digest, license };
 }
 
+// stripLineIndentation removes leading whitespace from every line. It is
+// safe only while no string literal spans lines in the bundle text — the
+// bundle build lowers template literals (the supported setting in
+// buildArtifacts), so today leading whitespace is printer indentation
+// only. indentationStripIsSafe proves that for each build instead of
+// trusting the setting.
+export function stripLineIndentation(js) {
+  return js.split("\n").map((line) => line.replace(/^[ \t]+/, "")).join("\n");
+}
+
+// indentationStripIsSafe reports whether stripping line-leading
+// indentation from rawJs preserves the bundle exactly: both forms are
+// re-minified with identical esbuild settings and must come out
+// byte-identical. The re-minification deliberately does not lower
+// template literals, so a multi-line template string keeps its exact
+// content and any indentation inside it shows up as a difference. It
+// drops comments in both forms so the comparison judges code, not
+// comment text (indentation inside a block comment is not semantics; the
+// served bundle keeps its license comments via the bundle build's own
+// setting). The build fails unless this holds, so dropping the lowering
+// setting later cannot silently rewrite template strings.
+export async function indentationStripIsSafe(rawJs) {
+  const reminify = async (text) => (await esbuild.build({
+    stdin: { contents: text, resolveDir: __dirname, loader: "js" },
+    bundle: false,
+    write: false,
+    platform: "browser",
+    format: "iife",
+    target: ["es2020"],
+    minifyIdentifiers: true,
+    minifySyntax: true,
+    minifyWhitespace: true,
+    legalComments: "none",
+    logLevel: "silent",
+  })).outputFiles[0].text;
+  const [stripped, unstripped] = await Promise.all([
+    reminify(stripLineIndentation(rawJs)),
+    reminify(rawJs),
+  ]);
+  return stripped === unstripped;
+}
+
 // inlineScriptText returns the exact text placed between the views page's
-// <script> tags. It strips each line's leading indentation: the bundle
-// build lowers template literals (the supported setting in buildArtifacts),
-// so no string literal spans lines in rawJs and the leading whitespace is
-// printer indentation only; dropping it reclaims about a fifth of the
-// bundle's kept line breaks. It escapes every "</script" sequence so the
-// inline script is never prematurely closed by the HTML parser, and it
-// refuses text holding a carriage return or NUL, which browser line-ending
-// normalization would change before hashing. internal/controlplane relies
-// on the escape: at init it extracts this text as everything between the
-// first <script> tag and the page's only </script> and digests it for the
-// Content-Security-Policy header, so an unescaped second closing tag would
-// fail server startup. ui/build_test.mjs pins the escape and the trim.
+// <script> tags. It strips each line's leading indentation (about a fifth
+// of the bundle's kept line breaks; buildArtifacts proves the strip
+// semantics-preserving first, via indentationStripIsSafe). It escapes
+// every "</script" sequence so the inline script is never prematurely
+// closed by the HTML parser, and it refuses text holding a carriage
+// return or NUL, which browser line-ending normalization would change
+// before hashing. internal/controlplane relies on the escape: at init it
+// extracts this text as everything between the first <script> tag and the
+// page's only </script> and digests it for the Content-Security-Policy
+// header, so an unescaped second closing tag would fail server startup.
+// ui/build_test.mjs pins the escape and the trim.
 export function inlineScriptText(rawJs) {
-  const trimmedJs = rawJs.split("\n").map((line) => line.replace(/^[ \t]+/, "")).join("\n");
+  const trimmedJs = stripLineIndentation(rawJs);
   const safeJs = trimmedJs.replace(/<\/script/gi, "<\\/script");
   const scriptText = `\n  ${safeJs}\n  `;
   if (/[\r\0]/.test(scriptText)) {
@@ -887,6 +928,9 @@ async function buildArtifacts() {
   });
 
   const rawJs = appBundle.outputFiles[0].text.trim();
+  if (!(await indentationStripIsSafe(rawJs))) {
+    throw new Error("stripping bundle indentation would change the script text (a multi-line string literal spans lines); refusing to build");
+  }
   const scriptText = inlineScriptText(rawJs);
   // The page is a fixed shell with no project data. Its security policy is
   // sent by the server as a response header (internal/controlplane/views.go).
