@@ -815,16 +815,21 @@ function verifyVendoredModelViewer() {
 }
 
 // inlineScriptText returns the exact text placed between the views page's
-// <script> tags. It escapes every "</script" sequence in the bundle so the
+// <script> tags. It strips each line's leading indentation: the bundle
+// build lowers template literals (the supported setting in buildArtifacts),
+// so no string literal spans lines in rawJs and the leading whitespace is
+// printer indentation only; dropping it reclaims about a fifth of the
+// bundle's kept line breaks. It escapes every "</script" sequence so the
 // inline script is never prematurely closed by the HTML parser, and it
 // refuses text holding a carriage return or NUL, which browser line-ending
 // normalization would change before hashing. internal/controlplane relies
 // on the escape: at init it extracts this text as everything between the
 // first <script> tag and the page's only </script> and digests it for the
 // Content-Security-Policy header, so an unescaped second closing tag would
-// fail server startup. ui/build_test.mjs pins the escape.
+// fail server startup. ui/build_test.mjs pins the escape and the trim.
 export function inlineScriptText(rawJs) {
-  const safeJs = rawJs.replace(/<\/script/gi, "<\\/script");
+  const trimmedJs = rawJs.split("\n").map((line) => line.replace(/^[ \t]+/, "")).join("\n");
+  const safeJs = trimmedJs.replace(/<\/script/gi, "<\\/script");
   const scriptText = `\n  ${safeJs}\n  `;
   if (/[\r\0]/.test(scriptText)) {
     throw new Error("the views page script contains a carriage return or NUL character");

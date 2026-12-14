@@ -107,10 +107,12 @@ test("inlineScriptText escapes every script closing tag in the bundle", () => {
   // <script> tag and the page's only </script> and digests it at init, so
   // an unescaped closing tag in the bundle would give the page a second
   // closer and fail startup. The escape must cover any case.
-  const rawJs = `const marker = "</script>"; const other = "</SCRIPT >";`;
+  const rawJs = ['const marker = "</script>";', '    const other = "</SCRIPT >";'].join("\n");
   const text = inlineScriptText(rawJs);
   assert.equal(text.toLowerCase().includes("</script"), false,
     "an unescaped closing tag survives in the inline script text");
+  assert.ok(text.includes("\nconst other"), "line-leading indentation must be stripped");
+  assert.equal(text.includes("\n    const other"), false, "an indented line survives unstripped");
   assert.ok(text.includes("<\\/script>"), "the closing tag must be escaped");
   assert.ok(text.includes("const marker"), "the rest of the script must survive unchanged");
   assert.ok(text.startsWith("\n  ") && text.endsWith("\n  "),
@@ -9812,7 +9814,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
   // 9. Compiled views.html CSS enforces dock separation, desktop feed height, bottom-center Jump pill,
   //    unpinched callout accent bar, clean quote links, caret rotation, and accessible Send keycaps.
   const html = fs.readFileSync(path.join(dirname, "..", "internal", "controlplane", "views.html"), "utf8");
-  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  // The bundle keeps whitespace (ui/build.mjs) so unrelated stylesheet
+  // changes merge line by line; normalize it away here so the assertions
+  // below judge the declarations, not the printing.
+  const css = (html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "")
+    .replace(/\s*([{}:;,>+~])\s*/g, "$1")
+    .replace(/\s+/g, " ")
+    .replace(/;}/g, "}");
   assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
     "dock uses strong top border for clear dark-mode separation");
   assert.ok(/--dock-default-height:\s*min\(300px,\s*60dvh\)/.test(css) &&
