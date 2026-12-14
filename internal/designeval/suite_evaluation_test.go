@@ -62,8 +62,26 @@ import _ "github.com/davecgh/go-spew/spew"
 	root["diagram/view.go"] += "\nimport _ \"" + platformDependency + "/contract\"\n"
 	local := t.TempDir()
 	require.NoError(t, stageSnapshot(local, map[string]string{
-		"platform/go.mod":               "module " + platformDependency + "\n\ngo 1.24\n",
-		"platform/contract/contract.go": "package contract\n",
+		"platform/go.mod": "module " + platformDependency + "\n\ngo 1.24\n",
+		"platform/contract/contract.go": `package contract
+import _ "embed"
+//go:embed config.yaml
+var Configuration string
+
+func init() {
+	if Configuration != "enabled: true\n" {
+		panic("wrong embedded configuration")
+	}
+}
+`,
+		"platform/contract/optional_cgo.go": `//go:build cgo
+
+package contract
+import "C"
+
+var _ = C.this_symbol_does_not_exist
+`,
+		"platform/contract/config.yaml": "enabled: true\n",
 		"independent/go.mod":            "module example.com/independent\n",
 	}))
 	localRoot, err := os.OpenRoot(local)

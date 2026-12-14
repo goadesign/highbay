@@ -17,15 +17,21 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"text/scanner"
 
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 
 	"github.com/goadesign/highbay/internal/gomod"
 )
+
+// missingImport identifies a missing package reported with its importing Go
+// source. Only files inside the module cache can name an archive importer.
+var missingImport = regexp.MustCompile(`^(.+\.go):[0-9]+:[0-9]+: (?:cannot find module providing package|no required module provides package) ([^: ;]+)`)
 
 type (
 	// ModuleSource opens regular files and lists direct directory entries from
@@ -33,7 +39,7 @@ type (
 	// The caller keeps the source open for the operation.
 	ModuleSource interface {
 		OpenFile(name string) (io.ReadCloser, error)
-		ReadDir(name string) ([]string, error)
+		ReadDir(name string) ([]gomod.Entry, error)
 	}
 
 	// replacementStage owns selected local module files for one evaluator
@@ -104,8 +110,9 @@ func stageLocalReplacements(
 				r.Old.Path, r.New.Path)
 		}
 		if source == nil {
-			return nil, fmt.Errorf("go.mod replaces %s with %q, but no module source supplies %s/go.mod",
-				r.Old.Path, r.New.Path, local)
+			return nil, &snapshotValidationError{err: fmt.Errorf(
+				"go.mod replaces %s with %q, but no module source supplies %s/go.mod", r.Old.Path, r.New.Path, local,
+			)}
 		}
 		s.replaces[r.Old.Path] = append(s.replaces[r.Old.Path], local)
 		if s.fileHashes[local] == nil {
@@ -141,6 +148,56 @@ func (s *replacementStage) digests() map[string]string {
 		digests[filepath.Join(s.dir, filepath.FromSlash(dir))] = SnapshotDigest(hashes)
 	}
 	return digests
+}
+
+// archiveImportDiagnostic explains a missing replacement package when Go
+// identifies an archive as the importer and that package exists in the source.
+func (s *replacementStage) archiveImportDiagnostic(moduleCache, targetDir, output string) error {
+	if moduleCache == "" {
+		return nil
+	}
+	for line := range strings.SplitSeq(output, "\n") {
+		match := missingImport.FindStringSubmatch(line)
+		if match == nil {
+			continue
+		}
+		source := filepath.FromSlash(match[1])
+		if !filepath.IsAbs(source) {
+			source = filepath.Join(targetDir, source)
+		}
+		relative, err := filepath.Rel(moduleCache, source)
+		if err != nil || !filepath.IsLocal(relative) {
+			continue
+		}
+		modulePath, archivePath, found := strings.Cut(filepath.ToSlash(relative), "@")
+		_, packageFile, inArchive := strings.Cut(archivePath, "/")
+		importer, err := module.UnescapePath(modulePath)
+		if err != nil || !found || !inArchive {
+			continue
+		}
+		importer = path.Join(importer, path.Dir(packageFile))
+		imported := match[2]
+		for prefix, dirs := range s.replaces {
+			sub, within := moduleSubdir(imported, prefix)
+			if !within {
+				continue
+			}
+			for _, dir := range dirs {
+				pkg := path.Join(dir, sub)
+				_, staged := s.imports[pkg]
+				files, err := s.source.ReadDir(pkg)
+				if err == nil && !staged && slices.ContainsFunc(files, func(entry gomod.Entry) bool {
+					return entry.Type.IsRegular() && snapshotGoFile(entry.Name)
+				}) {
+					return &snapshotValidationError{err: fmt.Errorf(
+						"%s imports %s, which Highbay stages only when the main module or a local replacement imports it",
+						importer, imported,
+					)}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // selectPackages follows imports from the staged root and replacement packages.
@@ -196,7 +253,7 @@ func (s *replacementStage) selectPackages(
 				continue
 			}
 			for _, dir := range s.replaces[module] {
-				imports, err := s.stagePackage(dir, sub)
+				imports, err := s.stagePackage(ctx, dir, sub)
 				if err != nil {
 					return fmt.Errorf("stage replacement package %s: %w", imported, err)
 				}
@@ -209,14 +266,14 @@ func (s *replacementStage) selectPackages(
 
 // stagePackage copies a replacement package at most once and reads its
 // imports without compiling it. A nested go.mod belongs to a different module.
-func (s *replacementStage) stagePackage(moduleDir, sub string) ([]string, error) {
+func (s *replacementStage) stagePackage(ctx context.Context, moduleDir, sub string) ([]string, error) {
 	dir := path.Join(moduleDir, sub)
 	if imports, staged := s.imports[dir]; staged {
 		return imports, nil
 	}
 	for parent := dir; parent != moduleDir; parent = path.Dir(parent) {
 		entries, err := s.source.ReadDir(parent)
-		if errors.Is(err, fs.ErrNotExist) || slices.Contains(entries, "go.mod") {
+		if errors.Is(err, fs.ErrNotExist) || hasModuleManifest(entries) {
 			return nil, nil
 		}
 		if err != nil {
@@ -230,12 +287,12 @@ func (s *replacementStage) stagePackage(moduleDir, sub string) ([]string, error)
 	if err != nil {
 		return nil, err
 	}
-	var imports []string
-	for _, basename := range entries {
-		if !snapshotGoFile(basename) {
+	var imports, embedPatterns []string
+	for _, entry := range entries {
+		if entry.Type.IsDir() || !snapshotGoFile(entry.Name) {
 			continue
 		}
-		name := path.Join(dir, basename)
+		name := path.Join(dir, entry.Name)
 		if err := s.copyFile(moduleDir, name); err != nil {
 			return nil, err
 		}
@@ -251,20 +308,27 @@ func (s *replacementStage) stagePackage(moduleDir, sub string) ([]string, error)
 			delete(s.fileHashes[moduleDir], name)
 			continue
 		}
-		fileImports, err := stagedFileImports(filename)
+		pkg, err := stagedGoFile(filename)
 		if err != nil {
 			return nil, err
 		}
-		imports = append(imports, fileImports...)
+		// Go runs with CGO_ENABLED=0 and excludes these files.
+		if len(pkg.CgoFiles) == 0 {
+			imports = append(imports, pkg.Imports...)
+			embedPatterns = append(embedPatterns, pkg.EmbedPatterns...)
+		}
+	}
+	if err := s.stageEmbeddedFiles(ctx, moduleDir, dir, embedPatterns); err != nil {
+		return nil, err
 	}
 	s.imports[dir] = imports
 	return imports, nil
 }
 
-// stagedFileImports lets Go read one file's imports and embed directives.
+// stagedGoFile lets Go read one file's imports and embed directives.
 // Inspecting files individually allows different Go packages to occupy the
 // same directory when their build constraints choose different platforms.
-func stagedFileImports(filename string) ([]string, error) {
+func stagedGoFile(filename string) (*build.Package, error) {
 	info, err := os.Stat(filename)
 	if err != nil {
 		return nil, err
@@ -273,14 +337,14 @@ func stagedFileImports(filename string) ([]string, error) {
 	loader.UseAllFiles = true
 	loader.CgoEnabled = true
 	loader.ReadDir = func(string) ([]fs.FileInfo, error) { return []fs.FileInfo{info}, nil }
-	pkg, err := loader.ImportDir(filepath.Dir(filename), 0)
-	if err != nil {
-		return nil, err
-	}
-	if len(pkg.CgoFiles) != 0 || len(pkg.EmbedPatterns) != 0 {
-		return nil, fmt.Errorf("%s uses cgo or go:embed; design replacements must compile from Go files and module manifests", filepath.Base(filename))
-	}
-	return pkg.Imports, nil
+	return loader.ImportDir(filepath.Dir(filename), 0)
+}
+
+// hasModuleManifest identifies a directory owned by a different Go module.
+func hasModuleManifest(entries []gomod.Entry) bool {
+	return slices.ContainsFunc(entries, func(entry gomod.Entry) bool {
+		return entry.Name == "go.mod" && !entry.Type.IsDir()
+	})
 }
 
 // copyFile streams one original source file through its digest into scratch.

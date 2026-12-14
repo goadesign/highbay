@@ -27,6 +27,8 @@ type (
 	goCommand struct {
 		// bin is the toolchain's go binary.
 		bin string
+		// modCache identifies which Go error locations belong to archives.
+		modCache string
 	}
 
 	// harnessTarget identifies the validated module inside compiler-owned
@@ -42,8 +44,8 @@ type (
 		contractPatterns []string
 		// agreedDeps records the design dependencies bound to the saved system contract.
 		agreedDeps map[string]string
-		// localDigests binds each staged replacement directory to its selected files.
-		localDigests map[string]string
+		// replacements owns the files selected from directory replacements.
+		replacements *replacementStage
 	}
 
 	// designLoad records the code selected by Go and the authored diagram
@@ -146,7 +148,7 @@ func prepareHarnessModule(
 		patterns = input.contractPatterns
 	}
 	loaded, err := gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-load.log"),
-		designModule, diagramModule, patterns...)
+		designModule, diagramModule, input.replacements, patterns...)
 	if err != nil {
 		return preparedHarness{}, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
 	}
@@ -174,7 +176,7 @@ func prepareHarnessModule(
 		// A Model call names the diagram package without importing it.
 		// Resolve those packages with the same toolchain and module graph.
 		loaded, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-model.log"),
-			designModule, diagramModule, append(patterns, diagramPattern)...)
+			designModule, diagramModule, input.replacements, append(patterns, diagramPattern)...)
 		if err != nil {
 			return preparedHarness{}, fmt.Errorf("load the authored Model packages: %w", err)
 		}
@@ -201,7 +203,7 @@ func prepareHarnessModule(
 		// relative paths. Its external dependencies are still version-checked.
 		delete(loaded.modules, input.suiteParent)
 	} else if requireSystemMatrix {
-		designDeps, err = designDependencyDigests(loaded.modules, targetModules, input.localDigests)
+		designDeps, err = designDependencyDigests(loaded.modules, targetModules, input.replacements.digests())
 		if err != nil {
 			return preparedHarness{}, err
 		}
@@ -302,7 +304,8 @@ func prepareHarnessModule(
 // so a go.mod or go.sum missing a dependency or a checksum is an error. It
 // parses source and resolves imports but compiles and runs nothing.
 func (g goCommand) loadDesign(
-	ctx context.Context, targetDir, logPath, designModule, diagramModule string, patterns ...string,
+	ctx context.Context, targetDir, logPath, designModule, diagramModule string,
+	replacements *replacementStage, patterns ...string,
 ) (designLoad, error) {
 	out := logPath + ".txt"
 	// Only the root design's transitive imports can register the validator.
@@ -312,6 +315,9 @@ func (g goCommand) loadDesign(
 	row := fmt.Sprintf(template, designModule+"/design", harnessModelPlugin)
 	args := []string{"list", "-mod=readonly", "-deps", "-f", row}
 	if err := g.runTo(ctx, targetDir, logPath, out, append(args, patterns...)...); err != nil {
+		if ctx.Err() == nil && replacements != nil {
+			err = errors.Join(err, replacements.archiveImportDiagnostic(g.modCache, targetDir, tail(logPath)))
+		}
 		return designLoad{}, err
 	}
 	raw, err := os.ReadFile(out)

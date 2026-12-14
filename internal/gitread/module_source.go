@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/gomod"
 )
 
 type (
@@ -53,21 +55,28 @@ func NewModuleSource(ctx context.Context, repo, prefix, commit string) *ModuleSo
 	return &ModuleSource{ctx: ctx, repo: repo, tree: commit, dirs: make(map[string]map[string]treeEntry)}
 }
 
-// ReadDir returns the direct file names in the named committed directory.
-// Subdirectories are traversed by their own names when the consumer needs them.
-func (s *ModuleSource) ReadDir(name string) ([]string, error) {
+// ReadDir returns the direct children of the named committed directory.
+func (s *ModuleSource) ReadDir(name string) ([]gomod.Entry, error) {
 	entries, err := s.readTree(name)
 	if err != nil {
 		return nil, err
 	}
-	var files []string
-	for name, entry := range entries {
-		if entry.mode != "040000" {
-			files = append(files, name)
+	children := make([]gomod.Entry, 0, len(entries))
+	for file, entry := range entries {
+		child := gomod.Entry{Name: file}
+		switch entry.mode {
+		case "040000":
+			child.Type = fs.ModeDir
+		case "100644", "100755":
+		case "120000":
+			child.Type = fs.ModeSymlink
+		default:
+			child.Type = fs.ModeIrregular
 		}
+		children = append(children, child)
 	}
-	slices.Sort(files)
-	return files, nil
+	slices.SortFunc(children, func(a, b gomod.Entry) int { return strings.Compare(a.Name, b.Name) })
+	return children, nil
 }
 
 // OpenFile streams the original bytes of one regular Git blob. Links,

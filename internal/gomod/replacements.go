@@ -6,6 +6,13 @@ import (
 	"strings"
 )
 
+// Entry identifies a direct child of a module source directory without
+// reading its contents or following a symbolic link.
+type Entry struct {
+	Name string
+	Type fs.FileMode
+}
+
 // EvaluatorDir is reserved for the temporary design evaluator.
 const EvaluatorDir = "highbay_designeval"
 

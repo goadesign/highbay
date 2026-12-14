@@ -51,8 +51,8 @@ func (s rootModuleSource) OpenFile(name string) (io.ReadCloser, error) {
 	return openCheckedFile(s.root, name, checked)
 }
 
-// ReadDir lists direct file names without following links to directories.
-func (s rootModuleSource) ReadDir(name string) ([]string, error) {
+// ReadDir lists direct children without following links to directories.
+func (s rootModuleSource) ReadDir(name string) ([]gomod.Entry, error) {
 	if err := checkSnapshotDirs(s.root, name, name); err != nil {
 		return nil, err
 	}
@@ -60,13 +60,11 @@ func (s rootModuleSource) ReadDir(name string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var files []string
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			files = append(files, entry.Name())
-		}
+	children := make([]gomod.Entry, len(entries))
+	for i, entry := range entries {
+		children[i] = gomod.Entry{Name: entry.Name(), Type: entry.Type()}
 	}
-	return files, nil
+	return children, nil
 }
 
 // OpenModuleRoot opens dir as an os.Root after checking that dir is not a

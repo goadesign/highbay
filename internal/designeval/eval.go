@@ -684,8 +684,8 @@ func runProgram(
 			return nil, err
 		}
 	}
-	input.localDigests = replacements.digests()
-	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
+	input.replacements = replacements
+	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go"), modCache: tc.modCache}
 	phase = phaseLoadModules
 	prepared, err := prepareHarnessModule(
 		ctx, gocmd, buildDir, logDir, input, evalMod, program, execution.requireSystemMatrix,

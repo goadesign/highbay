@@ -69,13 +69,13 @@ func verifySuiteDependencies(
 ) (map[string]string, error) {
 	loaded, err := gocmd.loadDesign(
 		ctx, targetDir, filepath.Join(logDir, "suite-design-deps.log"),
-		input.suiteParent, input.suiteParent, input.contractPatterns...,
+		input.suiteParent, input.suiteParent, input.replacements, input.contractPatterns...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("load the agreed system design from eval: %w", err)
 	}
 	delete(loaded.modules, input.suiteParent)
-	actual, err := designDependencyDigests(loaded.modules, resolved, input.localDigests)
+	actual, err := designDependencyDigests(loaded.modules, resolved, input.replacements.digests())
 	if err != nil {
 		return nil, err
 	}

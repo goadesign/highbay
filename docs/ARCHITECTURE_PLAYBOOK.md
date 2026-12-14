@@ -873,10 +873,11 @@ commit's inventory. A run then builds
 from the tests commit.
 
 For a replacement such as `replace example.com/shared => ./shared`, the
-evaluator streams the replacement manifests and the Go files of the selected
-packages from the owning repository snapshot into its build directory. It
-records a digest for each loaded replacement in `design_deps`. The test-writer and verifier read the
-same packages from the immutable build base when preparing the suite's parent.
+evaluator streams the replacement manifests, Go files, and embedded files of
+the selected packages from the repository snapshot into its build directory.
+It records a digest for each loaded replacement in `design_deps`. The Test
+Writer and verifier read the same files from the immutable build base when
+preparing the suite's parent.
 The suite can mirror the replacement as `replace example.com/shared => ../shared`.
 
 The build read returns `required_tests` for every caller, derived from its

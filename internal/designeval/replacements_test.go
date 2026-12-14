@@ -2,7 +2,10 @@
 package designeval
 
 import (
+	"archive/zip"
+	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -40,7 +43,17 @@ func TestStageLocalReplacementsSelectsBoundPackages(t *testing.T) {
 	write(replacementDir+"/go.mod", "module "+replacement+"\n")
 	write(protocolDir+"/go.mod", "module "+protocol+"\n")
 	write(protocolDir+"/protocol.go", "package protocol\n")
-	write(replacementDir+"/contract/contract.go", "package contract\n")
+	write(replacementDir+"/contract/contract.go", `package contract
+import "embed"
+//go:embed config.yaml templates/*.sql all:assets
+var data embed.FS
+`)
+	write(replacementDir+"/contract/config.yaml", "enabled: true\n")
+	write(replacementDir+"/contract/templates/query.sql", "SELECT 1\n")
+	write(replacementDir+"/contract/templates/ignored.txt", "ignored\n")
+	write(replacementDir+"/contract/assets/.hidden", "included by all:\n")
+	write(replacementDir+"/contract/assets/child/go.mod", "module example.com/embedded-child\n")
+	write(replacementDir+"/contract/assets/child/file.txt", "unrelated module\n")
 	write(replacementDir+"/contract/portable_plan9.go", "package plancontract\nimport _ "+strconv.Quote(replacement+"/portable")+"\n")
 	write(replacementDir+"/contract/generate.go", "//go:build ignore\n\npackage main\nimport _ "+strconv.Quote(replacement+"/unrelated")+"\n")
 	write(replacementDir+"/portable/portable.go", "package portable\n")
@@ -73,6 +86,11 @@ func TestStageLocalReplacementsSelectsBoundPackages(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, large, string(stagedLarge))
 	assert.FileExists(t, filepath.Join(dest, replacementDir, "portable/portable.go"))
+	assert.FileExists(t, filepath.Join(dest, replacementDir, "contract/config.yaml"))
+	assert.FileExists(t, filepath.Join(dest, replacementDir, "contract/templates/query.sql"))
+	assert.FileExists(t, filepath.Join(dest, replacementDir, "contract/assets/.hidden"))
+	assert.NoFileExists(t, filepath.Join(dest, replacementDir, "contract/templates/ignored.txt"))
+	assert.NoDirExists(t, filepath.Join(dest, replacementDir, "contract/assets/child"))
 	assert.NoFileExists(t, filepath.Join(dest, replacementDir, "contract/generate.go"))
 	assert.NoDirExists(t, filepath.Join(dest, replacementDir, "unrelated"))
 	assert.NoDirExists(t, filepath.Join(dest, replacementDir, "runtime"))
@@ -87,7 +105,78 @@ func TestStageLocalReplacementsSelectsBoundPackages(t *testing.T) {
 	dest, selected = stage()
 	assert.Equal(t, digest, selected.digests()[filepath.Join(dest, replacementDir)])
 	assert.NotEqual(t, protocolDigest, selected.digests()[filepath.Join(dest, protocolDir)])
-	write(replacementDir+"/contract/new.go", "package contract\nconst Added = true\n")
+	write(replacementDir+"/contract/config.yaml", "enabled: false\n")
 	dest, selected = stage()
 	assert.NotEqual(t, digest, selected.digests()[filepath.Join(dest, replacementDir)])
+}
+
+// TestLoadDesignExplainsArchiveImportsOfUnstagedReplacements uses a local
+// module proxy so Go reports the missing package from actual archive source.
+func TestLoadDesignExplainsArchiveImportsOfUnstagedReplacements(t *testing.T) {
+	const version = "v0.0.0"
+	const archiveModule = "example.com/archive"
+	const localModule = "example.com/platform"
+	const mainModule = "example.com/store"
+	proxy := t.TempDir()
+	versionDir := filepath.Join(proxy, archiveModule, "@v")
+	archiveManifest := "module " + archiveModule + "\n\ngo 1.24\n"
+	require.NoError(t, stageSnapshot(versionDir, map[string]string{
+		version + ".mod":  archiveManifest,
+		version + ".info": `{"Version":"v0.0.0","Time":"2020-01-01T00:00:00Z"}`,
+	}))
+	archiveFile, err := os.Create(filepath.Join(versionDir, version+".zip"))
+	require.NoError(t, err)
+	archive := zip.NewWriter(archiveFile)
+	for name, content := range map[string]string{
+		"go.mod":   archiveManifest,
+		"entry.go": "package archive\nimport _ \"" + localModule + "/contract\"\n",
+	} {
+		file, err := archive.Create(archiveModule + "@" + version + "/" + name)
+		require.NoError(t, err)
+		_, err = file.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, archive.Close())
+	require.NoError(t, archiveFile.Close())
+	modCache := t.TempDir()
+	t.Setenv("GOMODCACHE", modCache)
+	t.Setenv("GOPROXY", (&url.URL{Scheme: "file", Path: filepath.ToSlash(proxy)}).String())
+	t.Setenv("GOSUMDB", "off")
+	t.Setenv("GOPRIVATE", "")
+	t.Setenv("GONOPROXY", "")
+	t.Setenv("GONOSUMDB", "")
+	files := map[string]string{
+		"go.mod": "module " + mainModule + "\n\ngo 1.24\n" +
+			"require " + archiveModule + " " + version + "\n" +
+			"require " + localModule + " " + version + "\n" +
+			"replace " + localModule + " => ./platform\n",
+		"design/design.go": "package design\nimport _ \"" + archiveModule + "\"\n",
+	}
+	repo := t.TempDir()
+	require.NoError(t, stageSnapshot(repo, files))
+	require.NoError(t, stageSnapshot(repo, map[string]string{
+		"platform/go.mod":               "module " + localModule + "\n\ngo 1.24\n",
+		"platform/contract/contract.go": "package contract\n",
+	}))
+	goBin, err := exec.LookPath("go")
+	require.NoError(t, err)
+	gocmd := goCommand{bin: goBin, modCache: modCache}
+	require.NoError(t, gocmd.run(t.Context(), repo, filepath.Join(t.TempDir(), "tidy.log"), "mod", "tidy", "-modcacherw"))
+	sum, err := os.ReadFile(filepath.Join(repo, "go.sum"))
+	require.NoError(t, err)
+	files["go.sum"] = string(sum)
+	mod, err := validateSnapshot(files)
+	require.NoError(t, err)
+	root, err := os.OpenRoot(repo)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	target := t.TempDir()
+	require.NoError(t, stageSnapshot(target, files))
+	selected, err := stageLocalReplacements(t.Context(), target, mod, SourceFromRoot(root), files, []string{"./design/..."})
+	require.NoError(t, err)
+
+	_, err = gocmd.loadDesign(t.Context(), target, filepath.Join(t.TempDir(), "load.log"), mainModule, mainModule, selected, "./design/...")
+	require.Error(t, err)
+	assert.Contains(t, GenerationDiagnostic(err),
+		"example.com/archive imports example.com/platform/contract, which Highbay stages only when the main module or a local replacement imports it")
 }
