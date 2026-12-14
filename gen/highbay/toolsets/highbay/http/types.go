@@ -3039,6 +3039,20 @@ type (
 		// Commit currently inspected in the bound workspace.
 		Commit *RepositoryCommitTransport `json:"commit"`
 	}
+	// ClientPackageNamingTransport is the internal JSON transport type for ClientPackageNamingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ClientPackageNamingTransport struct {
+		// Display names of the external systems whose client package could not be
+		// named or collides.
+		SystemNames []string `json:"system_names"`
+		// Sorted keys of the services that call the named systems.
+		CallingServices []string `json:"calling_services"`
+		// Derived or attempted Go package name; absent when naming was never attempted
+		// because a clientPackage override was empty.
+		AttemptedPackage *string `json:"attempted_package,omitempty"`
+	}
 	// ConfirmedAnswerTransport is the internal JSON transport type for ConfirmedAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5004,6 +5018,8 @@ type (
 		FlowKey *string `json:"flow_key,omitempty"`
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string `json:"target_key,omitempty"`
+		// Structured naming failure; present exactly when code is client_package_name.
+		ClientPackage *ClientPackageNamingTransport `json:"client_package,omitempty"`
 		// Plain-English explanation and fix guidance.
 		Message *string `json:"message"`
 	}

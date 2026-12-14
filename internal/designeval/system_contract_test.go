@@ -242,3 +242,28 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	withGenChanged.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v2", "ServiceGenerated:correlator": "corr-v1"}
 	assert.Equal(t, []string{"intake"}, AffectedServices(withGenBefore, withGenChanged, beforeFiles, beforeFiles, nil))
 }
+
+func TestAuthoredServiceChanges(t *testing.T) {
+	t.Parallel()
+
+	changes := AuthoredServiceChanges(
+		[]string{"commander", "intake", "correlator"},
+		[]string{
+			"docs/design/commander.md",
+			"services/intake/design/design.go",
+			"services/commander/design/design.go",
+			"design/design.go",
+			"services/unknown/design/design.go",
+			"docs/design/unknown.md",
+			"docs/design/index.md",
+		},
+	)
+	assert.Equal(t, []ServiceChange{
+		{ServiceKey: "commander"},
+		{ServiceKey: "intake"},
+	}, changes,
+		"a service design change wins over its specification-only change; shared and unknown paths attribute nowhere")
+	assert.Equal(t, []ServiceChange{
+		{ServiceKey: "correlator", SpecificationOnly: true},
+	}, AuthoredServiceChanges([]string{"correlator"}, []string{"docs/design/correlator.md"}))
+}

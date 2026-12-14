@@ -18900,6 +18900,28 @@ func unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
 	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = unmarshalClientPackageNamingResponseBodyToHighbayClientPackageNaming(v.ClientPackage)
+	}
+
+	return res
+}
+
+// unmarshalClientPackageNamingResponseBodyToHighbayClientPackageNaming builds
+// a value of type *highbay.ClientPackageNaming from a value of type
+// *ClientPackageNamingResponseBody.
+func unmarshalClientPackageNamingResponseBodyToHighbayClientPackageNaming(v *ClientPackageNamingResponseBody) *highbay.ClientPackageNaming {
+	res := &highbay.ClientPackageNaming{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
 
 	return res
 }

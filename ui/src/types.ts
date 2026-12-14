@@ -315,6 +315,12 @@ export interface CheckOutputPage {
   text: string;
 }
 
+export interface ClientPackageNaming {
+  attempted_package?: string;
+  calling_services: string[];
+  system_names: string[];
+}
+
 export interface ConfigureModelPayload {
   gateway_addr?: string;
   model_name?: string;
@@ -796,7 +802,7 @@ export interface RepositoryDocumentCatalog {
 }
 
 export interface RepositoryFinding {
-  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "custom_service_wiring" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
+  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
   detail: string;
   severity: "blocker" | "warning" | "info";
   title: string;
@@ -1150,7 +1156,8 @@ export interface StudioDecisionOption {
 }
 
 export interface StudioDesignDiagnostic {
-  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "service_location";
+  client_package?: ClientPackageNaming;
+  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
   file?: string;
   flow_key?: string;
   line?: number;
@@ -4923,6 +4930,31 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ClientPackageNaming": {
+    "type": "object",
+    "required": [
+      "system_names",
+      "calling_services"
+    ],
+    "properties": {
+      "attempted_package": {
+        "type": "string"
+      },
+      "calling_services": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "system_names": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
   "ConfigureModelPayload": {
     "type": "object",
     "properties": {
@@ -8005,7 +8037,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "non_highbay_eval_dir",
           "unadopted_go_services",
           "missing_golden_path_assets",
-          "custom_service_wiring",
           "existing_git_head_on_new",
           "unreadable_go_mod",
           "missing_go_mod",
@@ -9614,6 +9645,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "message"
     ],
     "properties": {
+      "client_package": {
+        "$ref": "#/$defs/ClientPackageNaming"
+      },
       "code": {
         "type": "string",
         "enum": [
@@ -9624,6 +9658,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "option_mismatch",
           "missing_doc_anchor",
           "missing_service_doc",
+          "client_package_name",
           "service_location"
         ]
       },

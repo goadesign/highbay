@@ -3270,8 +3270,8 @@ func ValidateBeginChangeResultRepositoryFindingTransport(value *BeginChangeResul
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "custom_service_wiring" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
 		}
 	}
 	if value.Severity != nil {
@@ -3698,8 +3698,8 @@ func ValidateBeginMigrationChangeResultRepositoryFindingTransport(value *BeginMi
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "custom_service_wiring" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
 		}
 	}
 	if value.Severity != nil {
@@ -10542,8 +10542,8 @@ func ValidateGetBriefResultRepositoryFindingTransport(value *GetBriefResultRepos
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "custom_service_wiring" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
 		}
 	}
 	if value.Severity != nil {
@@ -17610,6 +17610,32 @@ func ValidateGetStoryRefreshResultChangeRevisionTransport(value *GetStoryRefresh
 	return err
 }
 
+// GetStoryRefreshResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateGetStoryRefreshResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultClientPackageNamingTransport(value *GetStoryRefreshResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return err
+}
+
 // GetStoryRefreshResultDecisionAssessmentTransport stores JSON fields until they have been validated.
 type GetStoryRefreshResultDecisionAssessmentTransport struct {
 	// How a Decision stands in this design.
@@ -18058,6 +18084,8 @@ type GetStoryRefreshResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *GetStoryRefreshResultClientPackageNamingTransport `json:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -18074,8 +18102,8 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -18086,6 +18114,11 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateGetStoryRefreshResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Message != nil {
@@ -18337,6 +18370,32 @@ func ValidateGetStudioSnapshotResultChangeRevisionTransport(value *GetStudioSnap
 	}
 	if value.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultClientPackageNamingTransport(value *GetStudioSnapshotResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
 	}
 	return err
 }
@@ -19780,6 +19839,8 @@ type GetStudioSnapshotResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *GetStudioSnapshotResultClientPackageNamingTransport `json:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -19796,8 +19857,8 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticTransport(value *GetSt
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -19808,6 +19869,11 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticTransport(value *GetSt
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateGetStudioSnapshotResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Message != nil {
@@ -29176,6 +29242,32 @@ func ValidateRefreshStoryResultChangeRevisionTransport(value *RefreshStoryResult
 	return err
 }
 
+// RefreshStoryResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type RefreshStoryResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateRefreshStoryResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultClientPackageNamingTransport(value *RefreshStoryResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return err
+}
+
 // RefreshStoryResultDecisionAssessmentTransport stores JSON fields until they have been validated.
 type RefreshStoryResultDecisionAssessmentTransport struct {
 	// How a Decision stands in this design.
@@ -29624,6 +29716,8 @@ type RefreshStoryResultStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *RefreshStoryResultClientPackageNamingTransport `json:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -29640,8 +29734,8 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -29652,6 +29746,11 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateRefreshStoryResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Message != nil {
@@ -61231,6 +61330,54 @@ func encodeChooseServiceToGetBriefResultChooseServiceTransport(v *highbay.Choose
 	return res
 }
 
+func encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *GetStoryRefreshResultClientPackageNamingTransport {
+	res := &GetStoryRefreshResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
+func encodeClientPackageNamingToGetStudioSnapshotResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *GetStudioSnapshotResultClientPackageNamingTransport {
+	res := &GetStudioSnapshotResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
+func encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *RefreshStoryResultClientPackageNamingTransport {
+	res := &RefreshStoryResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
 func encodeConfirmedAnswerToGetBuildResultConfirmedAnswerTransport(v *highbay.ConfirmedAnswer) *GetBuildResultConfirmedAnswerTransport {
 	res := &GetBuildResultConfirmedAnswerTransport{
 		ID:       &v.ID,
@@ -75166,6 +75313,9 @@ func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTr
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTransport(v.ClientPackage)
+	}
 
 	return res
 }
@@ -75179,6 +75329,9 @@ func encodeStudioDesignDiagnosticToGetStudioSnapshotResultStudioDesignDiagnostic
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToGetStudioSnapshotResultClientPackageNamingTransport(v.ClientPackage)
+	}
 
 	return res
 }
@@ -75191,6 +75344,9 @@ func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTrans
 		FlowKey:   v.FlowKey,
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
+	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v.ClientPackage)
 	}
 
 	return res

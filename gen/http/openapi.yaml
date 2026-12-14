@@ -9051,15 +9051,15 @@ definitions:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dirty: true
                     findings:
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -9673,15 +9673,15 @@ definitions:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dirty: true
                     findings:
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
@@ -19628,6 +19628,48 @@ definitions:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
         required:
             - commit
+    ClientPackageNaming:
+        title: ClientPackageNaming
+        type: object
+        properties:
+            attempted_package:
+                type: string
+                description: Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.
+                example: Ut necessitatibus exercitationem tempore totam qui aut.
+            calling_services:
+                type: array
+                items:
+                    type: string
+                    example: Quisquam reprehenderit natus rerum eaque blanditiis.
+                description: Sorted keys of the services that call the named systems.
+                example:
+                    - Quisquam reprehenderit natus rerum eaque blanditiis.
+                    - Perspiciatis impedit.
+                    - Id quis aut modi ea et iusto.
+            system_names:
+                type: array
+                items:
+                    type: string
+                    example: Eveniet omnis explicabo repudiandae non ea vero.
+                description: Display names of the external systems whose client package could not be named or collides.
+                example:
+                    - Eveniet omnis explicabo repudiandae non ea vero.
+                    - Quidem dicta nemo.
+                    - Exercitationem velit aliquid.
+        description: Structured client package naming failure, present exactly when a diagnostic's code is client_package_name.
+        example:
+            attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+            calling_services:
+                - Quisquam reprehenderit natus rerum eaque blanditiis.
+                - Perspiciatis impedit.
+                - Id quis aut modi ea et iusto.
+            system_names:
+                - Eveniet omnis explicabo repudiandae non ea vero.
+                - Quidem dicta nemo.
+                - Exercitationem velit aliquid.
+        required:
+            - system_names
+            - calling_services
     ConfigureModelPayload:
         title: ConfigureModelPayload
         type: object
@@ -50511,7 +50553,7 @@ definitions:
             code:
                 type: string
                 description: Stable name of the observed condition.
-                example: local_replace
+                example: non_highbay_eval_dir
                 enum:
                     - no_git_head
                     - uncommitted_changes
@@ -50526,7 +50568,6 @@ definitions:
                     - non_highbay_eval_dir
                     - unadopted_go_services
                     - missing_golden_path_assets
-                    - custom_service_wiring
                     - existing_git_head_on_new
                     - unreadable_go_mod
                     - missing_go_mod
@@ -50550,7 +50591,7 @@ definitions:
                 example: Labore sed voluptatum et.
         description: A finding from inspection of the selected repository.
         example:
-            code: local_replace
+            code: non_highbay_eval_dir
             detail: Dolores dolorem nesciunt dicta.
             severity: info
             title: Labore sed voluptatum et.
@@ -50589,15 +50630,15 @@ definitions:
                     $ref: '#/definitions/RepositoryFinding'
                 description: Observed findings that affect the next step, in inspection order.
                 example:
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
@@ -50627,15 +50668,15 @@ definitions:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             dirty: true
             findings:
-                - code: local_replace
+                - code: non_highbay_eval_dir
                   detail: Dolores dolorem nesciunt dicta.
                   severity: info
                   title: Labore sed voluptatum et.
-                - code: local_replace
+                - code: non_highbay_eval_dir
                   detail: Dolores dolorem nesciunt dicta.
                   severity: info
                   title: Labore sed voluptatum et.
-                - code: local_replace
+                - code: non_highbay_eval_dir
                   detail: Dolores dolorem nesciunt dicta.
                   severity: info
                   title: Labore sed voluptatum et.
@@ -53525,13 +53566,33 @@ definitions:
                     $ref: '#/definitions/StudioDesignDiagnostic'
                 description: Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.
                 example:
-                    - code: missing_service_doc
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: missing_service_doc
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -55072,13 +55133,33 @@ definitions:
                   key: "2"
             diagnostic: Consequatur minima temporibus enim minima consectetur.
             diagnostics:
-                - code: missing_service_doc
+                - client_package:
+                    attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                    calling_services:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                    system_names:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
                   target_key: Assumenda cum consequuntur quis.
-                - code: missing_service_doc
+                - client_package:
+                    attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                    calling_services:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                    system_names:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -58968,6 +59049,8 @@ definitions:
         title: StudioDesignDiagnostic
         type: object
         properties:
+            client_package:
+                $ref: '#/definitions/ClientPackageNaming'
             code:
                 type: string
                 description: Diagnostic category.
@@ -58980,6 +59063,7 @@ definitions:
                     - option_mismatch
                     - missing_doc_anchor
                     - missing_service_doc
+                    - client_package_name
                     - service_location
             file:
                 type: string
@@ -59007,6 +59091,16 @@ definitions:
                 example: Assumenda cum consequuntur quis.
         description: Issue found while checking how the system design fits together or what its architecture views describe.
         example:
+            client_package:
+                attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                calling_services:
+                    - Quisquam reprehenderit natus rerum eaque blanditiis.
+                    - Perspiciatis impedit.
+                    - Id quis aut modi ea et iusto.
+                system_names:
+                    - Eveniet omnis explicabo repudiandae non ea vero.
+                    - Quidem dicta nemo.
+                    - Exercitationem velit aliquid.
             code: missing_service_doc
             file: Quo rerum repudiandae.
             flow_key: ddh
@@ -62948,25 +63042,65 @@ definitions:
                     $ref: '#/definitions/StudioDesignDiagnostic'
                 description: Structured system design evaluation diagnostics.
                 example:
-                    - code: missing_service_doc
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: missing_service_doc
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: missing_service_doc
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
                       target_key: Assumenda cum consequuntur quis.
-                    - code: missing_service_doc
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -66226,25 +66360,65 @@ definitions:
                     In mollitia eos distinctio ut.: Provident soluta ea asperiores qui.
                     Ut blanditiis sed enim veritatis doloremque dolorum.: Animi earum et qui.
             diagnostics:
-                - code: missing_service_doc
+                - client_package:
+                    attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                    calling_services:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                    system_names:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
                   target_key: Assumenda cum consequuntur quis.
-                - code: missing_service_doc
+                - client_package:
+                    attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                    calling_services:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                    system_names:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
                   target_key: Assumenda cum consequuntur quis.
-                - code: missing_service_doc
+                - client_package:
+                    attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                    calling_services:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                    system_names:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
                   target_key: Assumenda cum consequuntur quis.
-                - code: missing_service_doc
+                - client_package:
+                    attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                    calling_services:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                    system_names:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -81655,15 +81829,15 @@ definitions:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 dirty: true
                 findings:
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: local_replace
+                    - code: non_highbay_eval_dir
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
@@ -82696,15 +82870,15 @@ definitions:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     dirty: true
                     findings:
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: local_replace
+                        - code: non_highbay_eval_dir
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.

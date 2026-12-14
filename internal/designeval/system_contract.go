@@ -103,7 +103,7 @@ type (
 
 		// Diagnostics lists all structured 4-layer evaluation diagnostics
 		// (compile_error, unresolved_key, missing_c4_edge, option_mismatch,
-		// missing_doc_anchor, missing_service_doc).
+		// missing_doc_anchor, missing_service_doc, client_package_name).
 		Diagnostics []*genhighbay.StudioDesignDiagnostic `json:"diagnostics,omitempty"`
 	}
 
@@ -353,6 +353,42 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 		}
 	}
 
+	result := make([]ServiceChange, 0, len(changes))
+	for _, svc := range slices.Sorted(maps.Keys(changes)) {
+		result = append(result, changes[svc])
+	}
+	return result
+}
+
+// AuthoredServiceChanges attributes changed authored paths to the services
+// that declare them, for a baseline whose authored sources were saved but
+// whose evaluation failed, so no contract comparison exists. A service is
+// affected when its own design files (services/<svc>/design/**) changed;
+// its specification file alone (docs/design/<svc>.md) is a
+// specification-only change. Shared files attribute to no single service.
+func AuthoredServiceChanges(services []string, paths []string) []ServiceChange {
+	known := make(map[string]bool, len(services))
+	for _, svc := range services {
+		known[svc] = true
+	}
+	changes := make(map[string]ServiceChange)
+	for _, p := range paths {
+		parts := strings.Split(p, "/")
+		switch {
+		case authoredServiceKey(p) != "":
+			svc := authoredServiceKey(p)
+			if known[svc] {
+				changes[svc] = ServiceChange{ServiceKey: svc}
+			}
+		case len(parts) == 3 && parts[0] == "docs" && parts[1] == "design" && strings.HasSuffix(parts[2], ".md"):
+			svc := strings.TrimSuffix(parts[2], ".md")
+			if known[svc] {
+				if _, affected := changes[svc]; !affected {
+					changes[svc] = ServiceChange{ServiceKey: svc, SpecificationOnly: true}
+				}
+			}
+		}
+	}
 	result := make([]ServiceChange, 0, len(changes))
 	for _, svc := range slices.Sorted(maps.Keys(changes)) {
 		result = append(result, changes[svc])
