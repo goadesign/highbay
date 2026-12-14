@@ -163,7 +163,7 @@ function StartupResourceDetails({ resource, title }: { resource: StartupResource
       <React.Fragment key={fact.key}><dt>{fact.label}</dt><dd><StartupFieldValue fact={fact} /></dd></React.Fragment>
     ))}
     {environment.length === 0 ? null : <>
-      <dt>Environment</dt><dd>
+      <dt className="startup-environment-label">Environment</dt><dd>
         <ul>{environment.map((fact) => (
           <li key={fact.key}><code>{fact.label}</code> · <StartupFieldValue fact={fact} /></li>
         ))}</ul>

@@ -247,6 +247,7 @@
   margin-block-start: var(--s1);
   padding: 0;
   border: 0;
+  box-shadow: none;
   background: transparent;
   color: var(--text);
 }
@@ -270,6 +271,14 @@
   .startup-change-card .startup-resource-details {
     grid-template-columns: 104px minmax(0, 1fr) 104px minmax(0, 1fr);
     column-gap: 14px;
+  }
+
+  .startup-change-card .startup-environment-label {
+    grid-column-start: 1;
+  }
+
+  .startup-change-card .startup-environment-label + dd {
+    grid-column: 2 / -1;
   }
 }
 
