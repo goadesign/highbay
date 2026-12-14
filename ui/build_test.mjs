@@ -4745,6 +4745,21 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     referenceChildren.some((el) => React.isValidElement(el) && el.props.id === "workspace-reference"),
     false, "the reference modal is gone");
 
+  // Baseline check output docks as a side detail pane beside the Work
+  // column with an Expand action, never a modal dialog.
+  const { BaselineOutputDialog } = bundleModule("src/features/project/adoption-panel.tsx");
+  const baselineHtml = renderToStaticMarkup(React.createElement(BaselineOutputDialog, {
+    output: {
+      open: true, title: "Baseline check output", opID: "op-1", loading: false,
+      text: "go test ok", capturedBytes: 10, droppedBytes: 0, error: null,
+    },
+    disabled: false, onClose: () => {}, onLoadMore: () => {},
+  }));
+  assert.ok(baselineHtml.includes('data-place="side"'), baselineHtml);
+  assert.ok(baselineHtml.includes('class="dp-expand">Expand<'), baselineHtml);
+  assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
+  assert.equal(baselineHtml.includes('role="dialog"'), false);
+
   // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
   const sentTrialCalls = [];

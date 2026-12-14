@@ -144,6 +144,7 @@ export function WorkspaceAdoptionCards({
           primaryBaselineAction={primaryBaselineAction}
           hideServiceNotice={options?.hideServiceNotice}
           requestSaved={options?.requestSaved}
+          outputOpen={adoption.state.output.open && adoption.state.output.opID === workspaceAdoption.baseline?.op_id}
           placement={options?.placement}
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}

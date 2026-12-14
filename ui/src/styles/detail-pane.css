@@ -120,6 +120,13 @@
   margin-right: min(480px, 100vw);
 }
 
+/* Baseline output docks beside the Work column (760 px, centred): the
+   column slides left by transform just enough to keep a 24 px gutter
+   before the pane; it is never resized. */
+#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) .workspace-main[data-layout="project"] {
+  transform: translateX(calc(-1 * max(0px, calc(min(480px, 100vw) + 24px - (100vw - min(760px, 100vw)) / 2))));
+}
+
 .dp[data-place="overlay"] {
   position: absolute;
   top: 0;

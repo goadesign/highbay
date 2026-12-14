@@ -1,7 +1,7 @@
 // Discover summary, readiness findings, baseline test controls, per-request
-// service selector, and captured check-output dialog for existing repositories.
-import React, { useId } from "react";
-import { Badge, Button, ModalDialog, PillSwitch, Select } from "../../ui";
+// service selector, and captured check-output pane for existing repositories.
+import React, { useEffect, useId, useState } from "react";
+import { Badge, Button, DetailPane, PillSwitch, Select } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAdoption } from "../../types";
 import {
@@ -21,6 +21,7 @@ interface AdoptionPanelProps {
   primaryBaselineAction?: boolean;
   hideServiceNotice?: boolean;
   requestSaved?: boolean;
+  outputOpen?: boolean;
   placement?: "above" | "below";
   onRunBaseline: (commit: string) => void;
   onStartRepair?: (commit: string) => void;
@@ -41,6 +42,7 @@ export function AdoptionPanel({
   primaryBaselineAction = false,
   hideServiceNotice = false,
   requestSaved = false,
+  outputOpen = false,
   placement = "above",
   onRunBaseline,
   onStartRepair,
@@ -143,6 +145,7 @@ export function AdoptionPanel({
               <Button
                 variant={next === "fix_tests" ? "secondary" : "ghost"}
                 disabled={disabled}
+                aria-pressed={outputOpen || undefined}
                 onClick={() => onOpenOutput(baseline.op_id, "Baseline check output")}
               >
                 {baseline.state === "tests_failed" ? "View test output" : "View check output"}
@@ -301,37 +304,52 @@ interface BaselineOutputDialogProps {
   onLoadMore: () => void;
 }
 
-// BaselineOutputDialog displays bounded pages of captured baseline check output.
+// BaselineOutputDialog displays bounded pages of captured baseline check
+// output in a detail pane docked beside the Work column (which slides by
+// transform, never resized; see detail-pane.css). Expand widens the pane to
+// the full sheet place for long logs; Collapse returns it to the side.
 export function BaselineOutputDialog({ output, disabled, onClose, onLoadMore }: BaselineOutputDialogProps) {
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!output.open) setExpanded(false);
+  }, [output.open]);
+  if (!output.open) return null;
   return (
-    <ModalDialog
-      id="workspace-baseline-output"
-      open={output.open}
-      title={output.title}
-      variant="sheet"
-      onClose={onClose}
-    >
-      {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
-      {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
-        <p className="adoption-output-meta">
-          Captured {formatBytes(output.capturedBytes)}
-          {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
-        </p>
-      ) : null}
-      {output.loading && output.text === "" ? (
-        <p role="status">Loading check output…</p>
-      ) : output.text !== "" ? (
-        <pre className="adoption-output-pre">{output.text}</pre>
-      ) : output.error === null ? (
-        <p className="adoption-baseline-copy">No output was captured for this check.</p>
-      ) : null}
-      {output.nextCursor !== undefined ? (
-        <div className="adoption-actions">
-          <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
-            {output.loading ? "Loading…" : "Load more output"}
-          </Button>
-        </div>
-      ) : null}
-    </ModalDialog>
+    <div data-baseline-output>
+      <DetailPane
+        place={expanded ? "sheet" : "side"}
+        title={output.title}
+        returnTo="your tests"
+        onExpand={expanded ? undefined : () => setExpanded(true)}
+        onClose={onClose}
+      >
+        {expanded ? (
+          <div className="adoption-actions">
+            <Button variant="ghost" onClick={() => setExpanded(false)}>Collapse</Button>
+          </div>
+        ) : null}
+        {output.error !== null ? <p className="workspace-error" role="alert">{output.error}</p> : null}
+        {output.capturedBytes > 0 || output.droppedBytes > 0 ? (
+          <p className="adoption-output-meta">
+            Captured {formatBytes(output.capturedBytes)}
+            {output.droppedBytes > 0 ? ` (${formatBytes(output.droppedBytes)} truncated)` : ""}.
+          </p>
+        ) : null}
+        {output.loading && output.text === "" ? (
+          <p role="status">Loading check output…</p>
+        ) : output.text !== "" ? (
+          <pre className="adoption-output-pre" tabIndex={0}>{output.text}</pre>
+        ) : output.error === null ? (
+          <p className="adoption-baseline-copy">No output was captured for this check.</p>
+        ) : null}
+        {output.nextCursor !== undefined ? (
+          <div className="adoption-actions">
+            <Button variant="secondary" disabled={disabled || output.loading} onClick={onLoadMore}>
+              {output.loading ? "Loading…" : "Load more output"}
+            </Button>
+          </div>
+        ) : null}
+      </DetailPane>
+    </div>
   );
 }
