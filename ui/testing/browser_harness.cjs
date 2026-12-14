@@ -994,13 +994,22 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   const otherPortStorage = await evaluate(otherPortTab, "localStorage.length");
   await dt.send("Target.closeTarget", { targetId: otherPortTab.targetId });
 
+  // Opening the other-port tab hid the workspace tab, and the page pauses
+  // following while hidden, so bring it back to the front and prove it is
+  // visible before typing the draft the restart must preserve.
+  await views.dt.send("Page.bringToFront", {}, views.sessionId);
+  if ((await until(views, "document.visibilityState === 'visible'")).timed_out) {
+    throw new Error("The workspace tab stayed hidden after the other-port tab closed");
+  }
+
   await evaluate(views, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Draft to recover after restart");
     field.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   })()`);
-  await fetch(input.origin + "/__test/restart", { method: "POST" });
+  const restart = await fetch(input.origin + "/__test/restart", { method: "POST" });
+  if (restart.status !== 204) throw new Error("The test restart returned " + restart.status + " instead of 204");
   const ended = await until(views, "document.getElementById('highbay-session-ended-edits')?.textContent === 'Draft to recover after restart'");
   if (ended.timed_out) throw new Error("An already open page did not preserve the draft after the project rejected its session");
   const recoveryLink = await mintLink();
