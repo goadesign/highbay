@@ -320,7 +320,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	defer span.End()
 	snap, err := c.waitForTestWriterWork(ctx, principal)
 	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if ctx.Err() != nil {
 			return nil, err
 		}
 		return nil, recordBuildError(span, err, "derive test writer work")
