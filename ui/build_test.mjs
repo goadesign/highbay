@@ -9242,13 +9242,20 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-count-bump",
     "highbay-check-settle",
     "highbay-pane-in",
+    // The rail pane's top travels on the window scroll timeline between
+    // its measured resting position and the app bar (detail-pane.tsx
+    // records the resting top; no scroll listener runs). top is the one
+    // permitted layout property: the timeline runs on the compositor
+    // clock and the pane is fixed, so no other element relayouts.
+    "dp-rail-top",
   ];
   const composited = new Set(["opacity", "transform", "translate", "rotate", "scale"]);
   const embeddedKeyframes = [];
   postcss.parse(css).walkAtRules("keyframes", (keyframes) => {
     embeddedKeyframes.push(keyframes.params);
     keyframes.walkDecls(({ prop }) => {
-      assert.ok(composited.has(prop), `${keyframes.params} animates ${prop}`);
+      assert.ok(composited.has(prop) || (keyframes.params === "dp-rail-top" && prop === "top"),
+        `${keyframes.params} animates ${prop}`);
     });
   });
   assert.deepEqual(embeddedKeyframes.sort(), expectedKeyframes.sort());
