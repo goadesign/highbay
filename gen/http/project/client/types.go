@@ -1216,13 +1216,14 @@ func NewBrowserLinkUnprocessable(body *BrowserLinkUnprocessableResponseBody) *go
 
 // NewExchangeBrowserLinkBrowserSessionCreated builds a "project" service
 // "exchange_browser_link" endpoint result from a HTTP "Created" response.
-func NewExchangeBrowserLinkBrowserSessionCreated(body *ExchangeBrowserLinkResponseBody) *project.BrowserSession {
+func NewExchangeBrowserLinkBrowserSessionCreated(body *ExchangeBrowserLinkResponseBody, draftScope string) *project.BrowserSession {
 	v := &project.BrowserSession{
 		Session:     *body.Session,
 		ProjectName: *body.ProjectName,
 		Version:     *body.Version,
 		UIBuild:     *body.UIBuild,
 	}
+	v.DraftScope = draftScope
 
 	return v
 }
@@ -1259,13 +1260,14 @@ func NewExchangeBrowserLinkUnprocessable(body *ExchangeBrowserLinkUnprocessableR
 
 // NewGetBrowserSessionBrowserSessionOK builds a "project" service
 // "get_browser_session" endpoint result from a HTTP "OK" response.
-func NewGetBrowserSessionBrowserSessionOK(body *GetBrowserSessionResponseBody) *project.BrowserSession {
+func NewGetBrowserSessionBrowserSessionOK(body *GetBrowserSessionResponseBody, draftScope string) *project.BrowserSession {
 	v := &project.BrowserSession{
 		Session:     *body.Session,
 		ProjectName: *body.ProjectName,
 		Version:     *body.Version,
 		UIBuild:     *body.UIBuild,
 	}
+	v.DraftScope = draftScope
 
 	return v
 }

@@ -1160,8 +1160,11 @@ digest of the page the server serves. The browser stores the session in
 origin-scoped local storage and sends `Authorization: Bearer <session>`. On
 reload or when a second tab opens, `GET /project/browser-session`
 (`get_browser_session`) validates that credential and returns the same
-fields; the page compares `ui_build` to notice a new page after a restart. An
-invalid credential returns `401`. Coding agents authenticate with their own
+fields. Both successful responses include the `Highbay-Draft-Scope` header,
+an opaque 64-character lowercase hexadecimal value that identifies the
+project's browser drafts across restarts. It grants no access. The page
+compares `ui_build` to notice a new page after a restart. An invalid
+credential returns `401`. Coding agents authenticate with their own
 role's bearer credential.
 
 <a id="get_update_status-and-apply_update"></a>
@@ -4492,9 +4495,13 @@ brief was saved. After a lost reply it can recover the brief with
 [`recover_brief_submission`](#recover_brief_submission).
 
 When the connection goes away, the workspace keeps the visible draft and
-reads fresh project state before enabling writes. A fresh sign-in link in
-the same tab can open a new session while keeping the draft. The page
-asks the browser to confirm leaving while unsent words remain.
+reads fresh project state before enabling writes. Open a fresh sign-in link
+in a new tab in the same browser to reconnect the original tab with its
+unsent text and selected files. Opening a link for another project in the
+original workspace offers **Open in new tab** or **Stay on this page**.
+Neither choice sends your drafts. Document edits awaiting a save stay
+paused until you edit again or choose **Save edits**. The page asks the
+browser to confirm leaving while unsent work remains.
 
 **Needs you** lists proposals, questions, agent requests, and passing
 verifications awaiting review. A proposal blocked on work the team owes

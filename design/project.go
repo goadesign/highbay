@@ -52,11 +52,15 @@ var ProjectStatus = Type("ProjectStatus", func() {
 	Required("project_name", "directory", "team", "stage", "change_id", "change_title", "attention", "roles")
 })
 
-// BrowserSession returns the origin-scoped Bearer session credential, project name, and UI/server build metadata.
+// BrowserSession identifies the project that owns the page's drafts independently
+// of the bearer credential that authenticates this browser session.
 var BrowserSession = Type("BrowserSession", func() {
 	Description("Authenticated browser session credential, project folder name, server version, and inline UI script digest for this origin.")
 	Attribute("session", String, "Bearer session credential stored in origin-scoped localStorage and sent in Authorization: Bearer.", func() {
 		MinLength(16)
+	})
+	Attribute("draft_scope", String, "Opaque identifier for this project's browser drafts. It survives restarts and never authenticates a request.", func() {
+		Pattern("^[a-f0-9]{64}$")
 	})
 	Attribute("project_name", String, "Base name of the physical project folder, without its path, for this page session.", func() {
 		MinLength(1)
@@ -67,7 +71,7 @@ var BrowserSession = Type("BrowserSession", func() {
 	Attribute("ui_build", String, "Base64 SHA-256 digest of the inline /views bundle served by this running server, allowing open tabs to detect UI changes across server restarts.", func() {
 		MinLength(1)
 	})
-	Required("session", "project_name", "version", "ui_build")
+	Required("session", "draft_scope", "project_name", "version", "ui_build")
 })
 
 // UpdateStatusResult reports whether a newer Highbay release is available and whether this server can install it in place.
@@ -205,21 +209,24 @@ var _ = Service("project", func() {
 		HTTP(func() { POST("/browser-link"); Response(StatusCreated) })
 	})
 	Method("exchange_browser_link", func() {
-		Description("The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential and project folder name.")
+		Description("The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential, project draft scope, and project folder name.")
 		Payload(func() {
 			Attribute("link", String, "Unexpired single-use link value.", func() { MinLength(1); MaxLength(256) })
 			Required("link")
 		})
 		Result(BrowserSession)
-		HTTP(func() { POST("/browser-session"); Response(StatusCreated) })
+		HTTP(func() {
+			POST("/browser-session")
+			Response(StatusCreated, func() { Header("draft_scope:Highbay-Draft-Scope") })
+		})
 	})
 	Method("get_browser_session", func() {
-		Description("Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project folder name, server version, and UI bundle digest.")
+		Description("Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project draft scope, project folder name, server version, and UI bundle digest.")
 		Result(BrowserSession)
 		Error("unauthorized", ErrorResult, "The browser session credential is missing or no longer valid.")
 		HTTP(func() {
 			GET("/browser-session")
-			Response(StatusOK)
+			Response(StatusOK, func() { Header("draft_scope:Highbay-Draft-Scope") })
 			Response("unauthorized", StatusUnauthorized)
 		})
 	})

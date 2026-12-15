@@ -158,8 +158,6 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   attachment.dispatchEvent(new page.win.Event("change", { bubbles: true }));
   await until(() => page.text(".brief-files").includes(file.name), "the draft attachment did not appear");
   page.win.location.hash = "link=" + input.first;
-  await until(() => page.$("#highbay-open-pending-link"), "the replacement link did not ask before opening");
-  page.$("#highbay-open-pending-link").click();
   await until(() => page.sent("POST", "/project/browser-session").some((r, index) => index === 1 && r.status === 422),
     "the used replacement link did not reach the server");
   await until(() => !page.$("#highbay-pending-link"), "the refused replacement did not finish");
@@ -188,7 +186,9 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   const newerToken = siblingFresh.win.localStorage.getItem("highbay.session");
   staleTab.win.localStorage.setItem("highbay.session", newerToken);
   staleTab.setHidden(false);
-  await until(() => staleTab.$("#highbay-session-ended"), "the stale tab did not end its rejected session");
+  await until(() => staleTab.sent("GET", "/project/browser-session").some((r) =>
+    r.status === 200 && r.headers.Authorization === "Bearer " + newerToken) && !staleTab.$("#highbay-session-ended"),
+    "the stale tab did not recover through the newer session");
   expect(staleTab.win.localStorage.getItem("highbay.session") === newerToken, "staleTab 401 erased the sibling tab's newer stored session");
   staleTab.close();
   siblingFresh.close();
@@ -206,17 +206,16 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   field.focus();
   field.setSelectionRange(2, 8);
   page.win.location.hash = "link=" + fresh;
-  await until(() => page.$("#highbay-pending-link") && page.win.location.hash === "", "a new same-tab link was not scrubbed and deferred");
+  await until(() => page.win.location.hash === "" && page.sent("POST", "/project/browser-session").length === 3 &&
+    page.win.localStorage.getItem("highbay.session") !== null && !page.$("#highbay-session-ended"),
+    "a fresh link did not restore the same project in place");
   expect(page.beforeUnload(), "unsaved input did not guard unload");
   expect(page.$("textarea[name=brief]") === field && field.value === "Typed before the restart" &&
     page.doc.activeElement === field && field.selectionStart === 2 && field.selectionEnd === 8, "opening a link changed the draft, focus or selection");
-  expect(page.sent("POST", "/project/browser-session").length === 2, "a new link was exchanged before the user opened it");
-  await until(() => page.$("#highbay-session-ended"), "the old session did not end after the restart");
-  expectRecovery(page, "#highbay-session-ended");
-  expect(page.text("#highbay-session-ended-edits").includes("Typed before the restart"), "the unsaved draft was not available to copy");
-  page.$("#highbay-open-pending-link").click();
-  await until(() => !page.$("#highbay-session-ended") && page.sent("POST", "/project/browser-session").length === 3, "the new session did not open");
-  await until(() => page.$("textarea[name=brief]")?.value === "", "explicit discard kept the old draft");
+  expect(page.text(".brief-files").includes(file.name) && !page.$("#highbay-pending-link"),
+    "the same project did not keep the attached file in place");
+  expect(!page.requests.some(r => r.method === "POST" && r.path !== "/project/browser-session"),
+    "opening the new link sent work");
   const afterRestart = await fetch(origin + "/changes", { headers: { Authorization: session, "Sec-Fetch-Site": "same-origin" } });
   expect(afterRestart.status === 401, "a session from before the restart answered " + afterRestart.status);
   page.close();
@@ -316,6 +315,10 @@ func TestViewsPageReadsNeedTheSameOriginMark(t *testing.T) {
 	require.NoError(t, json.NewDecoder(exchanged.Body).Decode(&session))
 	require.NoError(t, exchanged.Body.Close())
 	require.Equal(t, http.StatusCreated, exchanged.StatusCode)
+	scope := exchanged.Header.Get("Highbay-Draft-Scope")
+	require.Regexp(t, "^[a-f0-9]{64}$", scope)
+	assert.NotEqual(t, vp.state.Record.ID, scope)
+	assert.NotEqual(t, session.Session, scope)
 
 	cases := []struct {
 		name   string
@@ -330,7 +333,7 @@ func TestViewsPageReadsNeedTheSameOriginMark(t *testing.T) {
 		{name: "same-site mark", site: "same-site", want: http.StatusForbidden},
 		{name: "same-origin mark with another page's Origin", site: "same-origin", origin: "http://127.0.0.1:1", want: http.StatusForbidden},
 	}
-	for _, path := range []string{"/changes", "/change-updates?since=other"} {
+	for _, path := range []string{"/changes", "/change-updates?since=other", "/project/browser-session"} {
 		for _, tc := range cases {
 			t.Run(path+"/"+tc.name, func(t *testing.T) {
 				req, err := http.NewRequest(http.MethodGet, vp.state.Origin()+path, nil)
@@ -346,6 +349,11 @@ func TestViewsPageReadsNeedTheSameOriginMark(t *testing.T) {
 				require.NoError(t, err)
 				require.NoError(t, resp.Body.Close())
 				assert.Equal(t, tc.want, resp.StatusCode)
+				if path == "/project/browser-session" && tc.want == http.StatusOK {
+					assert.Equal(t, scope, resp.Header.Get("Highbay-Draft-Scope"))
+				} else {
+					assert.Empty(t, resp.Header.Get("Highbay-Draft-Scope"))
+				}
 			})
 		}
 	}
@@ -432,6 +440,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 			version, uiBuild := fixture.version, fixture.uiBuild
 			fixture.mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Highbay-Draft-Scope", res.DraftScope)
 			w.WriteHeader(http.StatusCreated)
 			assert.NoError(t, json.NewEncoder(w).Encode(&genprojectserver.ExchangeBrowserLinkResponseBody{
 				Session:     res.Session,
@@ -449,6 +458,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 			version, uiBuild := fixture.version, fixture.uiBuild
 			fixture.mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Highbay-Draft-Scope", server.sessionResult(token).DraftScope)
 			w.WriteHeader(http.StatusOK)
 			assert.NoError(t, json.NewEncoder(w).Encode(&genprojectserver.GetBrowserSessionResponseBody{
 				Session:     token,
@@ -484,11 +494,14 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	require.NoError(t, err)
 	secondLink, err := vp.link()
 	require.NoError(t, err)
+	replacement, err := vp.link()
+	require.NoError(t, err)
 
 	runViewsPageScript(t, node, map[string]any{
 		"origin": vp.state.Origin(),
 		"first":  firstLink,
 		"second": secondLink,
+		"fresh":  replacement,
 		"guide":  guide,
 	}, `
   // (1) Hidden-tab external update: tab hides, server updates to v0.5.0 with a
@@ -506,6 +519,17 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   hiddenTab.setHidden(false);
   await until(() => hiddenTab.$("#highbay-update-reload") && !hiddenTab.$("#highbay-update-install"), "resumed tab did not probe ui_build and replace Update & Restart with Reload");
   expect(hiddenTab.sent("GET", "/project/browser-session").length > probesBeforeShow, "resumed tab did not send GET /project/browser-session");
+  // A new link replaces the credential, but the tab still runs its original script.
+  hiddenTab.setHidden(true);
+  hiddenTab.win.location.hash = "link=" + input.fresh;
+  await until(() => hiddenTab.sent("POST", "/project/browser-session")[1]?.status === 201,
+    "the replacement sign-in did not complete");
+  const probesAfterLink = hiddenTab.sent("GET", "/project/browser-session").length;
+  hiddenTab.setHidden(false);
+  await until(() => hiddenTab.sent("GET", "/project/browser-session").slice(probesAfterLink).some(r => r.status === 200),
+    "the renewed tab did not check the browser build");
+  await new Promise((resolve) => hiddenTab.win.requestAnimationFrame(() => hiddenTab.win.requestAnimationFrame(resolve)));
+  expect(hiddenTab.$("#highbay-update-reload"), "renewing the credential hid the changed page build");
   hiddenTab.close();
 
   // The selected agent alone supplies the terminal shown in the workspace.

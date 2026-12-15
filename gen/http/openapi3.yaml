@@ -19669,11 +19669,20 @@ paths:
             tags:
                 - project
             summary: get_browser_session project
-            description: Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project folder name, server version, and UI bundle digest.
+            description: Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project draft scope, project folder name, server version, and UI bundle digest.
             operationId: project#get_browser_session
             responses:
                 "200":
                     description: OK response.
+                    headers:
+                        Highbay-Draft-Scope:
+                            description: Opaque identifier for this project's browser drafts. It survives restarts and never authenticates a request.
+                            schema:
+                                type: string
+                                description: Opaque identifier for this project's browser drafts. It survives restarts and never authenticates a request.
+                                example: 8fbf1788966d9d0fde462135190f622355c0bfa8d11bebb0b30d1ab7c47bc6c0
+                                pattern: ^[a-f0-9]{64}$
+                            example: 8fbf1788966d9d0fde462135190f622355c0bfa8d11bebb0b30d1ab7c47bc6c0
                     content:
                         application/json:
                             schema:
@@ -19726,7 +19735,7 @@ paths:
             tags:
                 - project
             summary: exchange_browser_link project
-            description: The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential and project folder name.
+            description: The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential, project draft scope, and project folder name.
             operationId: project#exchange_browser_link
             requestBody:
                 description: Request body for exchange_browser_link.
@@ -19740,6 +19749,15 @@ paths:
             responses:
                 "201":
                     description: Created response.
+                    headers:
+                        Highbay-Draft-Scope:
+                            description: Opaque identifier for this project's browser drafts. It survives restarts and never authenticates a request.
+                            schema:
+                                type: string
+                                description: Opaque identifier for this project's browser drafts. It survives restarts and never authenticates a request.
+                                example: 8fbf1788966d9d0fde462135190f622355c0bfa8d11bebb0b30d1ab7c47bc6c0
+                                pattern: ^[a-f0-9]{64}$
+                            example: 8fbf1788966d9d0fde462135190f622355c0bfa8d11bebb0b30d1ab7c47bc6c0
                     content:
                         application/json:
                             schema:

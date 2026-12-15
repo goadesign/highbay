@@ -95,9 +95,23 @@ const inputFile = page.$('.workspace-channel input[type="file"]');
 Object.defineProperty(inputFile, "files", { value: [new page.win.File(["retry interval"], attachment, { type: "text/plain" })] });
 inputFile.dispatchEvent(new page.win.Event("change", { bubbles: true }));
 await until(() => page.text(".workspace-channel .brief-files").includes(attachment), "the draft did not attach the file");
+// The composer stays editable while the replacement session reads the conversation.
+// Its Send button becomes available only when the whole refresh finishes.
+const channel = { key: "GET /team/conversation" };
+const sendButton = () => page.$('.workspace-channel button[type="submit"]');
+await control(origin, "hold", channel);
+page.win.location.hash = "link=" + input.link + "-message";
+await control(origin, "wait-held", channel);
+await until(() => page.sent("POST", "/project/browser-session").some(({ status }) => status === 201) &&
+  sendButton()?.disabled === true, "the new link did not pause sending during the conversation read");
+await control(origin, "release", channel);
+await until(() => sendButton()?.disabled === false, "the channel did not finish reconnecting");
+expect(composer(page).value === "Retry the receipt after an hour." && page.text(recipient).trim() === "To: Tester" &&
+  page.text(".workspace-channel .brief-files").includes(attachment) && page.sent("POST", "/team/messages").length === 0,
+  "the new link sent or replaced the channel draft");
 const send = { key: "POST /team/messages" };
 await control(origin, "hold", send);
-restored.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+composer(page).dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 await control(origin, "wait-held", send);
 const request = page.sent("POST", "/team/messages")[0];
 expect(request.body.to === "test_writer" && request.body.reply_to === undefined

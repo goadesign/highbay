@@ -503,12 +503,14 @@ func (s *Server) newBrowserLink() (*genproject.BrowserLinkResult, error) {
 	return &genproject.BrowserLinkResult{URL: s.state.Origin() + "/views#link=" + token, ExpiresAt: expires.Format(time.RFC3339Nano)}, nil
 }
 
-// sessionResult is what a page learns with its session credential: the
-// project's name, and the server's version and page build, which let an open
-// page notice that the server was replaced by a newer one.
+// sessionResult binds the page's drafts to the saved project, even if a different
+// project later uses its folder name and port. The random project ID stays private.
+// The server version and page build let an open page detect an upgrade.
 func (s *Server) sessionResult(credential string) *genproject.BrowserSession {
+	scope := sha256.Sum256([]byte("highbay.browser-drafts\x00" + s.state.Record.ID))
 	return &genproject.BrowserSession{
 		Session:     credential,
+		DraftScope:  hex.EncodeToString(scope[:]),
 		ProjectName: filepath.Base(s.state.Record.Directory),
 		Version:     s.version(),
 		UIBuild:     controlplane.ViewsPageScriptSHA256,

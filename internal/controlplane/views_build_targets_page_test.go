@@ -310,10 +310,15 @@ await until(() => page.text(".decision-stepper h2") === input.first && page.text
   "reopening did not show the first kept question");
 const answer = await until(() => page.$$(".ui-question-pick").find(button => button.textContent.trim().startsWith("Original payment") && !button.disabled),
   "the kept question could not be answered");
+page.type(page.$(".ui-question-card textarea"), "Use the original payment method.");
+const key = Object.keys(page.win.localStorage).find(key => key.includes(".proposal-answer:"));
+const sibling = JSON.stringify({ choice: "custom", words: "Ask the customer to choose." });
+page.win.localStorage.setItem(key, sibling);
 answer.click();
 await until(() => page.text(".decision-stepper h2") === input.second && page.text(".workspace-count") === "2",
   "saving the answer did not clear the deferral and restore the remaining question to Needs you");
 expect(page.$(".proposal-deferred") === null, "the proposal stayed kept after recording an answer");
+expect(key && page.win.localStorage.getItem(key) === sibling, "answering the question erased a sibling tab's different draft");
 page.close();
 `)
 }

@@ -96,6 +96,9 @@ const (
 	pageTestWriter = "page-test-test-writer"
 )
 
+// pageDraftScope identifies one project across the fixture's session exchanges.
+var pageDraftScope = strings.Repeat("a", 64)
+
 // requirePageTools returns the node binary the views page tests run. They
 // also need ui's installed packages (npm ci --prefix
 // ui), which tests never install themselves: installing writes
@@ -216,6 +219,7 @@ func runPageScriptWithTimeout(
 	}
 	input["origin"] = ps.server.URL
 	input["link"] = pageLink
+	input["draftScope"] = pageDraftScope
 	input["guide"] = pageGuide
 	input["builder"] = pageBuilder
 	input["testWriter"] = pageTestWriter
@@ -292,6 +296,7 @@ func (ps *pageServer) exchange(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	w.Header().Set("Highbay-Draft-Scope", pageDraftScope)
 	w.WriteHeader(http.StatusCreated)
 	if err := json.NewEncoder(w).Encode(ps.currentPageSession()); err != nil {
 		ps.t.Logf("write exchange answer: %v", err)
@@ -312,6 +317,7 @@ func (ps *pageServer) session(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	w.Header().Set("Highbay-Draft-Scope", pageDraftScope)
 	if err := json.NewEncoder(w).Encode(ps.currentPageSession()); err != nil {
 		ps.t.Logf("write session answer: %v", err)
 	}
