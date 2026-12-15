@@ -76,10 +76,11 @@ observed repository class, module path, commit, and any readiness findings:
 - When an existing Goa design uses dependencies older than Highbay requires,
   **Discover** and **Current design** show each selected version and the
   version Highbay prepares for the update. Select **Prepare dependency update**
-  to have the Architect prepare the update on an isolated branch. If Goa
-  rejects an authored example, the update shows the owning declaration and
-  the Architect can correct it in the same branch. Review the diff, design check,
-  and test results before choosing **Approve and merge**.
+  to start a separate agent on an isolated branch. The agent uses the
+  Architect settings in **Models** when available. If Goa rejects an authored
+  example, the update shows the owning declaration so the agent can correct it
+  on the same branch. Review the diff, design check, and test results before
+  choosing **Approve and merge**.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
   the observed commit inside the project server. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request

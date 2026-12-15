@@ -142,7 +142,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         badgeVariant: "accent",
         badgeLabel: dependencyUpdate ? "Preparing update" : "Fixing tests",
         detail: repair.message ?? (dependencyUpdate
-          ? "The Architect is preparing the dependency update on an isolated branch."
+          ? "A separate agent is preparing the dependency update on an isolated branch."
           : `The repair worker is fixing the failing tests on an isolated branch from commit ${baseShort} on ${repair.target_branch}.`),
       };
     case "checking":

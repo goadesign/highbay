@@ -91,7 +91,7 @@ export function bootstrapViewsPage() {
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
   // Keep the active read and its cancellation together so callers can wait
-  // for a newer read of the same page when their own read is interrupted.
+  // for the read that replaces it.
   let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
   let followRequest: AbortController | null = null;
   let buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null = null;
@@ -120,7 +120,7 @@ export function bootstrapViewsPage() {
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
   const adoption = createAdoptionController({
     request,
-    refresh,
+    refresh: () => refresh(false, "workspace"),
     render,
     canAct,
     announceStatus: (text) => { status.textContent = text; },
@@ -202,7 +202,7 @@ export function bootstrapViewsPage() {
     refresh: () => { void refresh(); },
   });
 
-  async function refresh(preserveStage = false): Promise<boolean> {
+  async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
     if (!sessionCtrl.isActive()) return false;
     const session = sessionCtrl.state.session;
     const current = address;
@@ -211,12 +211,17 @@ export function bootstrapViewsPage() {
     let read = { address: current, controller, result: refreshOnce(current, controller, preserveStage) };
     refreshRequest = read;
     let updated = await read.result;
-    while (!updated && read.controller.signal.aborted && sessionCtrl.state.session === session &&
-      sessionCtrl.isActive() && address === current && refreshRequest?.address === current && refreshRequest !== read) {
+    // Repository actions affect every address. Their read can be replaced by
+    // a newer read on either the same page or the page just opened.
+    while (!updated && sessionCtrl.state.session === session && sessionCtrl.isActive() &&
+      refreshRequest !== null && refreshRequest !== read &&
+      (scope === "workspace" || (read.controller.signal.aborted && address === current && refreshRequest.address === current))) {
       read = refreshRequest;
       updated = await read.result;
     }
-    return updated && sessionCtrl.state.session === session && sessionCtrl.isActive() && address === read.address;
+    const sameSession = sessionCtrl.state.session === session && sessionCtrl.isActive();
+    if (!updated && scope === "workspace" && sameSession) reconnecting = true;
+    return updated && sameSession && (scope === "workspace" || address === read.address);
   }
 
   function editingProposal(current: WorkspaceAddress): boolean {

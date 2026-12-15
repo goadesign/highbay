@@ -351,7 +351,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       : mergedDesign?.dependency_floor_block === undefined
       ? undefined
       : <DependencyUpdate block={mergedDesign.dependency_floor_block} disabled={disabled || mergedDesign.stale}
-          starting={adoption.state.repairPending === "start"} error={adoption.state.repairError}
+          starting={adoption.state.repair.pending === "start"} error={adoption.state.repair.error}
           onPrepare={head === undefined || activeRepair !== undefined
             ? undefined : () => void adoption.startTestRepair(head)} />;
     return mergedDesign !== null && subjectError === null ? (

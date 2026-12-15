@@ -49,7 +49,10 @@ export function DependencyUpdate({
           </li>
         ))}
       </ul>
-      <p className="adoption-finding-detail">Highbay prepares and checks the update for you to review.</p>
+      <p className="adoption-finding-detail">
+        Highbay starts a separate agent with the Architect settings from Models when available.
+        You can review the update before applying it.
+      </p>
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       {onPrepare === undefined ? null : (
         <div className="adoption-actions">

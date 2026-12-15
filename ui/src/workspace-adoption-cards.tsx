@@ -96,8 +96,8 @@ export function WorkspaceAdoptionCards({
         <TestRepairPanel
           repair={activeRepair}
           disabled={disabled}
-          pending={adoption.state.repairPending}
-          error={adoption.state.repairError}
+          pending={adoption.state.repair.pending}
+          error={adoption.state.repair.error}
           confirmedKey={adoption.state.confirmedRepairKey}
           placement={options?.placement}
           attentionTerminal={repairAttention}
@@ -114,8 +114,8 @@ export function WorkspaceAdoptionCards({
         <RepositoryMigrationPanel
           migration={migration}
           disabled={disabled}
-          pending={adoption.state.cleanupPending}
-          error={adoption.state.cleanupError}
+          pending={adoption.state.cleanup.pending}
+          error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
           baselineFailed={workspaceAdoption?.next_action === "fix_tests"}
           inFeatureBrief={options?.inFeatureBrief}
@@ -138,11 +138,11 @@ export function WorkspaceAdoptionCards({
         <AdoptionPanel
           adoption={workspaceAdoption}
           disabled={disabled}
-          startingBaseline={adoption.state.startingBaseline}
-          baselineError={adoption.state.baselineError}
+          startingBaseline={adoption.state.baseline.pending === "start"}
+          baselineError={adoption.state.baseline.error}
           canStartRepair={canStartTestRepair(workspaceAdoption, testRepair)}
-          startingRepair={adoption.state.repairPending === "start"}
-          repairError={adoption.state.repairError}
+          startingRepair={adoption.state.repair.pending === "start"}
+          repairError={adoption.state.repair.error}
           primaryBaselineAction={primaryBaselineAction}
           hideServiceNotice={options?.hideServiceNotice}
           requestSaved={options?.requestSaved}
