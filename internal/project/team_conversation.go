@@ -24,6 +24,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 )
 
 type (
@@ -109,6 +110,15 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 func (s *Server) SendMessage(
 	ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []controlplane.RequestedAnswer,
 ) (*genhighbay.TeamMessage, error) {
+	// Remember if this send started as a reply to a saved question. A
+	// competing send may answer it and a work read may deliver that answer
+	// before this send acquires the team lock.
+	var questionAtEntry bool
+	if p.ReplyTo != nil {
+		s.state.mu.Lock()
+		_, questionAtEntry = personQuestionForReply(s.state.Record.PersonQuestions, *p.ReplyTo)
+		s.state.mu.Unlock()
+	}
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.send_message")
@@ -119,6 +129,14 @@ func (s *Server) SendMessage(
 		return nil, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
 	}
 	record, roles := s.currentTeam()
+	var question personQuestion
+	if p.ReplyTo != nil {
+		var found bool
+		question, found = personQuestionForReply(record.PersonQuestions, *p.ReplyTo)
+		if question.State == personQuestionAnswered || questionAtEntry && !found {
+			return nil, genhighbay.MakeConflict(errors.New("This question has already been answered or closed."))
+		}
+	}
 	planned, err := s.planAttachments(ctx, p.Attachments)
 	if err != nil {
 		return nil, err
@@ -157,18 +175,6 @@ func (s *Server) SendMessage(
 			removeSavedAttachments(planned)
 		}
 	}()
-	// A reply to a person question's post records the answer before
-	// posting, so the question settles only when the reply lands.
-	answeredID, answeredPriorState, answeredOK, err := s.recordPersonAnswer(ctx, p.ReplyTo, strings.TrimSpace(p.Text))
-	if err != nil {
-		return nil, err
-	}
-	answerCommitted := false
-	defer func() {
-		if !answerCommitted && answeredOK {
-			s.clearPersonAnswer(answeredID, answeredPriorState)
-		}
-	}()
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
@@ -182,8 +188,22 @@ func (s *Server) SendMessage(
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
 	committed = true
-	answerCommitted = true
-	return teamMessage(posted.Target, posted.Message, record, s.rolesWithLiveSlices(ctx, roles)), nil
+	var answerErr error
+	if question.ID != "" {
+		answerErr = s.savePersonAnswer(ctx, question.ID, strings.TrimSpace(p.Text))
+	}
+	message := teamMessage(posted.Target, posted.Message, record, s.rolesWithLiveSlices(ctx, roles))
+	if answerErr != nil {
+		failure := &genhighbay.UnrecordedPersonAnswer{
+			Name:          "answer_not_recorded",
+			Message:       "Your message was posted to Project channel. Highbay could not save it as the answer.",
+			PostedMessage: message,
+		}
+		span.RecordError(failure)
+		span.SetStatus(codes.Error, "save person answer")
+		return nil, failure
+	}
+	return message, nil
 }
 
 // userHandle is the Chorus handle the user posts under in this project.

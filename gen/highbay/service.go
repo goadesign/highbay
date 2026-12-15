@@ -7295,6 +7295,19 @@ type UnreadableWorkspaceChange struct {
 	Summary *string
 }
 
+// Chorus saved the person's reply to a question, but Highbay could not save
+// the answer for the asker. The browser clears the sent draft and shows the
+// posted reply with the error.
+type UnrecordedPersonAnswer struct {
+	// Error name.
+	Name string
+	// Which part of sending the reply succeeded and which part failed.
+	Message string
+	// The reply saved to Project channel, including its position in the
+	// conversation.
+	PostedMessage *TeamMessage
+}
+
 // No brief has been accepted for this submission key.
 type UnsubmittedBrief struct {
 }
@@ -8028,6 +8041,23 @@ func (e *OpenBuildRefusal) ErrorName() string {
 
 // GoaErrorName returns the error name.
 func (e *OpenBuildRefusal) GoaErrorName() string {
+	return e.Name
+}
+
+// Error returns an error description.
+func (e *UnrecordedPersonAnswer) Error() string {
+	return "Chorus saved the person's reply to a question, but Highbay could not save the answer for the asker. The browser clears the sent draft and shows the posted reply with the error."
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *UnrecordedPersonAnswer) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *UnrecordedPersonAnswer) GoaErrorName() string {
 	return e.Name
 }
 
@@ -26748,6 +26778,39 @@ func validatejsonUnreadableWorkspaceChangeTransport(value *jsonUnreadableWorkspa
 	return err
 }
 
+// jsonUnrecordedPersonAnswerTransport stores JSON fields until they have been validated.
+type jsonUnrecordedPersonAnswerTransport struct {
+	// Error name.
+	Name *string `json:"name"`
+	// Which part of sending the reply succeeded and which part failed.
+	Message *string `json:"message"`
+	// The reply saved to Project channel, including its position in the
+	// conversation.
+	PostedMessage *jsonTeamMessageTransport `json:"posted_message"`
+}
+
+// validatejsonUnrecordedPersonAnswerTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnrecordedPersonAnswerTransport(value *jsonUnrecordedPersonAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.PostedMessage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("posted_message", "body"))
+	}
+	if value.PostedMessage != nil {
+		if err2 := validatejsonTeamMessageTransport(value.PostedMessage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // jsonUnsubmittedBriefTransport stores JSON fields until they have been validated.
 type jsonUnsubmittedBriefTransport struct {
 }
@@ -37439,6 +37502,19 @@ func validateTraceSpanOriginal(value *TraceSpan) (err error) {
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.end_time", value.EndTime, goa.FormatDateTime))
 	if !(value.Status == "unset" || value.Status == "ok" || value.Status == "error") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"unset", "ok", "error"}))
+	}
+	return err
+}
+
+// validateUnrecordedPersonAnswerOriginal checks the original typed value before JSON conversion.
+func validateUnrecordedPersonAnswerOriginal(value *UnrecordedPersonAnswer) (err error) {
+	if value.PostedMessage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("posted_message", "value"))
+	}
+	if value.PostedMessage != nil {
+		if err2 := validateTeamMessageOriginal(value.PostedMessage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -94353,6 +94429,95 @@ func DecodeUnreadableWorkspaceChange(data []byte) (out *UnreadableWorkspaceChang
 	return out, nil
 }
 
+// EncodeUnrecordedPersonAnswer turns a service value into JSON using the field names in the Goa design.
+func EncodeUnrecordedPersonAnswer(in *UnrecordedPersonAnswer) ([]byte, error) {
+	if err := checkUnrecordedPersonAnswerValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnrecordedPersonAnswer JSON: %w", err)
+	}
+	if err := validateUnrecordedPersonAnswerOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnrecordedPersonAnswer value: %w", err)
+	}
+	var body *jsonUnrecordedPersonAnswerTransport
+	{
+		body = &jsonUnrecordedPersonAnswerTransport{
+			Name:    &in.Name,
+			Message: &in.Message,
+		}
+		body.PostedMessage = encodeTeamMessageToTeamMessageTransport3(in.PostedMessage)
+	}
+	if err := validatejsonUnrecordedPersonAnswerTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnrecordedPersonAnswer JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnrecordedPersonAnswer JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnrecordedPersonAnswerValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnrecordedPersonAnswerValue(in *UnrecordedPersonAnswer) error {
+	if err := checkUnrecordedPersonAnswerValue(in); err != nil {
+		return fmt.Errorf("validate UnrecordedPersonAnswer value: %w", err)
+	}
+	if err := validateUnrecordedPersonAnswerOriginal(in); err != nil {
+		return fmt.Errorf("validate UnrecordedPersonAnswer value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnrecordedPersonAnswer")
+	}
+
+	var body *jsonUnrecordedPersonAnswerTransport
+	{
+		body = &jsonUnrecordedPersonAnswerTransport{
+			Name:    &in.Name,
+			Message: &in.Message,
+		}
+		body.PostedMessage = encodeTeamMessageToTeamMessageTransport3(in.PostedMessage)
+	}
+	if err := validatejsonUnrecordedPersonAnswerTransport(body); err != nil {
+		return fmt.Errorf("validate UnrecordedPersonAnswer value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnrecordedPersonAnswer checks JSON field names from the Goa design and returns a service value.
+func DecodeUnrecordedPersonAnswer(data []byte) (out *UnrecordedPersonAnswer, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnrecordedPersonAnswer JSON: %w", err)
+	}
+	if err := validateUnrecordedPersonAnswerJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnrecordedPersonAnswer JSON: %w", err)
+	}
+	var body *jsonUnrecordedPersonAnswerTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnrecordedPersonAnswer JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnrecordedPersonAnswer JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnrecordedPersonAnswer JSON after first value: %w", err)
+	}
+	if err := validatejsonUnrecordedPersonAnswerTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnrecordedPersonAnswer JSON: %w", err)
+	}
+	{
+		out = &UnrecordedPersonAnswer{
+			Name:    *body.Name,
+			Message: *body.Message,
+		}
+		out.PostedMessage = decodeTeamMessageTransportToTeamMessage(body.PostedMessage)
+	}
+	return out, nil
+}
+
 // EncodeUnsubmittedBrief turns a service value into JSON using the field names in the Goa design.
 func EncodeUnsubmittedBrief(in *UnsubmittedBrief) ([]byte, error) {
 	if err := checkUnsubmittedBriefValue(in); err != nil {
@@ -113842,6 +114007,35 @@ func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTra
 }
 
 func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTransport {
+	res := &jsonTeamMessageTransport{
+		ID:         &v.ID,
+		Target:     &v.Target,
+		Sender:     &v.Sender,
+		SenderRole: &v.SenderRole,
+		Model:      v.Model,
+		Text:       &v.Text,
+	}
+	seq := teamConversationIntTransport(v.Seq)
+	res.Seq = &seq
+	if v.ReplyTo != nil {
+		replyTo := teamConversationIntTransport(*v.ReplyTo)
+		res.ReplyTo = &replyTo
+	}
+	sentAtMs := teamConversationInt64Transport(v.SentAtMs)
+	res.SentAtMs = &sentAtMs
+	res.Mentions = make([]*jsonTeamMessageMentionTransport, len(v.Mentions))
+	for i, val := range v.Mentions {
+		if val == nil {
+			res.Mentions[i] = nil
+			continue
+		}
+		res.Mentions[i] = encodeTeamMessageMentionToTeamMessageMentionTransport(val)
+	}
+
+	return res
+}
+
+func encodeTeamMessageToTeamMessageTransport3(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
 		ID:         &v.ID,
 		Target:     &v.Target,
@@ -148542,6 +148736,58 @@ func validateTraceListJSONValue4(path string, value any, description string) err
 	return nil
 }
 
+// validateUnrecordedPersonAnswerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateUnrecordedPersonAnswerJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which part of sending the reply succeeded and which part failed.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Error name.",
+			); err != nil {
+				return err
+			}
+		case "posted_message":
+			if err := validateTeamConversationJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The reply saved to Project channel, including its position in the conversation.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"message",
+				"name",
+				"posted_message",
+			})
+		}
+	}
+	return nil
+}
+
 // validateUpdateDependenciesResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateUpdateDependenciesResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -168983,6 +169229,42 @@ func checkUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange) error {
 	active := make(map[any]bool)
 	if err := checkChangeListUnreadableWorkspaceChangeValue(in, "$", active); err != nil {
 		return err
+	}
+	return nil
+}
+
+// checkUnrecordedPersonAnswerValue checks text and cycles before conversion.
+func checkUnrecordedPersonAnswerValue(in *UnrecordedPersonAnswer) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkUnrecordedPersonAnswerUnrecordedPersonAnswerValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkUnrecordedPersonAnswerUnrecordedPersonAnswerValue checks one generated value on the active path.
+func checkUnrecordedPersonAnswerUnrecordedPersonAnswerValue(in *UnrecordedPersonAnswer, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))
+		}
+		if err := checkTeamConversationTeamMessageValue(in.PostedMessage, generatedJSONChildPath(field, "posted_message", false), active); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -41338,7 +41338,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: A revise_answers context names a request_revision that is not the change''s latest revision (the waiting proposal''s, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.'
+                    description: 'conflict: The person question was already answered or was closed during this send. A revise_answers context may also name a request_revision that is not the change''s latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -41363,6 +41363,38 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+                "500":
+                    description: 'answer_not_recorded: Chorus accepted the reply to a person question, but Highbay could not save it as the answer.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnrecordedPersonAnswer'
+                            example:
+                                message: Aliquid dolor atque nesciunt repudiandae.
+                                name: Pariatur aspernatur.
+                                posted_message:
+                                    id: Maiores ut modi.
+                                    mentions:
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                    model: Ipsum assumenda ratione et ipsum.
+                                    reply_to: 8299287873643414131
+                                    sender: Eos saepe.
+                                    sender_role: test_repair
+                                    sent_at_ms: 9071424215917823520
+                                    seq: 5256674202862748998
+                                    target: Rerum vel aspernatur corrupti.
+                                    text: Occaecati ut quia laborum.
                 "503":
                     description: 'team_unavailable: Highbay could not check the chosen client''s launch options, accept the message in Chorus, or start the addressed design agent.'
                     content:
@@ -106016,6 +106048,50 @@ components:
             example:
                 change_id: Voluptas vel quia perferendis provident.
                 summary: Iste provident pariatur.
+        UnrecordedPersonAnswer:
+            type: object
+            properties:
+                message:
+                    type: string
+                    description: Which part of sending the reply succeeded and which part failed.
+                    example: Aliquid dolor atque nesciunt repudiandae.
+                name:
+                    type: string
+                    description: Error name.
+                    example: Pariatur aspernatur.
+                posted_message:
+                    $ref: '#/components/schemas/TeamMessage'
+            description: Chorus saved the person's reply to a question, but Highbay could not save the answer for the asker. The browser clears the sent draft and shows the posted reply with the error.
+            example:
+                message: Aliquid dolor atque nesciunt repudiandae.
+                name: Pariatur aspernatur.
+                posted_message:
+                    id: Maiores ut modi.
+                    mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                    model: Ipsum assumenda ratione et ipsum.
+                    reply_to: 8299287873643414131
+                    sender: Eos saepe.
+                    sender_role: test_repair
+                    sent_at_ms: 9071424215917823520
+                    seq: 5256674202862748998
+                    target: Rerum vel aspernatur corrupti.
+                    text: Occaecati ut quia laborum.
+            required:
+                - name
+                - message
+                - posted_message
         UnsubmittedBrief:
             type: object
             description: No brief has been accepted for this submission key.
