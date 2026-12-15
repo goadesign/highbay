@@ -40330,7 +40330,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ModuleFloorBlock'
-                    description: Dependencies below the floor, in the compiler's check order.
+                    description: Incompatible dependencies and their update targets, in the compiler's check order.
                     example:
                         - floor: cs1
                           module: "35"
@@ -44075,7 +44075,7 @@ components:
             properties:
                 floor:
                     type: string
-                    description: Minimum version required by the running Highbay evaluator.
+                    description: Exact version the Architect prepares for the dependency update.
                     example: cs1
                     minLength: 1
                 module:

@@ -14298,7 +14298,8 @@ type RepositoryFindingResponseBody struct {
 // DependencyFloorBlockResponseBody is used to define fields on response body
 // types.
 type DependencyFloorBlockResponseBody struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*ModuleFloorBlockResponseBody `form:"modules,omitempty" json:"modules,omitempty" xml:"modules,omitempty"`
 }
 
@@ -14308,7 +14309,7 @@ type ModuleFloorBlockResponseBody struct {
 	Module *string `form:"module,omitempty" json:"module,omitempty" xml:"module,omitempty"`
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion *string `form:"resolved_version,omitempty" json:"resolved_version,omitempty" xml:"resolved_version,omitempty"`
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor *string `form:"floor,omitempty" json:"floor,omitempty" xml:"floor,omitempty"`
 }
 

@@ -2549,7 +2549,8 @@ type DeclineRevisionPayload struct {
 // Go selected dependencies below the minimum versions Highbay needs to
 // evaluate this project's design.
 type DependencyFloorBlock struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*ModuleFloorBlock
 }
 
@@ -3707,7 +3708,7 @@ type ModuleFloorBlock struct {
 	Module string
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion string
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor string
 }
 
@@ -13215,7 +13216,8 @@ func validatejsonDeclineRevisionPayloadTransport(value *jsonDeclineRevisionPaylo
 
 // jsonDependencyFloorBlockTransport stores JSON fields until they have been validated.
 type jsonDependencyFloorBlockTransport struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*jsonModuleFloorBlockTransport `json:"modules"`
 }
 
@@ -16557,7 +16559,7 @@ type jsonModuleFloorBlockTransport struct {
 	Module *string `json:"module"`
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion *string `json:"resolved_version"`
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor *string `json:"floor"`
 }
 
@@ -117631,7 +117633,7 @@ func validateArchitectBriefJSONValue29(path string, value any, description strin
 		case "modules":
 			if err := validateArchitectBriefJSONValue30(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Dependencies below the floor, in the compiler's check order.",
+				typed[key], "Incompatible dependencies and their update targets, in the compiler's check order.",
 			); err != nil {
 				return err
 			}
@@ -117694,7 +117696,7 @@ func validateArchitectBriefJSONValue31(path string, value any, description strin
 		case "floor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Minimum version required by the running Highbay evaluator.",
+				typed[key], "Exact version the Architect prepares for the dependency update.",
 			); err != nil {
 				return err
 			}

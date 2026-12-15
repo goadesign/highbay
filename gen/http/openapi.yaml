@@ -17102,7 +17102,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/ModuleFloorBlock'
-                description: Dependencies below the floor, in the compiler's check order.
+                description: Incompatible dependencies and their update targets, in the compiler's check order.
                 example:
                     - floor: cs1
                       module: "35"
@@ -40640,7 +40640,7 @@ definitions:
         properties:
             floor:
                 type: string
-                description: Minimum version required by the running Highbay evaluator.
+                description: Exact version the Architect prepares for the dependency update.
                 example: cs1
                 minLength: 1
             module:

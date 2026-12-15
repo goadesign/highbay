@@ -46,19 +46,29 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	for k, v := range authored {
 		files[k] = v
 	}
-	// Keep this design's Story pin independent of the root and evaluator floor
-	// so raising the floor would expose an unwanted requirement after update.
+	// Keep the example's pins independent of the evaluator's minimums so
+	// raising one would catch a compatibility regression after update.
+	const (
+		storyVersion = "v0.0.0-20261206235228-f92b7124876d"
+		goaVersion   = "v3.35.1-0.20261103205041-35e789e8f9b1"
+		goaAIVersion = "v0.91.0"
+		modelVersion = "v1.16.12-0.20261202183701-121f780f5bae"
+	)
 	files["go.mod"] = "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
-		"\tgithub.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d\n" +
-		"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-		"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-		"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
+		"\tgithub.com/goadesign/highbay/story " + storyVersion + "\n" +
+		"\tgoa.design/goa-ai " + goaAIVersion + "\n" +
+		"\tgoa.design/goa/v3 " + goaVersion + "\n" +
+		"\tgoa.design/model " + modelVersion + "\n" +
 		")\n"
 	tidied := testmodule.Tidy(t, files)
 	manifests := map[string]string{
 		"go.mod": tidied["go.mod"],
 		"go.sum": tidied["go.sum"],
 	}
+
+	updates, err := testEvaluator.InspectModuleFloors(t.Context(), manifests, nil)
+	require.NoError(t, err)
+	require.Empty(t, updates, "the project is compatible at its selected versions")
 
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
@@ -69,10 +79,16 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	require.NotEmpty(t, sysEval.ModelJSON)
 	assert.Contains(t, sysEval.ModelJSON, `"serviceName":"intake"`)
 	assert.Contains(t, sysEval.ModelJSON, `"key":"read_correlation"`)
-	for _, modulePath := range []string{
-		"goa.design/goa/v3", "goa.design/goa-ai", "goa.design/model", "github.com/goadesign/highbay/story",
+	for module, version := range map[string]string{
+		harnessGoaModule:   goaVersion,
+		harnessGoaAIModule: goaAIVersion,
+		harnessModelModule: modelVersion,
+		harnessStoryModule: storyVersion,
 	} {
-		assert.Regexp(t, `^v.+#h1:[A-Za-z0-9+/]+={0,2}$`, sysEval.DesignDeps[modulePath], modulePath)
+		selected, checksum, found := strings.Cut(sysEval.DesignDeps[module], "#")
+		assert.True(t, found, "%s has a recorded checksum", module)
+		assert.Equal(t, version, selected, module)
+		assert.Regexp(t, `^h1:[A-Za-z0-9+/]+={0,2}$`, checksum, module)
 	}
 	assert.NotContains(t, sysEval.DesignDeps, "example.com/incidents", "authored files already bind the main module")
 	assert.Contains(t, sysEval.Declarations, "Service:intake/Method:ingest_alert")

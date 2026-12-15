@@ -13764,6 +13764,18 @@ test("design checks card shows above every tab, not only All flows", async () =>
   } finally { await cleanup(); }
 });
 
+test("the dependency notice names the update target", async () => {
+  const block = { modules: [{ module: "goa.design/goa/v3", resolved_version: "v3.30.0", floor: "v3.37.1" }] };
+  const { rootElement, cleanup } = await renderInspectComponent(
+    "src/features/project/adoption-panel.tsx", "DependencyUpdate",
+    { block, disabled: false, starting: false, error: null, onPrepare: () => {} },
+  );
+  try {
+    assert.match(rootElement.textContent, /goa\.design\/goa\/v3 uses v3\.30\.0\. Highbay prepares an update to v3\.37\.1\./);
+    assert.match(rootElement.textContent, /Prepare dependency update/);
+  } finally { await cleanup(); }
+});
+
 test("the typed dependency notice explains a failed check on source and contracts", async () => {
   const snapshot = {
     flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,

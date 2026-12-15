@@ -45,7 +45,7 @@ export function DependencyUpdate({
       <ul className="adoption-findings">
         {block.modules.map((module) => (
           <li key={module.module}>
-            <code>{module.module}</code> uses {module.resolved_version}. Highbay requires {module.floor} or later.
+            <code>{module.module}</code> uses {module.resolved_version}. Highbay prepares an update to {module.floor}.
           </li>
         ))}
       </ul>

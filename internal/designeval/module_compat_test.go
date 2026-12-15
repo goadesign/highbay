@@ -19,26 +19,27 @@ import (
 // TestSystemModuleFloorsUseSelectedVersionsForDeclaredDependencies covers a
 // runtime library that adds Goa-AI to the graph without a project requirement.
 func TestSystemModuleFloorsUseSelectedVersionsForDeclaredDependencies(t *testing.T) {
+	const olderGoaAI = "v0.90.0"
 	evalMod, err := evaluatorGoMod()
 	require.NoError(t, err)
-	goa, ok := requiredVersion(evalMod, harnessGoaModule)
-	require.True(t, ok)
-	goaAI, ok := requiredVersion(evalMod, harnessGoaAIModule)
-	require.True(t, ok)
-	const olderGoaAI = "v0.91.0"
 	project := &modfile.File{}
 	require.NoError(t, project.AddModuleStmt("example.com/library"))
 	require.NoError(t, project.AddRequire(harnessGoaModule, preCompleteSourcesGoa))
 	resolved := map[string]listedModule{
-		harnessGoaModule:   {Path: harnessGoaModule, Version: goa},
+		harnessGoaModule:   {Path: harnessGoaModule, Version: minimumGoaVersion},
 		harnessGoaAIModule: {Path: harnessGoaAIModule, Version: olderGoaAI},
 	}
-	assert.Empty(t, systemModuleFloorBlocks(evalMod, project, resolved))
+	blocks, err := systemModuleFloorBlocks(evalMod, project, resolved)
+	require.NoError(t, err)
+	assert.Empty(t, blocks)
 
 	require.NoError(t, project.AddRequire(harnessGoaAIModule, olderGoaAI))
+	blocks, err = systemModuleFloorBlocks(evalMod, project, resolved)
+	require.NoError(t, err)
 	assert.Equal(t, []ModuleFloorBlock{{
-		Module: harnessGoaAIModule, ResolvedVersion: olderGoaAI, Floor: goaAI,
-	}}, systemModuleFloorBlocks(evalMod, project, resolved))
+		Module: harnessGoaAIModule, ResolvedVersion: olderGoaAI,
+		UpdateVersion: testmodule.HighbayVersion(t, harnessGoaAIModule),
+	}}, blocks)
 }
 
 // TestEvaluateSystemEnforcesMinimumModuleMatrixBeforeRunningDSL verifies that
@@ -49,11 +50,7 @@ func TestEvaluateSystemEnforcesMinimumModuleMatrixBeforeRunningDSL(t *testing.T)
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite covers it")
 	}
-
-	evalMod, err := evaluatorGoMod()
-	require.NoError(t, err)
-	wantGoa, ok := requiredVersion(evalMod, harnessGoaModule)
-	require.True(t, ok)
+	updateVersion := testmodule.HighbayVersion(t, harnessGoaModule)
 
 	// 1. Current pinned matrix passes EvaluateSystem.
 	validSnap := testmodule.Snapshot(t, "", minimalDesign)
@@ -89,7 +86,7 @@ var _ = API("orders", func() {})
 	)
 	require.Error(t, err)
 	assert.Contains(t, ModuleFloorBlocks(err), ModuleFloorBlock{
-		Module: harnessGoaModule, ResolvedVersion: preCompleteSourcesGoa, Floor: wantGoa,
+		Module: harnessGoaModule, ResolvedVersion: preCompleteSourcesGoa, UpdateVersion: updateVersion,
 	})
 	assert.True(t, FailedOnModule(err))
 	assert.True(t, FailedLoadingDependencies(err))
@@ -97,7 +94,8 @@ var _ = API("orders", func() {})
 	assert.ErrorIs(t, statErr, os.ErrNotExist, "target init() must never execute when module matrix check fails")
 
 	diag := GenerationDiagnostic(err)
-	assert.Contains(t, diag, "GOWORK=off go get goa.design/goa/v3@"+wantGoa)
+	assert.Contains(t, diag, "GOWORK=off go get goa.design/goa/v3@"+updateVersion)
+	assert.NotContains(t, diag, minimumGoaVersion)
 
 	// The archive selected by a replace sets the effective floor even when
 	// the declared require version already meets Highbay's minimum.
@@ -110,7 +108,7 @@ var _ = API("orders", func() {})
 	}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, []ModuleFloorBlock{{
-		Module: harnessGoaModule, ResolvedVersion: preCompleteSourcesGoa, Floor: wantGoa,
+		Module: harnessGoaModule, ResolvedVersion: preCompleteSourcesGoa, UpdateVersion: updateVersion,
 	}}, blocks)
 }
 
@@ -122,10 +120,8 @@ var _ = API("orders", func() {})
 func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testing.T) {
 	tc, err := resolveToolchainEnv(t.Context())
 	require.NoError(t, err)
-	evalMod, err := evaluatorGoMod()
+	harnessMod, err := evaluatorGoMod()
 	require.NoError(t, err)
-	wantGoa, ok := requiredVersion(evalMod, harnessGoaModule)
-	require.True(t, ok)
 
 	root := t.TempDir()
 	fakeGoaDir := filepath.Join(root, "fake-goa")
@@ -156,7 +152,7 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 	resolved, err := gocmd.listModules(t.Context(), probeDir, filepath.Join(logDir, "mods.log"), "-mod=readonly")
 	require.NoError(t, err)
 
-	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, evalMod, resolved)
+	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, harnessMod, harnessMod, resolved)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "active replace v3.99.0 => ../fake-goa")
 	assert.Contains(t, err.Error(), "upgrade the replaced goa.design/goa/v3 checkout/fork or drop the replace directive")
@@ -164,7 +160,8 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 	assert.Empty(t, ModuleFloorBlocks(err), "a local replacement has no selected version")
 	_, runCmd, hasRunCmd := strings.Cut(err.Error(), "; run: ")
 	require.True(t, hasRunCmd)
-	assert.Equal(t, "GOWORK=off go mod edit -dropreplace=goa.design/goa/v3 -dropreplace=goa.design/goa/v3@v3.99.0 && GOWORK=off go get goa.design/goa/v3@"+wantGoa, runCmd)
+	updateVersion := testmodule.HighbayVersion(t, harnessGoaModule)
+	assert.Equal(t, "GOWORK=off go mod edit -dropreplace=goa.design/goa/v3 -dropreplace=goa.design/goa/v3@v3.99.0 && GOWORK=off go get goa.design/goa/v3@"+updateVersion, runCmd)
 	syntaxOut, syntaxErr := exec.CommandContext(t.Context(), "bash", "-n", "-c", runCmd).CombinedOutput()
 	require.NoError(t, syntaxErr, "run: suffix must be copyable shell syntax: %s", syntaxOut)
 
@@ -175,7 +172,7 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 		[]byte("package generator\n\ntype Plan struct{}\n\nfunc RegisterPluginLast(name, cmd string, fn any) {}\n"),
 		0o600,
 	))
-	require.NoError(t, CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, evalMod, resolved))
+	require.NoError(t, CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, harnessMod, harnessMod, resolved))
 
 	// Option B: running the emitted go mod edit -dropreplace command removes the
 	// active replace directive from go.mod.

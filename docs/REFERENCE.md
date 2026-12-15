@@ -1315,9 +1315,9 @@ worker (MCP tool and HTTP). Returns `TestRepairAssignment` with the isolated
 module `folder`, repair `branch`, `reason`, and check `progress`. A
 `failed_baseline` contains the baseline `op_id` for
 [`read_check_output`](#read_check_output). A `dependency_floor` contains each
-module's Go-selected version and minimum version. When its design check
-fails, `design_output` gives the worker the compiler's diagnostic. The
-assignment waits while a repair preparation or check is running. Returns
+module's Go-selected version and exact update target (the `floor` field).
+When the design check fails, `design_output` gives the worker the compiler's
+diagnostic. The assignment waits while a repair preparation or check runs. Returns
 `not_found` (`404`) when the credential has no active repair.
 
 #### `check_test_repair`
