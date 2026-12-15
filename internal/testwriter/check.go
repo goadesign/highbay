@@ -873,7 +873,7 @@ func openFolder(dir *os.Root, name, walked string) (*os.Root, error) {
 // as the CLI. A generation that fails writes neither, so a working
 // copy whose preparation failed stays as it was and a later build can still
 // bring it forward; only a link at the table's path is replaced first,
-// because a module snapshot holds only regular files. The module is at the
+// because the snapshot rejects links at Go source paths. The module is at the
 // slash path modulePath below the copy's root, and the copy's root is the
 // slash path copyDir below the real folder top. Prepare runs it on the
 // working copy (top is the project folder and copyDir the copy's folder in
@@ -923,9 +923,9 @@ func (c *Checker) generate(
 		}
 		return nil
 	}
-	// A module snapshot holds only regular files, so a link the author left
-	// at the table's path is replaced before the module is read, and a
-	// folder there is the author's to delete.
+	// The snapshot rejects links at Go source paths. Replace a link at the
+	// generated table's path before reading the module. The author must
+	// delete a folder at that path.
 	if info, err := root.Lstat(designeval.StoryTestsPath); err == nil && (info.IsDir() || info.Mode()&fs.ModeSymlink != 0) {
 		if err := writeTable(); err != nil {
 			return nil, err

@@ -125,7 +125,10 @@ func ReadModuleSnapshotFromRoot(
 			return walkErr
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
-			return validateLink(rel)
+			if err := validateLink(rel); err != nil {
+				return fmt.Errorf("%s is a symbolic link: %w", filepath.Join(cleanDir, filepath.FromSlash(rel)), err)
+			}
+			return nil
 		}
 		if d.IsDir() {
 			if shouldSkipSnapshotDir(root, ".", rel, d.Name()) {
