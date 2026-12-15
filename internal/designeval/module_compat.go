@@ -27,8 +27,8 @@ type (
 		Module string
 		// ResolvedVersion is the effective version, including any versioned replacement.
 		ResolvedVersion string
-		// Floor is the oldest version this evaluator supports.
-		Floor string
+		// UpdateVersion is the version Highbay uses for the dependency update.
+		UpdateVersion string
 	}
 
 	// moduleUpgradeError reports that a target module resolves an older
@@ -39,7 +39,7 @@ type (
 		upgrades []string
 		// detail describes each incompatible module selection or missing export.
 		detail string
-		// floors are the effective versions that can be shown with their minimums.
+		// floors pair each incompatible selection with its update target.
 		floors []ModuleFloorBlock
 	}
 
@@ -91,6 +91,10 @@ func (e *Evaluator) InspectModuleFloors(
 	if err != nil {
 		return nil, err
 	}
+	evalMod, err := evaluatorGoMod()
+	if err != nil {
+		return nil, err
+	}
 	var blocks []ModuleFloorBlock
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
 		dir, err := os.MkdirTemp(workDir, "module-floors-")
@@ -113,8 +117,8 @@ func (e *Evaluator) InspectModuleFloors(
 		if err != nil {
 			return fmt.Errorf("resolve committed dependencies: %w", err)
 		}
-		blocks = systemModuleFloorBlocks(mod, resolved)
-		return nil
+		blocks, err = systemModuleFloorBlocks(evalMod, mod, resolved)
+		return err
 	})
 	return blocks, err
 }
@@ -128,17 +132,21 @@ func CheckSystemModuleCompatibility(
 	ctx context.Context,
 	gocmd goCommand,
 	dir, logDir string,
-	harnessMod *modfile.File,
+	evalMod, harnessMod *modfile.File,
 	resolved map[string]listedModule,
 ) error {
-	if err := checkSystemModuleFloors(harnessMod, resolved); err != nil {
+	if err := checkSystemModuleFloors(evalMod, harnessMod, resolved); err != nil {
 		return err
+	}
+	goaUpdate, ok := requiredVersion(evalMod, harnessGoaModule)
+	if !ok {
+		return fmt.Errorf("evaluator go.mod does not require %s", harnessGoaModule)
 	}
 	var details []string
 	var upgrades []string
 	if _, present := resolved[harnessGoaModule]; !present {
-		details = append(details, fmt.Sprintf("%s is not resolved (need >= %s)", harnessGoaModule, minimumGoaVersion))
-		upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, minimumGoaVersion, listedModule{}))
+		details = append(details, fmt.Sprintf("%s is not resolved (add %s)", harnessGoaModule, goaUpdate))
+		upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, goaUpdate, listedModule{}))
 	}
 
 	if goaMod, hasGoa := resolved[harnessGoaModule]; hasGoa {
@@ -160,7 +168,7 @@ func CheckSystemModuleCompatibility(
 					strings.Join(missing, ", "),
 				))
 			}
-			upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, minimumGoaVersion, goaMod))
+			upgrades = append(upgrades, moduleUpgradeCommand(harnessGoaModule, goaUpdate, goaMod))
 		}
 	}
 
@@ -175,27 +183,30 @@ func CheckSystemModuleCompatibility(
 
 // checkSystemModuleFloors reports version failures before Go can select
 // different versions while loading the evaluator harness.
-func checkSystemModuleFloors(mod *modfile.File, resolved map[string]listedModule) error {
-	floors := systemModuleFloorBlocks(mod, resolved)
+func checkSystemModuleFloors(evalMod, mod *modfile.File, resolved map[string]listedModule) error {
+	floors, err := systemModuleFloorBlocks(evalMod, mod, resolved)
+	if err != nil {
+		return err
+	}
 	if len(floors) == 0 {
 		return nil
 	}
 	var details, upgrades []string
 	for _, block := range floors {
 		got := resolved[block.Module]
-		detail := fmt.Sprintf("%s resolves %s (need >= %s", block.Module, describeCompatModule(got), block.Floor)
+		detail := fmt.Sprintf("%s resolves %s (update to %s", block.Module, describeCompatModule(got), block.UpdateVersion)
 		if got.Replace != nil {
 			detail += fmt.Sprintf("; upgrade the replaced %s checkout/fork or drop the replace directive", block.Module)
 		}
 		details = append(details, detail+")")
-		upgrades = append(upgrades, moduleUpgradeCommand(block.Module, block.Floor, got))
+		upgrades = append(upgrades, moduleUpgradeCommand(block.Module, block.UpdateVersion, got))
 	}
 	return &moduleUpgradeError{upgrades: upgrades, detail: strings.Join(details, "; "), floors: floors}
 }
 
 // moduleUpgradeCommand preserves the CLI guidance for repairing Go's selection.
-func moduleUpgradeCommand(module, floor string, resolved listedModule) string {
-	get := "GOWORK=off go get " + module + "@" + floor
+func moduleUpgradeCommand(module, updateVersion string, resolved listedModule) string {
+	get := "GOWORK=off go get " + module + "@" + updateVersion
 	if resolved.Replace == nil {
 		return get
 	}
@@ -210,7 +221,10 @@ func moduleUpgradeCommand(module, floor string, resolved listedModule) string {
 // this manifest requires. Go's wider graph may also show a dependency of an
 // unrelated package, such as Goa-AI under the project's runtime library.
 // Main modules and local directories have no selected version to compare.
-func systemModuleFloorBlocks(mod *modfile.File, resolved map[string]listedModule) []ModuleFloorBlock {
+// A blocked dependency receives the update version from Highbay's go.mod.
+func systemModuleFloorBlocks(
+	evalMod, mod *modfile.File, resolved map[string]listedModule,
+) ([]ModuleFloorBlock, error) {
 	minimums := [...]struct {
 		module  string
 		version string
@@ -228,13 +242,18 @@ func systemModuleFloorBlocks(mod *modfile.File, resolved map[string]listedModule
 			continue
 		}
 		version, local := effectiveModuleVersion(got)
-		if !local && semver.Compare(version, minimum.version) < 0 {
-			blocks = append(blocks, ModuleFloorBlock{
-				Module: minimum.module, ResolvedVersion: version, Floor: minimum.version,
-			})
+		if local || semver.Compare(version, minimum.version) >= 0 {
+			continue
 		}
+		updateVersion, ok := requiredVersion(evalMod, minimum.module)
+		if !ok {
+			return nil, fmt.Errorf("evaluator go.mod does not require %s", minimum.module)
+		}
+		blocks = append(blocks, ModuleFloorBlock{
+			Module: minimum.module, ResolvedVersion: version, UpdateVersion: updateVersion,
+		})
 	}
-	return blocks
+	return blocks, nil
 }
 
 // describeCompatModule formats a resolved module selection and any active

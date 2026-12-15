@@ -76,7 +76,8 @@ var _ = Service("orders", func() {
 	require.NotNil(t, block)
 	require.Len(t, block.Modules, 1)
 	assert.Equal(t, startingVersion, block.Modules[0].ResolvedVersion)
-	assert.Equal(t, testmodule.CompleteSourcesGoaVersion, block.Modules[0].Floor)
+	updateVersion := testmodule.HighbayVersion(t, "goa.design/goa/v3")
+	assert.Equal(t, updateVersion, block.Modules[0].Floor)
 	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.Equal(t, block, studio.DependencyFloorBlock)
@@ -103,10 +104,13 @@ var _ = Service("orders", func() {
 	})
 	assignment, err := cp.GetTestRepairAssignment(worker)
 	require.NoError(t, err)
+	target, ok := assignment.Reason.AsDependencyFloor()
+	require.True(t, ok)
+	assert.Equal(t, block, target)
 	folder := assignment.Folder
 	// The current Goa release checks example fields, so the repair can
 	// surface the authored example's error after updating dependencies.
-	updated := testmodule.Snapshot(t, "", authored)
+	updated := testmodule.Snapshot(t, updateVersion, authored)
 	writeWorkspaceFiles(t, folder, updated)
 	adoptionTestGit(t, folder, "add", "go.mod", "go.sum")
 	adoptionTestGit(t, folder, "commit", "-m", "Update Goa to the current release")

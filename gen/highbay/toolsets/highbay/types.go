@@ -2653,7 +2653,8 @@ type (
 	}
 	// DependencyFloorBlock is a nested type used by the generated JSON contract.
 	DependencyFloorBlock = struct {
-		// Dependencies below the floor, in the compiler's check order.
+		// Incompatible dependencies and their update targets, in the compiler's check
+		// order.
 		Modules []*ModuleFloorBlock
 	}
 	// DesignAnswer is a nested type used by the generated JSON contract.
@@ -3093,7 +3094,7 @@ type (
 		Module string
 		// Effective Go version after applying any versioned replacement.
 		ResolvedVersion string
-		// Minimum version required by the running Highbay evaluator.
+		// Exact version the Architect prepares for the dependency update.
 		Floor string
 	}
 	// NewService is a nested type used by the generated JSON contract.

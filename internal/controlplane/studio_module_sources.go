@@ -51,7 +51,7 @@ func dependencyFloorBlock(floors []designeval.ModuleFloorBlock) *genhighbay.Depe
 	modules := make([]*genhighbay.ModuleFloorBlock, 0, len(floors))
 	for _, floor := range floors {
 		modules = append(modules, &genhighbay.ModuleFloorBlock{
-			Module: floor.Module, ResolvedVersion: floor.ResolvedVersion, Floor: floor.Floor,
+			Module: floor.Module, ResolvedVersion: floor.ResolvedVersion, Floor: floor.UpdateVersion,
 		})
 	}
 	return &genhighbay.DependencyFloorBlock{Modules: modules}

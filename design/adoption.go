@@ -30,19 +30,19 @@ var RepositoryFinding = Type("RepositoryFinding", func() {
 	Required("code", "severity", "title", "detail")
 })
 
-// ModuleFloorBlock compares one resolved dependency against Highbay's compiler.
+// ModuleFloorBlock describes the proposed update for an incompatible dependency.
 var ModuleFloorBlock = Type("ModuleFloorBlock", func() {
 	Description("One dependency version Go selected for the project that Highbay's evaluator cannot use.")
 	Attribute("module", String, "Dependency path the project uses.", func() { MinLength(1) })
 	Attribute("resolved_version", String, "Effective Go version after applying any versioned replacement.", func() { MinLength(1) })
-	Attribute("floor", String, "Minimum version required by the running Highbay evaluator.", func() { MinLength(1) })
+	Attribute("floor", String, "Exact version the Architect prepares for the dependency update.", func() { MinLength(1) })
 	Required("module", "resolved_version", "floor")
 })
 
 // DependencyFloorBlock lists the version changes the design requires.
 var DependencyFloorBlock = Type("DependencyFloorBlock", func() {
 	Description("Go selected dependencies below the minimum versions Highbay needs to evaluate this project's design.")
-	Attribute("modules", ArrayOf(ModuleFloorBlock), "Dependencies below the floor, in the compiler's check order.", func() { MinLength(1) })
+	Attribute("modules", ArrayOf(ModuleFloorBlock), "Incompatible dependencies and their update targets, in the compiler's check order.", func() { MinLength(1) })
 	Required("modules")
 })
 

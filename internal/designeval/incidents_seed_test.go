@@ -66,6 +66,10 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 		"go.sum": tidied["go.sum"],
 	}
 
+	updates, err := testEvaluator.InspectModuleFloors(t.Context(), manifests, nil)
+	require.NoError(t, err)
+	require.Empty(t, updates, "the project is compatible at its selected versions")
+
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	for _, diagnostic := range sysEval.Diagnostics {

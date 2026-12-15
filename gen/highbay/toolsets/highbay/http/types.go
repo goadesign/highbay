@@ -3157,7 +3157,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	DependencyFloorBlockTransport struct {
-		// Dependencies below the floor, in the compiler's check order.
+		// Incompatible dependencies and their update targets, in the compiler's check
+		// order.
 		Modules []*ModuleFloorBlockTransport `json:"modules"`
 	}
 	// DesignAnswerTransport is the internal JSON transport type for DesignAnswerTransport.
@@ -3765,7 +3766,7 @@ type (
 		Module *string `json:"module"`
 		// Effective Go version after applying any versioned replacement.
 		ResolvedVersion *string `json:"resolved_version"`
-		// Minimum version required by the running Highbay evaluator.
+		// Exact version the Architect prepares for the dependency update.
 		Floor *string `json:"floor"`
 	}
 	// NewServiceTransport is the internal JSON transport type for NewServiceTransport.

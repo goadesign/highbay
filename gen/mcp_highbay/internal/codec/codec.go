@@ -3166,7 +3166,8 @@ func ValidateBeginChangeResultContinueDesignTransport(value *BeginChangeResultCo
 
 // BeginChangeResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
 type BeginChangeResultDependencyFloorBlockTransport struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*BeginChangeResultModuleFloorBlockTransport `json:"modules"`
 }
 
@@ -3210,7 +3211,7 @@ type BeginChangeResultModuleFloorBlockTransport struct {
 	Module *string `json:"module"`
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion *string `json:"resolved_version"`
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor *string `json:"floor"`
 }
 
@@ -3671,7 +3672,8 @@ func ValidateBeginMigrationChangeResultContinueDesignTransport(value *BeginMigra
 
 // BeginMigrationChangeResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultDependencyFloorBlockTransport struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*BeginMigrationChangeResultModuleFloorBlockTransport `json:"modules"`
 }
 
@@ -3715,7 +3717,7 @@ type BeginMigrationChangeResultModuleFloorBlockTransport struct {
 	Module *string `json:"module"`
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion *string `json:"resolved_version"`
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor *string `json:"floor"`
 }
 
@@ -10331,7 +10333,8 @@ func ValidateGetBriefResultContinueDesignTransport(value *GetBriefResultContinue
 
 // GetBriefResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
 type GetBriefResultDependencyFloorBlockTransport struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*GetBriefResultModuleFloorBlockTransport `json:"modules"`
 }
 
@@ -10400,7 +10403,7 @@ type GetBriefResultModuleFloorBlockTransport struct {
 	Module *string `json:"module"`
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion *string `json:"resolved_version"`
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor *string `json:"floor"`
 }
 
@@ -19311,7 +19314,8 @@ func ValidateGetStudioSnapshotResultDecisionSourceTransport(value *GetStudioSnap
 
 // GetStudioSnapshotResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultDependencyFloorBlockTransport struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*GetStudioSnapshotResultModuleFloorBlockTransport `json:"modules"`
 }
 
@@ -19424,7 +19428,7 @@ type GetStudioSnapshotResultModuleFloorBlockTransport struct {
 	Module *string `json:"module"`
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion *string `json:"resolved_version"`
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor *string `json:"floor"`
 }
 
@@ -22621,7 +22625,8 @@ func ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value *GetTestR
 
 // GetTestRepairAssignmentResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
 type GetTestRepairAssignmentResultDependencyFloorBlockTransport struct {
-	// Dependencies below the floor, in the compiler's check order.
+	// Incompatible dependencies and their update targets, in the compiler's check
+	// order.
 	Modules []*GetTestRepairAssignmentResultModuleFloorBlockTransport `json:"modules"`
 }
 
@@ -22652,7 +22657,7 @@ type GetTestRepairAssignmentResultModuleFloorBlockTransport struct {
 	Module *string `json:"module"`
 	// Effective Go version after applying any versioned replacement.
 	ResolvedVersion *string `json:"resolved_version"`
-	// Minimum version required by the running Highbay evaluator.
+	// Exact version the Architect prepares for the dependency update.
 	Floor *string `json:"floor"`
 }
 

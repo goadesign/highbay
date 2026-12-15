@@ -5636,12 +5636,12 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
 		JSONType:    "array",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
@@ -5656,7 +5656,7 @@ var beginChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
-		Description: "Minimum version required by the running Highbay evaluator.",
+		Description: "Exact version the Architect prepares for the dependency update.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -5933,12 +5933,12 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
 		JSONType:    "array",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
@@ -5953,7 +5953,7 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
-		Description: "Minimum version required by the running Highbay evaluator.",
+		Description: "Exact version the Architect prepares for the dependency update.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -13282,12 +13282,12 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
 		JSONType:    "array",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
@@ -13302,7 +13302,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
-		Description: "Minimum version required by the running Highbay evaluator.",
+		Description: "Exact version the Architect prepares for the dependency update.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -30222,12 +30222,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
 		JSONType:    "array",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
@@ -30242,7 +30242,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
-		Description: "Minimum version required by the running Highbay evaluator.",
+		Description: "Exact version the Architect prepares for the dependency update.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
@@ -35648,7 +35648,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules")},
 		JSONType:    "array",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -35659,7 +35659,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Dependencies below the floor, in the compiler's check order.",
+		Description: "Incompatible dependencies and their update targets, in the compiler's check order.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -35692,7 +35692,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
-		Description: "Minimum version required by the running Highbay evaluator.",
+		Description: "Exact version the Architect prepares for the dependency update.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -80248,7 +80248,7 @@ func validateBeginChangeResultDependencyFloorBlockTransportJSONValue(path string
 		case "modules":
 			if err := validateBeginChangeResultDependencyFloorBlockTransportModulesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Dependencies below the floor, in the compiler's check order.",
+				typed[key], "Incompatible dependencies and their update targets, in the compiler's check order.",
 			); err != nil {
 				return err
 			}
@@ -80308,7 +80308,7 @@ func validateBeginChangeResultModuleFloorBlockTransportJSONValue(path string, va
 		case "floor":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Minimum version required by the running Highbay evaluator.",
+				typed[key], "Exact version the Architect prepares for the dependency update.",
 			); err != nil {
 				return err
 			}
