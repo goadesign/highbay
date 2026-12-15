@@ -508,12 +508,12 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	}
 	if tool == checkToolDependencies {
 		c.mu.RLock()
-		open, openFound, openErr := c.cards.loadOpenBuild()
+		_, openFound, openErr := c.cards.loadOpenBuild()
 		c.mu.RUnlock()
 		if openErr != nil {
 			return checkHelperResult{}, openErr
 		}
-		if openFound && open.StudioBuild {
+		if openFound {
 			c.baseGenMu.Lock()
 			defer c.baseGenMu.Unlock()
 			work, cancel := c.checkDeadline(context.WithoutCancel(ctx))
@@ -533,7 +533,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	}
 	var sliceSnap *studioSliceCheckSnapshot
 	var inventoryBytes []byte
-	if tool == checkToolProject && ready.build.file.StudioBuild && ready.sliceServiceKey != "" {
+	if tool == checkToolProject && ready.sliceServiceKey != "" {
 		sliceSnap, err = c.prepareStudioSliceCheckSnapshot(ctx, ready)
 		if err != nil {
 			return checkHelperResult{}, err

@@ -108,13 +108,8 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 	if err != nil {
 		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 	}
-	repair, hasRepair, err := c.cards.loadTestRepair()
-	if err != nil {
-		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
-	}
 	workCtx := roleAttentionContext{
 		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
-		helperOwesWork:    helperRolesOweWork(hasRepair && repair.State == "working", briefs.pending),
 	}
 	if build := state.Current; build != nil {
 		active, err := c.activeBuildFound(*build, true)
@@ -219,7 +214,7 @@ func (c *ControlPlane) projectChangeStage(
 			continue
 		}
 		pass := run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
-		if pass && (!build.StudioBuild || studioRunMatchesBuildIdentity(*build, run.Request)) {
+		if pass && studioRunMatchesBuildIdentity(*build, run.Request) {
 			passed = append(passed, run)
 		}
 		if !c.verificationInputsCurrent(record, *build, true, run.Request) {

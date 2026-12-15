@@ -399,7 +399,6 @@ function describeAgent(
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
-    silent: "Not responding",
     error: "Stopped with an error",
     first_turn_without_tools: firstTurnWithoutTools(name),
     input: needsYouLabel,

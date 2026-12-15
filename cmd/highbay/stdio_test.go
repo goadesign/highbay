@@ -763,7 +763,7 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 	})
 	identity, err := confirmProject(t.Context(), state, projectClient(state))
 	require.NoError(t, err)
-	require.Equal(t, &runningBuild, identity.Build)
+	require.Equal(t, runningBuild, identity.Build)
 	builder := filepath.Join(workspace, ".highbay-build", "app")
 	tester := filepath.Join(workspace, ".highbay-tests", "eval")
 	for _, folder := range []string{builder, tester} {

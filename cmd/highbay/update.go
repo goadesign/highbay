@@ -124,16 +124,16 @@ func reportUpdate(
 	}
 }
 
-// runningRelease keeps development and older server builds readable but only
-// compares a validated stable release as a version.
+// runningRelease compares stable versions and uses the original label for
+// a development build.
 func runningRelease(identity *genproject.ProjectIdentity) (release, display string) {
-	if identity.Version == nil {
+	if identity == nil {
 		return "", "(unknown version)"
 	}
-	if release, ok := selfupdate.NormalizeBuildVersion(*identity.Version); ok {
+	if release, ok := selfupdate.NormalizeBuildVersion(identity.Version); ok {
 		return release, "v" + release
 	}
-	return "", *identity.Version
+	return "", identity.Version
 }
 
 // applyCLIUpdate rechecks the project after confirmation. The start lock
@@ -154,9 +154,6 @@ func applyCLIUpdate(
 		return err
 	}
 	if identity != nil {
-		if identity.Version == nil {
-			return errors.New("the project server does not report its version. Run highbay stop, then highbay, and retry highbay update")
-		}
 		current, _ := runningRelease(identity)
 		if selfupdate.VersionBefore(target, current) {
 			return fmt.Errorf("v%s is older than the running project server v%s", target, current)

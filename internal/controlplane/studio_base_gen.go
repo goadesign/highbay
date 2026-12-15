@@ -309,11 +309,11 @@ func (c *ControlPlane) reconcilePendingBaseGeneration(ctx context.Context) error
 func (c *ControlPlane) resumePendingBaseGeneration(ctx context.Context, workspace string) error {
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err == nil && found && saved.StudioBuild && saved.PendingBaseGen != nil {
+	if err == nil && found && saved.PendingBaseGen != nil {
 		found, err = c.activeBuildFound(saved, found)
 	}
 	c.mu.RUnlock()
-	if err != nil || !found || !saved.StudioBuild || saved.PendingBaseGen == nil {
+	if err != nil || !found || saved.PendingBaseGen == nil {
 		return err
 	}
 	repo, prefix, err := resolveStarterRepo(ctx, workspace)
@@ -337,7 +337,7 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	res *genhighbay.UpdateDependenciesResult,
 	newManifests map[string]string,
 ) error {
-	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" {
+	if ready.sliceServiceKey == "" {
 		return errors.New("the check helper proposed Studio base manifests outside a Studio slice")
 	}
 
@@ -888,7 +888,7 @@ func (c *ControlPlane) commitManifestBaseGeneration(
 // assembled candidate and accepted/configured tests so the server can start
 // verification directly without waiting on a Builder turn.
 func readyForAutoVerification(saved buildFile, storedEvaluator bool) bool {
-	if !saved.StudioBuild || saved.Paused || saved.AssembledCommit == "" {
+	if saved.Paused || saved.AssembledCommit == "" {
 		return false
 	}
 	if saved.TargetSetup.State != "ready" {

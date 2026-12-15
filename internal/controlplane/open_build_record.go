@@ -79,7 +79,7 @@ type (
 	}
 
 	// buildFile is the project's numbered build, including a snapshot of
-	// the agreed revision. Legacy per-change records are not read.
+	// the agreed revision.
 	buildFile struct {
 		// startup holds the project-owned decision read alongside this build.
 		startup serviceStartupRecord
@@ -118,9 +118,6 @@ type (
 		Base string `json:"base"`
 		// MadeFrom is the immutable provenance evaluated with the agreed design.
 		MadeFrom madeFromSnapshot `json:"made_from"`
-		// StudioBuild marks a 4-layer System Studio build governed by immutable
-		// highbay/base-<n>-g<k> commits and per-service slice assignments.
-		StudioBuild bool `json:"studio_build,omitempty"`
 		// AttemptID uniquely identifies this Studio build attempt across base_generation updates.
 		AttemptID string `json:"attempt_id,omitempty"`
 		// BaseGeneration is the active 0-indexed highbay/base-<n>-g<k> generation.
@@ -265,19 +262,17 @@ const (
 	openBuildStagingFile = "pending-open-build"
 )
 
-// CurrentBaseCommit returns the active highbay/base-<n>-g<k> commit for a
-// Studio build, or Base on a pre-Studio build.
+// CurrentBaseCommit returns the generated build base, or the source commit
+// while the initial target is preparing.
 func (b buildFile) CurrentBaseCommit() string {
-	if b.StudioBuild {
-		if c := b.BaseCommits[b.BaseGeneration]; c != "" {
-			return c
-		}
+	if c := b.BaseCommits[b.BaseGeneration]; c != "" {
+		return c
 	}
 	return b.Base
 }
 
 // decodeOpenBuild rejects trailing data and inconsistent build
-// states. It does not apply the legacy filename or stored-folder contract.
+// states before publishing it to any caller.
 func decodeOpenBuild(data []byte) (buildFile, error) {
 	var saved buildFile
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -299,8 +294,8 @@ func decodeOpenBuild(data []byte) (buildFile, error) {
 	return saved, nil
 }
 
-// validateOpenBuild preserves the legacy state/report/time invariants and adds
-// the numbered build's base and immutable provenance.
+// validateOpenBuild checks the numbered build, its provenance, and the
+// Tester verdict before a stored record can drive work.
 func validateOpenBuild(saved buildFile) error {
 	if saved.ChangeID == "" || saved.RequestRevision == "" || saved.StartedAt.IsZero() {
 		return errors.New("open build has no change, revision or start time")
@@ -321,13 +316,11 @@ func validateOpenBuild(saved buildFile) error {
 		saved.Roles != buildRolesTestWriterOnly {
 		return errors.New("open build has unknown roles")
 	}
-	if saved.Roles == buildRolesTestWriterOnly && (!saved.StudioBuild || !saved.TestWriterOnly) {
+	if saved.Roles == buildRolesTestWriterOnly && !saved.TestWriterOnly {
 		return errors.New("test_writer_only role is valid only on a Studio test-writer-only build")
 	}
-	if saved.StudioBuild {
-		if err := validateStudioOpenBuild(saved); err != nil {
-			return err
-		}
+	if err := validateStudioOpenBuild(saved); err != nil {
+		return err
 	}
 	if _, _, err := designeval.StoryScenarios(saved.Stories); err != nil {
 		return fmt.Errorf("open build stories: %w", err)
@@ -706,10 +699,8 @@ func (b buildFile) testsBaseCommit() string {
 	if count := len(b.Targets); count > 0 {
 		return b.Targets[count-1].BaseCommit
 	}
-	if b.StudioBuild {
-		if c := b.BaseCommits[0]; c != "" {
-			return c
-		}
+	if c := b.BaseCommits[0]; c != "" {
+		return c
 	}
 	return b.Base
 }

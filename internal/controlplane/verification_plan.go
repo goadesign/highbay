@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"go/scanner"
 	"maps"
 	"path"
 	"slices"
@@ -19,7 +18,6 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -170,7 +168,7 @@ const (
 
 // testsNotAcceptedBuilderStep tells the Builder how to resume after a tests
 // acceptance notice, including when the refused call opened a live target.
-const testsNotAcceptedBuilderStep = "wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target"
+const testsNotAcceptedBuilderStep = "when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"
 
 // Error says what is refused, why and who acts.
 func (r *layoutRefusal) Error() string {
@@ -337,76 +335,6 @@ func (c *ControlPlane) checkBuildCommit(
 		expectedBase = saved.testsBaseCommit()
 	}
 	return testwriter.CheckBuildCommit(work, workspace, commit, ownBranch, expectedBase, branches, recorded)
-}
-
-// checkCandidateDesign admits the candidate's canonical agreed design only
-// when its merge base with the current project belongs to this build's own
-// immutable provenance. Only VerifyChange uses this execution-entry policy.
-func (c *ControlPlane) checkCandidateDesign(
-	ctx context.Context, workspace string, saved buildFile, candidate string,
-) error {
-	expected, err := c.cards.readAuthoredDesign(ctx, saved.DesignCommit)
-	if err != nil {
-		return err
-	}
-	if len(expected) == 0 {
-		return genhighbay.MakeConflict(errors.New("The open build records no agreed design. Ask the guide to propose a revision from its draft, adopt it, then build."))
-	}
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
-	repo, prefix, project, err := currentProjectCommit(work, workspace)
-	if err != nil {
-		return err
-	}
-	if project == "" {
-		return genhighbay.MakeConflict(errors.New("The project has no current Git commit. Commit the project, then build the change again and read its new assignment."))
-	}
-	actual, err := committedDesignAt(work, workspace, repo, prefix, candidate)
-	if err != nil {
-		// Parser and generated-block faults describe candidate content, not
-		// private input storage. Preserve Git/read faults for the entry's safe
-		// response and raw span.
-		var syntax scanner.ErrorList
-		var source *committedDesignCanonicalError
-		if errors.As(err, &source) && (errors.As(err, &syntax) || errors.Is(err, designversion.ErrInvalidGeneratedMarkdown)) {
-			return candidateDesignRefusal(candidate, []string{source.file})
-		}
-		return err
-	}
-	if changed := changedAuthoredDesignPaths(expected, actual); len(changed) > 0 {
-		return candidateDesignRefusal(candidate, changed)
-	}
-	base, found, err := mergeBaseCommit(work, repo, candidate, project)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s shares no history with the project's current commit %s: ask the user to Drop the current build on the views page; ask the guide to call update_draft, refresh_story and revise_change from the current project, adopt the revision, then start a new build, read its assignment and make the change again", candidate, project))
-	}
-	if err := checkDesignBase(work, workspace, base, &saved.MadeFrom); err != nil {
-		return err
-	}
-	baseDesign, err := committedDesignAt(work, workspace, repo, prefix, base)
-	if err != nil {
-		return err
-	}
-	var changedGenerated []string
-	for _, file := range designPaths(nil, expected, actual) {
-		if !strings.HasSuffix(file, ".md") {
-			continue
-		}
-		carried, carryErr := designversion.CarryGeneratedMarkdown(expected[file], baseDesign[file])
-		if carryErr != nil {
-			return carryErr
-		}
-		if !generatedBlocksMatch(carried, actual[file]) {
-			changedGenerated = append(changedGenerated, file)
-		}
-	}
-	if len(changedGenerated) > 0 {
-		return candidateDesignRefusal(candidate, changedGenerated)
-	}
-	return nil
 }
 
 // candidateDesignRefusal names differing candidate files and the builder's

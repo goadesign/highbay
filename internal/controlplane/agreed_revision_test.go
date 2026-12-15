@@ -101,9 +101,10 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	require.NoError(t, err, "verification of the agreed revision is accepted")
 	assert.Equal(t, agreed.RequestRevision, run.RequestRevision)
 
-	adoptProposal(t, cp, "chg", proposal)
+	current := adoptProposal(t, cp, "chg", proposal)
 	_, err = cp.PreviewArchitecture(agreedGuide, &genhighbay.PreviewArchitecturePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
 	assertServiceError(t, err, "conflict")
+	saveStoredBuildFixture(t, cp, current)
 	_, err = cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit})
 	assertServiceError(t, err, "conflict")
 	_, err = cp.ApproveMerge(agreedUser, payload)

@@ -36,7 +36,7 @@ func TestStatusWithoutAProjectLeavesNoState(t *testing.T) {
 }
 
 // TestStatusVerifiesServerOwnership covers a stale port, another project's
-// identity, and a current project serving the typed status from another build.
+// identity, and a previous build serving an obsolete role attention value.
 func TestStatusVerifiesServerOwnership(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -64,12 +64,16 @@ func TestStatusVerifiesServerOwnership(t *testing.T) {
 				assert.Equal(t, http.MethodGet, r.Method)
 				assert.True(t, r.Header.Get("Authorization") == "Bearer "+management, "the holder receives its management credential")
 				w.Header().Set("Content-Type", "application/json")
-				if call == 2 {
+				if call%2 == 0 {
 					assert.Equal(t, "/project/status", r.URL.Path)
 					assert.NoError(t, json.NewEncoder(w).Encode(genprojectserver.NewStatusResponseBody(&genproject.ProjectStatus{
 						ProjectName: filepath.Base(state.Record.Directory),
 						Directory:   state.Record.Directory,
 						Stage:       "describe",
+						Roles: []*genproject.RoleStatus{{
+							Role: "builder", Handle: "builder-1", HasTerminal: true, TerminalManaged: true,
+							State: "needs_you", Attention: "silent", Assignment: "nothing_owed",
+						}},
 					})))
 					return
 				}
@@ -83,6 +87,7 @@ func TestStatusVerifiesServerOwnership(t *testing.T) {
 					"directory":  state.Record.Directory,
 					"owner":      state.Record.Owner,
 					"build":      strings.Repeat("b", 64),
+					"version":    "(devel)",
 				}))
 			}))
 			require.NoError(t, api.Listener.Close())
@@ -103,7 +108,13 @@ func TestStatusVerifiesServerOwnership(t *testing.T) {
 			require.NoError(t, err)
 			if tc.held {
 				assert.Contains(t, output.String(), `"running":true`)
+				assert.Contains(t, output.String(), `"state":"unknown"`)
+				assert.Contains(t, output.String(), `"attention":"none"`)
 				assert.EqualValues(t, 2, calls.Load(), "status follows the authenticated identity")
+				output.Reset()
+				require.NoError(t, runWithRuntime([]string{"status"}, &output, testProjectRuntime()))
+				assert.Contains(t, output.String(), "builder (builder-1) unknown")
+				assert.EqualValues(t, 4, calls.Load(), "text status also follows the authenticated identity")
 				return
 			}
 			assert.JSONEq(t, `{"running":false}`, output.String())

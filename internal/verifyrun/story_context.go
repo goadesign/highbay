@@ -17,8 +17,7 @@ import (
 
 type (
 	// StoryContext records the agreement of the build accepted for a run.
-	// The zero value means not recorded, including requests written before this
-	// context existed and standalone CLI runs without a Change Card build.
+	// Standalone CLI runs without a Change Card build record the zero value.
 	StoryContext struct {
 		// State distinguishes absent historical evidence from a recorded empty Story.
 		State StoryContextState `json:"state"`
@@ -30,11 +29,6 @@ type (
 		TargetID string `json:"target_id,omitempty"`
 		// BaseGeneration binds a Studio verification run to one base generation.
 		BaseGeneration *int `json:"base_generation,omitempty"`
-		// StudioBuild records whether the accepted build was a Studio build;
-		// a Studio build scopes each scenario's coverage candidates to its
-		// own flow, while any other build offers every agreed answer and
-		// example as a candidate for every scenario.
-		StudioBuild bool `json:"studio_build,omitempty"`
 		// Stories is the immutable agreed Story; an empty recorded list is valid.
 		Stories []designeval.StorySummary `json:"stories,omitempty"`
 		// Agreements pins the ordered revisions and flow changes checked by this run.
@@ -44,8 +38,7 @@ type (
 		// ServiceLocations records where those services lived at acceptance.
 		// Failure diagnostics refer to these paths even after the build moves.
 		ServiceLocations map[string]importguard.ServiceLocation `json:"service_locations,omitempty"`
-		// TestCoverage freezes the selected accepted writer report; old and
-		// operator-evaluator requests omit it rather than invent a statement.
+		// TestCoverage freezes the selected accepted writer report; operator-evaluator requests omit it rather than invent a statement.
 		TestCoverage *TestCoverageSnapshot `json:"test_coverage,omitempty"`
 	}
 
@@ -104,7 +97,7 @@ func (s *StoryContextState) UnmarshalJSON(raw []byte) error {
 // UnmarshalJSON decodes explicitly present context at the storage boundary.
 // It checks shape only: acceptance policy (check) runs in Start, so a saved
 // record is never re-judged by rules that changed after it was accepted.
-// An absent request field leaves the zero value; a present malformed value fails.
+// The request reader requires this field in every saved request.
 func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 	type plain StoryContext
 	value := struct {
@@ -144,7 +137,8 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
-		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil || s.StudioBuild || len(s.Stories) != 0 || s.TestCoverage != nil ||
+		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil ||
+			len(s.Stories) != 0 || s.TestCoverage != nil ||
 			len(s.Agreements) != 0 || len(s.CheckedServices) != 0 || len(s.ServiceLocations) != 0 {
 			return errors.New("not-recorded Story context must not carry build evidence")
 		}
@@ -159,7 +153,7 @@ func (s StoryContext) check() error {
 			return errors.New("recorded agreements require their target and base generation")
 		}
 		for service := range s.ServiceLocations {
-			if !s.StudioBuild || !slices.Contains(s.CheckedServices, service) {
+			if !slices.Contains(s.CheckedServices, service) {
 				return fmt.Errorf("recorded location for unchecked service %q", service)
 			}
 		}
@@ -175,9 +169,7 @@ func (s StoryContext) check() error {
 			return fmt.Errorf("recorded Story context: %w", err)
 		}
 		if s.TestCoverage != nil {
-			candidates := testwriter.CandidatesFor(
-				scenarios, s.TestCoverage.Answers, s.TestCoverage.Examples, s.StudioBuild,
-			)
+			candidates := testwriter.CandidatesFor(scenarios, s.TestCoverage.Answers)
 			if err := testwriter.ValidateCoverageReferences(
 				s.TestCoverage.CoverageStatements, candidates,
 			); err != nil {

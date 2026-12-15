@@ -213,7 +213,7 @@ func (c *ControlPlane) approvalEntry(principal Principal, p *genhighbay.ApproveM
 		landed.proof.RunID == p.RunID {
 		return genhighbay.MakeConflict(errors.New("This run's build is closed. Its evidence remains available."))
 	}
-	if _, err := approvalCardAt(record, build, p.RequestRevision); err != nil {
+	if _, err := approvalCardAt(record, p.RequestRevision); err != nil {
 		return err
 	}
 	if !found {
@@ -251,19 +251,17 @@ func (c *ControlPlane) approvalInputsForRun(
 // approvalCardAt finds the agreed revision in force or, in a Studio build,
 // the earlier agreement that still has a saved target. Approval admission
 // checks that the selected target still contains this agreement.
-func approvalCardAt(record storedChangeCard, build buildFile, revision string) (*genhighbay.ChangeCard, error) {
+func approvalCardAt(record storedChangeCard, revision string) (*genhighbay.ChangeCard, error) {
 	if record.agreedRevision() == revision {
 		return record.card, nil
 	}
-	if build.StudioBuild {
-		if _, archived := record.designHistory[revision]; archived {
-			selected, _, err := record.revisionAt(revision)
-			if err != nil {
-				return nil, err
-			}
-			if selected.card.Status == StatusConfirmed {
-				return selected.card, nil
-			}
+	if _, archived := record.designHistory[revision]; archived {
+		selected, _, err := record.revisionAt(revision)
+		if err != nil {
+			return nil, err
+		}
+		if selected.card.Status == StatusConfirmed {
+			return selected.card, nil
 		}
 	}
 	return nil, genhighbay.MakeConflict(fmt.Errorf(
@@ -300,7 +298,7 @@ func (c *ControlPlane) approvalBuild(
 	if state.Current != nil {
 		build = *state.Current
 	}
-	card, err := approvalCardAt(record, build, p.RequestRevision)
+	card, err := approvalCardAt(record, p.RequestRevision)
 	if err != nil {
 		return approvalChoice{}, err
 	}
@@ -350,7 +348,7 @@ func (c *ControlPlane) checkApprovalReport(
 	}
 	if report.Binding.SuiteCommit != testsCommit {
 		return approvalChecks{}, refuseStaleApprovalSuite(
-			build.StudioBuild, source, report.Binding.SuiteCommit, testsCommit, p.RequestRevision,
+			source, report.Binding.SuiteCommit, testsCommit, p.RequestRevision,
 		)
 	}
 	expectedArtifacts := report.Binding.Artifacts
@@ -457,7 +455,7 @@ func (c *ControlPlane) currentCard(
 	}
 	c.mu.RLock()
 	build, found, err := c.cards.loadOpenBuild()
-	if err == nil && (build.StudioBuild || isStudioBuildCard(record)) {
+	if err == nil && (found || isStudioBuildCard(record)) {
 		active, activeErr := c.activeBuildFound(build, found)
 		err = activeErr
 		if err == nil && !c.verificationInputsCurrent(record, build, active, run) {

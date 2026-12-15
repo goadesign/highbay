@@ -2183,7 +2183,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+		Description: "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("summary")},
@@ -3364,7 +3364,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+		Description: "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("summary")},
@@ -6708,7 +6708,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+		Description: "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("summary")},
@@ -7889,7 +7889,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+		Description: "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("summary")},
@@ -10080,7 +10080,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+		Description: "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("summary")},
@@ -11261,7 +11261,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+		Description: "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("summary")},
@@ -22786,7 +22786,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -22797,7 +22797,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -22808,7 +22808,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -22819,7 +22819,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -23039,7 +23039,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -23050,7 +23050,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -23061,7 +23061,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -23072,7 +23072,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -23778,7 +23778,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "The Builder's current assignment, repair, verification readiness, or waiting outcome.",
+		Description: "The Builder's current assignment, repair, or waiting outcome.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -23786,7 +23786,6 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 		DiscriminatorValues: []string{
 			"assigned",
 			"repair",
-			"verify_now",
 			"waiting",
 			"dropped",
 			"replaced",
@@ -24996,606 +24995,6 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "The checked legacy assignment ready for Builder-started verification.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment")},
-		JSONType:    "object",
-		Description: "Checked working folder and exact legacy build inputs.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Change Card to build; get_change takes it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Change Card revision to build; verify_change takes it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("in_force")},
-		JSONType:    "boolean",
-		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read")},
-		JSONType:    "boolean",
-		Description: "True once you read this assignment in full with get_builder_assignment.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
-		JSONType: "string",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-		DiscriminatorValues: []string{
-			"not_used",
-			"not_yet_accepted",
-			"accepted",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "not_used",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "The build records no accepted tests.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "not_yet_accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "Highbay checked the reported tests and recorded them as a commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("checked_at")},
-		JSONType:    "string",
-		Description: "When Highbay's check reached this verdict.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("not_judged")},
-		JSONType:    "string",
-		Description: "What Highbay's check did not judge, always the same sentence.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("working_folder")},
-		JSONType:    "string",
-		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("branch")},
-		JSONType:    "string",
-		Description: "The Git branch checked out for the assignment.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_commit")},
-		JSONType:    "string",
-		Description: "Commit on which Highbay based the assigned branch.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements")},
-		JSONType:    "array",
-		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Change Card whose agreement the build includes.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Exact agreed revision passed with change_id to get_studio_snapshot.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments")},
-		JSONType:    "array",
-		Description: "Authorized commitments in Flows that involve this service.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Authorized commitments in Flows that involve this service.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("decision_key")},
-		JSONType:    "string",
-		Description: "Stable key of the Decision in the saved agreement.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("flow_key")},
-		JSONType:    "string",
-		Description: "Stable key of the Flow that owns the Decision.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("option")},
-		JSONType:    "string",
-		Description: "Label of the authorized option in this design.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("commitment")},
-		JSONType:    "string",
-		Description: "Exact promise that implementing the option must preserve.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("other_commitments")},
-		JSONType:    "integer",
-		Description: "Count of other authorized commitments in the saved design.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers")},
-		JSONType:    "array",
-		Description: "Confirmed answers saved with this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Confirmed answers saved with this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("id")},
-		JSONType:    "string",
-		Description: "Question identifier on the Change Card.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
-		JSONType:    "string",
-		Description: "The question as the user answered it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
-		JSONType:    "string",
-		Description: "The option the user confirmed, exactly as confirmed.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples")},
-		JSONType:    "array",
-		Description: "Acceptance examples saved with this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Acceptance examples saved with this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("id")},
-		JSONType:    "string",
-		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
-		JSONType:    "string",
-		Description: "Plain-English scenario description.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("input_summary")},
-		JSONType:    "string",
-		Description: "Representative user request and domain fixture state.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expected_outcome")},
-		JSONType:    "string",
-		Description: "Expected side effect and response behavior.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("verification_kind")},
-		JSONType:    "string",
-		Description: "Evaluator check classification (deterministic or model_judged).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors")},
-		JSONType:    "array",
-		Description: "Behaviors the agreed build must preserve.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Behaviors the agreed build must preserve.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
-		JSONType:    "string",
-		Description: "Goa service assigned to this Builder in a system build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("implementation_dir")},
-		JSONType:    "string",
-		Description: "Directory relative to working_folder where the Builder edits the assigned service's implementation files.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
-		JSONType:    "string",
-		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files")},
-		JSONType:    "array",
-		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("highbay_generated_files"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Read-only Highbay-generated files in the assigned implementation or command package, sorted by path relative to working_folder. Highbay derives the list from base_commit. An empty list means no files in the assignment have this protection. The separate gen/ directory is always read-only.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_generation")},
-		JSONType:    "integer",
-		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings")},
-		JSONType:    "array",
-		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages")},
-		JSONType:    "array",
-		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read_only_packages"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Directories of packages in the assigned service that the agreed design imports, relative to the working folder. Report a needed change to the Architect as a Design update. An empty list means the design does not import any of the assigned service's implementation packages.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "verify_now",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
-		JSONType:    "object",
 		Description: "The open build has no action for this Builder yet.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
@@ -25811,7 +25210,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+		Description: "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("summary")},
@@ -26992,7 +26391,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+		Description: "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("summary")},
@@ -37876,7 +37275,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37887,7 +37286,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37898,7 +37297,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37909,7 +37308,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38151,7 +37550,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38162,7 +37561,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38173,7 +37572,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38184,7 +37583,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39083,7 +38482,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39094,7 +38493,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39105,7 +38504,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39116,7 +38515,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39358,7 +38757,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39369,7 +38768,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39380,7 +38779,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39391,7 +38790,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41963,7 +41362,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+		Description: "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("summary")},
@@ -43144,7 +42543,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+		Description: "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("summary")},
@@ -47613,22 +47012,22 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
@@ -48575,7 +47974,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48586,7 +47985,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48597,7 +47996,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48608,7 +48007,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48850,7 +48249,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48861,7 +48260,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48872,7 +48271,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48883,7 +48282,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -49782,7 +49181,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -49793,7 +49192,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -49804,7 +49203,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -49815,7 +49214,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50057,7 +49456,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50068,7 +49467,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50079,7 +49478,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50090,7 +49489,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -51086,7 +50485,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -51101,7 +50500,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+		Description: "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -51116,7 +50515,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -51131,7 +50530,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+		Description: "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -51501,7 +50900,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids")},
 		JSONType:    "array",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -51516,7 +50915,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("question_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+		Description: "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -51531,7 +50930,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids")},
 		JSONType:    "array",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -51546,7 +50945,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+		Description: "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -53197,7 +52596,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+		Description: "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("summary")},
@@ -54378,7 +53777,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("revision_note")},
 		JSONType:    "string",
-		Description: "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+		Description: "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("summary")},
@@ -65050,15 +64449,6 @@ func MarshalGetBuilderAssignmentResult(v *GetBuilderAssignmentResult) ([]byte, e
 		u := workValue
 		u.SetRepair((*toolhttp.BuilderRepairTransport)(obj))
 		workValue = u
-	case "verify_now":
-		actual, _ := in.Work.AsVerifyNow()
-		var obj *toolhttp.BuilderVerifyNowTransport
-		if actual != nil {
-			obj = encodeBuilderVerifyNowToBuilderVerifyNowTransport(actual)
-		}
-		u := workValue
-		u.SetVerifyNow((*toolhttp.BuilderVerifyNowTransport)(obj))
-		workValue = u
 	case "waiting":
 		actual, _ := in.Work.AsWaiting()
 		var obj *toolhttp.BuilderWaitingTransport
@@ -65153,15 +64543,6 @@ func UnmarshalGetBuilderAssignmentResult(data []byte) (*GetBuilderAssignmentResu
 		}
 		u := out.Work
 		u.SetRepair((*BuilderRepair)(obj))
-		out.Work = u
-	case "verify_now":
-		actual, _ := in.Work.AsVerifyNow()
-		var obj *BuilderVerifyNow
-		if actual != nil {
-			obj = decodeBuilderVerifyNowTransportToBuilderVerifyNow(actual)
-		}
-		u := out.Work
-		u.SetVerifyNow((*BuilderVerifyNow)(obj))
 		out.Work = u
 	case "waiting":
 		actual, _ := in.Work.AsWaiting()
@@ -72288,7 +71669,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 		case "revision_note":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+				typed[key], "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 			); err != nil {
 				return err
 			}
@@ -75309,7 +74690,7 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 		case "revision_note":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+				typed[key], "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 			); err != nil {
 				return err
 			}
@@ -84757,7 +84138,7 @@ func validateGetBuildResultTestCoverageStatementTransportJSONValue(path string, 
 		case "example_ids":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+				typed[key], "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 			); err != nil {
 				return err
 			}
@@ -84771,7 +84152,7 @@ func validateGetBuildResultTestCoverageStatementTransportJSONValue(path string, 
 		case "question_ids":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+				typed[key], "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 			); err != nil {
 				return err
 			}
@@ -84841,7 +84222,7 @@ func validateGetBuildResultRequiredTestTransportJSONValue(path string, value any
 		case "example_ids":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+				typed[key], "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 			); err != nil {
 				return err
 			}
@@ -84862,7 +84243,7 @@ func validateGetBuildResultRequiredTestTransportJSONValue(path string, value any
 		case "question_ids":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+				typed[key], "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 			); err != nil {
 				return err
 			}
@@ -87541,7 +86922,7 @@ func validateGetBuilderAssignmentResultJSONValue(path string, value any, descrip
 		case "work":
 			if err := validateGetBuilderAssignmentResultRootWorkJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The Builder's current assignment, repair, verification readiness, or waiting outcome.",
+				typed[key], "The Builder's current assignment, repair, or waiting outcome.",
 			); err != nil {
 				return err
 			}
@@ -87572,7 +86953,7 @@ func validateGetBuilderAssignmentResultRootWorkJSONValue(path string, value any,
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"assigned", "repair", "verify_now", "waiting", "dropped", "replaced", "no_work"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"assigned", "repair", "waiting", "dropped", "replaced", "no_work"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -87585,8 +86966,6 @@ func validateGetBuilderAssignmentResultRootWorkJSONValue(path string, value any,
 		return validateGetBuilderAssignmentResultBuilderAssignedTransportJSONValue(path, branch, "The current checkout and the work to implement.")
 	case "repair":
 		return validateGetBuilderAssignmentResultBuilderRepairTransportJSONValue(path, branch, "The assigned checkout and findings to repair.")
-	case "verify_now":
-		return validateGetBuilderAssignmentResultBuilderVerifyNowTransportJSONValue(path, branch, "The checked legacy assignment ready for Builder-started verification.")
 	case "waiting":
 		return validateGetBuilderAssignmentResultBuilderWaitingTransportJSONValue(path, branch, "The open build has no action for this Builder yet.")
 	case "dropped":
@@ -87596,7 +86975,7 @@ func validateGetBuilderAssignmentResultRootWorkJSONValue(path string, value any,
 	case "no_work":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "The open build has no assignment for this Builder.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"assigned", "repair", "verify_now", "waiting", "dropped", "replaced", "no_work"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"assigned", "repair", "waiting", "dropped", "replaced", "no_work"})
 	}
 }
 
@@ -88044,42 +87423,6 @@ func validateGetBuilderAssignmentResultBuilderRepairTransportJSONValue(path stri
 			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Material for the repair, including the Builder-safe verification findings.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"assignment",
-			})
-		}
-	}
-	return nil
-}
-
-// validateGetBuilderAssignmentResultBuilderVerifyNowTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuilderAssignmentResultBuilderVerifyNowTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "assignment":
-			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Checked working folder and exact legacy build inputs.",
 			); err != nil {
 				return err
 			}
@@ -100503,12 +99846,6 @@ func decodeBuilderRepairTransportToBuilderRepair(v *toolhttp.BuilderRepairTransp
 
 	return res
 }
-func decodeBuilderVerifyNowTransportToBuilderVerifyNow(v *toolhttp.BuilderVerifyNowTransport) *BuilderVerifyNow {
-	res := &BuilderVerifyNow{}
-	res.Assignment = decodeBuilderAssignmentTransportToBuilderAssignment(v.Assignment)
-
-	return res
-}
 func decodeBuilderWaitingTransportToBuilderWaiting(v *toolhttp.BuilderWaitingTransport) *BuilderWaiting {
 	res := &BuilderWaiting{
 		ChangeID:        *v.ChangeID,
@@ -100677,12 +100014,6 @@ func encodeBuilderCommitmentToBuilderCommitmentTransport(v *BuilderCommitment) *
 }
 func encodeBuilderRepairToBuilderRepairTransport(v *BuilderRepair) *toolhttp.BuilderRepairTransport {
 	res := &toolhttp.BuilderRepairTransport{}
-	res.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport(v.Assignment)
-
-	return res
-}
-func encodeBuilderVerifyNowToBuilderVerifyNowTransport(v *BuilderVerifyNow) *toolhttp.BuilderVerifyNowTransport {
-	res := &toolhttp.BuilderVerifyNowTransport{}
 	res.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport(v.Assignment)
 
 	return res

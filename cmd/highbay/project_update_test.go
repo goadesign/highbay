@@ -189,8 +189,7 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	assert.Equal(t, "v0.5.0", session.Version)
 	identity, err := projectClient(state).Identity(ctx)
 	require.NoError(t, err)
-	require.NotNil(t, identity.Version)
-	assert.Equal(t, "v0.5.0", *identity.Version)
+	assert.Equal(t, "v0.5.0", identity.Version)
 
 	// The page keeps one waiting read open, as it always does. The update
 	// must answer it, not cut it off. That the answer comes as soon as the

@@ -3,11 +3,7 @@ package controlplane
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -97,24 +93,4 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuilderWorkKindAssigned, current.kind)
 	assert.Equal(t, "y", current.held.file.ChangeID)
-}
-
-// TestOneBuildLeavesLegacyPerChangeFilesUnread proves even a corrupt old
-// per-change file cannot become the new project's open build or break reads.
-func TestOneBuildLeavesLegacyPerChangeFilesUnread(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	card := confirmedChange(t, cp, "old")
-	legacy := filepath.Join(cp.cards.dir, fmt.Sprintf("%x.build.json", sha256.Sum256([]byte("old"))))
-	require.NoError(t, os.WriteFile(legacy, []byte("{"), 0o600))
-	read, err := cp.GetBuild(asCaller("alice@example.com", CallerUser), &genhighbay.GetBuildPayload{ChangeID: "old"})
-	require.NoError(t, err)
-	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())
-	listed, err := cp.ListChanges(asCaller("alice@example.com", CallerGuide))
-	require.NoError(t, err)
-	require.Len(t, listed.Changes, 1)
-	assert.Equal(t, card.RequestRevision, listed.Changes[0].RequestRevision)
-	raw, err := os.ReadFile(legacy)
-	require.NoError(t, err)
-	assert.Equal(t, "{", string(raw))
 }

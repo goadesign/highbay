@@ -56,7 +56,7 @@ type (
 	// directory, so cards outlive the process that wrote them. The files are
 	// the only copy: each read decodes the file and each change replaces it.
 	// One process at a time may use a directory; openCardStore holds an
-	// exclusive lock on it until close. Card and legacy build calls hold
+	// exclusive lock on it until close. Card and build calls hold
 	// ControlPlane.mu: its read lock for loads and write lock for saves and
 	// close. The open-build and made-from records document their own locks.
 	cardStore struct {
@@ -157,7 +157,7 @@ type (
 		// revision in declaration order.
 		Stories []designeval.StorySummary `json:"stories"`
 		// Architecture is the evaluated topology, absent together with DesignCommit
-		// and MadeFrom on cards written before snapshot metadata was recorded.
+		// and MadeFrom until the Architect saves an evaluated design.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
 		// SystemEval holds the evaluated 4-layer SystemEvaluation snapshot.
 		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
@@ -230,14 +230,14 @@ type (
 		// Stories holds the proposal's evaluated domain Stories.
 		Stories []designeval.StorySummary `json:"stories"`
 		// Architecture is the evaluated topology, absent together with DesignCommit
-		// and MadeFrom on cards written before snapshot metadata was recorded.
+		// and MadeFrom until the Architect saves an evaluated design.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
 		// SystemEval holds the proposal's evaluated 4-layer SystemEvaluation snapshot.
 		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
-		// BaselineCommit is saved here only when the proposal uses a different
-		// project commit from the revision in force.
+		// BaselineCommit is omitted when the proposal shares the revision in
+		// force's baseline or when there is no committed baseline.
 		BaselineCommit string `json:"baseline_commit,omitempty"`
 		// BaselineDesignCommit names the proposal's saved design when its project baseline differs.
 		BaselineDesignCommit string `json:"baseline_design_commit,omitempty"`
@@ -465,6 +465,8 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	if !baselineCommitMatchesDraft(f.Proposed.BaselineCommit, f.Proposed.MadeFrom) {
 		return storedChangeCard{}, fmt.Errorf("proposed revision of %q baseline commit does not match its draft", label)
 	}
+	// The writer omits a shared baseline. Verify the proposal's provenance
+	// before using the revision in force's saved evaluation.
 	baselineCommit := f.Proposed.BaselineCommit
 	baselineSource, baselineEval := f.Proposed.BaselineDesignCommit, f.Proposed.BaselineEval
 	if baselineCommit == "" && record.baselineCommit != "" &&
@@ -494,8 +496,8 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	return withSavedAnswerDraft(label, record, f.AnswerDraft)
 }
 
-// baselineCommitMatchesDraft accepts omitted metadata from older cards.
-// A pinned baseline must name the exact project commit the draft reconciled.
+// baselineCommitMatchesDraft accepts drafts without a committed baseline.
+// A pinned baseline must name a project commit the draft used.
 func baselineCommitMatchesDraft(commit string, draft *madeFromSnapshot) bool {
 	return commit == "" || (draft != nil && (commit == draft.projectCommit() || commit == draft.Start.ProjectCommit))
 }

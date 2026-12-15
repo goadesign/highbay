@@ -23,11 +23,11 @@ var notAcceptedStates = []testWriterAssignment{
 
 // TestTestsNotAcceptedEndsWithBuilderStep verifies that the refusal keeps each
 // state's own first clause and ends, in all four states, with the one step the
-// builder can take: keep watching Chorus, read its assignment and retry
-// verification or the live target after acceptance.
+// builder can take: retry the live target after acceptance while Highbay
+// starts verification as soon as the candidate is assembled.
 func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 	t.Parallel()
-	step := "; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target"
+	step := "; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"
 	firstClauses := map[string]string{
 		testsAssigned:    "their state is assigned: the test writer writes the required tests and reports them finished" + step,
 		testsReported:    "their state is reported: Highbay is checking the test writer's report" + step,
@@ -39,7 +39,6 @@ func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 			var refusal *goa.ServiceError
 			require.ErrorAs(t, refuseTestsNotAccepted(saved), &refusal)
 			assert.Equal(t, "tests_not_accepted", refusal.Name)
-			assert.Contains(t, refusal.Message, "get_builder_assignment")
 			assert.Contains(t, refusal.Message, "start_live_target")
 			assert.True(t, strings.HasSuffix(refusal.Message, firstClauses[saved.State]), refusal.Message)
 			assert.True(t, strings.HasPrefix(refusal.Message, "the tests of this build are not accepted; "), refusal.Message)

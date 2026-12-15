@@ -37086,8 +37086,6 @@ case "question":
 return "Asked a question";
 case "auth":
 return "Sign-in needed";
-case "silent":
-return "Not responding";
 case "error":
 return "Stopped with error";
 case "first_turn_without_tools":
@@ -45152,8 +45150,8 @@ choice?.yolo === !0 && agent?.launch_options_status === "unavailable" && (savedP
 let effect = agent?.yolo_effect;
 effect !== void 0 && (supportedCount++, effects.includes(effect) || effects.push(effect));
 }
-let groupLabel = roles.some((role) => role === "guide" || role === "skeptic") ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents", canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck, permissionSummary = "Permission prompts enabled";
-return skipPermissions && (savedPermissionNeedsCheck ? permissionSummary = "Permission settings need a check" : supportedCount === roles.length ? permissionSummary = "Permission prompts skipped" : permissionSummary = "Some permission prompts skipped"), /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "model-launch", children: [
+let groupLabel = roles.some((role) => role === "guide" || role === "skeptic") ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents", canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck, permissionSummary = null;
+return savedPermissionNeedsCheck ? permissionSummary = "Permission settings need a check" : skipPermissions && (permissionSummary = supportedCount === roles.length ? "Permission prompts skipped" : "Some permission prompts skipped"), /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "model-launch", children: [
 /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Popover2, { label: groupLabel, triggerRef: trigger, onCloseAutoFocus: (event) => {
 openingModels.current && (openingModels.current = !1, event.preventDefault());
 }, children: /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "models-controls", children: [
@@ -45194,7 +45192,7 @@ trigger.current !== null && (openingModels.current = !0, onModels(trigger.curren
 ] }) })
 ] })
 ] }) }),
-canChoosePermissions ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("span", { children: permissionSummary }) : null
+canChoosePermissions && permissionSummary !== null ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("span", { children: permissionSummary }) : null
 ] });
 }
 
@@ -91924,7 +91922,6 @@ var import_jsx_runtime42 = __toESM(require_jsx_runtime()), ARRIVAL_TOAST_DURATIO
 auth: "Sign-in",
 permission: "Permission",
 question: "Question",
-silent: "Not responding",
 unknown: "Input needed",
 error: "Recovery",
 first_turn_without_tools: "Recovery"
@@ -102258,7 +102255,6 @@ enum: [
 "auth",
 "permission",
 "question",
-"silent",
 "unknown",
 "error",
 "first_turn_without_tools"
@@ -103198,7 +103194,6 @@ enum: [
 "auth",
 "permission",
 "question",
-"silent",
 "error",
 "input",
 "first_turn_without_tools"
@@ -112535,7 +112530,6 @@ enum: [
 "auth",
 "permission",
 "question",
-"silent",
 "unknown",
 "error",
 "first_turn_without_tools"
@@ -119385,7 +119379,7 @@ case "working":
 summary = "Read by ".concat(name, " \xB7 Working\u2026");
 break;
 case "blocked":
-tracker.blockedReason === "error" ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Stopped with an error") : "".concat(countPrefix, " \xB7 ").concat(name, " stopped with an error") : tracker.blockedReason === "silent" ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Not responding") : "".concat(countPrefix, " \xB7 ").concat(name, " is not responding") : tracker.blockedReason !== void 0 ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Waiting for you in terminal") : "".concat(countPrefix, " \xB7 ").concat(name, " is paused on a terminal prompt") : summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Quiet \u2014 check Project channel") : "".concat(countPrefix, " \xB7 ").concat(name, " is quiet");
+tracker.blockedReason === "error" ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Stopped with an error") : "".concat(countPrefix, " \xB7 ").concat(name, " stopped with an error") : tracker.blockedReason !== void 0 ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Waiting for you in terminal") : "".concat(countPrefix, " \xB7 ").concat(name, " is paused on a terminal prompt") : summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Quiet \u2014 check Project channel") : "".concat(countPrefix, " \xB7 ").concat(name, " is quiet");
 break;
 case "offline":
 summary = agent.availability === "unknown" ? "".concat(countPrefix, " \xB7 ").concat(name, " status unavailable") : "".concat(countPrefix, " \xB7 ").concat(name, " isn\u2019t running");
@@ -122571,7 +122565,6 @@ between_steps: "Between steps",
 auth: "Waiting for sign-in",
 permission: "Waiting for your permission",
 question: "Waiting for you in terminal",
-silent: "Not responding",
 error: "Stopped with an error",
 first_turn_without_tools: firstTurnWithoutTools(name),
 input: needsYouLabel

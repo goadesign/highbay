@@ -150,7 +150,6 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		cp.mu.RUnlock()
 		require.NoError(t, err)
 		require.True(t, found, "role registration follows the durable save")
-		assert.True(t, saved.StudioBuild)
 		assert.NotEmpty(t, saved.AttemptID)
 		assert.Len(t, saved.Slices, 2)
 		return register(ctx, folders)

@@ -292,6 +292,32 @@ func TestWorkspaceActivityEvaluatesOnlyTheOpenProposal(t *testing.T) {
 	assert.Empty(t, selectWorkspaceActivity(state, "alice", false))
 }
 
+// TestWorkspaceActivityShowsFirstEvaluationOnSavedIntent tracks the initial
+// refresh after the Architect saves an intent in an empty folder.
+func TestWorkspaceActivityShowsFirstEvaluationOnSavedIntent(t *testing.T) {
+	t.Parallel()
+	state := &projectChanges{
+		list:          &genhighbay.ChangeList{},
+		workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
+		records: []storedChangeCard{{
+			owner: "alice",
+			card:  &genhighbay.ChangeCard{ChangeID: "first-intent", Status: StatusNeedsConfirmation},
+		}},
+	}
+	assert.Empty(t, selectWorkspaceActivity(state, "alice", false))
+
+	state.storyRefreshState = storyRefreshStateRunning
+	activity := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	subject, ok := activity[0].Subject.AsChange()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange("first-intent"), subject)
+	require.Len(t, activity[0].Work, 1)
+	operation, ok := activity[0].Work[0].Actor.AsHighbay()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkspaceOperationActivity("evaluating_design"), operation)
+}
+
 // TestWorkspaceActivityShowsSavedDesignUpdates checks the user's activity and
 // requests for attention while no Architect session is available.
 func TestWorkspaceActivityShowsSavedDesignUpdates(t *testing.T) {

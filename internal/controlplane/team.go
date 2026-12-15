@@ -682,10 +682,9 @@ func (c *ControlPlane) superviseTeam() {
 // revision and start) and what the role's assignment shows of the verdicts.
 // The builder's adds the accepted commit; the test writer's adds the report
 // number and the verdict's time. Every verdict gives the test writer a new
-// generation, an acceptance included: it ends the test writer's work on that
-// build (and gives the builder a new unread generation while no run of the
-// open build has passed), but the accepted outcome is still news the test
-// writer must read. A dropped build whose test writer cycle has not
+// generation. Acceptance ends the Tester's work and updates the Builder's
+// assignment with the tests commit. The Tester still reads the accepted
+// outcome. A dropped build whose test writer cycle has not
 // concluded, and a newer build that replaced an in-flight unread cycle, owe
 // the test writer a generation the same way.
 func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignments, error) {
@@ -858,7 +857,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		var repairUnread []AssignmentGeneration
 		var builderWork bool
-		if saved.StudioBuild && !saved.TestWriterOnly {
+		if !saved.TestWriterOnly {
 			for _, ws := range saved.WorkerSlots {
 				if activeSliceIndexForSlot(saved, ws.Slot) >= 0 {
 					builderWork = true
@@ -873,11 +872,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				}
 				builderWork = builderWork || len(repairUnread) > 0
 			}
-		} else if !saved.TestWriterOnly {
-			work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: build}
-			builderWork = !c.builderAfterCheck(work, runs, damaged).waiting()
 		}
-		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
+		if !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
 			result.WorkerTasks = make(map[string]BuildWork, len(saved.WorkerSlots)+1)
 			result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
 			result.WorkerSlices = make(map[string]string, len(saved.WorkerSlots))
@@ -903,7 +899,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		if builderWork {
 			result.BuilderHasWork = true
-			if saved.StudioBuild && !saved.TestWriterOnly {
+			if !saved.TestWriterOnly {
 				if len(repairUnread) > 0 {
 					for _, repair := range repairUnread {
 						if !hasBuilderOutcome(builderOutcomes, repair.Handle) {
@@ -932,34 +928,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 						}
 					}
 				}
-			} else if hasBuilderOutcome(builderOutcomes, saved.Builder.LegacyHandle) {
-				// The replacement notice takes precedence over any checkout.
-			} else if review, held := saved.copyReview(0); held {
-				if review.Resumed {
-					result.Unread = append(result.Unread, review.assignmentNotice(saved.ChangeID))
-				}
-			} else {
-				generation, err := assignmentGeneration(struct {
-					Change, Revision string
-					Started          time.Time
-					Accepted         string
-				}{saved.ChangeID, saved.RequestRevision, saved.StartedAt, saved.TestWriter.Commit})
-				if err != nil {
-					return TeamAssignments{}, err
-				}
-				delivery := AssignmentUnreadWork
-				if saved.Builder.Read {
-					delivery = AssignmentOpenedWork
-				}
-				result.addGeneration(AssignmentGeneration{Role: "builder", Generation: generation, Delivery: delivery})
 			}
 		}
 		result.TestWriterHasWork = testWork.startup != nil || testWriterHasWork(build)
 		if result.WorkerTasks == nil {
 			result.WorkerTasks = make(map[string]BuildWork, 2)
-		}
-		if result.BuilderHasWork && !saved.StudioBuild {
-			result.WorkerTasks["builder"] = *saved.builderWork(0)
 		}
 		if result.TestWriterHasWork {
 			result.WorkerTasks["test_writer"] = saved.testWriterWork()

@@ -158,11 +158,10 @@ func TestCheckFailuresReturnReadableOutput(t *testing.T) {
 	}
 }
 
-// TestCheckProjectLifecycle verifies context-inspect resolution when DOCKER_HOST
-// is unset, digest pull on cache miss, Phase 1 (networked go list, read-only
-// source, writable modcache) before Phase 2 (offline go test, writable source
-// copy, read-only modcache), check -> update_dependencies -> check repair, live
-// workspace preservation, and UTF-8/invalid-byte output budgeting over MCP/HTTP.
+// TestCheckProjectLifecycle follows a Builder's check from Docker context
+// resolution through dependency preparation, offline testing, and output
+// pagination. It verifies that the check leaves live files untouched and that
+// a restarted server reuses the saved assignment and retained module cache.
 func TestCheckProjectLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dockerBin := installFakeDocker(t)
@@ -171,24 +170,27 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	t.Setenv("DOCKER_HOST", "")
 	t.Setenv("HIGHBAY_OPERATOR_SECRET", "must-not-leak-to-docker")
 
-	workspace := newShopModule(t, map[string]string{
-		"go.sum":                      "repaired-sum\n",
-		"eval/go.mod":                 "module example.com/shop/eval\n\ngo 1.24\n",
+	project := newShopModule(t, map[string]string{
+		".gitignore":                  "/.highbay/\n",
+		"services/shop/shop.go":       "package shop\n",
 		"eval/eval_test.go":           "package eval\n",
-		"testdata/fixture/go.mod":     "module example.com/ignored\n",
-		".highbay/cards/c1.json":      "{}\n",
+		"eval/go.sum":                 "test-writer-checksums\n",
 		"reports/public-fixture.json": "public fixture\n",
 	})
-	runGitForTest(t, workspace, "init", "-q")
 	moduleCache := newCheckModuleCache(t)
-	expectedModuleCache := moduleCache
-	clients := newCheckTestServer(t, Options{BuildCacheDir: t.TempDir(), CheckModuleCacheDir: moduleCache,
-		WorkspaceDir: workspace,
-		Verification: &VerificationConfig{RunsDir: realTempDir(t)},
-		GoProxyEnv:   []string{"GOPROXY=https://proxy.example.test", "GOPRIVATE=example.com/*"},
+	runsDir := realTempDir(t)
+	goProxy := []string{"GOPROXY=https://proxy.example.test", "GOPRIVATE=example.com/*"}
+	clients := newCheckTestServer(t, Options{
+		WorkspaceDir: project, CheckModuleCacheDir: moduleCache, GoProxyEnv: goProxy, RunsDir: runsDir,
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute},
 	})
-	project := workspace
-	workspace = clients.workingFolder
+	workspace := clients.workingFolder
+	// Keep the slice open across repeated working-tree checks.
+	const liveService = "package shop\n\nconst Version = 2\n"
+	writeTree(t, workspace, map[string]string{
+		"services/shop/shop.go":  liveService,
+		".highbay/cards/c1.json": "{}\n",
+	})
 
 	tools, err := clients.mcpClient.ToolsList(ctx, &genmcphighbay.ToolsListPayload{})
 	require.NoError(t, err)
@@ -198,132 +200,133 @@ func TestCheckProjectLifecycle(t *testing.T) {
 		}), want)
 	}
 
-	evalDir := filepath.Join(workspace, "eval")
-	var failEvalTest atomic.Bool
+	targets := []string{".", "./services/shop/..."}
+	downloadArgs := append([]string{"list", "-deps", "-test", `-f={{""}}`}, targets...)
+	hostArgs := append([]string{"list", "-mod=readonly", "-deps", "-test", `-f={{""}}`}, targets...)
+	resolveArgs := append([]string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`}, targets...)
+	testArgs := append([]string{"test"}, targets...)
+	marker := "shop-cached"
+	var failDownload, failTest atomic.Bool
 	daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-		srcMount, modMount := findMount(t, c, workspace), findMount(t, c, containerModCache)
-		if expectedModuleCache != "" {
-			assert.Equal(t, expectedModuleCache, modMount.Source)
-		} else {
-			assert.Equal(t, filepath.Join(filepath.Dir(srcMount.Source), "modcache"), modMount.Source)
-		}
+		srcMount, modMount := findMount(t, c, c.WorkDir), findMount(t, c, containerModCache)
+		assert.Equal(t, moduleCache, modMount.Source)
 		work := findMount(t, c, containerWork).Source
 		assert.Equal(t, filepath.Dir(srcMount.Source), filepath.Dir(work))
 		assert.Subset(t, c.Env, []string{"HOME=/work", "TMPDIR=/work/tmp", "GOCACHE=/work/gocache", "GOPATH=/work/gopath"})
 		assert.False(t, findMount(t, c, containerWork).ReadOnly)
 		assert.NoFileExists(t, filepath.Join(srcMount.Source, ".git", "HEAD"))
 		assert.NoFileExists(t, filepath.Join(srcMount.Source, ".highbay", "cards", "c1.json"))
-		assert.FileExists(t, filepath.Join(srcMount.Source, "reports", "public-fixture.json"))
 		assert.FileExists(t, filepath.Join(srcMount.Source, "shop_test.go"))
+		assert.Equal(t, workspace, c.WorkDir)
 
-		isEval := c.WorkDir == evalDir
-		marker := filepath.Base(c.WorkDir) + "-cached"
 		switch {
-		case slices.Equal(c.Args, []string{"mod", "tidy"}):
-			if !isEval {
-				assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.sum"), []byte("repaired-sum\n"), 0o644))
-			}
-			return "tidied\n", "", 0
+		case slices.Equal(c.Args, resolveArgs):
+			assert.Equal(t, "bridge", c.Network)
+			assert.False(t, srcMount.ReadOnly)
+			assert.Subset(t, c.Env, goProxy)
+			failDownload.Store(false)
+			return "dependencies resolved\n", "", 0
 		case len(c.Args) > 0 && c.Args[0] == "list":
 			assert.Equal(t, "bridge", c.Network)
 			assert.True(t, srcMount.ReadOnly)
 			assert.False(t, modMount.ReadOnly)
-			assert.Subset(t, c.Env, []string{"GOPROXY=https://proxy.example.test", "GOPRIVATE=example.com/*"})
-			if !isEval {
-				sum, rerr := os.ReadFile(filepath.Join(srcMount.Source, "go.sum"))
-				if rerr != nil || string(sum) != "repaired-sum\n" {
-					// Go reports errors before printing dependency package names.
-					// Only an explicitly empty template prevents those names from
-					// pushing the error outside the bounded failure message.
-					stdout := ""
-					if !slices.Contains(c.Args, `-f={{""}}`) {
-						stdout = strings.Repeat("example.com/shop/dependency\n", 1500)
-					}
-					return stdout, "go: updates to go.mod needed; to update it:\n\tgo mod tidy\n", 1
+			assert.Subset(t, c.Env, goProxy)
+			if failDownload.Load() {
+				// An empty template prevents package names from displacing
+				// the earlier dependency diagnostic in the bounded message.
+				stdout := ""
+				if !slices.Contains(c.Args, `-f={{""}}`) {
+					stdout = strings.Repeat("example.com/shop/dependency\n", 1500)
 				}
+				return stdout, "go: updates to go.mod needed; to update it:\n\tgo mod tidy\n", 1
 			}
 			assert.NoError(t, os.WriteFile(filepath.Join(modMount.Source, marker), []byte("ok"), 0o600))
 			return "prepared " + marker + "\n", "", 0
 		default:
-			assert.Equal(t, []string{"test", "./..."}, c.Args)
+			assert.Equal(t, testArgs, c.Args)
 			assert.Equal(t, "none", c.Network)
 			assert.False(t, srcMount.ReadOnly)
 			assert.True(t, modMount.ReadOnly)
 			assert.Contains(t, c.Env, "GOPROXY=off")
 			assert.NotContains(t, c.Env, "GOPRIVATE=example.com/*")
 			assert.FileExists(t, filepath.Join(modMount.Source, marker))
+			assertFileContent(t, filepath.Join(srcMount.Source, "reports", "public-fixture.json"), "public fixture\n")
+			assertFileContent(t, filepath.Join(srcMount.Source, "services", "shop", "shop.go"), liveService)
 			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "test_scratch.tmp"), []byte("ephemeral"), 0o600))
 			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "reports", "public-fixture.json"), []byte("mutated\n"), 0o600))
-			if isEval && failEvalTest.Load() {
-				return strings.Repeat("log-✓-", 3200) + strings.Repeat("\xff", 6000) + "\n--- FAIL: TestEvalScenario (0.01s)\n", "", 1
+			if failTest.Load() {
+				return strings.Repeat("log-✓-", 3200) + strings.Repeat("\xff", 6000) + "\n--- FAIL: TestShopScenario (0.01s)\n", "", 1
 			}
 			return "ok  \t" + c.WorkDir + "\n", "", 0
 		}
 	})
 
-	// 1. Passing check_project over MCP pulls CheckImage once, runs Phase 1 ->
-	// Phase 2 per module, leaves live files untouched, and cleans scratch.
+	// 1. Check the assigned service and shared package on both build targets,
+	// then run tests offline in scratch without modifying either live tree.
 	res := callMCPTool(t, clients.mcpClient, "check_project", `{}`, genhighbay.DecodeCheckProjectResult)
-	resCompleted := requireCheckCompleted(t, res)
-	assert.True(t, resCompleted.Passed)
-	assert.Equal(t, "tested 2 module(s): ., eval. All passed.", resCompleted.Message)
+	completed := requireCheckCompleted(t, res)
+	require.True(t, completed.Passed, completed.Message)
+	assert.Contains(t, completed.Message, "tested 1 module(s): .. Left test module eval out")
 	assert.Equal(t, int64(1), daemon.pulls.Load())
 	assert.GreaterOrEqual(t, daemon.contextInspects.Load(), int64(1))
 	created := daemon.createdContainers()
-	require.Len(t, created, 4)
-	for i, wantDir := range []string{workspace, workspace, evalDir, evalDir} {
-		assert.Equal(t, wantDir, created[i].WorkDir)
+	require.Len(t, created, 3)
+	for i, want := range [][]string{downloadArgs, hostArgs, testArgs} {
+		assert.Equal(t, want, created[i].Args)
 		assert.True(t, created[i].Removed)
 	}
-	assert.Equal(t, []string{"list", "-deps", "-test", `-f={{""}}`, "./..."}, created[0].Args)
-	assert.Equal(t, []string{"test", "./..."}, created[1].Args)
 	assert.NoFileExists(t, filepath.Join(workspace, "test_scratch.tmp"))
 	assertFileContent(t, filepath.Join(workspace, "reports", "public-fixture.json"), "public fixture\n")
+	assertFileContent(t, filepath.Join(project, "reports", "public-fixture.json"), "public fixture\n")
 	assert.ElementsMatch(t, []string{outputFile, outputMetaFile, ownerFile}, dirEntryNames(t, filepath.Join(clients.cp.checkWorkDir, res.OpID)))
-	assert.FileExists(t, filepath.Join(moduleCache, filepath.Base(workspace)+"-cached"))
-	assert.NotEqual(t, findMount(t, &created[0], containerWork).Source, findMount(t, &created[1], containerWork).Source)
+	assert.FileExists(t, filepath.Join(moduleCache, marker))
+	assert.NotEqual(t, findMount(t, &created[0], containerWork).Source, findMount(t, &created[2], containerWork).Source)
+	saved, err := clients.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(res.OpID)})
+	require.NoError(t, err)
+	assert.Contains(t, saved.Text, "note: Left test module eval out (tests belong to the test writer)\n")
 
-	// 2. Stale go.sum fails Phase 1 on ".", skips Phase 2 for "." while still
-	// testing "eval", then repairs via update_dependencies on the same server.
+	// 2. A dependency preparation failure skips testing. The Builder can
+	// resolve dependencies and check again on the same server.
 	daemon.resetContainers()
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "go.sum"), []byte("stale-sum\n"), 0o644))
+	failDownload.Store(true)
 	resDownloadFail, err := clients.httpClient.CheckProject(ctx)
 	require.NoError(t, err)
-	resDownloadCompleted := requireCheckCompleted(t, resDownloadFail)
-	assert.False(t, resDownloadCompleted.Passed)
-	assert.Contains(t, resDownloadCompleted.Message, "Dependencies for . could not be prepared (go list exited 1)")
-	assert.Contains(t, resDownloadCompleted.Message, "call update_dependencies and check again")
-	assert.Contains(t, resDownloadCompleted.Message, "go: updates to go.mod needed; to update it:")
-	assert.NotContains(t, resDownloadCompleted.Message, "example.com/shop/dependency")
+	failedDownload := requireCheckCompleted(t, resDownloadFail)
+	assert.False(t, failedDownload.Passed)
+	assert.Contains(t, failedDownload.Message, "Dependencies for . could not be prepared (go list exited 1)")
+	assert.Contains(t, failedDownload.Message, "call update_dependencies and check again")
+	assert.Contains(t, failedDownload.Message, "go: updates to go.mod needed; to update it:")
+	assert.NotContains(t, failedDownload.Message, "example.com/shop/dependency")
 	assert.Equal(t, int64(1), daemon.pulls.Load())
 	assert.GreaterOrEqual(t, daemon.contextInspects.Load(), int64(2))
+	require.Len(t, daemon.createdContainers(), 1)
+
+	repair := callMCPTool(t, clients.mcpClient, "update_dependencies", `{}`, genhighbay.DecodeUpdateDependenciesResult)
+	assert.Empty(t, repair.FilesWritten)
+	assert.False(t, failDownload.Load())
 	created = daemon.createdContainers()
 	require.Len(t, created, 3)
-	assert.Equal(t, []string{workspace, evalDir, evalDir}, []string{created[0].WorkDir, created[1].WorkDir, created[2].WorkDir})
+	assert.Equal(t, resolveArgs, created[1].Args)
+	assert.Equal(t, resolveArgs, created[2].Args)
+	assertFileContent(t, filepath.Join(workspace, "eval", "go.sum"), "test-writer-checksums\n")
 
-	repairRes := callMCPTool(t, clients.mcpClient, "update_dependencies", `{}`, genhighbay.DecodeUpdateDependenciesResult)
-	assert.Equal(t, []string{"go.sum"}, repairRes.FilesWritten)
-	assert.True(t, requireCheckCompleted(t, callMCPTool(t, clients.mcpClient, "check_project", `{}`, genhighbay.DecodeCheckProjectResult)).Passed)
-	assertFileContent(t, filepath.Join(project, "go.sum"), "repaired-sum\n")
-	assertFileContent(t, filepath.Join(project, "reports", "public-fixture.json"), "public fixture\n")
-
-	// 3. Multi-page UTF-8 and invalid-byte failure output stays <= 16 KiB per
-	// decoded MCP Message and read_check_output page without splitting valid runes.
+	// 3. A long test failure stays within the tool message and page limits,
+	// preserving valid runes and replacing invalid bytes.
 	daemon.resetContainers()
-	failEvalTest.Store(true)
+	failTest.Store(true)
 	resTestFail := callMCPTool(t, clients.mcpClient, "check_project", `{}`, genhighbay.DecodeCheckProjectResult)
-	resTestFailCompleted := requireCheckCompleted(t, resTestFail)
-	assert.False(t, resTestFailCompleted.Passed)
-	assert.LessOrEqual(t, len(resTestFailCompleted.Message), maxCheckMessageBytes)
-	assert.True(t, utf8.ValidString(resTestFailCompleted.Message))
-	assert.Contains(t, resTestFailCompleted.Message, "eval failed: go test exited 1.")
-	assert.Contains(t, resTestFailCompleted.Message, "\uFFFD")
-	assert.Contains(t, resTestFailCompleted.Message, "--- FAIL: TestEvalScenario")
+	failedTest := requireCheckCompleted(t, resTestFail)
+	assert.False(t, failedTest.Passed)
+	assert.LessOrEqual(t, len(failedTest.Message), maxCheckMessageBytes)
+	assert.True(t, utf8.ValidString(failedTest.Message))
+	assert.Contains(t, failedTest.Message, ". failed: go test exited 1.")
+	assert.Contains(t, failedTest.Message, "\uFFFD")
+	assert.Contains(t, failedTest.Message, "--- FAIL: TestShopScenario")
 
 	var combined strings.Builder
-	pages := 0
 	payload := &genhighbay.ReadCheckOutputPayload{OpID: new(resTestFail.OpID)}
-	for {
+	for pages := 1; ; pages++ {
+		require.LessOrEqual(t, pages, 4, "saved output must finish within four pages")
 		args, err := genhighbay.EncodeReadCheckOutputPayload(payload)
 		require.NoError(t, err)
 		page := callMCPTool(t, clients.mcpClient, "read_check_output", string(args), genhighbay.DecodeCheckOutputPage)
@@ -331,215 +334,109 @@ func TestCheckProjectLifecycle(t *testing.T) {
 		assert.True(t, utf8.ValidString(page.Text))
 		combined.WriteString(page.Text)
 		assert.Zero(t, page.DroppedBytes)
-		pages++
 		if page.NextCursor == nil {
+			assert.GreaterOrEqual(t, pages, 3)
 			assert.Equal(t, int64(combined.Len()-2*6000), page.CapturedBytes)
 			break
 		}
-		require.NotEqual(t, payload.Cursor, page.NextCursor)
+		if payload.Cursor != nil {
+			require.NotEqual(t, *payload.Cursor, *page.NextCursor)
+		}
 		payload = &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor}
 	}
-	assert.GreaterOrEqual(t, pages, 3)
 	assert.Contains(t, combined.String(), "==> modules: ., eval")
 	assert.Contains(t, combined.String(), strings.Repeat("log-✓-", 3200))
-	assert.Contains(t, combined.String(), "--- FAIL: TestEvalScenario (0.01s)")
+	assert.Contains(t, combined.String(), "--- FAIL: TestShopScenario (0.01s)")
 
 	httpPage, err := clients.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(resTestFail.OpID)})
 	require.NoError(t, err)
 	assert.LessOrEqual(t, len(httpPage.Text), maxCheckMessageBytes)
 	assert.NotEmpty(t, httpPage.Text)
 
-	// Retained dependency inputs survive Close and are selected again after
-	// restart; the same persisted build and builder assignment remain usable.
+	// 4. Reopen the same assignment and rerun using the retained module cache.
 	require.NoError(t, clients.cp.Close())
-	assert.DirExists(t, moduleCache)
+	assert.FileExists(t, filepath.Join(moduleCache, marker))
 	reopened, err := newControlPlaneFixture(Options{
-		Team:     testTeamBinding(),
-		CardsDir: clients.cp.cards.dir, WorkspaceDir: project, CheckModuleCacheDir: moduleCache,
+		Team: testTeamBinding(), CardsDir: clients.cp.cards.dir,
+		WorkspaceDir: project, CheckModuleCacheDir: moduleCache, GoProxyEnv: goProxy, RunsDir: runsDir,
 		Checker: clients.cp.checker, CheckHelper: testCheckHelper(t), CheckTimeout: 30 * time.Second,
-		GoProxyEnv: clients.cp.goProxyEnv, Verification: verifierRuns(clients.cp.verifier),
-		BuildCacheDir: clients.cp.buildCacheDir,
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute},
+		BuildCacheDir:   clients.cp.buildCacheDir,
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
-	failEvalTest.Store(false)
-	restarted, err := reopened.CheckProject(WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+	failTest.Store(false)
+	restarted, err := reopened.CheckProject(WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 	require.NoError(t, err)
-	assert.True(t, requireCheckCompleted(t, restarted).Passed)
+	restartedCheck := requireCheckCompleted(t, restarted)
+	assert.True(t, restartedCheck.Passed, restartedCheck.Message)
 	assert.DirExists(t, moduleCache)
-	require.NoError(t, reopened.Close())
-	failEvalTest.Store(true)
-	expectedModuleCache = ""
-
-	// 4. On a server that runs written tests (WrittenTestRuns), check_project
-	// leaves the starter test module eval out and says so in its result and
-	// captured output, so check_project -> update_dependencies -> check_project
-	// repairs "." without entering eval (even while failEvalTest is true).
-	writtenClients := newCheckTestServer(t, Options{BuildCacheDir: t.TempDir(),
-		WorkspaceDir:    project,
-		RunsDir:         realTempDir(t),
-		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute},
-		GoProxyEnv:      []string{"GOPROXY=https://proxy.example.test", "GOPRIVATE=example.com/*"},
-	})
-	workspace = writtenClients.workingFolder
-	evalDir = filepath.Join(workspace, "eval")
-	daemon.resetContainers()
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "go.sum"), []byte("stale-sum\n"), 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "eval", "go.sum"), []byte("broken-eval-sum\n"), 0o644))
-
-	writtenFail := callMCPTool(t, writtenClients.mcpClient, "check_project", `{}`, genhighbay.DecodeCheckProjectResult)
-	writtenFailCompleted := requireCheckCompleted(t, writtenFail)
-	assert.False(t, writtenFailCompleted.Passed)
-	assert.Contains(t, writtenFailCompleted.Message, "tested 1 module(s): .. Left test module eval out (tests belong to the test writer).")
-	assert.Contains(t, writtenFailCompleted.Message, "Dependencies for . could not be prepared (go list exited 1)")
-	assert.Contains(t, writtenFailCompleted.Message, "call update_dependencies and check again")
-	created = daemon.createdContainers()
-	require.Len(t, created, 1, "eval is not entered during check_project")
-	assert.Equal(t, workspace, created[0].WorkDir)
-
-	writtenRepair := callMCPTool(t, writtenClients.mcpClient, "update_dependencies", `{}`, genhighbay.DecodeUpdateDependenciesResult)
-	assert.Equal(t, []string{"go.sum"}, writtenRepair.FilesWritten)
-	assert.Equal(t, "Wrote 1 file(s): go.sum. Left test module eval out (tests belong to the test writer).", writtenRepair.Message)
-	assertFileContent(t, filepath.Join(workspace, "eval", "go.sum"), "broken-eval-sum\n")
-
-	daemon.resetContainers()
-	writtenPass := callMCPTool(t, writtenClients.mcpClient, "check_project", `{}`, genhighbay.DecodeCheckProjectResult)
-	writtenPassCompleted := requireCheckCompleted(t, writtenPass)
-	assert.True(t, writtenPassCompleted.Passed)
-	assert.Equal(t, "tested 1 module(s): .. Left test module eval out (tests belong to the test writer). All passed. Highbay will tell you in Project channel when the tests are accepted.", writtenPassCompleted.Message)
-	assert.Empty(t, writtenPassCompleted.NextActions)
-	created = daemon.createdContainers()
-	require.Len(t, created, 2, "only the root module runs list and test")
-	assert.Equal(t, []string{workspace, workspace}, []string{created[0].WorkDir, created[1].WorkDir})
-	writtenOut, err := writtenClients.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(writtenPass.OpID)})
-	require.NoError(t, err)
-	assert.Contains(t, writtenOut.Text, "note: Left test module eval out (tests belong to the test writer)\n")
 }
 
-// TestUpdateDependenciesLifecycle verifies that update_dependencies runs
-// go mod tidy with GOWORK=off, network, and writable source mounts, publishes
-// only changed manifests of modules whose tidy succeeded without touching
-// unchanged or failed modules' files, and ignores any go.work file in an
-// enclosing grant without creating go.work.sum.
+// TestUpdateDependenciesLifecycle verifies additive resolution in the assigned
+// module, isolation from the test writer's manifests and an enclosing go.work,
+// and the required empty result when there is nothing safe to publish.
 func TestUpdateDependenciesLifecycle(t *testing.T) {
 	ctx := t.Context()
 	installFakeDocker(t)
 	daemon := newFakeDockerDaemon(t)
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
 
-	t.Run("multi_module_without_gowork_publishes_changed_passing_modules", func(t *testing.T) {
-		workspace := newShopModule(t, map[string]string{
-			"go.sum":        "old-root-sum\n",
-			"eval/go.mod":   "module example.com/shop/eval\n\ngo 1.24\n",
-			"broken/go.mod": "module example.com/shop/broken\n\ngo 1.24\n",
-			"broken/go.sum": "keep-broken-sum\n",
+	t.Run("failed_slice_resolution_leaves_every_manifest_untouched", func(t *testing.T) {
+		project := newShopModule(t, map[string]string{
+			"go.sum":        "root-checksums\n",
+			"eval/go.sum":   "test-writer-checksums\n",
+			"nested/go.mod": "module example.com/shop/nested\n\ngo 1.24\n",
+			"nested/go.sum": "nested-checksums\n",
 		})
-		clients := newCheckTestServer(t, Options{BuildCacheDir: t.TempDir(),
-			WorkspaceDir: workspace,
-			Verification: &VerificationConfig{RunsDir: realTempDir(t)},
-			GoProxyEnv:   []string{"GOPROXY=https://proxy.example.test"},
-		})
-		project := workspace
-		workspace = clients.workingFolder
-		daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-			srcMount := findMount(t, c, workspace)
-			assert.Equal(t, "bridge", c.Network)
-			assert.False(t, srcMount.ReadOnly)
-			assert.False(t, findMount(t, c, containerModCache).ReadOnly)
-			assert.Contains(t, c.Env, "GOPROXY=https://proxy.example.test")
-			assert.Equal(t, []string{"mod", "tidy"}, c.Args)
-			rel, err := filepath.Rel(workspace, c.WorkDir)
-			assert.NoError(t, err)
-			stagedSum := filepath.Join(srcMount.Source, rel, "go.sum")
-			switch filepath.ToSlash(rel) {
-			case ".":
-				assert.NoError(t, os.WriteFile(stagedSum, []byte("new-root-sum\n"), 0o644))
-				return "tidied root\n", "", 0
-			case "eval":
-				assert.NoError(t, os.WriteFile(stagedSum, []byte("created-eval-sum\n"), 0o644))
-				return "tidied eval\n", "", 0
-			default:
-				assert.NoError(t, os.WriteFile(stagedSum, []byte("corrupted-by-failed-tidy\n"), 0o644))
-				return "", "example.com/shop/broken: missing package\n", 1
-			}
-		})
-
-		res := callMCPTool(t, clients.mcpClient, "update_dependencies", `{}`, genhighbay.DecodeUpdateDependenciesResult)
-		assert.Equal(t, []string{"eval/go.sum", "go.sum"}, res.FilesWritten)
-		assert.Contains(t, res.Message, "Wrote 2 file(s): eval/go.sum, go.sum.")
-		assert.Contains(t, res.Message, "go tidy failed for broken (exit 1); its files were not written.")
-		assertFileContent(t, filepath.Join(workspace, "go.sum"), "new-root-sum\n")
-		assertFileContent(t, filepath.Join(workspace, "eval", "go.sum"), "created-eval-sum\n")
-		assertFileContent(t, filepath.Join(workspace, "broken", "go.sum"), "keep-broken-sum\n")
-		assertFileContent(t, filepath.Join(project, "go.sum"), "old-root-sum\n")
-		assert.NoFileExists(t, filepath.Join(project, "eval", "go.sum"))
-	})
-
-	t.Run("written_test_verification_leaves_starter_test_module_untouched", func(t *testing.T) {
-		workspace := newShopModule(t, map[string]string{
-			"go.sum":        "old-root-sum\n",
-			"eval/go.mod":   "module example.com/shop/eval\n\ngo 1.24\n",
-			"eval/go.sum":   "keep-eval-sum\n",
-			"broken/go.mod": "module example.com/shop/broken\n\ngo 1.24\n",
-			"broken/go.sum": "keep-broken-sum\n",
-		})
-		clients := newCheckTestServer(t, Options{BuildCacheDir: t.TempDir(),
-			WorkspaceDir:    workspace,
+		clients := newCheckTestServer(t, Options{
+			WorkspaceDir:    project,
 			RunsDir:         realTempDir(t),
 			WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute},
 			GoProxyEnv:      []string{"GOPROXY=https://proxy.example.test"},
 		})
-		project := workspace
-		workspace = clients.workingFolder
+		workspace := clients.workingFolder
+		daemon.resetContainers()
 		daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
 			srcMount := findMount(t, c, workspace)
-			rel, err := filepath.Rel(workspace, c.WorkDir)
-			assert.NoError(t, err)
-			assert.NotEqual(t, "eval", filepath.ToSlash(rel), "go mod tidy must not run in eval")
-			stagedSum := filepath.Join(srcMount.Source, rel, "go.sum")
-			switch filepath.ToSlash(rel) {
-			case ".":
-				assert.NoError(t, os.WriteFile(stagedSum, []byte("new-root-sum\n"), 0o644))
-				// Even if a container mutated eval/go.sum in the copy,
-				// publishManifests must leave eval/ out.
-				assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "eval", "go.sum"), []byte("mutated-eval-sum\n"), 0o644))
-				return "tidied root\n", "", 0
-			default:
-				assert.NoError(t, os.WriteFile(stagedSum, []byte("corrupted-by-failed-tidy\n"), 0o644))
-				return "", "example.com/shop/broken: missing package\n", 1
-			}
+			assert.Equal(t, workspace, c.WorkDir)
+			assert.Equal(t, "bridge", c.Network)
+			assert.False(t, srcMount.ReadOnly)
+			assert.False(t, findMount(t, c, containerModCache).ReadOnly)
+			assert.Contains(t, c.Env, "GOPROXY=https://proxy.example.test")
+			assert.Equal(t, []string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`, ".", "./services/shop/..."}, c.Args)
+			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.sum"), []byte("partial-resolution\n"), 0o644))
+			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "eval", "go.sum"), []byte("changed-in-scratch\n"), 0o644))
+			return "", "example.com/shop/dependency: missing package\n", 1
 		})
 
 		res := callMCPTool(t, clients.mcpClient, "update_dependencies", `{}`, genhighbay.DecodeUpdateDependenciesResult)
-		assert.Equal(t, []string{"go.sum"}, res.FilesWritten)
-		assert.Contains(t, res.Message, "Wrote 1 file(s): go.sum. Left test module eval out (tests belong to the test writer).")
-		assert.Contains(t, res.Message, "go tidy failed for broken (exit 1); its files were not written.")
-		assertFileContent(t, filepath.Join(workspace, "go.sum"), "new-root-sum\n")
-		assertFileContent(t, filepath.Join(workspace, "eval", "go.mod"), "module example.com/shop/eval\n\ngo 1.24\n")
-		assertFileContent(t, filepath.Join(workspace, "eval", "go.sum"), "keep-eval-sum\n")
-		assertFileContent(t, filepath.Join(workspace, "broken", "go.sum"), "keep-broken-sum\n")
-		assertFileContent(t, filepath.Join(project, "go.sum"), "old-root-sum\n")
-		assertFileContent(t, filepath.Join(project, "eval", "go.sum"), "keep-eval-sum\n")
+		assert.Empty(t, res.FilesWritten)
+		assert.Contains(t, res.Message, "go resolve failed for . (exit 1); its files were not written.")
+		assert.Contains(t, res.Message, "example.com/shop/dependency: missing package")
+		assert.Contains(t, res.Message, "Left test module eval out (tests belong to the test writer).")
+		assert.Len(t, daemon.createdContainers(), 1)
+		for _, folder := range []string{workspace, project} {
+			assertFileContent(t, filepath.Join(folder, "go.sum"), "root-checksums\n")
+			assertFileContent(t, filepath.Join(folder, "eval", "go.sum"), "test-writer-checksums\n")
+			assertFileContent(t, filepath.Join(folder, "nested", "go.sum"), "nested-checksums\n")
+		}
 	})
 
-	t.Run("enclosing_grant_with_gowork_tidies_module_and_ignores_gowork", func(t *testing.T) {
-		grant := realTempDir(t)
-		runGitForTest(t, grant, "init", "-q")
-		workspace := filepath.Join(grant, "services", "shop")
-		writeTree(t, grant, map[string]string{
-			"go.work":               "go 1.24\n\nuse ./services/shop\n",
+	t.Run("enclosing_grant_with_gowork_resolves_only_the_slice_module", func(t *testing.T) {
+		projectGrant := realTempDir(t)
+		runGitForTest(t, projectGrant, "init", "-q")
+		project := filepath.Join(projectGrant, "services", "shop")
+		const workFile = "go 1.24\n\nuse ./services/shop\n"
+		writeTree(t, projectGrant, map[string]string{
+			"go.work":               workFile,
 			"services/shop/go.mod":  "module example.com/shop\n\ngo 1.24\n",
-			"services/shop/go.sum":  "old-sum\n",
+			"services/shop/go.sum":  "initial-checksums\n",
 			"services/shop/main.go": "package main\n",
 		})
-		clients := newCheckTestServer(t, Options{
-			WorkspaceDir: workspace,
-			GoProxyEnv:   []string{"GOPROXY=https://proxy.example.test"},
-		})
-		project, projectGrant := workspace, grant
-		_, _, grant, err := builderCopyFolder(t.Context(), project)
+		clients := newCheckTestServer(t, Options{WorkspaceDir: project})
+		_, workspace, grant, err := builderSlotCopyFolder(ctx, project, 0)
 		require.NoError(t, err)
-		workspace = clients.workingFolder
 		daemon.resetContainers()
 		daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
 			srcMount := findMount(t, c, grant)
@@ -547,25 +444,27 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 			assert.False(t, srcMount.ReadOnly)
 			assert.Equal(t, workspace, c.WorkDir)
 			assert.Contains(t, c.Env, "GOWORK=off")
-			assert.Equal(t, []string{"mod", "tidy"}, c.Args)
-			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "services", "shop", "go.sum"), []byte("tidied-shop-sum\n"), 0o644))
-			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.work.sum"), []byte("ignored-work-sum\n"), 0o644))
+			assert.Equal(t, []string{"list", "-mod=mod", "-deps", "-test", `-f={{""}}`, ".", "./services/shop/..."}, c.Args)
+			assertFileContent(t, filepath.Join(srcMount.Source, "services", "shop", "go.sum"), "initial-checksums\n")
+			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.work.sum"), []byte("scratch-work-sum\n"), 0o644))
 			return "", "", 0
 		})
 
 		res, err := clients.httpClient.UpdateDependencies(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"go.sum"}, res.FilesWritten)
-		assert.Contains(t, res.Message, "Wrote 1 file(s): go.sum.")
-		assert.Len(t, daemon.createdContainers(), 1, "enclosing go.work triggers no workspace list step")
-		assertFileContent(t, filepath.Join(workspace, "go.sum"), "tidied-shop-sum\n")
-		assert.NoFileExists(t, filepath.Join(grant, "go.work.sum"))
-		assertFileContent(t, filepath.Join(project, "go.sum"), "old-sum\n")
-		assert.NoFileExists(t, filepath.Join(projectGrant, "go.work.sum"))
+		assert.Empty(t, res.FilesWritten)
+		assert.Contains(t, res.Message, "No go.mod or go.sum needed changes.")
+		assert.Len(t, daemon.createdContainers(), 2, "only the slice module runs on Linux and the verification host target")
+		assertFileContent(t, filepath.Join(workspace, "go.sum"), "initial-checksums\n")
+		assertFileContent(t, filepath.Join(project, "go.sum"), "initial-checksums\n")
+		for _, root := range []string{grant, projectGrant} {
+			assertFileContent(t, filepath.Join(root, "go.work"), workFile)
+			assert.NoFileExists(t, filepath.Join(root, "go.work.sum"))
+		}
 	})
 
 	// Direct callers use the same required-array contract as the generated
-	// codecs, including when tidy changes nothing or an editor wins a write.
+	// codecs when resolution changes nothing or an editor wins a write.
 	for _, tc := range []struct {
 		name string
 		edit bool
@@ -574,10 +473,10 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 		{name: "direct_refused_write", edit: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			workspace := newShopModule(t, nil)
-			clients := newCheckTestServer(t, Options{WorkspaceDir: workspace})
-			project := workspace
-			workspace = clients.workingFolder
+			ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
+			project := newShopModule(t, nil)
+			clients := newCheckTestServer(t, Options{WorkspaceDir: project})
+			workspace := clients.workingFolder
 			liveManifest := filepath.Join(workspace, "go.mod")
 			before, err := os.ReadFile(liveManifest)
 			require.NoError(t, err)
@@ -585,13 +484,13 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 				if tc.edit {
 					copied := findMount(t, c, workspace)
 					assert.NoError(t, os.WriteFile(filepath.Join(copied.Source, "go.mod"),
-						[]byte(string(before)+"\n// tidied\n"), 0o600))
+						[]byte(string(before)+"\n// resolved\n"), 0o600))
 					assert.NoError(t, os.WriteFile(liveManifest,
 						[]byte(string(before)+"\n// editor\n"), 0o600))
 				}
-				return "tidied\n", "", 0
+				return "resolved\n", "", 0
 			})
-			result, err := clients.cp.UpdateDependencies(WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+			result, err := clients.cp.UpdateDependencies(ctx)
 			require.NoError(t, err)
 			assert.NotNil(t, result.FilesWritten)
 			assert.Empty(t, result.FilesWritten)
@@ -600,7 +499,7 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 			require.NoError(t, err)
 			assert.Contains(t, string(encoded), `"files_written":[]`)
 			if tc.edit {
-				assert.Contains(t, result.Message, "was not written")
+				assert.Contains(t, result.Message, "go.mod changed during update_dependencies")
 				assertFileContent(t, liveManifest, string(before)+"\n// editor\n")
 			} else {
 				assertFileContent(t, liveManifest, string(before))
@@ -630,12 +529,16 @@ func TestCheckOperationsConcurrentIsolation(t *testing.T) {
 // across distinct CardsDir servers on the same workspace, and startup cleanup
 // of ownerless pre-container scratch.
 func TestCheckOperationsRecoveryAndRetainedOwner(t *testing.T) {
-	authCtx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	authCtx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
 	dockerBin := installFakeDocker(t)
 
 	t.Run("failed_close_isolates_peer_server_and_recovers_on_restart", func(t *testing.T) {
 		recordedDaemon, otherDaemon := newFakeDockerDaemon(t), newFakeDockerDaemon(t)
-		workspace := newShopModule(t, nil)
+		// Both servers must seed their assignment from the same committed
+		// base because they open the same slice branch in this workspace.
+		workspace := newShopModule(t, map[string]string{
+			"gen/highbay_imports.json": shopInventoryFixture,
+		})
 		cardsA, cardsB := filepath.Join(realTempDir(t), "cards-a"), filepath.Join(realTempDir(t), "cards-b")
 		moduleCache := newCheckModuleCache(t)
 		assert.NoError(t, os.WriteFile(filepath.Join(moduleCache, "retained"), []byte("input"), 0o600))
@@ -657,7 +560,8 @@ func TestCheckOperationsRecoveryAndRetainedOwner(t *testing.T) {
 		readCheckBuilderFixture(t, cpB)
 		resB, err := cpB.CheckProject(authCtx)
 		require.NoError(t, err)
-		assert.True(t, requireCheckCompleted(t, resB).Passed)
+		peerCheck := requireCheckCompleted(t, resB)
+		assert.True(t, peerCheck.Passed, peerCheck.Message)
 		require.NoError(t, cpB.Close())
 		assert.Equal(t, 1, recordedDaemon.removeCount(pA.name))
 
@@ -742,7 +646,14 @@ func TestCheckOperationsRecoveryAndRetainedOwner(t *testing.T) {
 // preserve concurrent editor changes, and keep output cursors operation-bound.
 func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 	t.Helper()
-	project := newShopModule(t, map[string]string{"go.sum": "initial-sum\n"})
+	const (
+		servicePath     = "services/shop/shop.go"
+		originalService = "package shop\n"
+		editedService   = "package shop\n\nconst Version = 2\n"
+	)
+	project := newShopModule(t, map[string]string{
+		"go.sum": "initial-sum\n", servicePath: originalService,
+	})
 	clients := newCheckTestServer(t, Options{WorkspaceDir: project})
 	workspace, httpClient := clients.workingFolder, clients.httpClient
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitTimeout)
@@ -759,7 +670,7 @@ func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 		wg.Wait()
 	})
 	daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-		srcMount := findMount(t, c, workspace)
+		srcMount := findMount(t, c, c.WorkDir)
 		first.Do(func() {
 			close(entered)
 			select {
@@ -767,12 +678,13 @@ func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 			case <-ctx.Done():
 			}
 		})
-		if slices.Equal(c.Args, []string{"mod", "tidy"}) {
-			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.sum"), []byte("tidy-staged-sum\n"), 0o644))
+		if slices.Contains(c.Args, "-mod=mod") {
+			assertFileContent(t, filepath.Join(srcMount.Source, servicePath), editedService)
+			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.sum"), []byte("resolved-staged-sum\n"), 0o644))
 			assert.NoError(t, os.WriteFile(filepath.Join(workspace, "go.sum"), []byte("concurrent-editor-edit\n"), 0o644))
-			return "tidy output " + strings.Repeat("x", maxCheckMessageBytes) + "\n", "", 0
+			return "resolve output " + strings.Repeat("x", maxCheckMessageBytes) + "\n", "", 0
 		}
-		assertFileContent(t, filepath.Join(srcMount.Source, "go.sum"), "initial-sum\n")
+		assertFileContent(t, filepath.Join(srcMount.Source, servicePath), originalService)
 		return "check step " + strings.Join(c.Args, " ") + "\n", "", 0
 	})
 	wg.Add(1)
@@ -790,7 +702,7 @@ func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 	}
 	_, err := httpClient.UpdateDependencies(ctx)
 	assertServiceError(t, err, "working_copy_busy")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "go.sum"), []byte("later-builder-edit\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(workspace, servicePath), []byte(editedService), 0o644))
 	releaseOnce()
 	select {
 	case <-checkDone:
@@ -798,82 +710,90 @@ func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 		require.FailNow(t, "check helper did not finish")
 	}
 	require.NoError(t, checkErr)
-	assert.True(t, requireCheckCompleted(t, checkRes).Passed)
+	completed := requireCheckCompleted(t, checkRes)
+	assert.True(t, completed.Passed, completed.Message)
+	assert.Contains(t, completed.Message, "changed while check_project ran")
 	updateRes, err := httpClient.UpdateDependencies(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, updateRes.FilesWritten)
-	assert.Contains(t, updateRes.Message, "go.sum was not written: manifest conflict: go.sum changed during update_dependencies; call again")
+	assert.Contains(t, updateRes.Message, "go.sum changed during update_dependencies; call again")
 	assertFileContent(t, filepath.Join(workspace, "go.sum"), "concurrent-editor-edit\n")
 	assertFileContent(t, filepath.Join(project, "go.sum"), "initial-sum\n")
+	assertFileContent(t, filepath.Join(workspace, servicePath), editedService)
+	assertFileContent(t, filepath.Join(project, servicePath), originalService)
 	created := daemon.createdContainers()
-	require.Len(t, created, 3)
-	assert.NotEqual(t, created[0].Label, created[2].Label)
-	assert.NotEqual(t, created[0].DockerConfig, created[2].DockerConfig)
-	for _, target := range []string{workspace, containerModCache, containerWork} {
-		assert.NotEqual(t, findMount(t, &created[0], target).Source, findMount(t, &created[2], target).Source)
+	require.Len(t, created, 5)
+	firstCheck, firstUpdate := &created[0], &created[3]
+	assert.NotEqual(t, firstCheck.Label, firstUpdate.Label)
+	assert.NotEqual(t, firstCheck.DockerConfig, firstUpdate.DockerConfig)
+	assert.NotEqual(t, workspace, firstCheck.WorkDir, "a clean check uses the committed export")
+	assert.Equal(t, workspace, firstUpdate.WorkDir)
+	assert.NotEqual(t, findMount(t, firstCheck, firstCheck.WorkDir).Source, findMount(t, firstUpdate, firstUpdate.WorkDir).Source)
+	for _, target := range []string{containerModCache, containerWork} {
+		assert.NotEqual(t, findMount(t, firstCheck, target).Source, findMount(t, firstUpdate, target).Source)
 	}
 	checkPage, err := httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(checkRes.OpID)})
 	require.NoError(t, err)
-	assert.Contains(t, checkPage.Text, "check step test ./...")
+	assert.Contains(t, checkPage.Text, "check step test . ./services/shop/...")
 	updatePage, err := httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(updateRes.OpID)})
 	require.NoError(t, err)
-	assert.Contains(t, updatePage.Text, "tidy output")
+	assert.Contains(t, updatePage.Text, "resolve output")
 	require.NotNil(t, updatePage.NextCursor)
 	_, err = httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(checkRes.OpID), Cursor: updatePage.NextCursor})
 	assertServiceError(t, err, "unprocessable")
 }
 
-// testIndependentServerUpdates keeps independent servers' copy reservations,
-// scratch, containers and writes separate while their helpers run concurrently.
-// Each server has its own project and numbered assignment: starting a second
-// build on one physical copy would move the first assignment's branch.
+// testIndependentServerUpdates runs two dependency updates at once. Each
+// verification-target resolution must see only its own first container's
+// scratch writes. Neither operation may publish a file outside the manifests.
 func testIndependentServerUpdates(t *testing.T, daemon *fakeDockerDaemon) {
 	t.Helper()
-	projectA := newShopModule(t, map[string]string{"go.sum": "initial-sum\n"})
-	projectB := newShopModule(t, map[string]string{"go.sum": "initial-sum\n"})
+	projectA := newShopModule(t, nil)
+	projectB := newShopModule(t, nil)
 	cacheA, cacheB := newCheckModuleCache(t), newCheckModuleCache(t)
 	srvA := newCheckTestServer(t, Options{WorkspaceDir: projectA, CheckModuleCacheDir: cacheA})
 	srvB := newCheckTestServer(t, Options{WorkspaceDir: projectB, CheckModuleCacheDir: cacheB})
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitTimeout)
-	bothTidying := make(chan struct{})
+	bothResolving := make(chan struct{})
 	srvADone, srvBDone := make(chan struct{}), make(chan struct{})
-	var (
-		tidyMu      sync.Mutex
-		tidyEntered int
-		resA, resB  *genhighbay.UpdateDependenciesResult
-		errA, errB  error
-		wg          sync.WaitGroup
-	)
+
+	var entered atomic.Int32
+	var resA, resB *genhighbay.UpdateDependenciesResult
+	var errA, errB error
+	var wg sync.WaitGroup
 	t.Cleanup(func() {
 		cancel()
 		wg.Wait()
 	})
+	daemon.resetContainers()
 	daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-		tidyMu.Lock()
-		tidyEntered++
-		if tidyEntered == 2 {
-			close(bothTidying)
-		}
-		tidyMu.Unlock()
-		select {
-		case <-bothTidying:
-		case <-srvADone:
-			return "", "srvA exited before tidy barrier\n", 1
-		case <-srvBDone:
-			return "", "srvB exited before tidy barrier\n", 1
-		case <-ctx.Done():
-			return "", "context canceled waiting for tidy barrier\n", 1
-		}
-		value := "sum-from-a\n"
+		value := "from-a\n"
 		cache := cacheA
 		if c.WorkDir == srvB.workingFolder {
-			value = "sum-from-b\n"
+			value = "from-b\n"
 			cache = cacheB
+		} else {
+			assert.Equal(t, srvA.workingFolder, c.WorkDir)
 		}
+		assert.Contains(t, c.Args, "-mod=mod")
 		assert.Equal(t, cache, findMount(t, c, containerModCache).Source)
 		mount := findMount(t, c, c.WorkDir)
-		assert.NoError(t, os.WriteFile(filepath.Join(mount.Source, "go.sum"), []byte(value), 0o644))
-		return "tidied own copy\n", "", 0
+		marker := filepath.Join(mount.Source, "resolution-marker")
+		if slices.Contains(c.Env, "CGO_ENABLED=0") {
+			assertFileContent(t, marker, value)
+			return "verified " + value, "", 0
+		}
+		assert.NoFileExists(t, marker)
+		assert.NoError(t, os.WriteFile(marker, []byte(value), 0o644))
+		if entered.Add(1) == 2 {
+			close(bothResolving)
+		}
+		select {
+		case <-bothResolving:
+		case <-ctx.Done():
+			return "", "context canceled waiting for both dependency updates\n", 1
+		}
+		return "resolved " + value, "", 0
 	})
 	wg.Add(2)
 	go func() {
@@ -895,13 +815,21 @@ func testIndependentServerUpdates(t *testing.T, daemon *fakeDockerDaemon) {
 	}
 	require.NoError(t, errA)
 	require.NoError(t, errB)
-	assert.Equal(t, []string{"go.sum"}, resA.FilesWritten)
-	assert.Equal(t, []string{"go.sum"}, resB.FilesWritten)
+	assert.Empty(t, resA.FilesWritten)
+	assert.Empty(t, resB.FilesWritten)
 	assert.NotEqual(t, resA.OpID, resB.OpID)
-	assertFileContent(t, filepath.Join(srvA.workingFolder, "go.sum"), "sum-from-a\n")
-	assertFileContent(t, filepath.Join(srvB.workingFolder, "go.sum"), "sum-from-b\n")
-	assertFileContent(t, filepath.Join(projectA, "go.sum"), "initial-sum\n")
-	assertFileContent(t, filepath.Join(projectB, "go.sum"), "initial-sum\n")
+	assert.Len(t, daemon.createdContainers(), 4)
+	pageA, err := srvA.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(resA.OpID)})
+	require.NoError(t, err)
+	pageB, err := srvB.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(resB.OpID)})
+	require.NoError(t, err)
+	assert.Contains(t, pageA.Text, "verified from-a")
+	assert.NotContains(t, pageA.Text, "from-b")
+	assert.Contains(t, pageB.Text, "verified from-b")
+	assert.NotContains(t, pageB.Text, "from-a")
+	for _, folder := range []string{projectA, projectB, srvA.workingFolder, srvB.workingFolder} {
+		assert.NoFileExists(t, filepath.Join(folder, "resolution-marker"))
+	}
 }
 
 // runPinned starts a ControlPlane at cards and runs one CheckProject call whose
@@ -917,7 +845,7 @@ func runPinned(t *testing.T, ws, cards string, d *fakeDockerDaemon, moduleCache 
 		}
 		return "pinned check output\n", "", 0
 	})
-	_, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+	_, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 	require.Error(t, err)
 	name, ok := pinned.Load().(string)
 	require.True(t, ok)

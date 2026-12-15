@@ -104,28 +104,12 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "unknown", Assignment: "no_work"},
 			},
 			{
-				name:            "silent with unread assignment needs user",
-				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "unread"},
-				wantKind:        "silent",
-				wantBlockerKind: "needs_attention",
-				wantReason:      "silent",
-				wantStatus:      "The Builder needs your attention.",
+				name: "unreported live Builder with a read assignment stays quiet across all endpoints",
+				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "unknown", Attention: "none", Assignment: "nothing_owed"},
 			},
 			{
-				name:            "silent with nothing_owed needs user",
-				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "nothing_owed"},
-				wantKind:        "silent",
-				wantBlockerKind: "needs_attention",
-				wantReason:      "silent",
-				wantStatus:      "The Builder needs your attention.",
-			},
-			{
-				name: "silent with no_work stays quiet",
-				role: &genhighbay.TeamRoleState{Role: "test_writer", Handle: "t1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "no_work"},
-			},
-			{
-				name: "silent with unknown assignment stays quiet",
-				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "unknown"},
+				name: "unreported live Builder with an unread assignment stays quiet across all endpoints",
+				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "unknown", Attention: "none", Assignment: "unread"},
 			},
 			{
 				name:            "error with active assignment needs recovery",
@@ -228,7 +212,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		t.Parallel()
 		role := &genhighbay.TeamRoleState{
 			Role: "guide", Handle: "guide-1", HasTerminal: true, TerminalManaged: true,
-			State: "needs_you", Attention: "silent", Assignment: "no_work",
+			State: "unknown", Attention: "none", Assignment: "no_work",
 		}
 		fixture := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
 			Team: "test-project", Roles: []*genhighbay.TeamRoleState{role},
@@ -238,7 +222,6 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		cases := []struct {
 			state, attention, kind, status string
 		}{
-			{"needs_you", "silent", "silent", "The Architect needs your attention."},
 			{"needs_you", "unknown", "unknown", "The Architect needs your attention."},
 			{"error", "none", "error", "The Architect session failed."},
 		}
@@ -277,11 +260,11 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("skeptic silent surfaces for unread and nothing_owed assignments", func(t *testing.T) {
+	t.Run("unspecified Skeptic prompt surfaces for unread and nothing_owed assignments", func(t *testing.T) {
 		t.Parallel()
 		skeptic := &genhighbay.TeamRoleState{
 			Role: "skeptic", Handle: "skeptic-1", HasTerminal: true, TerminalManaged: true,
-			State: "needs_you", Attention: "silent", Assignment: "no_work",
+			State: "needs_you", Attention: "unknown", Assignment: "no_work",
 		}
 		fixture := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
 			Team: "test-project", Roles: []*genhighbay.TeamRoleState{skeptic},
@@ -299,10 +282,10 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 			skeptic.Assignment = assignment
 			wsActive, err := cp.GetWorkspace(userCtx)
 			require.NoError(t, err)
-			require.Len(t, wsActive.Waiting, 1, "assignment %s must surface silent Skeptic", assignment)
+			require.Len(t, wsActive.Waiting, 1, "assignment %s must surface the Skeptic prompt", assignment)
 			req, ok := wsActive.Waiting[0].Request.AsAgent()
 			require.True(t, ok)
-			assert.Equal(t, "silent", req.Kind)
+			assert.Equal(t, "unknown", req.Kind)
 			statusActive, err := cp.ProjectStatus(t.Context())
 			require.NoError(t, err)
 			assert.Equal(t, "The Skeptic needs your attention.", statusActive.Attention)

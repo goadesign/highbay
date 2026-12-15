@@ -252,8 +252,8 @@ func (r *reportChecker) reported(ctx context.Context) []string {
 // later (retryReads). Phase 3 writes the required tests into the
 // copy from the build's Story and checks the copy, within limit. Phase 4,
 // under reportMu, confirms the build still answers to the identity, records
-// accepted tests and saves the verdict, marking the test writer's assignment
-// unread, and the builder's too for an acceptance. When ctx ends first,
+// accepted tests and saves the verdict, marking it unread for the Tester.
+// When ctx ends first,
 // or a newer report or build replaced the one checked, nothing is recorded
 // or saved. When the last step fails, the failure is an error on the
 // judgment's span and the checker judges again after r.retry, at most
@@ -599,8 +599,8 @@ func (r *reportChecker) recordAccepted(
 }
 
 // saveVerdict saves verdict on id's build, with its time, when the build
-// still answers to id, and marks the test writer's assignment unread, and the
-// builder's too for an acceptance. It returns the saved build, or false and
+// still answers to id, and marks it unread for the Tester. It returns the
+// saved build, or false and
 // saves nothing when a newer report/build replaced id or the user dropped
 // that start. Callers hold reportMu.
 func (r *reportChecker) saveVerdict(id reportIdentity, verdict testWriterAssignment) (buildFile, bool, error) {
@@ -620,9 +620,6 @@ func (r *reportChecker) saveVerdict(id reportIdentity, verdict testWriterAssignm
 	verdict.CheckedAt = r.now().UTC()
 	verdict.CoverageStatements = cloneCoverageStatements(saved.TestWriter.CoverageStatements)
 	saved.TestWriter = verdict
-	if verdict.State == testsAccepted && !saved.StudioBuild {
-		saved.Builder.Read = false
-	}
 	if err := r.cp.cards.saveOpenBuild(saved); err != nil {
 		return buildFile{}, false, err
 	}

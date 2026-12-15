@@ -34,9 +34,8 @@ func acceptedCoverageStatements(held heldBuild) []*genhighbay.TestCoverageStatem
 
 // validateStoredCoverageShape uses generated structure checks at the
 // persistence read. Membership of a statement's references in the build's
-// candidate IDs is judged only when a report is accepted (workers.go), never
-// when a saved build is read back: a build saved before the candidate rule
-// existed must still decode.
+// candidate IDs is judged when a report is accepted. Reads preserve the
+// accepted report and validate its stored shape.
 func validateStoredCoverageShape(saved buildFile) error {
 	for _, statement := range saved.TestWriter.CoverageStatements {
 		if _, err := genhighbay.EncodeTestCoverageStatement(statement); err != nil {
@@ -66,7 +65,7 @@ func coverageCandidates(saved buildFile) (map[string]testwriter.CoverageCandidat
 	if err != nil {
 		return nil, err
 	}
-	return testwriter.CandidatesFor(scenarios, saved.Answers, saved.Examples, saved.StudioBuild), nil
+	return testwriter.CandidatesFor(scenarios, saved.Answers), nil
 }
 
 // coverageScenarioFindings joins statements only to IDs from the checked tree.

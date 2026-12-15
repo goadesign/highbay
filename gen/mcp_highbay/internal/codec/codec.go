@@ -1478,8 +1478,7 @@ type ApproveMergeResultProposedRevisionTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary *string `json:"summary"`
@@ -2448,10 +2447,9 @@ type ApproveMergeResultTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -4249,8 +4247,8 @@ type CheckProjectResultBuilderNextActionTransport string
 
 // ValidateCheckProjectResultBuilderNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateCheckProjectResultBuilderNextActionTransport(value CheckProjectResultBuilderNextActionTransport) (err error) {
-	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "verify_change" || string(value) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 	}
 	return err
 }
@@ -4286,8 +4284,8 @@ func ValidateCheckProjectResultProjectCheckCompletedTransport(value *CheckProjec
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -4319,8 +4317,8 @@ func ValidateCheckProjectResultProjectCheckRunningTransport(value *CheckProjectR
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -6029,8 +6027,7 @@ type ConfirmIntentResultProposedRevisionTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary *string `json:"summary"`
@@ -6999,10 +6996,9 @@ type ConfirmIntentResultTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -8707,8 +8703,7 @@ type DeclineRevisionResultProposedRevisionTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary *string `json:"summary"`
@@ -9677,10 +9672,9 @@ type DeclineRevisionResultTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -11725,8 +11719,8 @@ func ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport(value *GetBui
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if value.Reason != nil {
-		if !(*value.Reason == "auth" || *value.Reason == "permission" || *value.Reason == "question" || *value.Reason == "silent" || *value.Reason == "unknown" || *value.Reason == "error" || *value.Reason == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
+		if !(*value.Reason == "auth" || *value.Reason == "permission" || *value.Reason == "question" || *value.Reason == "unknown" || *value.Reason == "error" || *value.Reason == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"auth", "permission", "question", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return err
@@ -12233,12 +12227,10 @@ type GetBuildResultRequiredTestTransport struct {
 	Hook *string `json:"hook"`
 	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 	// declared on this finished flow in the agreed Story; omitted when the flow
-	// declares no flow-level examples. On a build without a system design, every
-	// examples[].id in the assignment is a candidate.
+	// declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
 	// Candidate coverage question IDs for this scenario: confirmed answers whose
-	// Decision is anchored to this flow. On a build without a system design, every
-	// answers[].id in the assignment. A coverage statement may claim only these
+	// Decision is anchored to this flow. A coverage statement may claim only these
 	// IDs for this scenario; omitted when the scenario has no anchored answers.
 	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
@@ -13349,12 +13341,10 @@ type GetBuildResultTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *GetBuildResultTestCoverageReferenceTransport `json:"scenario"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []*GetBuildResultTestCoverageReferenceTransport `json:"question_ids"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []*GetBuildResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -14489,8 +14479,8 @@ type GetBuilderAssignmentResultBuilderNextActionTransport string
 
 // ValidateGetBuilderAssignmentResultBuilderNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuilderAssignmentResultBuilderNextActionTransport(value GetBuilderAssignmentResultBuilderNextActionTransport) (err error) {
-	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "verify_change" || string(value) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 	}
 	return err
 }
@@ -14558,28 +14548,6 @@ func ValidateGetBuilderAssignmentResultBuilderReplacedTransport(value *GetBuilde
 	}
 	if value.ReplacementRequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", "body"))
-	}
-	return err
-}
-
-// GetBuilderAssignmentResultBuilderVerifyNowTransport stores JSON fields until they have been validated.
-type GetBuilderAssignmentResultBuilderVerifyNowTransport struct {
-	// Checked working folder and exact legacy build inputs.
-	Assignment *GetBuilderAssignmentResultBuilderAssignmentTransport `json:"assignment"`
-}
-
-// ValidateGetBuilderAssignmentResultBuilderVerifyNowTransport checks decoded JSON before it becomes a service value.
-func ValidateGetBuilderAssignmentResultBuilderVerifyNowTransport(value *GetBuilderAssignmentResultBuilderVerifyNowTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Assignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
-	}
-	if value.Assignment != nil {
-		if err2 := ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value.Assignment); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
 	}
 	return err
 }
@@ -14757,8 +14725,7 @@ func ValidateGetBuilderAssignmentResultTestsNotYetAcceptedTransport(value *GetBu
 
 // GetBuilderAssignmentResultTransport stores JSON fields until they have been validated.
 type GetBuilderAssignmentResultTransport struct {
-	// The Builder's current assignment, repair, verification readiness, or waiting
-	// outcome.
+	// The Builder's current assignment, repair, or waiting outcome.
 	Work *GetBuilderAssignmentResultBuilderWorkTransport `json:"work"`
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
@@ -14804,13 +14771,6 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "verify_now":
-				actual, _ := value.Work.AsVerifyNow()
-				if actual != nil {
-					if err2 := ValidateGetBuilderAssignmentResultBuilderVerifyNowTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
 			case "waiting":
 				actual, _ := value.Work.AsWaiting()
 				if actual != nil {
@@ -14841,8 +14801,8 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -16268,8 +16228,7 @@ type GetChangeResultProposedRevisionTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary *string `json:"summary"`
@@ -17238,10 +17197,9 @@ type GetChangeResultTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -23316,12 +23274,10 @@ type GetTestWriterAssignmentResultRequiredTestTransport struct {
 	Hook *string `json:"hook"`
 	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 	// declared on this finished flow in the agreed Story; omitted when the flow
-	// declares no flow-level examples. On a build without a system design, every
-	// examples[].id in the assignment is a candidate.
+	// declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
 	// Candidate coverage question IDs for this scenario: confirmed answers whose
-	// Decision is anchored to this flow. On a build without a system design, every
-	// answers[].id in the assignment. A coverage statement may claim only these
+	// Decision is anchored to this flow. A coverage statement may claim only these
 	// IDs for this scenario; omitted when the scenario has no anchored answers.
 	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
@@ -23641,12 +23597,10 @@ type GetTestWriterAssignmentResultTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"scenario"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []*GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"question_ids"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []*GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -28703,8 +28657,7 @@ type ProposeChangeResultProposedRevisionTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary *string `json:"summary"`
@@ -29673,10 +29626,9 @@ type ProposeChangeResultTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -32302,12 +32254,10 @@ type ReportTestsFinishedPayloadTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"scenario"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []*ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"question_ids"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []*ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -32578,12 +32528,10 @@ type ReportTestsFinishedResultRequiredTestTransport struct {
 	Hook *string `json:"hook"`
 	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 	// declared on this finished flow in the agreed Story; omitted when the flow
-	// declares no flow-level examples. On a build without a system design, every
-	// examples[].id in the assignment is a candidate.
+	// declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
 	// Candidate coverage question IDs for this scenario: confirmed answers whose
-	// Decision is anchored to this flow. On a build without a system design, every
-	// answers[].id in the assignment. A coverage statement may claim only these
+	// Decision is anchored to this flow. A coverage statement may claim only these
 	// IDs for this scenario; omitted when the scenario has no anchored answers.
 	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
@@ -32903,12 +32851,10 @@ type ReportTestsFinishedResultTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *ReportTestsFinishedResultTestCoverageReferenceTransport `json:"scenario"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []*ReportTestsFinishedResultTestCoverageReferenceTransport `json:"question_ids"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []*ReportTestsFinishedResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -34340,12 +34286,10 @@ type ReviewVerificationResultRequiredTestTransport struct {
 	Hook *string `json:"hook"`
 	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 	// declared on this finished flow in the agreed Story; omitted when the flow
-	// declares no flow-level examples. On a build without a system design, every
-	// examples[].id in the assignment is a candidate.
+	// declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
 	// Candidate coverage question IDs for this scenario: confirmed answers whose
-	// Decision is anchored to this flow. On a build without a system design, every
-	// answers[].id in the assignment. A coverage statement may claim only these
+	// Decision is anchored to this flow. A coverage statement may claim only these
 	// IDs for this scenario; omitted when the scenario has no anchored answers.
 	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
@@ -34717,12 +34661,10 @@ type ReviewVerificationResultTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *ReviewVerificationResultTestCoverageReferenceTransport `json:"scenario"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []*ReviewVerificationResultTestCoverageReferenceTransport `json:"question_ids"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []*ReviewVerificationResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -37245,8 +37187,7 @@ type ReviseChangeResultProposedRevisionTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary *string `json:"summary"`
@@ -38215,10 +38156,9 @@ type ReviseChangeResultTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -46756,27 +46696,25 @@ func (u GetBuilderAssignmentResultAcceptedTestSnapshotTransport) MarshalJSON() (
 
 // GetBuilderAssignmentResultBuilderWorkTransport stores exactly one selected Goa OneOf branch.
 type GetBuilderAssignmentResultBuilderWorkTransport struct {
-	kind      GetBuilderAssignmentResultBuilderWorkTransportKind
-	Assigned  *GetBuilderAssignmentResultBuilderAssignedTransport
-	Repair    *GetBuilderAssignmentResultBuilderRepairTransport
-	VerifyNow *GetBuilderAssignmentResultBuilderVerifyNowTransport
-	Waiting   *GetBuilderAssignmentResultBuilderWaitingTransport
-	Dropped   *GetBuilderAssignmentResultBuilderDroppedTransport
-	Replaced  *GetBuilderAssignmentResultBuilderReplacedTransport
-	NoWork    *GetBuilderAssignmentResultBuilderNoWorkTransport
+	kind     GetBuilderAssignmentResultBuilderWorkTransportKind
+	Assigned *GetBuilderAssignmentResultBuilderAssignedTransport
+	Repair   *GetBuilderAssignmentResultBuilderRepairTransport
+	Waiting  *GetBuilderAssignmentResultBuilderWaitingTransport
+	Dropped  *GetBuilderAssignmentResultBuilderDroppedTransport
+	Replaced *GetBuilderAssignmentResultBuilderReplacedTransport
+	NoWork   *GetBuilderAssignmentResultBuilderNoWorkTransport
 }
 
 // GetBuilderAssignmentResultBuilderWorkTransportKind identifies the selected branch of GetBuilderAssignmentResultBuilderWorkTransport.
 type GetBuilderAssignmentResultBuilderWorkTransportKind string
 
 const (
-	GetBuilderAssignmentResultBuilderWorkTransportKindAssigned  GetBuilderAssignmentResultBuilderWorkTransportKind = "assigned"
-	GetBuilderAssignmentResultBuilderWorkTransportKindRepair    GetBuilderAssignmentResultBuilderWorkTransportKind = "repair"
-	GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow GetBuilderAssignmentResultBuilderWorkTransportKind = "verify_now"
-	GetBuilderAssignmentResultBuilderWorkTransportKindWaiting   GetBuilderAssignmentResultBuilderWorkTransportKind = "waiting"
-	GetBuilderAssignmentResultBuilderWorkTransportKindDropped   GetBuilderAssignmentResultBuilderWorkTransportKind = "dropped"
-	GetBuilderAssignmentResultBuilderWorkTransportKindReplaced  GetBuilderAssignmentResultBuilderWorkTransportKind = "replaced"
-	GetBuilderAssignmentResultBuilderWorkTransportKindNoWork    GetBuilderAssignmentResultBuilderWorkTransportKind = "no_work"
+	GetBuilderAssignmentResultBuilderWorkTransportKindAssigned GetBuilderAssignmentResultBuilderWorkTransportKind = "assigned"
+	GetBuilderAssignmentResultBuilderWorkTransportKindRepair   GetBuilderAssignmentResultBuilderWorkTransportKind = "repair"
+	GetBuilderAssignmentResultBuilderWorkTransportKindWaiting  GetBuilderAssignmentResultBuilderWorkTransportKind = "waiting"
+	GetBuilderAssignmentResultBuilderWorkTransportKindDropped  GetBuilderAssignmentResultBuilderWorkTransportKind = "dropped"
+	GetBuilderAssignmentResultBuilderWorkTransportKindReplaced GetBuilderAssignmentResultBuilderWorkTransportKind = "replaced"
+	GetBuilderAssignmentResultBuilderWorkTransportKindNoWork   GetBuilderAssignmentResultBuilderWorkTransportKind = "no_work"
 )
 
 // Kind returns the selected branch.
@@ -46820,25 +46758,6 @@ func (u GetBuilderAssignmentResultBuilderWorkTransport) AsRepair() (_ *GetBuilde
 func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetRepair(value *GetBuilderAssignmentResultBuilderRepairTransport) {
 	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindRepair
 	u.Repair = value
-}
-
-// NewGetBuilderAssignmentResultBuilderWorkTransportVerifyNow creates GetBuilderAssignmentResultBuilderWorkTransport with its verify_now branch selected.
-func NewGetBuilderAssignmentResultBuilderWorkTransportVerifyNow(value *GetBuilderAssignmentResultBuilderVerifyNowTransport) GetBuilderAssignmentResultBuilderWorkTransport {
-	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow, VerifyNow: value}
-}
-
-// AsVerifyNow returns the verify_now branch when it is selected.
-func (u GetBuilderAssignmentResultBuilderWorkTransport) AsVerifyNow() (_ *GetBuilderAssignmentResultBuilderVerifyNowTransport, ok bool) {
-	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow {
-		return
-	}
-	return u.VerifyNow, true
-}
-
-// SetVerifyNow selects the verify_now branch.
-func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetVerifyNow(value *GetBuilderAssignmentResultBuilderVerifyNowTransport) {
-	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow
-	u.VerifyNow = value
 }
 
 // NewGetBuilderAssignmentResultBuilderWorkTransportWaiting creates GetBuilderAssignmentResultBuilderWorkTransport with its waiting branch selected.
@@ -46930,11 +46849,6 @@ func (u GetBuilderAssignmentResultBuilderWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
 		}
 		return nil
-	case GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow:
-		if u.VerifyNow == nil {
-			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
-		}
-		return nil
 	case GetBuilderAssignmentResultBuilderWorkTransportKindWaiting:
 		if u.Waiting == nil {
 			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
@@ -46958,7 +46872,7 @@ func (u GetBuilderAssignmentResultBuilderWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "GetBuilderAssignmentResultBuilderWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuilderAssignmentResultBuilderWorkTransportKindAssigned), string(GetBuilderAssignmentResultBuilderWorkTransportKindRepair), string(GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow), string(GetBuilderAssignmentResultBuilderWorkTransportKindWaiting), string(GetBuilderAssignmentResultBuilderWorkTransportKindDropped), string(GetBuilderAssignmentResultBuilderWorkTransportKindReplaced), string(GetBuilderAssignmentResultBuilderWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuilderAssignmentResultBuilderWorkTransportKindAssigned), string(GetBuilderAssignmentResultBuilderWorkTransportKindRepair), string(GetBuilderAssignmentResultBuilderWorkTransportKindWaiting), string(GetBuilderAssignmentResultBuilderWorkTransportKindDropped), string(GetBuilderAssignmentResultBuilderWorkTransportKindReplaced), string(GetBuilderAssignmentResultBuilderWorkTransportKindNoWork)})
 	}
 }
 
@@ -46973,8 +46887,6 @@ func (u GetBuilderAssignmentResultBuilderWorkTransport) MarshalJSON() ([]byte, e
 		value = u.Assigned
 	case GetBuilderAssignmentResultBuilderWorkTransportKindRepair:
 		value = u.Repair
-	case GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow:
-		value = u.VerifyNow
 	case GetBuilderAssignmentResultBuilderWorkTransportKindWaiting:
 		value = u.Waiting
 	case GetBuilderAssignmentResultBuilderWorkTransportKindDropped:
@@ -57589,15 +57501,6 @@ func EncodeGetBuilderAssignmentResult(in *highbay.BuilderAssignmentOutcome) ([]b
 			u := workValue
 			u.SetRepair((*GetBuilderAssignmentResultBuilderRepairTransport)(obj))
 			workValue = u
-		case "verify_now":
-			actual, _ := in.Work.AsVerifyNow()
-			var obj *GetBuilderAssignmentResultBuilderVerifyNowTransport
-			if actual != nil {
-				obj = encodeBuilderVerifyNowToGetBuilderAssignmentResultBuilderVerifyNowTransport(actual)
-			}
-			u := workValue
-			u.SetVerifyNow((*GetBuilderAssignmentResultBuilderVerifyNowTransport)(obj))
-			workValue = u
 		case "waiting":
 			actual, _ := in.Work.AsWaiting()
 			var obj *GetBuilderAssignmentResultBuilderWaitingTransport
@@ -61535,18 +61438,6 @@ func encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTranspo
 	return res
 }
 
-func encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport3(v *highbay.AcceptanceExample) *GetBuilderAssignmentResultAcceptanceExampleTransport {
-	res := &GetBuilderAssignmentResultAcceptanceExampleTransport{
-		ID:               &v.ID,
-		Scenario:         &v.Scenario,
-		InputSummary:     &v.InputSummary,
-		ExpectedOutcome:  &v.ExpectedOutcome,
-		VerificationKind: &v.VerificationKind,
-	}
-
-	return res
-}
-
 func encodeAcceptanceExampleToGetChangeResultAcceptanceExampleTransport(v *highbay.AcceptanceExample) *GetChangeResultAcceptanceExampleTransport {
 	res := &GetChangeResultAcceptanceExampleTransport{
 		ID:               &v.ID,
@@ -63323,24 +63214,6 @@ func encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport
 	return res
 }
 
-func encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport3(v *highbay.BuilderAgreement) *GetBuilderAssignmentResultBuilderAgreementTransport {
-	res := &GetBuilderAssignmentResultBuilderAgreementTransport{
-		ChangeID:         &v.ChangeID,
-		RequestRevision:  &v.RequestRevision,
-		OtherCommitments: &v.OtherCommitments,
-	}
-	res.Commitments = make([]*GetBuilderAssignmentResultBuilderCommitmentTransport, len(v.Commitments))
-	for i, val := range v.Commitments {
-		if val == nil {
-			res.Commitments[i] = nil
-			continue
-		}
-		res.Commitments[i] = encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport3(val)
-	}
-
-	return res
-}
-
 func encodeBuilderAssignedToGetBuilderAssignmentResultBuilderAssignedTransport(v *highbay.BuilderAssigned) *GetBuilderAssignmentResultBuilderAssignedTransport {
 	res := &GetBuilderAssignmentResultBuilderAssignedTransport{}
 	res.Assignment = encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport(v.Assignment)
@@ -63542,103 +63415,6 @@ func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTranspo
 	return res
 }
 
-func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport3(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
-	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
-		ChangeID:           &v.ChangeID,
-		RequestRevision:    &v.RequestRevision,
-		InForce:            &v.InForce,
-		Read:               &v.Read,
-		WorkingFolder:      &v.WorkingFolder,
-		Branch:             &v.Branch,
-		BaseCommit:         &v.BaseCommit,
-		ServiceKey:         v.ServiceKey,
-		ImplementationDir:  v.ImplementationDir,
-		WritableCommandDir: v.WritableCommandDir,
-		BaseGeneration:     v.BaseGeneration,
-	}
-	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
-	switch string(v.WrittenTests.Kind()) {
-	case "not_used":
-		actual, _ := v.WrittenTests.AsNotUsed()
-		var obj *GetBuilderAssignmentResultTestsNotUsedTransport
-		if actual != nil {
-			obj = encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport3(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotUsed((*GetBuilderAssignmentResultTestsNotUsedTransport)(obj))
-		writtenTestsValue = u
-	case "not_yet_accepted":
-		actual, _ := v.WrittenTests.AsNotYetAccepted()
-		var obj *GetBuilderAssignmentResultTestsNotYetAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport3(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotYetAccepted((*GetBuilderAssignmentResultTestsNotYetAcceptedTransport)(obj))
-		writtenTestsValue = u
-	case "accepted":
-		actual, _ := v.WrittenTests.AsAccepted()
-		var obj *GetBuilderAssignmentResultTestsAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport3(actual)
-		}
-		u := writtenTestsValue
-		u.SetAccepted((*GetBuilderAssignmentResultTestsAcceptedTransport)(obj))
-		writtenTestsValue = u
-	}
-	res.WrittenTests = &writtenTestsValue
-	res.Agreements = make([]*GetBuilderAssignmentResultBuilderAgreementTransport, len(v.Agreements))
-	for i, val := range v.Agreements {
-		if val == nil {
-			res.Agreements[i] = nil
-			continue
-		}
-		res.Agreements[i] = encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport3(val)
-	}
-	res.Answers = make([]*GetBuilderAssignmentResultConfirmedAnswerTransport, len(v.Answers))
-	for i, val := range v.Answers {
-		if val == nil {
-			res.Answers[i] = nil
-			continue
-		}
-		res.Answers[i] = encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport3(val)
-	}
-	res.Examples = make([]*GetBuilderAssignmentResultAcceptanceExampleTransport, len(v.Examples))
-	for i, val := range v.Examples {
-		if val == nil {
-			res.Examples[i] = nil
-			continue
-		}
-		res.Examples[i] = encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport3(val)
-	}
-	res.PreservedBehaviors = make([]*string, len(v.PreservedBehaviors))
-	for i, val := range v.PreservedBehaviors {
-		var transformed string
-		transformed = val
-		res.PreservedBehaviors[i] = &transformed
-	}
-	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
-	for i, val := range v.HighbayGeneratedFiles {
-		var transformed string
-		transformed = val
-		res.HighbayGeneratedFiles[i] = &transformed
-	}
-	if v.Findings != nil {
-		res.Findings = make([]string, len(v.Findings))
-		for i, val := range v.Findings {
-			res.Findings[i] = val
-		}
-	}
-	res.ReadOnlyPackages = make([]*string, len(v.ReadOnlyPackages))
-	for i, val := range v.ReadOnlyPackages {
-		var transformed string
-		transformed = val
-		res.ReadOnlyPackages[i] = &transformed
-	}
-
-	return res
-}
-
 func encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport(v *highbay.BuilderCommitment) *GetBuilderAssignmentResultBuilderCommitmentTransport {
 	res := &GetBuilderAssignmentResultBuilderCommitmentTransport{
 		DecisionKey: &v.DecisionKey,
@@ -63651,17 +63427,6 @@ func encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTranspo
 }
 
 func encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport2(v *highbay.BuilderCommitment) *GetBuilderAssignmentResultBuilderCommitmentTransport {
-	res := &GetBuilderAssignmentResultBuilderCommitmentTransport{
-		DecisionKey: &v.DecisionKey,
-		FlowKey:     &v.FlowKey,
-		Option:      &v.Option,
-		Commitment:  &v.Commitment,
-	}
-
-	return res
-}
-
-func encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport3(v *highbay.BuilderCommitment) *GetBuilderAssignmentResultBuilderCommitmentTransport {
 	res := &GetBuilderAssignmentResultBuilderCommitmentTransport{
 		DecisionKey: &v.DecisionKey,
 		FlowKey:     &v.FlowKey,
@@ -63814,13 +63579,6 @@ func encodeBuilderVerificationReportToVerifyChangeResultBuilderVerificationRepor
 		}
 		res.Scenarios[i] = encodeVerificationScenarioToVerifyChangeResultVerificationScenarioTransport(val)
 	}
-
-	return res
-}
-
-func encodeBuilderVerifyNowToGetBuilderAssignmentResultBuilderVerifyNowTransport(v *highbay.BuilderVerifyNow) *GetBuilderAssignmentResultBuilderVerifyNowTransport {
-	res := &GetBuilderAssignmentResultBuilderVerifyNowTransport{}
-	res.Assignment = encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport3(v.Assignment)
 
 	return res
 }
@@ -64977,16 +64735,6 @@ func encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport(v
 }
 
 func encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport2(v *highbay.ConfirmedAnswer) *GetBuilderAssignmentResultConfirmedAnswerTransport {
-	res := &GetBuilderAssignmentResultConfirmedAnswerTransport{
-		ID:       &v.ID,
-		Question: &v.Question,
-		Answer:   &v.Answer,
-	}
-
-	return res
-}
-
-func encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport3(v *highbay.ConfirmedAnswer) *GetBuilderAssignmentResultConfirmedAnswerTransport {
 	res := &GetBuilderAssignmentResultConfirmedAnswerTransport{
 		ID:       &v.ID,
 		Question: &v.Question,
@@ -82924,16 +82672,6 @@ func encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport2(v *h
 	return res
 }
 
-func encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport3(v *highbay.TestsAccepted) *GetBuilderAssignmentResultTestsAcceptedTransport {
-	res := &GetBuilderAssignmentResultTestsAcceptedTransport{
-		Commit:    &v.Commit,
-		CheckedAt: &v.CheckedAt,
-		NotJudged: &v.NotJudged,
-	}
-
-	return res
-}
-
 func encodeTestsAcceptedToGetTestWriterAssignmentResultTestsAcceptedTransport(v *highbay.TestsAccepted) *GetTestWriterAssignmentResultTestsAcceptedTransport {
 	res := &GetTestWriterAssignmentResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
@@ -83117,12 +82855,6 @@ func encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport2(v *hig
 	return res
 }
 
-func encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport3(v *highbay.TestsNotUsed) *GetBuilderAssignmentResultTestsNotUsedTransport {
-	res := &GetBuilderAssignmentResultTestsNotUsedTransport{}
-
-	return res
-}
-
 func encodeTestsNotUsedToGetTestWriterAssignmentResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *GetTestWriterAssignmentResultTestsNotUsedTransport {
 	res := &GetTestWriterAssignmentResultTestsNotUsedTransport{}
 
@@ -83154,12 +82886,6 @@ func encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTra
 }
 
 func encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport2(v *highbay.TestsNotYetAccepted) *GetBuilderAssignmentResultTestsNotYetAcceptedTransport {
-	res := &GetBuilderAssignmentResultTestsNotYetAcceptedTransport{}
-
-	return res
-}
-
-func encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport3(v *highbay.TestsNotYetAccepted) *GetBuilderAssignmentResultTestsNotYetAcceptedTransport {
 	res := &GetBuilderAssignmentResultTestsNotYetAcceptedTransport{}
 
 	return res

@@ -207,7 +207,6 @@ func TestTestWriterWorkReplacedReportsOnce(t *testing.T) {
 func TestReportRefusesIDOutsideScenarioCandidates(t *testing.T) {
 	tests := &standInCopy{check: accepting}
 	cp, revision := newReportFixture(t, Options{}, tests)
-	readBothAssignments(t, cp)
 
 	basis := mustOpenBuildFile(t, cp)
 	basis.Stories = refundStory("Refund over the limit")
@@ -220,9 +219,12 @@ func TestReportRefusesIDOutsideScenarioCandidates(t *testing.T) {
 		ExpectedOutcome:  "A manager approves the refund.",
 		VerificationKind: "deterministic",
 	}}
+	basis.Stories[0].Flows[0].DecisionKeys = []string{basis.Answers[0].ID}
+	basis.Stories[0].Flows[0].ExampleIDs = []string{basis.Examples[0].ID}
 	cp.mu.Lock()
 	require.NoError(t, cp.cards.saveOpenBuild(basis))
 	cp.mu.Unlock()
+	readBothAssignments(t, cp)
 	basis = mustOpenBuildFile(t, cp)
 	question := genhighbay.TestCoverageReference("answer-1")
 
@@ -271,8 +273,13 @@ func TestTestWriterWorkReadDroppedWaitsOnceRead(t *testing.T) {
 	require.NoError(t, err)
 	owed, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	require.Len(t, owed.Unread, 1)
-	assert.Equal(t, "test_writer", owed.Unread[0].Role)
+	unreadForTester := 0
+	for _, notice := range owed.Unread {
+		if notice.Role == "test_writer" {
+			unreadForTester++
+		}
+	}
+	require.Equal(t, 1, unreadForTester)
 
 	// The first dropped read must serve the news at once, not after waiting
 	// out its bound. Give that one read a long bound and assert it returns

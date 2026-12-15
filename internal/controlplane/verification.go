@@ -15,7 +15,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/modelsettings"
-	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -95,40 +94,15 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, verificationStartInputError(span, p.ChangeID, err)
 	}
 	c.workspaceMu.RLock()
-	if held.file.StudioBuild {
-		if !held.file.TestWriterOnly && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
-			err = genhighbay.MakeConflict(errors.New(
-				"Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.",
-			))
-		} else if p.CandidateCommit != held.file.AssembledCommit {
-			err = genhighbay.MakeConflict(fmt.Errorf(
-				"candidate_commit %s does not match this Studio build's assembled candidate commit %s: see the assembled commit in the build view",
-				p.CandidateCommit, held.file.AssembledCommit,
-			))
-		}
-	} else {
-		var ready builderReadyCopy
-		ready, err = c.builderCopyReady(ctx, c.activeWorkspaceDir, "verify_change")
-		var readiness *goa.ServiceError
-		if errors.As(err, &readiness) && readiness.Name == "unprocessable" {
-			// Go workspace selection can refuse a module resolving outside the
-			// copy. Verify exposes that readiness goal through its declared conflict.
-			err = genhighbay.MakeConflict(fmt.Errorf("%s. Restore the builder's module folder inside its assigned working copy, then call verify_change again.", readiness.Message))
-		}
-		if errors.As(err, &readiness) && readiness.Name == "working_copy_busy" {
-			err = genhighbay.MakeConflict(errors.New(readiness.Message))
-		}
-		if _, written := c.verifier.(writtenTestVerification); written &&
-			(errors.Is(err, errNoRepository) || errors.Is(err, testwriter.ErrNotRepository)) {
-			// Readiness now observes the missing project repository before the
-			// layout reader does; retain that owner's declared, actionable refusal.
-			err = refuseNoTestLayout(&layoutRefusal{reason: refusedNoRepository, folder: c.activeWorkspaceDir})
-		}
-		if err == nil && (ready.build.file.ChangeID != held.file.ChangeID ||
-			ready.build.file.RequestRevision != held.file.RequestRevision ||
-			!ready.build.file.StartedAt.Equal(held.file.StartedAt)) {
-			err = genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
-		}
+	if !held.file.TestWriterOnly && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
+		err = genhighbay.MakeConflict(errors.New(
+			"Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.",
+		))
+	} else if p.CandidateCommit != held.file.AssembledCommit {
+		err = genhighbay.MakeConflict(fmt.Errorf(
+			"candidate_commit %s does not match this Studio build's assembled candidate commit %s: see the assembled commit in the build view",
+			p.CandidateCommit, held.file.AssembledCommit,
+		))
 	}
 	c.workspaceMu.RUnlock()
 	if err != nil {
@@ -208,8 +182,8 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	}
 	if current.Number != held.Number || !current.StartedAt.Equal(held.StartedAt) ||
 		current.BaseGeneration != held.BaseGeneration ||
-		(current.StudioBuild && (current.AssembledCommit != candidate ||
-			(!current.TestWriterOnly && !allSlicesCheckedAt(current)))) {
+		current.AssembledCommit != candidate ||
+		(!current.TestWriterOnly && !allSlicesCheckedAt(current)) {
 		return nil, false, genhighbay.MakeConflict(errors.New("The candidate changed while preparing verification. Review the current build and verify again."))
 	}
 	if err := c.checkStartupApproval(plan.Startup); err != nil {
@@ -326,10 +300,7 @@ func (c *ControlPlane) checkVerificationCandidate(
 		// checks its build layout and binds the newly accepted test commit.
 		return nil
 	}
-	if build.StudioBuild {
-		return c.checkStudioCandidateContracts(ctx, workspace, build, candidate)
-	}
-	return c.checkCandidateDesign(ctx, workspace, build, candidate)
+	return c.checkStudioCandidateContracts(ctx, workspace, build, candidate)
 }
 
 // buildForVerificationStart is the owning operation's final admission read.
@@ -354,6 +325,10 @@ func (c *ControlPlane) buildForVerificationStart(
 // verificationStartInputError preserves declared refusals and keeps raw input
 // read failures on the operation span, outside the builder's public response.
 func verificationStartInputError(span trace.Span, changeID string, err error) error {
+	var layout *layoutRefusal
+	if errors.As(err, &layout) {
+		return refuseNoTestLayout(layout)
+	}
 	var refusal goa.GoaErrorNamer
 	if errors.As(err, &refusal) {
 		return err

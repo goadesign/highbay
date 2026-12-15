@@ -88,9 +88,6 @@ const (
 	// Its ".highbay" prefix makes the project's own checks (check_project) skip
 	// it, and the local exclude entry keeps it out of the project's git status.
 	Folder = ".highbay-tests"
-	// Branch is the legacy branch name earlier versions of Highbay checked out
-	// in the test writer's working copy.
-	Branch = "highbay/tests"
 )
 
 var (
@@ -113,8 +110,7 @@ var (
 	// in one folder at a time. The error wrapping it names that folder and the
 	// step to take, which touches only that registration; branchInUse states
 	// the step for each case.
-	ErrBranchInUse = errors.New("branch " + Branch + ", which Highbay reserves for the test writer's working copy, " +
-		"is held by another working copy")
+	ErrBranchInUse = errors.New("the build branch is held by another working copy")
 )
 
 // CheckIdentity reads the author and committer identity exactly as Git
