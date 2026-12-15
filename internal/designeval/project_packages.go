@@ -8,10 +8,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
+	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
 type (
@@ -25,6 +34,119 @@ type (
 		Error      *struct{ Err string }
 	}
 )
+
+// UnpublishedDesignOnly checks whether the commit has a service inventory or
+// application declarations in the project module. paths records which entries
+// are regular files. open reads a regular file from the same commit.
+func UnpublishedDesignOnly(
+	paths map[string]bool, open func(string) (io.ReadCloser, error),
+) (bool, error) {
+	if _, published := paths[importguard.InventoryPath]; published {
+		return false, nil
+	}
+	for name, regular := range paths {
+		if !isApplicationGoPath(name) {
+			continue
+		}
+		dir := path.Dir(name)
+		for dir != "." && !paths[path.Join(dir, "go.mod")] {
+			dir = path.Dir(dir)
+		}
+		if dir != "." {
+			continue
+		}
+		if !regular {
+			return false, nil
+		}
+		application, err := declaresApplicationCode(name, open)
+		if err != nil || application {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// hasWorkingApplicationGo ends discovery at the first application source in
+// the CLI's module. It skips dependency, generated, hidden, and nested module
+// directories that cannot supply that source.
+func hasWorkingApplicationGo(root *os.Root) (bool, error) {
+	found := false
+	open := func(name string) (io.ReadCloser, error) { return root.Open(name) }
+	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || name == "." {
+			return err
+		}
+		if !entry.IsDir() {
+			if !isApplicationGoPath(name) {
+				return nil
+			}
+			if !entry.Type().IsRegular() {
+				found = true
+				return fs.SkipAll
+			}
+			application, err := declaresApplicationCode(name, open)
+			if err != nil {
+				return err
+			}
+			if application {
+				found = true
+				return fs.SkipAll
+			}
+			return nil
+		}
+		base := entry.Name()
+		if strings.HasPrefix(base, ".") || base == "testdata" || base == "vendor" || base == "node_modules" || name == "gen" {
+			return fs.SkipDir
+		}
+		info, err := root.Lstat(path.Join(name, "go.mod"))
+		if err == nil && info.Mode().IsRegular() {
+			return fs.SkipDir
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	})
+	return found, err
+}
+
+// isApplicationGoPath selects Go source outside tests, design, generated
+// contracts, and dependency directories. The caller selects the project module.
+func isApplicationGoPath(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
+		!hasHiddenOrTestdataSegment(name) && !slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool {
+		return part == "vendor" || part == "node_modules"
+	}) && !IsContractClosurePath(name)
+}
+
+// declaresApplicationCode checks whether a Go file contains anything beyond
+// its package name and imports. A malformed Go file also counts as application
+// code because its contents cannot establish that it only pins dependencies.
+func declaresApplicationCode(
+	name string, open func(string) (io.ReadCloser, error),
+) (_ bool, retErr error) {
+	source, err := open(name)
+	if err != nil {
+		return false, fmt.Errorf("read application source %q: %w", name, err)
+	}
+	defer func() { retErr = errors.Join(retErr, source.Close()) }()
+
+	data, err := io.ReadAll(source)
+	if err != nil {
+		return false, fmt.Errorf("read application source %q: %w", name, err)
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), name, data, parser.SkipObjectResolution)
+	if err != nil {
+		return true, nil
+	}
+	for _, declaration := range file.Decls {
+		general, ok := declaration.(*ast.GenDecl)
+		if !ok || general.Tok != token.IMPORT {
+			return true, nil
+		}
+	}
+	return false, nil
+}
 
 // ReadProjectPackages lists package metadata from a staged commit without
 // compiling or executing the project. The caller owns moduleDir for the

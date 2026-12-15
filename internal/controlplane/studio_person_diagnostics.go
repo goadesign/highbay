@@ -83,6 +83,11 @@ func affectedServiceKeys(
 	for _, change := range changes {
 		affected[change.ServiceKey] = true
 	}
+	if baseline.state == baselineAuthored && proposal != nil {
+		for _, key := range proposal.NewServiceCode {
+			affected[key] = true
+		}
+	}
 	return affected
 }
 

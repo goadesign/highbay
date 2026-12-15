@@ -1,8 +1,8 @@
 // Agreement always refers to the proposal the person is reading.
 import React, { useId, useState } from "react";
-import { Button, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
+import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { StudioAgreementReadiness } from "../../types";
+import type { ServicePlacement, StudioAgreementReadiness } from "../../types";
 
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
@@ -15,6 +15,7 @@ export interface ProposalAgreementProps {
   launchChoices: React.ReactNode;
   updating: boolean;
   includes: readonly { id: string; title: string; address: WorkspaceAddress }[];
+  newServiceCode: readonly (ServicePlacement & { title: string })[];
   waitingForProposals: boolean;
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -27,7 +28,7 @@ export interface ProposalAgreementProps {
 
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement({
-  state, prominent, disabled, pending = false, blocker, launchUnavailable, launchChoices, updating, includes, waitingForProposals,
+  state, prominent, disabled, pending = false, blocker, launchUnavailable, launchChoices, updating, includes, newServiceCode, waitingForProposals,
   holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
 }: ProposalAgreementProps) {
   const [earlyAgreement, setEarlyAgreement] = useState(false);
@@ -59,7 +60,7 @@ export function ProposalAgreement({
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
   const walkFirst = !prominent && !preferHold;
-  if (agree === null && walkAction === undefined && moreActions === undefined) return null;
+  if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0) return null;
 
   return <div className="proposal-agreement">
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
@@ -83,6 +84,18 @@ export function ProposalAgreement({
       {alternateAgreement}
       {moreActions}
     </div>}
+    {newServiceCode.length === 0 ? null : (
+      <Ledger label="New service code">
+        {newServiceCode.map((placement) => (
+          <LedgerRow key={placement.service_key}>
+            <p>{placement.title}: new code in <code className="change-file-text">{placement.implementation_dir}</code></p>
+            {placement.command_dir === undefined ? null : (
+              <p>{placement.title}: command in <code className="change-file-text">{placement.command_dir}</code></p>
+            )}
+          </LedgerRow>
+        ))}
+      </Ledger>
+    )}
     <ModalDialog id="workspace-agree-early" open={reviewing && earlyAgreement} title="Agree before the review finishes?"
       onClose={() => setEarlyAgreement(false)} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable}

@@ -3602,6 +3602,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const snapshotBase = {
     model_json: model,
     service_contracts: [],
+    new_service_code: [],
     subject_kind: "proposal",
     change_id: "chg-1",
     request_revision: "rev-1",
@@ -3760,7 +3761,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -5261,7 +5262,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -5619,6 +5620,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     agreed_predecessors: [],
     based_on: [],
     proposal_flow_keys: ["place_order"],
+    new_service_code: [],
     changes: [],
     diagnostics: [],
     decisions: [],
@@ -7573,6 +7575,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [],
       waitingForProposals: false,
       onNavigate: () => {},
       onAgree: () => {},
@@ -8098,6 +8101,13 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [{
+        service_key: "refunds",
+        title: "Refunds",
+        implementation_dir: "services/refudns-api",
+        command_dir: "services/refudns-api/cmd/run",
+        code: "new",
+      }],
       waitingForProposals: false,
       onNavigate: noop,
       onAgree: noop,
@@ -8113,6 +8123,10 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
     "Design Overview renders resizable SplitPane between flows and architecture");
+  assertAppearsBefore(proposalHtml, "Agree and build", "Refunds: new code in",
+    "the primary action keeps its position when the reserved paths change");
+  assert.match(proposalHtml, /Refunds: new code in <code[^>]*>services\/refudns-api<\/code>/);
+  assert.match(proposalHtml, /Refunds: command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
 
   const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
   const inspectHtml = renderToStaticMarkup(React.createElement(InspectView, {
@@ -13471,6 +13485,14 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
   assert.equal(failed.lead, null);
   assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  const outdated = designCheckLines([{ kind: "evaluation_failed", message: "ARCHITECT INSTRUCTIONS" }], {
+    ...snapshot,
+    diagnostics: [{ code: "generation_outdated", message: "ARCHITECT INSTRUCTIONS" }],
+  });
+  assert.equal(outdated.lead, null);
+  assert.deepEqual([...outdated.lines], [
+    "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.",
+  ]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);
   assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);

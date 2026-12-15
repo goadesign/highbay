@@ -77,8 +77,9 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 		}
 	}()
 	var generated map[string][]byte
+	var upgrade *genpublish.ManifestUpgrade
 	if parent == "" {
-		generated, err = ev.GenerateRepository(ctx, root, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)})
+		generated, upgrade, err = ev.GenerateRepository(ctx, root, designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)})
 	} else {
 		generated, err = generateStudioSuite(ctx, ev, cleanDir, root, files, parent)
 	}
@@ -90,10 +91,23 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 	if err := ev.Close(); err != nil {
 		return err
 	}
-	result, publishErr := genpublish.Publish(ctx, root, generated)
-	published = publishErr == nil
+	var result genpublish.Result
+	var publishErr error
+	if upgrade == nil {
+		result, publishErr = genpublish.Publish(ctx, root, generated)
+	} else {
+		result, publishErr = upgrade.Publish(ctx, root, generated)
+	}
+	published = publishErr == nil || result.ArchivedManifest != ""
 	if published {
 		fmt.Fprintf(stdout, "gen/ updated in %s\n", cleanDir)
+		if result.ArchivedManifest != "" {
+			fmt.Fprintf(stdout, "Saved the earlier generation record in %s.\n", result.ArchivedManifest)
+			fmt.Fprintln(stdout, "Your service commands are now your project's code. Builders maintain their main.go and dependencies_gen.go files.")
+			if publishErr == nil {
+				fmt.Fprintln(stdout, "Commit these files, then tell the Architect the project is updated.")
+			}
+		}
 		for _, group := range []struct {
 			label string
 			paths []string

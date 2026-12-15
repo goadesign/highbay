@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, compileFailureRow, dependencyUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, compileFailureRow, dependencyUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, generationUpgradeDiagnostic, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -111,7 +111,10 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   // why the design could not be evaluated; the generic failure texts stay
   // hidden so the same cause is never explained twice.
   const explainedByUpdate = dependencyUpdateNeeded(snapshot);
-  // compileRow is the failed-evaluation card's one fact row, present when
+  const upgrade = generationUpgradeDiagnostic(snapshot);
+  const upgradeText = upgrade === undefined ? null : designCheckPersonText(upgrade, snapshot);
+  const designDiagnostics = snapshot.diagnostics.filter((diagnostic) => diagnostic !== upgrade);
+  // compileRow is the failed-evaluation card's compile fact, present when
   // a compile_error diagnostic carries the compile location.
   const compileRow = compileFailureRow(snapshot.diagnostics, snapshot);
   const evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts";
@@ -165,8 +168,9 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
       {evalFailed && evaluatedTab ? (
         <section className="inspect-status surface-card" role="status" aria-label="Design checks">
           <h2>Design checks</h2>
-          {explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
-          {compileRow === null ? null : (
+          {upgradeText !== null ? <p>{upgradeText}</p> :
+            explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
+          {compileRow === null || upgradeText !== null ? null : (
             <ul><li>{checkRow(compileRow)}</li></ul>
           )}
           {hasSourceFiles || hasDesignDocs ? (
@@ -186,16 +190,21 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         </section>
       ) : (
         <>
-          {evalFailed && !explainedByUpdate ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
+          {evalFailed && !explainedByUpdate && upgradeText === null ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
           {/* The diagnostics card describes the whole design, so it shows
               above every tab's content, not only All flows: a design with
               no flows lands on Contracts, and the Agreement-blocking
               check must be visible there on first screen. */}
-          {!evalFailed && snapshot.diagnostics.length > 0 ? (
+          {upgradeText !== null || (!evalFailed && designDiagnostics.length > 0) ? (
             <div className="inspect-status surface-card">
               <h2>Design checks</h2>
-              <p>{designCheckLeadLine("current_design")}</p>
-              <ul>{designCheckFactRows(snapshot.diagnostics, snapshot).map((row, index) => <li key={index}>{checkRow(row)}</li>)}</ul>
+              {upgradeText === null ? null : <p>{upgradeText}</p>}
+              {!evalFailed && designDiagnostics.length > 0 ? (
+                <>
+                  <p>{designCheckLeadLine("current_design")}</p>
+                  <ul>{designCheckFactRows(designDiagnostics, snapshot).map((row, index) => <li key={index}>{checkRow(row)}</li>)}</ul>
+                </>
+              ) : null}
             </div>
           ) : null}
           {resolved.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={resolved} onNavigate={onNavigate}

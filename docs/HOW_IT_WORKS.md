@@ -98,6 +98,8 @@ observed repository class, module path, commit, and any readiness findings:
   automatically, Discover lets you choose per request whether to adopt an
   existing `main` package or add a new Goa service (pure libraries default
   directly to adding a new service).
+  When a new service follows your repository's layout, the proposal shows
+  where its source and command will go before you agree.
 - **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,
   select **View test output** to inspect the recorded logs. You can fix the
   tests yourself, commit, and select **Start designing** on the open request for

@@ -297,6 +297,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Attribute("code", String, "Diagnostic category.", func() {
 		Enum(
 			"compile_error",
+			"generation_outdated",
 			"unresolved_key",
 			"missing_c4_edge",
 			"incomplete_c4_notation",
@@ -653,6 +654,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
 	Attribute("trace_ticks", ArrayOf(TraceTick), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
 	Attribute("service_contracts", ArrayOf(StudioServiceContract), "Per-service Contract Sheet summaries.")
+	Attribute("new_service_code", ArrayOf(ServicePlacement), "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.")
 	Attribute("pulse_streams", ArrayOf(StudioPulseStream), "Declared Pulse event streams.")
 	Attribute("pulse_pools", ArrayOf(StudioPulsePool), "Declared Pulse worker pools.")
 	Attribute("design_docs", StudioDesignDocs, "Modular docs/design/ specifications and read-only Go design source tree.")
@@ -688,6 +690,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 		"defects_to_recheck",
 		"trace_ticks",
 		"service_contracts",
+		"new_service_code",
 		"pulse_streams",
 		"pulse_pools",
 		"design_docs",
