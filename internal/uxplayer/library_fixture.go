@@ -5,8 +5,6 @@ package uxplayer
 import (
 	"fmt"
 	"strings"
-
-	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 const suiteDesign = `package design
@@ -118,12 +116,12 @@ func (LibraryService) Availability(context.Context) (string, error) {
 
 // suiteManifest retains the checkout's pinned imports and selects the public
 // Highbay version this scenario is reproducing.
-func suiteManifest(candidateModule string) string {
+func suiteManifest(candidateModule, version string) string {
 	module := strings.Replace(candidateModule, "module "+fixtureModule, "module "+fixtureModule+"/eval", 1)
 	return module + `
 require (
 	example.com/library v0.0.0
-	github.com/goadesign/highbay ` + testmodule.UXPreviewHighbayVersion + `
+	github.com/goadesign/highbay ` + version + `
 )
 
 replace example.com/library => ..

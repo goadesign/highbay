@@ -92,7 +92,6 @@ func applyCommittedBaseGeneration(
 			} else {
 				target := nextGen
 				sl.PendingBaseGen = &target
-				sl.Read = false
 			}
 		case "checked":
 			outcome, ok := transplanted[sl.ServiceKey]
@@ -991,6 +990,9 @@ func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
 		if _, _, vErr := c.acceptVerificationRunWithDedupe(ctx, principal, current, current.AssembledCommit, span, true); vErr == nil {
 			return
 		} else {
+			if errors.Is(vErr, errStartupReviewNeeded) || errors.Is(vErr, errSuiteRebuildRequired) {
+				return
+			}
 			lastErr = vErr
 			var refusal *goa.ServiceError
 			if errors.As(vErr, &refusal) && (refusal.Name == "conflict" || refusal.Name == "working_copy_busy") {

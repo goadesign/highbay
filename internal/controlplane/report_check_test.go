@@ -524,9 +524,8 @@ func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 // while a check runs: Close waits until the check, which takes a moment to
 // stop, has returned, and nothing is saved, so the build stays reported. A server started again
 // on the same folders judges that build without another report. Its working
-// copy cannot be opened after its test layout is removed from the fixture,
-// so the verdict is that the check could not run, with the step to build
-// again.
+// copy remains in place while the owner's checkout changes. The resumed check
+// still produces a verdict using the target's original layout.
 func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	t.Parallel()
 	checking, ended := make(chan int, 1), make(chan struct{})
@@ -553,16 +552,15 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 	assert.Equal(t, reported, readBuildFile(t, cp, "chg"), "nothing is saved after the report")
 	assert.Empty(t, tests.recorded())
 
-	// Remove only the owned fixture's layout after shutdown, before the real
-	// copy opener runs on restart. No generated code or candidate runs.
+	// The owner's checkout can change while the server is stopped. On restart
+	// the production checker uses the test module from the original Build.
 	require.NoError(t, os.Remove(filepath.Join(opts.WorkspaceDir, "eval", "go.mod")))
 	opts.Team = &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}
 	restarted := newControlPlane(t, opts)
-	build := waitForTests(t, restarted, genhighbay.WrittenTestProgressKindCouldNotRun)
+	build := waitForTests(t, restarted, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 1, build.TestWriter.Report)
-	failed, _ := build.TestWriter.Tests.AsCouldNotRun()
-	assert.Contains(t, failed.Reason, "could not open the test writer's working copy")
-	assert.Equal(t, stepOpenCopy, failed.Step)
+	failed, _ := build.TestWriter.Tests.AsNeedsChanges()
+	assert.Positive(t, failed.FindingCount)
 }
 
 // TestAReportIsJudgedThroughTheProductionCopy starts a build of a real project

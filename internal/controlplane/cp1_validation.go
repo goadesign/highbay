@@ -546,7 +546,8 @@ func (c *ControlPlane) confirm(
 		return storedChangeCard{}, false, err
 	}
 
-	var opState, opDiag string
+	var opState string
+	var opDiag *genhighbay.StudioDesignDiagnostic
 	if adopting || record.card.Status != StatusConfirmed {
 		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
 	}

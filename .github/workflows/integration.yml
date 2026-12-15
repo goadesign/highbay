@@ -307,9 +307,9 @@ jobs:
             test-timeout: 25m
             job-timeout: 30
           - name: container lifecycle
-            packages: ./verify/candidate
-            # The end-to-end test pulls the pinned image for the lifecycle test.
-            tests: '^Test(ContainerEngineEndToEnd|LocalEngineContainerLifecycleFacts)$'
+            packages: ./verify/candidate ./verify/suite
+            # Both runners pull their pinned images on the local engine.
+            tests: '^Test(ContainerEngineEndToEnd|LocalEngineContainerLifecycleFacts|ApprovedStartupKeepsRealDependenciesScoped)$'
             test-timeout: 20m
             job-timeout: 25
     uses: ./.github/workflows/integration-go.yml

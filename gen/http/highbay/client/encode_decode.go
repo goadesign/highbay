@@ -3970,6 +3970,7 @@ func (c *Client) BuildRefreshStoryRequest(ctx context.Context, v any) (*http.Req
 // body should be restored after having been read.
 // DecodeRefreshStoryResponse may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -4023,6 +4024,20 @@ func DecodeRefreshStoryResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrValidationError("highbay", "refresh_story", err)
 			}
 			return nil, NewRefreshStoryUnprocessable(&body)
+		case http.StatusNotImplemented:
+			var (
+				body RefreshStoryNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_story", err)
+			}
+			err = ValidateRefreshStoryNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_story", err)
+			}
+			return nil, NewRefreshStoryNotImplemented(&body)
 		case http.StatusServiceUnavailable:
 			var (
 				body RefreshStoryUnavailableResponseBody
@@ -4169,6 +4184,7 @@ func (c *Client) BuildUpdateDraftRequest(ctx context.Context, v any) (*http.Requ
 // DecodeUpdateDraftResponse may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -4236,6 +4252,20 @@ func DecodeUpdateDraftResponse(decoder func(*http.Response) goahttp.Decoder, res
 				return nil, goahttp.ErrValidationError("highbay", "update_draft", err)
 			}
 			return nil, NewUpdateDraftConflict(&body)
+		case http.StatusNotImplemented:
+			var (
+				body UpdateDraftNotImplementedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "update_draft", err)
+			}
+			err = ValidateUpdateDraftNotImplementedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "update_draft", err)
+			}
+			return nil, NewUpdateDraftNotImplemented(&body)
 		case http.StatusServiceUnavailable:
 			var (
 				body UpdateDraftUnavailableResponseBody
@@ -13642,6 +13672,309 @@ func DecodeRunChecksAgainResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildProposeServiceStartupRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "propose_service_startup"
+// endpoint
+func (c *Client) BuildProposeServiceStartupRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+	)
+	{
+		p, ok := v.(*highbay.ProposeServiceStartupPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "propose_service_startup", "*highbay.ProposeServiceStartupPayload", v)
+		}
+		targetID = string(p.TargetID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/service-startup/propose", url.PathEscape(fmt.Sprint(targetID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ProposeServiceStartupHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "propose_service_startup", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeProposeServiceStartupRequest returns an encoder for requests sent to
+// the highbay propose_service_startup server.
+func EncodeProposeServiceStartupRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ProposeServiceStartupPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "propose_service_startup", "*highbay.ProposeServiceStartupPayload", v)
+		}
+		body := NewProposeServiceStartupRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "propose_service_startup", err)
+		}
+		return nil
+	}
+}
+
+// DecodeProposeServiceStartupResponse returns a decoder for responses returned
+// by the highbay propose_service_startup endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeProposeServiceStartupResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeProposeServiceStartupResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_service_startup", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "propose_service_startup", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ProposeServiceStartupResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_service_startup", err)
+			}
+			err = ValidateProposeServiceStartupResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "propose_service_startup", err)
+			}
+			res := NewProposeServiceStartupServiceStartupSubmissionOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body ProposeServiceStartupConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_service_startup", err)
+			}
+			err = ValidateProposeServiceStartupConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "propose_service_startup", err)
+			}
+			return nil, NewProposeServiceStartupConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ProposeServiceStartupUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_service_startup", err)
+			}
+			err = ValidateProposeServiceStartupUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "propose_service_startup", err)
+			}
+			return nil, NewProposeServiceStartupUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ProposeServiceStartupUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_service_startup", err)
+			}
+			err = ValidateProposeServiceStartupUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "propose_service_startup", err)
+			}
+			return nil, NewProposeServiceStartupUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ProposeServiceStartupForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_service_startup", err)
+			}
+			err = ValidateProposeServiceStartupForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "propose_service_startup", err)
+			}
+			return nil, NewProposeServiceStartupForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_service_startup", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "propose_service_startup", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildApproveServiceStartupRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "approve_service_startup"
+// endpoint
+func (c *Client) BuildApproveServiceStartupRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+	)
+	{
+		p, ok := v.(*highbay.ApproveServiceStartupPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "approve_service_startup", "*highbay.ApproveServiceStartupPayload", v)
+		}
+		targetID = string(p.TargetID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/service-startup/approve", url.PathEscape(fmt.Sprint(targetID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApproveServiceStartupHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "approve_service_startup", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeApproveServiceStartupRequest returns an encoder for requests sent to
+// the highbay approve_service_startup server.
+func EncodeApproveServiceStartupRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ApproveServiceStartupPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "approve_service_startup", "*highbay.ApproveServiceStartupPayload", v)
+		}
+		body := NewApproveServiceStartupRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "approve_service_startup", err)
+		}
+		return nil
+	}
+}
+
+// DecodeApproveServiceStartupResponse returns a decoder for responses returned
+// by the highbay approve_service_startup endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeApproveServiceStartupResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeApproveServiceStartupResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_service_startup", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "approve_service_startup", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ApproveServiceStartupResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_service_startup", err)
+			}
+			err = ValidateApproveServiceStartupResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_service_startup", err)
+			}
+			res := NewApproveServiceStartupServiceStartupReviewOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body ApproveServiceStartupConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_service_startup", err)
+			}
+			err = ValidateApproveServiceStartupConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_service_startup", err)
+			}
+			return nil, NewApproveServiceStartupConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ApproveServiceStartupUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_service_startup", err)
+			}
+			err = ValidateApproveServiceStartupUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_service_startup", err)
+			}
+			return nil, NewApproveServiceStartupUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ApproveServiceStartupForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_service_startup", err)
+			}
+			err = ValidateApproveServiceStartupForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "approve_service_startup", err)
+			}
+			return nil, NewApproveServiceStartupForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "approve_service_startup", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "approve_service_startup", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildReviewVerificationRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "review_verification"
 // endpoint
@@ -18704,6 +19037,39 @@ func unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotComple
 		Stage:   highbay.VerificationStage(*v.Stage),
 		Summary: *v.Summary,
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
+
+	return res
+}
+
+// unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure
+// builds a value of type *highbay.VerificationStartupFailure from a value of
+// type *VerificationStartupFailureResponseBody.
+func unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v *VerificationStartupFailureResponseBody) *highbay.VerificationStartupFailure {
+	res := &highbay.VerificationStartupFailure{
+		Resource:      *v.Resource,
+		ResourceKind:  *v.ResourceKind,
+		Cause:         *v.Cause,
+		ScenarioTotal: *v.ScenarioTotal,
+	}
+
+	return res
+}
+
+// unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate builds a
+// value of type *highbay.SuiteRuntimeUpdate from a value of type
+// *SuiteRuntimeUpdateResponseBody.
+func unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v *SuiteRuntimeUpdateResponseBody) *highbay.SuiteRuntimeUpdate {
+	res := &highbay.SuiteRuntimeUpdate{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: *v.Recovery,
+	}
 
 	return res
 }
@@ -18905,6 +19271,20 @@ func unmarshalClientPackageNamingResponseBodyToHighbayClientPackageNaming(v *Cli
 	res.CallingServices = make([]string, len(v.CallingServices))
 	for i, val := range v.CallingServices {
 		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
+// unmarshalServicePlacementResponseBodyToHighbayServicePlacement builds a
+// value of type *highbay.ServicePlacement from a value of type
+// *ServicePlacementResponseBody.
+func unmarshalServicePlacementResponseBodyToHighbayServicePlacement(v *ServicePlacementResponseBody) *highbay.ServicePlacement {
+	res := &highbay.ServicePlacement{
+		ServiceKey:        *v.ServiceKey,
+		ImplementationDir: *v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              *v.Code,
 	}
 
 	return res
@@ -20437,6 +20817,12 @@ func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *Bui
 	if v.Verification != nil {
 		res.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(v.Verification)
 	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
+	if v.ServiceStartup != nil {
+		res.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(v.ServiceStartup)
+	}
 
 	return res
 }
@@ -20706,6 +21092,12 @@ func unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v *Ver
 		}
 		res.FailureReasons[i] = unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(val)
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
 	if v.Progress != nil {
 		switch string(v.Progress.Kind()) {
 		case "preparing":
@@ -20741,6 +21133,394 @@ func unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(v *Ver
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
 	}
+
+	return res
+}
+
+// unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus
+// builds a value of type *highbay.ServiceStartupStatus from a value of type
+// *ServiceStartupStatusResponseBody.
+func unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(v *ServiceStartupStatusResponseBody) *highbay.ServiceStartupStatus {
+	res := &highbay.ServiceStartupStatus{}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *highbay.ServiceStartupPreparing
+		if actual != nil {
+			obj = unmarshalServiceStartupPreparingResponseBodyToHighbayServiceStartupPreparing(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*highbay.ServiceStartupPreparing)(obj))
+		res.Progress = u
+	case "first_review":
+		actual, _ := v.Progress.AsFirstReview()
+		var obj *highbay.ServiceStartupFirstReview
+		if actual != nil {
+			obj = unmarshalServiceStartupFirstReviewResponseBodyToHighbayServiceStartupFirstReview(actual)
+		}
+		u := res.Progress
+		u.SetFirstReview((*highbay.ServiceStartupFirstReview)(obj))
+		res.Progress = u
+	case "update_review":
+		actual, _ := v.Progress.AsUpdateReview()
+		var obj *highbay.ServiceStartupUpdateReview
+		if actual != nil {
+			obj = unmarshalServiceStartupUpdateReviewResponseBodyToHighbayServiceStartupUpdateReview(actual)
+		}
+		u := res.Progress
+		u.SetUpdateReview((*highbay.ServiceStartupUpdateReview)(obj))
+		res.Progress = u
+	case "approved":
+		actual, _ := v.Progress.AsApproved()
+		var obj *highbay.ServiceStartupApproved
+		if actual != nil {
+			obj = unmarshalServiceStartupApprovedResponseBodyToHighbayServiceStartupApproved(actual)
+		}
+		u := res.Progress
+		u.SetApproved((*highbay.ServiceStartupApproved)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+
+// unmarshalServiceStartupPreparingResponseBodyToHighbayServiceStartupPreparing
+// builds a value of type *highbay.ServiceStartupPreparing from a value of type
+// *ServiceStartupPreparingResponseBody.
+func unmarshalServiceStartupPreparingResponseBodyToHighbayServiceStartupPreparing(v *ServiceStartupPreparingResponseBody) *highbay.ServiceStartupPreparing {
+	res := &highbay.ServiceStartupPreparing{}
+
+	return res
+}
+
+// unmarshalServiceStartupFirstReviewResponseBodyToHighbayServiceStartupFirstReview
+// builds a value of type *highbay.ServiceStartupFirstReview from a value of
+// type *ServiceStartupFirstReviewResponseBody.
+func unmarshalServiceStartupFirstReviewResponseBodyToHighbayServiceStartupFirstReview(v *ServiceStartupFirstReviewResponseBody) *highbay.ServiceStartupFirstReview {
+	res := &highbay.ServiceStartupFirstReview{}
+	res.Proposal = unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v.Proposal)
+
+	return res
+}
+
+// unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview
+// builds a value of type *highbay.ServiceStartupReview from a value of type
+// *ServiceStartupReviewResponseBody.
+func unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v *ServiceStartupReviewResponseBody) *highbay.ServiceStartupReview {
+	res := &highbay.ServiceStartupReview{
+		Version:      highbay.ServiceStartupVersion(*v.Version),
+		TargetID:     highbay.BuildTargetID(*v.TargetID),
+		SourceCommit: *v.SourceCommit,
+	}
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
+	}
+	res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]string, len(val))
+		for i, val := range val {
+			tv[i] = *val
+		}
+		res.DevelopmentSources[tk] = tv
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	res.Setup = unmarshalServiceStartupSetupResponseBodyToHighbayServiceStartupSetup(v.Setup)
+
+	return res
+}
+
+// unmarshalServiceStartupSetupResponseBodyToHighbayServiceStartupSetup builds
+// a value of type *highbay.ServiceStartupSetup from a value of type
+// *ServiceStartupSetupResponseBody.
+func unmarshalServiceStartupSetupResponseBodyToHighbayServiceStartupSetup(v *ServiceStartupSetupResponseBody) *highbay.ServiceStartupSetup {
+	res := &highbay.ServiceStartupSetup{}
+	res.Services = make(map[string]*highbay.ServiceLaunch, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = unmarshalServiceLaunchResponseBodyToHighbayServiceLaunch(val)
+	}
+	res.Dependencies = make(map[string]*highbay.LocalDependencyLaunch, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = unmarshalLocalDependencyLaunchResponseBodyToHighbayLocalDependencyLaunch(val)
+	}
+
+	return res
+}
+
+// unmarshalServiceLaunchResponseBodyToHighbayServiceLaunch builds a value of
+// type *highbay.ServiceLaunch from a value of type *ServiceLaunchResponseBody.
+func unmarshalServiceLaunchResponseBodyToHighbayServiceLaunch(v *ServiceLaunchResponseBody) *highbay.ServiceLaunch {
+	res := &highbay.ServiceLaunch{}
+	res.Args = make([]highbay.StartupValue, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = make([]*highbay.StartupValuePart, len(val))
+		for j, val := range val {
+			if val == nil {
+				res.Args[i][j] = nil
+				continue
+			}
+			res.Args[i][j] = unmarshalStartupValuePartResponseBodyToHighbayStartupValuePart(val)
+		}
+	}
+	res.Env = make(map[string]highbay.StartupValue, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		tv := make([]*highbay.StartupValuePart, len(val))
+		for i, val := range val {
+			if val == nil {
+				tv[i] = nil
+				continue
+			}
+			tv[i] = unmarshalStartupValuePartResponseBodyToHighbayStartupValuePart(val)
+		}
+		res.Env[tk] = tv
+	}
+	res.Listeners = make([]highbay.StartupListener, len(v.Listeners))
+	for i, val := range v.Listeners {
+		res.Listeners[i] = highbay.StartupListener(*val)
+	}
+	res.Readiness = unmarshalStartupReadinessResponseBodyToHighbayStartupReadiness(v.Readiness)
+	res.Sources = make([]*highbay.StartupCitation, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = unmarshalStartupCitationResponseBodyToHighbayStartupCitation(val)
+	}
+
+	return res
+}
+
+// unmarshalStartupValuePartResponseBodyToHighbayStartupValuePart builds a
+// value of type *highbay.StartupValuePart from a value of type
+// *StartupValuePartResponseBody.
+func unmarshalStartupValuePartResponseBodyToHighbayStartupValuePart(v *StartupValuePartResponseBody) *highbay.StartupValuePart {
+	res := &highbay.StartupValuePart{}
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := highbay.StartupValueSourceBranchLiteral(actual)
+
+		u := res.Source
+		u.SetLiteral((highbay.StartupValueSourceBranchLiteral)(obj))
+		res.Source = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *highbay.StartupServiceAddress
+		if actual != nil {
+			obj = unmarshalStartupServiceAddressResponseBodyToHighbayStartupServiceAddress(actual)
+		}
+		u := res.Source
+		u.SetServiceAddress((*highbay.StartupServiceAddress)(obj))
+		res.Source = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *highbay.StartupDependencyAddress
+		if actual != nil {
+			obj = unmarshalStartupDependencyAddressResponseBodyToHighbayStartupDependencyAddress(actual)
+		}
+		u := res.Source
+		u.SetDependencyAddress((*highbay.StartupDependencyAddress)(obj))
+		res.Source = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := highbay.StartupValueSourceBranchProjectFile(actual)
+
+		u := res.Source
+		u.SetProjectFile((highbay.StartupValueSourceBranchProjectFile)(obj))
+		res.Source = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := highbay.StartupValueSourceBranchDevelopmentEnv(actual)
+
+		u := res.Source
+		u.SetDevelopmentEnv((highbay.StartupValueSourceBranchDevelopmentEnv)(obj))
+		res.Source = u
+	}
+
+	return res
+}
+
+// unmarshalStartupServiceAddressResponseBodyToHighbayStartupServiceAddress
+// builds a value of type *highbay.StartupServiceAddress from a value of type
+// *StartupServiceAddressResponseBody.
+func unmarshalStartupServiceAddressResponseBodyToHighbayStartupServiceAddress(v *StartupServiceAddressResponseBody) *highbay.StartupServiceAddress {
+	res := &highbay.StartupServiceAddress{
+		ServiceKey: *v.ServiceKey,
+		Listener:   highbay.StartupListener(*v.Listener),
+		Format:     highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+// unmarshalStartupDependencyAddressResponseBodyToHighbayStartupDependencyAddress
+// builds a value of type *highbay.StartupDependencyAddress from a value of
+// type *StartupDependencyAddressResponseBody.
+func unmarshalStartupDependencyAddressResponseBodyToHighbayStartupDependencyAddress(v *StartupDependencyAddressResponseBody) *highbay.StartupDependencyAddress {
+	res := &highbay.StartupDependencyAddress{
+		DependencyKey: *v.DependencyKey,
+		Format:        highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+// unmarshalStartupReadinessResponseBodyToHighbayStartupReadiness builds a
+// value of type *highbay.StartupReadiness from a value of type
+// *StartupReadinessResponseBody.
+func unmarshalStartupReadinessResponseBodyToHighbayStartupReadiness(v *StartupReadinessResponseBody) *highbay.StartupReadiness {
+	res := &highbay.StartupReadiness{
+		Listener: highbay.StartupListener(*v.Listener),
+	}
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *highbay.StartupTCPReadiness
+		if actual != nil {
+			obj = unmarshalStartupTCPReadinessResponseBodyToHighbayStartupTCPReadiness(actual)
+		}
+		u := res.Check
+		u.SetTCP((*highbay.StartupTCPReadiness)(obj))
+		res.Check = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := highbay.StartupReadinessCheckBranchHTTP(actual)
+
+		u := res.Check
+		u.SetHTTP((highbay.StartupReadinessCheckBranchHTTP)(obj))
+		res.Check = u
+	}
+
+	return res
+}
+
+// unmarshalStartupTCPReadinessResponseBodyToHighbayStartupTCPReadiness builds
+// a value of type *highbay.StartupTCPReadiness from a value of type
+// *StartupTCPReadinessResponseBody.
+func unmarshalStartupTCPReadinessResponseBodyToHighbayStartupTCPReadiness(v *StartupTCPReadinessResponseBody) *highbay.StartupTCPReadiness {
+	res := &highbay.StartupTCPReadiness{}
+
+	return res
+}
+
+// unmarshalStartupCitationResponseBodyToHighbayStartupCitation builds a value
+// of type *highbay.StartupCitation from a value of type
+// *StartupCitationResponseBody.
+func unmarshalStartupCitationResponseBodyToHighbayStartupCitation(v *StartupCitationResponseBody) *highbay.StartupCitation {
+	res := &highbay.StartupCitation{
+		File:    *v.File,
+		Section: *v.Section,
+	}
+
+	return res
+}
+
+// unmarshalLocalDependencyLaunchResponseBodyToHighbayLocalDependencyLaunch
+// builds a value of type *highbay.LocalDependencyLaunch from a value of type
+// *LocalDependencyLaunchResponseBody.
+func unmarshalLocalDependencyLaunchResponseBodyToHighbayLocalDependencyLaunch(v *LocalDependencyLaunchResponseBody) *highbay.LocalDependencyLaunch {
+	res := &highbay.LocalDependencyLaunch{
+		Image:   *v.Image,
+		Port:    *v.Port,
+		DataDir: *v.DataDir,
+	}
+	res.Args = make([]highbay.StartupValue, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = make([]*highbay.StartupValuePart, len(val))
+		for j, val := range val {
+			if val == nil {
+				res.Args[i][j] = nil
+				continue
+			}
+			res.Args[i][j] = unmarshalStartupValuePartResponseBodyToHighbayStartupValuePart(val)
+		}
+	}
+	res.Env = make(map[string]highbay.StartupValue, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		tv := make([]*highbay.StartupValuePart, len(val))
+		for i, val := range val {
+			if val == nil {
+				tv[i] = nil
+				continue
+			}
+			tv[i] = unmarshalStartupValuePartResponseBodyToHighbayStartupValuePart(val)
+		}
+		res.Env[tk] = tv
+	}
+	res.Sources = make([]*highbay.StartupCitation, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = unmarshalStartupCitationResponseBodyToHighbayStartupCitation(val)
+	}
+
+	return res
+}
+
+// unmarshalServiceStartupUpdateReviewResponseBodyToHighbayServiceStartupUpdateReview
+// builds a value of type *highbay.ServiceStartupUpdateReview from a value of
+// type *ServiceStartupUpdateReviewResponseBody.
+func unmarshalServiceStartupUpdateReviewResponseBodyToHighbayServiceStartupUpdateReview(v *ServiceStartupUpdateReviewResponseBody) *highbay.ServiceStartupUpdateReview {
+	res := &highbay.ServiceStartupUpdateReview{
+		PreviousApprovedAt: *v.PreviousApprovedAt,
+	}
+	res.Proposal = unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v.Proposal)
+	res.Previous = unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v.Previous)
+
+	return res
+}
+
+// unmarshalServiceStartupApprovedResponseBodyToHighbayServiceStartupApproved
+// builds a value of type *highbay.ServiceStartupApproved from a value of type
+// *ServiceStartupApprovedResponseBody.
+func unmarshalServiceStartupApprovedResponseBodyToHighbayServiceStartupApproved(v *ServiceStartupApprovedResponseBody) *highbay.ServiceStartupApproved {
+	res := &highbay.ServiceStartupApproved{
+		ApprovedAt: *v.ApprovedAt,
+	}
+	res.Review = unmarshalServiceStartupReviewResponseBodyToHighbayServiceStartupReview(v.Review)
 
 	return res
 }
@@ -22337,6 +23117,29 @@ func unmarshalBuilderNoWorkResponseBodyToHighbayBuilderNoWork(v *BuilderNoWorkRe
 	return res
 }
 
+// unmarshalServiceStartupAssignmentResponseBodyToHighbayServiceStartupAssignment
+// builds a value of type *highbay.ServiceStartupAssignment from a value of
+// type *ServiceStartupAssignmentResponseBody.
+func unmarshalServiceStartupAssignmentResponseBodyToHighbayServiceStartupAssignment(v *ServiceStartupAssignmentResponseBody) *highbay.ServiceStartupAssignment {
+	res := &highbay.ServiceStartupAssignment{
+		TargetID:        highbay.BuildTargetID(*v.TargetID),
+		Repository:      *v.Repository,
+		SourceCommit:    *v.SourceCommit,
+		ModuleDirectory: *v.ModuleDirectory,
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
+
+	return res
+}
+
 // unmarshalTestWriterAssignedResponseBodyToHighbayTestWriterAssigned builds a
 // value of type *highbay.TestWriterAssigned from a value of type
 // *TestWriterAssignedResponseBody.
@@ -22406,6 +23209,9 @@ func unmarshalTestWriterAssignmentResponseBodyToHighbayTestWriterAssignment(v *T
 			continue
 		}
 		res.CoverageStatements[i] = unmarshalTestCoverageStatementResponseBodyToHighbayTestCoverageStatement(val)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 
 	return res
@@ -22737,6 +23543,590 @@ func unmarshalUnreadableRunResponseBodyToHighbayUnreadableRun(v *UnreadableRunRe
 	res := &highbay.UnreadableRun{
 		RunID:      *v.RunID,
 		AcceptedAt: v.AcceptedAt,
+	}
+
+	return res
+}
+
+// marshalHighbayServiceStartupSetupToServiceStartupSetupRequestBody builds a
+// value of type *ServiceStartupSetupRequestBody from a value of type
+// *highbay.ServiceStartupSetup.
+func marshalHighbayServiceStartupSetupToServiceStartupSetupRequestBody(v *highbay.ServiceStartupSetup) *ServiceStartupSetupRequestBody {
+	res := &ServiceStartupSetupRequestBody{}
+	if v.Services != nil {
+		res.Services = make(map[string]*ServiceLaunchRequestBody, len(v.Services))
+		for key, val := range v.Services {
+			tk := key
+			if val == nil {
+				res.Services[tk] = nil
+				continue
+			}
+			res.Services[tk] = marshalHighbayServiceLaunchToServiceLaunchRequestBody(val)
+		}
+	}
+	if v.Dependencies != nil {
+		res.Dependencies = make(map[string]*LocalDependencyLaunchRequestBody, len(v.Dependencies))
+		for key, val := range v.Dependencies {
+			tk := key
+			if val == nil {
+				res.Dependencies[tk] = nil
+				continue
+			}
+			res.Dependencies[tk] = marshalHighbayLocalDependencyLaunchToLocalDependencyLaunchRequestBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayServiceLaunchToServiceLaunchRequestBody builds a value of type
+// *ServiceLaunchRequestBody from a value of type *highbay.ServiceLaunch.
+func marshalHighbayServiceLaunchToServiceLaunchRequestBody(v *highbay.ServiceLaunch) *ServiceLaunchRequestBody {
+	res := &ServiceLaunchRequestBody{}
+	if v.Args != nil {
+		res.Args = make([][]*StartupValuePartRequestBody, len(v.Args))
+		for i, val := range v.Args {
+			if val == nil {
+				res.Args[i] = nil
+				continue
+			}
+			res.Args[i] = make([]*StartupValuePartRequestBody, len(val))
+			for j, val := range val {
+				if val == nil {
+					res.Args[i][j] = nil
+					continue
+				}
+				res.Args[i][j] = marshalHighbayStartupValuePartToStartupValuePartRequestBody(val)
+			}
+		}
+	} else {
+		res.Args = [][]*StartupValuePartRequestBody{}
+	}
+	if v.Env != nil {
+		res.Env = make(map[string][]*StartupValuePartRequestBody, len(v.Env))
+		for key, val := range v.Env {
+			tk := key
+			if val == nil {
+				res.Env[tk] = nil
+				continue
+			}
+			tv := make([]*StartupValuePartRequestBody, len(val))
+			for i, val := range val {
+				if val == nil {
+					tv[i] = nil
+					continue
+				}
+				tv[i] = marshalHighbayStartupValuePartToStartupValuePartRequestBody(val)
+			}
+			res.Env[tk] = tv
+		}
+	}
+	if v.Listeners != nil {
+		res.Listeners = make([]string, len(v.Listeners))
+		for i, val := range v.Listeners {
+			res.Listeners[i] = string(val)
+		}
+	} else {
+		res.Listeners = []string{}
+	}
+	if v.Readiness != nil {
+		res.Readiness = marshalHighbayStartupReadinessToStartupReadinessRequestBody(v.Readiness)
+	}
+	if v.Sources != nil {
+		res.Sources = make([]*StartupCitationRequestBody, len(v.Sources))
+		for i, val := range v.Sources {
+			if val == nil {
+				res.Sources[i] = nil
+				continue
+			}
+			res.Sources[i] = marshalHighbayStartupCitationToStartupCitationRequestBody(val)
+		}
+	} else {
+		res.Sources = []*StartupCitationRequestBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStartupValuePartToStartupValuePartRequestBody builds a value
+// of type *StartupValuePartRequestBody from a value of type
+// *highbay.StartupValuePart.
+func marshalHighbayStartupValuePartToStartupValuePartRequestBody(v *highbay.StartupValuePart) *StartupValuePartRequestBody {
+	res := &StartupValuePartRequestBody{}
+	if v.Source.Kind() != "" {
+		switch string(v.Source.Kind()) {
+		case "literal":
+			actual, _ := v.Source.AsLiteral()
+			obj := string(actual)
+
+			u := res.Source
+			u.SetLiteral((string)(obj))
+			res.Source = u
+		case "service_address":
+			actual, _ := v.Source.AsServiceAddress()
+			var obj *StartupServiceAddressRequestBody
+			if actual != nil {
+				obj = marshalHighbayStartupServiceAddressToStartupServiceAddressRequestBody(actual)
+			}
+			u := res.Source
+			u.SetServiceAddress((*StartupServiceAddressRequestBody)(obj))
+			res.Source = u
+		case "dependency_address":
+			actual, _ := v.Source.AsDependencyAddress()
+			var obj *StartupDependencyAddressRequestBody
+			if actual != nil {
+				obj = marshalHighbayStartupDependencyAddressToStartupDependencyAddressRequestBody(actual)
+			}
+			u := res.Source
+			u.SetDependencyAddress((*StartupDependencyAddressRequestBody)(obj))
+			res.Source = u
+		case "project_file":
+			actual, _ := v.Source.AsProjectFile()
+			obj := string(actual)
+
+			u := res.Source
+			u.SetProjectFile((string)(obj))
+			res.Source = u
+		case "development_env":
+			actual, _ := v.Source.AsDevelopmentEnv()
+			obj := string(actual)
+
+			u := res.Source
+			u.SetDevelopmentEnv((string)(obj))
+			res.Source = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayStartupServiceAddressToStartupServiceAddressRequestBody builds
+// a value of type *StartupServiceAddressRequestBody from a value of type
+// *highbay.StartupServiceAddress.
+func marshalHighbayStartupServiceAddressToStartupServiceAddressRequestBody(v *highbay.StartupServiceAddress) *StartupServiceAddressRequestBody {
+	res := &StartupServiceAddressRequestBody{
+		ServiceKey: v.ServiceKey,
+		Listener:   string(v.Listener),
+		Format:     string(v.Format),
+	}
+
+	return res
+}
+
+// marshalHighbayStartupDependencyAddressToStartupDependencyAddressRequestBody
+// builds a value of type *StartupDependencyAddressRequestBody from a value of
+// type *highbay.StartupDependencyAddress.
+func marshalHighbayStartupDependencyAddressToStartupDependencyAddressRequestBody(v *highbay.StartupDependencyAddress) *StartupDependencyAddressRequestBody {
+	res := &StartupDependencyAddressRequestBody{
+		DependencyKey: v.DependencyKey,
+		Format:        string(v.Format),
+	}
+
+	return res
+}
+
+// marshalHighbayStartupReadinessToStartupReadinessRequestBody builds a value
+// of type *StartupReadinessRequestBody from a value of type
+// *highbay.StartupReadiness.
+func marshalHighbayStartupReadinessToStartupReadinessRequestBody(v *highbay.StartupReadiness) *StartupReadinessRequestBody {
+	res := &StartupReadinessRequestBody{
+		Listener: string(v.Listener),
+	}
+	if v.Check.Kind() != "" {
+		switch string(v.Check.Kind()) {
+		case "tcp":
+			actual, _ := v.Check.AsTCP()
+			var obj *StartupTCPReadinessRequestBody
+			if actual != nil {
+				obj = marshalHighbayStartupTCPReadinessToStartupTCPReadinessRequestBody(actual)
+			}
+			u := res.Check
+			u.SetTCP((*StartupTCPReadinessRequestBody)(obj))
+			res.Check = u
+		case "http":
+			actual, _ := v.Check.AsHTTP()
+			obj := string(actual)
+
+			u := res.Check
+			u.SetHTTP((string)(obj))
+			res.Check = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayStartupTCPReadinessToStartupTCPReadinessRequestBody builds a
+// value of type *StartupTCPReadinessRequestBody from a value of type
+// *highbay.StartupTCPReadiness.
+func marshalHighbayStartupTCPReadinessToStartupTCPReadinessRequestBody(v *highbay.StartupTCPReadiness) *StartupTCPReadinessRequestBody {
+	res := &StartupTCPReadinessRequestBody{}
+
+	return res
+}
+
+// marshalHighbayStartupCitationToStartupCitationRequestBody builds a value of
+// type *StartupCitationRequestBody from a value of type
+// *highbay.StartupCitation.
+func marshalHighbayStartupCitationToStartupCitationRequestBody(v *highbay.StartupCitation) *StartupCitationRequestBody {
+	res := &StartupCitationRequestBody{
+		File:    v.File,
+		Section: v.Section,
+	}
+
+	return res
+}
+
+// marshalHighbayLocalDependencyLaunchToLocalDependencyLaunchRequestBody builds
+// a value of type *LocalDependencyLaunchRequestBody from a value of type
+// *highbay.LocalDependencyLaunch.
+func marshalHighbayLocalDependencyLaunchToLocalDependencyLaunchRequestBody(v *highbay.LocalDependencyLaunch) *LocalDependencyLaunchRequestBody {
+	res := &LocalDependencyLaunchRequestBody{
+		Image:   v.Image,
+		Port:    v.Port,
+		DataDir: v.DataDir,
+	}
+	if v.Args != nil {
+		res.Args = make([][]*StartupValuePartRequestBody, len(v.Args))
+		for i, val := range v.Args {
+			if val == nil {
+				res.Args[i] = nil
+				continue
+			}
+			res.Args[i] = make([]*StartupValuePartRequestBody, len(val))
+			for j, val := range val {
+				if val == nil {
+					res.Args[i][j] = nil
+					continue
+				}
+				res.Args[i][j] = marshalHighbayStartupValuePartToStartupValuePartRequestBody(val)
+			}
+		}
+	} else {
+		res.Args = [][]*StartupValuePartRequestBody{}
+	}
+	if v.Env != nil {
+		res.Env = make(map[string][]*StartupValuePartRequestBody, len(v.Env))
+		for key, val := range v.Env {
+			tk := key
+			if val == nil {
+				res.Env[tk] = nil
+				continue
+			}
+			tv := make([]*StartupValuePartRequestBody, len(val))
+			for i, val := range val {
+				if val == nil {
+					tv[i] = nil
+					continue
+				}
+				tv[i] = marshalHighbayStartupValuePartToStartupValuePartRequestBody(val)
+			}
+			res.Env[tk] = tv
+		}
+	}
+	if v.Sources != nil {
+		res.Sources = make([]*StartupCitationRequestBody, len(v.Sources))
+		for i, val := range v.Sources {
+			if val == nil {
+				res.Sources[i] = nil
+				continue
+			}
+			res.Sources[i] = marshalHighbayStartupCitationToStartupCitationRequestBody(val)
+		}
+	} else {
+		res.Sources = []*StartupCitationRequestBody{}
+	}
+
+	return res
+}
+
+// marshalServiceStartupSetupRequestBodyToHighbayServiceStartupSetup builds a
+// value of type *highbay.ServiceStartupSetup from a value of type
+// *ServiceStartupSetupRequestBody.
+func marshalServiceStartupSetupRequestBodyToHighbayServiceStartupSetup(v *ServiceStartupSetupRequestBody) *highbay.ServiceStartupSetup {
+	res := &highbay.ServiceStartupSetup{}
+	if v.Services != nil {
+		res.Services = make(map[string]*highbay.ServiceLaunch, len(v.Services))
+		for key, val := range v.Services {
+			tk := key
+			if val == nil {
+				res.Services[tk] = nil
+				continue
+			}
+			res.Services[tk] = marshalServiceLaunchRequestBodyToHighbayServiceLaunch(val)
+		}
+	}
+	if v.Dependencies != nil {
+		res.Dependencies = make(map[string]*highbay.LocalDependencyLaunch, len(v.Dependencies))
+		for key, val := range v.Dependencies {
+			tk := key
+			if val == nil {
+				res.Dependencies[tk] = nil
+				continue
+			}
+			res.Dependencies[tk] = marshalLocalDependencyLaunchRequestBodyToHighbayLocalDependencyLaunch(val)
+		}
+	}
+
+	return res
+}
+
+// marshalServiceLaunchRequestBodyToHighbayServiceLaunch builds a value of type
+// *highbay.ServiceLaunch from a value of type *ServiceLaunchRequestBody.
+func marshalServiceLaunchRequestBodyToHighbayServiceLaunch(v *ServiceLaunchRequestBody) *highbay.ServiceLaunch {
+	res := &highbay.ServiceLaunch{}
+	if v.Args != nil {
+		res.Args = make([]highbay.StartupValue, len(v.Args))
+		for i, val := range v.Args {
+			if val == nil {
+				res.Args[i] = nil
+				continue
+			}
+			res.Args[i] = make([]*highbay.StartupValuePart, len(val))
+			for j, val := range val {
+				if val == nil {
+					res.Args[i][j] = nil
+					continue
+				}
+				res.Args[i][j] = marshalStartupValuePartRequestBodyToHighbayStartupValuePart(val)
+			}
+		}
+	} else {
+		res.Args = []highbay.StartupValue{}
+	}
+	if v.Env != nil {
+		res.Env = make(map[string]highbay.StartupValue, len(v.Env))
+		for key, val := range v.Env {
+			tk := key
+			if val == nil {
+				res.Env[tk] = nil
+				continue
+			}
+			tv := make([]*highbay.StartupValuePart, len(val))
+			for i, val := range val {
+				if val == nil {
+					tv[i] = nil
+					continue
+				}
+				tv[i] = marshalStartupValuePartRequestBodyToHighbayStartupValuePart(val)
+			}
+			res.Env[tk] = tv
+		}
+	}
+	if v.Listeners != nil {
+		res.Listeners = make([]highbay.StartupListener, len(v.Listeners))
+		for i, val := range v.Listeners {
+			res.Listeners[i] = highbay.StartupListener(val)
+		}
+	} else {
+		res.Listeners = []highbay.StartupListener{}
+	}
+	if v.Readiness != nil {
+		res.Readiness = marshalStartupReadinessRequestBodyToHighbayStartupReadiness(v.Readiness)
+	}
+	if v.Sources != nil {
+		res.Sources = make([]*highbay.StartupCitation, len(v.Sources))
+		for i, val := range v.Sources {
+			if val == nil {
+				res.Sources[i] = nil
+				continue
+			}
+			res.Sources[i] = marshalStartupCitationRequestBodyToHighbayStartupCitation(val)
+		}
+	} else {
+		res.Sources = []*highbay.StartupCitation{}
+	}
+
+	return res
+}
+
+// marshalStartupValuePartRequestBodyToHighbayStartupValuePart builds a value
+// of type *highbay.StartupValuePart from a value of type
+// *StartupValuePartRequestBody.
+func marshalStartupValuePartRequestBodyToHighbayStartupValuePart(v *StartupValuePartRequestBody) *highbay.StartupValuePart {
+	res := &highbay.StartupValuePart{}
+	if v.Source.Kind() != "" {
+		switch string(v.Source.Kind()) {
+		case "literal":
+			actual, _ := v.Source.AsLiteral()
+			obj := highbay.StartupValueSourceBranchLiteral(actual)
+
+			u := res.Source
+			u.SetLiteral((highbay.StartupValueSourceBranchLiteral)(obj))
+			res.Source = u
+		case "service_address":
+			actual, _ := v.Source.AsServiceAddress()
+			var obj *highbay.StartupServiceAddress
+			if actual != nil {
+				obj = marshalStartupServiceAddressRequestBodyToHighbayStartupServiceAddress(actual)
+			}
+			u := res.Source
+			u.SetServiceAddress((*highbay.StartupServiceAddress)(obj))
+			res.Source = u
+		case "dependency_address":
+			actual, _ := v.Source.AsDependencyAddress()
+			var obj *highbay.StartupDependencyAddress
+			if actual != nil {
+				obj = marshalStartupDependencyAddressRequestBodyToHighbayStartupDependencyAddress(actual)
+			}
+			u := res.Source
+			u.SetDependencyAddress((*highbay.StartupDependencyAddress)(obj))
+			res.Source = u
+		case "project_file":
+			actual, _ := v.Source.AsProjectFile()
+			obj := highbay.StartupValueSourceBranchProjectFile(actual)
+
+			u := res.Source
+			u.SetProjectFile((highbay.StartupValueSourceBranchProjectFile)(obj))
+			res.Source = u
+		case "development_env":
+			actual, _ := v.Source.AsDevelopmentEnv()
+			obj := highbay.StartupValueSourceBranchDevelopmentEnv(actual)
+
+			u := res.Source
+			u.SetDevelopmentEnv((highbay.StartupValueSourceBranchDevelopmentEnv)(obj))
+			res.Source = u
+		}
+	}
+
+	return res
+}
+
+// marshalStartupServiceAddressRequestBodyToHighbayStartupServiceAddress builds
+// a value of type *highbay.StartupServiceAddress from a value of type
+// *StartupServiceAddressRequestBody.
+func marshalStartupServiceAddressRequestBodyToHighbayStartupServiceAddress(v *StartupServiceAddressRequestBody) *highbay.StartupServiceAddress {
+	res := &highbay.StartupServiceAddress{
+		ServiceKey: v.ServiceKey,
+		Listener:   highbay.StartupListener(v.Listener),
+		Format:     highbay.StartupAddressFormat(v.Format),
+	}
+
+	return res
+}
+
+// marshalStartupDependencyAddressRequestBodyToHighbayStartupDependencyAddress
+// builds a value of type *highbay.StartupDependencyAddress from a value of
+// type *StartupDependencyAddressRequestBody.
+func marshalStartupDependencyAddressRequestBodyToHighbayStartupDependencyAddress(v *StartupDependencyAddressRequestBody) *highbay.StartupDependencyAddress {
+	res := &highbay.StartupDependencyAddress{
+		DependencyKey: v.DependencyKey,
+		Format:        highbay.StartupAddressFormat(v.Format),
+	}
+
+	return res
+}
+
+// marshalStartupReadinessRequestBodyToHighbayStartupReadiness builds a value
+// of type *highbay.StartupReadiness from a value of type
+// *StartupReadinessRequestBody.
+func marshalStartupReadinessRequestBodyToHighbayStartupReadiness(v *StartupReadinessRequestBody) *highbay.StartupReadiness {
+	res := &highbay.StartupReadiness{
+		Listener: highbay.StartupListener(v.Listener),
+	}
+	if v.Check.Kind() != "" {
+		switch string(v.Check.Kind()) {
+		case "tcp":
+			actual, _ := v.Check.AsTCP()
+			var obj *highbay.StartupTCPReadiness
+			if actual != nil {
+				obj = marshalStartupTCPReadinessRequestBodyToHighbayStartupTCPReadiness(actual)
+			}
+			u := res.Check
+			u.SetTCP((*highbay.StartupTCPReadiness)(obj))
+			res.Check = u
+		case "http":
+			actual, _ := v.Check.AsHTTP()
+			obj := highbay.StartupReadinessCheckBranchHTTP(actual)
+
+			u := res.Check
+			u.SetHTTP((highbay.StartupReadinessCheckBranchHTTP)(obj))
+			res.Check = u
+		}
+	}
+
+	return res
+}
+
+// marshalStartupTCPReadinessRequestBodyToHighbayStartupTCPReadiness builds a
+// value of type *highbay.StartupTCPReadiness from a value of type
+// *StartupTCPReadinessRequestBody.
+func marshalStartupTCPReadinessRequestBodyToHighbayStartupTCPReadiness(v *StartupTCPReadinessRequestBody) *highbay.StartupTCPReadiness {
+	res := &highbay.StartupTCPReadiness{}
+
+	return res
+}
+
+// marshalStartupCitationRequestBodyToHighbayStartupCitation builds a value of
+// type *highbay.StartupCitation from a value of type
+// *StartupCitationRequestBody.
+func marshalStartupCitationRequestBodyToHighbayStartupCitation(v *StartupCitationRequestBody) *highbay.StartupCitation {
+	res := &highbay.StartupCitation{
+		File:    v.File,
+		Section: v.Section,
+	}
+
+	return res
+}
+
+// marshalLocalDependencyLaunchRequestBodyToHighbayLocalDependencyLaunch builds
+// a value of type *highbay.LocalDependencyLaunch from a value of type
+// *LocalDependencyLaunchRequestBody.
+func marshalLocalDependencyLaunchRequestBodyToHighbayLocalDependencyLaunch(v *LocalDependencyLaunchRequestBody) *highbay.LocalDependencyLaunch {
+	res := &highbay.LocalDependencyLaunch{
+		Image:   v.Image,
+		Port:    v.Port,
+		DataDir: v.DataDir,
+	}
+	if v.Args != nil {
+		res.Args = make([]highbay.StartupValue, len(v.Args))
+		for i, val := range v.Args {
+			if val == nil {
+				res.Args[i] = nil
+				continue
+			}
+			res.Args[i] = make([]*highbay.StartupValuePart, len(val))
+			for j, val := range val {
+				if val == nil {
+					res.Args[i][j] = nil
+					continue
+				}
+				res.Args[i][j] = marshalStartupValuePartRequestBodyToHighbayStartupValuePart(val)
+			}
+		}
+	} else {
+		res.Args = []highbay.StartupValue{}
+	}
+	if v.Env != nil {
+		res.Env = make(map[string]highbay.StartupValue, len(v.Env))
+		for key, val := range v.Env {
+			tk := key
+			if val == nil {
+				res.Env[tk] = nil
+				continue
+			}
+			tv := make([]*highbay.StartupValuePart, len(val))
+			for i, val := range val {
+				if val == nil {
+					tv[i] = nil
+					continue
+				}
+				tv[i] = marshalStartupValuePartRequestBodyToHighbayStartupValuePart(val)
+			}
+			res.Env[tk] = tv
+		}
+	}
+	if v.Sources != nil {
+		res.Sources = make([]*highbay.StartupCitation, len(v.Sources))
+		for i, val := range v.Sources {
+			if val == nil {
+				res.Sources[i] = nil
+				continue
+			}
+			res.Sources[i] = marshalStartupCitationRequestBodyToHighbayStartupCitation(val)
+		}
+	} else {
+		res.Sources = []*highbay.StartupCitation{}
 	}
 
 	return res

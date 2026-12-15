@@ -170,7 +170,7 @@ func (c *ControlPlane) readBuildTarget(
 	if passingTargetRun(saved, eligibleBuildRuns(saved, runs)) != nil {
 		disposition = genhighbay.BuildDispositionKindPassed
 	}
-	return c.targetProgress(saved, record, observed, runs, disposition)
+	return c.targetProgress(ctx, workspace, saved, record, observed, runs, disposition)
 }
 
 // restartBuildSetup records the owner's retry before resuming preparation and

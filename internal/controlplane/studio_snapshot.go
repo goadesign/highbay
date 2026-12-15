@@ -109,6 +109,7 @@ func buildStudioSnapshotFromEval(
 		DefectsToRecheck:    []string{},
 		TraceTicks:          []*genhighbay.TraceTick{},
 		ServiceContracts:    []*genhighbay.StudioServiceContract{},
+		NewServiceCode:      []*genhighbay.ServicePlacement{},
 		PulseStreams:        []*genhighbay.StudioPulseStream{},
 		PulsePools:          []*genhighbay.StudioPulsePool{},
 		DesignDocs:          emptyStudioDesignDocs(),
@@ -134,6 +135,9 @@ func buildStudioSnapshotFromEval(
 		res.DecisionRemovals = nonNilSlice(assessment.removals)
 		res.TraceTicks = nonNilSlice(sysEval.TraceTicks)
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
+		if subjectKind == "proposal" {
+			res.NewServiceCode = servicePlacements(sysEval, sysEval.NewServiceCode)
+		}
 		res.PulseStreams = nonNilSlice(sysEval.PulseStreams)
 		res.PulsePools = nonNilSlice(sysEval.PulsePools)
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
@@ -436,7 +440,8 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
-	var opState, opDiag string
+	var opState string
+	var opDiag *genhighbay.StudioDesignDiagnostic
 	if isLatest && subjectKind == "proposal" {
 		opState, opDiag = c.activeProposalOpState(principal.ID, changeID, wsDir, wsDev, wsIno)
 	}
@@ -448,11 +453,8 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	)
 	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designCommit != "")
 	var extraDiags []*genhighbay.StudioDesignDiagnostic
-	if opState == storyRefreshStateFailed && opDiag != "" {
-		extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnostic{
-			Code:    "compile_error",
-			Message: opDiag,
-		})
+	if opDiag != nil {
+		extraDiags = append(extraDiags, opDiag)
 	}
 
 	authoredFiles, err := c.cards.readAuthoredDesign(ctx, targetRev.designCommit)
@@ -494,9 +496,8 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	)
 	// Every card view (proposal, confirmed, or historical) shows the same
 	// person-visible list, scoped by this revision's stored baseline:
-	// documentation for affected services only, naming failures rewritten,
-	// unfinished-Flow draft notes removed. Agreement readiness consumes
-	// the identical list below.
+	// documentation for affected services only and unfinished-Flow draft
+	// notes removed. Agreement readiness consumes the identical list below.
 	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev)
 	if err != nil {
 		return nil, err
@@ -576,9 +577,11 @@ func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error
 // storyOpStateAt returns the state and diagnostic of owner's Story refresh
 // operation for the workspace identified by (wsDir, wsDev, wsIno), acquiring
 // only storyRefreshMu so callers holding c.mu never invert workspaceMu -> c.mu.
-func (c *ControlPlane) storyOpStateAt(owner, wsDir string, wsDev, wsIno uint64) (state, diagnostic string) {
+func (c *ControlPlane) storyOpStateAt(
+	owner, wsDir string, wsDev, wsIno uint64,
+) (string, *genhighbay.StudioDesignDiagnostic) {
 	if wsDir == "" {
-		return "", ""
+		return "", nil
 	}
 	key := storyRefreshKey{
 		owner:        owner,
@@ -590,9 +593,16 @@ func (c *ControlPlane) storyOpStateAt(owner, wsDir string, wsDev, wsIno uint64) 
 	defer c.storyRefreshMu.Unlock()
 	op := c.storyRefreshes[key]
 	if op == nil {
-		return "", ""
+		return "", nil
 	}
-	return op.state, op.diagnostic
+	if op.state != storyRefreshStateFailed || op.diagnostic == "" {
+		return op.state, nil
+	}
+	code := "compile_error"
+	if op.generationOutdated {
+		code = "generation_outdated"
+	}
+	return op.state, &genhighbay.StudioDesignDiagnostic{Code: code, Message: op.diagnostic}
 }
 
 // ownedStudioCard reads a Change Card for both the snapshot and source index.

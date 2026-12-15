@@ -144,7 +144,7 @@ func (c *ControlPlane) checkDependencyRepairDesign(
 		}
 		return result, &output
 	}
-	generated, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
+	generated, _, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	if err != nil {

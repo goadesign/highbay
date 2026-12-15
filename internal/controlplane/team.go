@@ -694,6 +694,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		return TeamAssignments{}, err
 	}
 	var open *heldBuild
+	workspace := c.currentWorkspaceDir()
 	result := TeamAssignments{
 		Unread: make([]AssignmentGeneration, 0, 2),
 	}
@@ -762,7 +763,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	var saved buildFile
 	var found bool
 	var buildState projectBuilds
-	var testWork testWriterWorkSnapshot
 	if loadErr == nil {
 		buildState, loadErr = c.cards.loadProjectBuilds()
 		if buildState.Current != nil {
@@ -801,7 +801,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	var builderOutcomes []AssignmentGeneration
 	if loadErr == nil {
-		testWork = c.testWriterWork(buildState, provenance, hasProvenance)
 		prior := lastClosedBuilderBuild(buildState)
 		if prior != nil {
 			owned, err := c.ownsClosedBuilderBuild(prior, c.team.Owner)
@@ -817,6 +816,10 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	c.mu.RUnlock()
 	if loadErr != nil {
 		return TeamAssignments{}, loadErr
+	}
+	testWork, err := c.testWriterWorkAt(ctx, workspace, buildState, provenance, hasProvenance)
+	if err != nil {
+		return TeamAssignments{}, err
 	}
 	if open != nil && !result.Dropped && !result.WorkerWorkBlocked && c.usableBuild(open.file) {
 		build := *open
@@ -952,9 +955,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				result.addGeneration(AssignmentGeneration{Role: "builder", Generation: generation, Delivery: delivery})
 			}
 		}
-		if testWriterHasWork(build) {
-			result.TestWriterHasWork = true
-		}
+		result.TestWriterHasWork = testWork.startup != nil || testWriterHasWork(build)
 		if result.WorkerTasks == nil {
 			result.WorkerTasks = make(map[string]BuildWork, 2)
 		}

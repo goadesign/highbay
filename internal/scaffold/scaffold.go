@@ -31,7 +31,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"syscall"
@@ -40,9 +39,9 @@ import (
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
-	"golang.org/x/mod/semver"
 
 	"github.com/goadesign/highbay"
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitenv"
@@ -133,6 +132,8 @@ type (
 		// Highbay's own go.mod requires. The starter imports this version
 		// to declare its Story.
 		StoryVersion string
+		// Adopted omits the native readiness example when a project owns startup.
+		Adopted bool
 	}
 
 	// moduleStep is one module of the project and the files it is built
@@ -185,7 +186,7 @@ const (
 	// exampleTemplates holds the pricing service and helper agent example.
 	exampleTemplates = "templates/example"
 	// highbayModule is Highbay's module path.
-	highbayModule = "github.com/goadesign/highbay"
+	highbayModule = buildversion.Module
 	// storyModule is the path of the Story language's module, which the
 	// starter's design/stories package imports.
 	storyModule = "github.com/goadesign/highbay/story"
@@ -280,36 +281,6 @@ func RunCommand(ctx context.Context, dir, logPath string, args ...string) error 
 		return errors.Join(&stuckError{err: stopErr}, runErr, log.Close())
 	}
 	return errors.Join(runErr, log.Close())
-}
-
-// ValidVersion reports whether v is an exact module version: a canonical
-// semantic version such as v1.2.3, v1.2.3-pre or a pseudo-version, not a
-// query such as latest or a branch name, and without build metadata such as
-// +dirty.
-func ValidVersion(v string) bool {
-	return semver.IsValid(v) && semver.Canonical(v) == v
-}
-
-// HighbayVersion returns the exact canonical github.com/goadesign/highbay module
-// version recorded in info, or empty when info is nil, Highbay is an unpublished
-// "(devel)" build or local replacement, or info records no valid Highbay version.
-// When the binary's main module is github.com/goadesign/highbay, it checks
-// info.Main; when Highbay is embedded as a dependency of another main module, it
-// checks the github.com/goadesign/highbay entry in info.Deps and never uses the
-// host application's info.Main.Version.
-func HighbayVersion(info *debug.BuildInfo) string {
-	if info == nil {
-		return ""
-	}
-	if info.Main.Path == highbayModule {
-		return moduleHighbayVersion(&info.Main)
-	}
-	for _, dep := range info.Deps {
-		if dep != nil && dep.Path == highbayModule {
-			return moduleHighbayVersion(dep)
-		}
-	}
-	return ""
 }
 
 // LayoutForModule validates a Go module path and derives the starter's
@@ -485,7 +456,7 @@ func newData(o Options) (data, error) {
 	if err != nil {
 		return data{}, fmt.Errorf("-module %w", err)
 	}
-	if !ValidVersion(o.HighbayVersion) {
+	if !buildversion.ValidVersion(o.HighbayVersion) {
 		return data{}, fmt.Errorf("Highbay version %q is not an exact module version such as v0.0.0-20261125231720-7e4be2233e61", o.HighbayVersion)
 	}
 	mod, err := modfile.Parse("go.mod", []byte(highbay.GoMod()), nil)
@@ -811,7 +782,25 @@ func isAcceptanceFile(p string) bool {
 // and returns the slash-separated paths it wrote, relative to dir.
 func render(dir, root string, d data, keep func(string) bool) ([]string, error) {
 	var written []string
-	err := fs.WalkDir(templatesFS, root, func(p string, e fs.DirEntry, err error) error {
+	err := visitTemplates(root, d, func(name string, content []byte) error {
+		dst := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(dst, content, 0o644); err != nil {
+			return err
+		}
+		written = append(written, name)
+		return nil
+	}, keep)
+	return written, err
+}
+
+// visitTemplates renders selected files once for both draft and init callers.
+func visitTemplates(
+	root string, d data, visit func(string, []byte) error, keep func(string) bool,
+) error {
+	return fs.WalkDir(templatesFS, root, func(p string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return err
 		}
@@ -843,14 +832,8 @@ func render(dir, root string, d data, keep func(string) bool) ([]string, error) 
 		if out == "gitignore" {
 			out = ".gitignore"
 		}
-		dst := filepath.Join(dir, filepath.FromSlash(out))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		written = append(written, out)
-		return os.WriteFile(dst, content, 0o644)
+		return visit(out, content)
 	})
-	return written, err
 }
 
 // readTail returns at most the last maxTail bytes of the file at path, which
@@ -877,23 +860,4 @@ func readTail(path string) (string, error) {
 		return "", fmt.Errorf("read command log: %w", err)
 	}
 	return prefix + string(b), nil
-}
-
-// moduleHighbayVersion returns the canonical github.com/goadesign/highbay version
-// from m, honoring a version replacement of github.com/goadesign/highbay and
-// returning empty for local directory or foreign-module replacements.
-func moduleHighbayVersion(m *debug.Module) string {
-	if m == nil {
-		return ""
-	}
-	if m.Replace != nil {
-		if m.Replace.Path == highbayModule && ValidVersion(m.Replace.Version) {
-			return m.Replace.Version
-		}
-		return ""
-	}
-	if ValidVersion(m.Version) {
-		return m.Version
-	}
-	return ""
 }

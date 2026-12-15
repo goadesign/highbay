@@ -1,105 +1,90 @@
-// This file answers where a project's tests come from: the evaluator stored
-// with the project, Highbay's own test layout, or neither.
+// This file selects the tests a Build can run from its pinned inputs.
 package controlplane
 
 import (
 	"context"
 	"errors"
-	"fmt"
-	"io/fs"
 	"path"
+	"path/filepath"
 
-	"github.com/goadesign/highbay/internal/designeval"
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/scaffold"
 )
 
-// testSource is where a project's tests come from.
 type testSource string
 
 const (
-	// testSourceStoredEvaluator means the project verifies with the
-	// evaluator the operator stored with `highbay verification set`, so no
-	// test writer is used.
+	// testSourceStoredEvaluator selects the configured operator-run evaluator.
 	testSourceStoredEvaluator testSource = "stored_evaluator"
-	// testSourceStarterLayout means the bound workspace has the test layout
-	// `highbay init` makes: a test module in eval/ beside the service module.
+	// testSourceStarterLayout selects the eval/ module in the exact Build base.
 	testSourceStarterLayout testSource = "starter_layout"
-	// testSourceNone means neither: no stored evaluator and no layout Highbay
-	// knows.
-	testSourceNone testSource = "none"
-	// maxLayoutFileBytes bounds each go.mod projectTestSource reads, so an
-	// agent's file cannot make the server read without limit. A starter's
-	// go.mod files hold a few kilobytes; any go.mod past this bound is not
-	// one Highbay wrote.
+	// maxLayoutFileBytes bounds individual authored module files.
 	maxLayoutFileBytes = 1 << 20
 )
 
-// projectTestSource answers where the project's tests come from, from facts
-// the control plane holds today, in this order:
-//
-//  1. A stored evaluator when storedEvaluator reports one.
-//  2. Highbay's own test layout when the bound workspace, opened through
-//     openModuleRootWithIdentity (the identity-checked root the design and
-//     Story reads use), holds go.mod and eval/go.mod in its working tree as
-//     regular files of at most maxLayoutFileBytes each, and
-//     scaffold.StarterLayout accepts both: the service module path ends in a
-//     service name and the test module's path is that path followed by
-//     /eval. The project server reads the same two files, at a commit, and
-//     passes them to the same function to verify a starter project.
-//  3. Neither, when either file is
-//     absent, is not a regular file there (a symbolic link at the file or at
-//     eval, a directory, a FIFO), is larger than the bound, or StarterLayout
-//     refuses them: the user can change any of those.
-//
-// The files are agents' files, so they are read with
-// designeval.ReadRegularFile, which never follows a link or blocks on a
-// special file. It changes nothing. An error means ctx ended, a file could not
-// be read for another reason, or the bound workspace was replaced
-// (unprocessable).
-func (c *ControlPlane) projectTestSource(ctx context.Context) (testSource, error) {
-	source, _, _, err := c.projectTestLayout(ctx)
-	return source, err
-}
-
-// projectTestLayout returns the same source decision with its parsed starter
-// layout and workspace, so a start opens the same project whose suite it checked.
-func (c *ControlPlane) projectTestLayout(
-	ctx context.Context,
-) (_ testSource, _ scaffold.Layout, _ string, err error) {
-	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+// buildTestSource checks the pinned project and agreed design before accepting
+// Build work. An existing project suite takes precedence over the draft seed.
+func (c *ControlPlane) buildTestSource(
+	ctx context.Context, repo, prefix, projectCommit, designCommit string,
+) (testSource, error) {
 	if c.storedEvaluator() {
-		return testSourceStoredEvaluator, scaffold.Layout{}, wsDir, nil
+		return testSourceStoredEvaluator, nil
 	}
-	_, root, err := openModuleRootWithIdentity(wsDir, wsDev, wsIno)
+	if _, err := starterLayoutAt(ctx, repo, projectCommit, prefix, path.Join(prefix, scaffold.SuiteDir), testWriterActs); err == nil {
+		return testSourceStarterLayout, nil
+	} else if !isLayoutRefusal(err) {
+		return "", err
+	}
+	kind, err := gitEntry(ctx, repo, projectCommit, path.Join(prefix, scaffold.SuiteDir))
 	if err != nil {
-		return "", scaffold.Layout{}, wsDir, err
+		return "", err
 	}
-	defer func() {
-		if closeErr := root.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close workspace %s: %w", wsDir, closeErr))
-		}
-	}()
-	var goMods [2][]byte
-	for i, rel := range []string{"go.mod", path.Join(scaffold.SuiteDir, "go.mod")} {
-		if err := ctx.Err(); err != nil {
-			return "", scaffold.Layout{}, wsDir, err
-		}
-		goMods[i], err = designeval.ReadRegularFile(root, rel, maxLayoutFileBytes)
-		switch {
-		case errors.Is(err, fs.ErrNotExist), errors.Is(err, designeval.ErrNotRegularFile), errors.Is(err, designeval.ErrFileTooLarge):
-			return testSourceNone, scaffold.Layout{}, wsDir, nil
-		case err != nil:
-			return "", scaffold.Layout{}, wsDir, fmt.Errorf("read the test layout of workspace %s: %w", wsDir, err)
+	if kind != gitMissing {
+		return "", genhighbay.MakeNoTestLayout(errors.New(draftSuiteConflict))
+	}
+	if designCommit != "" {
+		designRepo := filepath.Join(c.cards.dir, designRepoName)
+		if _, err := starterLayoutAt(ctx, designRepo, designCommit, ".", scaffold.SuiteDir, testWriterActs); err == nil {
+			return testSourceStarterLayout, nil
+		} else if !isLayoutRefusal(err) {
+			return "", err
 		}
 	}
-	layout, err := scaffold.StarterLayout(goMods[0], goMods[1])
-	if err != nil {
-		return testSourceNone, scaffold.Layout{}, wsDir, nil
-	}
-	return testSourceStarterLayout, layout, wsDir, nil
+	return "", genhighbay.MakeNoTestLayout(errors.New("This project has neither stored verification settings nor Highbay's test layout. Refresh the draft and agree to the updated design, or configure an evaluator with highbay verification set, then build again."))
 }
 
-// storedEvaluator reports projectTestSource's first answer without reading
+// buildSuiteLayout reads a published Build base for both preparing and checking
+// Tester work. The owner's checkout only locates the repository.
+func (c *ControlPlane) buildSuiteLayout(
+	ctx context.Context, base string,
+) (scaffold.Layout, string, error) {
+	workspace, repo, prefix, err := c.boundBuildRepository(ctx)
+	if err != nil {
+		return scaffold.Layout{}, workspace, err
+	}
+	layout, err := starterLayoutAt(ctx, repo, base, prefix, path.Join(prefix, scaffold.SuiteDir), testWriterActs)
+	return layout, workspace, err
+}
+
+// boundBuildRepository locates project Git objects after verifying the
+// still-bound directory identity. A replacement checkout cannot supply a base.
+func (c *ControlPlane) boundBuildRepository(ctx context.Context) (workspace, repo, prefix string, retErr error) {
+	workspace, dev, ino := c.currentWorkspaceTarget()
+	_, root, err := openModuleRootWithIdentity(workspace, dev, ino)
+	if err != nil {
+		return workspace, "", "", err
+	}
+	repo, prefix, err = resolveStarterRepo(ctx, workspace)
+	return workspace, repo, prefix, errors.Join(err, root.Close())
+}
+
+// isLayoutRefusal recognizes a commit that cannot supply a Highbay suite.
+func isLayoutRefusal(err error) bool {
+	var refusal *layoutRefusal
+	return errors.As(err, &refusal)
+}
+
+// storedEvaluator reports the configured evaluator without reading
 // any file: this control plane verifies every change with the evaluator the
 // operator stored with `highbay verification set` (Options.Verification). The
 // project server binds that exactly when the project has stored verification

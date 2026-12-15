@@ -113,6 +113,8 @@ type Server struct {
 	VerifyBuildTarget           http.Handler
 	ListTargetVerifications     http.Handler
 	RunChecksAgain              http.Handler
+	ProposeServiceStartup       http.Handler
+	ApproveServiceStartup       http.Handler
 	ReviewVerification          http.Handler
 	GetRepositoryDocument       http.Handler
 	GetStudioSnapshot           http.Handler
@@ -261,6 +263,8 @@ func New(
 			{"VerifyBuildTarget", "POST", "/build/target/{target_id}/verify"},
 			{"ListTargetVerifications", "GET", "/build/target/{target_id}/verifications"},
 			{"RunChecksAgain", "POST", "/build/target/{target_id}/check-again"},
+			{"ProposeServiceStartup", "POST", "/build/target/{target_id}/service-startup/propose"},
+			{"ApproveServiceStartup", "POST", "/build/target/{target_id}/service-startup/approve"},
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
 			{"GetRepositoryDocument", "GET", "/studio/repository-document"},
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
@@ -376,6 +380,8 @@ func New(
 		VerifyBuildTarget:           NewVerifyBuildTargetHandler(e.VerifyBuildTarget, mux, decoder, encoder, errhandler, formatter),
 		ListTargetVerifications:     NewListTargetVerificationsHandler(e.ListTargetVerifications, mux, decoder, encoder, errhandler, formatter),
 		RunChecksAgain:              NewRunChecksAgainHandler(e.RunChecksAgain, mux, decoder, encoder, errhandler, formatter),
+		ProposeServiceStartup:       NewProposeServiceStartupHandler(e.ProposeServiceStartup, mux, decoder, encoder, errhandler, formatter),
+		ApproveServiceStartup:       NewApproveServiceStartupHandler(e.ApproveServiceStartup, mux, decoder, encoder, errhandler, formatter),
 		ReviewVerification:          NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
 		GetRepositoryDocument:       NewGetRepositoryDocumentHandler(e.GetRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSnapshot:           NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
@@ -498,6 +504,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.VerifyBuildTarget = m(s.VerifyBuildTarget)
 	s.ListTargetVerifications = m(s.ListTargetVerifications)
 	s.RunChecksAgain = m(s.RunChecksAgain)
+	s.ProposeServiceStartup = m(s.ProposeServiceStartup)
+	s.ApproveServiceStartup = m(s.ApproveServiceStartup)
 	s.ReviewVerification = m(s.ReviewVerification)
 	s.GetRepositoryDocument = m(s.GetRepositoryDocument)
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
@@ -619,6 +627,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountVerifyBuildTargetHandler(mux, h.VerifyBuildTarget)
 	MountListTargetVerificationsHandler(mux, h.ListTargetVerifications)
 	MountRunChecksAgainHandler(mux, h.RunChecksAgain)
+	MountProposeServiceStartupHandler(mux, h.ProposeServiceStartup)
+	MountApproveServiceStartupHandler(mux, h.ApproveServiceStartup)
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
 	MountGetRepositoryDocumentHandler(mux, h.GetRepositoryDocument)
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
@@ -5485,6 +5495,112 @@ func NewRunChecksAgainHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "run_checks_again")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountProposeServiceStartupHandler configures the mux to serve the "highbay"
+// service "propose_service_startup" endpoint.
+func MountProposeServiceStartupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/service-startup/propose", f)
+}
+
+// NewProposeServiceStartupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "propose_service_startup" endpoint.
+func NewProposeServiceStartupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeProposeServiceStartupRequest(mux, decoder)
+		encodeResponse = EncodeProposeServiceStartupResponse(encoder)
+		encodeError    = EncodeProposeServiceStartupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "propose_service_startup")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountApproveServiceStartupHandler configures the mux to serve the "highbay"
+// service "approve_service_startup" endpoint.
+func MountApproveServiceStartupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/service-startup/approve", f)
+}
+
+// NewApproveServiceStartupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "approve_service_startup" endpoint.
+func NewApproveServiceStartupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeApproveServiceStartupRequest(mux, decoder)
+		encodeResponse = EncodeApproveServiceStartupResponse(encoder)
+		encodeError    = EncodeApproveServiceStartupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "approve_service_startup")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

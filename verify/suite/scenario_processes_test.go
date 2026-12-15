@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -26,6 +27,13 @@ import (
 const scenarioProbeMode = "HIGHBAY_SUITE_PROCESS_FIXTURE"
 
 func TestMain(m *testing.M) {
+	if listen := os.Getenv("ADOPTED_FIXTURE_LISTEN"); listen != "" {
+		if err := serveAdoptedProbe(listen); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	switch os.Getenv(scenarioProbeMode) {
 	case "serve":
 		if err := serveScenarioProbe(); err != nil {
@@ -38,6 +46,128 @@ func TestMain(m *testing.M) {
 		os.Exit(7)
 	default:
 		os.Exit(m.Run())
+	}
+}
+
+// TestApprovedStartupRunsAnAdoptedCommand exercises ordinary port binding,
+// argument tokens and scenario-owned processes using the same pinned artifact.
+func TestApprovedStartupRunsAnAdoptedCommand(t *testing.T) {
+	pin, module, setup := adoptedProbeFixture(t)
+	startup := &startupSession{
+		snapshot: LaunchSnapshot{Setup: setup, ModuleDir: module},
+		values:   map[string]string{"LOCAL_FIXTURE_KEY": "fixture-key"},
+	}
+	ctx := context.WithValue(t.Context(), startupSessionKey{}, startup)
+	runDir := t.TempDir()
+	first := startAdoptedProbe(t, ctx, runDir, pin)
+	second := startAdoptedProbe(t, ctx, runDir, pin)
+	assert.NotEqual(t, first.Address("orders", HTTPListener), second.Address("orders", HTTPListener))
+	require.NoError(t, first.Close())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+second.Address("orders", HTTPListener)+"/status", nil)
+	require.NoError(t, err)
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	assert.NoError(t, res.Body.Close())
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	require.NoError(t, second.Close())
+	assertEmptyDir(t, runDir)
+}
+
+// adoptedProbeFixture supplies the pinned program and its ordinary launch inputs.
+func adoptedProbeFixture(t *testing.T) (candidate.Artifact, string, LaunchSetup) {
+	t.Helper()
+	binary, err := os.Executable()
+	require.NoError(t, err)
+	store := t.TempDir()
+	t.Cleanup(func() { require.NoError(t, candidate.RemoveStore(store)) })
+	pin, err := candidate.Pin(store, binary)
+	require.NoError(t, err)
+	module := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(module, "dev.conf"), []byte("ready"), 0o600))
+	setup := LaunchSetup{Services: map[string]ServiceLaunch{
+		"orders": {
+			Args: []LaunchValue{{{ProjectFile: "dev.conf"}}},
+			Env: map[string]LaunchValue{
+				"ADOPTED_FIXTURE_LISTEN": {{Endpoint: &LaunchEndpoint{
+					Service: "orders", Listener: HTTPListener, Format: EndpointAddress,
+				}}},
+				"ADOPTED_FIXTURE_KEY": {{DevelopmentEnv: "LOCAL_FIXTURE_KEY"}},
+			},
+			Listeners: []ListenerKind{HTTPListener},
+			Readiness: LaunchReadiness{Listener: HTTPListener, Probe: ProbeHTTP, Path: "/status"},
+		},
+	}}
+	require.NoError(t, setup.Validate())
+	return pin, module, setup
+}
+
+// startAdoptedProbe starts the selected candidate the same way as a generated scenario.
+func startAdoptedProbe(t *testing.T, ctx context.Context, runDir string, pin candidate.Artifact) *CandidateProcesses {
+	t.Helper()
+	service := []CandidateService{{
+		Key: "orders", Listeners: []ListenerKind{HTTPListener},
+		Environment: func(func(string, ListenerKind) string) []string { return nil },
+	}}
+	process, err := StartCandidateProcesses(ctx, runDir, map[string]candidate.Artifact{"orders": pin}, service)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, process.Close()) })
+	return process
+}
+
+// serveAdoptedProbe uses an ordinary address and config argument, without
+// depending on Highbay's listener or health convention.
+func serveAdoptedProbe(addr string) (retErr error) {
+	if len(os.Args) != 2 {
+		return errors.New("the config argument was missing")
+	}
+	config, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		return err
+	}
+	if string(config) != "ready" || os.Getenv("ADOPTED_FIXTURE_KEY") != "fixture-key" {
+		return errors.New("the approved startup inputs did not reach the binary")
+	}
+	stopping, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer stop()
+	listener, err := net.Listen("tcp4", addr)
+	if err != nil {
+		return err
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/status", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	if backend := os.Getenv("ADOPTED_FIXTURE_BACKEND"); backend != "" {
+		db := redis.NewClient(&redis.Options{Addr: backend, Protocol: 2, MaxRetries: -1})
+		defer func() { retErr = errors.Join(retErr, db.Close()) }()
+		mux.HandleFunc("PUT /state/{value}", func(w http.ResponseWriter, r *http.Request) {
+			if err := db.Set(r.Context(), "state", r.PathValue("value"), 0).Err(); err != nil {
+				http.Error(w, "could not write state", http.StatusBadGateway)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+		mux.HandleFunc("GET /state", func(w http.ResponseWriter, r *http.Request) {
+			value, err := db.Get(r.Context(), "state").Result()
+			switch {
+			case errors.Is(err, redis.Nil):
+				w.WriteHeader(http.StatusNotFound)
+			case err != nil:
+				http.Error(w, "could not read state", http.StatusBadGateway)
+			default:
+				_, err := io.WriteString(w, value)
+				if err != nil {
+					return
+				}
+			}
+		})
+	}
+	server := &http.Server{Handler: mux}
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	select {
+	case err := <-done:
+		return err
+	case <-stopping.Done():
+		return server.Close()
 	}
 }
 

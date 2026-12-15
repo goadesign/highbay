@@ -1,5 +1,6 @@
 // These tests exercise the failure consumer from both the unmodified generated
 // server contract and authored schemas for additional composition cases.
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import fs from "node:fs";
@@ -3603,6 +3604,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const snapshotBase = {
     model_json: model,
     service_contracts: [],
+    new_service_code: [],
     subject_kind: "proposal",
     change_id: "chg-1",
     request_revision: "rev-1",
@@ -3761,7 +3763,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -5262,7 +5264,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -5620,6 +5622,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     agreed_predecessors: [],
     based_on: [],
     proposal_flow_keys: ["place_order"],
+    new_service_code: [],
     changes: [],
     diagnostics: [],
     decisions: [],
@@ -6879,6 +6882,103 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     "offline BuildView disables pulsing pipeline animation");
 });
 
+test("Verify and Needs you offer the same current service startup action", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { createElement } = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { buildVerifySummary } = bundleChannelModule("src/features/build/build-model.ts");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const { NeedsYouTray } = bundleChannelModule("src/ui/attention.tsx");
+  const { verificationChecklist } = bundleChannelModule("src/features/verdict/verification-model.ts");
+  const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
+  const review = { setup: { services: {}, dependencies: {} } };
+  const approvedAt = "2026-12-12T14:52:00Z";
+  const approved = { state: "approved", review, approved_at: approvedAt };
+  const failure = {
+    state: "not_completed", inputs_current: true, number: 1, failure_reasons: [],
+    startup_failure: { resource: "postgres", resource_kind: "dependency", cause: "container_engine_unavailable", scenario_total: 12 },
+    accepted_at: approvedAt,
+  };
+  const cases = [
+    ["implementing", { state: "first_review", proposal: review }, undefined, false, "Use this setup"],
+    ["implementing", { state: "update_review", proposal: review }, undefined, false, "Use updated setup"],
+    ["verification_blocked", approved, failure, false, "Retry startup"],
+    ["verification_blocked", approved, failure, true, undefined],
+    ["verification_blocked", approved, { ...failure, inputs_current: false }, false, undefined],
+  ];
+  for (const [phase, progress, latest, paused, action] of cases) {
+    const serviceStartup = { progress };
+    const verification = latest === undefined ? undefined : { latest_attempt: latest };
+    const summary = buildVerifySummary(phase, verification, undefined, false, paused, serviceStartup);
+    const tray = renderToStaticMarkup(createElement(NeedsYouTray, {
+      open: false, waiting: [], unreadable: [], roles: [], messages: [],
+      build: { target_progress: { phase, paused, service_startup: serviceStartup, verification } },
+    }));
+    const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
+      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification,
+      onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
+    }));
+    assert.equal(tray.includes('id="highbay-needs-you-toggle"'), action !== undefined, progress.state);
+    assert.equal(detail.includes(">Needs you</span>"), action !== undefined, progress.state);
+    for (const candidate of ["Use this setup", "Use updated setup", "Retry startup"]) {
+      assert.equal(detail.includes(">" + candidate + "</button>"), candidate === action, progress.state);
+    }
+    if (action === "Retry startup") {
+      assert.match(detail, /Run 12 scenarios/);
+      assert.match(detail, /Check what the scenarios prove/);
+      assert.match(detail, new RegExp('dateTime="' + approvedAt + '"'));
+      assert.match(detail, /Ask the Tester for changes/);
+    }
+  }
+  const starting = { type: "running_scenarios", value: { stage: "startup", scenario_total: 3 } };
+  assert.equal(buildVerifySummary("verifying", { latest_attempt: { state: "running", progress: starting } },
+    undefined, false, false, { progress: approved }).summary, "Starting services");
+  assert.equal(verificationChecklist(starting).currentLabel, "Start the services");
+  assert.equal(buildVerifySummary("verification_blocked", undefined, undefined, false, false,
+    { progress: approved }, { recovery: "rebuild", current: "v0.4.0", required: "v0.4.1" }).summary, "Rebuild required");
+  const reviewAddress = { kind: "build", focus: "service-startup" };
+  const url = new URL(workspaceURL(reviewAddress), "http://example.com");
+  assert.deepEqual(structuredClone(addressFromURL(url.search)), reviewAddress);
+});
+
+test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
+  const { compareStartup } = bundleChannelModule("src/domain/service-startup.ts");
+  const value = (kind, input) => [{ source: { kind, value: input } }];
+  const service = (file) => ({
+    env: {}, args: [], listeners: ["http"],
+    readiness: { listener: "http", check: { kind: "http", value: "/healthz" } },
+    sources: [{ file, section: "run" }],
+  });
+  const database = {
+    image: "postgres:17", port: 5432, data_dir: "pg-data", args: [],
+    env: { POSTGRES_DB: value("literal", "incidents") },
+    sources: [{ file: "compose.yaml", section: "postgres" }],
+  };
+  const previous = {
+    commands: { intake: "cmd/intake", archive: "cmd/archive", audit: "cmd/audit" },
+    development_sources: {},
+    source_revisions: { "Makefile": "a", "audit.yaml": "b", "compose.yaml": "c" },
+    setup: {
+      services: { intake: service("Makefile"), archive: service("Makefile"), audit: service("audit.yaml") },
+      dependencies: { postgres: database },
+    },
+  };
+  const next = structuredClone(previous);
+  next.commands.notify = "cmd/notify";
+  next.setup.services.notify = service("Makefile");
+  delete next.setup.services.archive;
+  next.source_revisions["audit.yaml"] = "d";
+  next.setup.dependencies.postgres.env.POSTGRES_DB = value("literal", "incidents, notify");
+  const result = structuredClone(compareStartup(next, previous));
+  assert.deepEqual(result.changed.map(({ kind, resource }) => [kind, resource.key]), [
+    ["changed", "audit"], ["added", "notify"], ["changed", "postgres"], ["removed", "archive"],
+  ]);
+  assert.deepEqual(result.changed[0].revisedFiles, ["audit.yaml"]);
+  const db = result.changed[2].fields[0];
+  assert.deepEqual([db.before.label, db.before.value, db.after.value], ["POSTGRES_DB", "incidents", "incidents, notify"]);
+  assert.deepEqual(result.unchanged.map(({ key }) => key), ["intake"]);
+});
+
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -7578,6 +7678,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [],
       waitingForProposals: false,
       onNavigate: () => {},
       onAgree: () => {},
@@ -8103,6 +8204,13 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [{
+        service_key: "refunds",
+        title: "Refunds",
+        implementation_dir: "services/refudns-api",
+        command_dir: "services/refudns-api/cmd/run",
+        code: "new",
+      }],
       waitingForProposals: false,
       onNavigate: noop,
       onAgree: noop,
@@ -8118,6 +8226,10 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
     "Design Overview renders resizable SplitPane between flows and architecture");
+  assertAppearsBefore(proposalHtml, "Agree and build", "Refunds: new code in",
+    "the primary action keeps its position when the reserved paths change");
+  assert.match(proposalHtml, /Refunds: new code in <code[^>]*>services\/refudns-api<\/code>/);
+  assert.match(proposalHtml, /Refunds: command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
 
   const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
   const inspectHtml = renderToStaticMarkup(React.createElement(InspectView, {
@@ -13277,6 +13389,130 @@ test("contracts empty line follows whether the design was checked", async () => 
   }
 });
 
+// The generated views.html must stay mergeable: two branches that change
+// disjoint parts of ui/src have to merge their bundles without conflicts.
+// Line breaks alone were not enough while esbuild minified identifiers:
+// adding one early symbol renumbered later symbols across the bundle
+// (measured: 2,498 changed views.html lines for a two-line addition), so
+// any two UI changes conflicted on views.html. Production builds keep
+// identifiers unminified; each case below builds the real bundle from a
+// temp copy of the workspace, merges two single-edit variants against the
+// base views.html with git merge-file, and bounds how many views.html
+// lines the edit churns. The bounds are the standing proof: flipping
+// minifyIdentifiers back on breaks them (a mid-bundle new function alone
+// churns 138 lines). Case 3 measures the residual scope-hoist cascade: a
+// colliding top-level name early in the bundle still renumbers the later
+// definitions of that name (54 lines), bounded here rather than zero.
+// Case 4 is the failure the setting exists for: two branches each add a
+// new top-level function, one early (roles.ts) and one late
+// (walk-view.tsx). With identifier minification on, the early addition
+// renames everything after it, so both sides rewrite the same later
+// lines and git merge-file reports conflicts; with it off the merge is
+// clean. The test also asserts the temp workspace build (whose
+// node_modules is a symlink into this checkout) is byte-identical to the
+// committed views.html: esbuild's per-module path headers named resolved
+// paths, so builds through a symlinked node_modules used to differ by
+// checkout; build.mjs now drops those headers.
+test("views.html merges disjoint UI edits without conflicts or identifier cascades", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "views-merge-test-"));
+  try {
+    const uiDir = path.join(tmp, "ui");
+    fs.mkdirSync(path.join(tmp, "internal", "controlplane"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "gen", "http"), { recursive: true });
+    fs.cpSync(dirname, uiDir, {
+      recursive: true,
+      filter: (src) => !src.includes(`${path.sep}node_modules${path.sep}`) && path.basename(src) !== "node_modules",
+    });
+    fs.symlinkSync(path.join(dirname, "node_modules"), path.join(uiDir, "node_modules"), "dir");
+    fs.symlinkSync(openApiPath, path.join(tmp, "gen", "http", "openapi3.json"));
+    fs.symlinkSync(path.join(dirname, "..", "go.mod"), path.join(tmp, "go.mod"));
+    const viewsPath = path.join(tmp, "internal", "controlplane", "views.html");
+    const briefPath = path.join(uiDir, "src/features/brief/brief-view.tsx");
+    const walkPath = path.join(uiDir, "src/features/walk/walk-view.tsx");
+    const rolesPath = path.join(uiDir, "src/domain/roles.ts");
+    const pristine = new Map([
+      [briefPath, fs.readFileSync(briefPath, "utf8")],
+      [walkPath, fs.readFileSync(walkPath, "utf8")],
+      [rolesPath, fs.readFileSync(rolesPath, "utf8")],
+    ]);
+    const restore = () => {
+      for (const [file, text] of pristine) fs.writeFileSync(file, text);
+    };
+    const build = () => {
+      try {
+        execFileSync("node", [path.join(uiDir, "build.mjs")], { cwd: uiDir, stdio: "pipe" });
+      } catch (e) {
+        assert.fail(`bundle build failed:\n${e.stderr?.toString() ?? e.message}`);
+      }
+      return fs.readFileSync(viewsPath, "utf8");
+    };
+    const replaceOnce = (text, from, to) => {
+      const i = text.indexOf(from);
+      assert.ok(i >= 0 && text.indexOf(from, i + 1) < 0, `edit anchor must occur exactly once: ${from}`);
+      return text.slice(0, i) + to + text.slice(i + from.length);
+    };
+    const changedLines = (files) => {
+      const [a, b] = files;
+      try {
+        execFileSync("git", ["diff", "--no-index", "--numstat", a, b], { encoding: "utf8" });
+        return 0;
+      } catch (e) {
+        const fields = (e.stdout?.toString() ?? "").trim().split("\t");
+        return fields.length >= 2 ? Number(fields[0]) + Number(fields[1]) : -1;
+      }
+    };
+    const merge = (base, a, b, label, maxChurnA, maxChurnB) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "views-merge-"));
+      try {
+        const [fa, fb, fc] = ["a.html", "base.html", "b.html"].map((n) => path.join(dir, n));
+        fs.writeFileSync(fa, a);
+        fs.writeFileSync(fb, base);
+        fs.writeFileSync(fc, b);
+        const churnA = changedLines([fb, fa]);
+        const churnB = changedLines([fb, fc]);
+        try {
+          execFileSync("git", ["merge-file", fa, fb, fc], { encoding: "utf8" });
+        } catch {
+          // merge-file writes conflict markers into fa and exits nonzero.
+        }
+        const conflicts = (fs.readFileSync(fa, "utf8").match(/^<<<<<<< /gm) ?? []).length;
+        t.diagnostic(`${label}: conflicts=${conflicts} churnA=${churnA} churnB=${churnB}`);
+        assert.equal(conflicts, 0, `${label}: disjoint edits must merge without conflicts`);
+        assert.ok(churnA <= maxChurnA, `${label}: edit A churned ${churnA} views.html lines (bound ${maxChurnA})`);
+        assert.ok(churnB <= maxChurnB, `${label}: edit B churned ${churnB} views.html lines (bound ${maxChurnB})`);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const briefTextEdit = (text) => replaceOnce(text, "hasn’t been opened yet", "hasn’t been read yet");
+    const walkTextEdit = (text) => replaceOnce(text, 'aria-label="Walk the design"', 'aria-label="Walk through the design"');
+    const appended = (name) => (text) =>
+      `${text}\nfunction ${name}() { return 1; }\nglobalThis.__viewsMerge${name} = ${name};\n`;
+    const variant = (edits) => {
+      restore();
+      for (const [file, edit] of edits) fs.writeFileSync(file, edit(pristine.get(file)));
+      return build();
+    };
+
+    const base = build();
+    const committed = fs.readFileSync(path.join(dirname, "..", "internal", "controlplane", "views.html"), "utf8");
+    assert.equal(base, committed,
+      "bundle built through a symlinked node_modules must equal the committed views.html (no resolved-path headers)");
+    const walkVariant = variant([[walkPath, walkTextEdit]]);
+    merge(base, variant([[briefPath, briefTextEdit]]), walkVariant,
+      "case1 disjoint text edits", 20, 20);
+    merge(base, variant([[briefPath, appended("mergeProofAddedFunction")]]), walkVariant,
+      "case2 new top-level function vs text edit", 20, 20);
+    merge(base, variant([[rolesPath, appended("isRecord")]]), walkVariant,
+      "case3 colliding early isRecord vs text edit", 120, 20);
+    merge(base, variant([[rolesPath, appended("mergeProofRolesFunction")]]),
+      variant([[walkPath, appended("mergeProofWalkFunction")]]),
+      "case4 early and late new top-level functions", 20, 20);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("card and pane build the same fact rows from one diagnostic list", () => {
   const { designCheckFactRows, designCheckLines } = bundleForTest("src/domain/design-path.ts");
   assert.equal(typeof designCheckFactRows, "function", "design-path exports the shared row builder");
@@ -13476,6 +13712,14 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
   assert.equal(failed.lead, null);
   assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  const outdated = designCheckLines([{ kind: "evaluation_failed", message: "ARCHITECT INSTRUCTIONS" }], {
+    ...snapshot,
+    diagnostics: [{ code: "generation_outdated", message: "ARCHITECT INSTRUCTIONS" }],
+  });
+  assert.equal(outdated.lead, null);
+  assert.deepEqual([...outdated.lines], [
+    "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.",
+  ]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);
   assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);

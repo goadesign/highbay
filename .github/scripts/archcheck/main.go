@@ -1,9 +1,9 @@
 // Command archcheck enforces Highbay's structural Go and Goa design invariants
 // across handwritten sources: domain-noun Goa type and OneOf union names,
 // gen-prefixed aliases for generated packages, generated clients instead of
-// handwritten HTTP requests in domain packages, single-owner role attention
-// and landed-change reads in internal/controlplane, and the 1,000-line ceiling on
-// handwritten Go files.
+// handwritten HTTP requests in domain packages, single-owner role attention,
+// assignment delivery and landed-change reads in internal/controlplane, and the
+// 1,000-line ceiling on handwritten Go files.
 package main
 
 import (
@@ -120,6 +120,9 @@ func checkDir(root string) error {
 				if rel != "internal/controlplane/role_attention.go" {
 					checkSingleOwnerRoleAttention(fset, file, &findings)
 				}
+				if rel != "internal/controlplane/assignment_delivery.go" {
+					checkAssignmentDeliveryOwner(rel, fset, file, &findings)
+				}
 				checkLandedChangeReaders(fset, file, &findings)
 			}
 			if strings.HasPrefix(rel, "internal/project/") {
@@ -133,6 +136,149 @@ func checkDir(root string) error {
 		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
 	}
 	return errors.Join(err, errors.Join(findings...))
+}
+
+// checkAssignmentDeliveryOwner prevents preparation and action handlers
+// from acknowledging work or taking a writable address of a read marker.
+// Resets, history copies, and result projections do not acknowledge work.
+func checkAssignmentDeliveryOwner(
+	rel string, fset *token.FileSet, file *ast.File, findings *[]error,
+) {
+	report := func(field *ast.Ident) {
+		*findings = append(*findings, fmt.Errorf(
+			"%s: assignment delivery is recorded only by assignment_delivery.go",
+			fset.Position(field.Pos()),
+		))
+	}
+	for _, decl := range file.Decls {
+		name := ""
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			name = fn.Name.Name
+		}
+		var passingCheck *ast.FuncLit
+		ast.Inspect(decl, func(node ast.Node) bool {
+			switch node := node.(type) {
+			case *ast.SelectorExpr:
+				switch node.Sel.Name {
+				case "consumeBuilderCopyResume", "markDelivered":
+					report(node.Sel)
+				}
+			case *ast.UnaryExpr:
+				if field, ok := ast.Unparen(node.X).(*ast.SelectorExpr); ok &&
+					node.Op == token.AND &&
+					(assignmentDeliveryField(field.Sel.Name) || field.Sel.Name == "RepairNoticeKind") {
+					report(field.Sel)
+				}
+			case *ast.AssignStmt:
+				if rel == "internal/controlplane/studio_slice_check.go" && len(node.Lhs) == 1 && len(node.Rhs) == 1 {
+					if id, ok := node.Lhs[0].(*ast.Ident); ok && id.Name == "applyCheckedSlice" {
+						passingCheck, _ = node.Rhs[0].(*ast.FuncLit)
+					}
+				}
+				for i, lhs := range node.Lhs {
+					if index, ok := ast.Unparen(lhs).(*ast.IndexExpr); ok {
+						lhs = index.X
+					}
+					field, ok := ast.Unparen(lhs).(*ast.SelectorExpr)
+					if !ok {
+						continue
+					}
+					var rhs ast.Expr
+					if len(node.Lhs) == len(node.Rhs) {
+						rhs = node.Rhs[i]
+					}
+					if field.Sel.Name == "RepairNoticeKind" {
+						if allowRepairNoticeWrite(rel, name, passingCheck, field, rhs) {
+							continue
+						}
+						report(field.Sel)
+					} else if assignmentDeliveryField(field.Sel.Name) {
+						if id, ok := rhs.(*ast.Ident); ok && id.Name == "false" {
+							continue
+						}
+						if field.Sel.Name == "Read" && isAssignmentReadProjection(rel, name, field.X) {
+							continue
+						}
+						report(field.Sel)
+					}
+				}
+			case *ast.CompositeLit:
+				typ, ok := node.Type.(*ast.Ident)
+				if !ok {
+					break
+				}
+				switch typ.Name {
+				case "builderAssignment", "closedBuilderWork", "testWriterAssignment", "sliceAssignment", "finishedBuild":
+					for _, el := range node.Elts {
+						item, ok := el.(*ast.KeyValueExpr)
+						if !ok {
+							continue
+						}
+						if field, ok := item.Key.(*ast.Ident); ok && assignmentDeliveryField(field.Name) &&
+							!allowAssignmentMarkerCopy(rel, name, field.Name, item.Value) {
+							report(field)
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+}
+
+// assignmentDeliveryField names persisted markers on build records.
+func assignmentDeliveryField(name string) bool {
+	switch name {
+	case "Read", "OutcomeRead", "TestWriterRead", "TestWriterOutcomeRead", "TerminalRead", "LegacyHandle":
+		return true
+	default:
+		return false
+	}
+}
+
+// allowRepairNoticeWrite permits repair producers to create notices and a
+// passing check to resolve its own notice without an assignment read.
+func allowRepairNoticeWrite(
+	rel, fn string, passingCheck *ast.FuncLit, field *ast.SelectorExpr, rhs ast.Expr,
+) bool {
+	if value, ok := rhs.(*ast.BasicLit); ok && value.Value == "\"\"" {
+		return passingCheck != nil && passingCheck.Pos() < field.Pos() && field.End() < passingCheck.End()
+	}
+	id, ok := rhs.(*ast.Ident)
+	return ok &&
+		((rel == "internal/controlplane/studio_slices.go" && fn == "claimQueuedSliceForSlot" && id.Name == "repairNotice") ||
+			(rel == "internal/controlplane/studio_repair_routing.go" && fn == "reopenStudioSlicesForRepair" && id.Name == "repairKind"))
+}
+
+// isAssignmentReadProjection permits the two generated reply types to
+// expose the committed read status without changing the saved record.
+func isAssignmentReadProjection(rel, fn string, receiver ast.Expr) bool {
+	id, ok := receiver.(*ast.Ident)
+	return ok &&
+		((rel == "internal/controlplane/workers.go" && fn == "readTestWriterAssignment" && id.Name == "progress") ||
+			(rel == "internal/controlplane/studio_slices.go" && fn == "getStudioBuilderAssignment" && id.Name == "assignment"))
+}
+
+// allowAssignmentMarkerCopy preserves the existing marker on report and
+// when the current build moves to history.
+func allowAssignmentMarkerCopy(rel, fn, field string, rhs ast.Expr) bool {
+	if id, ok := rhs.(*ast.Ident); ok && id.Name == "false" {
+		return true
+	}
+	from, ok := rhs.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	switch {
+	case rel == "internal/controlplane/open_build_record.go" && fn == "finishCurrentBuild":
+		return (field == "Read" && from.Sel.Name == "TerminalRead") ||
+			(field == "TestWriterRead" && from.Sel.Name == "Read") ||
+			(field == "TestWriterOutcomeRead" && from.Sel.Name == "OutcomeRead")
+	case rel == "internal/controlplane/workers.go" && fn == "ReportTestsFinished":
+		return field == "Read" && from.Sel.Name == "Read"
+	default:
+		return false
+	}
 }
 
 // checkManagedSessionWriters restricts the CLI lifecycle writes to commands

@@ -496,7 +496,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var target *genhighbay.BuildTargetProgress
 	if activeFound && c.team.Owner == owner && openBuild != nil {
-		target, err = c.targetProgress(saved, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
+		target, err = c.targetProgress(ctx, c.currentWorkspaceDir(), saved, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
 		if err != nil {
 			return nil, err
 		}
@@ -722,7 +722,8 @@ func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool 
 		req.StoryContext.BuildNumber == build.Number &&
 		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&
 		req.StoryContext.TargetID == target.ID &&
-		req.StoryContext.BaseGeneration != nil && *req.StoryContext.BaseGeneration == build.BaseGeneration
+		req.StoryContext.BaseGeneration != nil && *req.StoryContext.BaseGeneration == build.BaseGeneration &&
+		build.startupMatches(req)
 }
 
 // verificationInputsCurrent compares only the agreed revision, Studio build

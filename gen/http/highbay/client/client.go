@@ -392,6 +392,14 @@ type Client struct {
 	// run_checks_again endpoint.
 	RunChecksAgainDoer goahttp.Doer
 
+	// ProposeServiceStartup Doer is the HTTP client used to make requests to the
+	// propose_service_startup endpoint.
+	ProposeServiceStartupDoer goahttp.Doer
+
+	// ApproveServiceStartup Doer is the HTTP client used to make requests to the
+	// approve_service_startup endpoint.
+	ApproveServiceStartupDoer goahttp.Doer
+
 	// ReviewVerification Doer is the HTTP client used to make requests to the
 	// review_verification endpoint.
 	ReviewVerificationDoer goahttp.Doer
@@ -600,6 +608,8 @@ func NewClient(
 		VerifyBuildTargetDoer:           doer,
 		ListTargetVerificationsDoer:     doer,
 		RunChecksAgainDoer:              doer,
+		ProposeServiceStartupDoer:       doer,
+		ApproveServiceStartupDoer:       doer,
 		ReviewVerificationDoer:          doer,
 		GetRepositoryDocumentDoer:       doer,
 		GetStudioSnapshotDoer:           doer,
@@ -2668,6 +2678,54 @@ func (c *Client) RunChecksAgain() goa.Endpoint {
 		resp, err := c.RunChecksAgainDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "run_checks_again", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ProposeServiceStartup returns an endpoint that makes HTTP requests to the
+// highbay service propose_service_startup server.
+func (c *Client) ProposeServiceStartup() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeProposeServiceStartupRequest(c.encoder)
+		decodeResponse = DecodeProposeServiceStartupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildProposeServiceStartupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ProposeServiceStartupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "propose_service_startup", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ApproveServiceStartup returns an endpoint that makes HTTP requests to the
+// highbay service approve_service_startup server.
+func (c *Client) ApproveServiceStartup() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeApproveServiceStartupRequest(c.encoder)
+		decodeResponse = DecodeApproveServiceStartupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildApproveServiceStartupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ApproveServiceStartupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "approve_service_startup", err)
 		}
 		return decodeResponse(resp)
 	}

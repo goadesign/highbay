@@ -22,14 +22,40 @@ import (
 func TestRebuildFromScratch(t *testing.T) {
 	t.Parallel()
 	team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
-	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
+	cp := newBuildControlPlane(t, Options{
+		Team: &TeamBinding{Owner: "alice@example.com", Service: team}, HighbayVersion: "v0.4.1",
+		BuildCacheDir: t.TempDir(), RunsDir: t.TempDir(),
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute},
+	})
 	user := asCaller("alice@example.com", CallerUser)
+	repo := cp.currentWorkspaceDir()
+	inventory := strings.Replace(shopInventoryFixture, `"composition":"highbay"`, `"composition":"project"`, 1)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"eval/go.mod":              "module example.com/shop/eval\n\ngo 1.27.3\n\nrequire github.com/goadesign/highbay v0.4.0\n",
+		"gen/highbay_imports.json": inventory,
+	})
+	productionBuildGit(t, repo, "add", "--", "eval/go.mod", "gen/highbay_imports.json")
+	productionBuildGit(t, repo, "commit", "-m", "Record the project command and existing test suite")
 	card := buildableChange(t, cp, "refunds")
 	saved := numberedTargetFixture(t, cp, card, 1)
+	saved.Roles = buildRolesBuilderOnly
+	saved.Targets[0].UsesExistingSuite = true
+	saved.AssembledCommit = saved.Base
+	saved.Slices[0].State = "checked"
+	saved.Slices[0].SliceCommit = saved.Base
+	tree := productionBuildGit(t, repo, "rev-parse", saved.Base+"^{tree}")
+	saved.Slices[0].TreeDigest = tree
+	saved.Slices[0].ProofDigest = computeSliceProofDigest(saved.AttemptID, 0, "shop", saved.Base, tree, "fixture")
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 	target := saved.newestAcceptedTarget()
 	ownerRequest := &genhighbay.RebuildFromScratchPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
-	repo := cp.currentWorkspaceDir()
+	_, err := cp.VerifyBuildTarget(user, &genhighbay.VerifyBuildTargetPayload{TargetID: ownerRequest.TargetID})
+	assertRefusalSays(t, err, "conflict", verifyrun.RebuildOutdatedSuite)
+	blocked := mustStartedBuild(t, cp, user, card.ChangeID)
+	require.NotNil(t, blocked.TargetProgress)
+	require.NotNil(t, blocked.TargetProgress.RuntimeUpdate)
+	assert.Equal(t, "rebuild", blocked.TargetProgress.RuntimeUpdate.Recovery)
+	assert.Nil(t, blocked.TargetProgress.ServiceStartup)
 	builder, err := testwriter.MakeCopy(user, repo, testwriter.BuilderSlotRole(0), testwriter.SliceBranch(1, "shop"), saved.Base)
 	require.NoError(t, err)
 	tester, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(1), saved.Base)
@@ -107,6 +133,16 @@ func TestRebuildFromScratch(t *testing.T) {
 	assert.Equal(t, target.Agreements, buildAgreements(progress.Target.Agreements))
 	current := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 2, current.Number)
+	assert.Equal(t, buildRolesBuilderAndTestWriter, current.Roles)
+	assert.Empty(t, current.existingSuiteCommit())
+	outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
+	require.NoError(t, err)
+	startup, ok := outcome.Work.AsStartup()
+	require.True(t, ok)
+	assert.Equal(t, progress.Target.ID, startup.TargetID)
+	require.NotNil(t, startup.RuntimeUpdate)
+	assert.Equal(t, new("v0.4.0"), startup.RuntimeUpdate.Current)
+	assert.Equal(t, new("v0.4.1"), startup.RuntimeUpdate.Required)
 	assert.Equal(t, kept, productionBuildGit(t, repo, "rev-parse", testwriter.SliceBranch(1, "shop")))
 	assert.Equal(t, testwriter.SliceBranch(2, "shop"), productionBuildGit(t, builder.Project(), "branch", "--show-current"))
 	assert.Equal(t, testwriter.TestsRole.Branch(2), productionBuildGit(t, tester.Project(), "branch", "--show-current"))

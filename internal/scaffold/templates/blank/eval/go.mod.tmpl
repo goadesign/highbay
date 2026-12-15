@@ -4,6 +4,9 @@ go [[.GoVersion]]
 
 require (
 	[[.Module]] v0.0.0
+[[ if .Adopted -]]
+	github.com/goadesign/highbay [[.HighbayVersion]]
+[[ end -]]
 	goa.design/goa-ai [[.GoaAIVersion]]
 	goa.design/goa/v3 [[.GoaVersion]]
 )

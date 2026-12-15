@@ -516,7 +516,14 @@ button.workspace-link:disabled {
 }
 
 .workspace-main[data-layout="wide"] {
-  width: min(100%, 1200px);
+  width: min(100%, var(--workspace-wide-width));
+}
+
+@media (min-width: 901px) {
+  .workspace-main[data-layout="wide"][data-view="build"]:has(.startup-review [data-detail-pane]) {
+    width: min(var(--workspace-wide-width), calc(100% - var(--dp-side-width)));
+    margin-inline: auto calc(var(--dp-side-width) + max(0px, (100% - var(--dp-side-width) - var(--workspace-wide-width)) / 2));
+  }
 }
 
 .workspace-main[data-layout="recovery"] {

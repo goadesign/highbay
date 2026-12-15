@@ -1194,6 +1194,7 @@ async function main() {
     };
     if (input.goa_source) await runGoaSourceScenario(dt, input, facts);
     else if (input.milestones) await runMilestonesScenario(dt, input, facts);
+    else if (input.service_placement) await runServicePlacementScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
@@ -1249,6 +1250,73 @@ async function runDependencyUpdateScenario(dt, input) {
   if ((await until(tab, active)).timed_out) throw new Error("Reopening Current design did not show the active update");
   if (await evaluate(tab, genericFailure)) throw new Error("Reopening the active update repeated the design failure");
   await captureBriefScreens(tab, input.capture_directory, "dependency-update-active");
+}
+
+// runServicePlacementScenario reads saved placements and opens Design checks
+// for unresolved paths and an older generation record.
+async function runServicePlacementScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views" + input.choosing_url + "#link=" + input.link);
+  const showChecks = () => evaluate(tab, `Array.from(document.querySelectorAll("button"))
+    .find((button) => button.textContent.trim() === "View design checks")?.click()`);
+  if ((await until(tab, `Array.from(document.querySelectorAll("button"))
+    .some((button) => button.textContent.trim() === "View design checks")`)).timed_out) {
+    throw new Error("The proposal did not offer Design checks: " + await evaluate(tab, "document.body.innerText"));
+  }
+  await showChecks();
+  const designChecksPane = `Array.from(document.querySelectorAll("[data-detail-pane]"))
+    .find((pane) => pane.querySelector("h2")?.textContent === "Design checks")`;
+  const personText = `(() => {
+    const text = (${designChecksPane})?.innerText ?? "";
+    return text.includes("Refunds") && text.includes("The Architect") && !/implementationPackage|commandPackage|no committed implementation/.test(text);
+  })()`;
+  if ((await until(tab, personText)).timed_out) {
+    throw new Error("Design checks did not present the person's location diagnostic: " + await evaluate(tab, "document.body.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, "service-placement-choosing", async () => {
+    if (!await evaluate(tab, `Boolean(${designChecksPane})`)) await showChecks();
+  });
+  await navigate(tab, input.origin + "/views" + input.reserved_url);
+  const placement = `(() => {
+    const rows = Array.from(document.querySelectorAll('[aria-label="New service code"] li'), (row) => row.innerText);
+    return rows.some((row) => row.includes("Refunds: new code in services/refudns-api") &&
+      row.includes("Refunds: command in services/refudns-api/cmd/run")) &&
+      rows.some((row) => row.includes("Receipts: new code in services/receipts-api") &&
+      row.includes("Receipts: command in cmd/receipts"));
+  })()`;
+  if ((await until(tab, placement)).timed_out) {
+    throw new Error("The reserved service paths did not appear: " + await evaluate(tab, "document.body.innerText"));
+  }
+  for (const [width, height] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
+    if (!await evaluate(tab, "document.documentElement.scrollWidth <= innerWidth")) {
+      throw new Error("The reserved paths overflow at " + width + " pixels");
+    }
+  }
+  await captureBriefScreens(tab, input.capture_directory, "service-placement-reserved", async () => {
+    await evaluate(tab, 'document.querySelector("[aria-label=\\\"New service code\\\"]")?.scrollIntoView({ block: "center" })');
+  });
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views" + input.outdated_url);
+  if ((await until(tab, `Array.from(document.querySelectorAll("button"))
+    .some((button) => button.textContent.trim() === "View design checks")`)).timed_out) {
+    throw new Error("The outdated project did not offer Design checks");
+  }
+  const upgrade = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.";
+  await showChecks();
+  if ((await until(tab, `(${designChecksPane})?.querySelector(".dp-entry p")?.textContent === ${JSON.stringify(upgrade)}`)).timed_out) {
+    throw new Error("The Design checks pane did not explain the one-time generation upgrade");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "generation-outdated-agreement");
+  await evaluate(tab, `(${designChecksPane})?.querySelector(".dp-back")?.click()`);
+  await evaluate(tab, `Array.from(document.querySelectorAll("nav.overview-tabs a"))
+    .find((link) => link.textContent.trim() === "Goa source")?.click()`);
+  if ((await until(tab, `Array.from(document.querySelectorAll(".inspect-status p"))
+    .some((row) => row.textContent === ${JSON.stringify(upgrade)})`)).timed_out) {
+    throw new Error("The Design checks card did not explain the one-time generation upgrade");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "generation-outdated-design");
 }
 
 // runGoaSourceScenario follows a real Markdown link into the committed Go files.

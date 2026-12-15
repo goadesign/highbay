@@ -120,11 +120,11 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	if err != nil {
 		return err
 	}
-	source, _, workspace, err := c.projectTestLayout(ctx)
+	workspace, repo, prefix, err := c.boundBuildRepository(ctx)
 	if err != nil {
 		return err
 	}
-	repo, prefix, err := resolveStarterRepo(ctx, workspace)
+	source, err := c.buildTestSource(ctx, repo, prefix, next.ProjectCommit, revision.designCommit)
 	if err != nil {
 		return err
 	}
@@ -150,7 +150,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 			return err
 		}
 	}
-	roles, existingSuite, err := studioBuildRoles(ctx, source, next.Services, changesFlows, repo, prefix, next.BaseCommit)
+	roles, existingSuite, err := c.studioBuildRoles(ctx, len(next.Services), changesFlows, repo, prefix, next.BaseCommit)
 	if err != nil {
 		return err
 	}

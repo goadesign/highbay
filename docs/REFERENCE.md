@@ -756,7 +756,7 @@ tool declared with `TaskExchange`. Also use `Toolset()` from the first call when
 the tool can request more input. A typed method returns an error if the tool
 requests more input during the call.
 
-For each service-backed C4 container, Highbay writes
+For a service Highbay composes, it writes
 `services/<service>/cmd/<service>/main.go` and
 `services/<service>/dependencies_gen.go`. The Builder implements
 `New(ctx, Dependencies)` in the service package. The factory receives the
@@ -764,6 +764,10 @@ clients selected by the design and returns the service and its cleanup
 function. The generated command starts the selected transports and mounts
 `/livez` and `/readyz`. It takes the reserved listener descriptors when
 started by verification.
+
+For a new service in a repository with project-owned commands, the Architect
+specifies the implementation and command locations. The Builder writes both
+packages in the repository's pattern. See [service placement](ARCHITECTURE_PLAYBOOK.md#service-placement).
 
 A build's base commit holds all of this generated code: a Builder never runs
 generation on a Studio slice, and [`generate_code`](#generate_code) there
@@ -2012,6 +2016,7 @@ Builders use it to see the same design.
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
+| `new_service_code` | The implementation and command locations a proposal reserves for new source. The proposal shows the folders before Agreement. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
 | `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
@@ -2319,6 +2324,9 @@ diagnostics reports `state: succeeded` with `eval_outcome:
 succeeded_with_diagnostics` and the structured `diagnostics` (described under
 [design evaluation](#design-evaluation)), so the Architect sees them before it
 proposes or revises the change; `diagnostics` is empty when there are none.
+The `service_placements` list shows the implementation and command paths
+relative to the project module. Its `code` field is `existing` for a resolved
+package link or `new` for paths the proposal reserves for a Builder.
 A succeeded evaluation also reports each Decision's `assessment` and any
 `decision_removals` against the saved revisions in that draft. If the person
 answered on a proposal that still awaits Agreement, the refresh names that
@@ -2327,6 +2335,7 @@ proposal and its saved revision.
 | Refusal | When |
 | --- | --- |
 | `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced; a draft file is not valid UTF-8 or cannot be parsed as Go; a Go file imports a package of the project that the draft does not hold (`…: imports <package>, which the draft does not hold: of the project's packages, a design imports only those under design/, services/*/design/ or diagram/, outside hidden, vendor and testdata folders and nested modules`); or `.highbay-draft` is a link or a file, not a folder. |
+| `not_implemented` (`501`) | Starting the draft would create the adopted project's first `eval/` module, and the running Highbay has no exact published version to pin. Follow the [starter generation recovery](#init_project), then call `refresh_story` again. |
 | `unavailable` (`503`) | The server is stopping. |
 
 #### `get_story_refresh`
@@ -2429,6 +2438,7 @@ calls `update_draft` again until `to_correct` is empty, then calls
 | --- | --- |
 | `unprocessable` (`422`) | The project folder was replaced; `.highbay-draft` is a link or a file rather than a folder, its `.gitignore` has no Highbay draft marker, or its provenance is missing; the draft or provenance changed while Highbay first made the draft; the draft's or project folder's `go.mod` is missing, or a `go.mod`, `go.sum` or design file there is not regular, cannot be read or is not valid UTF-8; or a design file in the project's current commit cannot be parsed as Go or is a link or submodule. The message names the file or folder and who corrects it. The Architect corrects its draft, or asks the user to correct the project file (and commit a correction to committed design), then calls again. |
 | `conflict` (`409`) | The project's commit, the draft, the project files or the design provenance changed while preparing the update (`The project's commit changed while preparing the draft update; call update_draft again.` or `The draft, project files or design provenance changed while preparing the update; call update_draft again.`). |
+| `not_implemented` (`501`) | Starting the draft needs its first test module and the running Highbay has no exact published version. Follow the [starter generation recovery](#init_project), then call `update_draft` again. |
 | `unavailable` (`503`) | The server is stopping. |
 
 <a id="design-evaluation"></a>
@@ -3053,6 +3063,21 @@ started with.
 | `forbidden` (`403`) | Any caller but the management credential. |
 
 ### Verification and approval
+
+#### Development values for service startup
+
+For each service command or local dependency, the Tester cites committed
+development files and may reference launch-environment values by name. Highbay
+refuses a proposal unless each `development_env` name appears as a whole name
+in a file cited by that same service or dependency. For example, the refusal
+“DATABASE_URL isn't named in .env.example or compose.yaml.” names the variable
+and the files checked. The review shows where Highbay found each name.
+
+This check controls which of the project server's launch-environment values
+Highbay passes to a development service. A production key exported in the
+operator's shell reaches that service through this mechanism only when its
+cited development configuration names it and the owner approves the setup.
+Candidate processes run with the operator's ordinary file and network access.
 
 #### Go workspace policy
 
@@ -3740,8 +3765,10 @@ Builder's `ask_person` questions ride in `answers` on every outcome,
 oldest first and empty when none await delivery; an arriving answer ends
 the wait with the outcome unchanged.
 
-An actionable response joins the working copy to the assigned branch and
-marks that assignment read. Use the returned `working_folder`, `branch` and
+Highbay joins the working copy to the assigned branch and marks the assignment
+read when the reply is ready and the Builder's call is still open. If the
+call ends before that point, the next read can still receive the assignment
+and any pending repair notice. Use the returned `working_folder`, `branch` and
 `base_commit`. Work only in that copy and run Go commands with `GOWORK=off`.
 The assignment includes the saved answers, examples, preserved behaviors,
 and the status of the written tests.
@@ -3836,14 +3863,16 @@ earlier `highbay/tests-<k>` branch onto that earlier branch). The Tester
 writes the tests in `eval/` of `working_folder`, checks them with
 `go build ./...` in `eval/`, which names any required method still missing,
 and then reports. It leaves the Story table, `eval/design/story_tests.go`,
-as it is: Highbay writes it from the agreed Story and generates `eval/gen/` when
-`get_test_writer_assignment` marks an assigned build's assignment read, and
-again at each report. After changing the test module's design, the Tester
+as it is: Highbay writes it from the agreed Story and generates `eval/gen/`
+while preparing the first assignment read and again at each report.
+After changing the test module's design, the Tester
 reports, and Highbay generates the module again; it can also run `highbay gen
 -dir eval` in `working_folder` first, which writes the same files (see [the
 system's test module](#system-test-module)).
-Reading an outcome that carries material, or a verdict, marks that cycle
-read. `get_test_writer_assignment` refuses only when the material steps
+Highbay marks the cycle read when its material or verdict is ready and the
+call is still open. If the Tester disconnects during preparation, Highbay
+can finish preparing the copy and save the verdict. The next read can still
+receive that result. `get_test_writer_assignment` refuses when the material steps
 fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
 `working_folder_missing` (`409`). No work, a dropped build and a replaced
 cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.

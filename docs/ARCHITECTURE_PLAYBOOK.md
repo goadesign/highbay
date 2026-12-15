@@ -55,24 +55,34 @@ eval/                                  separate evaluation module (the Tester's)
 ```
 
 `highbay gen` and the base commits Highbay makes for a build produce the same generated files.
+
+<a id="service-placement"></a>
+
 For an adopted service, generation places clients under the existing
 implementation directory. Design evaluation reads the project's pinned Go
 package imports to locate the implementation and command before Agreement.
 For a starter that only serves health checks, the command imports the
 implementation and Highbay's listener package.
-When a project module has only design source and no earlier service inventory,
-Highbay can generate its service commands even if the design is already committed.
-When package imports leave a service unresolved, the Architect selects its
-implementation or command in the service's Model container and evaluates
-again. For example, `Prop("implementationPackage", "services/orders")`
+The Architect can name an existing implementation or command in the service's
+Model container. For example, `Prop("implementationPackage", "services/orders")`
 can name a package that a main imports together with the exact Goa service
-contract. `Prop("commandPackage", "cmd/order-api")` selects an existing
-command when several match. The build uses those locations for Builders and
-verification and checks them again if the project moves to another commit.
-After the user drops a build, a service that was agreed for Highbay
-generation can still receive a generated command if the pinned project's
-inventory omits it and there is no existing package link.
-They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
+contract. `Prop("commandPackage", "cmd/order-api")` selects a command when
+several match.
+
+When any existing command belongs to the project, the Architect names both
+directories for a service that has no code yet. The same rule applies to a
+populated Go module with no linked commands. The proposal shows the reserved
+locations, and the Builder writes the service and its command there. Highbay
+generates commands at its standard paths for a design-only project or one
+whose linked commands all match Highbay's published output digests.
+
+Build uses the agreed paths for Builder assignments and verification. When
+the project moves to another commit, Build checks the paths against that
+commit and asks the Architect for a revised agreement if the placement has
+changed.
+
+Build and `highbay gen` generate HTTP, JSON-RPC, MCP and gRPC transports.
+gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
 Files under `gen/` and files listed in Highbay's generation record are
 read-only for Builders. The
@@ -672,7 +682,7 @@ agreement revisions and the build state shown on the page.
 1. takes every Builder slot's copy turn and the Tester's working-copy turn without waiting; while another start, an assignment read, one of the Builder's tools or a report check holds one, the start is refused with `working_copy_busy` and nothing is saved;
 2. checks that the observed project has no open build, the selected agreements form the ready prefix, and the agreed design can build on the checked-out project commit. It checks the Story's scenario names, test layout and Git identity before assigning the build number;
 3. exports the build's base into a private staging folder, evaluates the design it holds, and computes the affected services; it refuses with `unprocessable` when no service contract, specification, flow or example changed, or when only flows or examples changed and stored verification settings supply the tests;
-4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes generated contracts and clients and pins each service's implementation, command and composition owner in the import inventory. Highbay generates a command and initial service code for the services it composes. An adopted service keeps its existing command, constructors and interceptors. Highbay reads the pinned project's package imports to find the implementation used by its command. The base commit keeps the project's existing `eval/` module. The Tester's preparation and report check regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
+4. synthesizes the first **base commit**, `highbay/base-<n>-g0`, from the project's base tree and the agreed design and `go.mod`. It combines the project's `go.sum` entries with those from the saved design so generation can load new design dependencies in readonly module mode. It publishes generated contracts and clients and pins each service's implementation, command and composition owner in the import inventory. Highbay generates a command and initial service code for the services it composes. An adopted service keeps its existing command, constructors and interceptors. Highbay reads the pinned project's package imports to find the implementation used by its command. The base commit keeps the project's existing `eval/` module. When an adopted project lacks one, `makeDraft` renders the test module from the scaffold before the Architect edits the design. Story refresh resolves the new test module's Go dependencies in private compiler files against the captured project design. Highbay saves those files with the evaluated revision, and the first Build copies the exact files into its base. The Tester's preparation and report check read that published base to select the module, then regenerate its Story table and `eval/gen/`. See [the Tester's working copy](#the-test-writers-working-copy-and-the-report-checker).
 5. chooses the number of Builders from the number of affected services, plans their slots, checks the agreed revision again, and saves the build;
 6. publishes `highbay/base-<n>-g0` and one slice branch `highbay/build-<n>-<service_key>` per Builder slot at that commit (on a Tester-only build, it points `highbay/build-<n>` at it), makes any missing working copy, registers the roles, releases the turns and asks the server to start the missing workers.
 
@@ -873,6 +883,13 @@ commit holds them.
 
 The control plane runs one report checker per project: it starts when the server binds the team and drains before the stores close. The Builders' copy turns (one per slot) and the Tester's working-copy turn (`ControlPlane.workingCopyTurn`) guard the working copies. With the workspace lock as the outer gate, in-process locks are always taken in this order: the Builder copy turns, the working-copy turn, the report lock, the draft lock (`ControlPlane.draftMu`, which serializes the Architect's draft and its made-from list), the card lock. A build start takes the Builder copy turns and then the working-copy turn and releases them after registering the roles, without writing tests; the Tester's marking assignment read and each report check hold the working-copy turn and write the required tests, and either can take minutes. The report lock (`ControlPlane.reportMu`) makes a newly arriving report wait while the checker confirms the build is the one it checked, records the accepted tests and saves the verdict. Git and the commands that build and run the Tester's code never run under the card lock. When a Tester-only build's tests are accepted, the control plane starts its verification itself, after releasing these locks. [Story flows and the tests a build requires](STORY_TEST_DESIGN.md) describes [the copies](STORY_TEST_DESIGN.md#the-test-writers-working-copy) and [the check and its findings](STORY_TEST_DESIGN.md#how-highbay-judges-a-report).
 
+When a Builder or Tester reads an assignment, the control plane prepares the
+reply, then reloads and validates the target under the card lock before it
+records delivery. It checks the original caller's context before publishing
+the read marker. A prepared copy, a Git base update, or a saved test verdict
+can outlive the calling request. If the call ends before delivery is
+recorded, the next live read can still get the work or notice.
+
 ### Verification runs and the live target
 
 The Tester submits stated scenario coverage of the built answers and
@@ -906,6 +923,20 @@ and the test program `eval/gen/cmd/<system>-evals` from the tests commit.
 For example, a service whose existing main is in `services/orders-api/cmd/run`
 keeps that command path. A configured evaluator supplies its own build and
 startup commands.
+
+For project-owned commands, the Tester cites the files that define how to
+start the service and proposed dependencies. The owner approves that setup in
+Build. The control plane checks that every development variable name appears
+in a file cited by the service or dependency using it. It records the matching
+paths for the review. Verify and Try it live pin the approved version and
+check its cited files against the assembled commit. The suite starts services and dependencies,
+waits for readiness, and receives selected development values separately from
+model settings. Highbay-generated commands use their generated listeners.
+
+The generated suite declares the Highbay module version it runs with before
+launch. When it predates the running Highbay, the Tester updates the module and
+reports the same scenarios again. A previously saved build that reused its
+suite uses Rebuild from scratch to select roles again from the saved inputs.
 
 When authored Goa code imports a repository package outside the draft, the
 evaluator streams its Go and embedded files from the pinned project commit.
