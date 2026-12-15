@@ -496,9 +496,9 @@ export function LaunchChoicesBox({
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
   const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
   const canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck;
-  // The summary states only what the launch will do. When prompts are not
-  // being skipped there is nothing to claim; when a saved skip choice cannot
-  // be checked it must not claim prompts are enabled either.
+  // Highbay controls only whether it skips prompts; each agent's own settings
+  // decide the rest. Say something only when Highbay skips prompts or a saved
+  // skip can't be checked.
   let permissionSummary: string | null = null;
   if (savedPermissionNeedsCheck) {
     permissionSummary = "Permission settings need a check";

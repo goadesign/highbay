@@ -45152,8 +45152,8 @@ choice?.yolo === !0 && agent?.launch_options_status === "unavailable" && (savedP
 let effect = agent?.yolo_effect;
 effect !== void 0 && (supportedCount++, effects.includes(effect) || effects.push(effect));
 }
-let groupLabel = roles.some((role) => role === "guide" || role === "skeptic") ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents", canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck, permissionSummary = null;
-return savedPermissionNeedsCheck ? permissionSummary = "Permission settings need a check" : skipPermissions && (permissionSummary = supportedCount === roles.length ? "Permission prompts skipped" : "Some permission prompts skipped"), /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "model-launch", children: [
+let groupLabel = roles.some((role) => role === "guide" || role === "skeptic") ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents", canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck, permissionSummary = "Permission prompts enabled";
+return skipPermissions && (savedPermissionNeedsCheck ? permissionSummary = "Permission settings need a check" : supportedCount === roles.length ? permissionSummary = "Permission prompts skipped" : permissionSummary = "Some permission prompts skipped"), /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "model-launch", children: [
 /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Popover2, { label: groupLabel, triggerRef: trigger, onCloseAutoFocus: (event) => {
 openingModels.current && (openingModels.current = !1, event.preventDefault());
 }, children: /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "models-controls", children: [
@@ -45194,7 +45194,7 @@ trigger.current !== null && (openingModels.current = !0, onModels(trigger.curren
 ] }) })
 ] })
 ] }) }),
-canChoosePermissions && permissionSummary !== null ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("span", { children: permissionSummary }) : null
+canChoosePermissions ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("span", { children: permissionSummary }) : null
 ] });
 }
 
