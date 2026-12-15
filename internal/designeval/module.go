@@ -119,7 +119,8 @@ const (
 //  2. stages the harness program files for that loaded module set and writes
 //     the harness go.mod requiring the target (replaced by the staged copy),
 //     the generator modules, each at the target's required version or, when
-//     the target does not require it, the evaluator's, and the portable Story
+//     the target does not require it, the evaluator's goa or the oldest
+//     supported goa-ai (minimumGoaAIVersion), and the portable Story
 //     module at the target's selected version when the design loads it, then
 //     resolves it, which may write only the harness's own go.mod and go.sum;
 //  3. requires each of those modules, and each generator module (goa,
@@ -129,10 +130,10 @@ const (
 //     evaluation of a different contract.
 //
 // Modules are downloaded through the operator's Go proxy settings. evalMod is
-// the evaluator's own go.mod, which supplies generator versions the target
-// does not require. For Studio it returns the actual loaded design dependency
-// identities and checksums separately from the harness-only dependencies,
-// alongside the Goa module selected by the harness.
+// the evaluator's own go.mod, which supplies the goa version a target that
+// does not require goa is built with. For Studio it returns the actual loaded
+// design dependency identities and checksums separately from the harness-only
+// dependencies, alongside the Goa module selected by the harness.
 func prepareHarnessModule(
 	ctx context.Context, gocmd goCommand, buildDir, logDir string,
 	input harnessTarget, evalMod *modfile.File, program harnessProgram, requireSystemMatrix bool,
@@ -236,15 +237,21 @@ func prepareHarnessModule(
 	}
 	for _, core := range []string{harnessGoaModule, harnessGoaAIModule} {
 		// The target's own requirement wins, so evaluating a module never
-		// changes the versions it builds with; the evaluator's version only
-		// fills a core module the target does not require. sameVersions still
+		// changes the versions it builds with. A target that does not require
+		// goa-ai is built with the oldest goa-ai Highbay supports: a newer
+		// release can require a newer goa than the target selects. Only goa
+		// falls back to the evaluator's own version. sameVersions still
 		// rejects a graph in which the evaluator's code raises any of them.
 		version, ok := requiredVersion(target, core)
-		if !ok {
+		switch {
+		case ok:
+		case core == harnessGoaAIModule:
+			version = minimumGoaAIVersion
+		default:
 			version, ok = requiredVersion(evalMod, core)
-		}
-		if !ok {
-			return preparedHarness{}, fmt.Errorf("evaluator go.mod does not require %s", core)
+			if !ok {
+				return preparedHarness{}, fmt.Errorf("evaluator go.mod does not require %s", core)
+			}
 		}
 		if err := harness.AddRequire(core, version); err != nil {
 			return preparedHarness{}, fmt.Errorf("write harness go.mod: %w", err)

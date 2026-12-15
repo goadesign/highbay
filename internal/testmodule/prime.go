@@ -296,6 +296,26 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 		},
 	}
 
+	// A design that does not require goa-ai is evaluated with the evaluator's
+	// generator packages at MinimumGoaAIVersion, the oldest goa-ai Highbay
+	// supports, and the design's own goa: prime that closure for each goa
+	// version such a design selects.
+	harnessFiles := map[string]string{
+		"design/design.go": blankImports(
+			"goa.design/goa-ai/codegen/agent",
+			"goa.design/goa-ai/codegen/jsonschema",
+			"goa.design/goa-ai/codegen/mcp",
+			"goa.design/goa-ai/eval/codegen",
+			"goa.design/goa-ai/eval/expr",
+			"goa.design/goa-ai/expr/agent",
+			"goa.design/goa-ai/expr/mcp",
+			"goa.design/goa/v3/codegen",
+			"goa.design/goa/v3/codegen/generator",
+			"goa.design/goa/v3/dsl",
+			"goa.design/goa/v3/eval",
+			"goa.design/goa/v3/expr",
+		),
+	}
 	for _, historicalGoa := range []struct {
 		label      string
 		version    string
@@ -309,28 +329,12 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 		if historicalGoa.withGoaCmd {
 			extra = [][]string{{"list", "-deps", "goa.design/goa/v3/cmd/goa"}}
 		}
-		designFiles := map[string]string{
-			"design/design.go": blankImports(
-				"goa.design/goa-ai/codegen/agent",
-				"goa.design/goa-ai/codegen/jsonschema",
-				"goa.design/goa-ai/codegen/mcp",
-				"goa.design/goa-ai/eval/codegen",
-				"goa.design/goa-ai/eval/expr",
-				"goa.design/goa-ai/expr/agent",
-				"goa.design/goa-ai/expr/mcp",
-				"goa.design/goa/v3/codegen",
-				"goa.design/goa/v3/codegen/generator",
-				"goa.design/goa/v3/dsl",
-				"goa.design/goa/v3/eval",
-				"goa.design/goa/v3/expr",
-			),
-		}
 		profiles = append(profiles,
 			PrimeProfile{
 				Name: "snapshot-" + historicalGoa.label,
 				Files: map[string]string{
-					"go.mod":           moduleGoMod("example.com/design", historicalGoa.version, goaAIVer, modelVer, designFiles),
-					"design/design.go": designFiles["design/design.go"],
+					"go.mod":           moduleGoMod("example.com/design", historicalGoa.version, MinimumGoaAIVersion, modelVer, harnessFiles),
+					"design/design.go": harnessFiles["design/design.go"],
 				},
 				ExtraCommands: extra,
 			},
@@ -357,6 +361,13 @@ func PrimeProfiles() ([]PrimeProfile, error) {
 	}
 
 	profiles = append(profiles,
+		PrimeProfile{
+			Name: "snapshot-current-goa",
+			Files: map[string]string{
+				"go.mod":           moduleGoMod("example.com/design", goaVer, MinimumGoaAIVersion, modelVer, harnessFiles),
+				"design/design.go": harnessFiles["design/design.go"],
+			},
+		},
 		PrimeProfile{
 			Name: "older-than-goa-ai-goa",
 			Files: map[string]string{

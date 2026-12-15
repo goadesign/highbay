@@ -489,36 +489,36 @@ func checkCorrelationBundleValue(in *CorrelationBundle) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkCorrelationBundleCorrelationBundleValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkCorrelationBundleCorrelationBundleValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkCorrelationBundleCorrelationBundleValue checks one generated value on the active path.
-func checkCorrelationBundleCorrelationBundleValue(in *CorrelationBundle, field string, active map[any]bool) error {
+// checkCorrelationBundleCorrelationBundleValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkCorrelationBundleCorrelationBundleValue(in *CorrelationBundle, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.IncidentID)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "incident_id", false))
+			return generatedJSONChildPath("", "incident_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.SuspectRelease != nil {
 			if !utf8.ValidString(string(*in.SuspectRelease)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "suspect_release", false))
+				return generatedJSONChildPath("", "suspect_release", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.ChangedFlag != nil {
 			if !utf8.ValidString(string(*in.ChangedFlag)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "changed_flag", false))
+				return generatedJSONChildPath("", "changed_flag", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}
-	return nil
+	return "", nil
 }

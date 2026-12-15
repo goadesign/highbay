@@ -42,12 +42,18 @@ const (
 	// that starters created before generator.CompleteSources require.
 	StarterPreCompleteSourcesGoaVersion = "v3.35.1-0.20261030163856-3e08a6128171"
 
-	// MinimumGoaAIGoaVersion is goa-ai's minimum goa.design/goa/v3 version,
-	// which lacks generator.CompleteSources.
+	// MinimumGoaAIVersion is the oldest goa.design/goa-ai release Highbay
+	// supports, the evaluator's own minimum. The evaluator compiles a design
+	// that does not require goa-ai with this release, so goa-ai never raises
+	// the design's goa version.
+	MinimumGoaAIVersion = "v0.91.0"
+
+	// MinimumGoaAIGoaVersion is the goa.design/goa/v3 version that
+	// MinimumGoaAIVersion requires, which lacks generator.CompleteSources.
 	MinimumGoaAIGoaVersion = "v3.35.1-0.20261102054348-8481e49a6c89"
 
 	// OlderThanGoaAIGoaVersion is a goa.design/goa/v3 version older than
-	// the evaluator's goa-ai requirement, used to verify upgrade refusal.
+	// MinimumGoaAIVersion requires, used to verify upgrade refusal.
 	OlderThanGoaAIGoaVersion = "v3.21.0"
 
 	// ModelPluginVersion is the Goa Model plugin release the evaluator fixture
@@ -80,9 +86,12 @@ func Snapshot(t testing.TB, goaVersion, design string) map[string]string {
 
 // Module returns the files of a tidy module at modulePath holding files. It
 // requires goa.design/goa/v3 at goaVersion (Highbay's own version when empty)
-// plus goa.design/goa-ai and goa.design/model at Highbay's versions only when
-// files import them, so unused newer generator dependencies never raise
-// indirect module versions in historical target snapshots before go mod tidy.
+// and goa.design/goa-ai, at Highbay's version when files import it and
+// otherwise at MinimumGoaAIVersion, the release the evaluator adds to build
+// such a design. Tidying with that release selects the indirect versions the
+// evaluator's build selects without raising goaVersion. It requires
+// goa.design/model at Highbay's version only when files import it, so model's
+// newer requirements never raise a historical snapshot that does not use it.
 func Module(t testing.TB, modulePath, goaVersion string, files map[string]string) map[string]string {
 	t.Helper()
 	if goaVersion == "" {
@@ -404,18 +413,17 @@ func syntheticVersionNewestModTime(cacheDir, version string) (time.Time, error) 
 	return newest, nil
 }
 
-// moduleGoMod returns the initial go.mod content for Module, always including
-// goa and goa-ai (matching the evaluator harness) and requiring model only when
-// referenced in files so model's newer x/tools requirement never contaminates
-// historical target snapshots that do not import goa.design/model.
+// moduleGoMod returns the initial go.mod content for Module. It always
+// requires goa and goa-ai, as the evaluator's build does: goa-ai at
+// goaAIVersion when a Go file in files imports it, and otherwise at
+// MinimumGoaAIVersion, the release the evaluator adds for a design without
+// goa-ai. It requires model only when files import it, so model's newer
+// x/tools requirement never raises a historical snapshot that does not use it.
 func moduleGoMod(modulePath, goaVersion, goaAIVersion, modelVersion string, files map[string]string) string {
-	var usesModel bool
-	for name, src := range files {
-		if strings.HasSuffix(name, ".go") && strings.Contains(src, `"goa.design/model/`) {
-			usesModel = true
-			break
-		}
+	if !importsModule(files, "goa.design/goa-ai") {
+		goaAIVersion = MinimumGoaAIVersion
 	}
+	usesModel := importsModule(files, "goa.design/model")
 	var b strings.Builder
 	b.WriteString("module " + modulePath + "\n\ngo 1.24\n\nrequire (\n")
 	b.WriteString("\tgoa.design/goa/v3 " + goaVersion + "\n")
@@ -426,6 +434,17 @@ func moduleGoMod(modulePath, goaVersion, goaAIVersion, modelVersion string, file
 	b.WriteString("\tgithub.com/kr/text " + KRTextVersion + "\n")
 	b.WriteString(")\n")
 	return b.String()
+}
+
+// importsModule reports whether a Go file in files imports a package of the
+// module at path.
+func importsModule(files map[string]string, path string) bool {
+	for name, src := range files {
+		if strings.HasSuffix(name, ".go") && strings.Contains(src, `"`+path+`/`) {
+			return true
+		}
+	}
+	return false
 }
 
 // tidyInDir writes files into dir, runs go mod tidy with the isolated test
