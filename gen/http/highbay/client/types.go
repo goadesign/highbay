@@ -71763,7 +71763,7 @@ func ValidateLocalDependencyLaunchResponseBody(body *LocalDependencyLaunchRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
 	}
 	if body.Image != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *body.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	}
 	if body.Port != nil {
 		if *body.Port < 1 {
@@ -71844,7 +71844,7 @@ func validateLocalDependencyLaunchResponseBody(body *LocalDependencyLaunchRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
 	}
 	if body.Image != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", *body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", *body.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	}
 	if body.Port != nil {
 		if *body.Port < 1 {
@@ -82696,7 +82696,7 @@ func ValidateLocalDependencyLaunchRequestBody(body *LocalDependencyLaunchRequest
 	if body.Sources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
 	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("body.image", body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.image", body.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	if body.Port < 1 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", body.Port, 1, true))
 	}
@@ -82764,7 +82764,7 @@ func validateLocalDependencyLaunchRequestBody(body *LocalDependencyLaunchRequest
 	if body.Sources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
 	}
-	err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", body.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	if body.Port < 1 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".port", body.Port, 1, true))
 	}
