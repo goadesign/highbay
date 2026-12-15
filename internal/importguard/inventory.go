@@ -136,9 +136,8 @@ func ParseInventory(data []byte) (Inventory, error) {
 	if !errors.Is(decoder.Decode(new(json.RawMessage)), io.EOF) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
-	issues := ServiceLocationIssues(inventory.Locations())
-	for _, key := range slices.Sorted(maps.Keys(issues)) {
-		return nil, fmt.Errorf("%s: %w", InventoryPath, issues[key])
+	if err := JoinLocationIssues(ServiceLocationIssues(inventory.Locations())); err != nil {
+		return nil, fmt.Errorf("%s: %w", InventoryPath, err)
 	}
 	return inventory, nil
 }
@@ -194,6 +193,23 @@ func ServiceLocationIssues(locations map[string]ServiceLocation) map[string]erro
 		}
 	}
 	return issues
+}
+
+// JoinLocationIssues reports placement problems in service order to callers
+// that return one error. A conflict recorded against both owners appears once.
+// A layout with no issues returns nil.
+func JoinLocationIssues(issues map[string]error) error {
+	seen := make(map[string]bool)
+	var problems []error
+	for _, key := range slices.Sorted(maps.Keys(issues)) {
+		err := issues[key]
+		message := err.Error()
+		if !seen[message] {
+			seen[message] = true
+			problems = append(problems, err)
+		}
+	}
+	return errors.Join(problems...)
 }
 
 // validateServiceLocation checks that each recorded path can be assigned

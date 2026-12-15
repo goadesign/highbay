@@ -40,6 +40,9 @@ const (
 	// buildRolesTestWriterOnly records a Studio build where |S| == 0 and only
 	// finished Flows or Concrete Examples changed, admitting only the Tester copy.
 	buildRolesTestWriterOnly = "test_writer_only"
+	// buildRevisionAction updates the draft's project commit before a refresh
+	// can inspect the packages and files that stopped Build.
+	buildRevisionAction = "Ask the Architect to update the draft, refresh the design and propose a revision before building."
 )
 
 // isStudioBuildCard reports whether record carries an evaluated 4-layer System
@@ -700,10 +703,8 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			}
 			project.Selections = combined.ServiceSelections
 			resolved, newCode, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
-			for _, key := range slices.Sorted(maps.Keys(issues)) {
-				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-					"Ask the Architect to refresh and revise the Agreement before building. %w", issues[key],
-				))
+			if len(issues) > 0 {
+				return "", nil, buildLocationError(issues)
 			}
 			if locations != nil {
 				if err := missingAgreedServicesError(revision.systemEval.NewServiceCode, newCode); err != nil {
@@ -711,7 +712,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 				}
 				if !maps.Equal(locations, resolved) {
 					return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
-						"The project's service locations changed after Agreement. Ask the Architect to refresh the design and propose a revision before building.",
+						"The project's service locations changed after Agreement. " + buildRevisionAction,
 					))
 				}
 			}
@@ -725,8 +726,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		}
 		if changedPackage != "" {
 			return "", nil, genhighbay.MakeDesignChangedOutside(fmt.Errorf(
-				"Project package %s changed outside this agreement. Ask the Architect to update the draft, refresh the design and propose a revision before building.",
-				changedPackage,
+				"Project package %s changed outside this agreement. %s", changedPackage, buildRevisionAction,
 			))
 		}
 	}
@@ -750,12 +750,25 @@ func missingAgreedServicesError(agreedNewCode, newCode []string) error {
 	if len(missing) == 0 {
 		return nil
 	}
-	const action = "Ask the Architect to update the draft, refresh the design and propose a revision before building."
 	reason := fmt.Sprintf(
 		"The project commit is missing agreed code for existing services (%d affected). %s The affected services are %s.",
-		len(missing), action, strings.Join(missing, ", "),
+		len(missing), buildRevisionAction, strings.Join(missing, ", "),
 	)
 	return genhighbay.MakeDesignChangedOutside(errors.New(boundReason(reason)))
+}
+
+// buildLocationError keeps the matching packages when they fit in the saved
+// setup reason. Otherwise name the services and direct the Architect to the
+// per-service diagnostics that a design refresh returns.
+func buildLocationError(issues map[string]error) error {
+	detail := fmt.Errorf("%s %w", buildRevisionAction, importguard.JoinLocationIssues(issues))
+	if boundedText(detail.Error(), maxCheckReason) {
+		return genhighbay.MakeUnprocessable(detail)
+	}
+	keys := slices.Sorted(maps.Keys(issues))
+	summary := fmt.Sprintf("%s The refresh shows details for these unresolved service locations (%d) — %s.",
+		buildRevisionAction, len(keys), strings.Join(keys, ", "))
+	return genhighbay.MakeUnprocessable(errors.New(boundReason(summary)))
 }
 
 // carryStudioRuntimeRequirements keeps additive requirements without replacing

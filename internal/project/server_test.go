@@ -494,7 +494,7 @@ func TestBrowserLinkExpiryAndDiscovery(t *testing.T) {
 
 func testState(t *testing.T) *State {
 	t.Helper()
-	state, err := Discover(t.TempDir(), t.TempDir())
+	state, err := Discover(physicalTempDir(t), t.TempDir())
 	require.NoError(t, err)
 	lock, err := state.StartLock(context.Background())
 	require.NoError(t, err)
