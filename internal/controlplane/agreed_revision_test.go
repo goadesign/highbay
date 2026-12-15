@@ -48,7 +48,7 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	t.Parallel()
 	spec := agreedReportSpec()
 	target := &pageTarget{artifacts: spec.Artifacts}
-	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t), ResolvePromotionTarget: target.resolve}))
+	cp := newControlPlane(t, buildFixtureOptions(t, Options{Verification: verificationConfig(t), ResolvePromotionTarget: target.resolve}))
 	proposed := saveProposedCardFixture(t, cp, agreedOwner, "chg", "Refunds up to $50 are instant.",
 		refundAnalysis("Refunds up to $50 are instant.", refundTaxQuestion()))
 	proposed = attachBuildSnapshot(t, cp, "chg")
@@ -141,7 +141,7 @@ func TestAProposalIsReplacedByTheNextRevisionAndAStaleOneIsRefused(t *testing.T)
 // approval carries over. A missing answer refuses the adoption.
 func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 	t.Parallel()
-	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
+	cp := newControlPlane(t, buildFixtureOptions(t, Options{Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
 		ApprovedBy: agreedOwner, CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
@@ -181,7 +181,7 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 // second decline or one naming the agreed revision is refused.
 func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	t.Parallel()
-	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
+	cp := newControlPlane(t, buildFixtureOptions(t, Options{Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
 		ApprovedBy: agreedOwner, CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
