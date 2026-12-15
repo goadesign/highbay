@@ -86,6 +86,8 @@ type teamServiceFixture struct {
 	wakeErr error
 	// stoppedRepositoryWorker identifies the repository worker whose terminal ended.
 	stoppedRepositoryWorker string
+	// repairStartErr makes an attempted launch fail after the checkout exists.
+	repairStartErr error
 	// saveChoicesErr is returned before an explicit preference takes effect.
 	saveChoicesErr error
 	// validateChoices allows a test to hold the installed-client probe open.
@@ -238,6 +240,9 @@ func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, fo
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "start-repair:"+handle+":"+folder)
+	if f.repairStartErr != nil {
+		return f.repairStartErr
+	}
 	if f.stoppedRepositoryWorker == handle {
 		f.stoppedRepositoryWorker = ""
 	}

@@ -18,6 +18,10 @@ type repositoryWorkTask struct {
 	done   chan struct{}
 }
 
+// repositoryWorkerLaunchFailure tells the owner which setup step failed without
+// exposing coding-agent or terminal diagnostics.
+const repositoryWorkerLaunchFailure = "Highbay prepared the isolated checkout but could not start the coding agent. Check the agent setup before retrying."
+
 // StartTestRepair binds the current dependency block or failed baseline and branch before starting
 // an isolated worker. Repeating Start on the same commit can resume preparation.
 func (c *ControlPlane) StartTestRepair(
@@ -246,8 +250,11 @@ func (c *ControlPlane) repositoryWorkerAction(
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
+	message := repositoryWorkerLaunchFailure
 	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
-	if err == nil {
+	if err != nil {
+		message = isolatedCheckoutFailure(err)
+	} else {
 		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
 		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder, repair.reason().Kind())
 	}
@@ -259,7 +266,7 @@ func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairR
 	c.updateTestRepair(repair.ID, "preparing", func(current *testRepairRecord) {
 		current.State = "working"
 		if err != nil {
-			current.State, current.Message = "setup_failed", "Highbay could not prepare the repair worker. Start the same repair again to retry."
+			current.State, current.Message = "setup_failed", message
 		}
 	})
 	if err != nil {

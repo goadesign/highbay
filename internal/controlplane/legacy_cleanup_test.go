@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -128,8 +129,26 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.ErrorContains(t, err, "check out the migration branch")
 	adoptionTestGit(t, repo, "switch", "main")
 
+	// Local Git rules can block the cleanup checkout after a migration lands.
+	const localAttributes = ".git/info/attributes"
+	writeWorkspaceFiles(t, repo, map[string]string{localAttributes: "# Local checkout rules\n"})
 	started, err := cp.StartLegacyCleanup(user, start)
 	require.NoError(t, err)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	require.NotNil(t, workspace.Migration.Cleanup)
+	assert.Equal(t, started.CleanupID, workspace.Migration.Cleanup.CleanupID)
+	assert.Equal(t, genhighbay.LegacyCleanupState("setup_failed"), workspace.Migration.Cleanup.State)
+	assert.Equal(t, genhighbay.RepairWorkerAction("retry"), workspace.Migration.Cleanup.WorkerAction)
+	assert.Equal(t, new("Git attribute rules blocked the isolated checkout. Review .gitattributes and local Git attribute rules before retrying."), workspace.Migration.Cleanup.Message)
+	assert.Equal(t, migrated, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
+
+	require.NoError(t, os.Remove(filepath.Join(repo, localAttributes)))
+	retried, err := cp.StartLegacyCleanup(user, start)
+	require.NoError(t, err)
+	assert.Equal(t, started.CleanupID, retried.CleanupID)
 	cp.work.wait(checkWork)
 	handle := "cleanup-" + string(started.CleanupID[:24])
 	fixture.mu.Lock()

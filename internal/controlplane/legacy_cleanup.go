@@ -126,8 +126,11 @@ func (c *ControlPlane) prepareLegacyCleanup(ctx context.Context, feature briefRe
 	migration := *feature.Delivery.Migration
 	cleanup := *migration.Cleanup
 	checkout := cleanup.checkout(c.cards.dir, migration)
+	message := repositoryWorkerLaunchFailure
 	err := checkout.create(work, string(cleanup.Base))
-	if err == nil {
+	if err != nil {
+		message = isolatedCheckoutFailure(err)
+	} else {
 		folder := filepath.Join(checkout.Directory, filepath.FromSlash(migration.Prefix))
 		err = c.team.Service.StartLegacyCleanupWorker(work, cleanup.workerHandle(), folder)
 	}
@@ -137,7 +140,7 @@ func (c *ControlPlane) prepareLegacyCleanup(ctx context.Context, feature briefRe
 	if err != nil {
 		otel.Handle(err)
 		c.updateLegacyCleanup(feature, "preparing", func(current *legacyCleanupRecord) {
-			current.State, current.Message = "setup_failed", "Highbay could not prepare cleanup. Start the same cleanup to retry."
+			current.State, current.Message = "setup_failed", message
 		})
 		return
 	}
