@@ -298,9 +298,8 @@ func (c *ControlPlane) serveBuilderWork(
 	case genhighbay.BuilderWorkKindAssigned, genhighbay.BuilderWorkKindRepair, genhighbay.BuilderWorkKindVerifyNow:
 		read, err := c.readBuilderAssignment(ctx, work.held.file)
 		if err != nil {
-			if cancelErr := ctx.Err(); cancelErr != nil {
-				return nil, cancelErr
-			}
+			// An interrupted Git replay returns its recovery instructions
+			// even when the replay reached the caller's deadline.
 			if errors.Is(err, testwriter.ErrSliceReplayInterrupted) {
 				message := "Git stopped while Highbay prepared your working folder."
 				if errors.Is(err, context.DeadlineExceeded) {
@@ -310,6 +309,9 @@ func (c *ControlPlane) serveBuilderWork(
 					" Call get_builder_assignment once more. If Git still cannot prepare your copy," +
 					" use ask_person so the person can check Git and system load on the Highbay machine." +
 					" Read your assignment after they reply."))
+			}
+			if cancelErr := ctx.Err(); cancelErr != nil {
+				return nil, cancelErr
 			}
 			var refused *goa.ServiceError
 			if errors.As(err, &refused) && (refused.Name == "no_build" || refused.Name == "not_found") {
