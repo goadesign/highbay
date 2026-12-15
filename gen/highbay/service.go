@@ -16042,7 +16042,7 @@ func validatejsonLocalDependencyLaunchTransport(value *jsonLocalDependencyLaunch
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
 	}
 	if value.Image != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *value.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *value.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	}
 	if value.Port != nil {
 		if int(*value.Port) < 1 {
@@ -31318,7 +31318,7 @@ func validateLocalDependencyLaunchOriginal(value *LocalDependencyLaunch) (err er
 	if value.Sources == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "value"))
 	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.image", value.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.image", value.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	if value.Port < 1 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.port", value.Port, 1, true))
 	}

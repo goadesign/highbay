@@ -43743,7 +43743,7 @@ components:
                     type: string
                     description: 'Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.'
                     example: "\U0004590D\U0010D5B7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a"
-                    pattern: ^[^@[:space:]]+@sha256:[0-9a-f]{64}$
+                    pattern: ^[^@\x09-\x0d\x20]+@sha256:[0-9a-f]{64}$
                 port:
                     type: integer
                     description: The TCP port in the container that Highbay publishes on loopback.

@@ -49243,7 +49243,7 @@ func ValidateLocalDependencyLaunchRequestBody(body *LocalDependencyLaunchRequest
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
 	}
 	if body.Image != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *body.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	}
 	if body.Port != nil {
 		if *body.Port < 1 {
@@ -49324,7 +49324,7 @@ func validateLocalDependencyLaunchRequestBody(body *LocalDependencyLaunchRequest
 		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
 	}
 	if body.Image != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", *body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", *body.Image, "^[^@\\x09-\\x0d\\x20]+@sha256:[0-9a-f]{64}$"))
 	}
 	if body.Port != nil {
 		if *body.Port < 1 {

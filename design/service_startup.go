@@ -101,7 +101,8 @@ var ServiceLaunch = Type("ServiceLaunch", func() {
 var LocalDependencyLaunch = Type("LocalDependencyLaunch", func() {
 	Description("A local container the verifier starts before the candidate services and removes after the scenario.")
 	Attribute("image", String, "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.", func() {
-		Pattern("^[^@[:space:]]+@sha256:[0-9a-f]{64}$")
+		// Use explicit ASCII whitespace so Go and JSON Schema clients agree.
+		Pattern(`^[^@\x09-\x0d\x20]+@sha256:[0-9a-f]{64}$`)
 	})
 	Attribute("port", Int, "The TCP port in the container that Highbay publishes on loopback.", func() {
 		Minimum(1)
