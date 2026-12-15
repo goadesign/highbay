@@ -558,7 +558,7 @@ func sideDigest(root *os.Root, name string) (_ string, retErr error) {
 }
 
 // fileDigest records the bytes of an already opened file.
-func fileDigest(file *os.File) (string, error) {
+func fileDigest(file io.Reader) (string, error) {
 	hash := sha256.New()
 	if _, err := io.Copy(hash, file); err != nil {
 		return "", err

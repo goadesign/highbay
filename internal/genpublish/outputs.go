@@ -17,6 +17,21 @@ import (
 	"strings"
 )
 
+// Outputs identifies generated files in one immutable module. A Build can
+// compare its own committed records and bytes without trusting an edited copy.
+// The caller keeps the source open through the last call to Owns.
+type Outputs struct {
+	// source opens regular files from the same commit as the output record.
+	source outputSource
+	// files holds the recorded digests, or nil for a pre-record module.
+	files map[string]string
+}
+
+// outputSource opens only regular files, without following links.
+type outputSource interface {
+	OpenFile(string) (io.ReadCloser, error)
+}
+
 // outputRecord identifies the bytes that a later publication may remove.
 type outputRecord struct {
 	// GeneratedBy distinguishes this record from a project file at the same path.
@@ -28,6 +43,39 @@ type outputRecord struct {
 // OutputsPath names the record exchanged with gen/. Callers commit it
 // alongside generated files. It never grants permission to edit side outputs.
 const OutputsPath = "gen/highbay_outputs.json"
+
+// ReadOutputs reads a pinned module's output record for replay and verification.
+// A missing record selects the older header evidence. A malformed record or an
+// unreadable file stops the comparison. The caller owns source and closes it.
+func ReadOutputs(source outputSource) (Outputs, error) {
+	file, err := source.OpenFile(OutputsPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Outputs{source: source}, nil
+	}
+	if err != nil {
+		return Outputs{}, err
+	}
+	files, err := decodeOutputs(file)
+	return Outputs{source: source, files: files}, errors.Join(err, file.Close())
+}
+
+// Owns reports whether the module-relative file still has the bytes Highbay
+// generated in this commit. Missing files and publication records are not
+// generated payloads. An unreadable or nonregular entry fails the comparison.
+func (o Outputs) Owns(name string) (bool, error) {
+	if !generatedPath(name) {
+		return false, nil
+	}
+	file, err := o.source.OpenFile(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	owned, err := ownsOutput(o.files, name, file)
+	return owned, errors.Join(err, file.Close())
+}
 
 // generatedPath excludes publication metadata and paths outside gen/.
 func generatedPath(name string) bool {
@@ -42,8 +90,7 @@ func encodeOutputs(files map[string]string) ([]byte, error) {
 	return append(data, '\n'), err
 }
 
-// readOutputs streams one entry at a time. Only the sorted, unique paths
-// written by this publisher count as evidence that it owns a file.
+// readOutputs opens the published record through held, no-follow handles.
 func readOutputs(root *os.Root) (_ map[string]string, retErr error) {
 	parent, err := openSideDir(root, "gen", false)
 	if err != nil {
@@ -58,6 +105,12 @@ func readOutputs(root *os.Root) (_ map[string]string, retErr error) {
 		return nil, fmt.Errorf("read %s: %w", OutputsPath, err)
 	}
 	defer func() { retErr = errors.Join(retErr, file.Close()) }()
+	return decodeOutputs(file)
+}
+
+// decodeOutputs streams one entry at a time. Only the sorted, unique paths
+// written by this publisher count as evidence that it owns a file.
+func decodeOutputs(file io.Reader) (map[string]string, error) {
 	decoder := json.NewDecoder(file)
 	invalid := fmt.Errorf("%s is not a Highbay output record", OutputsPath)
 	for _, want := range []json.Token{json.Delim('{'), "generated_by", "highbay", "files", json.Delim('{')} {
@@ -94,10 +147,24 @@ func readOutputs(root *os.Root) (_ map[string]string, retErr error) {
 	return outputs, nil
 }
 
+// ownsOutput applies the same ownership rule to a staged publication and
+// to a committed module. Once a record exists, a header alone is insufficient.
+func ownsOutput(previous map[string]string, name string, file io.Reader) (bool, error) {
+	if previous == nil {
+		return legacyOutput(file)
+	}
+	digest, recorded := previous[name]
+	if !recorded {
+		return false, nil
+	}
+	current, err := fileDigest(file)
+	return current == digest, err
+}
+
 // legacyOutput recognizes only Highbay's explicit marker or a Goa header
 // that records Highbay as the generating command. Another generator's files
 // can occupy the same directory, even when they also use Goa.
-func legacyOutput(file *os.File) (bool, error) {
+func legacyOutput(file io.Reader) (bool, error) {
 	reader := bufio.NewReader(file)
 	start, err := reader.ReadSlice('\n')
 	if errors.Is(err, io.EOF) || errors.Is(err, bufio.ErrBufferFull) {
@@ -190,16 +257,9 @@ func (s *genStage) keepUserFiles(root *os.Root, generated map[string][]byte) err
 		if file == nil {
 			return nil
 		}
-		if previous == nil {
-			owned, err := legacyOutput(file)
-			if err != nil || owned {
-				return err
-			}
-		} else if digest, recorded := previous[name]; recorded {
-			current, err := fileDigest(file)
-			if err != nil || current == digest {
-				return err
-			}
+		owned, err := ownsOutput(previous, name, file)
+		if err != nil || owned {
+			return err
 		}
 		info, err := file.Stat()
 		if err != nil {
