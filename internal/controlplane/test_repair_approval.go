@@ -164,7 +164,22 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	if tip != string(repair.Candidate.Commit) {
 		return genhighbay.MakeConflict(errors.New("the repair branch has a newer commit; check that commit before approving"))
 	}
-	return requireCleanRepairWorktree(ctx, worktree)
+	if err := requireCleanRepairWorktree(ctx, worktree); err != nil {
+		return err
+	}
+	paths := make([]string, len(repair.Candidate.ChangedFiles))
+	for i, change := range repair.Candidate.ChangedFiles {
+		paths[i] = change.Path
+	}
+	file, module, err := separateModulePath(ctx, repair.Repo, repair.Prefix, repair.Target.Commit, paths)
+	if err != nil {
+		return err
+	}
+	if file != "" {
+		return genhighbay.MakeUnprocessable(fmt.Errorf("this repair changes %q in the separate Go module at %q; "+
+			"a repair may change only the selected module, so discard it and start again", file, module))
+	}
+	return nil
 }
 
 // admitRepairApproval stores the exact owner's decision before any Git write.

@@ -18,6 +18,7 @@ func TestLegacyCleanupRetiresOnlyUnchangedLegacyFiles(t *testing.T) {
 	files := []string{"backend/cmd/old/main.go", "backend/design/contract.go",
 		"backend/internal/adapter.go", "backend/go.mod", "outside.txt",
 		"backend/.gitignore", "backend/LICENSE.md", "backend/README-legacy.md", "backend/.github/workflows/legacy.yml",
+		"backend/tools/go.mod", "backend/tools/old.go",
 	}
 	for _, name := range files {
 		file := filepath.Join(repo, name)
@@ -48,6 +49,7 @@ func TestLegacyCleanupRetiresOnlyUnchangedLegacyFiles(t *testing.T) {
 		{"retired command documentation", "backend/README-legacy.md", "", false},
 		{"retired command workflow", "backend/.github/workflows/legacy.yml", "", false},
 		{"path outside the selected module", "outside.txt", "outside the selected module", false},
+		{"retired file in a separate module", "backend/tools/old.go", `separate Go module at "tools"`, false},
 		{"edited legacy command", "backend/cmd/old/main.go", "can only delete", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

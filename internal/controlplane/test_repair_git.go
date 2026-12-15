@@ -52,6 +52,10 @@ func (c *ControlPlane) checkedRepairCandidate(
 
 // isolatedCommitChanges classifies both sides of a rename as separate paths.
 // Fast-forwarding this single-parent commit cannot hide intermediate changes.
+// Every path must belong to the selected module. A directory with its own
+// go.mod at base is a separate module: the selected module's tests may
+// compile it through a local replace but never run its own tests, so the
+// commit may import it but not change it.
 func isolatedCommitChanges(
 	ctx context.Context, repo, prefix string, base, commit genhighbay.RepositoryCommit,
 ) ([]*genhighbay.RepairFileChange, error) {
@@ -68,6 +72,7 @@ func isolatedCommitChanges(
 		return nil, errors.New("Git returned an incomplete list of changed files")
 	}
 	changes := make([]*genhighbay.RepairFileChange, 0, len(fields)/2)
+	paths := make([]string, 0, len(fields)/2)
 	for i := 0; i < len(fields); i += 2 {
 		name := fields[i+1]
 		if prefix != "" {
@@ -97,8 +102,68 @@ func isolatedCommitChanges(
 		changes = append(changes, &genhighbay.RepairFileChange{
 			Path: name, Change: change, Category: repairFileCategory(name),
 		})
+		paths = append(paths, name)
+	}
+	file, module, err := separateModulePath(ctx, repo, prefix, base, paths)
+	if err != nil {
+		return nil, err
+	}
+	if file != "" {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"this commit changes %q in the separate Go module at %q; change only the selected module", file, module))
 	}
 	return changes, nil
+}
+
+// separateModulePath returns the first module-relative path that lies in a
+// separate Go module: below a directory with its own go.mod at base. The
+// selected module's tests never run that module's tests, so a repair or
+// cleanup may import it but never change it. Approval applies the same rule to
+// the candidate's saved paths, so the approval control and action always agree.
+// One Git query reads exactly the go.mod paths that could own a changed path.
+// Any answer other than a file or an absent path fails the check.
+func separateModulePath(
+	ctx context.Context, repo, prefix string, base genhighbay.RepositoryCommit, paths []string,
+) (file, module string, err error) {
+	var dirs, manifests []string
+	seen := make(map[string]bool)
+	for _, name := range paths {
+		for dir := path.Dir(name); dir != "." && !seen[dir]; dir = path.Dir(dir) {
+			seen[dir] = true
+			dirs = append(dirs, dir)
+			manifests = append(manifests, string(base)+":"+path.Join(prefix, dir, "go.mod"))
+		}
+	}
+	if len(dirs) == 0 {
+		return "", "", nil
+	}
+	raw, err := runGitReadInput(ctx, repo, strings.Join(manifests, "\x00")+"\x00",
+		"cat-file", "--batch-check=%(objecttype)", "-Z")
+	if err != nil {
+		return "", "", err
+	}
+	records := strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
+	if len(records) != len(dirs) {
+		return "", "", errors.New("Git returned an incomplete list of module manifests")
+	}
+	roots := make(map[string]bool, len(dirs))
+	for i, dir := range dirs {
+		switch records[i] {
+		case "blob":
+			roots[dir] = true
+		case manifests[i] + " missing":
+		default:
+			return "", "", fmt.Errorf("Git returned an unexpected entry for %q", path.Join(dir, "go.mod"))
+		}
+	}
+	for _, name := range paths {
+		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+			if roots[dir] {
+				return name, dir, nil
+			}
+		}
+	}
+	return "", "", nil
 }
 
 // repairFileCategory is shared by the reviewed change list and selection of

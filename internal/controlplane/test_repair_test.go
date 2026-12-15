@@ -61,10 +61,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(module, "service.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
+	writeTree(t, module, map[string]string{"tools/go.mod": "module example.com/tools\n\ngo 1.27\n", "tools/tool.go": "package tools\n"})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Initial repository")
 	earlier := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt")
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt",
+		"backend/tools/go.mod", "backend/tools/tool.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
@@ -346,6 +348,38 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "candidate changed")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+
+	// A repair checked by an earlier build can list a separate module's file.
+	// The approval control and the action refuse it the same way, and the
+	// candidate and its diff stay until the owner discards the repair.
+	cp.mu.Lock()
+	checked, found, err := cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	checkedCandidate := *checked.Candidate
+	widened := checkedCandidate
+	widened.ChangedFiles = append(slices.Clone(checkedCandidate.ChangedFiles),
+		&genhighbay.RepairFileChange{Path: "tools/tool.go", Change: "modified", Category: "production"})
+	checked.Candidate = &widened
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+	const separateModule = `changes "tools/tool.go" in the separate Go module at "tools"`
+	widenedView, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	unavailable, ok := widenedView.TestRepair.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, unavailable.Reason, separateModule)
+	assert.Contains(t, unavailable.Reason, "discard it and start again")
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, separateModule)
+	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	require.NoError(t, err)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	cp.mu.Lock()
+	checked.Candidate = &checkedCandidate
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+
 	notes := filepath.Join(repo, "notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("untracked project notes"), 0o600))
 	merged, err := cp.ApproveTestRepair(user, approval)
