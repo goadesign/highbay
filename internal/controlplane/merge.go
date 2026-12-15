@@ -678,9 +678,9 @@ func mergePathWithin(root, path string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// checkMergeAttributes excludes Git attribute sources before status, merge-tree
-// or checkout can use them to invoke configured commands on candidate content.
-// Configured filters are harmless when there is no attribute selecting them.
+// checkMergeAttributes ensures that status, merge-tree and checkout can read
+// only repository attributes that describe files without selecting commands
+// or changing their contents.
 func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string, commits []string) error {
 	if err := checkMergeAttributesFile(infoPath, "Git's local info/attributes file"); err != nil {
 		return err
@@ -715,31 +715,10 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 		}
 	}
 
-	// Git resolves the glob across all directories without returning unrelated
-	// paths. Omitting exclude options includes ignored, untracked attributes.
-	const attrs = ":(glob,icase)**/.gitattributes"
-	live, err := runMergeGit(ctx, repo, os.DevNull, "", "ls-files", "--cached", "--others", "-z", "--", attrs)
-	if err != nil {
+	if err := checkWorktreeAttributes(ctx, repo); err != nil {
 		return err
 	}
-	if path, _, _ := strings.Cut(live, "\x00"); path != "" {
-		return refuseMergeAttributes(fmt.Sprintf("the worktree or index's %q", path))
-	}
-	empty, err := emptyGitTree(ctx, repo)
-	if err != nil {
-		return err
-	}
-	for _, commit := range commits {
-		paths, err := runMergeGit(ctx, repo, os.DevNull, "", "diff-tree", "-r", "--no-commit-id", "--no-ext-diff", "--no-textconv",
-			"--name-only", "-z", empty, commit, "--", attrs)
-		if err != nil {
-			return err
-		}
-		if path, _, _ := strings.Cut(paths, "\x00"); path != "" {
-			return refuseMergeAttributes(fmt.Sprintf("%q in commit %s", path, commit))
-		}
-	}
-	return nil
+	return checkCommitAttributes(ctx, repo, commits)
 }
 
 // checkMergeAttributesFile permits an absent file or Git's explicit no-rules

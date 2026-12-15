@@ -56,9 +56,13 @@ var _ = Service("orders", func() {
 	module := filepath.Join(repo, "backend")
 	startingVersion := testmodule.MinimumGoaAIGoaVersion
 	starting := testmodule.Snapshot(t, startingVersion, authored)
+	// Repositories may label web assets for their source browser.
+	const attributes = "web/.gitattributes"
+	const metadata = "*.css linguist-generated=false\n"
+	starting[attributes] = metadata
 	writeWorkspaceFiles(t, module, starting)
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file)
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file, "backend/"+attributes)
 	adoptionTestGit(t, repo, "commit", "-m", "Commit starting design")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	team := testTeamBinding()
@@ -108,6 +112,9 @@ var _ = Service("orders", func() {
 	require.True(t, ok)
 	assert.Equal(t, block, target)
 	folder := assignment.Folder
+	actualMetadata, err := os.ReadFile(filepath.Join(folder, attributes))
+	require.NoError(t, err)
+	assert.Equal(t, metadata, string(actualMetadata))
 	// The current Goa release checks example fields, so the repair can
 	// surface the authored example's error after updating dependencies.
 	updated := testmodule.Snapshot(t, updateVersion, authored)
