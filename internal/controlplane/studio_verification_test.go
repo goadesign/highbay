@@ -8,9 +8,7 @@ package controlplane
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -1152,6 +1150,8 @@ func configureStudioGateHighbayProxy(t *testing.T) string {
 	if err := testmodule.SweepStaleSyntheticVersions(origCache, "v0.99.0-test-cp", 24*time.Hour); err != nil {
 		t.Logf("sweep stale synthetic module versions: %v", err)
 	}
+	releaseVersion, err := testmodule.LockSyntheticVersion(origCache, ver)
+	require.NoError(t, err)
 
 	repoRoot, err := filepath.Abs("../..")
 	require.NoError(t, err)
@@ -1188,25 +1188,11 @@ func configureStudioGateHighbayProxy(t *testing.T) string {
 	// only the synthetic module's download and extraction. Cleanup removes
 	// exactly that residue (chmod first: extracted trees are read-only).
 	t.Cleanup(func() {
-		modVerDir := filepath.Join(origCache, "cache", "download", "github.com", "goadesign", "highbay", "@v")
-		for _, ext := range []string{".info", ".lock", ".mod", ".zip", ".ziphash"} {
-			if err := os.Remove(filepath.Join(modVerDir, ver+ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				t.Logf("remove synthetic module cache file: %v", err)
-			}
+		if err := testmodule.RemoveSyntheticVersion(origCache, ver); err != nil {
+			t.Logf("remove synthetic module version: %v", err)
 		}
-		extracted := filepath.Join(origCache, "github.com", "goadesign", "highbay@"+ver)
-		if err := filepath.WalkDir(extracted, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.IsDir() {
-				if chErr := os.Chmod(p, 0o700); chErr != nil {
-					t.Logf("chmod synthetic module tree: %v", chErr)
-				}
-			}
-			return nil
-		}); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			t.Logf("walk synthetic module tree: %v", err)
-		}
-		if err := os.RemoveAll(extracted); err != nil {
-			t.Logf("remove synthetic module tree: %v", err)
+		if err := releaseVersion(); err != nil {
+			t.Logf("release synthetic module version lock: %v", err)
 		}
 	})
 	origProxyBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOPROXY").Output()

@@ -29,11 +29,26 @@ func TestUniqueSyntheticVersion(t *testing.T) {
 	}
 }
 
-// TestSweepStaleSyntheticVersions proves the sweep removes only stale
-// entries for the given prefix, from both the download cache and the
-// extracted trees, and keeps fresh and unrelated entries.
+// TestSweepStaleSyntheticVersions proves the sweep removes a whole stale
+// synthetic version — download files and extracted tree together — only
+// when its exact generated grammar matches and its lifetime owner lock is
+// free. A neighboring prefixed version it did not create survives, a fresh
+// version survives, and a stale version whose owner still holds the lock
+// survives until the lock is released.
 func TestSweepStaleSyntheticVersions(t *testing.T) {
 	cache := t.TempDir()
+	// Surviving trees stay read-only; make them removable for TempDir
+	// cleanup (registered after TempDir, so it runs first).
+	t.Cleanup(func() {
+		if err := filepath.WalkDir(cache, func(p string, d os.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				return os.Chmod(p, 0o700)
+			}
+			return nil
+		}); err != nil {
+			t.Logf("chmod surviving synthetic trees for cleanup: %v", err)
+		}
+	})
 	modVerDir := filepath.Join(cache, "cache", "download", "github.com", "goadesign", "highbay", "@v")
 	require.NoError(t, os.MkdirAll(modVerDir, 0o700))
 	stale := time.Now().Add(-48 * time.Hour)
@@ -41,28 +56,62 @@ func TestSweepStaleSyntheticVersions(t *testing.T) {
 		require.NoError(t, os.WriteFile(path, []byte("x"), 0o600))
 		require.NoError(t, os.Chtimes(path, at, at))
 	}
-	writeAt(filepath.Join(modVerDir, "v0.99.0-test-cp.1-old.info"), stale)
-	writeAt(filepath.Join(modVerDir, "v0.99.0-test-cp.2-new.info"), time.Now())
-	writeAt(filepath.Join(modVerDir, "v0.3.0.info"), stale)
-
 	parent := filepath.Join(cache, "github.com", "goadesign")
-	staleTree := filepath.Join(parent, "highbay@v0.99.0-test-cp.1-old")
-	require.NoError(t, os.MkdirAll(filepath.Join(staleTree, "sub"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(staleTree, "sub", "f.go"), []byte("x"), 0o400))
-	require.NoError(t, os.Chmod(filepath.Join(staleTree, "sub"), 0o500))
-	require.NoError(t, os.Chmod(staleTree, 0o500))
-	require.NoError(t, os.Chtimes(staleTree, stale, stale))
-	freshTree := filepath.Join(parent, "highbay@v0.99.0-test-cp.2-new")
-	require.NoError(t, os.MkdirAll(freshTree, 0o700))
-	require.NoError(t, os.Chmod(freshTree, 0o500))
+	makeTree := func(version string, at time.Time) string {
+		tree := filepath.Join(parent, "highbay@"+version)
+		require.NoError(t, os.MkdirAll(filepath.Join(tree, "sub"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(tree, "sub", "f.go"), []byte("x"), 0o400))
+		require.NoError(t, os.Chmod(filepath.Join(tree, "sub"), 0o500))
+		require.NoError(t, os.Chmod(tree, 0o500))
+		require.NoError(t, os.Chtimes(tree, at, at))
+		return tree
+	}
+
+	// Abandoned owned version: stale files and tree, no lock held.
+	abandoned := "v0.99.0-test-cp.111-0123456789abcdef"
+	writeAt(filepath.Join(modVerDir, abandoned+".info"), stale)
+	writeAt(filepath.Join(modVerDir, abandoned+".zip"), stale)
+	abandonedTree := makeTree(abandoned, stale)
+
+	// Neighboring prefixed version these helpers never created.
+	neighbor := "v0.99.0-test-cp-tools"
+	writeAt(filepath.Join(modVerDir, neighbor+".info"), stale)
+	neighborTree := makeTree(neighbor, stale)
+
+	// Fresh owned version.
+	fresh := "v0.99.0-test-cp.333-0123456789abcdef"
+	writeAt(filepath.Join(modVerDir, fresh+".info"), time.Now())
+	freshTree := makeTree(fresh, time.Now())
+
+	// Stale owned version whose owner is still live.
+	live := "v0.99.0-test-cp.222-0123456789abcdef"
+	writeAt(filepath.Join(modVerDir, live+".info"), stale)
+	liveTree := makeTree(live, stale)
+	release, err := LockSyntheticVersion(cache, live)
+	require.NoError(t, err)
+
+	writeAt(filepath.Join(modVerDir, "v0.3.0.info"), stale)
 
 	require.NoError(t, SweepStaleSyntheticVersions(cache, "v0.99.0-test-cp", time.Hour))
 
-	_, err := os.Stat(filepath.Join(modVerDir, "v0.99.0-test-cp.1-old.info"))
+	_, err = os.Stat(filepath.Join(modVerDir, abandoned+".info"))
 	assert.ErrorIs(t, err, os.ErrNotExist)
-	_, err = os.Stat(staleTree)
+	_, err = os.Stat(abandonedTree)
 	assert.ErrorIs(t, err, os.ErrNotExist)
-	assert.FileExists(t, filepath.Join(modVerDir, "v0.99.0-test-cp.2-new.info"))
-	assert.FileExists(t, filepath.Join(modVerDir, "v0.3.0.info"))
+	assert.FileExists(t, filepath.Join(modVerDir, neighbor+".info"))
+	assert.DirExists(t, neighborTree)
+	assert.FileExists(t, filepath.Join(modVerDir, fresh+".info"))
 	assert.DirExists(t, freshTree)
+	assert.FileExists(t, filepath.Join(modVerDir, live+".info"), "live owner's stale files survive the sweep")
+	assert.DirExists(t, liveTree)
+	assert.FileExists(t, filepath.Join(modVerDir, "v0.3.0.info"))
+
+	// Once the owner releases the lock, the same stale version is
+	// abandoned and the next sweep removes it as a unit.
+	require.NoError(t, release())
+	require.NoError(t, SweepStaleSyntheticVersions(cache, "v0.99.0-test-cp", time.Hour))
+	_, err = os.Stat(filepath.Join(modVerDir, live+".info"))
+	assert.ErrorIs(t, err, os.ErrNotExist)
+	_, err = os.Stat(liveTree)
+	assert.ErrorIs(t, err, os.ErrNotExist)
 }

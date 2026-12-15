@@ -5,7 +5,6 @@
 package testwriter
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -367,6 +366,8 @@ func configureLocalHighbayProxyFrom(t *testing.T, repoRoot string) (string, stri
 	if err := testmodule.SweepStaleSyntheticVersions(origCache, "v0.99.0-test-tw", 24*time.Hour); err != nil {
 		t.Logf("sweep stale synthetic module versions: %v", err)
 	}
+	releaseVersion, err := testmodule.LockSyntheticVersion(origCache, ver)
+	require.NoError(t, err)
 
 	proxyDir := t.TempDir()
 	modVerDir := filepath.Join(proxyDir, "github.com", "goadesign", "highbay", "@v")
@@ -435,25 +436,11 @@ func configureLocalHighbayProxyFrom(t *testing.T, repoRoot string) (string, stri
 	// only the synthetic module's download and extraction. Cleanup removes
 	// exactly that residue (chmod first: extracted trees are read-only).
 	t.Cleanup(func() {
-		modVerDir := filepath.Join(origCache, "cache", "download", "github.com", "goadesign", "highbay", "@v")
-		for _, ext := range []string{".info", ".lock", ".mod", ".zip", ".ziphash"} {
-			if err := os.Remove(filepath.Join(modVerDir, ver+ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				t.Logf("remove synthetic module cache file: %v", err)
-			}
+		if err := testmodule.RemoveSyntheticVersion(origCache, ver); err != nil {
+			t.Logf("remove synthetic module version: %v", err)
 		}
-		extracted := filepath.Join(origCache, "github.com", "goadesign", "highbay@"+ver)
-		if err := filepath.WalkDir(extracted, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.IsDir() {
-				if chErr := os.Chmod(p, 0o700); chErr != nil {
-					t.Logf("chmod synthetic module tree: %v", chErr)
-				}
-			}
-			return nil
-		}); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			t.Logf("walk synthetic module tree: %v", err)
-		}
-		if err := os.RemoveAll(extracted); err != nil {
-			t.Logf("remove synthetic module tree: %v", err)
+		if err := releaseVersion(); err != nil {
+			t.Logf("release synthetic module version lock: %v", err)
 		}
 	})
 	proxy := "file://" + filepath.Join(origCache, "cache", "download") + ",file://" + proxyDir

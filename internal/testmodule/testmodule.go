@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"golang.org/x/mod/modfile"
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -152,29 +153,177 @@ func UniqueSyntheticVersion(prefix string) (string, error) {
 	return fmt.Sprintf("%s.%d-%x", prefix, os.Getpid(), b), nil
 }
 
-// SweepStaleSyntheticVersions removes downloaded and extracted cache
-// entries for synthetic Highbay versions starting with prefix whose files
-// are older than maxAge, so a killed run's residue does not accumulate in
-// the shared cache. Fresh entries and unrelated versions are kept. It is
+// syntheticDownloadExts are the cache/download file suffixes one module
+// version owns, plus this package's own owner-lock suffix.
+var syntheticDownloadExts = []string{".info", ".lock", ".mod", ".zip", ".ziphash", ".ownerlock"}
+
+// syntheticVersionMatches reports whether version is exactly a version
+// UniqueSyntheticVersion generates under prefix: "<prefix>.<pid>-<16 hex
+// digits>". A neighboring cached version that merely shares the prefix
+// (for example "v0.99.0-test-cp-tools") never matches, so the sweep cannot
+// delete a version these helpers did not create.
+func syntheticVersionMatches(version, prefix string) bool {
+	rest, ok := strings.CutPrefix(version, prefix+".")
+	if !ok {
+		return false
+	}
+	pid, hexPart, ok := strings.Cut(rest, "-")
+	if !ok || pid == "" || len(hexPart) != 16 {
+		return false
+	}
+	for _, r := range pid {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	for _, r := range hexPart {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// syntheticLockPath returns the owner-lock file for one synthetic version
+// in the download cache. The helper that published the version holds an
+// exclusive flock on it for its lifetime; acquiring that lock is how the
+// sweep proves the owner is gone (a dead process releases it), which age
+// alone cannot prove — Go's own download lock keeps its old mtime while a
+// long run is live.
+func syntheticLockPath(cacheDir, version string) string {
+	return filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v", version+".ownerlock")
+}
+
+// LockSyntheticVersion takes the lifetime owner lock for one synthetic
+// version and returns the release function. The caller holds it from
+// publication until its cleanup has removed the version; release unlocks
+// and deletes the lock file. trySyntheticLock is the sweep's non-blocking
+// form: it reports whether the lock was acquired (owner gone).
+func LockSyntheticVersion(cacheDir, version string) (func() error, error) {
+	release, acquired, err := trySyntheticLock(cacheDir, version)
+	if err != nil {
+		return nil, err
+	}
+	if !acquired {
+		return nil, fmt.Errorf("synthetic version %s is already owned by a live helper", version)
+	}
+	return release, nil
+}
+
+func trySyntheticLock(cacheDir, version string) (release func() error, acquired bool, err error) {
+	lockPath := syntheticLockPath(cacheDir, version)
+	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
+		return nil, false, err
+	}
+	file, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		if closeErr := file.Close(); closeErr != nil {
+			return nil, false, errors.Join(fmt.Errorf("lock synthetic version owner file: %w", err), closeErr)
+		}
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("lock synthetic version owner file: %w", err)
+	}
+	released := false
+	release = func() error {
+		if released {
+			return nil
+		}
+		released = true
+		var errs []error
+		if err := unix.Flock(int(file.Fd()), unix.LOCK_UN); err != nil {
+			errs = append(errs, err)
+		}
+		if err := file.Close(); err != nil {
+			errs = append(errs, err)
+		}
+		if err := os.Remove(lockPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+		return errors.Join(errs...)
+	}
+	return release, true, nil
+}
+
+// RemoveSyntheticVersion removes exactly one synthetic version's download
+// files and extracted tree from the shared cache (chmod first: extracted
+// trees are read-only). The owner's lock file is not removed here; the
+// lock holder deletes it on release. Missing entries are not an error.
+func RemoveSyntheticVersion(cacheDir, version string) error {
+	var errs []error
+	modVerDir := filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v")
+	for _, ext := range []string{".info", ".lock", ".mod", ".zip", ".ziphash"} {
+		if err := os.Remove(filepath.Join(modVerDir, version+ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	extracted := filepath.Join(cacheDir, "github.com", "goadesign", "highbay@"+version)
+	if err := filepath.WalkDir(extracted, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			if chErr := os.Chmod(p, 0o700); chErr != nil {
+				errs = append(errs, chErr)
+			}
+		}
+		return nil
+	}); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	if err := os.RemoveAll(extracted); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// SweepStaleSyntheticVersions removes whole synthetic versions under
+// prefix whose cache files are all older than maxAge and whose lifetime
+// owner lock is free, so a killed run's residue does not accumulate in the
+// shared cache. Only versions matching UniqueSyntheticVersion's exact
+// grammar are candidates, fresh entries stay, and a version whose owner
+// is still live (lock held) stays however old its files are. It is
 // best-effort: callers log the returned error and continue.
 func SweepStaleSyntheticVersions(cacheDir, prefix string, maxAge time.Duration) error {
 	cutoff := time.Now().Add(-maxAge)
 	var errs []error
+	// Candidate versions and their newest data-file time, from both the
+	// download cache and the extracted trees. The owner-lock file's mtime
+	// never counts: it is the liveness proof below, not age evidence.
+	newest := map[string]time.Time{}
+	note := func(version string, at time.Time) {
+		if syntheticVersionMatches(version, prefix) && at.After(newest[version]) {
+			newest[version] = at
+		}
+	}
 	modVerDir := filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v")
 	if entries, err := os.ReadDir(modVerDir); err == nil {
 		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasPrefix(entry.Name(), prefix) {
+			if entry.IsDir() {
 				continue
 			}
-			info, err := entry.Info()
-			if err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			if info.ModTime().Before(cutoff) {
-				if err := os.Remove(filepath.Join(modVerDir, entry.Name())); err != nil {
-					errs = append(errs, err)
+			name := entry.Name()
+			if strings.HasSuffix(name, ".ownerlock") {
+				// Register the version as a candidate (zero time) so a
+				// lock-only residue is still considered; age below uses
+				// its data files and tree.
+				version := strings.TrimSuffix(name, ".ownerlock")
+				if syntheticVersionMatches(version, prefix) {
+					if _, ok := newest[version]; !ok {
+						newest[version] = time.Time{}
+					}
 				}
+				continue
+			}
+			version := name
+			for _, ext := range syntheticDownloadExts {
+				version = strings.TrimSuffix(version, ext)
+			}
+			if info, err := entry.Info(); err == nil {
+				note(version, info.ModTime())
+			} else {
+				errs = append(errs, err)
 			}
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -183,32 +332,40 @@ func SweepStaleSyntheticVersions(cacheDir, prefix string, maxAge time.Duration) 
 	extractedParent := filepath.Join(cacheDir, "github.com", "goadesign")
 	if entries, err := os.ReadDir(extractedParent); err == nil {
 		for _, entry := range entries {
-			if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "highbay@"+prefix) {
+			if !entry.IsDir() {
 				continue
 			}
-			info, err := entry.Info()
-			if err != nil {
-				errs = append(errs, err)
+			version, ok := strings.CutPrefix(entry.Name(), "highbay@")
+			if !ok {
 				continue
 			}
-			if !info.ModTime().Before(cutoff) {
-				continue
-			}
-			tree := filepath.Join(extractedParent, entry.Name())
-			if err := filepath.WalkDir(tree, func(p string, d fs.DirEntry, err error) error {
-				if err == nil && d.IsDir() {
-					return os.Chmod(p, 0o700)
-				}
-				return nil
-			}); err != nil {
-				errs = append(errs, err)
-			}
-			if err := os.RemoveAll(tree); err != nil {
+			if info, err := entry.Info(); err == nil {
+				note(version, info.ModTime())
+			} else {
 				errs = append(errs, err)
 			}
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		errs = append(errs, err)
+	}
+	for version, at := range newest {
+		if !at.Before(cutoff) {
+			continue
+		}
+		release, acquired, err := trySyntheticLock(cacheDir, version)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if !acquired {
+			continue
+		}
+		if err := RemoveSyntheticVersion(cacheDir, version); err != nil {
+			errs = append(errs, err)
+		}
+		if err := release(); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
 }
