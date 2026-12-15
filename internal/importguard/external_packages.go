@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+
+	"github.com/goadesign/highbay/verify/candidate"
 )
 
 // ExternalMocks reads the Client declarations in the staged module and
@@ -72,11 +74,16 @@ func loadGoPackages(ctx context.Context, dir string, env []string, patterns ...s
 }
 
 // goPackageConfig keeps discovery and type inspection on the same module.
+// Go compiles packages to read their exported types. Use the candidate's
+// flags so inspection can reuse those builds regardless of caller GOFLAGS.
 func goPackageConfig(ctx context.Context, dir string, env []string) *packages.Config {
 	return &packages.Config{
-		Context:    ctx,
-		Dir:        dir,
-		Env:        append(slices.Clone(env), "GOWORK=off", "GOPACKAGESDRIVER=off", "GOTOOLCHAIN=local", "GOFLAGS="),
+		Context: ctx,
+		Dir:     dir,
+		Env: append(slices.Clone(env),
+			"GOWORK=off", "GOPACKAGESDRIVER=off", "GOTOOLCHAIN=local",
+			"GOFLAGS="+candidate.CompileGOFLAGS,
+		),
 		BuildFlags: []string{"-mod=readonly"},
 	}
 }
