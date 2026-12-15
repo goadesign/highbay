@@ -13,6 +13,90 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestResolveAgentWorkerPlacement checks the particular imports that allow
+// an existing project to own a methodless agent's worker.
+func TestResolveAgentWorkerPlacement(t *testing.T) {
+	t.Parallel()
+	const service = "reports"
+	const directory = "services/reports"
+	const command = "cmd/report-worker"
+	const module = "example.com/project"
+	const contract = module + "/gen/reports"
+	const agent = contract + "/agents/summary"
+	const implementation = module + "/services/reports/jobs"
+	full := ProjectServiceSelection{Implementation: directory, Command: command}
+	tests := []struct {
+		name           string
+		selection      ProjectServiceSelection
+		imports        []string
+		implementation string
+		authored       bool
+		diagnostic     string
+	}{
+		{
+			name: "authored implementation subpackage", selection: full, imports: []string{agent, implementation},
+			implementation: directory + "/jobs", authored: true,
+		},
+		{
+			name: "no explicit selection", imports: []string{agent, implementation},
+			implementation: directory + "/jobs", authored: true, diagnostic: "Declare both",
+		},
+		{
+			name: "no explicit command", selection: ProjectServiceSelection{Implementation: directory},
+			imports: []string{agent, implementation}, implementation: directory + "/jobs",
+			authored: true, diagnostic: "Declare both",
+		},
+		{
+			name: "another service's agent", selection: full,
+			imports:        []string{module + "/gen/billing/agents/summary", implementation},
+			implementation: directory + "/jobs", authored: true, diagnostic: "directly import a generated agent package",
+		},
+		{
+			name: "agent auxiliary package", selection: full,
+			imports:        []string{agent + "/specs", implementation},
+			implementation: directory + "/jobs", authored: true, diagnostic: "directly import a generated agent package",
+		},
+		{
+			name: "implementation outside directory", selection: full,
+			imports:        []string{agent, module + "/services/reports-other/jobs"},
+			implementation: directory + "-other/jobs", authored: true, diagnostic: "directly import an authored Go package",
+		},
+		{
+			name: "generated implementation", selection: full, imports: []string{agent, implementation},
+			implementation: directory + "/jobs", diagnostic: "directly import an authored Go package",
+		},
+		{
+			name: "indirect implementation import", selection: full, imports: []string{agent},
+			implementation: directory + "/jobs", authored: true, diagnostic: "directly import an authored Go package",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			locations, newCode, issues := ResolveProjectServiceLocations(
+				map[string]string{service: contract}, ProjectServiceLayout{
+					WorkerAgentPackages: map[string][]string{service: {agent}},
+					Selections:          map[string]ProjectServiceSelection{service: tt.selection},
+					WorkerCode:          func(ProjectPackage) (bool, error) { return tt.authored, nil },
+					Packages: []ProjectPackage{
+						{Directory: command, Name: "main", Imports: tt.imports},
+						{Path: module + "/" + tt.implementation, Directory: tt.implementation, Name: "jobs"},
+					},
+				},
+			)
+			assert.Empty(t, newCode)
+			if tt.diagnostic != "" {
+				assert.ErrorContains(t, issues[service], tt.diagnostic)
+				assert.NotContains(t, locations, service)
+				return
+			}
+			assert.Empty(t, issues)
+			assert.Equal(t, importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: directory, Command: command,
+			}, locations[service])
+		})
+	}
+}
+
 // TestResolveProjectServiceLocationsReservesDeclaredProjectPaths proves that
 // the Architect can place a new service alongside a project-owned command.
 func TestResolveProjectServiceLocationsReservesDeclaredProjectPaths(t *testing.T) {

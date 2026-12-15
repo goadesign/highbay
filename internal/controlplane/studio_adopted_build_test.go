@@ -97,6 +97,158 @@ func TestCommittedServicePackagesKeepThePublishedBytes(t *testing.T) {
 	assert.True(t, managed["orders"], "Build must preserve the same committed digests as proposal evaluation")
 }
 
+// TestAdoptedAgentWorkerKeepsItsCommand follows a worker-only service through
+// the pinned proposal read and real contract generation.
+func TestAdoptedAgentWorkerKeepsItsCommand(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the staged Go generator")
+	}
+	repo := t.TempDir()
+	goMod, _ := studioManifests(t)
+	const worker = "cmd/report-worker"
+	const implementation = "services/reports"
+	const ledgerCommand = "cmd/ledger"
+	const ledgerImplementation = "services/ledger"
+	authored := map[string]string{
+		"design/design.go": `package design
+import (
+	_ "example.com/studiobuild/diagram/model"
+	. "goa.design/goa/v3/dsl"
+)
+var _ = API("reports", func() {})
+`,
+		"services/reports/design/design.go": `package design
+import (
+	ai "goa.design/goa-ai/dsl"
+	. "goa.design/goa/v3/dsl"
+)
+var Reports = Service("reports", func() {
+	ai.Agent("summarizer", "Summarizes reports", func() {})
+})
+`,
+		"services/ledger/design/design.go": `package design
+import . "goa.design/goa/v3/dsl"
+var Ledger = Service("ledger", func() { Method("ping", func() {}) })
+`,
+		"diagram/model/model.go": `package model
+import (
+	ledger "example.com/studiobuild/services/ledger/design"
+	reports "example.com/studiobuild/services/reports/design"
+	. "goa.design/model/dsl"
+)
+var _ = Design("Reports", "Report worker.", func() {
+	SoftwareSystem("Reports", "Publishes summaries.", func() {
+		Key("reports_system")
+		Container(reports.Reports, "Summarizes reports.", func() {
+			Key("reports")
+			Prop("implementationPackage", "services/reports")
+			Prop("commandPackage", "cmd/report-worker")
+		})
+		Container(ledger.Ledger, "Records ledger entries.", func() {
+			Key("ledger")
+			Prop("implementationPackage", "services/ledger")
+			Prop("commandPackage", "cmd/ledger")
+		})
+	})
+})
+`,
+		"docs/design/index.md": "# Reports\n\n@service:reports summarizes reports.\n@service:ledger records entries.\n",
+	}
+	authored["go.mod"] = goMod + "\nrequire goa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n"
+	tidied := testmodule.Tidy(t, authored)
+	delete(authored, "go.mod")
+	manifests := map[string]string{"go.mod": tidied["go.mod"], "go.sum": tidied["go.sum"]}
+	files := maps.Clone(authored)
+	maps.Copy(files, manifests)
+	files[worker+"/main.go"] = `package main
+import (
+	"example.com/studiobuild/gen/reports/agents/summarizer"
+	"example.com/studiobuild/services/reports/jobs"
+)
+func main() { jobs.Prepare(summarizer.Definition()) }
+`
+	files[implementation+"/jobs/jobs.go"] = "package jobs\n\nfunc Prepare[T any](_ T) {}\n"
+	files[ledgerImplementation+"/ledger.go"] = `package ledger
+import (
+	"context"
+	"example.com/studiobuild/gen/ledger"
+)
+type Service struct{}
+func (Service) Ping(context.Context) error { return nil }
+var _ ledger.Service = Service{}
+`
+	files[ledgerCommand+"/main.go"] = `package main
+import (
+	"example.com/studiobuild/gen/ledger"
+	impl "example.com/studiobuild/services/ledger"
+)
+func main() { var _ ledger.Service = impl.Service{} }
+`
+	files["eval/go.mod"] = "module example.com/studiobuild/eval\n\ngo 1.27.3\n"
+	writeWorkspaceFiles(t, repo, files)
+	require.NoError(t, initCommittedFixtureGit(repo))
+	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	cp := newControlPlane(t, Options{WorkspaceDir: repo, BuildCacheDir: testmodule.CompilerCache(t)})
+	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
+		Authored: authored, Manifests: manifests,
+	})
+	require.NoError(t, err)
+	require.NoError(t, cp.resolveProposalServices(t.Context(), repo, "", commit, evaluated))
+	want := importguard.ServiceLocation{
+		Composition: importguard.ProjectComposition, Implementation: implementation, Command: worker,
+	}
+	assert.Equal(t, want, evaluated.ServiceLocations["reports"], "%+v", evaluated.Diagnostics)
+	assert.Equal(t, ledgerCommand, evaluated.ServiceLocations["ledger"].Command)
+	assert.Empty(t, evaluated.NewServiceCode)
+
+	root, err := os.OpenRoot(repo)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	snapshot, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), repo, root)
+	require.NoError(t, err)
+	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
+		Files: snapshot, Source: designeval.SourceFromRoot(root),
+	})
+	require.NoError(t, err)
+	inventory, err := importguard.ParseInventory(generated[importguard.InventoryPath])
+	require.NoError(t, err)
+	assert.Equal(t, want, inventory.Locations()["reports"])
+	assert.Contains(t, generated, "gen/reports/agents/summarizer/agent.go")
+	assert.NotContains(t, generated, worker+"/main.go")
+
+	t.Run("Build rechecks existing worker ownership on the new base", func(t *testing.T) {
+		saved := maps.Clone(authored)
+		maps.Copy(saved, manifests)
+		design, err := cp.cards.prepareDesignCommit(t.Context(), saved)
+		require.NoError(t, err)
+		revision := storedRevision{
+			designCommit: design.commit,
+			designDeps:   evaluated.DesignDeps,
+			systemEval:   evaluated,
+			madeFrom:     &madeFromSnapshot{ProjectCommit: commit},
+		}
+		generatedOnly := commitStudioMutation(t, repo, commit, "generated-jobs", map[string]string{
+			implementation + "/jobs/jobs.go": "// Code generated by a tool; DO NOT EDIT.\n\npackage jobs\n\nfunc Prepare[T any](_ T) {}\n",
+		})
+		_, _, err = cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceStarterLayout,
+			repo, "", generatedOnly, 1, 1, buildFile{})
+		assert.ErrorContains(t, err, "must directly import an authored Go package")
+
+		for _, existing := range []struct{ name, main, source string }{
+			{"worker", worker + "/main.go", implementation + "/jobs/jobs.go"},
+			{"ledger", ledgerCommand + "/main.go", ledgerImplementation + "/ledger.go"},
+		} {
+			t.Run("removed "+existing.name, func(t *testing.T) {
+				withoutMain := commitStudioDeletion(t, repo, commit, "remove-"+existing.name+"-main", existing.main)
+				withoutService := commitStudioDeletion(t, repo, withoutMain, "remove-"+existing.name, existing.source)
+				_, _, err := cp.synthesizeBuildTargetBase(t.Context(), revision, testSourceStarterLayout,
+					repo, "", withoutService, 1, 1, buildFile{})
+				assert.ErrorContains(t, err, "is missing from this project commit")
+			})
+		}
+	})
+}
+
 // adoptedStudioBuildProject commits a C4 design and its existing application
 // before the Architect proposes a change. Verification already has a suite.
 func adoptedStudioBuildProject(t *testing.T, configure ...func(*Options)) (

@@ -28,6 +28,9 @@ type (
 		Directory string
 		Name      string
 		Imports   []string
+		// SourceFiles lists the selected application source files for packages
+		// a main imports, relative to the project module.
+		SourceFiles []string
 	}
 
 	// ProjectServiceLayout contains the repository's Go package imports and
@@ -36,6 +39,10 @@ type (
 		Packages   []ProjectPackage
 		Managed    map[string]bool
 		Selections map[string]ProjectServiceSelection
+		// WorkerAgentPackages supplies generated roots for authored zero-method services.
+		WorkerAgentPackages map[string][]string
+		// WorkerCode reads implementation evidence from the same tree as Packages.
+		WorkerCode func(ProjectPackage) (bool, error)
 		// Published records keys and locations in the pinned generated inventory.
 		Published map[string]importguard.ServiceLocation
 		// Occupied reads entries at a validated new location. True marks a
@@ -84,6 +91,18 @@ func ResolveProjectServiceLocations(
 			continue
 		}
 		links := servicePackageLinks(project.Packages, key, contracts[key], selection.Implementation)
+		if roots := project.WorkerAgentPackages[key]; len(roots) > 0 {
+			location, found, err := adoptedAgentWorkerLocation(key, roots, links, project, selection)
+			if found {
+				projectCommands = true
+				if err != nil {
+					issues[key] = err
+				} else {
+					locations[key] = location
+				}
+				continue
+			}
+		}
 		if len(links) == 0 {
 			unresolved = append(unresolved, key)
 			continue
@@ -257,6 +276,68 @@ func selectedPackageLinks(links []servicePackageLink, selection ProjectServiceSe
 	return selected
 }
 
+// adoptedAgentWorkerLocation recognizes mains that directly import an agent
+// package for this service. It also checks an explicitly selected main that
+// has no ordinary contract link, so an existing command cannot count as new
+// code merely because it lacks the required agent import.
+func adoptedAgentWorkerLocation(
+	key string, roots []string, links []servicePackageLink,
+	project ProjectServiceLayout, selection ProjectServiceSelection,
+) (importguard.ServiceLocation, bool, error) {
+	var found, selectedMain bool
+	var command *ProjectPackage
+	for i := range project.Packages {
+		pkg := &project.Packages[i]
+		if pkg.Name != "main" {
+			continue
+		}
+		selectedMain = selectedMain || pkg.Directory == selection.Command
+		if slices.ContainsFunc(roots, func(root string) bool {
+			return slices.Contains(pkg.Imports, root)
+		}) {
+			found = true
+			if pkg.Directory == selection.Command {
+				command = pkg
+			}
+		}
+	}
+	if !found && (!selectedMain || len(selectedPackageLinks(links, selection)) > 0) {
+		return importguard.ServiceLocation{}, false, nil
+	}
+	if selection.Implementation == "" || selection.Command == "" {
+		return importguard.ServiceLocation{}, true, fmt.Errorf(
+			`Select the existing worker for service %q in its Model container. `+
+				`Declare both implementationPackage and commandPackage.`, key,
+		)
+	}
+	if command == nil {
+		return importguard.ServiceLocation{}, true, fmt.Errorf(
+			"command %q must directly import a generated agent package for service %q", selection.Command, key,
+		)
+	}
+	for _, pkg := range project.Packages {
+		withinImplementation := pkg.Directory == selection.Implementation ||
+			strings.HasPrefix(pkg.Directory, selection.Implementation+"/")
+		if !withinImplementation || pkg.Name == "main" || !slices.Contains(command.Imports, pkg.Path) {
+			continue
+		}
+		authored, err := project.WorkerCode(pkg)
+		if err != nil {
+			return importguard.ServiceLocation{}, true, err
+		}
+		if authored {
+			return importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: selection.Implementation,
+				Command: selection.Command,
+			}, true, nil
+		}
+	}
+	return importguard.ServiceLocation{}, true, fmt.Errorf(
+		"command %q for service %q must directly import an authored Go package in %q",
+		selection.Command, key, selection.Implementation,
+	)
+}
+
 // planAdoptedProject resolves existing service locations before planning
 // generated clients. The service package path comes from Goa's name scope.
 func (g *c4Generation) planAdoptedProject(
@@ -275,6 +356,13 @@ func (g *c4Generation) planAdoptedProject(
 			return err
 		}
 		toResolve[key] = contract.Path
+	}
+	if len(toResolve) > 0 {
+		agents, err := workerAgentPackages(plan, g.root, slices.Collect(maps.Values(g.services)))
+		if err != nil {
+			return err
+		}
+		project.WorkerAgentPackages = agents
 	}
 	resolved, _, issues := ResolveProjectServiceLocations(toResolve, project)
 	for _, key := range slices.Sorted(maps.Keys(issues)) {

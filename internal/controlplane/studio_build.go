@@ -699,16 +699,28 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 				return "", nil, err
 			}
 			project.Selections = combined.ServiceSelections
-			resolved, _, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
+			resolved, newCode, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
 			for _, key := range slices.Sorted(maps.Keys(issues)) {
 				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
 					"Ask the Architect to refresh and revise the Agreement before building. %w", issues[key],
 				))
 			}
-			if locations != nil && !maps.Equal(locations, resolved) {
-				return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
-					"The project's service locations changed after Agreement. Ask the Architect to refresh the design and propose a revision before building.",
-				))
+			if locations != nil {
+				// Equal paths can conceal that an agreed service was removed
+				// and the same directories now qualify for new code.
+				for _, key := range newCode {
+					if !slices.Contains(revision.systemEval.NewServiceCode, key) {
+						return "", nil, genhighbay.MakeDesignChangedOutside(fmt.Errorf(
+							"The agreed implementation for service %q is missing from this project commit. Ask the Architect to refresh the design and propose a revision before building.",
+							key,
+						))
+					}
+				}
+				if !maps.Equal(locations, resolved) {
+					return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
+						"The project's service locations changed after Agreement. Ask the Architect to refresh the design and propose a revision before building.",
+					))
+				}
 			}
 			locations = resolved
 		}

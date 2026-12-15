@@ -69,6 +69,15 @@ can name a package that a main imports together with the exact Goa service
 contract. `Prop("commandPackage", "cmd/order-api")` selects a command when
 several match.
 
+For a Goa service that declares an agent and has zero methods, the Architect
+can adopt an existing worker by setting both properties in its Model container.
+The command must directly import one of that service's generated agent packages
+and a hand-written Go package inside the named implementation directory.
+For example, `Prop("implementationPackage", "services/reports")` and
+`Prop("commandPackage", "cmd/report-worker")` can select a worker that imports
+the generated report agent and `services/reports/jobs`. The implementation
+directory itself may contain only subpackages.
+
 When any existing command belongs to the project, the Architect names both
 directories for a service that has no code yet. The same rule applies to a
 populated Go module with no linked commands. The proposal shows the reserved
