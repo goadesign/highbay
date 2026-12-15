@@ -50,8 +50,8 @@ type (
 		Err error
 	}
 
-	// stagedOnlyError reports that replacing the copy's index would drop the
-	// staged entries of paths, which match neither HEAD nor the new tree.
+	// stagedOnlyError names staged entries that a reset or replacement
+	// of the working copy's index would discard.
 	stagedOnlyError struct {
 		paths []string
 	}
@@ -77,8 +77,7 @@ var gitFlags = []string{"--no-optional-locks", "--no-replace-objects", "-c", "co
 
 // Error names the first path whose staged entries would be dropped.
 func (e *stagedOnlyError) Error() string {
-	return "the working copy's index stages entries for " + stagedOnlyNames(e.paths) +
-		" that match neither HEAD nor the tree about to replace the index"
+	return "replacing the working copy's index would discard staged work for " + ShownStagedPaths(e.paths)
 }
 
 // Error returns the underlying failure's text.
@@ -250,7 +249,7 @@ func commitTree(
 		if len(staged) > 0 {
 			return &AuthorError{Finding: Finding{Kind: FindingWorkingCopy, Message: fmt.Sprintf(
 				"Git's index in your working copy stages entries for %s that match neither the last commit on %s nor the files Highbay is about to record, and recording replaces the index. Highbay recorded nothing. Inspect the staged versions and save any you need, reconcile them with your files, and report again.",
-				stagedOnlyNames(staged), ShownBranch(branch))}}
+				ShownStagedPaths(staged), ShownBranch(branch))}}
 		}
 		return publishIndex(ctx, wc, false, []string{"read-tree", created}, func() error {
 			if _, err := wc.git(ctx, wc.dir, nil, "update-ref", ref, created, checkedTip); err != nil {
@@ -353,25 +352,29 @@ func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string, withFiles
 	})
 }
 
-// resetFilesToHead sets the copy's index entries for files, each a path HEAD
-// does not hold as a folder, to HEAD's, under the index lock. A path-wide
-// reset also replaces entries below a path, so an entry staged below one of
-// files is refused first with a *stagedOnlyError, changing nothing.
-func resetFilesToHead(ctx context.Context, wc WorkingCopy, files []string) error {
+// resetFilesToHead restores the named index entries under the index lock.
+// Git removes staged children of any path it resets. Restoring a tracked
+// file also removes a staged file in place of its parent directory, which
+// a diff limited to the restored paths would miss.
+func resetFilesToHead(
+	ctx context.Context, wc WorkingCopy, files []string, inHead map[string]bool,
+) error {
 	return reserveIndex(wc, func() error {
-		raw, err := indexChanges(ctx, wc, "HEAD", files...)
+		raw, err := indexChanges(ctx, wc, "HEAD")
 		if err != nil {
 			return err
 		}
-		var below []string
+		var conflicts []string
 		for name := range strings.SplitSeq(strings.TrimSuffix(raw, "\x00"), "\x00") {
-			if slices.ContainsFunc(files, func(file string) bool { return strings.HasPrefix(name, file+"/") }) &&
-				(len(below) == 0 || below[len(below)-1] != name) {
-				below = append(below, name)
+			for _, file := range files {
+				if strings.HasPrefix(name, file+"/") || inHead[file] && strings.HasPrefix(file, name+"/") {
+					conflicts = append(conflicts, name)
+					break
+				}
 			}
 		}
-		if len(below) > 0 {
-			return &stagedOnlyError{paths: below}
+		if len(conflicts) > 0 {
+			return &stagedOnlyError{paths: slices.Compact(conflicts)}
 		}
 		return publishIndex(ctx, wc, true, append([]string{"--literal-pathspecs", "reset", "--quiet", "HEAD", "--"}, files...), nil)
 	})
@@ -408,26 +411,9 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, treeish string) ([]str
 // indexChanges lists the NUL-separated paths the index changes from treeish.
 // Both ends of a rename and submodule revisions hidden by .gitmodules must
 // count before replacing the index or resetting any of its entries.
-func indexChanges(
-	ctx context.Context, wc WorkingCopy, treeish string, paths ...string,
-) (string, error) {
-	args := []string{
-		"--literal-pathspecs", "diff-index", "--cached", "--no-renames",
-		"--ignore-submodules=none", "--name-only", "-z", treeish, "--",
-	}
-	return wc.git(ctx, wc.dir, nil, append(args, paths...)...)
-}
-
-// stagedOnlyNames names the first path a refusal lists and how many more.
-func stagedOnlyNames(paths []string) string {
-	switch len(paths) {
-	case 1:
-		return ShownName(paths[0])
-	case 2:
-		return ShownName(paths[0]) + " and 1 other path"
-	default:
-		return fmt.Sprintf("%s and %d other paths", ShownName(paths[0]), len(paths)-1)
-	}
+func indexChanges(ctx context.Context, wc WorkingCopy, treeish string) (string, error) {
+	return wc.git(ctx, wc.dir, nil, "diff-index", "--cached", "--no-renames",
+		"--ignore-submodules=none", "--name-only", "-z", treeish, "--")
 }
 
 // commitTreeWithHook commits tree onto ref (a full refs/heads/<branch> name)

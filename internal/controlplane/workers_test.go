@@ -388,7 +388,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 		Branch: "highbay/tests-1", Operation: "none", Uncommitted: []string{"eval/a_test.go"}, UncommittedCount: 1,
 		StagedOnly: []string{"eval/a_test.go", "eval/b_test.go"},
 	}, "get_test_writer_assignment")
-	assert.Contains(t, testsStaged.Message, "Git's index stages entries for 'eval/a_test.go' and 1 other path that match neither the last commit on 'highbay/tests-1' nor the files Highbay would commit there before moving the copy to highbay/tests-2")
+	assert.Contains(t, testsStaged.Message, "Switching to highbay/tests-2 would discard staged work for 'eval/a_test.go' and 1 other path. Highbay kept the copy on 'highbay/tests-1'.")
 	assert.Contains(t, testsStaged.Message, "Inspect the staged versions and save any you need, reconcile them with your files, then call get_test_writer_assignment again.")
 	assert.NotContains(t, testsStaged.Message, "git add")
 	assert.NotContains(t, testsStaged.Message, "Return your copy")

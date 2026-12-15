@@ -52,8 +52,7 @@ type (
 		// ConflictPaths are the repository paths that conflicted in commit replay.
 		ConflictPaths []string
 		// StagedOnly lists, in Git's order, the paths whose staged entries
-		// match neither HEAD nor the tree Join was about to install. Join
-		// refused rather than drop them, and changed no branch.
+		// a reset or branch switch would discard. Join left them intact.
 		StagedOnly []string
 	}
 
@@ -136,6 +135,19 @@ func ShownName(name string) string {
 		return "a name that is not shown"
 	}
 	return shquote.Quote(name)
+}
+
+// ShownStagedPaths formats a nonempty list of staged paths for a refusal.
+// The worker sees one safely quoted name and the number of other paths.
+func ShownStagedPaths(paths []string) string {
+	switch len(paths) {
+	case 1:
+		return ShownName(paths[0])
+	case 2:
+		return ShownName(paths[0]) + " and 1 other path"
+	default:
+		return fmt.Sprintf("%s and %d other paths", ShownName(paths[0]), len(paths)-1)
+	}
 }
 
 // ShownBranch formats a checked-out branch name for prose in a refusal message
@@ -643,8 +655,8 @@ func (w WorkingCopy) ignoredTesterFiles(ctx context.Context, prefix string) ([]s
 // never enter a leftover commit. It never follows a symbolic link in a leading
 // path component out of the working copy. A side file that HEAD holds as a
 // folder is project content and stays as it is. The side files' index entries
-// are reset in one step under the index lock, which first refuses an entry
-// staged below one of them with a *stagedOnlyError, changing nothing.
+// are reset in one step under the index lock. A staged parent or child
+// that would be lost stops the reset with a *stagedOnlyError.
 func (w WorkingCopy) restoreTestsGenerated(ctx context.Context) error {
 	relProject, err := filepath.Rel(w.dir, w.project)
 	if err != nil {
@@ -668,7 +680,7 @@ func (w WorkingCopy) restoreTestsGenerated(ctx context.Context) error {
 		// An empty pathspec would reset the whole index.
 		return nil
 	}
-	if err := resetFilesToHead(ctx, w, files); err != nil {
+	if err := resetFilesToHead(ctx, w, files, inHead); err != nil {
 		return err
 	}
 	for _, p := range files {

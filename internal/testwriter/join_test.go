@@ -351,17 +351,17 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 	}
 }
 
-// TestJoinKeepsEntriesStagedBelowGeneratedSideFiles resets only the exact
-// generated side files. An entry staged below one of them, with no folder in
-// the working tree, stops Join before any write; a side file that HEAD holds
-// as a folder is left alone, even when all of them are folders.
-func TestJoinKeepsEntriesStagedBelowGeneratedSideFiles(t *testing.T) {
+// TestJoinKeepsStagedPathsAroundGeneratedFiles checks that restoring a
+// generated file never drops a staged parent or child. A generated name
+// that HEAD holds as a folder stays untouched.
+func TestJoinKeepsStagedPathsAroundGeneratedFiles(t *testing.T) {
 	t.Parallel()
 	const child = "eval/AGENTS_QUICKSTART.md/private.txt"
 	const link = "eval/AGENTS_QUICKSTART.md/vendor"
 	repo, _ := newProject(t, map[string]string{
-		"eval/acceptance/a_test.go": "package acceptance // A\n",
-		".gitmodules":               "[submodule \"vendor\"]\n\tpath = " + link + "\n\tignore = all\n",
+		"eval/" + designeval.StoryTestsPath: "package design\n",
+		"eval/acceptance/a_test.go":         "package acceptance // A\n",
+		".gitmodules":                       "[submodule \"vendor\"]\n\tpath = " + link + "\n\tignore = all\n",
 	})
 	base := runGit(t, repo, "rev-parse", "HEAD")
 	tw, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), base)
@@ -376,6 +376,18 @@ func TestJoinKeepsEntriesStagedBelowGeneratedSideFiles(t *testing.T) {
 	assert.Equal(t, []string{child, link}, facts.StagedOnly)
 	assert.Equal(t, base, runGit(t, tw.Dir(), "rev-parse", ":"+link))
 	assert.Equal(t, blob, runGit(t, tw.Dir(), "rev-parse", ":"+child))
+	assert.Equal(t, "highbay/tests-1", runGit(t, tw.Dir(), "branch", "--show-current"))
+	assert.Equal(t, base, runGit(t, repo, "rev-parse", "highbay/tests-1"))
+
+	// The working tree still has the Story table. Restoring that tracked
+	// file in the index would replace its staged parent with a directory.
+	runGit(t, tw.Dir(), "update-index", "--force-remove", "--", child, link)
+	runGit(t, tw.Dir(), "update-index", "--add", "--replace", "--cacheinfo", "100644,"+blob+",eval/design")
+	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, base, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{"eval/design"}, facts.StagedOnly)
+	assert.Equal(t, blob, runGit(t, tw.Dir(), "rev-parse", ":eval/design"))
 	assert.Equal(t, "highbay/tests-1", runGit(t, tw.Dir(), "branch", "--show-current"))
 	assert.Equal(t, base, runGit(t, repo, "rev-parse", "highbay/tests-1"))
 
