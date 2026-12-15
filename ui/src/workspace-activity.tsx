@@ -1,7 +1,7 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  agentActivityRestartLabel, agentActivityTone, agentReportHistoryLine, agentReportLabel, agentReportLine, agentReportStep,
+  agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   selectActivityRows,
 } from "./domain/activity";
 import {
@@ -396,7 +396,7 @@ function describeAgent(
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
     : state.type === "idle" ? "Finished"
-    : state.type === "reported" ? agentReportLine(state.value.last_report, subject, props.changes, serviceTitles)
+    : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, false, props.changes, serviceTitles)
     : {
     starting: "Starting…",
     waiting_to_open: "Waiting to open your request",
@@ -435,7 +435,7 @@ function describeAgent(
   // A checklist that is not live names why it is shown: between steps, or
   // the dated report it came from.
   const checklistStatus = steps.length === 0 ? undefined
-    : state.type === "reported" ? agentReportLabel(state.value.last_report, subject, props.changes, serviceTitles)
+    : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, true, props.changes, serviceTitles)
     : state.type === "current" && state.value.status === "between_steps" ? detail : undefined;
   const message = latest === undefined ? undefined : {
     text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),

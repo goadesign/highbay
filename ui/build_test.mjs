@@ -4987,12 +4987,20 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(guideWork?.state, guideState);
   assert.deepEqual(stageAgents.map(({ handle }) => handle), [guideRole.handle], "the panel says the Architect's work is on the page");
   assert.equal(backgroundWork.length, 0);
-  for (const html of [
-    renderToStaticMarkup(React.createElement(ArchitectWork, { work: guideWork, showChecklist: true })),
-    renderToStaticMarkup(React.createElement(ArchitectWorkSummary, { work: guideWork })),
-  ]) {
-    assert.match(html, /Last report [^<·]+ · Draft the design \(2 of 2\)/);
-  }
+  // Above its checklist the card dates the report once; the checklist shows the step.
+  const card = renderToStaticMarkup(React.createElement(ArchitectWork, { work: guideWork, showChecklist: true }));
+  assert.match(card, /<p>Last report [^<·]+<\/p>/);
+  assert.equal(card.split("Draft the design").length, 2, "the current step appears once");
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWork, { work: guideWork })),
+    /<p>Last report [^<·]+ · Draft the design \(2 of 2\)<\/p>/, "without a checklist the line names the step");
+  // The phone summary gives the date its own line, so the step keeps the full width.
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWorkSummary, { work: guideWork })),
+    /<strong>Architect<\/strong><span>Last report [^<·]+<\/span><span>Draft the design \(2 of 2\)<\/span>/);
+  const headlineGuide = { ...guideWork, state: { type: "reported", value: { last_report: { ...guideState.value.last_report, steps: [] } } } };
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWork, { work: headlineGuide, showChecklist: true })),
+    /<p>Last report [^<·]+ · Reviewing delivery options<\/p>/, "a report without steps names its headline");
+  assert.match(renderToStaticMarkup(React.createElement(ArchitectWorkSummary, { work: headlineGuide })),
+    /<span>Last report [^<·]+<\/span><span>Reviewing delivery options<\/span>/);
 
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.

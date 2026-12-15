@@ -90,15 +90,33 @@ export function agentReportHistoryLine(
   return `Stopped · ${agentReportLine(state.value.last_report.value, scope, changes, services)}`;
 }
 
-// agentReportLine dates one saved report and names its step, in every place
-// that shows the report.
-export function agentReportLine(
+// agentReportLine dates one saved report and names its step, where no
+// checklist beside it shows that step.
+function agentReportLine(
   report: AgentReport, scope: WorkspaceActivity["subject"],
   changes: readonly ChangeTitle[] = [], services?: ReadonlyMap<string, string>,
 ): string {
+  return `${agentReportLabel(report, scope, changes, services)} · ${agentReportStepLine(report)}`;
+}
+
+// agentReportHeading is the line every view puts above a saved report's
+// checklist: the report's time alone when the checklist it heads has steps,
+// which already show the step, and its time and step otherwise.
+export function agentReportHeading(
+  report: AgentReport, scope: WorkspaceActivity["subject"], checklist: boolean,
+  changes: readonly ChangeTitle[] = [], services?: ReadonlyMap<string, string>,
+): string {
+  return checklist && report.steps.length > 0
+    ? agentReportLabel(report, scope, changes, services)
+    : agentReportLine(report, scope, changes, services);
+}
+
+// agentReportStepLine names the step a saved report was on and its place in
+// the checklist, or the report's headline when it has no steps.
+export function agentReportStepLine(report: AgentReport): string {
   const step = agentReportStep(report);
   const count = step.count === undefined ? "" : ` (${step.count})`;
-  return `${agentReportLabel(report, scope, changes, services)} · ${step.title ?? report.headline}${count}`;
+  return `${step.title ?? report.headline}${count}`;
 }
 
 // agentReportLabel dates one saved report. It names earlier work when the

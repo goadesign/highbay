@@ -37267,8 +37267,14 @@ if (!(state.type !== "stopped" || state.value.last_report.type === "none"))
 return "Stopped \xB7 ".concat(agentReportLine(state.value.last_report.value, scope, changes, services));
 }
 function agentReportLine(report, scope, changes = [], services) {
+return "".concat(agentReportLabel(report, scope, changes, services), " \xB7 ").concat(agentReportStepLine(report));
+}
+function agentReportHeading(report, scope, checklist, changes = [], services) {
+return checklist && report.steps.length > 0 ? agentReportLabel(report, scope, changes, services) : agentReportLine(report, scope, changes, services);
+}
+function agentReportStepLine(report) {
 let step = agentReportStep(report), count3 = step.count === void 0 ? "" : " (".concat(step.count, ")");
-return "".concat(agentReportLabel(report, scope, changes, services), " \xB7 ").concat(step.title ?? report.headline).concat(count3);
+return "".concat(step.title ?? report.headline).concat(count3);
 }
 function agentReportLabel(report, scope, changes = [], services) {
 let subject = report.subject, where = "";
@@ -117818,7 +117824,7 @@ let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRest
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
-), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" && state.value.last_report.steps.length > 0 ? agentReportLabel(state.value.last_report, scope, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
+), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
@@ -122537,7 +122543,7 @@ id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || agents.state.restartRole,
 onClick: () => void agents.restartTerminal(role)
-} : void 0, history = agentReportHistoryLine(state, subject, props.changes, serviceTitles), detail = state.type === "stopped" ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped" : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : {
+} : void 0, history = agentReportHistoryLine(state, subject, props.changes, serviceTitles), detail = state.type === "stopped" ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped" : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !1, props.changes, serviceTitles) : {
 starting: "Starting\u2026",
 waiting_to_open: "Waiting to open your request",
 reading: "Reading your request",
@@ -122557,7 +122563,7 @@ offline: "Sent \xB7 Project channel is offline",
 blocked: "Sent \xB7 Waiting to be read",
 working: "Sent \xB7 Waiting to be read",
 read: void 0
-}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportLabel(state.value.last_report, subject, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
+}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
 text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
 onOpen: () => agents.focusChannelMessage(latest.id)
 }, compose = {
@@ -123626,19 +123632,23 @@ return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("section", { className: "a
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("h2", { children: "Architect" }),
 onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled: onMessage.disabled, onClick: onMessage.open, children: "Message" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { children: architectStep(work) }),
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { children: architectStep(work, showChecklist) }),
 showChecklist ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(ProgressChecklist, { steps, milestones: work.role.milestones, label: "Architect checklist", animate: working }) : null,
 onTerminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled: onTerminal.disabled, onClick: (event) => onTerminal.toggle(event.currentTarget), children: onTerminal.open ? "Close terminal" : "Open terminal" }) })
 ] });
 }
 function ArchitectWorkSummary({ work }) {
+let { state, subject } = work;
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("p", { className: "architect-work-summary", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("strong", { children: "Architect" }),
-/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: architectStep(work) })
+state.type === "reported" ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: agentReportLabel(state.value.last_report, subject) }),
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: agentReportStepLine(state.value.last_report) })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: currentStep(state.value) })
 ] });
 }
-function architectStep({ state, subject }) {
-return state.type === "reported" ? agentReportLine(state.value.last_report, subject) : currentStep(state.value);
+function architectStep({ state, subject }, checklist) {
+return state.type === "reported" ? agentReportHeading(state.value.last_report, subject, checklist) : currentStep(state.value);
 }
 function currentStep(report) {
 let step = agentReportStep(report);
