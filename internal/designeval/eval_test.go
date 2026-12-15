@@ -17,8 +17,7 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
-// ordersDSL declares the orders API and its get_order method, the design
-// both tests here evaluate after their own init.
+// ordersDSL gives the evaluator tests a shared API with one HTTP method.
 const ordersDSL = `
 var _ = API("orders", func() {
 	HTTP(func() {
@@ -74,6 +73,29 @@ func init() {
 	assert.NotEmpty(t, res.Declarations["Generated:gen/http/orders/server/paths.go"],
 		"the actual generated HTTP path source is compared")
 	assert.Contains(t, res.Declarations["Service:orders/Method:get_order"], `"minLength":3`)
+}
+
+// TestEvaluateReportsTheRejectedSchema checks the diagnostic the project owner
+// receives when Goa accepts a declaration but its JSON contract cannot be built.
+func TestEvaluateReportsTheRejectedSchema(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the Go toolchain")
+	}
+	t.Parallel()
+	design := `package design
+
+import . "goa.design/goa/v3/dsl"
+
+var _ = Type("Receipt", func() {
+	Attribute("key", String, func() { Meta("mcp:header", "X-Key", "X-Other") })
+})
+` + ordersDSL
+	_, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: testmodule.Snapshot(t, "", design)})
+	require.Error(t, err)
+	message := GenerationDiagnostic(err)
+	assert.Contains(t, message, "type.Receipt")
+	assert.Contains(t, message, "mcp:header requires exactly one")
+	assert.NotContains(t, message, "panic:")
 }
 
 // TestEvaluateStopsTheProcessesADesignStarts evaluates a design whose init
