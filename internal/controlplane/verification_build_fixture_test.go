@@ -214,12 +214,13 @@ func checkedBaseStoryFixture(t *testing.T, cp *ControlPlane) (buildFile, verifyr
 }
 
 // verificationSourceOptions configures both unit profiles at construction so
-// the report checker never races a later replacement of its verifier.
+// the report checker never races a later replacement of its verifier. It
+// leaves BuildCacheDir to newControlPlane, which uses the test compiler cache.
 func verificationSourceOptions(cfg *VerificationConfig, stored bool) Options {
 	if stored {
-		return Options{BuildCacheDir: filepath.Join(cfg.RunsDir, "build-cache"), Verification: cfg}
+		return Options{Verification: cfg}
 	}
-	return Options{BuildCacheDir: filepath.Join(cfg.RunsDir, "build-cache"), RunsDir: cfg.RunsDir, WrittenTestRuns: &WrittenTestRuns{
+	return Options{RunsDir: cfg.RunsDir, WrittenTestRuns: &WrittenTestRuns{
 		ReportDir: cfg.Plan.ReportDir, Command: cfg.Command, Timeout: cfg.Timeout,
 	}}
 }
