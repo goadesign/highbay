@@ -57,11 +57,11 @@ type Service interface {
 	// credential allowed in a browser-launch command line.
 	BrowserLink(context.Context) (res *BrowserLinkResult, err error)
 	// The browser exchanges a single-use launch link once for an origin-scoped
-	// Bearer session credential and project folder name.
+	// Bearer session credential, project draft scope, and project folder name.
 	ExchangeBrowserLink(context.Context, *ExchangeBrowserLinkPayload) (res *BrowserSession, err error)
 	// Validate an existing origin-scoped Bearer browser session credential across
-	// page reloads and sibling tabs and return its project folder name, server
-	// version, and UI bundle digest.
+	// page reloads and sibling tabs and return its project draft scope, project
+	// folder name, server version, and UI bundle digest.
 	GetBrowserSession(context.Context) (res *BrowserSession, err error)
 	// Check GitHub Releases for a newer stable Highbay version and report whether
 	// this running server can self-update and restart in place.
@@ -143,6 +143,9 @@ type BrowserSession struct {
 	// Bearer session credential stored in origin-scoped localStorage and sent in
 	// Authorization: Bearer.
 	Session string
+	// Opaque identifier for this project's browser drafts. It survives restarts
+	// and never authenticates a request.
+	DraftScope string
 	// Base name of the physical project folder, without its path, for this page
 	// session.
 	ProjectName string
@@ -516,6 +519,9 @@ type jsonBrowserSessionTransport struct {
 	// Bearer session credential stored in origin-scoped localStorage and sent in
 	// Authorization: Bearer.
 	Session *string `json:"session"`
+	// Opaque identifier for this project's browser drafts. It survives restarts
+	// and never authenticates a request.
+	DraftScope *string `json:"draft_scope"`
 	// Base name of the physical project folder, without its path, for this page
 	// session.
 	ProjectName *string `json:"project_name"`
@@ -535,6 +541,9 @@ func validatejsonBrowserSessionTransport(value *jsonBrowserSessionTransport) (er
 	if value.Session == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("session", "body"))
 	}
+	if value.DraftScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft_scope", "body"))
+	}
 	if value.ProjectName == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("project_name", "body"))
 	}
@@ -548,6 +557,9 @@ func validatejsonBrowserSessionTransport(value *jsonBrowserSessionTransport) (er
 		if utf8.RuneCountInString(*value.Session) < 16 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.session", *value.Session, utf8.RuneCountInString(*value.Session), 16, true))
 		}
+	}
+	if value.DraftScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.draft_scope", *value.DraftScope, "^[a-f0-9]{64}$"))
 	}
 	if value.ProjectName != nil {
 		if utf8.RuneCountInString(*value.ProjectName) < 1 {
@@ -1358,6 +1370,7 @@ func validateBrowserSessionOriginal(value *BrowserSession) (err error) {
 	if utf8.RuneCountInString(value.Session) < 16 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.session", value.Session, utf8.RuneCountInString(value.Session), 16, true))
 	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.draft_scope", value.DraftScope, "^[a-f0-9]{64}$"))
 	if utf8.RuneCountInString(value.ProjectName) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.project_name", value.ProjectName, utf8.RuneCountInString(value.ProjectName), 1, true))
 	}
@@ -1756,6 +1769,7 @@ func EncodeBrowserSession(in *BrowserSession) ([]byte, error) {
 	{
 		body = &jsonBrowserSessionTransport{
 			Session:     &in.Session,
+			DraftScope:  &in.DraftScope,
 			ProjectName: &in.ProjectName,
 			Version:     &in.Version,
 			UIBuild:     &in.UIBuild,
@@ -1790,6 +1804,7 @@ func ValidateBrowserSessionValue(in *BrowserSession) error {
 	{
 		body = &jsonBrowserSessionTransport{
 			Session:     &in.Session,
+			DraftScope:  &in.DraftScope,
 			ProjectName: &in.ProjectName,
 			Version:     &in.Version,
 			UIBuild:     &in.UIBuild,
@@ -1828,6 +1843,7 @@ func DecodeBrowserSession(data []byte) (out *BrowserSession, err error) {
 	{
 		out = &BrowserSession{
 			Session:     *body.Session,
+			DraftScope:  *body.DraftScope,
 			ProjectName: *body.ProjectName,
 			Version:     *body.Version,
 			UIBuild:     *body.UIBuild,
@@ -3589,6 +3605,13 @@ func validateBrowserSessionJSONValue(path string, value any, description string)
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "draft_scope":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Opaque identifier for this project's browser drafts. It survives restarts and never authenticates a request.",
+			); err != nil {
+				return err
+			}
 		case "project_name":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -3619,6 +3642,7 @@ func validateBrowserSessionJSONValue(path string, value any, description string)
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"draft_scope",
 				"project_name",
 				"session",
 				"ui_build",
@@ -4959,6 +4983,9 @@ func checkBrowserSessionBrowserSessionValue(in *BrowserSession, active map[any]b
 	if in != nil {
 		if !utf8.ValidString(string(in.Session)) {
 			return generatedJSONChildPath("", "session", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.DraftScope)) {
+			return generatedJSONChildPath("", "draft_scope", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ProjectName)) {
 			return generatedJSONChildPath("", "project_name", false), fmt.Errorf("invalid UTF-8")

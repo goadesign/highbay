@@ -159,6 +159,7 @@ export interface BrowserSession {
   session: string;
   ui_build: string;
   version: string;
+  draft_scope: string;
 }
 
 export interface BuildAgreement {
@@ -2372,6 +2373,8 @@ export interface Route<K extends OperationName> {
   success: number;
   // encode builds the operation's address and body from its request.
   encode: (request: Operations[K]["request"]) => EncodedRequest;
+  // readHeaders joins declared response headers to the body before validation.
+  readHeaders?: (headers: Headers, body: unknown) => unknown;
   // decode reports whether a parsed answer is the operation's result.
   decode: (value: unknown) => value is Operations[K]["result"];
   // decodeFailure validates a failure body against its declared HTTP status.
@@ -3085,10 +3088,18 @@ function decodeAttachRoleTerminalFailure(_status: number, value: unknown): value
   return isServerError(value);
 }
 
+// readSessionHeaders accepts a draft scope only from the server's header.
+function readSessionHeaders(headers: Headers, body: unknown): unknown {
+  if (!isPlainObject(body) || "draft_scope" in body) return undefined;
+  const scope = headers.get("Highbay-Draft-Scope");
+  if (scope === null || !new RegExp("^[a-f0-9]{64}$").test(scope)) return undefined;
+  return { ...body, draft_scope: scope };
+}
+
 // ROUTES addresses every operation the page sends.
 export const ROUTES: { [K in OperationName]: Route<K> } = {
-  exchange_browser_link: { method: "POST", success: 201, encode: encodeExchangeBrowserLink, decode: isBrowserSession, decodeFailure: decodeExchangeBrowserLinkFailure },
-  get_browser_session: { method: "GET", success: 200, encode: encodeGetBrowserSession, decode: isBrowserSession, decodeFailure: decodeGetBrowserSessionFailure },
+  exchange_browser_link: { method: "POST", success: 201, encode: encodeExchangeBrowserLink, readHeaders: readSessionHeaders, decode: isBrowserSession, decodeFailure: decodeExchangeBrowserLinkFailure },
+  get_browser_session: { method: "GET", success: 200, encode: encodeGetBrowserSession, readHeaders: readSessionHeaders, decode: isBrowserSession, decodeFailure: decodeGetBrowserSessionFailure },
   get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus, decode: isUpdateStatusResult, decodeFailure: decodeGetUpdateStatusFailure },
   apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
   get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
@@ -3902,7 +3913,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "session",
       "project_name",
       "version",
-      "ui_build"
+      "ui_build",
+      "draft_scope"
     ],
     "properties": {
       "project_name": {
@@ -3915,6 +3927,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "version": {
+        "type": "string"
+      },
+      "draft_scope": {
         "type": "string"
       }
     },

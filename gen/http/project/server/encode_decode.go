@@ -496,6 +496,7 @@ func EncodeExchangeBrowserLinkResponse(encoder func(context.Context, http.Respon
 		res, _ := v.(*project.BrowserSession)
 		enc := encoder(ctx, w)
 		body := NewExchangeBrowserLinkResponseBody(res)
+		w.Header().Set("Highbay-Draft-Scope", res.DraftScope)
 		w.WriteHeader(http.StatusCreated)
 		return enc.Encode(body)
 	}
@@ -580,6 +581,7 @@ func EncodeGetBrowserSessionResponse(encoder func(context.Context, http.Response
 		res, _ := v.(*project.BrowserSession)
 		enc := encoder(ctx, w)
 		body := NewGetBrowserSessionResponseBody(res)
+		w.Header().Set("Highbay-Draft-Scope", res.DraftScope)
 		w.WriteHeader(http.StatusOK)
 		return enc.Encode(body)
 	}

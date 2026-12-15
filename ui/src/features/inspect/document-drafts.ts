@@ -1,4 +1,5 @@
 // The browser keeps unsent text and the exact retry until the server accepts it.
+import { draftKey as projectDraftKey } from "../../browser-storage";
 import type { Outcome } from "../../transport";
 import { isDesignTextOrigin, isPlainObject, type DesignTextOrigin, type DesignUpdate, type Operations } from "../../types";
 
@@ -11,22 +12,24 @@ interface Draft {
   markdown: string;
   attempt?: { key: string; markdown: string };
   accepted?: string;
+  paused?: boolean;
   advance?: (base: DesignTextOrigin) => void;
 }
 
-const storageKey = "highbay.document-drafts";
 const quietEditMS = 600;
 
 /** keepDocumentDrafts preserves edits during a read refresh, retry, or navigation. */
 export function keepDocumentDrafts({
-  submit, available, changed, refresh,
+  draftScope, submit, available, changed, refresh,
 }: {
+  draftScope: string;
   submit: (input: SubmitDocument) => Promise<Outcome<DesignUpdate>>;
   available: () => boolean;
   changed: () => void;
   refresh: () => void;
 }) {
-  const drafts = readDrafts();
+  const storageKey = projectDraftKey(draftScope, "document-drafts");
+  const drafts = readDrafts(storageKey);
   const timers = new Map<string, number>();
   const sending = new Set<Draft>();
   const errors = new Map<string, string>();
@@ -41,7 +44,8 @@ export function keepDocumentDrafts({
 
   async function flush(key: string) {
     const draft = drafts.get(key);
-    if (draft === undefined || sending.has(draft) || draft.accepted !== undefined || !available()) return;
+    if (draft === undefined || draft.paused || sending.has(draft) || draft.accepted !== undefined || !available()) return;
+    const retry = draft.attempt !== undefined;
     const attempt = draft.attempt ?? { key: crypto.randomUUID(), markdown: draft.markdown };
     draft.attempt = attempt;
     sending.add(draft);
@@ -55,13 +59,17 @@ export function keepDocumentDrafts({
     if (drafts.get(key) !== draft) return;
     if (!result.ok) {
       errors.set(key, result.message);
-      if (result.status === 409 || result.status === 422) draft.attempt = undefined;
+      // Authentication failed before the edit reached the handler. On a
+      // retry that still leaves the original delivery unaccounted for.
+      if (result.status === 409 || result.status === 422 || (!retry && result.kind === "session")) {
+        draft.attempt = undefined;
+      }
     } else {
       draft.attempt = undefined;
       draft.base = { from: { kind: "update", update_id: result.result.update_id } };
       draft.advance?.(draft.base);
       if (draft.markdown === attempt.markdown) draft.accepted = result.result.update_id;
-      else schedule(key);
+      else if (!draft.paused) schedule(key);
       refresh();
     }
     persist();
@@ -87,6 +95,7 @@ export function keepDocumentDrafts({
         else {
           current.markdown = next;
           current.accepted = undefined;
+          current.paused = undefined;
           current.advance = advance;
         }
         persist();
@@ -109,7 +118,7 @@ export function keepDocumentDrafts({
 
   function resume() {
     for (const [key, draft] of drafts) {
-      if (draft.accepted === undefined && !sending.has(draft) && !timers.has(key) && !errors.has(key)) schedule(key);
+      if (!draft.paused && draft.accepted === undefined && !sending.has(draft) && !timers.has(key) && !errors.has(key)) schedule(key);
     }
   }
 
@@ -120,16 +129,22 @@ export function keepDocumentDrafts({
       sending: draft !== undefined && sending.has(draft),
       accepted: draft?.accepted !== undefined,
       error: errors.get(key) ?? null,
-      retry: () => void flush(key),
+      paused: draft?.paused === true && draft.accepted === undefined && !sending.has(draft),
+      retry: () => {
+        if (draft !== undefined) draft.paused = undefined;
+        void flush(key);
+      },
     };
   }
 
-  /** discard removes the tab's working drafts after the user chooses to open a different sign-in link. */
-  function discard() {
+  // A link can move focus and trigger a workspace refresh. Neither event is
+  // consent to send the text that was waiting for its autosave timer.
+  function pause() {
     for (const timer of timers.values()) window.clearTimeout(timer);
     timers.clear();
-    drafts.clear();
-    errors.clear();
+    for (const draft of drafts.values()) {
+      if (draft.accepted === undefined) draft.paused = true;
+    }
     persist();
   }
 
@@ -147,7 +162,7 @@ export function keepDocumentDrafts({
       draft.changeID === changeID && (file === undefined || draft.path === file) && draft.accepted === undefined);
   }
 
-  return { read, observe, status, resume, discard, hasUnsent, unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === undefined).map(({ markdown }) => markdown) };
+  return { read, observe, status, resume, pause, hasUnsent, unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === undefined).map(({ markdown }) => markdown) };
 }
 
 /** draftKey distinguishes the same document in two changes. */
@@ -156,7 +171,7 @@ function draftKey(changeID: string, path: string) {
 }
 
 /** readDrafts restores only known document bodies and exact accepted bases. */
-function readDrafts(): Map<string, Draft> {
+function readDrafts(storageKey: string): Map<string, Draft> {
   const drafts = new Map<string, Draft>();
   try {
     const stored: unknown = JSON.parse(window.sessionStorage.getItem(storageKey) ?? "[]");
@@ -168,7 +183,7 @@ function readDrafts(): Map<string, Draft> {
         { key: raw.attempt.key, markdown: raw.attempt.markdown } : undefined;
       drafts.set(draftKey(raw.changeID, raw.path), {
         changeID: raw.changeID, path: raw.path, base: raw.base, markdown: raw.markdown,
-        attempt, accepted: typeof raw.accepted === "string" ? raw.accepted : undefined,
+        attempt, paused: raw.paused === true, accepted: typeof raw.accepted === "string" ? raw.accepted : undefined,
       });
     }
   } catch {

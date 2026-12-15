@@ -47,13 +47,14 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, proposalDecisionStorageKey, reviseAnswersMessage,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
-  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
+  draftScope: string;
   reviewOpen: boolean;
   onToggleReview: () => void;
   mergeNotice?: ProjectMergeNotice;
@@ -128,7 +129,7 @@ export interface WorkspaceStageBodyProps {
   onUpdateProposal: <K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
     operation: K,
     payload: Operations[K]["request"],
-    next: WorkspaceAddress, submittedDraft?: string,
+    next: WorkspaceAddress, submittedDraft?: SubmittedAnswerDraft,
   ) => Promise<Outcome<Operations[K]["result"]> | undefined>;
   waking: boolean;
   wakeMessage: string | null;
@@ -169,7 +170,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
-    documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice, onChangeBuildLaunchPermissions,
+    draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice, onChangeBuildLaunchPermissions,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
@@ -660,6 +661,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         return (
           <div className="document-update-feedback">
             {path?.error === undefined ? null : <p role="alert">{path.error}</p>}
+            {draft.paused && draft.error === null ? (
+              <div className="workspace-actions document-save-prompt">
+                <p role="status">Autosave paused. Keep editing to resume it.</p>
+                <Button variant="secondary" disabled={proposalDisabled} onClick={draft.retry}>Save edits</Button>
+              </div>
+            ) : null}
             {draft.error === null ? null : (
               <div role="alert">
                 <p>{draft.error}</p>
@@ -834,6 +841,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }
     return (
       <ProposalView
+        draftScope={draftScope}
         key={changeID}
         changeID={changeID}
         revision={design.revision}
@@ -898,22 +906,22 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
         reviewOpen={reviewOpen}
         onToggleReview={onToggleReview}
-        onAnswer={async (question, answer, nextDecision, draftUpdateID) => {
+        onAnswer={async (question, answer, nextDecision, submittedDraft) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
           if (question.fromFlow || question.earlierAnswerReview !== undefined || question.agreedObligations !== undefined ||
             answer.type === "resolve_example" || answer.type === "resolve_preserved") {
             return onUpdateProposal("answer_decisions", {
               change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
-            }, afterAnswer, proposalDecisionStorageKey(changeID, requestRevision, question.key, draftUpdateID));
+            }, afterAnswer, submittedDraft);
           }
           if (answer.type !== "resolve_removal") {
-            return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
+            return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer, submittedDraft);
           }
         }}
-        onChangeAnswer={(updateID, answer) => onUpdateProposal("change_design_answer", {
+        onChangeAnswer={(updateID, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
           change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,
-        }, address)}
+        }, address, submittedDraft)}
         replacingBuild={replacingBuild}
         onDefer={!currentDesign || design.deferred || (!readyProposal && questionsToAnswer.size === 0) ? undefined : () => onUpdateProposal("defer_proposal", {
           change_id: changeID, request_revision: requestRevision,
@@ -974,7 +982,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   return (
     <ProposalReadFallback error={subjectError} answer={receiptUpdate === undefined ? unsentAnswer : ""} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
-        <AnswerReceipt key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
+        <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
           compact={false} disabled onChange={() => {}}
           onOpenChannel={askAboutPendingAnswer}

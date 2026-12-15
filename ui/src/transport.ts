@@ -43,10 +43,10 @@ export async function send<K extends OperationName>(
   if (session !== null) {
     headers.Authorization = "Bearer " + session;
   }
-  let status = 0;
-  let text = "";
+  let response: Response;
+  let text: string;
   try {
-    const response = await fetch(encoded.path, {
+    response = await fetch(encoded.path, {
       method: route.method,
       headers,
       body: encoded.body,
@@ -55,7 +55,6 @@ export async function send<K extends OperationName>(
       credentials: "omit",
       redirect: "error",
     });
-    status = response.status;
     text = await response.text();
   } catch {
     if (signal?.aborted) {
@@ -74,7 +73,9 @@ export async function send<K extends OperationName>(
   } catch {
     parsed = undefined;
   }
+  const { status } = response;
   if (status === route.success) {
+    if (route.readHeaders !== undefined) parsed = route.readHeaders(response.headers, parsed);
     if ((text === "" || parsed !== undefined) && route.decode(parsed)) {
       return { ok: true, result: parsed };
     }

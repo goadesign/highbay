@@ -136,6 +136,7 @@ function browserFetch(win, origin, requests, tab, input, init) {
   );
   return settle(answered).then((response) => ({
     status: response.status,
+    headers: response.headers,
     text: () =>
       settle(response.text())
         .then((text) => {

@@ -389,17 +389,20 @@ reopened.$('.dp button[aria-label="Back to your request"]').click();
 await until(() => reopened.$(".dp") === null, "the design update history stayed open");
 const words = await until(() => reopened.$('textarea[aria-label="Authored Markdown"]'), "the editable text did not reopen");
 words.focus();
-reopened.type(words, "These words belong to the old link.");
+reopened.type(words, "These words belong to the old link.\n");
 const newLink = input.link + "-editor";
 reopened.win.history.replaceState(null, "", reopened.win.location.pathname + reopened.win.location.search + "#link=" + newLink);
 reopened.win.dispatchEvent(new reopened.win.Event("hashchange"));
-const discard = await until(() => reopened.$("#highbay-open-pending-link"), "opening a new link did not protect the document draft");
 words.blur();
-expect(reopened.sent("POST", route).length === 0, "leaving the editor to choose what to do sent the unsent words");
-discard.click();
-await until(() => reopened.sent("POST", "/project/browser-session").some(({ body, status }) => body.link === newLink && status === 201) &&
-  reopened.win.sessionStorage.getItem("highbay.document-drafts") === null, "the accepted link kept the explicitly discarded draft");
-expect(reopened.sent("POST", route).length === 0, "discard sent an extra design update");
+const save = await until(() => reopened.sent("POST", "/project/browser-session").some(({ body, status }) =>
+  body.link === newLink && status === 201) && reopened.$$("main button").find(button => button.textContent === "Save edits" && !button.disabled),
+  "the replacement link did not let the author save the pending edit");
+expect(reopened.$('textarea[aria-label="Authored Markdown"]').value.trim() === "These words belong to the old link.",
+  "the link changed the pending edit to " + reopened.$('textarea[aria-label="Authored Markdown"]').value);
+expect(reopened.sent("POST", route).length === 0, "the link or focus change sent the pending edit");
+save.click();
+await until(() => reopened.sent("POST", route).length === 1, "Save edits did not send the paused document");
+expect(reopened.sent("POST", route)[0].body.markdown.includes("These words belong to the old link."), "Save edits sent different words");
 reopened.close();
 page.close();
 `)
@@ -587,7 +590,7 @@ func TestViewsPageRetriesLayoutWrite(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{"head": head}, `
 const search = "?view=architecture";
-const key = "highbay.diagram-layout:" + JSON.stringify([input.head, "containers"]);
+const key = "highbay." + input.draftScope + ".diagram-layout:" + JSON.stringify([input.head, "containers"]);
 const page = await openPage(origin, { link: input.link, search, storage: {
   length: 1, key: () => key, getItem: () => '{"intake":{"x":140,"y":280}}',
 } });

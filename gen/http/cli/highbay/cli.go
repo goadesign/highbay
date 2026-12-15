@@ -1565,8 +1565,8 @@ func projectUsage() {
 	fmt.Fprintln(os.Stderr, `    stop: The CLI requests ordered server shutdown. Before its listener closes, the server revokes management access and withdraws its running record; an authorized stop response can finish.`)
 	fmt.Fprintln(os.Stderr, `    stop-for-upgrade: An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.`)
 	fmt.Fprintln(os.Stderr, `    browser-link: The CLI mints a short-lived single-use browser link. The URL is the only credential allowed in a browser-launch command line.`)
-	fmt.Fprintln(os.Stderr, `    exchange-browser-link: The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential and project folder name.`)
-	fmt.Fprintln(os.Stderr, `    get-browser-session: Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project folder name, server version, and UI bundle digest.`)
+	fmt.Fprintln(os.Stderr, `    exchange-browser-link: The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential, project draft scope, and project folder name.`)
+	fmt.Fprintln(os.Stderr, `    get-browser-session: Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project draft scope, project folder name, server version, and UI bundle digest.`)
 	fmt.Fprintln(os.Stderr, `    get-update-status: Check GitHub Releases for a newer stable Highbay version and report whether this running server can self-update and restart in place.`)
 	fmt.Fprintln(os.Stderr, `    apply-update: Install the exact approved Highbay release version (via Homebrew or SHA-256-verified release archive), refresh companions and global MCP registrations, and re-execute highbay serve in place while preserving the active browser session and in-memory model settings.`)
 	fmt.Fprintln(os.Stderr)
@@ -1697,7 +1697,7 @@ func projectExchangeBrowserLinkUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential and project folder name.`)
+	fmt.Fprintln(os.Stderr, `The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential, project draft scope, and project folder name.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -1714,7 +1714,7 @@ func projectGetBrowserSessionUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project folder name, server version, and UI bundle digest.`)
+	fmt.Fprintln(os.Stderr, `Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project draft scope, project folder name, server version, and UI bundle digest.`)
 
 	// Flags list
 

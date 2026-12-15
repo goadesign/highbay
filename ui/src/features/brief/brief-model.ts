@@ -3,8 +3,6 @@ import { isPlainObject, isRoleAgentChoice, type RoleAgentChoice, type SubmitBrie
 import type { AdoptionService, AdoptionStrategy } from "../../domain/adoption";
 import { encodeAttachments } from "../../domain/attachments";
 
-const draftKey = "highbay.brief";
-
 // BriefDraft keeps the exact words, uploaded file names, and optional per-request
 // adoption strategy and service target for a pending save across browser reloads.
 export interface BriefDraft {
@@ -35,7 +33,7 @@ function parseServiceSelection(value: unknown): AdoptionService | undefined {
 }
 
 // restoreBriefDraft reads the current draft kept by this browser for this project.
-export function restoreBriefDraft(): BriefDraft {
+export function restoreBriefDraft(draftKey: string): BriefDraft {
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(draftKey) ?? "null");
     if (isPlainObject(value) &&
@@ -56,11 +54,16 @@ export function restoreBriefDraft(): BriefDraft {
   } catch {
     // The workspace still works when draft storage is unavailable.
   }
+  return newBriefDraft();
+}
+
+// newBriefDraft starts a separate request without opening another tab's work.
+export function newBriefDraft(): BriefDraft {
   return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: false, skipPermissions: true };
 }
 
 // storeBriefDraft saves the current draft without touching an accepted change.
-export function storeBriefDraft(draft: BriefDraft): void {
+export function storeBriefDraft(draftKey: string, draft: BriefDraft): void {
   try {
     window.localStorage.setItem(draftKey, JSON.stringify(draft));
   } catch {
@@ -69,9 +72,9 @@ export function storeBriefDraft(draft: BriefDraft): void {
 }
 
 // clearBriefDraft removes the exact draft once this tab knows the brief was saved.
-export function clearBriefDraft(draft: BriefDraft): void {
+export function clearBriefDraft(draftKey: string, draft: BriefDraft): void {
   try {
-    if (restoreBriefDraft().key === draft.key) {
+    if (restoreBriefDraft(draftKey).key === draft.key) {
       window.localStorage.removeItem(draftKey);
     }
   } catch {

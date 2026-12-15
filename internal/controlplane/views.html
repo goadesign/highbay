@@ -6908,6 +6908,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .document-update-feedback > :first-child {
     margin-block-start: var(--s2);
   }
+  .document-save-prompt {
+    margin-block-end: var(--s3);
+  }
   .document-pending {
     grid-column: 1 / -1;
     color: var(--muted);
@@ -36891,6 +36894,9 @@ try {
 value === null ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, value);
 } catch {
 }
+}
+function draftKey(scope, name) {
+return "highbay.".concat(scope, ".").concat(name);
 }
 
 var needsYouLabel = "Needs you";
@@ -91023,7 +91029,7 @@ return;
 var import_react19 = __toESM(require_react());
 var import_jsx_runtime36 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect3 = typeof window > "u" ? import_react19.useEffect : import_react19.useLayoutEffect;
 function SplitPane({
-storageKey: storageKey2,
+storageKey,
 layout = "full",
 defaultRatio = 0.44,
 minRatio = 0.24,
@@ -91032,10 +91038,10 @@ label,
 primary,
 secondary
 }) {
-let clamp3 = (value) => Math.min(maxRatio, Math.max(minRatio, value)), [ratio, setRatio] = (0, import_react19.useState)(() => clamp3(readStoredRatio(storageKey2, defaultRatio))), [dragging, setDragging] = (0, import_react19.useState)(!1), containerRef = (0, import_react19.useRef)(null), ratioRef = (0, import_react19.useRef)(ratio);
+let clamp3 = (value) => Math.min(maxRatio, Math.max(minRatio, value)), [ratio, setRatio] = (0, import_react19.useState)(() => clamp3(readStoredRatio(storageKey, defaultRatio))), [dragging, setDragging] = (0, import_react19.useState)(!1), containerRef = (0, import_react19.useRef)(null), ratioRef = (0, import_react19.useRef)(ratio);
 ratioRef.current = ratio, (0, import_react19.useEffect)(() => {
-setRatio(clamp3(readStoredRatio(storageKey2, defaultRatio)));
-}, [storageKey2, defaultRatio, minRatio, maxRatio]);
+setRatio(clamp3(readStoredRatio(storageKey, defaultRatio)));
+}, [storageKey, defaultRatio, minRatio, maxRatio]);
 let hasPrimary = primary != null, hasSecondary = secondary != null, hasBoth = hasPrimary && hasSecondary;
 useIsomorphicLayoutEffect3(() => {
 let node2 = containerRef.current;
@@ -91045,7 +91051,7 @@ node2.style.setProperty("--split-left", "".concat(left, "fr")), node2.style.setP
 }, [ratio, hasBoth]);
 let commit = (next, persist) => {
 let clamped = clamp3(next);
-ratioRef.current = clamped, setRatio(clamped), persist && writeStoredRatio(storageKey2, clamped);
+ratioRef.current = clamped, setRatio(clamped), persist && writeStoredRatio(storageKey, clamped);
 }, ratioFromClientX = (clientX) => {
 let rect = containerRef.current?.getBoundingClientRect();
 if (!(rect === void 0 || rect.width <= 0))
@@ -91085,13 +91091,13 @@ let next = ratioFromClientX(event.clientX);
 next !== void 0 && commit(next, !1);
 },
 onPointerUp: (event) => {
-dragging && (setDragging(!1), event.currentTarget.hasPointerCapture?.(event.pointerId) && event.currentTarget.releasePointerCapture(event.pointerId), writeStoredRatio(storageKey2, ratioRef.current));
+dragging && (setDragging(!1), event.currentTarget.hasPointerCapture?.(event.pointerId) && event.currentTarget.releasePointerCapture(event.pointerId), writeStoredRatio(storageKey, ratioRef.current));
 },
 onPointerCancel: () => {
-dragging && (setDragging(!1), writeStoredRatio(storageKey2, ratioRef.current));
+dragging && (setDragging(!1), writeStoredRatio(storageKey, ratioRef.current));
 },
 onLostPointerCapture: () => {
-dragging && (setDragging(!1), writeStoredRatio(storageKey2, ratioRef.current));
+dragging && (setDragging(!1), writeStoredRatio(storageKey, ratioRef.current));
 },
 onDoubleClick: () => commit(defaultRatio, !0),
 onKeyDown: (event) => {
@@ -91122,12 +91128,12 @@ hasSecondary ? secondary : null
 }
 );
 }
-function readStoredRatio(storageKey2, fallback) {
-let parsed = Number.parseFloat(storedValue(storageKey2) ?? "");
+function readStoredRatio(storageKey, fallback) {
+let parsed = Number.parseFloat(storedValue(storageKey) ?? "");
 return Number.isFinite(parsed) ? parsed : fallback;
 }
-function writeStoredRatio(storageKey2, ratio) {
-saveStoredValue(storageKey2, ratio.toFixed(4));
+function writeStoredRatio(storageKey, ratio) {
+saveStoredValue(storageKey, ratio.toFixed(4));
 }
 
 var import_react20 = __toESM(require_react());
@@ -101102,9 +101108,15 @@ return isServerError(value);
 function decodeAttachRoleTerminalFailure(_status, value) {
 return isServerError(value);
 }
+function readSessionHeaders(headers, body) {
+if (!isPlainObject2(body) || "draft_scope" in body) return;
+let scope = headers.get("Highbay-Draft-Scope");
+if (!(scope === null || !new RegExp("^[a-f0-9]{64}$").test(scope)))
+return { ...body, draft_scope: scope };
+}
 var ROUTES = {
-exchange_browser_link: { method: "POST", success: 201, encode: encodeExchangeBrowserLink, decode: isBrowserSession, decodeFailure: decodeExchangeBrowserLinkFailure },
-get_browser_session: { method: "GET", success: 200, encode: encodeGetBrowserSession, decode: isBrowserSession, decodeFailure: decodeGetBrowserSessionFailure },
+exchange_browser_link: { method: "POST", success: 201, encode: encodeExchangeBrowserLink, readHeaders: readSessionHeaders, decode: isBrowserSession, decodeFailure: decodeExchangeBrowserLinkFailure },
+get_browser_session: { method: "GET", success: 200, encode: encodeGetBrowserSession, readHeaders: readSessionHeaders, decode: isBrowserSession, decodeFailure: decodeGetBrowserSessionFailure },
 get_update_status: { method: "GET", success: 200, encode: encodeGetUpdateStatus, decode: isUpdateStatusResult, decodeFailure: decodeGetUpdateStatusFailure },
 apply_update: { method: "POST", success: 200, encode: encodeApplyUpdate, decode: isApplyUpdateResult, decodeFailure: decodeApplyUpdateFailure },
 get_workspace: { method: "GET", success: 200, encode: encodeGetWorkspace, decode: isWorkspaceOverview, decodeFailure: decodeGetWorkspaceFailure },
@@ -101899,7 +101911,8 @@ required: [
 "session",
 "project_name",
 "version",
-"ui_build"
+"ui_build",
+"draft_scope"
 ],
 properties: {
 project_name: {
@@ -101912,6 +101925,9 @@ ui_build: {
 type: "string"
 },
 version: {
+type: "string"
+},
+draft_scope: {
 type: "string"
 }
 },
@@ -114041,20 +114057,22 @@ return /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { id: "highbay-sess
 /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { className: "recovery-banner recovery-stack", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("strong", { children: "This Highbay session has ended." }),
 /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("p", { children: [
-"The project server no longer accepts this session (for example, after Highbay restarted). Open a fresh session with ",
-/* @__PURE__ */ (0, import_jsx_runtime47.jsx)("code", { children: "highbay" }),
-", ",
+"Open a fresh link in a new tab in this browser, then return here to keep editing. Run ",
+/* @__PURE__ */ (0, import_jsx_runtime47.jsx)("code", { children: "highbay --print-link" }),
+" in the project folder or use ",
 /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("code", { children: "/highbay" }),
 " (",
 /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("code", { children: "$highbay" }),
-" in Codex), or ",
-/* @__PURE__ */ (0, import_jsx_runtime47.jsx)("code", { children: "highbay --print-link" }),
-"."
+" in Codex) in your coding agent."
 ] })
 ] }),
 words !== "" || fileNames.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("section", { className: "recovery-card recovery-stack recovery-draft", "aria-labelledby": "recovery-draft-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime47.jsx)("h2", { id: "recovery-draft-title", children: "Unsent text" }),
-/* @__PURE__ */ (0, import_jsx_runtime47.jsx)("p", { className: "highbay-muted", children: "Copy your unsent text before opening a new link (attached files are listed by name and must be re-attached):" }),
+/* @__PURE__ */ (0, import_jsx_runtime47.jsx)("h2", { id: "recovery-draft-title", children: words === "" ? "Unsent files" : "Unsent text" }),
+/* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("p", { className: "highbay-muted", children: [
+"Keep this tab open to preserve your draft",
+fileNames.length > 0 ? " and selected files" : "",
+"."
+] }),
 words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("pre", { id: "highbay-session-ended-edits", tabIndex: 0, ref: selection, children: words }),
 fileNames.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("ul", { className: "brief-files", children: fileNames.map((name, index2) => /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("li", { children: [
 "Unsent attachment: ",
@@ -114071,22 +114089,23 @@ words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { cl
 ] });
 }
 
-var storageKey = "highbay.document-drafts", quietEditMS = 600;
+var quietEditMS = 600;
 function keepDocumentDrafts({
+draftScope,
 submit,
 available,
 changed,
 refresh
 }) {
-let drafts = readDrafts(), timers = /* @__PURE__ */ new Map(), sending = /* @__PURE__ */ new Set(), errors = /* @__PURE__ */ new Map(), schedule = (key) => {
+let storageKey = draftKey(draftScope, "document-drafts"), drafts = readDrafts(storageKey), timers = /* @__PURE__ */ new Map(), sending = /* @__PURE__ */ new Set(), errors = /* @__PURE__ */ new Map(), schedule = (key) => {
 window.clearTimeout(timers.get(key)), timers.set(key, window.setTimeout(() => {
 timers.delete(key), flush(key);
 }, quietEditMS));
 };
 async function flush(key) {
 let draft = drafts.get(key);
-if (draft === void 0 || sending.has(draft) || draft.accepted !== void 0 || !available()) return;
-let attempt = draft.attempt ?? { key: crypto.randomUUID(), markdown: draft.markdown };
+if (draft === void 0 || draft.paused || sending.has(draft) || draft.accepted !== void 0 || !available()) return;
+let retry = draft.attempt !== void 0, attempt = draft.attempt ?? { key: crypto.randomUUID(), markdown: draft.markdown };
 draft.attempt = attempt, sending.add(draft), errors.delete(key), persist(), changed();
 let result = await submit({
 change_id: draft.changeID,
@@ -114095,10 +114114,10 @@ base: draft.base,
 markdown: attempt.markdown,
 idempotency_key: attempt.key
 });
-sending.delete(draft), drafts.get(key) === draft && (result.ok ? (draft.attempt = void 0, draft.base = { from: { kind: "update", update_id: result.result.update_id } }, draft.advance?.(draft.base), draft.markdown === attempt.markdown ? draft.accepted = result.result.update_id : schedule(key), refresh()) : (errors.set(key, result.message), (result.status === 409 || result.status === 422) && (draft.attempt = void 0)), persist(), changed());
+sending.delete(draft), drafts.get(key) === draft && (result.ok ? (draft.attempt = void 0, draft.base = { from: { kind: "update", update_id: result.result.update_id } }, draft.advance?.(draft.base), draft.markdown === attempt.markdown ? draft.accepted = result.result.update_id : draft.paused || schedule(key), refresh()) : (errors.set(key, result.message), (result.status === 409 || result.status === 422 || !retry && result.kind === "session") && (draft.attempt = void 0)), persist(), changed());
 }
 function read(changeID, path, base, markdown) {
-let key = draftKey(changeID, path), draft = drafts.get(key), nextBase = draft?.base ?? base, advance = (accepted) => {
+let key = draftKey2(changeID, path), draft = drafts.get(key), nextBase = draft?.base ?? base, advance = (accepted) => {
 nextBase = accepted;
 };
 return {
@@ -114108,7 +114127,7 @@ window.clearTimeout(timers.get(key)), timers.delete(key), flush(key);
 },
 write: (next) => {
 let current = drafts.get(key);
-(current?.markdown ?? markdown) !== next && (current === void 0 ? drafts.set(key, { changeID, path, base: nextBase, markdown: next, advance }) : (current.markdown = next, current.accepted = void 0, current.advance = advance), persist(), schedule(key), changed());
+(current?.markdown ?? markdown) !== next && (current === void 0 ? drafts.set(key, { changeID, path, base: nextBase, markdown: next, advance }) : (current.markdown = next, current.accepted = void 0, current.paused = void 0, current.advance = advance), persist(), schedule(key), changed());
 }
 };
 }
@@ -114118,20 +114137,26 @@ draft.changeID === changeID && updates.some((item) => item.update_id === draft.a
 }
 function resume() {
 for (let [key, draft] of drafts)
-draft.accepted === void 0 && !sending.has(draft) && !timers.has(key) && !errors.has(key) && schedule(key);
+!draft.paused && draft.accepted === void 0 && !sending.has(draft) && !timers.has(key) && !errors.has(key) && schedule(key);
 }
 function status(changeID, path) {
-let key = draftKey(changeID, path), draft = drafts.get(key);
+let key = draftKey2(changeID, path), draft = drafts.get(key);
 return {
 sending: draft !== void 0 && sending.has(draft),
 accepted: draft?.accepted !== void 0,
 error: errors.get(key) ?? null,
-retry: () => void flush(key)
+paused: draft?.paused === !0 && draft.accepted === void 0 && !sending.has(draft),
+retry: () => {
+draft !== void 0 && (draft.paused = void 0), flush(key);
+}
 };
 }
-function discard() {
+function pause() {
 for (let timer of timers.values()) window.clearTimeout(timer);
-timers.clear(), drafts.clear(), errors.clear(), persist();
+timers.clear();
+for (let draft of drafts.values())
+draft.accepted === void 0 && (draft.paused = !0);
+persist();
 }
 function persist() {
 try {
@@ -114142,12 +114167,12 @@ drafts.size === 0 ? window.sessionStorage.removeItem(storageKey) : window.sessio
 function hasUnsent(changeID, file2) {
 return [...drafts.values()].some((draft) => draft.changeID === changeID && (file2 === void 0 || draft.path === file2) && draft.accepted === void 0);
 }
-return { read, observe, status, resume, discard, hasUnsent, unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === void 0).map(({ markdown }) => markdown) };
+return { read, observe, status, resume, pause, hasUnsent, unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === void 0).map(({ markdown }) => markdown) };
 }
-function draftKey(changeID, path) {
+function draftKey2(changeID, path) {
 return JSON.stringify([changeID, path]);
 }
-function readDrafts() {
+function readDrafts(storageKey) {
 let drafts = /* @__PURE__ */ new Map();
 try {
 let stored = JSON.parse(window.sessionStorage.getItem(storageKey) ?? "[]");
@@ -114155,12 +114180,13 @@ if (!Array.isArray(stored)) return drafts;
 for (let raw of stored) {
 if (!isPlainObject2(raw) || typeof raw.changeID != "string" || typeof raw.path != "string" || typeof raw.markdown != "string" || !isDesignTextOrigin(raw.base)) continue;
 let attempt = isPlainObject2(raw.attempt) && typeof raw.attempt.key == "string" && typeof raw.attempt.markdown == "string" ? { key: raw.attempt.key, markdown: raw.attempt.markdown } : void 0;
-drafts.set(draftKey(raw.changeID, raw.path), {
+drafts.set(draftKey2(raw.changeID, raw.path), {
 changeID: raw.changeID,
 path: raw.path,
 base: raw.base,
 markdown: raw.markdown,
 attempt,
+paused: raw.paused === !0,
 accepted: typeof raw.accepted == "string" ? raw.accepted : void 0
 });
 }
@@ -115388,17 +115414,17 @@ closeRepairDiff
 };
 }
 
-function restoreAgentMessage(storageKey2, channel) {
-let raw = storedValue(storageKey2);
+function restoreAgentMessage(storageKey, channel) {
+let raw = storedValue(storageKey);
 if (raw !== null)
 try {
 let value = JSON.parse(raw);
 if (!Array.isArray(value)) return;
 let stored = value, [words, seq, sentAt] = stored;
 if (typeof words != "string") return;
-if (seq === null && sentAt === null) return { storageKey: storageKey2, words, sending: !1 };
+if (seq === null && sentAt === null) return { storageKey, words, sending: !1 };
 if (typeof seq == "number" && Number.isSafeInteger(seq) && seq > 0 && typeof sentAt == "number" && Number.isSafeInteger(sentAt) && sentAt >= 0)
-return { storageKey: storageKey2, words, parent: { channel, seq, sent_at_ms: sentAt }, sending: !1 };
+return { storageKey, words, parent: { channel, seq, sent_at_ms: sentAt }, sending: !1 };
 } catch {
 }
 }
@@ -115409,9 +115435,9 @@ return read.kind === "network" || read.status === 502 || read.status === 503 || 
 async function send(session, op, request, signal) {
 let route = ROUTES[op], encoded = route.encode(request), headers = { Accept: "application/json" };
 encoded.body !== void 0 && (headers["Content-Type"] = "application/json"), session !== null && (headers.Authorization = "Bearer " + session);
-let status = 0, text = "";
+let response, text;
 try {
-let response = await fetch(encoded.path, {
+response = await fetch(encoded.path, {
 method: route.method,
 headers,
 body: encoded.body,
@@ -115419,8 +115445,7 @@ signal,
 cache: "no-store",
 credentials: "omit",
 redirect: "error"
-});
-status = response.status, text = await response.text();
+}), text = await response.text();
 } catch {
 return signal?.aborted ? { ok: !1, kind: "aborted", status: 0, message: "The request was stopped." } : {
 ok: !1,
@@ -115435,8 +115460,9 @@ parsed = text === "" ? void 0 : JSON.parse(text);
 } catch {
 parsed = void 0;
 }
+let { status } = response;
 if (status === route.success)
-return (text === "" || parsed !== void 0) && route.decode(parsed) ? { ok: !0, result: parsed } : {
+return route.readHeaders !== void 0 && (parsed = route.readHeaders(response.headers, parsed)), (text === "" || parsed !== void 0) && route.decode(parsed) ? { ok: !0, result: parsed } : {
 ok: !1,
 kind: "server",
 status,
@@ -115452,7 +115478,7 @@ body
 };
 }
 
-var sessionKey = "highbay.session", channelDraftKey = "highbay.channel-draft", channelReplyKey = "highbay.channel-reply", channelRecipientKey = "highbay.channel-recipient", activityPreferenceKey = "highbay.activity-panel", decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
+var sessionKey = "highbay.session", activityPreferenceKey = "highbay.activity-panel", decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
 function verdictRunKey(address) {
 let selectedRun = address.tab === "evidence" && address.evidenceRunID !== void 0 ? address.evidenceRunID : address.runID;
 return JSON.stringify([address.id, address.runID, selectedRun]);
@@ -115506,34 +115532,34 @@ file2,
 function* savedUpdateAnswers(update) {
 update.input.kind === "answer" && (yield* update.input.choices), update.reply !== void 0 && (yield update.reply);
 }
-function proposalDecisionStorageKey(changeID, revision, decisionKey, updateID) {
+function proposalDecisionStorageKey(draftScope, changeID, revision, decisionKey, updateID) {
 let parts = [changeID, revision, decisionKey];
-return updateID !== void 0 && parts.push(updateID), "highbay.proposal-answer:" + JSON.stringify(parts);
+return updateID !== void 0 && parts.push(updateID), draftKey(draftScope, "proposal-answer:") + JSON.stringify(parts);
 }
-function proposalAnswerKey(address) {
-return address.kind !== "change" || address.proposal?.decision === void 0 ? null : proposalDecisionStorageKey(address.id, address.proposal.revision, address.proposal.decision);
+function proposalAnswerKey(draftScope, address) {
+return address.kind !== "change" || address.proposal?.decision === void 0 ? null : proposalDecisionStorageKey(draftScope, address.id, address.proposal.revision, address.proposal.decision);
 }
-function readProposalRevisionDrafts(changeID, revision, updateID) {
-return revision === void 0 ? [] : readProposalDrafts(changeID, revision).filter((draft) => draft.updateID === void 0 || draft.updateID === updateID);
+function readProposalRevisionDrafts(draftScope, changeID, revision, updateID) {
+return revision === void 0 ? [] : readProposalDrafts(draftScope, changeID, revision).filter((draft) => draft.updateID === void 0 || draft.updateID === updateID);
 }
-function carryProposalDrafts(changeID, revision) {
-let drafts = readProposalDrafts(changeID).filter((draft) => draft.updateID === void 0), moved = /* @__PURE__ */ new Set(), counts = /* @__PURE__ */ new Map();
+function carryProposalDrafts(draftScope, changeID, revision) {
+let drafts = readProposalDrafts(draftScope, changeID).filter((draft) => draft.updateID === void 0), moved = /* @__PURE__ */ new Set(), counts = /* @__PURE__ */ new Map();
 for (let { decisionKey } of drafts) counts.set(decisionKey, (counts.get(decisionKey) ?? 0) + 1);
 for (let draft of drafts) {
 if (draft.revision === revision || counts.get(draft.decisionKey) !== 1) continue;
-let nextKey = proposalDecisionStorageKey(changeID, revision, draft.decisionKey), stored = storedValue(draft.key);
+let nextKey = proposalDecisionStorageKey(draftScope, changeID, revision, draft.decisionKey), stored = storedValue(draft.key);
 stored === null || storedValue(nextKey) !== null || (saveStoredValue(nextKey, stored), storedValue(nextKey) === stored && storedValue(draft.key) === stored && (saveStoredValue(draft.key, null), moved.add(draft.key)));
 }
 return moved;
 }
-function readProposalDrafts(changeID, revision) {
-let prefix = "highbay.proposal-answer:" + JSON.stringify(revision === void 0 ? [changeID] : [changeID, revision]).slice(0, -1) + ",", found = [];
+function readProposalDrafts(draftScope, changeID, revision) {
+let scope = revision === void 0 ? [changeID] : [changeID, revision], answers = draftKey(draftScope, "proposal-answer:"), prefix = answers + JSON.stringify(scope).slice(0, -1) + ",", found = [];
 try {
 let storage = window.localStorage;
 for (let i2 = 0; i2 < storage.length; i2++) {
 let key = storage.key(i2);
 if (key === null || !key.startsWith(prefix)) continue;
-let parts = JSON.parse(key.slice(24));
+let parts = JSON.parse(key.slice(answers.length));
 if (!Array.isArray(parts) || parts.length !== 3 && parts.length !== 4 || typeof parts[1] != "string" || typeof parts[2] != "string" || parts.length === 4 && typeof parts[3] != "string") continue;
 let draft = readProposalAnswer(key);
 (draft.choice !== "" || draft.words !== "") && found.push({
@@ -115548,39 +115574,28 @@ updateID: typeof parts[3] == "string" ? parts[3] : void 0
 }
 return found;
 }
-function clearProposalRevisionDrafts(changeID, revision) {
-if (revision === void 0) return;
-let prefix = "highbay.proposal-answer:" + JSON.stringify([changeID, revision]).slice(0, -1) + ",";
-try {
-let storage = window.localStorage, keys = [];
-for (let i2 = 0; i2 < storage.length; i2++) {
-let key = storage.key(i2);
-key !== null && key.startsWith(prefix) && keys.push(key);
-}
-for (let key of keys) storage.removeItem(key);
-} catch {
-}
-}
-function hasUnsentProposalDraft(address, inMemoryDraft) {
-let key = proposalAnswerKey(address);
+function hasUnsentProposalDraft(draftScope, address, inMemoryDraft) {
+let key = proposalAnswerKey(draftScope, address);
 if (key !== null) {
 let draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
 if (draft.choice !== "" || draft.words !== "") return !0;
 }
 return address.kind === "change" && address.proposal !== void 0 && readProposalRevisionDrafts(
+draftScope,
 address.id,
 address.proposal.revision,
 address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : void 0
 ).length > 0;
 }
-function unsentProposalDraftText(address, inMemoryDraft) {
-let key = proposalAnswerKey(address);
+function unsentProposalDraftText(draftScope, address, inMemoryDraft) {
+let key = proposalAnswerKey(draftScope, address);
 if (key !== null) {
 let draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
 if (draft.choice.startsWith("option:")) return draft.choice.slice(7);
 if (draft.words !== "") return draft.words;
 }
 return address.kind !== "change" || address.proposal === void 0 ? "" : readProposalRevisionDrafts(
+draftScope,
 address.id,
 address.proposal.revision,
 address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : void 0
@@ -115867,7 +115882,7 @@ subjectError: "This link points to a design version that Highbay could not find.
 }
 return { kind: "ok", subjectError };
 }
-let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : void 0, carriedDrafts = requested === published.request_revision && !opened?.saved && existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(current.id, requested) : void 0;
+let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : void 0, carriedDrafts = requested === published.request_revision && !opened?.saved && existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(options.draftScope, current.id, requested) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress, carriedDrafts };
 }
 function agreementRowFor(agreement, titles) {
@@ -115956,7 +115971,7 @@ let body = outcome.body;
 if (body?.name === "answer_not_recorded" && "posted_message" in body) return body.posted_message;
 }
 function createAgentsController(host) {
-let channelReading = {
+let channelDraftKey = draftKey(host.draftScope, "channel-draft"), channelRecipientKey = draftKey(host.draftScope, "channel-recipient"), channelReplyKey = draftKey(host.draftScope, "channel-reply"), channelReading = {
 firstVisibleID: null,
 following: !0,
 scrollTop: 0,
@@ -116011,6 +116026,14 @@ restartErrorHandle: null,
 restartErrorMessage: null,
 terminalRevisions: /* @__PURE__ */ new Map()
 };
+function restoreChannelDraft() {
+let seq = Number(storedValue(channelReplyKey));
+return {
+words: storedValue(channelDraftKey) ?? "",
+recipient: decodeRecipient(storedValue(channelRecipientKey)) ?? emptyChannelDraft.recipient,
+replyTo: Number.isSafeInteger(seq) && seq > 0 ? seq : void 0
+};
+}
 function cancelQuickMessageRestore() {
 quickMessageRestoreFrame !== null && typeof window < "u" && window.cancelAnimationFrame(quickMessageRestoreFrame), quickMessageRestoreFrame = null, quickMessageRestoreOpener = null;
 }
@@ -116041,15 +116064,10 @@ let channelVisible = state.open && state.tab === "channel";
 latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused() && (state.arrivalToastKey = latestArrival.key, state.dismissQuestionError = null);
 }
 function resetSession() {
-state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.agentMessageDrafts.clear(), state.agentComposerHandle = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpener = null, state.activityFocusHandle = null, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), hasInitializedWaiting = !1, knownMessageKeys.clear(), clearRestartError();
+state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpener = null, state.activityFocusHandle = null, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), clearRestartError();
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
-}
-function discardDrafts() {
-updateChannelDraft(emptyChannelDraft), state.channelFiles = [];
-for (let draft of state.agentMessageDrafts.values()) saveStoredValue(draft.storageKey, null);
-state.agentMessageDrafts.clear(), state.agentComposerHandle = null;
 }
 function hasUnsavedDraft() {
 return state.channelDraft.words.length > 0 || state.channelFiles.length > 0 || agentDraftWords().length > 0;
@@ -116282,8 +116300,12 @@ reply_to: draft.replyTo
 }), posted = postedFromSend(result);
 if (posted !== void 0) {
 rememberAcceptedMessage(posted), resetChannelReadingToLatest(posted.id);
-let remainingFiles = state.channelFiles.filter((file2) => !files.includes(file2));
-state.channelDraft === draft ? updateChannelDraft(emptyChannelDraft) : state.channelDraft.words === draft.words && updateChannelDraft({ ...state.channelDraft, words: "" }), state.channelFiles = remainingFiles, host.refresh();
+let remainingFiles = state.channelFiles.filter((file2) => !files.includes(file2)), current = state.channelDraft;
+if (current.words === draft.words) {
+let next = current === draft ? emptyChannelDraft : { ...current, words: "" }, saved = restoreChannelDraft();
+saved.words === current.words && saved.replyTo === current.replyTo && encodeRecipient(saved.recipient) === encodeRecipient(current.recipient) ? updateChannelDraft(next) : state.channelDraft = next;
+}
+state.channelFiles = remainingFiles, host.refresh();
 }
 result.ok || (state.channelError = result.message);
 } catch {
@@ -116294,8 +116316,8 @@ state.sendingMessage = !1, host.render();
 }
 }
 function openAgentMessage(team, role, message) {
-let { handle } = role, storageKey2 = "highbay.agent-message.".concat(JSON.stringify([team.team, handle])), saved = state.agentMessageDrafts.get(handle) ?? restoreAgentMessage(storageKey2, team.channel), draft = saved !== void 0 && saved.words !== "" ? saved : {
-storageKey: storageKey2,
+let { handle } = role, storageKey = draftKey(host.draftScope, "agent-message.".concat(JSON.stringify([team.team, handle]))), saved = state.agentMessageDrafts.get(handle) ?? restoreAgentMessage(storageKey, team.channel), draft = saved !== void 0 && saved.words !== "" ? saved : {
+storageKey,
 words: "",
 parent: message === void 0 ? void 0 : teamMessageToRef(message),
 sending: !1
@@ -116304,18 +116326,24 @@ state.agentMessageDrafts.set(handle, draft), state.agentComposerHandle = handle,
 }
 function closeAgentMessage() {
 let handle = state.agentComposerHandle, draft = handle === null ? void 0 : state.agentMessageDrafts.get(handle);
-handle !== null && draft !== void 0 && !draft.sending && (saveStoredValue(draft.storageKey, null), state.agentMessageDrafts.delete(handle)), state.agentComposerHandle = null, host.render();
+handle !== null && draft !== void 0 && !draft.sending && clearAgentMessage(handle, draft), state.agentComposerHandle = null, host.render();
+}
+function storedAgentReply({ words, parent }) {
+return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
+}
+function clearAgentMessage(handle, draft) {
+storedValue(draft.storageKey) === storedAgentReply(draft) && saveStoredValue(draft.storageKey, null), state.agentMessageDrafts.delete(handle);
 }
 function setAgentMessageWords(handle, words) {
 let draft = state.agentMessageDrafts.get(handle);
 if (draft === void 0 || draft.sending) return;
-let { storageKey: storageKey2, parent } = draft;
-state.agentMessageDrafts.set(handle, { ...draft, words, error: void 0 }), saveStoredValue(storageKey2, words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms])), host.render();
+let next = { ...draft, words, error: void 0 };
+state.agentMessageDrafts.set(handle, next), saveStoredValue(next.storageKey, storedAgentReply(next)), host.render();
 }
 async function sendAgentMessage(role) {
 let { handle } = role, draft = state.agentMessageDrafts.get(handle);
 if (draft === void 0 || draft.sending || draft.words.trim() === "" || !host.canAct()) return;
-let { parent, words, storageKey: storageKey2 } = draft, pending = { ...draft, sending: !0, error: void 0 };
+let { parent, words } = draft, pending = { ...draft, sending: !0, error: void 0 };
 state.agentMessageDrafts.set(handle, pending), host.render();
 let to = isConfigurableAgentRole(role.role) ? role.role : "team", result = await host.request("send_team_message", {
 to,
@@ -116326,7 +116354,7 @@ reply_to: parent?.seq
 if (state.agentMessageDrafts.get(handle) !== pending) return;
 let posted = postedFromSend(result);
 if (posted !== void 0) {
-if (rememberAcceptedMessage(posted), saveStoredValue(storageKey2, null), state.agentMessageDrafts.delete(handle), state.agentComposerHandle === handle && (state.agentComposerHandle = null), !result.ok) {
+if (rememberAcceptedMessage(posted), clearAgentMessage(handle, draft), state.agentComposerHandle === handle && (state.agentComposerHandle = null), !result.ok) {
 state.channelError = result.message, focusChannelMessage(posted.id);
 return;
 }
@@ -116407,7 +116435,6 @@ state,
 resetSession,
 reconcileRoles,
 rememberChannelReading,
-discardDrafts,
 hasUnsavedDraft,
 agentDraftWords,
 mergedMessages,
@@ -116461,16 +116488,7 @@ startModelRole,
 setParallelBuilderLimit
 };
 }
-function restoreChannelDraft() {
-let seq = Number(storedValue(channelReplyKey));
-return {
-words: storedValue(channelDraftKey) ?? "",
-recipient: decodeRecipient(storedValue(channelRecipientKey)) ?? emptyChannelDraft.recipient,
-replyTo: Number.isSafeInteger(seq) && seq > 0 ? seq : void 0
-};
-}
 
-var draftKey2 = "highbay.brief";
 function parseStrategySelection(value) {
 return value === "adopt_with_request" || value === "migrate_first" ? value : void 0;
 }
@@ -116481,9 +116499,9 @@ if (value.type === "existing" && typeof value.value.package_dir == "string" && v
 return { type: "existing", value: { package_dir: value.value.package_dir } };
 }
 }
-function restoreBriefDraft() {
+function restoreBriefDraft(draftKey3) {
 try {
-let value = JSON.parse(window.localStorage.getItem(draftKey2) ?? "null");
+let value = JSON.parse(window.localStorage.getItem(draftKey3) ?? "null");
 if (isPlainObject2(value) && typeof value.key == "string" && typeof value.words == "string" && Array.isArray(value.fileNames) && value.fileNames.every((name) => typeof name == "string") && typeof value.attempted == "boolean")
 return {
 key: value.key,
@@ -116498,17 +116516,20 @@ strategy: parseStrategySelection(value.strategy)
 };
 } catch {
 }
+return newBriefDraft();
+}
+function newBriefDraft() {
 return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: !1, skipPermissions: !0 };
 }
-function storeBriefDraft(draft) {
+function storeBriefDraft(draftKey3, draft) {
 try {
-window.localStorage.setItem(draftKey2, JSON.stringify(draft));
+window.localStorage.setItem(draftKey3, JSON.stringify(draft));
 } catch {
 }
 }
-function clearBriefDraft(draft) {
+function clearBriefDraft(draftKey3, draft) {
 try {
-restoreBriefDraft().key === draft.key && window.localStorage.removeItem(draftKey2);
+restoreBriefDraft(draftKey3).key === draft.key && window.localStorage.removeItem(draftKey3);
 } catch {
 }
 }
@@ -116898,10 +116919,9 @@ output2.nextCursor !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("d
 
 var import_jsx_runtime51 = __toESM(require_jsx_runtime());
 function createBriefController(host) {
-let state = {
-draft: restoreBriefDraft(),
+let storageKey = draftKey(host.draftScope, "request"), state = {
+draft: restoreBriefDraft(storageKey),
 files: [],
-saving: !1,
 draftMessage: null,
 waking: !1,
 wakeMessage: null,
@@ -116913,9 +116933,6 @@ savedStrategyChoices: {}
 function hasUnsavedDraft() {
 return state.draft.words.length > 0 || state.draft.fileNames.length > 0;
 }
-function discardDraft() {
-clearBriefDraft(state.draft), state.draft = restoreBriefDraft(), state.files = [];
-}
 function clearWakeMessage() {
 state.wakeMessage = null, state.startSavedMessage = null;
 }
@@ -116925,11 +116942,14 @@ state.savedServiceChoices = { ...state.savedServiceChoices, [changeID]: service 
 function setSavedStrategyChoice(changeID, strategy) {
 state.savedStrategyChoices = { ...state.savedStrategyChoices, [changeID]: strategy }, host.render();
 }
-function saveDraft(next) {
-state.draft = next, storeBriefDraft(state.draft), host.render();
+function editDraft(next) {
+state.draft = { ...next, key: crypto.randomUUID() }, storeBriefDraft(storageKey, state.draft), host.render();
+}
+function markAttempted(attempted) {
+return state.draft = { ...state.draft, attempted }, restoreBriefDraft(storageKey).key === state.draft.key && storeBriefDraft(storageKey, state.draft), host.render(), state.draft;
 }
 function acceptBrief(brief) {
-clearBriefDraft(state.draft), state.draft = restoreBriefDraft(), state.files = [], state.draftMessage = null;
+clearBriefDraft(storageKey, state.draft), state.draft = newBriefDraft(), state.files = [], state.draftMessage = null;
 let adoption = host.getAdoption();
 host.announceStatus(
 brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" ? adoption?.next_action === "fix_tests" ? "Request saved \u2014 fix the failing baseline tests and commit before starting design." : "Request saved \u2014 running baseline checks before notifying the Architect." : "Request saved."
@@ -116944,19 +116964,21 @@ choices[role] = overrides[role] ?? installedSaved ?? options?.suggested_choices[
 let unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== void 0) && installedClient(agents, choices[role]) === void 0);
 return { guide, roles, choices, agents, unavailableRole };
 }
-async function recoverDraft(openAccepted) {
-if (!state.draft.attempted) return !0;
-let result = await host.request("recover_brief_submission", { submission_key: state.draft.key });
-return result.ok ? result.result.submission.type === "saved" ? (openAccepted && acceptBrief(result.result.submission.value), !1) : (saveDraft({ ...state.draft, attempted: !1 }), state.draftMessage = null, !0) : (state.draftMessage = result.message, !1);
+let action = null, recovery = 0;
+async function recoverDraft() {
+let draft = state.draft;
+if (action === "submit" || !draft.attempted) return;
+let read = ++recovery, result = await host.request("recover_brief_submission", { submission_key: draft.key });
+read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = null, markAttempted(!1)) : state.draftMessage = result.message);
 }
 async function submitDraft() {
-if (state.saving || !host.canAct()) return;
+if (action !== null || !host.canAct()) return;
 let adoption = host.getAdoption();
 if (!(!state.draft.attempted && adoptionBlocksStart(adoption))) {
-state.saving = !0, state.draftMessage = null, host.render();
+action = state.draft.attempted ? "check" : "submit", state.draftMessage = null, host.render();
 try {
-if (state.draft.attempted) {
-await recoverDraft(!0);
+if (action === "check") {
+await recoverDraft();
 return;
 }
 if (state.draft.words.trim() === "") return;
@@ -116966,18 +116988,19 @@ return;
 }
 let launch = launchPlan();
 if (launch.unavailableRole !== void 0) return;
-let choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, state.draft.skipPermissions), payload = {
-...await briefSubmission(state.draft, state.files),
+let choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, state.draft.skipPermissions), draft = state.draft, payload = {
+...await briefSubmission(draft, state.files),
 architect_choice: choices.guide,
 skeptic_choice: choices.skeptic
-}, repoCommit = adoption?.repository.commit, useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== void 0, service = useAdoptionStart && adoption !== void 0 && needsServiceChoice(adoption) ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service) : void 0, strategy = useAdoptionStart && needsAdoptionStrategy(adoption) ? resolveStrategySelection(state.draft.strategy) : void 0;
-saveDraft({ ...state.draft, attempted: !0 });
-let result = useAdoptionStart ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy }) : await host.request("submit_brief", payload);
-result.ok ? acceptBrief(result.result) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && saveDraft({ ...state.draft, attempted: !1 }), result.status === 409 && host.refresh());
+};
+if (state.draft !== draft) return;
+let repoCommit = adoption?.repository.commit, useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== void 0, service = useAdoptionStart && adoption !== void 0 && needsServiceChoice(adoption) ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service) : void 0, strategy = useAdoptionStart && needsAdoptionStrategy(adoption) ? resolveStrategySelection(state.draft.strategy) : void 0, attempt = markAttempted(!0), result = useAdoptionStart ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy }) : await host.request("submit_brief", payload);
+if (state.draft !== attempt) return;
+result.ok ? acceptBrief(result.result) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && markAttempted(!1), result.status === 409 && host.refresh());
 } catch {
 state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
 } finally {
-state.saving = !1, host.render();
+action = null, host.render();
 }
 }
 }
@@ -117004,13 +117027,13 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled) {
-let launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : adoption?.next_action === "run_baseline" ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : adoption?.next_action === "run_baseline" ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 BriefComposer,
 {
 draft: state.draft,
 files: state.files,
-saving: state.saving,
+saving,
 disabled: disabled || !state.draft.attempted && (launch.unavailableRole !== void 0 || blocked),
 architect,
 submitLabel: selectedStrategy === "migrate_first" ? "Start migration" : "Start designing",
@@ -117019,8 +117042,8 @@ strategySelector: showStrategyChoice ? /* @__PURE__ */ (0, import_jsx_runtime51.
 StrategyChoiceSection,
 {
 value: state.draft.strategy,
-disabled: disabled || state.saving || state.draft.attempted,
-onChange: (strategy) => saveDraft({ ...state.draft, strategy })
+disabled: disabled || saving || state.draft.attempted,
+onChange: (strategy) => editDraft({ ...state.draft, strategy })
 }
 ) : void 0,
 serviceSelector: showServiceChoice && adoption !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
@@ -117028,8 +117051,8 @@ ServiceChoiceSection,
 {
 mainPackages: adoption.repository.main_packages,
 value: state.draft.service,
-disabled: disabled || state.saving || state.draft.attempted,
-onChange: (service) => saveDraft({ ...state.draft, service })
+disabled: disabled || saving || state.draft.attempted,
+onChange: (service) => editDraft({ ...state.draft, service })
 }
 ) : void 0,
 launchOptions: agentsState.options !== null && launch.agents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
@@ -117040,8 +117063,8 @@ runningArchitect: agentIsRunning(launch.guide),
 choices: launch.choices,
 agents: launch.agents,
 skipPermissions: state.draft.skipPermissions,
-onChoice: (role, choice) => saveDraft(role === "guide" ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice }),
-onPermissions: (skipPermissions) => saveDraft({ ...state.draft, skipPermissions }),
+onChoice: (role, choice) => editDraft(role === "guide" ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice }),
+onPermissions: (skipPermissions) => editDraft({ ...state.draft, skipPermissions }),
 onRefresh: () => void host.agents.refreshOptions(),
 onModels: host.agents.openModels,
 refreshing: agentsState.refreshingOptions,
@@ -117052,9 +117075,9 @@ refreshError: agentsState.optionsError
 !agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(Button, { variant: "ghost", onClick: () => void host.agents.refreshOptions(), children: agentsState.optionsError === null ? "Refresh installed" : "Retry" }) : null
 ] }) : null,
 message: state.draftMessage,
-onWords: (words) => saveDraft({ ...state.draft, words }),
+onWords: (words) => editDraft({ ...state.draft, words }),
 onFiles: (next, missingNames) => {
-state.files = next, saveDraft({ ...state.draft, fileNames: [...next.map((file2) => file2.name), ...missingNames] });
+state.files = next, editDraft({ ...state.draft, fileNames: [...next.map((file2) => file2.name), ...missingNames] });
 },
 onSubmit: () => void submitDraft()
 }
@@ -117063,7 +117086,6 @@ onSubmit: () => void submitDraft()
 return {
 state,
 hasUnsavedDraft,
-discardDraft,
 clearWakeMessage,
 setSavedServiceChoice,
 setSavedStrategyChoice,
@@ -117114,9 +117136,6 @@ function setTrialDraft(candidateCommit, patch) {
 let base = trialDraftFor(candidateCommit);
 state.trialDraftCommit = candidateCommit, state.trialDraft = { ...base, ...patch }, host.render();
 }
-function discardDesignNote() {
-state.designNote !== null && saveStoredValue(state.designNote.key, null), state.designNote = null;
-}
 async function refreshLiveTrial(candidateCommit, signal) {
 if (candidateCommit === void 0)
 return !0;
@@ -117134,11 +117153,11 @@ let updated = await host.request(operation, payload);
 return state.trialCommit === candidateCommit && ((updated.ok || updated.status === 409) && await host.refresh(), state.trialCommit === candidateCommit && (updated.ok ? (state.trialNotice = notice, operation === "configure_model" && state.trialDraftCommit === candidateCommit && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && state.trialDraftCommit === candidateCommit && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : updated.kind !== "session" && (state.trialActionError = updated.message))), state.trialPending = !1, host.render(), updated.ok;
 }
 function openDesignNote(changeID, subject, context = { kind: "correction" }) {
-let key = "highbay.design-note:" + (context.kind === "walk" ? context.location : (context.kind === "inspection" ? context.location : changeID) + ":" + subject);
+let key = draftKey(host.draftScope, "design-note:") + (context.kind === "walk" ? context.location : (context.kind === "inspection" ? context.location : changeID) + ":" + subject);
 state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context }, host.render();
 }
 function draftDesignNote(words) {
-state.designNote !== null && (state.designNote.words = words, saveStoredValue(state.designNote.key, words === "" ? null : words), host.render());
+state.designNote !== null && (state.designNote = { ...state.designNote, words }, saveStoredValue(state.designNote.key, words === "" ? null : words), host.render());
 }
 function closeDesignNote() {
 state.designNote = null, host.render();
@@ -117156,7 +117175,7 @@ value: { change_id: note.changeID, flow_key: context.flowKey, story: note.subjec
 },
 attachments: []
 });
-state.sendingDesignNote = !1, result.ok ? (saveStoredValue(note.key, null), state.designNote === note && (state.designNote = null), host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect."), context.kind === "walk" ? state.sentWalkNote = { location: context.location, words: note.words } : host.openChannel()) : note.error = result.message, host.render();
+state.sendingDesignNote = !1, result.ok ? (storedValue(note.key) === note.words && saveStoredValue(note.key, null), state.designNote === note && (state.designNote = null), host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect."), context.kind === "walk" ? state.sentWalkNote = { location: context.location, words: note.words } : host.openChannel()) : note.error = result.message, host.render();
 }
 function showDesignUpdates(changeID, updateID) {
 state.openDesignUpdates = { changeID, updateID }, state.designUpdateError = null, host.render();
@@ -117171,7 +117190,7 @@ let outcome = await host.request(operation, payload);
 state.designUpdatePending = !1, outcome.ok ? (retryKey !== void 0 && saveStoredValue(retryKey, null), await host.refresh()) : state.designUpdateError = outcome.message, host.render();
 }
 function requestDesignAction(changeID, revision, action, target) {
-let retryKey = "highbay.design-action:" + JSON.stringify([changeID, revision, action, target]), idempotencyKey = storedValue(retryKey) ?? crypto.randomUUID();
+let retryKey = draftKey(host.draftScope, "design-action:") + JSON.stringify([changeID, revision, action, target]), idempotencyKey = storedValue(retryKey) ?? crypto.randomUUID();
 saveStoredValue(retryKey, idempotencyKey), action === "undo" ? changeDesignUpdate("undo_design_update", { change_id: changeID, update_id: target, idempotency_key: idempotencyKey }, retryKey) : changeDesignUpdate("restore_design_revision", {
 change_id: changeID,
 base_revision: revision,
@@ -117197,7 +117216,7 @@ host.render();
 }
 }
 function diagramLayoutKey(viewKey) {
-return "highbay.diagram-layout:" + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
+return draftKey(host.draftScope, "diagram-layout:") + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
 }
 function diagramLayoutDraft(viewKey) {
 let stored = storedValue(diagramLayoutKey(viewKey));
@@ -117246,7 +117265,6 @@ recent.ok && (state.traces = recent.result.spans), state.supportError = recent.o
 return {
 state,
 resetSession,
-discardDesignNote,
 trialDraftFor,
 setTrialDraft,
 refreshLiveTrial,
@@ -121438,6 +121456,7 @@ answer.status === "confirmed" && answer.seen_revision === openedRevision && !cho
 return choices;
 }
 function AnswerReceipt({
+draftScope,
 changeID,
 update,
 choices,
@@ -121470,7 +121489,7 @@ setDraft(sending);
 let result = await draftActions.send(draft.revision, {
 decision_key: draft.choice.key,
 answer: { type: "custom_answer", value: draft.words }
-}, draft.storage);
+}, { key: draft.storage, words: draft.words });
 result?.ok ? setDraft((value) => value === sending ? void 0 : value) : setDraft((value) => value === sending ? { ...value, sending: !1, error: result?.message } : value);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(
@@ -121492,7 +121511,7 @@ minute: "2-digit"
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("ul", { children: choices.map((choice) => {
-let storage = proposalDecisionStorageKey(changeID, choice.seenRevision, choice.key, choice.updateID), words = choice.updateID === void 0 || choice.removal ? "" : readProposalAnswer(storage).words, reserveAction = !compact && choice.updateID !== void 0 && (waiting || applied !== void 0) && words === "";
+let storage = proposalDecisionStorageKey(draftScope, changeID, choice.seenRevision, choice.key, choice.updateID), words = choice.updateID === void 0 || choice.removal ? "" : readProposalAnswer(storage).words, reserveAction = !compact && choice.updateID !== void 0 && (waiting || applied !== void 0) && words === "";
 return /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("li", { "data-reserve-action": reserveAction || void 0, children: [
 compact ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("span", { className: "answer-receipt-mark", children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(Icon, { name: "check" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("div", { className: "answer-receipt-choice", children: [
@@ -121673,6 +121692,7 @@ reviewHead(item),
 ] });
 }
 function ProposalView({
+draftScope,
 changeID,
 revision,
 snapshot,
@@ -121723,8 +121743,8 @@ let [declining, setDeclining] = (0, import_react45.useState)(!1), [detail, setDe
 reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
 }, toggleReview = () => {
 reviewOpen || setDetail(void 0), onToggleReview();
-}, [flowKey, setFlowKey] = (0, import_react45.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react45.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react45.useState)(), [preview, setPreview] = (0, import_react45.useState)(), previewTriggerRef = (0, import_react45.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), overviewAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } }, canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
-let key = proposalDecisionStorageKey(changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
+}, [flowKey, setFlowKey] = (0, import_react45.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react45.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react45.useState)(), [preview, setPreview] = (0, import_react45.useState)(), previewTriggerRef = (0, import_react45.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), overviewAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } }, canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
+let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey)), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step) => step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text }))
@@ -121788,24 +121808,38 @@ function finishEdit() {
 setAnswerEdit((current) => current?.scope === editScope ? void 0 : current);
 }
 function draftChoice(key, nextDraft, updateID) {
-let storage = proposalDecisionStorageKey(changeID, revision.request_revision, key, updateID), question = questions.find((item) => item.key === key)?.text;
+let storage = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, key, updateID), question = questions.find((item) => item.key === key)?.text;
 saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question })), setInlineDrafts((previous) => ({ ...previous, [storage]: nextDraft }));
+}
+function finishSubmittedEdit() {
+activeDraftKey !== void 0 && setInlineDrafts((current) => {
+if (current[activeDraftKey] !== inlineDrafts[activeDraftKey]) return current;
+let next = { ...current };
+return delete next[activeDraftKey], next;
+}), finishEdit();
+}
+function submittedDraft(question) {
+return {
+key: activeDraftKey ?? proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, question.key),
+words: activeDraft.words
+};
 }
 async function sendAnswer(question, answer) {
 let updateID = receiptChoices.get(question.key)?.updateID;
 if (editingAnswer === question.key && updateID !== void 0) {
 let submission = { decision_key: question.key, answer };
 setAnswerEdit({ scope: editScope, key: question.key });
-let result = await onChangeAnswer(updateID, submission);
-result?.ok ? (draftChoice(question.key, { choice: "", words: "" }, updateID), finishEdit()) : result !== void 0 && setAnswerEdit((current) => current?.scope !== editScope || current.key !== question.key ? current : result.body?.name === "answer_update_started" ? { ...current, later: submission } : { ...current, error: result.message });
+let result = await onChangeAnswer(updateID, submission, submittedDraft(question));
+result?.ok ? finishSubmittedEdit() : result !== void 0 && setAnswerEdit((current) => current?.scope !== editScope || current.key !== question.key ? current : result.body?.name === "answer_update_started" ? { ...current, later: submission } : { ...current, error: result.message });
 return;
 }
-finishEdit(), onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key));
+finishEdit(), onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key), submittedDraft(question));
 }
 let savedReceipt = receiptChoices.size === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
 AnswerReceipt,
 {
+draftScope,
 changeID,
 update: receiptUpdate,
 choices: [...receiptChoices.values()],
@@ -121832,13 +121866,13 @@ question !== void 0 && (await onAnswer(
 question,
 laterAnswer.answer,
 void 0,
-receiptChoices.get(question.key)?.updateID
-))?.ok && (draftChoice(question.key, { choice: "", words: "" }, receiptChoices.get(question.key)?.updateID), finishEdit());
+submittedDraft(question)
+))?.ok && finishSubmittedEdit();
 }, children: "Send it" }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "ghost", disabled, onClick: finishEdit, children: "Keep my answer" })
 ] })
 ] })
-] }), savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : proposalDecisionStorageKey(changeID, revision.request_revision, activeQuestionKey, editingUpdate), activeDraft = activeDraftKey === void 0 ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "ghost", disabled, onClick: onDefer, children: "Not now" }), questionCard = showInlineStepper && activeQuestionKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
+] }), savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate), activeDraft = activeDraftKey === void 0 ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "ghost", disabled, onClick: onDefer, children: "Not now" }), questionCard = showInlineStepper && activeQuestionKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
 DecisionStepper,
 {
 questionIdentity: JSON.stringify([changeID, revision.request_revision, activeQuestionKey]),
@@ -122654,10 +122688,10 @@ sessionStatus,
 unsavedLines,
 fileNames,
 showReconnecting,
-hasPendingLink,
-openingPendingLink,
+otherProject,
+openFailed,
 replacementLinkRejected,
-onOpenPendingLink,
+onOpenOtherProject,
 onStayOnPage,
 updateStatus: updateStatus2,
 updateProgress,
@@ -122668,23 +122702,25 @@ onInstallUpdate,
 onCheckUpdateRestart,
 onReloadPage
 }) {
-let copyUnsent = (0, import_react47.useRef)(null), unsent = fileNames.length === 0 ? "Unsent text" : unsavedLines.length === 0 ? "Unsent files" : "Unsent text and files";
+let copyUnsent = (0, import_react47.useRef)(null);
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(import_jsx_runtime71.Fragment, { children: [
 sessionStatus === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(SessionEndedNotice, { unsavedLines, fileNames, copyButtonRef: copyUnsent }) : null,
 showReconnecting && !uiBuildChanged ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "recovery-banner recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("strong", { children: "Reconnecting to the Highbay server\u2026" }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("p", { children: "Actions are paused until the page catches up." })
 ] }) : null,
-hasPendingLink ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("section", { id: "highbay-pending-link", className: "recovery-notice recovery-stack", children: [
+otherProject !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("section", { id: "highbay-pending-link", className: "recovery-notice recovery-stack", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("p", { children: [
-unsent,
-" will be discarded once the new session opens."
+"This link opens a different project, ",
+/* @__PURE__ */ (0, import_jsx_runtime71.jsx)("strong", { children: otherProject }),
+". Your work stays in this tab."
 ] }),
+openFailed ? /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("p", { children: "Highbay couldn\u2019t open a separate tab. Open a fresh link in a new tab to keep your work here." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { id: "highbay-open-pending-link", variant: "secondary", onClick: onOpenPendingLink, disabled: openingPendingLink, children: openingPendingLink ? "Opening link\u2026" : "Open link and discard draft" }),
+/* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { id: "highbay-open-pending-link", variant: "secondary", onClick: onOpenOtherProject, children: "Open in new tab" }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { variant: "ghost", onClick: () => {
 onStayOnPage(), copyUnsent.current?.focus();
-}, disabled: openingPendingLink, children: "Stay on this page" })
+}, children: "Stay on this page" })
 ] })
 ] }) : null,
 replacementLinkRejected ? /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "recovery-notice workspace-actions", children: [
@@ -123220,13 +123256,13 @@ onRetry: onRefresh
 }
 
 var updateDeadlineMS = 3e4;
-function createSessionController(host) {
-let linkRead = 0, state = {
+function createSessionController(renderSignedOut, openWorkspace2) {
+let host, pageBuild, linkRead = 0, exchanging = !1, state = {
 session: null,
 status: "starting",
 signedOut: { reason: "no-link", message: "" },
-pendingLink: null,
-openingPendingLink: !1,
+otherProject: null,
+openFailed: !1,
 replacementLinkRejected: !1,
 updateStatus: null,
 updateProgress: null,
@@ -123244,56 +123280,85 @@ return state.updateProgress?.kind === "restarting";
 }
 async function request(op, payload, signal) {
 let sentSession = state.session, outcome = await send(sentSession?.session ?? null, op, payload, signal);
-return !outcome.ok && outcome.kind === "session" && state.session === sentSession && (storedValue(sessionKey) === sentSession?.session && saveStoredValue(sessionKey, null), host.abortFollow(), state.status = "ended", host.render()), outcome;
+return !outcome.ok && outcome.kind === "session" && state.session === sentSession && (storedValue(sessionKey) === sentSession?.session && saveStoredValue(sessionKey, null), host?.abortFollow(), state.status = "ended", host?.pauseDocumentSaves(), host?.render(), resumeFromStorage()), outcome;
+}
+function observePageBuild(session) {
+pageBuild ?? (pageBuild = session.ui_build), state.buildChanged = session.ui_build !== pageBuild;
 }
 async function probe() {
+if (state.status === "ended") return resumeFromStorage();
 if (state.session === null || state.status !== "active") return;
-let observed = await request("get_browser_session", {});
-observed.ok && (state.buildChanged = observed.result.ui_build !== state.session.ui_build, observed.result.version.replace(/^v/, "") === state.updateStatus?.latest_version.replace(/^v/, "") && (state.updateStatus = null), host.render());
+let session = state.session, observed = await request("get_browser_session", {});
+!observed.ok || state.session !== session || (observePageBuild(observed.result), observed.result.version.replace(/^v/, "") === state.updateStatus?.latest_version.replace(/^v/, "") && (state.updateStatus = null), host?.render());
 }
-async function signIn(link, discardAfterExchange) {
-let confirmed = discardAfterExchange !== void 0;
-if (confirmed && (state.openingPendingLink || state.pendingLink !== link)) return;
+async function signIn(link) {
 let read = ++linkRead;
-state.openingPendingLink = confirmed, state.replacementLinkRejected = !1, confirmed && host.render();
+host?.pauseDocumentSaves(), dismissLink(), exchanging = link !== null;
 let stored = storedValue(sessionKey);
 if (link === null && stored === null) {
-state.status = "signed-out", host.render();
+state.status = "signed-out", renderSignedOut();
 return;
 }
 let result = link === null ? await send(stored, "get_browser_session", {}) : await send(null, "exchange_browser_link", { link });
-if (read === linkRead) {
-if (state.openingPendingLink = !1, confirmed) {
-if (state.pendingLink !== link) {
-host.render();
-return;
-}
-state.pendingLink = null;
-}
-if (!result.ok) {
-if (link !== null && state.session !== null) {
+if (read !== linkRead) return;
+if (exchanging = !1, !result.ok) {
+if (host !== void 0) {
 state.replacementLinkRejected = !0, host.render();
 return;
 }
-result.kind === "session" && stored === storedValue(sessionKey) && saveStoredValue(sessionKey, null), state.status = "signed-out", state.signedOut = {
+link === null && result.kind === "session" && stored === storedValue(sessionKey) && saveStoredValue(sessionKey, null), state.status = "signed-out", state.signedOut = {
 reason: result.kind === "session" ? "no-link" : result.status === 422 ? "link-used" : "link-failed",
 message: result.message
-}, host.render();
+}, renderSignedOut();
 return;
 }
-discardAfterExchange?.(), state.session?.session !== result.result.session && host.onSessionChanged(), state.session = result.result, saveStoredValue(sessionKey, state.session.session), state.status = "active", host.setReconnecting(host.hasExistingWorkspace()), /^v?\d+\.\d+\.\d+$/.test(state.session.version) && request("get_update_status", {}).then((out) => {
-out.ok && out.result.update_available && (state.updateStatus = out.result), host.render();
-}), await host.refresh() && await host.onInitialRefreshSucceeded(), host.render(), host.follow();
+let session = result.result;
+if (state.session !== null && session.draft_scope !== state.session.draft_scope) {
+state.otherProject = { session, previous: stored }, host?.render();
+return;
 }
+let remembered = storedValue(sessionKey);
+link !== null && (remembered === stored || remembered === null) && saveStoredValue(sessionKey, session.session), await activate(session, link !== null);
+}
+async function resumeFromStorage() {
+if (state.status !== "ended" || exchanging || state.otherProject !== null) return;
+let stored = storedValue(sessionKey);
+if (stored === null || stored === state.session?.session) return;
+let read = ++linkRead, result = await send(stored, "get_browser_session", {});
+read !== linkRead || stored !== storedValue(sessionKey) || !result.ok || result.result.draft_scope !== state.session?.draft_scope || (state.replacementLinkRejected = !1, await activate(result.result, !0));
+}
+async function activate(session, freshLink) {
+observePageBuild(session), state.session = session, state.status = "active", state.updateProgress = null, state.updateStatus = null, host === void 0 ? (host = openWorkspace2(session.draft_scope), freshLink && host.pauseDocumentSaves()) : host.onSessionChanged(), /^v?\d+\.\d+\.\d+$/.test(session.version) && request("get_update_status", {}).then((out) => {
+state.session === session && (out.ok && out.result.update_available && (state.updateStatus = out.result), host?.render());
+}), await host.refresh() && state.session === session && await host.onInitialRefreshSucceeded(), state.session === session && (host.render(), host.follow());
+}
+function dismissLink() {
+state.otherProject = null, state.openFailed = !1, state.replacementLinkRejected = !1, host?.render();
+}
+function openOtherProject() {
+let other = state.otherProject;
+if (other === null) return;
+let stored = storedValue(sessionKey), tab = null;
+try {
+if ((stored === other.previous || stored === null) && (tab = window.open("about:blank", "_blank")), tab !== null && (tab.opener = null, saveStoredValue(sessionKey, other.session.session), storedValue(sessionKey) === other.session.session)) {
+tab.location.replace("/views"), dismissLink();
+return;
+}
+} catch {
+storedValue(sessionKey) === other.session.session && saveStoredValue(sessionKey, stored);
+}
+tab?.close(), state.openFailed = !0, host?.render();
 }
 async function checkUpdate(target) {
+if (host === void 0) return;
 state.updateProgress = { kind: "restarting", targetVersion: target }, host.abortFollow(), host.render();
-let controller = new AbortController(), timer = window.setTimeout(() => controller.abort(), updateDeadlineMS);
+let session = state.session, controller = new AbortController(), timer = window.setTimeout(() => controller.abort(), updateDeadlineMS);
 try {
 for (; !controller.signal.aborted && state.status === "active"; ) {
 let result = await request("get_browser_session", {}, controller.signal);
-if (result.ok && result.result.version.replace(/^v/, "") === target.replace(/^v/, "")) {
-state.buildChanged = result.result.ui_build !== state.session?.ui_build, state.session = result.result, state.updateStatus = null, state.updateProgress = { kind: "ready", version: result.result.version }, await host.refresh();
+if (state.session !== session) return;
+if (result.ok && result.result.draft_scope === session?.draft_scope && result.result.version.replace(/^v/, "") === target.replace(/^v/, "")) {
+observePageBuild(result.result), state.session = result.result, state.updateStatus = null, state.updateProgress = { kind: "ready", version: result.result.version }, await host.refresh();
 break;
 }
 await browserPause(300, controller.signal);
@@ -123308,11 +123373,11 @@ window.clearTimeout(timer), host.render(), host.follow();
 }
 }
 async function installUpdate() {
-if (state.updateStatus === null) return;
+if (state.updateStatus === null || host === void 0) return;
 let target = state.updateStatus.latest_version;
 state.updateProgress = { kind: "installing", targetVersion: target }, host.render();
-let result = await request("apply_update", { version: target });
-result.ok ? await checkUpdate(result.result.version) : (state.updateProgress = result.status === 409 ? { kind: "conflict", message: result.message } : { kind: "error", targetVersion: target, message: result.message }, host.render());
+let session = state.session, result = await request("apply_update", { version: target });
+state.session === session && (result.ok ? await checkUpdate(result.result.version) : (state.updateProgress = result.status === 409 ? { kind: "conflict", message: result.message } : { kind: "error", targetVersion: target, message: result.message }, host.render()));
 }
 function reloadPage() {
 state.confirmedReload = !0, window.location.reload();
@@ -123325,6 +123390,9 @@ isRestarting,
 request,
 probe,
 signIn,
+resumeFromStorage,
+dismissLink,
+openOtherProject,
 checkUpdate,
 installUpdate,
 reloadPage
@@ -127800,6 +127868,7 @@ onDraftAnswer,
 historyButton,
 exportAgreed,
 request,
+draftScope,
 documentDrafts,
 buildLaunchDraft,
 onChangeBuildLaunchChoice,
@@ -128192,6 +128261,10 @@ feedback: (file2, jump) => {
 let path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file2 ? companionState.editablePath : void 0, draft = documentDrafts.status(changeID, file2), pending = pendingDocumentEdit(changeUpdates.items, file2), applied = lastDocumentEdit(changeUpdates.items, file2, (status) => status.state === "applied" && status.request_revision === requestRevision), dismissKey = applied === void 0 ? void 0 : "highbay.design-result:" + JSON.stringify([changeID, applied.update_id]);
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "document-update-feedback", children: [
 path?.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "alert", children: path.error }),
+draft.paused && draft.error === null ? /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { className: "workspace-actions document-save-prompt", children: [
+/* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "status", children: "Autosave paused. Keep editing to resume it." }),
+/* @__PURE__ */ (0, import_jsx_runtime88.jsx)(Button, { variant: "secondary", disabled: proposalDisabled, onClick: draft.retry, children: "Save edits" })
+] }) : null,
 draft.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { children: draft.error }),
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(Button, { variant: "ghost", disabled: proposalDisabled, onClick: draft.retry, children: "Retry save" })
@@ -128346,6 +128419,7 @@ changeID
 ) : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 ProposalView,
 {
+draftScope,
 changeID,
 revision: design.revision,
 snapshot: design.snapshot,
@@ -128413,23 +128487,23 @@ proposal: { revision: savedCard.request_revision, saved: !0 }
 onDecision: (decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected),
 reviewOpen,
 onToggleReview,
-onAnswer: async (question, answer, nextDecision, draftUpdateID) => {
+onAnswer: async (question, answer, nextDecision, submittedDraft) => {
 let afterAnswer = nextDecision === void 0 ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
 if (question.fromFlow || question.earlierAnswerReview !== void 0 || question.agreedObligations !== void 0 || answer.type === "resolve_example" || answer.type === "resolve_preserved")
 return onUpdateProposal("answer_decisions", {
 change_id: changeID,
 request_revision: requestRevision,
 answers: [{ decision_key: question.key, answer }]
-}, afterAnswer, proposalDecisionStorageKey(changeID, requestRevision, question.key, draftUpdateID));
+}, afterAnswer, submittedDraft);
 if (answer.type !== "resolve_removal")
-return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
+return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer, submittedDraft);
 },
-onChangeAnswer: (updateID, answer) => onUpdateProposal("change_design_answer", {
+onChangeAnswer: (updateID, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
 change_id: changeID,
 update_id: updateID,
 request_revision: requestRevision,
 answer
-}, address),
+}, address, submittedDraft),
 replacingBuild,
 onDefer: !currentDesign || design.deferred || !readyProposal && questionsToAnswer.size === 0 ? void 0 : () => onUpdateProposal("defer_proposal", {
 change_id: changeID,
@@ -128495,6 +128569,7 @@ notice: revisionNotice,
 receipt: address.kind !== "change" || receiptUpdate === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(
 AnswerReceipt,
 {
+draftScope,
 changeID: address.id,
 update: receiptUpdate,
 draftActions: receiptDrafts,
@@ -128522,26 +128597,25 @@ var import_jsx_runtime89 = __toESM(require_jsx_runtime()), waitRetryMS = 4e3;
 function bootstrapViewsPage() {
 let rootElement = document.getElementById("highbay-workspace-root"), viewElement = document.getElementById("highbay-workspace-view"), statusElement = document.getElementById("highbay-workspace-status"), noticesElement = document.getElementById("highbay-workspace-notices");
 if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-let root = rootElement, view = viewElement, status = statusElement, viewRoot = (0, import_client.createRoot)(viewElement), notices = (0, import_client.createRoot)(noticesElement), address = addressFromURL(window.location.search), review = createReviewOpenState(address, render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, buildPending = !1, buildError, buildStartFailure, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, verdictSetAside, mergeNotice, mergedDesign = null, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, sessionCtrl = createSessionController({
-render,
-refresh,
-follow: () => {
-follow();
+let root = rootElement, view = viewElement, status = statusElement, viewRoot = (0, import_client.createRoot)(viewElement), sessionCtrl = createSessionController(
+() => {
+root.dataset.session = "signed-out", view.dataset.stage = "signed-out", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime89.jsx)(SignedOutView, { ...sessionCtrl.state.signedOut }));
 },
-abortFollow: () => {
-followRequest?.abort();
-},
-hasExistingWorkspace: () => workspace !== null,
-setReconnecting: (value) => {
-reconnecting = value;
-},
-onSessionChanged: () => {
-refreshRequest?.controller.abort(), refreshRequest = null, buildStartFailure = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), companion.resetSession(), agents.resetSession();
-},
-onInitialRefreshSucceeded: async () => {
-await brief.recoverDraft(!0);
+(draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, (0, import_client.createRoot)(noticesElement))
+);
+function readLink() {
+let link = browserLink();
+return window.location.hash !== "" && window.history.replaceState(null, "", window.location.pathname + window.location.search), link;
 }
-}), request = sessionCtrl.request, canAct = () => sessionCtrl.isActive() && !reconnecting, adoption = createAdoptionController({
+window.addEventListener("storage", (event) => {
+event.key === sessionKey && sessionCtrl.resumeFromStorage();
+}), window.addEventListener("hashchange", () => {
+let link = readLink();
+link !== null && sessionCtrl.signIn(link);
+}), viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime89.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" })), sessionCtrl.signIn(readLink());
+}
+function openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, notices) {
+let address = addressFromURL(window.location.search), review = createReviewOpenState(address, render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, buildPending = !1, buildError, buildStartFailure, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, verdictSetAside, mergeNotice, mergedDesign = null, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, canAct = () => sessionCtrl.isActive() && !reconnecting, adoption = createAdoptionController({
 request,
 refresh: () => refresh(!1, "workspace"),
 render,
@@ -128550,12 +128624,14 @@ announceStatus: (text) => {
 status.textContent = text;
 }
 }), agents = createAgentsController({
+draftScope,
 request,
 refresh,
 render,
 canAct,
 isSessionActive: sessionCtrl.isActive
 }), brief = createBriefController({
+draftScope,
 request,
 refresh,
 render,
@@ -128571,6 +128647,7 @@ getTeam: () => workspace?.team,
 getAdoption: () => workspace?.adoption,
 agents
 }), companion = createCompanionController({
+draftScope,
 request,
 refresh,
 render,
@@ -128585,15 +128662,16 @@ setMergedDesign: (next) => {
 mergedDesign = next;
 }
 }), documentDrafts = keepDocumentDrafts({
+draftScope,
 submit: (input2) => request("submit_design_update", input2),
-available: () => sessionCtrl.isActive() && !reconnecting && sessionCtrl.state.pendingLink === null,
+available: () => sessionCtrl.isActive() && !reconnecting,
 changed: render,
 refresh: () => {
 refresh();
 }
 }), exportAgreed = (input2) => request("export_agreed_design_view", input2);
 function unsaved() {
-return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || hasUnsentProposalDraft(address, answerDraft) || documentDrafts.unsent().length > 0;
+return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || hasUnsentProposalDraft(draftScope, address, answerDraft) || documentDrafts.unsent().length > 0;
 }
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
@@ -128642,7 +128720,7 @@ let sameSession = sessionCtrl.state.session === session && sessionCtrl.isActive(
 return !updated && scope === "workspace" && sameSession && (reconnecting = !0), updated && sameSession && (scope === "workspace" || address === read.address);
 }
 function editingProposal(current) {
-return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
+return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(draftScope, current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
 }
 async function refreshOnce(current, controller, preserveStage) {
 let repository = current.kind === "project-design" ? request("get_studio_snapshot", {}, controller.signal) : null, [overview, latestDesign] = await Promise.all([request("get_workspace", {}, controller.signal), repository]);
@@ -128676,6 +128754,7 @@ if (!await companion.refreshLiveTrial(trialCommit, controller.signal)) return !1
 if (!await companion.refreshLiveTrial(void 0, controller.signal)) return !1;
 if (current.kind === "change" && !showsBuild) {
 let read = await readSelectedChange(current, latest, selected, controller.signal, request, {
+draftScope,
 editingProposal: () => editingProposal(current),
 observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items)
 });
@@ -128783,12 +128862,14 @@ proposalPending = !1, render();
 }
 async function updateProposal(operation, payload, next, submittedDraft) {
 if (proposalPending || !canAct()) return;
-let before = address, previousWorkspace = workspace, previousProposal = selected?.design, source = operation === "defer_proposal" || operation === "decline_revision" ? view.querySelector(".stage-lead")?.getBoundingClientRect() : void 0, draftBeforeSend = submittedDraft === void 0 ? null : storedValue(submittedDraft);
+let before = address, previousWorkspace = workspace, previousProposal = selected?.design, source = operation === "defer_proposal" || operation === "decline_revision" ? view.querySelector(".stage-lead")?.getBoundingClientRect() : void 0, submittedAnswer = answerDraft;
 proposalPending = !0, proposalError = null, render();
 let result = await request(operation, payload);
-proposalPending = !1;
-let answer = proposalAnswerKey(before);
-if (result.ok && operation === "send_team_message" && answer !== null && (saveStoredValue(answer, null), answerDraft?.key === answer && (answerDraft = null)), result.ok && submittedDraft !== void 0 && storedValue(submittedDraft) === draftBeforeSend && (saveStoredValue(submittedDraft, null), answerDraft?.key === submittedDraft && (answerDraft = null)), address !== before)
+if (proposalPending = !1, result.ok && submittedDraft !== void 0) {
+let { key, words } = submittedDraft;
+readProposalAnswer(key).words === words && saveStoredValue(key, null), answerDraft === submittedAnswer && answerDraft?.key === key && (answerDraft = null);
+}
+if (address !== before)
 return render(), result;
 if (result.ok && "receipts" in result.result && before.kind === "change" && next.kind === "change" && next.proposal !== void 0) {
 let [accepted] = result.result.receipts;
@@ -128842,7 +128923,7 @@ followRequest = null, controller.signal.aborted && !document.hidden && follow();
 function render(preserveScroll = !1) {
 let sessionState = sessionCtrl.state, sessionStatus = sessionState.status, session = sessionState.session, briefState = brief.state;
 root.dataset.session = sessionStatus;
-let disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating(), answerKey = proposalAnswerKey(address), questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey), unsentAnswer = unsentProposalDraftText(address, answerDraft), channelFiles = agents.state.channelFiles;
+let disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating(), answerKey = proposalAnswerKey(draftScope, address), questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey), unsentAnswer = unsentProposalDraftText(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles;
 if (notices.render(
 /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
 WorkspaceNotices,
@@ -128851,18 +128932,11 @@ sessionStatus,
 unsavedLines: [briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean),
 fileNames: [...briefState.draft.fileNames, ...channelFiles.map((file2) => file2.name)],
 showReconnecting: readError !== null && workspace !== null && sessionStatus === "active",
-hasPendingLink: sessionState.pendingLink !== null,
-openingPendingLink: sessionState.openingPendingLink,
+otherProject: sessionState.otherProject?.session.project_name,
+openFailed: sessionState.openFailed,
 replacementLinkRejected: sessionState.replacementLinkRejected,
-onOpenPendingLink: () => {
-let link2 = sessionState.pendingLink;
-link2 !== null && sessionCtrl.signIn(link2, () => {
-brief.discardDraft(), agents.discardDrafts(), companion.discardDesignNote(), answerKey !== null && saveStoredValue(answerKey, null), address.kind === "change" && address.proposal !== void 0 && clearProposalRevisionDrafts(address.id, address.proposal.revision), answerDraft = null, documentDrafts.discard();
-}).then(() => documentDrafts.resume());
-},
-onStayOnPage: () => {
-sessionState.pendingLink = null, sessionState.replacementLinkRejected = !1, documentDrafts.resume(), render();
-},
+onOpenOtherProject: sessionCtrl.openOtherProject,
+onStayOnPage: sessionCtrl.dismissLink,
 updateStatus: sessionState.updateStatus,
 updateProgress: sessionState.updateProgress,
 uiBuildChanged: sessionState.buildChanged,
@@ -128873,15 +128947,7 @@ onCheckUpdateRestart: (target2) => void sessionCtrl.checkUpdate(target2),
 onReloadPage: sessionCtrl.reloadPage
 }
 )
-), sessionStatus === "starting") {
-view.dataset.stage = "starting", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime89.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" }));
-return;
-}
-if (sessionStatus === "signed-out") {
-view.dataset.stage = "signed-out", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime89.jsx)(SignedOutView, { ...sessionState.signedOut }));
-return;
-}
-if (workspace === null || session === null) {
+), workspace === null || session === null) {
 view.dataset.stage = "loading", viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime89.jsx)("p", { className: "workspace-status", children: readError ?? "Loading project\u2026" }));
 return;
 }
@@ -129019,6 +129085,7 @@ proposalError === null || address.kind !== "change" || address.proposal?.walk ==
 /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
 WorkspaceStageBody,
 {
+draftScope,
 reviewOpen: review.open,
 onToggleReview: review.toggle,
 proposalArrival,
@@ -129153,7 +129220,7 @@ onRender: render
 ] })
 );
 }
-document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
+return document.getElementById("highbay-skip-link")?.addEventListener("click", (event) => {
 event.preventDefault(), view.focus();
 }), document.addEventListener("keydown", (event) => {
 if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "j") return;
@@ -129163,12 +129230,23 @@ target instanceof HTMLElement && target.closest(".xterm") !== null || (event.pre
 document.hidden ? followRequest?.abort() : (render(), sessionCtrl.probe(), follow());
 }), window.addEventListener("beforeunload", (event) => {
 !sessionCtrl.state.confirmedReload && unsaved() && event.preventDefault();
-}), window.addEventListener("popstate", onPopState), window.addEventListener("hashchange", () => {
-let link2 = browserLink();
-link2 !== null && (window.history.replaceState(null, "", window.location.pathname + window.location.search), unsaved() ? (sessionCtrl.state.pendingLink = link2, sessionCtrl.state.replacementLinkRejected = !1, render()) : sessionCtrl.signIn(link2));
-});
-let link = browserLink();
-window.location.hash !== "" && window.history.replaceState(null, "", window.location.pathname + window.location.search), render(), sessionCtrl.signIn(link);
+}), window.addEventListener("popstate", () => {
+browserLink() === null && onPopState();
+}), {
+render,
+refresh,
+follow: () => {
+follow();
+},
+abortFollow: () => {
+followRequest?.abort();
+},
+pauseDocumentSaves: documentDrafts.pause,
+onSessionChanged: () => {
+reconnecting = workspace !== null, followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, buildStartFailure = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
+},
+onInitialRefreshSucceeded: brief.recoverDraft
+};
 }
 bootstrapViewsPage();
 })();
