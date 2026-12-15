@@ -280,13 +280,14 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 	outcome, facts, err := tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
 	require.NoError(t, err)
 	require.Equal(t, Refused, outcome, "an unresolved project file must stay in the index")
+	assert.Equal(t, []string{"eval/gen/evals/suite.go"}, facts.StagedOnly)
 	assert.NotEmpty(t, runGit(t, tw.Dir(), "ls-files", "--unmerged", "--", "eval/gen/evals/suite.go"))
 	runGit(t, tw.Dir(), "add", "--", "eval/gen/evals/suite.go")
 	writeFiles(t, tw.Dir(), map[string]string{"eval/gen/evals/suite.go": "package evals // later edit\n"})
 	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
 	require.NoError(t, err)
 	require.Equal(t, Refused, outcome)
-	assert.Equal(t, []string{"eval/gen/evals/suite.go"}, facts.ConflictPaths)
+	assert.Equal(t, []string{"eval/gen/evals/suite.go"}, facts.StagedOnly)
 	assert.Equal(t, "package evals // prepared", runGit(t, tw.Dir(), "show", ":eval/gen/evals/suite.go"))
 	runGit(t, tw.Dir(), "restore", "--staged", "--", "eval/gen/evals/suite.go")
 	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
@@ -348,6 +349,51 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 		assert.FileExists(t, filepath.Join(outside, "precious.txt"),
 			"Join must not delete outside files through link %s", linkRel)
 	}
+}
+
+// TestJoinKeepsEntriesStagedBelowGeneratedSideFiles resets only the exact
+// generated side files. An entry staged below one of them, with no folder in
+// the working tree, stops Join before any write; a side file that HEAD holds
+// as a folder is left alone, even when all of them are folders.
+func TestJoinKeepsEntriesStagedBelowGeneratedSideFiles(t *testing.T) {
+	t.Parallel()
+	const child = "eval/AGENTS_QUICKSTART.md/private.txt"
+	repo, _ := newProject(t, map[string]string{"eval/acceptance/a_test.go": "package acceptance // A\n"})
+	base := runGit(t, repo, "rev-parse", "HEAD")
+	tw, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), base)
+	require.NoError(t, err)
+	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(tw.Dir(), "eval/acceptance/a_test.go"))
+	runGit(t, tw.Dir(), "update-index", "--add", "--cacheinfo", "100644,"+blob+","+child)
+
+	outcome, facts, err := tw.Join(t.Context(), TestsRole, 2, base, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{child}, facts.StagedOnly)
+	assert.Equal(t, blob, runGit(t, tw.Dir(), "rev-parse", ":"+child))
+	assert.Equal(t, "highbay/tests-1", runGit(t, tw.Dir(), "branch", "--show-current"))
+	assert.Equal(t, base, runGit(t, repo, "rev-parse", "highbay/tests-1"))
+
+	// Every side file committed as a folder: nothing is reset, so a version
+	// staged elsewhere still reaches the leftover check instead of vanishing.
+	folders, _ := newProject(t, map[string]string{
+		"eval/AGENTS_QUICKSTART.md/notes":                   "project notes\n",
+		"eval/" + designeval.StoryTestsPath + "/notes":      "project notes\n",
+		"eval/" + genpublish.PendingManifestPath + "/notes": "project notes\n",
+		"eval/acceptance/a_test.go":                         "package acceptance // A\n",
+	})
+	start := runGit(t, folders, "rev-parse", "HEAD")
+	copy, err := MakeCopy(t.Context(), folders, TestsRole, TestsRole.Branch(1), start)
+	require.NoError(t, err)
+	writeFiles(t, copy.Dir(), map[string]string{"eval/acceptance/a_test.go": "package acceptance // B\n"})
+	runGit(t, copy.Dir(), "add", "eval/acceptance/a_test.go")
+	staged := runGit(t, copy.Dir(), "rev-parse", ":eval/acceptance/a_test.go")
+	writeFiles(t, copy.Dir(), map[string]string{"eval/acceptance/a_test.go": "package acceptance // C\n"})
+	outcome, facts, err = copy.Join(t.Context(), TestsRole, 2, start, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{"eval/acceptance/a_test.go"}, facts.StagedOnly)
+	assert.Equal(t, staged, runGit(t, copy.Dir(), "rev-parse", ":eval/acceptance/a_test.go"))
+	assert.Equal(t, "project notes", runGit(t, copy.Dir(), "show", ":eval/AGENTS_QUICKSTART.md/notes"))
 }
 
 // TestJoinKeepsIgnoredTesterFiles stops before installing a tracked file

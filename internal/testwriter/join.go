@@ -193,19 +193,18 @@ func (w WorkingCopy) Head(ctx context.Context) (string, error) {
 //     otherwise it returns Refused with the copy's current facts.
 //   - When role.Branch(n) does not yet exist: if a Git operation is in
 //     progress, Join returns Refused. If the copy is on an earlier build
-//     branch of the same role (k < n), Join refuses ambiguous staged work or
-//     ignored files the switch would overwrite under eval/gen. It restores
-//     the fixed test side files and snapshots remaining uncommitted work in
-//     a private index, commits that tree on the earlier build branch with the
-//     message "Left uncommitted when change <changeID> started" (updating the
-//     copy's index before advancing the branch ref), and then switches the
-//     copy to role.Branch(n) at base with git switch --quiet -c. When the
-//     copy's index stages an entry that matches neither HEAD nor the tree Join
+//     branch of the same role (k < n), Join refuses ignored files the switch
+//     would overwrite under eval/gen. It restores the fixed test side files,
+//     snapshots remaining uncommitted work in a private index, commits that
+//     tree on the earlier build branch with the message "Left uncommitted
+//     when change <changeID> started" (updating the copy's index before
+//     advancing the branch ref), and then switches the copy to
+//     role.Branch(n) at base with git switch --quiet -c. When the copy's
+//     index stages an entry that matches neither HEAD nor the tree Join
 //     would install, Join returns Refused with CopyFacts.StagedOnly before
-//     changing the index or any branch. If the copy
-//     is on any other branch or detached HEAD, Join switches it to
-//     role.Branch(n) at base when UncommittedCount == 0 and returns Refused
-//     otherwise.
+//     changing the index or any branch. If the copy is on any other branch
+//     or detached HEAD, Join switches it to role.Branch(n) at base when
+//     UncommittedCount == 0 and returns Refused otherwise.
 //   - If a file changes in the copy after the leftover commit and before git
 //     switch -c completes so that git switch -c refuses without creating
 //     role.Branch(n), Join returns ChangedDuringJoin with the updated facts.
@@ -609,26 +608,14 @@ func parseDiffTreeTargets(out string) (map[string]treeEntry, error) {
 	return targets, nil
 }
 
-// testerJoinConflicts refuses index changes a single leftover commit cannot
-// preserve. A completed interrupted switch may already have installed the
-// target index. Ignored files never enter the snapshot, even on recovery.
+// testerJoinConflicts names ignored files under eval/gen that switching to
+// base would overwrite. Ignored files never enter the snapshot, even on
+// recovery. Staged entries a Join would drop are refused where the index is
+// replaced (stagedOnlyPaths).
 func (w WorkingCopy) testerJoinConflicts(ctx context.Context, base string) ([]string, error) {
 	rel, err := filepath.Rel(w.dir, w.project)
 	if err != nil {
 		return nil, err
-	}
-	gen := filepath.ToSlash(filepath.Join(rel, "eval", "gen"))
-	raw, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "diff", "--cached", "--no-renames", "--name-only", "-z", "HEAD", "--", gen)
-	if err != nil {
-		return nil, err
-	}
-	if raw != "" {
-		if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "diff", "--quiet", "--cached", base, "--", gen); err != nil {
-			if exitCode(err) == 1 {
-				return strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00"), nil
-			}
-			return nil, err
-		}
 	}
 	ignored, err := w.ignoredTesterFiles(ctx, filepath.ToSlash(rel))
 	if err != nil || len(ignored) == 0 {
@@ -654,24 +641,40 @@ func (w WorkingCopy) ignoredTesterFiles(ctx context.Context, prefix string) ([]s
 
 // restoreTestsGenerated restores only individual side files so unmerged entries on them
 // never enter a leftover commit. It never follows a symbolic link in a leading
-// path component out of the working copy.
+// path component out of the working copy. A side file that HEAD holds as a
+// folder is project content and stays as it is. The side files' index entries
+// are reset in one step under the index lock, which first refuses an entry
+// staged below one of them with a *stagedOnlyError, changing nothing.
 func (w WorkingCopy) restoreTestsGenerated(ctx context.Context) error {
 	relProject, err := filepath.Rel(w.dir, w.project)
 	if err != nil {
 		return err
 	}
+	var files []string
+	inHead := make(map[string]bool)
 	for _, sub := range testsGeneratedPaths {
 		p := filepath.ToSlash(filepath.Join(relProject, sub))
-		allExist, hasNonDir, err := realParentDirs(w.dir, p)
-		if err != nil {
-			return err
-		}
 		out, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "ls-tree", "HEAD", "--", p)
 		if err != nil {
 			return fmt.Errorf("inspect %s in HEAD of the test writer's working copy: %w", p, err)
 		}
-		if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "reset", "--quiet", "HEAD", "--", p); err != nil {
-			return fmt.Errorf("reset %s in the test writer's working copy: %w", p, err)
+		if meta, _, _ := strings.Cut(out, "\t"); len(strings.Fields(meta)) > 1 && strings.Fields(meta)[1] == "tree" {
+			continue
+		}
+		inHead[p] = out != ""
+		files = append(files, p)
+	}
+	if len(files) == 0 {
+		// An empty pathspec would reset the whole index.
+		return nil
+	}
+	if err := resetFilesToHead(ctx, w, files); err != nil {
+		return err
+	}
+	for _, p := range files {
+		allExist, hasNonDir, err := realParentDirs(w.dir, p)
+		if err != nil {
+			return err
 		}
 		if hasNonDir {
 			// A leading component of p (such as eval or eval/design) is a
@@ -685,8 +688,8 @@ func (w WorkingCopy) restoreTestsGenerated(ctx context.Context) error {
 				return fmt.Errorf("remove %s in the test writer's working copy: %w", p, err)
 			}
 		}
-		if out != "" {
-			if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--worktree", "--", p); err != nil {
+		if inHead[p] {
+			if _, err := w.git(ctx, w.dir, nil, "--literal-pathspecs", "restore", "--source=HEAD", "--worktree", "--", p); err != nil {
 				return fmt.Errorf("restore %s in the test writer's working copy: %w", p, err)
 			}
 		}

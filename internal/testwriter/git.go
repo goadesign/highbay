@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/goadesign/highbay/internal/gitenv"
@@ -251,7 +252,7 @@ func commitTree(
 				"Git's index in your working copy stages entries for %s that match neither the last commit on %s nor the files Highbay is about to record, and recording replaces the index. Highbay recorded nothing. Inspect the staged versions and save any you need, reconcile them with your files, and report again.",
 				stagedOnlyNames(staged), ShownBranch(branch))}}
 		}
-		return publishIndex(ctx, wc, created, false, func() error {
+		return publishIndex(ctx, wc, false, []string{"read-tree", created}, func() error {
 			if _, err := wc.git(ctx, wc.dir, nil, "update-ref", ref, created, checkedTip); err != nil {
 				return fmt.Errorf("move %s to the new commit: %w", branch, err)
 			}
@@ -298,13 +299,13 @@ func reserveIndex(wc WorkingCopy, fn func() error) (err error) {
 	return fn()
 }
 
-// publishIndex writes treeish into a private index and moves it over the
-// copy's own index after beforeRename succeeds. With withFiles it also brings
-// the working files to treeish, as `git read-tree -u --reset` does, starting
-// from a copy of the current index so Git can see which files changed. The
+// publishIndex runs one Git command on a private index and moves that index
+// over the copy's own after beforeRename succeeds. With fromCurrent the private
+// index starts as a copy of the current one, as a command that compares with
+// the existing entries or working files needs; otherwise it starts empty. The
 // caller holds the index lock through reserveIndex.
 func publishIndex(
-	ctx context.Context, wc WorkingCopy, treeish string, withFiles bool, beforeRename func() error,
+	ctx context.Context, wc WorkingCopy, fromCurrent bool, args []string, beforeRename func() error,
 ) (err error) {
 	tmp, err := os.MkdirTemp(wc.gitDir, "highbay-index-*")
 	if err != nil {
@@ -312,8 +313,7 @@ func publishIndex(
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(tmp)) }()
 	index := filepath.Join(tmp, "index")
-	args := []string{"read-tree", treeish}
-	if withFiles {
+	if fromCurrent {
 		current, err := os.ReadFile(filepath.Join(wc.gitDir, "index"))
 		if err != nil {
 			return fmt.Errorf("read the working copy's index: %w", err)
@@ -321,7 +321,6 @@ func publishIndex(
 		if err := os.WriteFile(index, current, 0o600); err != nil {
 			return err
 		}
-		args = []string{"read-tree", "-u", "--reset", treeish}
 	}
 	if _, err := wc.git(ctx, wc.dir, []string{"GIT_INDEX_FILE=" + index}, args...); err != nil {
 		return fmt.Errorf("prepare the working copy's index: %w", err)
@@ -347,7 +346,35 @@ func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string, withFiles
 		if len(staged) > 0 {
 			return &stagedOnlyError{paths: staged}
 		}
-		return publishIndex(ctx, wc, treeish, withFiles, nil)
+		if withFiles {
+			return publishIndex(ctx, wc, true, []string{"read-tree", "-u", "--reset", treeish}, nil)
+		}
+		return publishIndex(ctx, wc, false, []string{"read-tree", treeish}, nil)
+	})
+}
+
+// resetFilesToHead sets the copy's index entries for files, each a path HEAD
+// does not hold as a folder, to HEAD's, under the index lock. A path-wide
+// reset also replaces entries below a path, so an entry staged below one of
+// files is refused first with a *stagedOnlyError, changing nothing.
+func resetFilesToHead(ctx context.Context, wc WorkingCopy, files []string) error {
+	return reserveIndex(wc, func() error {
+		raw, err := wc.git(ctx, wc.dir, nil, append([]string{"--literal-pathspecs", "diff-index", "--cached",
+			"--no-renames", "--name-only", "-z", "HEAD", "--"}, files...)...)
+		if err != nil {
+			return err
+		}
+		var below []string
+		for name := range strings.SplitSeq(strings.TrimSuffix(raw, "\x00"), "\x00") {
+			if slices.ContainsFunc(files, func(file string) bool { return strings.HasPrefix(name, file+"/") }) &&
+				(len(below) == 0 || below[len(below)-1] != name) {
+				below = append(below, name)
+			}
+		}
+		if len(below) > 0 {
+			return &stagedOnlyError{paths: below}
+		}
+		return publishIndex(ctx, wc, true, append([]string{"--literal-pathspecs", "reset", "--quiet", "HEAD", "--"}, files...), nil)
 	})
 }
 
