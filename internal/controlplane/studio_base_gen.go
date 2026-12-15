@@ -798,12 +798,23 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	if err != nil {
 		return nil, err
 	}
-	if !maps.Equal(prevClosure, nextClosure) {
+	if !sameBaseContracts(prevClosure, nextClosure) {
 		return nil, genhighbay.MakeUnprocessable(errors.New(
 			"updated dependencies altered generated ContractFilesClosure bytes",
 		))
 	}
 	return changed, nil
+}
+
+// sameBaseContracts consumes the temporary regeneration. Dependency updates
+// commit only go.mod and go.sum, so a Build started before output tracking
+// keeps its original tree. Drop the first-addition exception when no such
+// Builds can resume. Existing records are always part of the comparison.
+func sameBaseContracts(previous, regenerated map[string]string) bool {
+	if _, recorded := previous[genpublish.OutputsPath]; !recorded {
+		delete(regenerated, genpublish.OutputsPath)
+	}
+	return maps.Equal(previous, regenerated)
 }
 
 // commitManifestBaseGeneration idempotently creates immutable

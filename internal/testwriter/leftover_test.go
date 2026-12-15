@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
 )
@@ -66,7 +67,10 @@ func TestPublishClearsWhatAnInterruptedPublishLeft(t *testing.T) {
 			t.Cleanup(func() { assert.NoError(t, root.Close()) })
 
 			require.NoError(t, publish(t.Context(), root, map[string][]byte{"gen/evals/suite.go": []byte("new\n")}))
-			assert.Equal(t, tc.want, projectFiles(t, dir))
+			got := projectFiles(t, dir)
+			require.Contains(t, got, genpublish.OutputsPath)
+			delete(got, genpublish.OutputsPath)
+			assert.Equal(t, tc.want, got)
 			if _, ok := tc.want[leftoverStage]; !ok {
 				assert.NoDirExists(t, filepath.Join(dir, leftoverStage))
 			}
@@ -95,10 +99,13 @@ func TestPublishRecordsWarningsWithoutFailing(t *testing.T) {
 	})
 	span.End()
 	require.NoError(t, err)
+	got := projectFiles(t, dir)
+	require.Contains(t, got, genpublish.OutputsPath)
+	delete(got, genpublish.OutputsPath)
 	assert.Equal(t, map[string]string{
 		"gen/evals/suite.go": "new\n", "AGENTS_QUICKSTART.md/keep.txt": "a folder\n",
 		leftoverStage + "/notes.txt": "the author's\n",
-	}, projectFiles(t, dir))
+	}, got)
 	spans := exporter.GetSpans()
 	require.Len(t, spans, 1)
 	require.Len(t, spans[0].Events, 1)

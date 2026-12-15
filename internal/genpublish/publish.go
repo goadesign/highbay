@@ -48,10 +48,12 @@ var (
 )
 
 // Publish writes generated files under the module's held root. It replaces
-// gen in one atomic exchange and records generated files elsewhere in a
-// synced manifest. A failed side output leaves the pending manifest visible
-// so the next publication can finish or prune it. Handwritten side-path
-// conflicts are refused before exchanging gen. Go manifests are untouched.
+// gen in one atomic exchange, including the digests of the files it generated
+// and regular project files carried over at every depth. A separate synced
+// manifest records generated files elsewhere in the module. A failed side
+// output leaves the pending manifest visible so the next publication can
+// finish or prune it. Handwritten side-path conflicts are refused before
+// exchanging gen. Go manifests are untouched.
 func Publish(
 	ctx context.Context, root *os.Root, generated map[string][]byte,
 ) (result Result, err error) {
@@ -256,8 +258,7 @@ func checkGeneratedPaths(generated map[string][]byte) error {
 			if !hasInventory && strings.HasPrefix(dir, "services/") && strings.Count(dir, "/") == 3 {
 				continue
 			}
-		} else if sideOutput(name) ||
-			(fs.ValidPath(name) && strings.HasPrefix(name, "gen/") && name != ManifestPath) {
+		} else if sideOutput(name) || generatedPath(name) {
 			continue
 		}
 		return fmt.Errorf("refusing to write %q: outside Highbay's generated paths", name)

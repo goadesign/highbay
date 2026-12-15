@@ -46,6 +46,8 @@ diagram/layout.json                    saved diagram layout
 docs/design/                           design doc
 gen/                                   generated: Goa transports and types
 gen/highbay_imports.json               generated: service locations and allowed imports
+gen/highbay_outputs.json               generated: paths and digests of Highbay outputs in gen/
+gen/highbay_manifest.json              generated: Highbay outputs outside gen/
 services/<svc>/design/                 the service's contract
 services/<svc>/cmd/<svc>/main.go       generated: the service's command
 services/<svc>/dependencies_gen.go     generated: the Dependencies handed to New
@@ -93,8 +95,13 @@ changed.
 Build and `highbay gen` generate HTTP, JSON-RPC, MCP and gRPC transports.
 gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
-Files under `gen/` and files listed in Highbay's generation record are
-read-only for Builders. The
+The CLI, Studio, and Test Repair use `internal/genpublish` to stage the new
+`gen/` tree and exchange it with the previous tree in one rename. The
+publisher keeps other tools' files alongside the generated code and uses
+`gen/highbay_outputs.json` to remove obsolete outputs whose bytes still
+match. The separate `gen/highbay_manifest.json` lets Highbay finish updating
+files outside `gen/` after an interruption. Files under `gen/` and the
+files listed in that manifest are read-only for Builders. The
 [Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop) gives the
 rules agents follow around generation, and [`highbay gen`](REFERENCE.md#highbay-gen)
 gives the command's contract.

@@ -367,7 +367,7 @@ func sideOutput(name string) bool {
 // clientOutput identifies a generated file or create-once author file within
 // a service's client package. Publication checks the package's owner next.
 func clientOutput(name string) (dir, output string, ok bool) {
-	if !fs.ValidPath(name) || strings.ContainsRune(name, '\\') {
+	if strings.HasPrefix(name, "gen/") || !fs.ValidPath(name) || strings.ContainsRune(name, '\\') {
 		return "", "", false
 	}
 	dir, output = path.Split(name)

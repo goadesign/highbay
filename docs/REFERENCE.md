@@ -720,9 +720,23 @@ summary. It gives no compatibility verdict.
 
 Regenerates a design module from its Go design (`design/`, and in a system
 also `services/<svc>/design/` and `diagram/`) and replaces `gen/` in one
-atomic rename. Generated subfolders the design no longer produces disappear.
-Top-level files in `gen/` that Highbay did not generate are kept. Highbay
-also updates the generated files it owns elsewhere in the module. If a
+atomic rename. Highbay replaces each file it generates and keeps other
+regular files at any depth, even in the same package as generated code.
+For example, if another tool writes `gen/orders/assets/labels`, removing
+the orders service keeps that file.
+
+Commit `gen/highbay_outputs.json` with the generated code. It records the
+paths and SHA-256 digests of the files Highbay generated under `gen/`.
+When a path disappears from the design, Highbay removes the file only if
+it still matches the recorded digest. It keeps edited files. On the first
+run without this record, Highbay recognizes obsolete files only by its own
+generation header or a Goa header that names `highbay gen` as the command.
+Review any unmarked files left by older versions. If the record is invalid,
+a path is blocked, or `gen/` contains a symbolic link or another special
+file, generation stops before replacing the directory. Restore the record
+from version control or move the conflicting file and rerun generation.
+
+Highbay also updates the generated files it owns elsewhere in the module. If a
 handwritten file occupies one of those paths, it reports the conflict before
 changing `gen/`. If publication is interrupted after the exchange, rerun
 generation to finish updating the other generated files.

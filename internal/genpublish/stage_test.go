@@ -11,6 +11,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// generatedRecord lists the exact bytes in generatedFiles and no project files.
+const generatedRecord = `{
+  "generated_by": "highbay",
+  "files": {
+    "gen/goa.json": "5efcba2c7cb755e4e52296cbc1524b833d4a53737067ccd82ab62ad96255a351",
+    "gen/orders/service.go": "4209f3ccea14ffd7bf2039fdb6490bef941bf1da9f6e0b0f4e76c82776adf9c4"
+  }
+}
+`
+
 // defaultNoReplace and defaultExchangeNames are the production rename calls
 // the tests restore.
 var (
@@ -25,7 +35,8 @@ var generatedFiles = map[string][]byte{
 	"gen/goa.json":          []byte("{\"goa_version\": \"test\"}\n"),
 }
 
-func TestStageReplacesGenWithExactGoaGenParity(t *testing.T) {
+// TestStagePublishesGeneratedFilesAndTheirDigests checks the exchanged tree.
+func TestStagePublishesGeneratedFilesAndTheirDigests(t *testing.T) {
 	cases := []struct {
 		name string
 		// before lays out the module's gen/ before publishing.
@@ -40,7 +51,7 @@ func TestStageReplacesGenWithExactGoaGenParity(t *testing.T) {
 		{
 			name: "stale subdirectory removed, top-level user file kept, goa.json rewritten",
 			before: map[string]string{
-				"gen/stale/old.go": "package stale\n",
+				"gen/stale/old.go": goMarker + "package stale\n",
 				"gen/NOTES.md":     "mine\n",
 				"gen/goa.json":     "old\n",
 			},
@@ -63,6 +74,7 @@ func TestStageReplacesGenWithExactGoaGenParity(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, stage.report(root, &Result{}))
 			require.NoError(t, stage.cleanup(root))
+			tc.want[OutputsPath] = generatedRecord
 			assert.Equal(t, tc.want, files(t, dir, "gen"))
 			assert.Empty(t, leftoverStages(root), "the staging directory is removed")
 		})
@@ -103,6 +115,22 @@ func TestStageExclusiveExchangeLosesARaceWithoutTouchingGen(t *testing.T) {
 	require.Error(t, err)
 	require.NoError(t, stage.cleanup(root))
 	assert.Equal(t, map[string]string{"gen/theirs.go": "theirs\n"}, files(t, dir, "gen"))
+}
+
+// A different gen/ appeared after staging copied the project files.
+func TestStageRefusesAReplacementTree(t *testing.T) {
+	dir, root := moduleRoot(t)
+	layout(t, dir, map[string]string{"gen/first": "first"})
+	stage, err := newStage(root)
+	require.NoError(t, err)
+	require.NoError(t, stage.write(root, generatedFiles))
+	require.NoError(t, root.Rename("gen", "moved"))
+	layout(t, dir, map[string]string{"gen/second": "second"})
+	published, err := stage.exchange(root)
+	assert.False(t, published)
+	assert.Error(t, err)
+	require.NoError(t, stage.cleanup(root))
+	assert.Equal(t, map[string]string{"gen/second": "second"}, files(t, dir, "gen"))
 }
 
 func TestGenThatIsNotADirectoryIsRefused(t *testing.T) {
