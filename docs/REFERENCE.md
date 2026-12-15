@@ -58,7 +58,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
-| **Chorus 1.10.1 or later** | Carries project messages, wakes an agent that ends a turn without restarting its watcher, keeps an agent registered while its turn runs, and keeps an agent's Chorus handle when Highbay replaces its terminal. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
+| **Chorus 1.11.3 or later** | Carries project messages, keeps agent handles through terminal replacements, and reminds agents about unread work when their watches stop. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
 | **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | `check_project` and `update_dependencies` run Go in Linux containers. The first check pulls `golang:1.27.3`. | [docker.com](https://www.docker.com/) |
@@ -120,7 +120,10 @@ downloads verify the publisher's release checksums (and macOS Developer ID
 signature for Herdr Core) before replacing an executable.
 
 The command then runs [`highbay setup -global`](#highbay-setup--global) and starts
-the companion services. Run `highbay` in a project folder to open the workspace.
+the companion services. When an older managed Chorus server is running,
+Chorus restarts it on the selected version with its saved settings. Running
+watches reconnect after the restart. Run `highbay` in a project folder to open
+the workspace.
 If you added a coding agent, rerun `highbay up` and reload the client.
 
 Run `highbay up -protobuf` to install the pinned protobuf compiler and Go

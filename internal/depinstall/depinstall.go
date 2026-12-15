@@ -80,11 +80,11 @@ const (
 	// The minima describe the published versions whose CLI and API Highbay uses.
 	herdrMinimum = "v0.1.22"
 	goMinimum    = "go1.27.3"
-	// ChorusMinimum keeps the CLI and running server on the watcher
-	// contract: a fresh watch re-signals unread addressed work, Chorus
-	// reminds an agent whose watcher is not running after its turn ends,
-	// and an agent stays registered while its turn runs.
-	ChorusMinimum = "v1.10.1"
+	// ChorusMinimum is the first release that ends a stopped watch promptly
+	// so the server can remind the agent about unread work. It also preserves
+	// unread messages across partial read failures and retries releasing
+	// reminder reservations after a storage failure.
+	ChorusMinimum = "v1.11.3"
 
 	// The published manifests and archives are small enough to check locally.
 	maxMetadata = 1 << 20
