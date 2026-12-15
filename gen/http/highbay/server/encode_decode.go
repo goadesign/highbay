@@ -15295,6 +15295,15 @@ func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v 
 			u := res.State
 			u.SetIdle((*IdleAgentActivityResponseBody)(obj))
 			res.State = u
+		case "unobserved":
+			actual, _ := v.State.AsUnobserved()
+			var obj *UnobservedAgentActivityResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnobservedAgentActivityToUnobservedAgentActivityResponseBody(actual)
+			}
+			u := res.State
+			u.SetUnobserved((*UnobservedAgentActivityResponseBody)(obj))
+			res.State = u
 		case "stopped":
 			actual, _ := v.State.AsStopped()
 			var obj *StoppedAgentActivityResponseBody
@@ -15343,34 +15352,13 @@ func marshalHighbayIdleAgentActivityToIdleAgentActivityResponseBody(v *highbay.I
 	return res
 }
 
-// marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody builds
-// a value of type *StoppedAgentActivityResponseBody from a value of type
-// *highbay.StoppedAgentActivity.
-func marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody(v *highbay.StoppedAgentActivity) *StoppedAgentActivityResponseBody {
-	res := &StoppedAgentActivityResponseBody{
-		Reason: v.Reason,
-	}
-	if v.LastReport.Kind() != "" {
-		switch string(v.LastReport.Kind()) {
-		case "reported":
-			actual, _ := v.LastReport.AsReported()
-			var obj *AgentReportResponseBody
-			if actual != nil {
-				obj = marshalHighbayAgentReportToAgentReportResponseBody(actual)
-			}
-			u := res.LastReport
-			u.SetReported((*AgentReportResponseBody)(obj))
-			res.LastReport = u
-		case "none":
-			actual, _ := v.LastReport.AsNone()
-			var obj *EmptyAgentReportResponseBody
-			if actual != nil {
-				obj = marshalHighbayEmptyAgentReportToEmptyAgentReportResponseBody(actual)
-			}
-			u := res.LastReport
-			u.SetNone((*EmptyAgentReportResponseBody)(obj))
-			res.LastReport = u
-		}
+// marshalHighbayUnobservedAgentActivityToUnobservedAgentActivityResponseBody
+// builds a value of type *UnobservedAgentActivityResponseBody from a value of
+// type *highbay.UnobservedAgentActivity.
+func marshalHighbayUnobservedAgentActivityToUnobservedAgentActivityResponseBody(v *highbay.UnobservedAgentActivity) *UnobservedAgentActivityResponseBody {
+	res := &UnobservedAgentActivityResponseBody{}
+	if v.LastReport != nil {
+		res.LastReport = marshalHighbayAgentReportToAgentReportResponseBody(v.LastReport)
 	}
 
 	return res
@@ -15436,6 +15424,39 @@ func marshalHighbayAgentBuildReportSubjectToAgentBuildReportSubjectResponseBody(
 		TargetID:          string(v.TargetID),
 		ServiceKey:        v.ServiceKey,
 		CurrentAssignment: v.CurrentAssignment,
+	}
+
+	return res
+}
+
+// marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody builds
+// a value of type *StoppedAgentActivityResponseBody from a value of type
+// *highbay.StoppedAgentActivity.
+func marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody(v *highbay.StoppedAgentActivity) *StoppedAgentActivityResponseBody {
+	res := &StoppedAgentActivityResponseBody{
+		Reason: v.Reason,
+	}
+	if v.LastReport.Kind() != "" {
+		switch string(v.LastReport.Kind()) {
+		case "reported":
+			actual, _ := v.LastReport.AsReported()
+			var obj *AgentReportResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentReportToAgentReportResponseBody(actual)
+			}
+			u := res.LastReport
+			u.SetReported((*AgentReportResponseBody)(obj))
+			res.LastReport = u
+		case "none":
+			actual, _ := v.LastReport.AsNone()
+			var obj *EmptyAgentReportResponseBody
+			if actual != nil {
+				obj = marshalHighbayEmptyAgentReportToEmptyAgentReportResponseBody(actual)
+			}
+			u := res.LastReport
+			u.SetNone((*EmptyAgentReportResponseBody)(obj))
+			res.LastReport = u
+		}
 	}
 
 	return res

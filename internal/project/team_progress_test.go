@@ -51,11 +51,11 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 	assert.Equal(t, work.TargetID, report.Assignment.TargetID)
 	assert.Equal(t, work.ServiceKey, report.Assignment.ServiceKey)
 	assert.Equal(t, started.UTC(), report.Assignment.StartedAt)
-	build, ok := report.stoppedReport(work).Subject.AsBuild()
+	build, ok := report.pastReport(work).Subject.AsBuild()
 	require.True(t, ok)
 	assert.True(t, build.CurrentAssignment)
 	work.RepairRunID = "repair-run"
-	earlierBuild, ok := report.stoppedReport(work).Subject.AsBuild()
+	earlierBuild, ok := report.pastReport(work).Subject.AsBuild()
 	require.True(t, ok)
 	assert.False(t, earlierBuild.CurrentAssignment, "a repair of the same service is a new assignment")
 	raw, err := readPrivate(path)
@@ -593,7 +593,7 @@ func reportedRole(
 	t.Helper()
 	reportedAt, err := time.Parse(time.RFC3339, report.UpdatedAt)
 	require.NoError(t, err)
-	role.LastReport = newAgentReport(report, work, reportedAt, observation.reportingProgram(role))
+	role.LastReport = newAgentReport(report, work, reportedAt, observation.acceptReport(role))
 	return role
 }
 

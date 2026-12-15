@@ -796,6 +796,14 @@ func TestTeamMessageResolvesRecordedRoles(t *testing.T) {
 		{Handle: user, Role: "you"},
 	}, msg.Mentions)
 
+	// Chorus woke the Builder by a differently cased mention while it was
+	// live; the mention still names it after the Builder retires.
+	cased := strings.ToUpper(retiredBuilder)
+	retiredCased := teamMessage(channel, &genchorus.Message{
+		Seq: 8, Sender: user, Text: "@" + cased + " status?", SentAtMs: 105,
+	}, state.Record, roles)
+	assert.Equal(t, []*genhighbay.TeamMessageMention{{Handle: cased, Role: "builder"}}, retiredCased.Mentions)
+
 	for _, tc := range []struct {
 		name, handle string
 	}{

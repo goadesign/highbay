@@ -1,6 +1,6 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { agentActivityRestartLabel, agentActivityTone, agentReportStep, lastAgentReportLine, selectActivityRows } from "./domain/activity";
+import { agentActivityRestartLabel, agentActivityTone, agentReportHistoryLine, agentReportStep, selectActivityRows } from "./domain/activity";
 import {
   channelMessageContent, rewriteTeamMentions, teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker,
 } from "./domain/conversation";
@@ -388,9 +388,12 @@ function describeAgent(
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
     disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
+  // A saved report shown as history names its own time and step.
+  const history = agentReportHistoryLine(state, subject, props.changes, serviceTitles);
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
     : state.type === "idle" ? "Finished"
+    : state.type === "unobserved" ? history ?? "Last report"
     : {
     starting: "Starting…",
     waiting_to_open: "Waiting to open your request",
@@ -428,8 +431,6 @@ function describeAgent(
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
   const checklistStatus = state.type === "current" && state.value.steps.length > 0 &&
     (state.value.status === "between_steps" || state.value.status === "last_report") ? detail : undefined;
-  const lastReport = state.type === "stopped"
-    ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : undefined;
   const message = latest === undefined ? undefined : {
     text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
     onOpen: () => agents.focusChannelMessage(latest.id),
@@ -441,7 +442,9 @@ function describeAgent(
   const draft = agents.state.agentComposerHandle === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;
   const roleView: ActivityPanelRole = {
     handle: role.handle, title: name, status: tone, summary: detail, delivery: sent,
-    stateDetail: lastReport ?? pendingStep, checklistStatus,
+    // History stays beside a delivery line, which takes the summary's place.
+    stateDetail: state.type === "stopped" || state.type === "unobserved" && sent !== undefined ? history : pendingStep,
+    checklistStatus,
     steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, message,
     working: tone === "working",
     error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,

@@ -13630,13 +13630,10 @@ type CurrentAgentActivityResponseBody struct {
 type IdleAgentActivityResponseBody struct {
 }
 
-// StoppedAgentActivityResponseBody is used to define fields on response body
-// types.
-type StoppedAgentActivityResponseBody struct {
-	// Whether the agent stopped before opening the current request.
-	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-	// The last accepted report, or an explicit result before the first report.
-	LastReport *LastAgentReportResponseBody `form:"last_report,omitempty" json:"last_report,omitempty" xml:"last_report,omitempty"`
+// UnobservedAgentActivityResponseBody is used to define fields on response
+// body types.
+type UnobservedAgentActivityResponseBody struct {
+	LastReport *AgentReportResponseBody `form:"last_report,omitempty" json:"last_report,omitempty" xml:"last_report,omitempty"`
 }
 
 // AgentReportResponseBody is used to define fields on response body types.
@@ -13660,6 +13657,15 @@ type AgentBuildReportSubjectResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Whether the report still belongs to this agent's exact current assignment.
 	CurrentAssignment *bool `form:"current_assignment,omitempty" json:"current_assignment,omitempty" xml:"current_assignment,omitempty"`
+}
+
+// StoppedAgentActivityResponseBody is used to define fields on response body
+// types.
+type StoppedAgentActivityResponseBody struct {
+	// Whether the agent stopped before opening the current request.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// The last accepted report, or an explicit result before the first report.
+	LastReport *LastAgentReportResponseBody `form:"last_report,omitempty" json:"last_report,omitempty" xml:"last_report,omitempty"`
 }
 
 // EmptyAgentReportResponseBody is used to define fields on response body types.
@@ -17738,10 +17744,11 @@ func (u *AdoptionServiceResponseBody) UnmarshalJSON(data []byte) error {
 
 // AgentActivityStateResponseBody holds exactly one of its branch values.
 type AgentActivityStateResponseBody struct {
-	kind    AgentActivityStateResponseBodyKind
-	current *CurrentAgentActivityResponseBody
-	idle    *IdleAgentActivityResponseBody
-	stopped *StoppedAgentActivityResponseBody
+	kind       AgentActivityStateResponseBodyKind
+	current    *CurrentAgentActivityResponseBody
+	idle       *IdleAgentActivityResponseBody
+	unobserved *UnobservedAgentActivityResponseBody
+	stopped    *StoppedAgentActivityResponseBody
 }
 
 // AgentActivityStateResponseBodyKind records which AgentActivityStateResponseBody branch is selected.
@@ -17752,6 +17759,8 @@ const (
 	AgentActivityStateResponseBodyKindCurrent AgentActivityStateResponseBodyKind = "current"
 	// AgentActivityStateResponseBodyKindIdle identifies the idle branch.
 	AgentActivityStateResponseBodyKindIdle AgentActivityStateResponseBodyKind = "idle"
+	// AgentActivityStateResponseBodyKindUnobserved identifies the unobserved branch.
+	AgentActivityStateResponseBodyKindUnobserved AgentActivityStateResponseBodyKind = "unobserved"
 	// AgentActivityStateResponseBodyKindStopped identifies the stopped branch.
 	AgentActivityStateResponseBodyKindStopped AgentActivityStateResponseBodyKind = "stopped"
 )
@@ -17809,6 +17818,30 @@ func (u *AgentActivityStateResponseBody) SetIdle(v *IdleAgentActivityResponseBod
 	}
 }
 
+// NewAgentActivityStateResponseBodyUnobserved constructs AgentActivityStateResponseBody with the unobserved branch set.
+func NewAgentActivityStateResponseBodyUnobserved(v *UnobservedAgentActivityResponseBody) AgentActivityStateResponseBody {
+	return AgentActivityStateResponseBody{
+		kind:       AgentActivityStateResponseBodyKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// AsUnobserved returns the value when the unobserved branch is selected.
+func (u AgentActivityStateResponseBody) AsUnobserved() (_ *UnobservedAgentActivityResponseBody, ok bool) {
+	if u.kind != AgentActivityStateResponseBodyKindUnobserved {
+		return
+	}
+	return u.unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch and stores v.
+func (u *AgentActivityStateResponseBody) SetUnobserved(v *UnobservedAgentActivityResponseBody) {
+	*u = AgentActivityStateResponseBody{
+		kind:       AgentActivityStateResponseBodyKindUnobserved,
+		unobserved: v,
+	}
+}
+
 // NewAgentActivityStateResponseBodyStopped constructs AgentActivityStateResponseBody with the stopped branch set.
 func NewAgentActivityStateResponseBodyStopped(v *StoppedAgentActivityResponseBody) AgentActivityStateResponseBody {
 	return AgentActivityStateResponseBody{
@@ -17847,6 +17880,7 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
 			string(AgentActivityStateResponseBodyKindIdle),
+			string(AgentActivityStateResponseBodyKindUnobserved),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	case AgentActivityStateResponseBodyKindCurrent:
@@ -17859,6 +17893,11 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
 		}
 		return u.idle, nil
+	case AgentActivityStateResponseBodyKindUnobserved:
+		if u.unobserved == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+		}
+		return u.unobserved, nil
 	case AgentActivityStateResponseBodyKindStopped:
 		if u.stopped == nil {
 			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
@@ -17868,6 +17907,7 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
 			string(AgentActivityStateResponseBodyKindIdle),
+			string(AgentActivityStateResponseBodyKindUnobserved),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	}
@@ -17916,6 +17956,12 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetIdle(v)
+	case string(AgentActivityStateResponseBodyKindUnobserved):
+		var v *UnobservedAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnobserved(v)
 	case string(AgentActivityStateResponseBodyKindStopped):
 		var v *StoppedAgentActivityResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -17929,6 +17975,7 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
 			string(AgentActivityStateResponseBodyKindIdle),
+			string(AgentActivityStateResponseBodyKindUnobserved),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	}
@@ -68817,6 +68864,13 @@ func ValidateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "unobserved":
+				actual, _ := body.State.AsUnobserved()
+				if actual != nil {
+					if err2 := validateUnobservedAgentActivityResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := body.State.AsStopped()
 				if actual != nil {
@@ -68855,6 +68909,13 @@ func validateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 				actual, _ := body.State.AsCurrent()
 				if actual != nil {
 					if err2 := validateCurrentAgentActivityResponseBody(actual, path+".state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unobserved":
+				actual, _ := body.State.AsUnobserved()
+				if actual != nil {
+					if err2 := validateUnobservedAgentActivityResponseBody(actual, path+".state.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -68920,70 +68981,30 @@ func validateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 	return
 }
 
-// ValidateStoppedAgentActivityResponseBody runs the validations defined on
-// StoppedAgentActivity
-func ValidateStoppedAgentActivityResponseBody(body *StoppedAgentActivityResponseBody) (err error) {
-	if body.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
+// ValidateUnobservedAgentActivityResponseBody runs the validations defined on
+// UnobservedAgentActivity
+func ValidateUnobservedAgentActivityResponseBody(body *UnobservedAgentActivityResponseBody) (err error) {
 	if body.LastReport == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", "body"))
 	}
-	if body.Reason != nil {
-		if !(*body.Reason == "stopped" || *body.Reason == "before_open") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stopped", "before_open"}))
-		}
-	}
 	if body.LastReport != nil {
-
-		if err2 := body.LastReport.Validate(); err2 != nil {
+		if err2 := validateAgentReportResponseBody(body.LastReport, "body.last_report"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.LastReport.Kind()) {
-			case "reported":
-				actual, _ := body.LastReport.AsReported()
-				if actual != nil {
-					if err2 := validateAgentReportResponseBody(actual, "body.last_report.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
 		}
-
 	}
 	return
 }
 
-// validateStoppedAgentActivityResponseBody checks StoppedAgentActivity and
-// reports errors using the path supplied by its caller
-func validateStoppedAgentActivityResponseBody(body *StoppedAgentActivityResponseBody, path string) (err error) {
-	if body.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
-	}
+// validateUnobservedAgentActivityResponseBody checks UnobservedAgentActivity
+// and reports errors using the path supplied by its caller
+func validateUnobservedAgentActivityResponseBody(body *UnobservedAgentActivityResponseBody, path string) (err error) {
 	if body.LastReport == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", path))
 	}
-	if body.Reason != nil {
-		if !(*body.Reason == "stopped" || *body.Reason == "before_open") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"stopped", "before_open"}))
-		}
-	}
 	if body.LastReport != nil {
-
-		if err2 := body.LastReport.Validate(); err2 != nil {
+		if err2 := validateAgentReportResponseBody(body.LastReport, path+".last_report"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.LastReport.Kind()) {
-			case "reported":
-				actual, _ := body.LastReport.AsReported()
-				if actual != nil {
-					if err2 := validateAgentReportResponseBody(actual, path+".last_report.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
 		}
-
 	}
 	return
 }
@@ -69133,6 +69154,74 @@ func validateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectRe
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateStoppedAgentActivityResponseBody runs the validations defined on
+// StoppedAgentActivity
+func ValidateStoppedAgentActivityResponseBody(body *StoppedAgentActivityResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.LastReport == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stopped" || *body.Reason == "before_open") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stopped", "before_open"}))
+		}
+	}
+	if body.LastReport != nil {
+
+		if err2 := body.LastReport.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.LastReport.Kind()) {
+			case "reported":
+				actual, _ := body.LastReport.AsReported()
+				if actual != nil {
+					if err2 := validateAgentReportResponseBody(actual, "body.last_report.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateStoppedAgentActivityResponseBody checks StoppedAgentActivity and
+// reports errors using the path supplied by its caller
+func validateStoppedAgentActivityResponseBody(body *StoppedAgentActivityResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.LastReport == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stopped" || *body.Reason == "before_open") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"stopped", "before_open"}))
+		}
+	}
+	if body.LastReport != nil {
+
+		if err2 := body.LastReport.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.LastReport.Kind()) {
+			case "reported":
+				actual, _ := body.LastReport.AsReported()
+				if actual != nil {
+					if err2 := validateAgentReportResponseBody(actual, path+".last_report.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }

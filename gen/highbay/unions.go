@@ -580,10 +580,11 @@ func (u *AdoptionService) UnmarshalJSON(data []byte) error {
 
 // AgentActivityState holds exactly one of its branch values.
 type AgentActivityState struct {
-	kind    AgentActivityStateKind
-	current *CurrentAgentActivity
-	idle    *IdleAgentActivity
-	stopped *StoppedAgentActivity
+	kind       AgentActivityStateKind
+	current    *CurrentAgentActivity
+	idle       *IdleAgentActivity
+	unobserved *UnobservedAgentActivity
+	stopped    *StoppedAgentActivity
 }
 
 // AgentActivityStateKind records which AgentActivityState branch is selected.
@@ -594,6 +595,8 @@ const (
 	AgentActivityStateKindCurrent AgentActivityStateKind = "current"
 	// AgentActivityStateKindIdle identifies the idle branch.
 	AgentActivityStateKindIdle AgentActivityStateKind = "idle"
+	// AgentActivityStateKindUnobserved identifies the unobserved branch.
+	AgentActivityStateKindUnobserved AgentActivityStateKind = "unobserved"
 	// AgentActivityStateKindStopped identifies the stopped branch.
 	AgentActivityStateKindStopped AgentActivityStateKind = "stopped"
 )
@@ -651,6 +654,30 @@ func (u *AgentActivityState) SetIdle(v *IdleAgentActivity) {
 	}
 }
 
+// NewAgentActivityStateUnobserved constructs AgentActivityState with the unobserved branch set.
+func NewAgentActivityStateUnobserved(v *UnobservedAgentActivity) AgentActivityState {
+	return AgentActivityState{
+		kind:       AgentActivityStateKindUnobserved,
+		unobserved: v,
+	}
+}
+
+// AsUnobserved returns the value when the unobserved branch is selected.
+func (u AgentActivityState) AsUnobserved() (_ *UnobservedAgentActivity, ok bool) {
+	if u.kind != AgentActivityStateKindUnobserved {
+		return
+	}
+	return u.unobserved, true
+}
+
+// SetUnobserved selects the unobserved branch and stores v.
+func (u *AgentActivityState) SetUnobserved(v *UnobservedAgentActivity) {
+	*u = AgentActivityState{
+		kind:       AgentActivityStateKindUnobserved,
+		unobserved: v,
+	}
+}
+
 // NewAgentActivityStateStopped constructs AgentActivityState with the stopped branch set.
 func NewAgentActivityStateStopped(v *StoppedAgentActivity) AgentActivityState {
 	return AgentActivityState{
@@ -689,6 +716,7 @@ func (u AgentActivityState) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(AgentActivityStateKindCurrent),
 			string(AgentActivityStateKindIdle),
+			string(AgentActivityStateKindUnobserved),
 			string(AgentActivityStateKindStopped),
 		})
 	case AgentActivityStateKindCurrent:
@@ -701,6 +729,11 @@ func (u AgentActivityState) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "AgentActivityState")
 		}
 		return u.idle, nil
+	case AgentActivityStateKindUnobserved:
+		if u.unobserved == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityState")
+		}
+		return u.unobserved, nil
 	case AgentActivityStateKindStopped:
 		if u.stopped == nil {
 			return nil, goa.MissingFieldError("value", "AgentActivityState")
@@ -710,6 +743,7 @@ func (u AgentActivityState) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(AgentActivityStateKindCurrent),
 			string(AgentActivityStateKindIdle),
+			string(AgentActivityStateKindUnobserved),
 			string(AgentActivityStateKindStopped),
 		})
 	}
@@ -758,6 +792,12 @@ func (u *AgentActivityState) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetIdle(v)
+	case string(AgentActivityStateKindUnobserved):
+		var v *UnobservedAgentActivity
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnobserved(v)
 	case string(AgentActivityStateKindStopped):
 		var v *StoppedAgentActivity
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -771,6 +811,7 @@ func (u *AgentActivityState) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AgentActivityStateKindCurrent),
 			string(AgentActivityStateKindIdle),
+			string(AgentActivityStateKindUnobserved),
 			string(AgentActivityStateKindStopped),
 		})
 	}

@@ -555,7 +555,8 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 }
 
 // resolveMessageMentions extracts project-owned mentions in order. Chorus
-// addresses live handles without regard to case. Historic bindings are exact.
+// addresses handles without regard to case, so a mention keeps naming the
+// agent it woke after that agent retires; an exact retired spelling wins.
 func resolveMessageMentions(text string, record Record, roles []teamRole) []*genhighbay.TeamMessageMention {
 	mentions := []*genhighbay.TeamMessageMention{}
 	if !strings.Contains(text, "@") {
@@ -586,7 +587,13 @@ func resolveMessageMentions(text string, record Record, roles []teamRole) []*gen
 			case strings.EqualFold(handle, highbayHandle(record)):
 				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: "service"}
 			default:
-				if role := record.RetiredAgentRoles[handle]; role != "" {
+				role := record.RetiredAgentRoles[handle]
+				for retired, recorded := range record.RetiredAgentRoles {
+					if role == "" && strings.EqualFold(retired, handle) {
+						role = recorded
+					}
+				}
+				if role != "" {
 					resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: role}
 				}
 			}

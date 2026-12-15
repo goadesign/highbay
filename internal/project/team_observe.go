@@ -54,8 +54,9 @@ type (
 		// most recently attached or started guide session.
 		guideClient string
 	}
-	// parkedProgram is a live program that reports no status and waits in its
-	// own Chorus watch, which ends the turn its last report described.
+	// parkedProgram is a live program that reports no status and that an
+	// update shows waiting in its own Chorus watch, which ends the turn its
+	// last report described.
 	parkedProgram struct {
 		handle  string
 		address string
@@ -69,6 +70,11 @@ type (
 		// completedTurn is the last turn that ended with Herdr's done status.
 		// Other turn endings can mean a permission pause, interruption, or exit.
 		completedTurn uint64
+		// reportedWhileParked says Highbay accepted a report from this
+		// program while this record showed it waiting in its own Chorus
+		// watch: the record is stale, and only a newer one can show the
+		// program waiting again.
+		reportedWhileParked bool
 	}
 	// roleActivity binds the step to its worker assignment when observed.
 	roleActivity struct {
@@ -121,15 +127,16 @@ func activityKey(role, callerID string) string {
 
 // applyTerminals applies one update from the terminal subscription, following
 // herdr-core's rules for each event. A terminal whose labels no longer name
-// project leaves the view.
-func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string) {
+// project leaves the view. It returns the programs this update shows waiting
+// in their own Chorus watch with no report accepted since.
+func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string) []parkedProgram {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	switch update := update.(type) {
 	case hc.Snapshot:
-		o.replaceTerminals(update.Terminals)
+		return o.replaceTerminals(update.Terminals)
 	case hc.Missed:
-		o.replaceTerminals(update.Terminals)
+		return o.replaceTerminals(update.Terminals)
 	case hc.Event:
 		terminal, known := o.terminals[update.Terminal]
 		switch change := update.Change.(type) {
@@ -154,7 +161,7 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 		case hc.Removed:
 			o.finishManagedLaunch(update.Terminal)
 			delete(o.terminals, update.Terminal)
-			return
+			return nil
 		case hc.StatusChanged:
 			if statusWord(terminal.Status) != statusWord(change.Status) {
 				terminal.StatusMS, terminal.statusObservedAt = 0, time.Now()
@@ -176,12 +183,12 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			if change.Labels[labelProject] != project {
 				o.finishManagedLaunch(update.Terminal)
 				delete(o.terminals, update.Terminal)
-				return
+				return nil
 			}
 		case hc.SizeChanged:
 			terminal.Cols, terminal.Rows = change.Cols, change.Rows
 		case hc.ForegroundChanged:
-			terminal.Foreground = change.Foreground
+			terminal.Foreground, terminal.reportedWhileParked = change.Foreground, false
 			// Without a reported status, the program's own Chorus watch in
 			// the foreground is the only sign that its turn ended.
 			if terminal.Status == nil {
@@ -190,14 +197,20 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 		}
 		if known {
 			o.terminals[update.Terminal] = terminal
+			if endsReportedTurn(terminal) {
+				return []parkedProgram{parkOf(terminal)}
+			}
 		}
 	}
+	return nil
 }
 
-// replaceTerminals installs a whole snapshot. o.mu is held.
-func (o *teamObservation) replaceTerminals(terminals []hc.Terminal) {
+// replaceTerminals installs a whole snapshot and returns the programs it
+// shows waiting in their own Chorus watch. o.mu is held.
+func (o *teamObservation) replaceTerminals(terminals []hc.Terminal) []parkedProgram {
 	previous := o.terminals
 	o.terminals = make(map[string]observedTerminal, len(terminals))
+	var parked []parkedProgram
 	for _, terminal := range terminals {
 		observed := observedTerminal{Terminal: terminal}
 		if turn := previous[terminal.Address].completedTurn; turn <= terminal.Turn {
@@ -208,8 +221,32 @@ func (o *teamObservation) replaceTerminals(terminals []hc.Terminal) {
 		}
 		o.terminals[terminal.Address] = observed
 		o.clearGuideActivityIfWaiting(terminal)
+		if endsReportedTurn(observed) {
+			parked = append(parked, parkOf(observed))
+		}
 	}
 	o.terminalsKnown = true
+	return parked
+}
+
+// endsReportedTurn reports whether terminal shows its program waiting in its
+// own Chorus watch with no report accepted since this record showed it, which
+// ends the turn the program last reported. A record that a report made stale
+// shows no wait until a newer record restates the foreground.
+func endsReportedTurn(terminal observedTerminal) bool {
+	return parkedTerminal(terminal) && !terminal.reportedWhileParked
+}
+
+// parkedTerminal reports whether a live program that reports no status waits
+// in its own Chorus watch.
+func parkedTerminal(terminal observedTerminal) bool {
+	return terminal.State == hc.StateLive && terminal.Reason == "" && terminal.Status == nil &&
+		foregroundChorusWatch(terminal.Foreground, terminal.Labels["chorus.handle"])
+}
+
+// parkOf names the parked program in terminal by its Chorus handle.
+func parkOf(terminal observedTerminal) parkedProgram {
+	return parkedProgram{handle: terminal.Labels["chorus.handle"], address: terminal.Address, pid: terminal.PID}
 }
 
 // terminalsLost records that the subscription ended: nothing is known about
@@ -367,8 +404,11 @@ func (o *teamObservation) observeRole(
 	}
 	assigned := o.currentWorkerTask(role.Role, role.Handle)
 	work.AssignedTarget = genhighbay.BuildTargetID(assigned.TargetID)
-	if state.Availability == "stopped" && role.LastReport != nil {
-		work.LastReport = role.LastReport.stoppedReport(assigned)
+	if report := role.LastReport; report != nil && (state.Availability == "stopped" ||
+		!report.Retired && (report.Program == nil || !o.terminalsKnown)) {
+		// A running role's report whose program Highbay cannot observe is
+		// dated history: it claims neither current work nor a stop.
+		work.LastReport = report.pastReport(assigned)
 	}
 	var live []observedTerminal
 	var since time.Time
@@ -564,14 +604,17 @@ func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 	}
 }
 
-// reportingProgram names the program making a report for role from the
-// current terminal observation: the one live terminal Highbay matches to the
-// role, or none for an agent connected without a terminal. It is nil when
-// the observation cannot tell, for example while it reconnects to Herdr Core
-// or when two live terminals claim the role.
-func (o *teamObservation) reportingProgram(role teamRole) *reportingProgram {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
+// acceptReport names the program making a report for role from the current
+// terminal observation: the one live terminal Highbay matches to the role, or
+// none for an agent connected without one. It is nil when the observation
+// cannot tell, for example while it reconnects to Herdr Core or when two live
+// terminals claim the role. A record that still shows the program waiting in
+// its Chorus watch is stale, since the program is reporting: accepting the
+// report marks it so, and only a newer record can retire this report. The
+// caller holds the state lock.
+func (o *teamObservation) acceptReport(role teamRole) *reportingProgram {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if !o.terminalsKnown {
 		return nil
 	}
@@ -588,9 +631,12 @@ func (o *teamObservation) reportingProgram(role teamRole) *reportingProgram {
 	if len(live) != 1 {
 		return nil
 	}
-	return &reportingProgram{Terminal: &programTerminal{
-		Address: live[0].Address, PID: live[0].PID, Turn: live[0].Turn,
-	}}
+	made := live[0]
+	if parkedTerminal(made) {
+		made.reportedWhileParked = true
+		o.terminals[made.Address] = made
+	}
+	return &reportingProgram{Terminal: &programTerminal{Address: made.Address, PID: made.PID, Turn: made.Turn}}
 }
 
 // currentRoleProgress returns the role's saved report while it is still the
@@ -603,7 +649,7 @@ func (o *teamObservation) currentRoleProgress(
 	state *genhighbay.TeamRoleState, role teamRole, terminals, live []observedTerminal,
 ) *savedAgentReport {
 	report := role.LastReport
-	if report == nil || report.Program == nil || !o.terminalsKnown {
+	if report == nil || report.Retired || report.Program == nil || !o.terminalsKnown {
 		return nil
 	}
 	if made := report.Program.Terminal; made == nil {
@@ -624,23 +670,6 @@ func (o *teamObservation) currentRoleProgress(
 		return nil
 	}
 	return report
-}
-
-// parkedPrograms lists the live programs that report no status and wait in
-// their own Chorus watch, by the Chorus handle their terminal carries.
-func (o *teamObservation) parkedPrograms() []parkedProgram {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	var parked []parkedProgram
-	for _, terminal := range o.terminals {
-		handle := terminal.Labels["chorus.handle"]
-		if terminal.State != hc.StateLive || terminal.Reason != "" || terminal.Status != nil ||
-			!foregroundChorusWatch(terminal.Foreground, handle) {
-			continue
-		}
-		parked = append(parked, parkedProgram{handle: handle, address: terminal.Address, pid: terminal.PID})
-	}
-	return parked
 }
 
 // currentWorkerTask reads the assignment used to accept work and report its

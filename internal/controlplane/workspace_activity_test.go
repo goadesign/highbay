@@ -168,8 +168,9 @@ func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
 }
 
 // TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment checks
-// that a replacement assignment preserves the past report's scope and that
-// working agents never expose the stopped record.
+// that a replacement assignment preserves the past report's scope, that
+// working agents never expose the past record, and that a running role that
+// is not working shows it as unobserved history.
 func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testing.T) {
 	t.Parallel()
 	state, target := activityBuildFixture()
@@ -223,6 +224,15 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	require.True(t, ok)
 	assert.Nil(t, current.Headline)
 	assert.Empty(t, current.Steps)
+
+	role.State = "unknown"
+	activity = selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	agent, ok = activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	unobserved, ok := agent.State.AsUnobserved()
+	require.True(t, ok, "a running role's unobserved report is dated history")
+	assert.Same(t, facts.LastReport, unobserved.LastReport)
 }
 
 // TestWorkspaceActivityExcludesPreviousTargetProgress proves that a worker

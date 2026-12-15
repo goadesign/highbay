@@ -1,7 +1,7 @@
 // The workspace uses the same ordered subject rows for its headline and lists.
 import { agentActivityIsWorking, canRestartErroredRole, formatShortDateTime, type ChangeTitle } from "./roles";
 import type {
-  CurrentAgentActivity, StoppedAgentActivity, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity,
+  AgentReport, CurrentAgentActivity, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity,
 } from "../types";
 
 type ActivityActor = WorkspaceActivityWork["actor"];
@@ -47,6 +47,7 @@ export function selectActivityRows(
 export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "working" | "queued" | "stopped" | "you" | "done" {
   if (state.type === "stopped") return "stopped";
   if (state.type === "idle") return "done";
+  if (state.type === "unobserved") return "queued";
   if (agentActivityIsWorking(state)) return "working";
   switch (state.value.status) {
     case "waiting_to_open": case "between_steps": case "last_report": return "queued";
@@ -77,14 +78,25 @@ export function agentReportStep({ steps, headline }: Pick<CurrentAgentActivity, 
   };
 }
 
-// lastAgentReportLine names earlier work when the saved subject differs from
-// the place the reader opened. Its timestamp never changes as the page waits.
-export function lastAgentReportLine(
-  last: StoppedAgentActivity["last_report"], scope: WorkspaceActivity["subject"],
+// agentReportHistoryLine describes the saved report an activity shows as
+// history: a stopped role's last report, or the last report of a running role
+// whose program Highbay cannot observe, which claims neither work nor a stop.
+// It names earlier work when the saved subject differs from the place the
+// reader opened. Its timestamp never changes as the page waits.
+export function agentReportHistoryLine(
+  state: WorkspaceAgentActivity["state"], scope: WorkspaceActivity["subject"],
   changes: readonly ChangeTitle[] = [], services?: ReadonlyMap<string, string>,
 ): string | undefined {
-  if (last.type === "none") return undefined;
-  const report = last.value;
+  if (state.type === "unobserved") return agentReportLine(state.value.last_report, scope, changes, services);
+  if (state.type !== "stopped" || state.value.last_report.type === "none") return undefined;
+  return `Stopped · ${agentReportLine(state.value.last_report.value, scope, changes, services)}`;
+}
+
+// agentReportLine dates one saved report and names its step.
+function agentReportLine(
+  report: AgentReport, scope: WorkspaceActivity["subject"],
+  changes: readonly ChangeTitle[], services?: ReadonlyMap<string, string>,
+): string {
   const subject = report.subject;
   let where = "";
   switch (subject.type) {
@@ -109,7 +121,7 @@ export function lastAgentReportLine(
   }
   const step = agentReportStep(report);
   const count = step.count === undefined ? "" : ` (${step.count})`;
-  return `Stopped · Last report ${formatShortDateTime(report.reported_at)}${where} · ${step.title ?? report.headline}${count}`;
+  return `Last report ${formatShortDateTime(report.reported_at)}${where} · ${step.title ?? report.headline}${count}`;
 }
 
 // rowPriority leaves queued updates and finished work available after live work.

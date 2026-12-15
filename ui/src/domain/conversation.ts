@@ -169,23 +169,20 @@ export interface MessageDeliveryTracker {
 
 // resolveAddressedRole finds the live role a user's message is for, as the
 // project server addressed it: the first agent the message mentions, else the
-// agent who wrote the message it replies to. A handle no live role holds any
-// more names a retired agent, so the message has no live recipient. A message
-// with neither went to the Architect. A reply to a message outside the loaded
-// page went to an author the page cannot see, so it has no known recipient.
+// author of the message it replies to. A handle no live role holds any more
+// names a retired agent, so the message has no live recipient. Highbay adds
+// the Architect's handle to every unaddressed post it sends, so a message
+// with neither, such as one to @all or one posted outside Highbay, has no
+// single recipient; neither has a reply to a message outside the loaded page.
 function resolveAddressedRole(
   message: TeamMessage,
   channelMessages: readonly TeamMessage[],
   roles: readonly TeamRoleState[],
 ): TeamRoleState | undefined {
-  let handle = message.mentions.find((mention) => mention.role !== "you" && mention.role !== "service")?.handle;
-  if (handle === undefined && message.reply_to !== undefined) {
-    handle = channelMessages.find((item) => item.seq === message.reply_to)?.sender;
-    if (handle === undefined) return undefined;
-  }
-  if (handle === undefined) return roles.find((role) => role.role === "guide");
-  const addressed = handle;
-  return roles.find((role) => sameHandle(role.handle, addressed));
+  const handle = message.mentions.find((mention) => mention.role !== "you" && mention.role !== "service")?.handle ??
+    (message.reply_to === undefined ? undefined : channelMessages.find((item) => item.seq === message.reply_to)?.sender);
+  if (handle === undefined) return undefined;
+  return roles.find((role) => sameHandle(role.handle, handle));
 }
 
 // sameHandle compares Chorus handles the way the project server matches a

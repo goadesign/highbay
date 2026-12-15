@@ -3,7 +3,7 @@
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
 import React from "react";
-import { agentActivityRestartLabel, agentActivityTone, lastAgentReportLine } from "../../domain/activity";
+import { agentActivityRestartLabel, agentActivityTone, agentReportHistoryLine } from "../../domain/activity";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
@@ -568,9 +568,9 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
   const working = agentActivityIsWorking(state);
   const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
   const disabled = offline || busy;
-  const lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report,
+  const lastReport = agentReportHistoryLine(state,
     targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID },
-    [], serviceTitles) : undefined;
+    [], serviceTitles);
   return <>
     {role === undefined || actions === undefined ? null : (
       <div className="workspace-actions">

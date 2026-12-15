@@ -4613,6 +4613,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(toBuilder?.phase, "unread");
   assert.equal(conv.messageDeliveryStatus([replyToBuilder], [baseRole, builderRole], "#team"), undefined,
     "a reply to a message outside the page has no known recipient, not the Architect");
+  // Highbay addresses every post it sends; a post with no recipient, such as
+  // one to @all, has no single reader whose position could answer it.
+  const toAll = { ...userMsg1, text: "@all please pause", mentions: [] };
+  assert.equal(conv.messageDeliveryStatus([toAll], [baseRole, builderRole], "#team"), undefined,
+    "an unaddressed post is not the Architect's");
 
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
@@ -4800,6 +4805,26 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(acknowledged, /class="activity-panel-state"[^>]*>Sent · Waiting to be read</);
   assert.match(acknowledged, /Reproduce the failure/);
   assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: unreportedWork }])), []);
+  // A report whose program Highbay cannot observe is dated history: one line
+  // with its time and step, claiming neither work nor a stop.
+  const unobservedWork = [{ actor: { type: "agent", value: { handle: unreportedRole.handle, state: { type: "unobserved", value: {
+    last_report: { ...unreportedWork[0].actor.value.state.value, reported_at: "2026-12-15T18:50:50Z", subject: { type: "project", value: {} } },
+  } } } } }];
+  const unobservedActivity = renderProjectActivity(unobservedWork, [{ ...unreportedRole, progress: undefined }], true);
+  assert.match(unobservedActivity, /class="activity-panel-state"[^>]*>Last report [^<·]+ · Reproduce the failure \(2 of 2\)</);
+  assert.equal((unobservedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the panel each say it once");
+  assert.doesNotMatch(unobservedActivity, /Stopped|Between steps|Working|data-activity-working|activity-panel-checklist/);
+  assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: unobservedWork }])), []);
+  // A message waiting to be read keeps the history beside its delivery line.
+  const unobservedAcknowledged = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work: unobservedWork }],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [{ ...unreportedRole, progress: undefined }], recent_messages: [], channel: "#team" } },
+    address: { kind: "project" }, delivery: unreadToUnreported,
+    changes: [], serviceTitles: new Map(), agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
+    disabled: false, disconnected: false,
+  }));
+  assert.match(unobservedAcknowledged,
+    /class="activity-panel-state"[^>]*>Sent · Waiting to be read<span>Last report [^<·]+ · Reproduce the failure \(2 of 2\)<\/span>/);
 
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.

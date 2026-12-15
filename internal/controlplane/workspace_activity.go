@@ -250,10 +250,18 @@ func selectAgentActivity(
 		// Derived milestone rows keep the entry visible after the role's own
 		// checklist and activity label retire; the rows are saved state. A
 		// role that is not working has nothing in progress, so its entry
-		// carries no status at all. A working terminal keeps its current
-		// entry even when its assignment is complete: it is doing something,
-		// just not owed work.
+		// carries no status at all, unless Highbay holds a report whose
+		// program it cannot observe: that report is dated history. A working
+		// terminal keeps its current entry even when its assignment is
+		// complete: it is doing something, just not owed work.
 		if role.State != "working" {
+			if report := facts.LastReport; report != nil {
+				if request, ok := report.Subject.AsRequest(); ok && changeID == "" {
+					changeID = string(request)
+				}
+				result.State = genhighbay.NewAgentActivityStateUnobserved(&genhighbay.UnobservedAgentActivity{LastReport: report})
+				return result, changeID
+			}
 			if len(role.Milestones) == 0 {
 				return nil, ""
 			}

@@ -155,7 +155,9 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 // saved with the report, so neither a lost event nor a project server
 // restart gives the checklist to another program or takes it from the one
 // still running. The program's own Chorus watch in the foreground ends the
-// turn the checklist described, for good.
+// turn the checklist described, for good, but never a report that arrived
+// after Highbay applied that wait. A report whose program Highbay cannot
+// observe stays visible as dated history.
 func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	t.Parallel()
 	server, _ := teamServer(t)
@@ -173,8 +175,7 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	}
 	// observe applies an update as the server's terminal subscription does.
 	observe := func(server *Server, update hc.StreamUpdate) {
-		server.team.observed.applyTerminals(update, project)
-		server.retireParkedReports(t.Context())
+		server.applyTerminalUpdate(t.Context(), update, project)
 	}
 	// follow gives a newly opened server the build and Chorus reads.
 	follow := func(server *Server) {
@@ -189,6 +190,14 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 		at := slices.IndexFunc(roles, func(role teamRole) bool { return role.Handle == handle })
 		require.GreaterOrEqual(t, at, 0)
 		return server.team.observed.roleState(server.now().Add(quiet), roles[at], "")
+	}
+	// history reads the report Activity shows as dated history.
+	history := func(server *Server) *genhighbay.AgentReport {
+		_, roles := server.currentTeam()
+		at := slices.IndexFunc(roles, func(role teamRole) bool { return role.Handle == handle })
+		require.GreaterOrEqual(t, at, 0)
+		_, _, _, work := server.team.observed.observeRole(server.now().Add(teamSilentBound), roles[at], "")
+		return work.LastReport
 	}
 	report := func(server *Server) {
 		require.NoError(t, server.RecordRoleProgress(repairRole, handle, &genhighbay.TeamRoleProgress{
@@ -241,6 +250,28 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	follow(again)
 	observe(again, hc.Snapshot{Terminals: []hc.Terminal{restarted}})
 	assert.Nil(t, worker(again, teamSilentBound).Progress, "Highbay already saw that turn end")
+	assert.Nil(t, history(again), "an ended turn's report is no running role's history")
+
+	// A report that arrives before Highbay applies the wake belongs to the
+	// next turn. The wait it outran retires nothing more, whatever update
+	// comes next.
+	observe(again, hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{Foreground: parked}})
+	report(again)
+	observe(again, hc.Event{Terminal: "t1", Change: hc.TitleChanged{Title: "repair"}})
+	observe(again, hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{}})
+	require.NotNil(t, worker(again, teamSilentBound).Progress, "the report came after the wait")
+	observe(again, hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{Foreground: parked}})
+	observe(again, hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{}})
+	assert.Nil(t, worker(again, teamSilentBound).Progress, "the next wait ended that report's turn")
+	// When Highbay misses the program waking and waiting again, the snapshot
+	// that shows it waiting ends the turn reported in between.
+	observe(again, hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{Foreground: parked}})
+	report(again)
+	waitingAgain := restarted
+	waitingAgain.Foreground = parked
+	observe(again, hc.Missed{Terminals: []hc.Terminal{waitingAgain}})
+	observe(again, hc.Event{Terminal: "t1", Change: hc.ForegroundChanged{}})
+	assert.Nil(t, worker(again, teamSilentBound).Progress, "the program waited after it reported")
 
 	// Highbay's own start of the handle replaces the program. The stopped
 	// role keeps the report as its last one.
@@ -248,17 +279,41 @@ func TestUnreportedTerminalKeepsLastChecklist(t *testing.T) {
 	require.NotNil(t, worker(again, teamSilentBound).Progress)
 	require.NoError(t, again.forgetPreviousProgram(teamRole{Role: repairRole, Handle: handle}))
 	assert.Nil(t, worker(again, teamSilentBound).Progress)
+	assert.Nil(t, history(again), "the new program shows no earlier report")
 	_, roles := again.currentTeam()
 	at := slices.IndexFunc(roles, func(role teamRole) bool { return role.Handle == handle })
 	require.NotNil(t, roles[at].LastReport)
 	assert.Equal(t, "Updating the dependencies", roles[at].LastReport.Headline)
 
 	// A report Highbay accepts while it cannot see the terminals names no
-	// program, so it never becomes the live checklist.
+	// program. It is dated history, during the outage and after it, and never
+	// the live checklist; the next report is live again.
 	again.team.observed.terminalsLost()
 	report(again)
+	assert.Nil(t, worker(again, teamSilentBound).Progress)
+	require.NotNil(t, history(again), "Highbay shows the report it accepted")
 	observe(again, hc.Snapshot{Terminals: []hc.Terminal{restarted}})
 	assert.Nil(t, worker(again, teamSilentBound).Progress)
+	require.NotNil(t, history(again))
+	assert.Equal(t, "Updating the dependencies", history(again).Headline)
+	report(again)
+	require.NotNil(t, worker(again, teamSilentBound).Progress)
+	assert.Nil(t, history(again))
+	// A live checklist is dated history while Highbay cannot see the
+	// terminals, and live again once it sees the same program.
+	again.team.observed.terminalsLost()
+	assert.Nil(t, worker(again, teamSilentBound).Progress)
+	require.NotNil(t, history(again))
+	observe(again, hc.Snapshot{Terminals: []hc.Terminal{restarted}})
+	require.NotNil(t, worker(again, teamSilentBound).Progress)
+	// Highbay's own start never hands a report it could not tie to a program
+	// to the new one.
+	again.team.observed.terminalsLost()
+	report(again)
+	require.NotNil(t, history(again))
+	require.NoError(t, again.forgetPreviousProgram(teamRole{Role: repairRole, Handle: handle}))
+	assert.Nil(t, history(again), "the new program shows no earlier report")
+	observe(again, hc.Snapshot{Terminals: []hc.Terminal{restarted}})
 
 	// An ended program shows no live checklist.
 	report(again)

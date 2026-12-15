@@ -1597,9 +1597,14 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   change, exact build target, or verification run, in that order. Subjects of
   the same kind follow ID order. Each subject lists agents in team order,
   followed by saved Design updates in queue order and Highbay operations.
-  An agent's `state` is `current` or `stopped`. A stopped state has a
-  `last_report` with `reported` or `none`. A report carries the saved
-  headline, checklist, timestamp, and its original subject. The page labels
+  An agent's `state` is `current`, `idle` (only its completed milestone rows
+  remain), `unobserved`, or `stopped`. An `unobserved` state carries the
+  `last_report` of a running role that is not working when Highbay cannot
+  tie that report to a program it observes: the report arrived while Highbay
+  could not see the terminals or tell which program made it, or Highbay
+  cannot see them now. A stopped state has a `last_report` with `reported`
+  or `none`. A report carries the saved headline, checklist, timestamp, and
+  its original subject. The page labels
   a report from an earlier build assignment as past work. Passing
   results that need your review appear in `waiting`. While Highbay evaluates
   the workspace draft, `evaluating_design` appears on the active open proposal.
@@ -4037,7 +4042,9 @@ agent's own Chorus watch holds its terminal or the open build needs nothing
 from a Skeptic, Builder or Tester. A Chorus watch running in the background
 can coexist with a turn, so it shows no wait. While such a role is `unknown`,
 it keeps the checklist it last reported, and Activity shows it as
-**Last report** with the report's time.
+**Last report** with the report's time. A report Highbay cannot tie to the
+running program shows as **Last report** with its time and step, without
+its checklist.
 
 | Role field | Values |
 | --- | --- |
@@ -4057,7 +4064,7 @@ it keeps the checklist it last reported, and Activity shows it as
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, during the turn it described. A Builder or Tester keeps the checklist between turns for the same assignment. A role whose terminal never reports a status keeps it while its state is `unknown`, until its own Chorus watch holds the terminal or its program restarts or ends. A new program, including one started in the same terminal, starts without it. |
+| `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, during the turn it described. A Builder or Tester keeps the checklist between turns for the same assignment. A role whose terminal never reports a status keeps it while its state is `unknown`, until its own Chorus watch holds the terminal or its program restarts or ends. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. |
 
 ### `get_team_conversation`
 

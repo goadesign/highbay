@@ -18,7 +18,7 @@ type (
 		Terminal string `json:"terminal,omitempty"`
 		Retired  bool   `json:"retired,omitempty"`
 		// LastReport survives terminal replacement and project server restart.
-		// Its Program says whether it is still the live checklist.
+		// Its Program and Retired say whether it is still current work.
 		LastReport *savedAgentReport `json:"last_report,omitempty"`
 	}
 	// managedTerminalBinding identifies a live session by its registered role.
@@ -181,47 +181,47 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 	return nil
 }
 
-// releaseReportProgram records that a new program is starting for handle, so
-// the last report stops describing a running program. The report stays the
-// stopped role's last report. Starts call it before the new program can
-// report.
-func (s *State) releaseReportProgram(handle string) error {
+// retireReport records that a new program is starting for handle, so its
+// last report stops describing current work. The report stays the stopped
+// role's last report. Starts call it before the new program can report.
+func (s *State) retireReport(handle string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.releaseReportProgramLocked(handle)
+	return s.retireReportLocked(handle)
 }
 
-// retireParkedReports records that each parked program ended the turn its
-// report described: a program that reports no status shows its turn's end
-// only by waiting in its own Chorus watch. A report bound to an assignment
-// still describes that assignment between turns, so it stays live.
-func (s *State) retireParkedReports(parked []parkedProgram) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// retireParkedReportsLocked records that each parked program ended the turn
+// its report described: a program that reports no status shows its turn's
+// end only by waiting in its own Chorus watch. Only a report bound to that
+// exact program retires. A report bound to an assignment still describes
+// that assignment between turns, so it stays. The caller holds s.mu, which
+// report intake also holds, so a report accepted after the park was applied
+// is never retired by it.
+func (s *State) retireParkedReportsLocked(parked []parkedProgram) error {
 	for _, program := range parked {
 		report := s.sessions[program.handle].LastReport
-		if report == nil || report.Assignment != nil || report.Program == nil {
+		if report == nil || report.Retired || report.Assignment != nil || report.Program == nil {
 			continue
 		}
 		made := report.Program.Terminal
 		if made == nil || made.Address != program.address || made.PID != program.pid {
 			continue
 		}
-		if err := s.releaseReportProgramLocked(program.handle); err != nil {
+		if err := s.retireReportLocked(program.handle); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// releaseReportProgramLocked keeps handle's last report but forgets the
-// program that made it. The caller holds s.mu.
-func (s *State) releaseReportProgramLocked(handle string) error {
+// retireReportLocked marks handle's last report retired. The caller holds
+// s.mu.
+func (s *State) retireReportLocked(handle string) error {
 	session := s.sessions[handle]
-	if session.LastReport == nil || session.LastReport.Program == nil {
+	if session.LastReport == nil || session.LastReport.Retired {
 		return nil
 	}
-	session.LastReport = session.LastReport.withoutProgram()
+	session.LastReport = session.LastReport.retired()
 	return s.saveManagedSessionLocked(handle, session)
 }
 

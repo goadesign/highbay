@@ -588,12 +588,12 @@ func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 }
 
 // forgetPreviousProgram ends what role's previous program was doing before a
-// new program starts for it: its Highbay step, and its last report as the
-// live checklist. The report stays the stopped role's last report. A start
+// new program starts for it: its Highbay step, and its last report as
+// current work. The report stays the stopped role's last report. A start
 // calls it before the new program holds a way to report.
 func (s *Server) forgetPreviousProgram(role teamRole) error {
 	s.team.observed.clearWorkerActivity(role)
-	return s.state.releaseReportProgram(role.Handle)
+	return s.state.retireReport(role.Handle)
 }
 
 // runRole starts a verified role in a new terminal. Callers own the previous

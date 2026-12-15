@@ -1748,6 +1748,10 @@ export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
 }
 
+export interface UnobservedAgentActivity {
+  last_report: AgentReport;
+}
+
 export interface UnreadableRun {
   accepted_at?: string;
   run_id: string;
@@ -1919,7 +1923,7 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentActivity {
   handle: string;
-  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
+  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "unobserved"; "value": UnobservedAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
 }
 
 export interface WorkspaceAgentRequest {
@@ -12983,6 +12987,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "UnobservedAgentActivity": {
+    "type": "object",
+    "required": [
+      "last_report"
+    ],
+    "properties": {
+      "last_report": {
+        "$ref": "#/$defs/AgentReport"
+      }
+    },
+    "additionalProperties": false
+  },
   "UnreadableRun": {
     "type": "object",
     "required": [
@@ -14430,6 +14446,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/IdleAgentActivity"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unobserved"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnobservedAgentActivity"
               }
             },
             "additionalProperties": false

@@ -1,5 +1,5 @@
 // Agent reports keep the last accepted checklist with a project registration,
-// and the program that made it while that program may still be running.
+// the program that made it, and whether that work has ended.
 package project
 
 import (
@@ -11,10 +11,11 @@ import (
 
 type (
 	// savedAgentReport stores the last accepted report of a registration. The
-	// browser reads it as the live checklist while Program still names the
-	// running program, and as a stopped role's last report afterwards. The
-	// project and live observer share this value without modifying it: a
-	// change replaces the whole value.
+	// browser reads it as the live checklist while Program names the running
+	// program, as dated history while Highbay cannot observe that program,
+	// and as a stopped role's last report. The project and live observer
+	// share this value without modifying it: a change replaces the whole
+	// value.
 	savedAgentReport struct {
 		// ChangeID names the request when the report describes one.
 		ChangeID string `json:"change_id,omitempty"`
@@ -30,10 +31,16 @@ type (
 		// reported. Only the live checklist shows them.
 		Stage    string  `json:"stage,omitempty"`
 		NextStep *string `json:"next_step,omitempty"`
-		// Program is the program that made the report, while it may still be
-		// the one running. Nil once Highbay saw that program's turn or
-		// session end, and for a report whose program Highbay could not tell.
+		// Program is the program that made the report, as the terminal
+		// observation named it when Highbay accepted the report. Nil when
+		// Highbay could not tell, including every report an earlier build
+		// saved.
 		Program *reportingProgram `json:"program,omitempty"`
+		// Retired says the report no longer describes current work: Highbay
+		// started a new program for the role, or saw the program that made
+		// it wait in its own Chorus watch. It stays a stopped role's last
+		// report.
+		Retired bool `json:"retired,omitempty"`
 	}
 
 	// reportingProgram names the program that made a report by the facts
@@ -147,16 +154,17 @@ func (r *savedAgentReport) currentReport() *genhighbay.TeamRoleProgress {
 	return progress
 }
 
-// withoutProgram returns the report as a record of a program that ended its
-// turn or session: still the stopped role's last report, no longer live.
-func (r *savedAgentReport) withoutProgram() *savedAgentReport {
+// retired returns the report as a record of work that ended: still the
+// stopped role's last report, no longer live or history for a running role.
+func (r *savedAgentReport) retired() *savedAgentReport {
 	ended := *r
-	ended.Program = nil
+	ended.Retired = true
 	return &ended
 }
 
-// stoppedReport returns the last accepted checklist with its original subject.
-func (r *savedAgentReport) stoppedReport(current controlplane.BuildWork) *genhighbay.AgentReport {
+// pastReport returns the last accepted checklist with its original subject,
+// for a stopped role or as dated history.
+func (r *savedAgentReport) pastReport(current controlplane.BuildWork) *genhighbay.AgentReport {
 	report := &genhighbay.AgentReport{
 		Headline: r.Headline, ReportedAt: r.ReportedAt.Format(time.RFC3339), Steps: r.checklist(),
 	}

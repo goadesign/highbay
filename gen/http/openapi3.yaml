@@ -481,45 +481,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                     - subject:
                                         type: verification
                                         value:
@@ -531,45 +539,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                     - subject:
                                         type: verification
                                         value:
@@ -581,45 +597,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                     - subject:
                                         type: verification
                                         value:
@@ -631,45 +655,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1551,45 +1583,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                     - subject:
                                         type: verification
                                         value:
@@ -1601,45 +1641,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -8113,45 +8161,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                     - subject:
                                         type: verification
                                         value:
@@ -8163,45 +8219,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                     - subject:
                                         type: verification
                                         value:
@@ -8213,45 +8277,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -29271,45 +29343,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                     - subject:
                                         type: verification
                                         value:
@@ -29321,45 +29401,53 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                         - actor:
                                             type: agent
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: current
+                                                    type: unobserved
                                                     value:
-                                                        headline: Deleniti repellendus.
-                                                        status: first_turn_without_tools
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -31176,7 +31264,7 @@ components:
                           required:
                             - type
                             - value
-            description: The last accepted report from a stopped role. It describes what the role reported at that time.
+            description: The last accepted report from a stopped role, or from a role whose program Highbay cannot observe. It describes what the role reported at that time.
             example:
                 headline: 3f
                 reported_at: "2001-11-20T00:00:21Z"
@@ -70590,6 +70678,34 @@ components:
                 idempotency_key: vai
             required:
                 - idempotency_key
+        UnobservedAgentActivity:
+            type: object
+            properties:
+                last_report:
+                    $ref: '#/components/schemas/AgentReport'
+            description: 'A role that is not stopped and whose last accepted report Highbay cannot tie to the program running now: Highbay cannot see the role''s terminals, or could not tell which program made the report when it accepted it. The report is dated history. It claims neither that the agent is still doing that work nor that it stopped.'
+            example:
+                last_report:
+                    headline: 3f
+                    reported_at: "2001-11-20T00:00:21Z"
+                    steps:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                    subject:
+                        type: request
+                        value: 2j2
+            required:
+                - last_report
         UnreadableRun:
             type: object
             properties:
@@ -73637,45 +73753,53 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: current
+                                    type: unobserved
                                     value:
-                                        headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
+                                        last_report:
+                                            headline: 3f
+                                            reported_at: "2001-11-20T00:00:21Z"
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            subject:
+                                                type: request
+                                                value: 2j2
                         - actor:
                             type: agent
                             value:
                                 handle: v1
                                 state:
-                                    type: current
+                                    type: unobserved
                                     value:
-                                        headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
+                                        last_report:
+                                            headline: 3f
+                                            reported_at: "2001-11-20T00:00:21Z"
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            subject:
+                                                type: request
+                                                value: 2j2
                     minItems: 1
             description: Current observed activity for one subject, in an order that is independent of progress updates.
             example:
@@ -73690,45 +73814,53 @@ components:
                         value:
                             handle: v1
                             state:
-                                type: current
+                                type: unobserved
                                 value:
-                                    headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
-                                    steps:
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
+                                    last_report:
+                                        headline: 3f
+                                        reported_at: "2001-11-20T00:00:21Z"
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        subject:
+                                            type: request
+                                            value: 2j2
                     - actor:
                         type: agent
                         value:
                             handle: v1
                             state:
-                                type: current
+                                type: unobserved
                                 value:
-                                    headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
-                                    steps:
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
+                                    last_report:
+                                        headline: 3f
+                                        reported_at: "2001-11-20T00:00:21Z"
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        subject:
+                                            type: request
+                                            value: 2j2
             required:
                 - subject
                 - work
@@ -73743,23 +73875,27 @@ components:
                         value:
                             handle: v1
                             state:
-                                type: current
+                                type: unobserved
                                 value:
-                                    headline: Deleniti repellendus.
-                                    status: first_turn_without_tools
-                                    steps:
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
-                                        - detail: "12"
-                                          status: pending
-                                          title: m8
+                                    last_report:
+                                        headline: 3f
+                                        reported_at: "2001-11-20T00:00:21Z"
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        subject:
+                                            type: request
+                                            value: 2j2
                     anyOf:
                         - type: object
                           properties:
@@ -73810,23 +73946,27 @@ components:
                     value:
                         handle: v1
                         state:
-                            type: current
+                            type: unobserved
                             value:
-                                headline: Deleniti repellendus.
-                                status: first_turn_without_tools
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                last_report:
+                                    headline: 3f
+                                    reported_at: "2001-11-20T00:00:21Z"
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                    subject:
+                                        type: request
+                                        value: 2j2
             required:
                 - actor
         WorkspaceAdoption:
@@ -73905,23 +74045,27 @@ components:
                     type: object
                     description: What the project server observed for this agent.
                     example:
-                        type: current
+                        type: unobserved
                         value:
-                            headline: Deleniti repellendus.
-                            status: first_turn_without_tools
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            last_report:
+                                headline: 3f
+                                reported_at: "2001-11-20T00:00:21Z"
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                subject:
+                                    type: request
+                                    value: 2j2
                     anyOf:
                         - type: object
                           properties:
@@ -73950,33 +74094,48 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - unobserved
+                            value:
+                                $ref: '#/components/schemas/UnobservedAgentActivity'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - stopped
                             value:
                                 $ref: '#/components/schemas/StoppedAgentActivity'
                           required:
                             - type
                             - value
-            description: A registered agent's current activity, idle presence, or stopped state for the selected subject.
+            description: A registered agent's current activity, idle presence, unobserved last report, or stopped state for the selected subject.
             example:
                 handle: v1
                 state:
-                    type: current
+                    type: unobserved
                     value:
-                        headline: Deleniti repellendus.
-                        status: first_turn_without_tools
-                        steps:
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
+                        last_report:
+                            headline: 3f
+                            reported_at: "2001-11-20T00:00:21Z"
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            subject:
+                                type: request
+                                value: 2j2
             required:
                 - handle
                 - state
@@ -74455,45 +74614,53 @@ components:
                                 value:
                                     handle: v1
                                     state:
-                                        type: current
+                                        type: unobserved
                                         value:
-                                            headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
+                                            last_report:
+                                                headline: 3f
+                                                reported_at: "2001-11-20T00:00:21Z"
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                subject:
+                                                    type: request
+                                                    value: 2j2
                             - actor:
                                 type: agent
                                 value:
                                     handle: v1
                                     state:
-                                        type: current
+                                        type: unobserved
                                         value:
-                                            headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
+                                            last_report:
+                                                headline: 3f
+                                                reported_at: "2001-11-20T00:00:21Z"
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                subject:
+                                                    type: request
+                                                    value: 2j2
                         - subject:
                             type: verification
                             value:
@@ -74505,45 +74672,53 @@ components:
                                 value:
                                     handle: v1
                                     state:
-                                        type: current
+                                        type: unobserved
                                         value:
-                                            headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
+                                            last_report:
+                                                headline: 3f
+                                                reported_at: "2001-11-20T00:00:21Z"
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                subject:
+                                                    type: request
+                                                    value: 2j2
                             - actor:
                                 type: agent
                                 value:
                                     handle: v1
                                     state:
-                                        type: current
+                                        type: unobserved
                                         value:
-                                            headline: Deleniti repellendus.
-                                            status: first_turn_without_tools
-                                            steps:
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
-                                                - detail: "12"
-                                                  status: pending
-                                                  title: m8
+                                            last_report:
+                                                headline: 3f
+                                                reported_at: "2001-11-20T00:00:21Z"
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                subject:
+                                                    type: request
+                                                    value: 2j2
                 adoption:
                     $ref: '#/components/schemas/WorkspaceAdoption'
                 agreement_summaries:
@@ -74808,45 +74983,53 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: current
+                                    type: unobserved
                                     value:
-                                        headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
+                                        last_report:
+                                            headline: 3f
+                                            reported_at: "2001-11-20T00:00:21Z"
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            subject:
+                                                type: request
+                                                value: 2j2
                         - actor:
                             type: agent
                             value:
                                 handle: v1
                                 state:
-                                    type: current
+                                    type: unobserved
                                     value:
-                                        headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
+                                        last_report:
+                                            headline: 3f
+                                            reported_at: "2001-11-20T00:00:21Z"
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            subject:
+                                                type: request
+                                                value: 2j2
                     - subject:
                         type: verification
                         value:
@@ -74858,45 +75041,53 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: current
+                                    type: unobserved
                                     value:
-                                        headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
+                                        last_report:
+                                            headline: 3f
+                                            reported_at: "2001-11-20T00:00:21Z"
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            subject:
+                                                type: request
+                                                value: 2j2
                         - actor:
                             type: agent
                             value:
                                 handle: v1
                                 state:
-                                    type: current
+                                    type: unobserved
                                     value:
-                                        headline: Deleniti repellendus.
-                                        status: first_turn_without_tools
-                                        steps:
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
-                                            - detail: "12"
-                                              status: pending
-                                              title: m8
+                                        last_report:
+                                            headline: 3f
+                                            reported_at: "2001-11-20T00:00:21Z"
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            subject:
+                                                type: request
+                                                value: 2j2
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

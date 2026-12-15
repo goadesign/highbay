@@ -37223,6 +37223,7 @@ return { subject, rows: rows.sort((a2, b3) => rowPriority(a2) - rowPriority(b3))
 function agentActivityTone(state) {
 if (state.type === "stopped") return "stopped";
 if (state.type === "idle") return "done";
+if (state.type === "unobserved") return "queued";
 if (agentActivityIsWorking(state)) return "working";
 switch (state.value.status) {
 case "waiting_to_open":
@@ -37245,9 +37246,13 @@ title: current >= 0 ? steps[current].title : headline,
 count: position === 0 ? void 0 : "".concat(position, " of ").concat(steps.length)
 };
 }
-function lastAgentReportLine(last, scope, changes = [], services) {
-if (last.type === "none") return;
-let report = last.value, subject = report.subject, where = "";
+function agentReportHistoryLine(state, scope, changes = [], services) {
+if (state.type === "unobserved") return agentReportLine(state.value.last_report, scope, changes, services);
+if (!(state.type !== "stopped" || state.value.last_report.type === "none"))
+return "Stopped \xB7 ".concat(agentReportLine(state.value.last_report.value, scope, changes, services));
+}
+function agentReportLine(report, scope, changes, services) {
+let subject = report.subject, where = "";
 switch (subject.type) {
 case "project":
 scope.type !== "project" && (where = " for the project");
@@ -37268,7 +37273,7 @@ break;
 }
 }
 let step = agentReportStep(report), count3 = step.count === void 0 ? "" : " (".concat(step.count, ")");
-return "Stopped \xB7 Last report ".concat(formatShortDateTime(report.reported_at)).concat(where, " \xB7 ").concat(step.title ?? report.headline).concat(count3);
+return "Last report ".concat(formatShortDateTime(report.reported_at)).concat(where, " \xB7 ").concat(step.title ?? report.headline).concat(count3);
 }
 function rowPriority(row) {
 if (row.type === "agent") {
@@ -44664,12 +44669,9 @@ function teamMessageToRef(message) {
 return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
 }
 function resolveAddressedRole(message, channelMessages, roles) {
-let handle = message.mentions.find((mention) => mention.role !== "you" && mention.role !== "service")?.handle;
-if (handle === void 0 && message.reply_to !== void 0 && (handle = channelMessages.find((item) => item.seq === message.reply_to)?.sender, handle === void 0))
-return;
-if (handle === void 0) return roles.find((role) => role.role === "guide");
-let addressed = handle;
-return roles.find((role) => sameHandle(role.handle, addressed));
+let handle = message.mentions.find((mention) => mention.role !== "you" && mention.role !== "service")?.handle ?? (message.reply_to === void 0 ? void 0 : channelMessages.find((item) => item.seq === message.reply_to)?.sender);
+if (handle !== void 0)
+return roles.find((role) => sameHandle(role.handle, handle));
 }
 function sameHandle(a2, b3) {
 return a2.toLowerCase() === b3.toLowerCase();
@@ -110972,6 +110974,18 @@ type: "string"
 },
 additionalProperties: !1
 },
+UnobservedAgentActivity: {
+type: "object",
+required: [
+"last_report"
+],
+properties: {
+last_report: {
+$ref: "#/$defs/AgentReport"
+}
+},
+additionalProperties: !1
+},
 UnreadableRun: {
 type: "object",
 required: [
@@ -112419,6 +112433,25 @@ enum: [
 },
 value: {
 $ref: "#/$defs/IdleAgentActivity"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"unobserved"
+]
+},
+value: {
+$ref: "#/$defs/UnobservedAgentActivity"
 }
 },
 additionalProperties: !1
@@ -117757,12 +117790,12 @@ let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRest
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
-), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, lastReport = state.type === "stopped" ? lastAgentReportLine(
-state.value.last_report,
+), working = agentActivityIsWorking(state), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy, lastReport = agentReportHistoryLine(
+state,
 targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID },
 [],
 serviceTitles
-) : void 0;
+);
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
@@ -122465,7 +122498,7 @@ id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || agents.state.restartRole,
 onClick: () => void agents.restartTerminal(role)
-} : void 0, detail = state.type === "stopped" ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped" : state.type === "idle" ? "Finished" : {
+} : void 0, history = agentReportHistoryLine(state, subject, props.changes, serviceTitles), detail = state.type === "stopped" ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped" : state.type === "idle" ? "Finished" : state.type === "unobserved" ? history ?? "Last report" : {
 starting: "Starting\u2026",
 waiting_to_open: "Waiting to open your request",
 reading: "Reading your request",
@@ -122486,7 +122519,7 @@ offline: "Sent \xB7 Project channel is offline",
 blocked: "Sent \xB7 Waiting to be read",
 working: "Sent \xB7 Waiting to be read",
 read: void 0
-}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), checklistStatus = state.type === "current" && state.value.steps.length > 0 && (state.value.status === "between_steps" || state.value.status === "last_report") ? detail : void 0, lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : void 0, message = latest === void 0 ? void 0 : {
+}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), checklistStatus = state.type === "current" && state.value.steps.length > 0 && (state.value.status === "between_steps" || state.value.status === "last_report") ? detail : void 0, message = latest === void 0 ? void 0 : {
 text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
 onOpen: () => agents.focusChannelMessage(latest.id)
 }, compose = {
@@ -122500,7 +122533,8 @@ title: name,
 status: tone,
 summary: detail,
 delivery: sent,
-stateDetail: lastReport ?? pendingStep,
+// History stays beside a delivery line, which takes the summary's place.
+stateDetail: state.type === "stopped" || state.type === "unobserved" && sent !== void 0 ? history : pendingStep,
 checklistStatus,
 steps: state.type === "current" ? state.value.steps : void 0,
 milestones: role.milestones,

@@ -18,12 +18,13 @@ var VerificationActivitySubject = Type("VerificationActivitySubject", func() {
 
 // WorkspaceAgentActivity describes one role's work on the selected subject.
 var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
-	Description("A registered agent's current activity, idle presence, or stopped state for the selected subject.")
+	Description("A registered agent's current activity, idle presence, unobserved last report, or stopped state for the selected subject.")
 	Attribute("handle", String, "The role's handle in the same workspace's team snapshot.", func() { MinLength(1) })
 	OneOf("state", "What the project server observed for this agent.", func() {
 		TypeName("AgentActivityState")
 		Attribute("current", CurrentAgentActivity)
 		Attribute("idle", IdleAgentActivity)
+		Attribute("unobserved", UnobservedAgentActivity)
 		Attribute("stopped", StoppedAgentActivity)
 	})
 	Required("handle", "state")
@@ -46,6 +47,14 @@ var IdleAgentActivity = Type("IdleAgentActivity", func() {
 	Description("A registered agent with no work in progress. The entry remains only for the role's derived milestone rows, so it carries no status.")
 })
 
+// UnobservedAgentActivity describes a role whose last report Highbay cannot tie
+// to a program it observes.
+var UnobservedAgentActivity = Type("UnobservedAgentActivity", func() {
+	Description("A role that is not stopped and whose last accepted report Highbay cannot tie to the program running now: Highbay cannot see the role's terminals, or could not tell which program made the report when it accepted it. The report is dated history. It claims neither that the agent is still doing that work nor that it stopped.")
+	Attribute("last_report", AgentReport)
+	Required("last_report")
+})
+
 // StoppedAgentActivity describes a role that has no running agent.
 var StoppedAgentActivity = Type("StoppedAgentActivity", func() {
 	Description("A stopped role and the last report Highbay accepted from it, if one exists.")
@@ -62,7 +71,7 @@ var StoppedAgentActivity = Type("StoppedAgentActivity", func() {
 
 // AgentReport retains what the agent reported and which work it described.
 var AgentReport = Type("AgentReport", func() {
-	Description("The last accepted report from a stopped role. It describes what the role reported at that time.")
+	Description("The last accepted report from a stopped role, or from a role whose program Highbay cannot observe. It describes what the role reported at that time.")
 	Attribute("headline", String, "Headline the agent reported.", func() { MinLength(1) })
 	Attribute("reported_at", String, "UTC time when Highbay accepted this report.", func() { Format(FormatDateTime) })
 	Attribute("steps", ArrayOf(ProgressStep), "Checklist the agent reported, in its original order.")
