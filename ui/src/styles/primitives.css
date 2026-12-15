@@ -494,7 +494,13 @@ summary:focus-visible {
   padding: 0.35rem 0.55rem;
   overflow: hidden;
 }
+/* The newest row, where an agent's prompt or input sits, keeps its place at
+   the bottom. When a notice takes room, the oldest row overflows for the
+   frame before the grid refits, never the input. */
 .highbay-terminal-host {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   inline-size: 100%;
   block-size: 100%;
 }

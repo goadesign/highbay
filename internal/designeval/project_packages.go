@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/ast"
 	"go/parser"
 	"go/token"
 	"io"
@@ -31,6 +30,8 @@ type (
 		ImportPath string
 		Name       string
 		Imports    []string
+		GoFiles    []string
+		CgoFiles   []string
 		Error      *struct{ Err string }
 	}
 )
@@ -139,13 +140,7 @@ func declaresApplicationCode(
 	if err != nil {
 		return true, nil
 	}
-	for _, declaration := range file.Decls {
-		general, ok := declaration.(*ast.GenDecl)
-		if !ok || general.Tok != token.IMPORT {
-			return true, nil
-		}
-	}
-	return false, nil
+	return hasApplicationDeclarations(file), nil
 }
 
 // ReadProjectPackages lists package metadata from a staged commit without
@@ -162,7 +157,7 @@ func ReadProjectPackages(ctx context.Context, moduleDir string) ([]ProjectPackag
 		return nil, fmt.Errorf("resolve the selected project module: %w", err)
 	}
 	cmd := exec.CommandContext(ctx, "go", "list", "-e", "-mod=readonly",
-		"-json=Name,Dir,ImportPath,Imports,Error", "./...")
+		"-json=Name,Dir,ImportPath,Imports,GoFiles,CgoFiles,Error", "./...")
 	cmd.Dir = moduleDir
 	cmd.Env = GoEnv()
 	output, err := cmd.Output()
@@ -171,11 +166,12 @@ func ReadProjectPackages(ctx context.Context, moduleDir string) ([]ProjectPackag
 	}
 	decoder := json.NewDecoder(bytes.NewReader(output))
 	var packages []ProjectPackage
+	mainImports := make(map[string]bool)
 	for {
 		var pkg listedProjectPackage
 		err := decoder.Decode(&pkg)
 		if errors.Is(err, io.EOF) {
-			return packages, nil
+			break
 		}
 		if err != nil {
 			return nil, fmt.Errorf("decode the selected project's Go packages: %w", err)
@@ -191,11 +187,29 @@ func ReadProjectPackages(ctx context.Context, moduleDir string) ([]ProjectPackag
 		if !fs.ValidPath(rel) {
 			return nil, fmt.Errorf("Go package %q is outside the selected project module", pkg.ImportPath)
 		}
-		packages = append(packages, ProjectPackage{
+		listed := ProjectPackage{
 			Path:      pkg.ImportPath,
 			Directory: rel,
 			Name:      pkg.Name,
 			Imports:   pkg.Imports,
-		})
+		}
+		if pkg.Name == "main" {
+			for _, imported := range pkg.Imports {
+				mainImports[imported] = true
+			}
+		} else {
+			for _, name := range slices.Concat(pkg.GoFiles, pkg.CgoFiles) {
+				if relative := path.Join(rel, name); isApplicationGoPath(relative) {
+					listed.SourceFiles = append(listed.SourceFiles, relative)
+				}
+			}
+		}
+		packages = append(packages, listed)
 	}
+	for i := range packages {
+		if !mainImports[packages[i].Path] {
+			packages[i].SourceFiles = nil
+		}
+	}
+	return packages, nil
 }
