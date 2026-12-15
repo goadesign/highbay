@@ -2,7 +2,7 @@
 .goa-source,
 .goa-source-empty {
   min-inline-size: 0;
-  margin: var(--s4) clamp(16px, 3vw, 40px) 48px;
+  margin: var(--s4) var(--design-tab-inset) 48px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface);

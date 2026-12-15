@@ -697,6 +697,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dp-side-width: 480px;
     --dp-overlay-width: 480px;
     --workspace-wide-width: 1200px;
+    --design-tab-inset: clamp(16px, 3vw, 40px);
     --workspace-dock-h: 0px;
     --workspace-activity-h: 0px;
     --activity-panel-w: 384px;
@@ -4852,7 +4853,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13.5px;
   }
   .proposal-preview {
-    padding: 20px clamp(16px, 3vw, 40px) 72px;
+    padding: 20px var(--design-tab-inset) 72px;
   }
   .proposal-preview:not(:has(.overview-pane)) .walk-ready-main {
     max-inline-size: 760px;
@@ -4995,7 +4996,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .inspect-header {
     display: grid;
     gap: 8px;
-    padding: 10px clamp(16px, 3vw, 40px) 0;
+    padding: 10px var(--design-tab-inset) 0;
   }
   .arch-toolbar {
     display: flex;
@@ -5030,7 +5031,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-inline: auto;
     display: grid;
     gap: var(--s4);
-    padding: 20px clamp(16px, 3vw, 40px) 48px;
+    padding: 20px var(--design-tab-inset) 48px;
   }
   .change-cards {
     display: grid;
@@ -5128,14 +5129,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .inspect-notices,
   .inspect-status {
-    margin-inline: clamp(16px, 3vw, 40px);
+    margin-inline: var(--design-tab-inset);
   }
   .inspect-notices {
     margin-block-start: var(--s4);
   }
   .inspect-status {
     margin-block: var(--s4);
-    max-inline-size: min(75ch, calc(100% - (2 * clamp(16px, 3vw, 40px))));
+    max-inline-size: min(75ch, calc(100% - 2 * var(--design-tab-inset)));
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
@@ -5152,7 +5153,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .inspect-record {
     min-inline-size: 0;
-    padding: var(--s5) clamp(16px, 3vw, 40px);
+    padding: var(--s5) var(--design-tab-inset);
     overflow-wrap: break-word;
   }
   .overview-lanes {
@@ -5364,7 +5365,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 @layer layouts {
   .fl-body {
-    padding: 16px clamp(16px, 3vw, 40px) 48px;
+    padding: 16px var(--design-tab-inset) 48px;
   }
   .fl-rail {
     position: sticky;
@@ -5668,14 +5669,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     inline-size: 100%;
     max-inline-size: 1520px;
     margin: 0 auto;
-    padding: 24px clamp(16px, 3vw, 40px) 0;
+    padding: 24px var(--design-tab-inset) 0;
   }
   .proposal-split-body {
     display: grid;
     grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
     gap: clamp(24px, 3.2vw, 56px);
     align-items: start;
-    padding: 24px clamp(16px, 3vw, 40px) 72px;
+    padding: 24px var(--design-tab-inset) 72px;
   }
   .design-studio-eyebrow {
     display: flex;
@@ -6420,7 +6421,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 @layer layouts {
   .doc-stage {
-    padding: 20px clamp(16px, 3vw, 40px) 48px;
+    padding: 20px var(--design-tab-inset) 48px;
   }
   .doc-nav {
     position: sticky;
@@ -7154,7 +7155,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 @layer layouts {
   .ct-body {
-    padding: 16px clamp(16px, 3vw, 40px) 48px;
+    padding: 16px var(--design-tab-inset) 48px;
   }
   .ct-body code,
   .ct-pick code {
@@ -7645,7 +7646,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .goa-source,
   .goa-source-empty {
     min-inline-size: 0;
-    margin: var(--s4) clamp(16px, 3vw, 40px) 48px;
+    margin: var(--s4) var(--design-tab-inset) 48px;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: var(--surface);
@@ -8283,7 +8284,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 0 var(--s5);
     inline-size: min(100%, 1520px);
     margin-inline: auto;
-    padding: 0 clamp(16px, 3vw, 40px);
+    padding: 0 var(--design-tab-inset);
     min-block-size: 40px;
   }
   .project-tabs {

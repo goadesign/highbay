@@ -2,7 +2,7 @@
    (matching Contracts' rail-and-pane rhythm). */
 
 .fl-body {
-  padding: 16px clamp(16px, 3vw, 40px) 48px;
+  padding: 16px var(--design-tab-inset) 48px;
 }
 
 .fl-rail {
