@@ -683,6 +683,7 @@ func evaluateProgram(loaded designLoad, studio bool) map[string]string {
 	if studio {
 		files["studio_goa.go"] = studioGoaSource
 		files["studio_contract.go"] = strings.Replace(studioContractSource, "\npackage designeval\n", "\npackage main\n", 1)
+		files["c4_agent_packages.go"] = strings.Replace(workerAgentPackagesSource, "\npackage designeval\n", "\npackage main\n", 1)
 		files["c4_http_contract.go"] = strings.Replace(c4HTTPContractSource, "\npackage designeval\n", "\npackage main\n", 1)
 	}
 	if loaded.modules[harnessModelModule] {

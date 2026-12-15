@@ -13,6 +13,222 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestResolveAgentWorkerPlacement checks the particular imports that allow
+// an existing project to own a methodless agent's worker.
+func TestResolveAgentWorkerPlacement(t *testing.T) {
+	t.Parallel()
+	const service = "reports"
+	const directory = "services/reports"
+	const command = "cmd/report-worker"
+	const module = "example.com/project"
+	const contract = module + "/gen/reports"
+	const agent = contract + "/agents/summary"
+	const implementation = module + "/services/reports/jobs"
+	full := ProjectServiceSelection{Implementation: directory, Command: command}
+	tests := []struct {
+		name           string
+		selection      ProjectServiceSelection
+		imports        []string
+		implementation string
+		authored       bool
+		diagnostic     string
+	}{
+		{
+			name: "authored implementation subpackage", selection: full, imports: []string{agent, implementation},
+			implementation: directory + "/jobs", authored: true,
+		},
+		{
+			name: "no explicit selection", imports: []string{agent, implementation},
+			implementation: directory + "/jobs", authored: true, diagnostic: "Declare both",
+		},
+		{
+			name: "no explicit command", selection: ProjectServiceSelection{Implementation: directory},
+			imports: []string{agent, implementation}, implementation: directory + "/jobs",
+			authored: true, diagnostic: "Declare both",
+		},
+		{
+			name: "no explicit implementation", selection: ProjectServiceSelection{Command: command},
+			imports: []string{agent, implementation}, implementation: directory + "/jobs",
+			authored: true, diagnostic: "Declare both",
+		},
+		{
+			name: "another service's agent", selection: full,
+			imports:        []string{module + "/gen/billing/agents/summary", implementation},
+			implementation: directory + "/jobs", authored: true, diagnostic: "directly import a generated agent package",
+		},
+		{
+			name: "agent auxiliary package", selection: full,
+			imports:        []string{agent + "/specs", implementation},
+			implementation: directory + "/jobs", authored: true, diagnostic: "directly import a generated agent package",
+		},
+		{
+			name: "implementation outside directory", selection: full,
+			imports:        []string{agent, module + "/services/reports-other/jobs"},
+			implementation: directory + "-other/jobs", authored: true, diagnostic: "directly import an authored Go package",
+		},
+		{
+			name: "generated implementation", selection: full, imports: []string{agent, implementation},
+			implementation: directory + "/jobs", diagnostic: "directly import an authored Go package",
+		},
+		{
+			name: "indirect implementation import", selection: full, imports: []string{agent},
+			implementation: directory + "/jobs", authored: true, diagnostic: "directly import an authored Go package",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			locations, newCode, issues := ResolveProjectServiceLocations(
+				map[string]string{service: contract}, ProjectServiceLayout{
+					WorkerAgentPackages: map[string][]string{service: {agent}},
+					Selections:          map[string]ProjectServiceSelection{service: tt.selection},
+					WorkerCode:          func(ProjectPackage) (bool, error) { return tt.authored, nil },
+					Packages: []ProjectPackage{
+						{Directory: command, Name: "main", Imports: tt.imports},
+						{Path: module + "/" + tt.implementation, Directory: tt.implementation, Name: "jobs"},
+					},
+				},
+			)
+			assert.Empty(t, newCode)
+			if tt.diagnostic != "" {
+				assert.ErrorContains(t, issues[service], tt.diagnostic)
+				assert.NotContains(t, locations, service)
+				return
+			}
+			assert.Empty(t, issues)
+			assert.Equal(t, importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: directory, Command: command,
+			}, locations[service])
+		})
+	}
+
+	const ordinaryCommand = "cmd/report-api"
+	const secondCommand = "cmd/secondary-report-api"
+	const ordinaryImplementation = module + "/" + directory
+	ordinary := ProjectPackage{Directory: ordinaryCommand, Name: "main", Imports: []string{contract, ordinaryImplementation}}
+	worker := ProjectPackage{Directory: command, Name: "main", Imports: []string{agent, ordinaryImplementation}}
+	combined := ProjectPackage{Directory: command, Name: "main", Imports: []string{contract, agent, ordinaryImplementation}}
+	commandless := importguard.ServiceLocation{
+		Composition: importguard.ProjectServiceWithoutCommand, Implementation: directory,
+	}
+	for _, tt := range []struct {
+		name, selection, wantCommand, diagnostic string
+		mains                                    []ProjectPackage
+		published                                map[string]importguard.ServiceLocation
+	}{
+		{
+			name: "separate worker leaves ordinary choice valid", selection: ordinaryCommand, wantCommand: ordinaryCommand,
+			mains: []ProjectPackage{ordinary, worker},
+		},
+		{
+			name: "ordinary main can also import the agent", selection: command, wantCommand: command,
+			mains: []ProjectPackage{combined},
+		},
+		{
+			name: "worker leaves a published commandless placement valid", mains: []ProjectPackage{worker},
+			published: map[string]importguard.ServiceLocation{service: commandless},
+		},
+		{
+			name: "worker does not hide ordinary command ambiguity", diagnostic: "Choose which command starts service",
+			mains: []ProjectPackage{
+				ordinary,
+				worker,
+				{Directory: secondCommand, Name: "main", Imports: ordinary.Imports},
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			packages := append([]ProjectPackage{
+				{Path: ordinaryImplementation, Directory: directory, Name: "reports", Imports: []string{contract}},
+			}, tt.mains...)
+			locations, newCode, issues := ResolveProjectServiceLocations(
+				map[string]string{service: contract}, ProjectServiceLayout{
+					WorkerAgentPackages: map[string][]string{service: {agent}},
+					Selections: map[string]ProjectServiceSelection{service: {
+						Implementation: directory, Command: tt.selection,
+					}},
+					Packages:  packages,
+					Published: tt.published,
+					WorkerCode: func(ProjectPackage) (bool, error) {
+						t.Error("ordinary placement requested worker evidence")
+						return false, nil
+					},
+				},
+			)
+			assert.Empty(t, newCode)
+			if tt.diagnostic != "" {
+				assert.ErrorContains(t, issues[service], tt.diagnostic)
+				assert.NotContains(t, locations, service)
+				return
+			}
+			assert.Empty(t, issues)
+			if tt.wantCommand == "" {
+				assert.Equal(t, commandless, locations[service])
+				return
+			}
+			assert.Equal(t, importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: directory, Command: tt.wantCommand,
+			}, locations[service])
+		})
+	}
+
+	for _, tt := range []struct {
+		name        string
+		selection   ProjectServiceSelection
+		withManaged bool
+		occupied    map[string]bool
+		want        importguard.ServiceLocation
+		diagnostic  string
+	}{
+		{
+			name: "inspector leaves a declared reservation available", selection: full,
+			want: importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: directory, Command: command,
+			},
+		},
+		{
+			name: "inspector does not change default managed reservations", withManaged: true,
+			want: importguard.HighbayServiceLocation(service),
+		},
+		{
+			name: "reservation still rejects occupied project paths", selection: full,
+			occupied: map[string]bool{command + "/existing.go": true}, diagnostic: "would take over",
+		},
+		{
+			name: "unproved selected main does not change sibling reservations", withManaged: true,
+			selection:  ProjectServiceSelection{Implementation: directory, Command: "cmd/inspect"},
+			diagnostic: "directly import an authored Go package",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			contracts := map[string]string{service: contract}
+			project := ProjectServiceLayout{
+				Packages:            []ProjectPackage{{Directory: "cmd/inspect", Name: "main", Imports: []string{agent}}},
+				Selections:          map[string]ProjectServiceSelection{service: tt.selection},
+				WorkerAgentPackages: map[string][]string{service: {agent}},
+				Occupied:            func(importguard.ServiceLocation) (map[string]bool, error) { return tt.occupied, nil },
+			}
+			if tt.withManaged {
+				project.Managed = map[string]bool{"published": true}
+				contracts["published"] = module + "/gen/published"
+				contracts["receipts"] = module + "/gen/receipts"
+			}
+			locations, newCode, issues := ResolveProjectServiceLocations(contracts, project)
+			if tt.withManaged {
+				assert.Equal(t, importguard.HighbayServiceLocation("published"), locations["published"])
+				assert.Equal(t, importguard.HighbayServiceLocation("receipts"), locations["receipts"])
+				assert.Contains(t, newCode, "receipts")
+			}
+			if tt.diagnostic != "" {
+				assert.ErrorContains(t, issues[service], tt.diagnostic)
+				return
+			}
+			assert.Empty(t, issues)
+			assert.Equal(t, tt.want, locations[service])
+			assert.Contains(t, newCode, service)
+		})
+	}
+}
+
 // TestResolveProjectServiceLocationsReservesDeclaredProjectPaths proves that
 // the Architect can place a new service alongside a project-owned command.
 func TestResolveProjectServiceLocationsReservesDeclaredProjectPaths(t *testing.T) {

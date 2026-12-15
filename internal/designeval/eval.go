@@ -113,6 +113,8 @@ type (
 		ServiceKey string
 		// ContractImport is the Goa package selected for the service contract.
 		ContractImport string
+		// AgentImports are generated agent roots for a service with no Goa methods.
+		AgentImports []string
 		// Title and Description are displayed before a Model container is bound.
 		Title       string
 		Description *string
