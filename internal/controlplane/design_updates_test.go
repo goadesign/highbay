@@ -311,7 +311,8 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.Checker, opts.CheckHelper = nil, nil
 	})
-	files, _, _, module := studioTwoServiceDesign(t)
+	files := studioTwoServiceFiles()
+	module, goSum := studioManifests(t)
 	files[document] = "# Order notes\n\nKeep the receipt.\n"
 	const flows = "design/stories/flows.go"
 	const flow = `	Flow("ping_flow"`
@@ -325,7 +326,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	})
 `+flow, 1)
 	eval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{
-		"go.mod": module, "go.sum": studioBuildSeed.goSum,
+		"go.mod": module, "go.sum": goSum,
 	}})
 	require.NoError(t, err)
 	agreed := confirmStudioChange(t, cp, "receipt-recipients", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, eval.DesignDeps, eval)
@@ -521,7 +522,8 @@ func TestOwnWordsDecisionHandoffAndStarterBaselineReadiness(t *testing.T) {
 
 	// Commit a starter with no complete flows and the command ownership that
 	// init_project publishes before the first proposal.
-	starterFiles, _, _, module := studioTwoServiceDesign(t)
+	starterFiles := studioTwoServiceFiles()
+	module, _ := studioManifests(t)
 	starterFiles["design/stories/flows.go"] = `package stories
 
 import . "github.com/goadesign/highbay/story/dsl"
@@ -548,7 +550,7 @@ var _ = Story("starter", func() {
 	productionBuildGit(t, repo, "commit", "-m", "Record the starter's generated commands")
 
 	// Author the first proposal with one finished flow and one open Decision.
-	files, _, _, _ := studioTwoServiceDesign(t)
+	files := studioTwoServiceFiles()
 	const flowsPath = "design/stories/flows.go"
 	files[flowsPath] = strings.Replace(files[flowsPath], `	Flow("ping_flow", "Ping first service", func() {`, `	Flow("ping_flow", "Ping first service", func() {
 		Decision("where_to_send_receipt", "Where should we send a receipt?", func() {
@@ -1118,14 +1120,11 @@ var _ = Story("starter", func() {
 // to options_updated even when the option list itself did not change.
 func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 	t.Parallel()
-	initStudioBuildSeed(t)
 	const decisionKey = "delivery_channel"
 
 	seedGuardOp := func(t *testing.T, cp *ControlPlane, opID, tag string, sysEval *designeval.SystemEvaluation) string {
 		t.Helper()
-		files := maps.Clone(studioBuildSeed.twoSvcFiles)
-		files["go.mod"] = studioBuildSeed.goMod
-		files["go.sum"] = studioBuildSeed.goSum
+		files := studioTwoServiceModule(t)
 		files["docs/design/index.md"] += "\nNote: " + tag + "\n"
 		return seedStudioAuthoredRefreshOp(t, cp, studioOwner, opID, tag, sysEval, files)
 	}
@@ -1133,8 +1132,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 	t.Run("draft_only_options_keep_pending_architect", func(t *testing.T) {
 		t.Parallel()
 		cp := pageControlPlane(t, Options{
-			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
-			BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+			Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
 		})
 		user := asCaller(studioOwner, CallerUser)
 		guide := asCaller(studioOwner, CallerGuide)
@@ -1198,8 +1196,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		const originalWords = "Keep the dashboard banner with clear wording."
 		const laterWords = "Send alerts by email instead."
 		cp := pageControlPlane(t, Options{
-			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
-			BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+			Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
 		})
 		user := asCaller(studioOwner, CallerUser)
 		guide := asCaller(studioOwner, CallerGuide)

@@ -636,8 +636,8 @@ func TestStudioSliceGenerateCodeRefreshesExternalMocksOnly(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Add the existing platform module and independent proof")
 	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
 
-	twoFiles, _, _, goMod := studioTwoServiceDesign(t)
-	goMod += replacement
+	twoFiles := studioTwoServiceFiles()
+	goMod := string(originalGoMod) + replacement
 	twoFiles["diagram/model/model.go"] = `package model
 
 import (
@@ -1076,7 +1076,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 	localHighbayVer := configureStudioGateHighbayProxy(t)
 
-	twoFiles, _, _, _ := studioTwoServiceDesign(t)
+	twoFiles := studioTwoServiceFiles()
 	modInput := maps.Clone(twoFiles)
 	modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.27.3\n\nrequire (\n" +
 		"\tgithub.com/goadesign/highbay " + localHighbayVer + "\n" +
@@ -1102,7 +1102,7 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 
 	// Seed the Studio repository and open build once so all three subtests
 	// exercise the real contract gate and verification runner with fresh runsDirs.
-	buildCacheDir := t.TempDir()
+	buildCacheDir := testmodule.CompilerCache(t)
 	reportDir := realTempDir(t)
 	seedRunsDir := realTempDir(t)
 	repo, _, seedCP := newStudioBuildHarness(t, func(opts *Options) {

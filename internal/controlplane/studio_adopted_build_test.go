@@ -114,9 +114,10 @@ func adoptedStudioBuildProject(t *testing.T, configure ...func(*Options)) (
 		}
 	})
 	cp.studioGenerate = nil
-	files, _, _, module := studioTwoServiceDesign(t)
+	files := studioTwoServiceFiles()
+	module, _ := studioManifests(t)
+	data := files["services/alpha/design/design.go"]
 	delete(files, "services/alpha/design/design.go")
-	data := buildMinimalStudioDesign([]string{"alpha", "beta"})["services/alpha/design/design.go"]
 	data = strings.Replace(data, "var ServiceDef", `var audit = Interceptor("audit", func() {
 	Description("Record a ping.")
 })

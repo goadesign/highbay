@@ -51,7 +51,7 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 			opts.BuildCacheDir = t.TempDir()
 		}
 	})
-	twoFiles, _, _, _ := studioTwoServiceDesign(t)
+	twoFiles := studioTwoServiceFiles()
 	const asset = "services/alpha/design/reply.md"
 	const guide = "Keep replies short.\n"
 	const embedFile = "services/alpha/design/reply.go"

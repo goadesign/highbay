@@ -615,7 +615,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	})
 	agreed := confirmTwoServiceBuild(t, cp, workspace, "chg")
 	readDraftForTest(t, cp)
-	files, _, _, _ := studioTwoServiceDesign(t)
+	files := studioTwoServiceFiles()
 	const story = "design/stories/flows.go"
 	files[story] = strings.Replace(files[story], `Flow("ping_flow"`, `Flow("ping_followup"`, 1)
 	writeWorkspaceFiles(t, filepath.Join(workspace, draftFolderName), files)

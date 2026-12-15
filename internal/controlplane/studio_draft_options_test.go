@@ -85,8 +85,7 @@ func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
 	guide := asCaller(pageOwner, CallerGuide)
 	user := asCaller(pageOwner, CallerUser)
-	files, _, _, mod := studioTwoServiceDesign(t)
-	files["go.mod"], files["go.sum"] = mod, studioBuildSeed.goSum
+	files := studioTwoServiceModule(t)
 	seed := func(digit, note string, option *genhighbay.StudioDecisionOption) string {
 		t.Helper()
 		evaluation := baseStudioSystemEval()
@@ -270,8 +269,7 @@ func TestViewsPageStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
 	guide := asCaller(pageOwner, CallerGuide)
 	user := asCaller(pageOwner, CallerUser)
-	files, _, _, mod := studioTwoServiceDesign(t)
-	files["go.mod"], files["go.sum"] = mod, studioBuildSeed.goSum
+	files := studioTwoServiceModule(t)
 
 	seed := func(digit, note string, option *genhighbay.StudioDecisionOption) string {
 		t.Helper()

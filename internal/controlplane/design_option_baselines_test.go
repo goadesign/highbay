@@ -52,8 +52,7 @@ func TestAppliedDecisionOptionMovesDraftBaseline(t *testing.T) {
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 
-	authored, _, _, mod := studioTwoServiceDesign(t)
-	authored["go.mod"], authored["go.sum"] = mod, studioBuildSeed.goSum
+	authored := studioTwoServiceModule(t)
 	type draftOptions struct {
 		markSelected   bool
 		describeFormer bool
