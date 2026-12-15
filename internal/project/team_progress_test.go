@@ -129,13 +129,17 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
 		require.NoError(t, err)
 		require.False(t, attached.HasTerminal)
-		guidePresentInChorus(server, server.now())
 	}
 	record, roles := server.currentTeam()
 	guide := server.guide(record, roles)
 	terminal := managedGuideAddress(server)
 	observeCore(t, server, fakes)
-	cp := progressControlPlane(t, server)
+	cp := progressControlPlane(t, server, fakes)
+	if !managed {
+		changeChorus(t, server, fakes, func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{Handle: guide.Handle, LastSeenUnix: server.now().Unix()}}
+		})
+	}
 	agent := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
 		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide,
 	})
@@ -189,6 +193,8 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	require.NoError(t, cp.Close())
 	require.NoError(t, server.Close())
 	require.NoError(t, server.state.RecordStoppedManagedTerminals(ended))
+	// The attached editor left with the stopped server.
+	fakes.chorus.set(func(view *genchorus.SwarmView) { view.Agents = nil })
 
 	saved, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
@@ -197,7 +203,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 	observeCore(t, reopened, fakes)
 	require.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, reopened, "guide").Availability)
-	next := progressControlPlane(t, reopened)
+	next := progressControlPlane(t, reopened, fakes)
 	t.Cleanup(func() { assert.NoError(t, next.Close()) })
 	workspace, err := next.GetWorkspace(userContext(saved))
 	require.NoError(t, err)
@@ -223,7 +229,9 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	attached, err := reopened.AttachGuide(teamContext(saved), &genproject.AttachGuidePayload{})
 	require.NoError(t, err)
 	assert.Equal(t, guide.Handle, attached.Handle)
-	guidePresentInChorus(reopened, reopened.now())
+	changeChorus(t, reopened, fakes, func(view *genchorus.SwarmView) {
+		view.Agents = []*genchorus.Agent{{Handle: guide.Handle, LastSeenUnix: reopened.now().Unix()}}
+	})
 	duringAttach, err := next.GetWorkspace(userContext(saved))
 	require.NoError(t, err)
 	assert.Empty(t, duringAttach.Activity, "the stopped report does not become live when the role attaches")
@@ -232,7 +240,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 		Stage: "designing", Headline: "Reviewing the new delivery request",
 	})
 	require.NoError(t, err)
-	reopened.team.observed.chorusRead(&genchorus.SwarmView{}, true)
+	changeChorus(t, reopened, fakes, func(view *genchorus.SwarmView) { view.Agents = nil })
 	afterReplacement, err := next.GetWorkspace(userContext(saved))
 	require.NoError(t, err)
 	require.Len(t, afterReplacement.Activity, 1)
@@ -246,8 +254,11 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	assert.Empty(t, replacementReport.Steps)
 }
 
-// progressControlPlane binds a workspace read and report to the same project server.
-func progressControlPlane(t *testing.T, server *Server) *controlplane.ControlPlane {
+// progressControlPlane binds a workspace read and report to the same project
+// server. Binding starts the server's own Chorus reader, which keeps
+// reading fakes; it waits for that reader's first read, so no older swarm
+// can replace one the test sets later with changeChorus.
+func progressControlPlane(t *testing.T, server *Server, fakes *teamFakes) *controlplane.ControlPlane {
 	t.Helper()
 	cp, err := newControlPlaneFixture(controlplane.Options{
 		CardsDir:     server.state.CardsDir(),
@@ -255,7 +266,33 @@ func progressControlPlane(t *testing.T, server *Server) *controlplane.ControlPla
 		Team:         &controlplane.TeamBinding{Owner: server.state.Record.Owner, Service: server},
 	})
 	require.NoError(t, err)
+	awaitChorusRead(t, server, fakes)
 	return cp
+}
+
+// changeChorus changes what the fake Chorus shows and waits until the
+// server's own Chorus reader has applied it. While a control plane is bound,
+// that reader keeps reading the fake, so a swarm written into the
+// observation directly would last only until its next read.
+func changeChorus(t *testing.T, server *Server, fakes *teamFakes, change func(view *genchorus.SwarmView)) {
+	t.Helper()
+	fakes.chorus.set(change)
+	awaitChorusRead(t, server, fakes)
+}
+
+// awaitChorusRead waits until the server's Chorus reader has applied the
+// swarm the fake Chorus shows now. The reader then asks only for a newer one.
+func awaitChorusRead(t *testing.T, server *Server, fakes *teamFakes) {
+	t.Helper()
+	fakes.chorus.mu.Lock()
+	etag := fakes.chorus.view.Etag
+	fakes.chorus.mu.Unlock()
+	require.Eventually(t, func() bool {
+		observed := &server.team.observed
+		observed.mu.RLock()
+		defer observed.mu.RUnlock()
+		return observed.view != nil && observed.view.Etag == etag
+	}, 3*time.Second, 10*time.Millisecond, "the server's Chorus reader did not read swarm %s", etag)
 }
 
 // TestTeamObservationProgressLifetime verifies that agent-reported progress
