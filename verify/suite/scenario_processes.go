@@ -39,6 +39,12 @@ type (
 	CandidateProcesses struct {
 		// bindings holds the scenario-only listener addresses.
 		bindings map[string]map[ListenerKind]string
+		// startup holds the verifier's approved inputs for adopted commands.
+		startup *startupSession
+		// dependencies owns the containers started for this scenario.
+		dependencies *scenarioDependencies
+		// dependencyAddresses holds the IPv4 loopback mappings Docker returned.
+		dependencyAddresses map[string]string
 		// cancel requests shutdown through the context passed to candidate.ExecGracefully.
 		cancel context.CancelFunc
 		// done closes after all processes and scenario files are released.
@@ -51,14 +57,16 @@ type (
 	// scenarioLaunch keeps the unclaimed descriptors until the child starts.
 	scenarioLaunch struct {
 		service CandidateService
+		adopted *ServiceLaunch
 		files   []*os.File
 		env     []string
 	}
 
 	// scenarioExit reports the first service that ended before the scenario did.
 	scenarioExit struct {
-		key     string
-		process *candidate.Process
+		key           string
+		process       *candidate.Process
+		dependencyErr error
 	}
 )
 
@@ -95,6 +103,7 @@ func StartCandidateProcesses(
 	processCtx, cancel := context.WithCancel(ctx)
 	running := &CandidateProcesses{
 		bindings: make(map[string]map[ListenerKind]string, len(services)),
+		startup:  scenarioStartup(ctx),
 		cancel:   cancel,
 		done:     make(chan struct{}),
 	}
@@ -108,46 +117,69 @@ func StartCandidateProcesses(
 		for i := range launches {
 			retErr = errors.Join(retErr, launches[i].closeFiles())
 		}
-		retErr = errors.Join(retErr, closeCandidateProcesses(dir, processes, false))
+		retErr = errors.Join(retErr, running.closeResources(dir, processes, false))
 	}()
 
 	// Bind the entire scenario before a child receives any peer address.
 	for i, service := range services {
 		launches[i].service = service
-		addresses := make(map[ListenerKind]string, len(service.Listeners))
+		launch := &launches[i]
+		listeners := service.Listeners
+		if running.startup != nil {
+			if adopted, ok := running.startup.snapshot.Setup.Services[service.Key]; ok {
+				launch.adopted = &adopted
+				listeners = adopted.Listeners
+			}
+		}
+		addresses := make(map[ListenerKind]string, len(listeners))
 		running.bindings[service.Key] = addresses
-		for _, kind := range service.Listeners {
+		for _, kind := range listeners {
 			f, addr, err := bindCandidateListener()
 			if err != nil {
+				if launch.adopted != nil {
+					return nil, running.startup.fail(service.Key, StartupService, StartupPortRefused, err)
+				}
 				return nil, fmt.Errorf("bind %s %s: %w", service.Key, kind, err)
 			}
-			launch := &launches[i]
 			addresses[kind] = addr
-			launch.env = append(launch.env, listenerEnv(kind)+"="+strconv.Itoa(3+len(launch.files)))
+			if launch.adopted == nil {
+				launch.env = append(launch.env, listenerEnv(kind)+"="+strconv.Itoa(3+len(launch.files)))
+			}
 			launch.files = append(launch.files, f)
 		}
 	}
 
 	// The supervisor waits for each process exactly once. Its failure event can
 	// interrupt the readiness wait or end the running scenario.
-	exited := make(chan scenarioExit, len(services))
+	exitCount := len(services)
+	if running.startup != nil {
+		exitCount += len(running.startup.snapshot.Setup.Dependencies)
+	}
+	exited := make(chan scenarioExit, exitCount)
+	if err := running.startDependencies(processCtx, dir, exited); err != nil {
+		return nil, err
+	}
 	for i := range launches {
 		launch := &launches[i]
 		key := launch.service.Key
-		state := filepath.Join(dir, key)
-		if err := os.Mkdir(state, 0o700); err != nil {
+		state := filepath.Join(dir, "services", key)
+		if err := os.MkdirAll(state, 0o700); err != nil {
 			return nil, fmt.Errorf("create state for %s: %w", key, err)
 		}
-		env := slices.Concat(launch.service.Environment(running.Address), launch.env)
-		proc, startErr := candidate.ExecGracefully(processCtx, pinned[key], candidate.Spec{
-			Env: env, ExtraFiles: launch.files, StateDir: state, LogFile: filepath.Join(state, "service.log"),
-		}, candidateShutdownGrace)
+		spec, err := running.processSpec(launch, state)
+		if err != nil {
+			return nil, running.startup.fail(key, StartupService, StartupProcessFailed, err)
+		}
+		proc, startErr := candidate.ExecGracefully(processCtx, pinned[key], spec, candidateShutdownGrace)
 		if startErr == nil {
 			child := scenarioExit{key: key, process: proc}
 			processes = append(processes, child)
 			go watchScenarioExit(child, exited)
 		}
 		if err := errors.Join(startErr, launch.closeFiles()); err != nil {
+			if launch.adopted != nil {
+				return nil, running.startup.fail(key, StartupService, StartupProcessFailed, err)
+			}
 			return nil, fmt.Errorf("start %s: %w", key, err)
 		}
 	}
@@ -157,8 +189,31 @@ func StartCandidateProcesses(
 	if err := waitForCandidateReadiness(readyCtx, services, running, exited); err != nil {
 		return nil, err
 	}
+	if err := running.startup.notifyReady(); err != nil {
+		return nil, fmt.Errorf("report service startup readiness: %w", err)
+	}
 	go running.supervise(processCtx, dir, processes, exited)
 	return running, nil
+}
+
+// processSpec keeps inherited sockets for Highbay's commands and releases the
+// reserved ports just before an adopted binary binds them itself.
+func (p *CandidateProcesses) processSpec(launch *scenarioLaunch, state string) (candidate.Spec, error) {
+	spec := candidate.Spec{StateDir: state, LogFile: filepath.Join(state, "service.log")}
+	if launch.adopted == nil {
+		spec.Env = slices.Concat(launch.service.Environment(p.Address), launch.env)
+		spec.ExtraFiles = launch.files
+		return spec, nil
+	}
+	args, env, err := p.launchBindings(launch.adopted.Args, launch.adopted.Env)
+	if err != nil {
+		return candidate.Spec{}, err
+	}
+	if err := launch.closeFiles(); err != nil {
+		return candidate.Spec{}, err
+	}
+	spec.Args, spec.Env = args, env
+	return spec, nil
 }
 
 // Address returns the scenario's reserved host and port for the named
@@ -238,15 +293,17 @@ func watchScenarioExit(child scenarioExit, exited chan<- scenarioExit) {
 	exited <- child
 }
 
-// closeCandidateProcesses waits for the canceled children to be reaped before
-// removing their working directories. Startup and early exits report their
-// cause separately. After a requested stop, report any child cleanup errors.
-func closeCandidateProcesses(dir string, processes []scenarioExit, reportShutdown bool) error {
+// closeResources reaps services before stopping the dependencies they might
+// use on shutdown. A dependency which may still exist keeps its state directory.
+func (p *CandidateProcesses) closeResources(dir string, processes []scenarioExit, reportShutdown bool) error {
 	var err error
 	for _, child := range processes {
 		if waitErr := child.process.Wait(); waitErr != nil && reportShutdown {
 			err = errors.Join(err, child.err())
 		}
+	}
+	if depErr := p.dependencies.close(); depErr != nil {
+		return errors.Join(err, depErr)
 	}
 	return errors.Join(err, os.RemoveAll(dir))
 }
@@ -274,13 +331,16 @@ func (p *CandidateProcesses) supervise(
 		}
 	}
 	p.cancel()
-	p.err = errors.Join(p.err, closeCandidateProcesses(dir, processes, p.err == nil))
+	p.err = errors.Join(p.err, p.closeResources(dir, processes, p.err == nil))
 	close(p.done)
 }
 
 // err identifies the service that exited and keeps a bounded private excerpt
 // to diagnose startup or runtime failures in the test writer's evidence.
 func (e scenarioExit) err() error {
+	if e.dependencyErr != nil {
+		return fmt.Errorf("candidate dependency %q exited: %w", e.key, e.dependencyErr)
+	}
 	exitErr := e.process.Wait()
 	if exitErr == nil {
 		exitErr = errors.New("the process stopped before the scenario ended")

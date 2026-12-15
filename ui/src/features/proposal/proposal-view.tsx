@@ -6,7 +6,7 @@ import {
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
-import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
+import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
 import type {
@@ -563,12 +563,16 @@ export function ProposalView({
       );
     }
     if (detail === "checks") {
+      const checks = designCheckLines(designChecks, snapshot);
       return (
         <DetailPane place="rail" title="Design checks" returnTo={returnTo} onClose={closeDetail}>
           {designChecks.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
-            designChecks.map((item) => (
-              <article className="dp-entry" key={item.kind + item.message}><p>{agreementBlockerPersonText(item)}</p></article>
-            ))
+            <>
+              {checks.lead === null ? null : <p className="dp-lead">{checks.lead}</p>}
+              {checks.lines.map((line, index) => (
+                <article className="dp-entry" key={`${index}-${line}`}><p>{line}</p></article>
+              ))}
+            </>
           )}
         </DetailPane>
       );

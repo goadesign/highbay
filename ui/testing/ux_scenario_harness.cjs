@@ -2228,7 +2228,8 @@ async function exploreFailedDesignSubtabs(tab, captureDir, scenarioName, viewpor
         return {
           has_design_checks: text.includes("Design checks"),
           has_eval_failed_copy: text.includes("This design could not be evaluated."),
-          has_diagnostic: text.includes("MissingStatusType"),
+          has_diagnostic: text.includes("The design's Goa source doesn't compile."),
+          has_raw_diagnostic: text.includes("MissingStatusType"),
           has_quick_links: text.includes("Browse Goa source") && text.includes("Read Design doc"),
           has_dead_flows_chrome:
             text.includes("Filter flows") ||
@@ -2256,6 +2257,93 @@ async function exploreFailedDesignSubtabs(tab, captureDir, scenarioName, viewpor
     });
   }
   return { tabs: tabReports, checks };
+}
+
+// checkStartupReviewPane gives the real Build one fixture proposal in a
+// separate reader's tab. Only that tab's first workspace response is changed,
+// so the existing repair journey keeps its real verification inputs.
+async function checkStartupReviewPane(buildTab, origin, captureDir) {
+  const tab = await openTab(buildTab.dt);
+  const send = (method, params) => tab.dt.send(method, params, tab.sessionId);
+  const opener = 'document.querySelector("[data-startup-resource]")';
+  const pane = 'document.querySelector(".startup-review [data-detail-pane]")';
+  try {
+    await send("Fetch.enable", { patterns: [{
+      urlPattern: origin + "/workspace/overview", requestStage: "Response",
+    }] });
+    const [response] = await Promise.all([
+      tab.dt.waitForEvent(event => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+        "the startup review workspace response"),
+      navigate(tab, origin + "/views?view=build&focus=service-startup"),
+    ]);
+    const { requestId, responseStatusCode } = response.params;
+    if (responseStatusCode !== 200) throw new Error("startup review: workspace request was refused");
+    const body = await send("Fetch.getResponseBody", { requestId });
+    const workspace = JSON.parse(Buffer.from(body.body, body.base64Encoded ? "base64" : "utf8").toString("utf8"));
+    const progress = workspace.open_build?.target_progress;
+    if (!progress) throw new Error("startup review: the fixture has no Build target");
+    const source = ".env.example";
+    progress.service_startup = { progress: { state: "first_review", proposal: {
+      target_id: progress.target.id, source_commit: progress.target.project_commit, version: "startup-review-fixture",
+      source_revisions: { [source]: "a".repeat(40) }, development_sources: { [source]: ["CATALOG_URL"] },
+      commands: { catalog: "cmd/catalog" },
+      setup: { dependencies: {}, services: { catalog: {
+        args: [], env: { CATALOG_URL: [{ source: { kind: "development_env", value: "CATALOG_URL" } }] },
+        listeners: ["http"], readiness: { listener: "http", check: { kind: "http", value: "/health" } },
+        sources: [{ file: source, section: "Catalog development" }],
+      } } },
+    } } };
+    await send("Fetch.fulfillRequest", {
+      requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+      body: Buffer.from(JSON.stringify(workspace)).toString("base64"),
+    });
+    if ((await until(tab, opener + " !== null")).timed_out) {
+      throw new Error("startup review: Verify did not show the proposal");
+    }
+    await send("Fetch.disable", {});
+
+    for (const viewport of [{ name: "laptop", width: 1280, height: 820 }, { name: "phone", width: 390, height: 844, mobile: true }]) {
+      for (const theme of ["light", "dark"]) {
+        const name = "startup-review-" + viewport.name + "-" + theme;
+        await setViewportAndTheme(tab, viewport, theme, "reduce");
+        await evaluate(tab, opener + ".focus(), " + opener + ".click()");
+        if ((await until(tab, pane + "?.querySelector('h2') === document.activeElement")).timed_out) {
+          throw new Error(name + ": service details did not take focus");
+        }
+        await waitForPaint(tab);
+        const geometry = await evaluate(tab, `(function () {
+          const panel = ${pane};
+          const box = panel.getBoundingClientRect();
+          const back = panel.querySelector(".dp-back");
+          return {
+            paneLeft: box.left, paneRight: box.right, width: innerWidth,
+            reviewRight: document.querySelector(".startup-review").getBoundingClientRect().right,
+            controlsRight: document.querySelector(".build-stage-actions").getBoundingClientRect().right,
+            backVisible: back.getClientRects().length > 0,
+            detailText: panel.querySelector(".startup-resource-details").innerText,
+          };
+        })()`);
+        if (Math.abs(geometry.paneRight - geometry.width) > 1 ||
+            (viewport.mobile
+              ? Math.abs(geometry.paneLeft) > 1 || !geometry.backVisible
+              : geometry.backVisible || Math.max(geometry.reviewRight, geometry.controlsRight) > geometry.paneLeft + 1)) {
+          throw new Error(name + ": service details have incorrect geometry or Back visibility " + JSON.stringify(geometry));
+        }
+        if (!geometry.detailText.includes("CATALOG_URL · from your launch environment")) {
+          throw new Error(name + ": the same variable should appear once in its Environment row");
+        }
+        if (captureDir) await capturePNG(tab, path.join(captureDir, "verify-repair-recovery", name + ".png"));
+        const close = viewport.mobile ? ".dp-back" : ".dp-close";
+        await evaluate(tab, pane + ".querySelector(" + JSON.stringify(close) + ").click()");
+        if ((await until(tab, pane + " === null && document.activeElement === " + opener)).timed_out) {
+          throw new Error(name + ": closing the pane did not return to the review");
+        }
+      }
+    }
+  } finally {
+    await closeTab(tab);
+    await buildTab.dt.send("Page.bringToFront", {}, buildTab.sessionId);
+  }
 }
 
 // visitFailedResult opens Review result during verification-failed, measures &
@@ -5494,6 +5582,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   await navigate(tab, url);
   if (scenarioName === "identity-wake-spoof") await checkLaunchModelsHandoff(tab);
   await openScenarioStart(tab, origin, scenarioName, state);
+  if (scenarioName === "verify-repair-recovery") await checkStartupReviewPane(tab, origin, captureDir);
   if (scenarioName === "build-turn-pause") await observeWorkspaceMotion(tab);
 
   const stepsReport = [];

@@ -69,6 +69,16 @@ var StorySummary = Type("StorySummary", func() {
 	Required("name", "actors", "flows")
 })
 
+// ServicePlacement tells readers where a service is implemented and started.
+var ServicePlacement = Type("ServicePlacement", func() {
+	Description("A service's resolved implementation and command in the project module. Existing code has a package link, and new code has a location reserved for the Builder.")
+	Attribute("service_key", String, "Key of the Goa service in the evaluated design.", func() { MinLength(1) })
+	Attribute("implementation_dir", String, "Directory of the implementation relative to the project module.", func() { MinLength(1) })
+	Attribute("command_dir", String, "Directory of the command relative to the project module. Omitted for an implementation with no command.", func() { MinLength(1) })
+	Attribute("code", String, "Whether the evaluated design uses existing code or reserves the location for new code.", func() { Enum("existing", "new") })
+	Required("service_key", "implementation_dir", "code")
+})
+
 // StoryRefresh reports the project owner's current Story refresh operation for the guide's draft.
 var StoryRefresh = Type("StoryRefresh", func() {
 	Description("Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.")
@@ -83,11 +93,12 @@ var StoryRefresh = Type("StoryRefresh", func() {
 	Attribute("snapshot_digest", String, "Canonical SHA-256 digest of the draft snapshot read when this refresh started; present when state is running, succeeded, or failed.")
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.")
+	Attribute("service_placements", ArrayOf(ServicePlacement), "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.")
 	Attribute("diagnostic", String, "Safe failure or timeout diagnostic when state is failed; omitted otherwise.")
 	Attribute("decisions", ArrayOf(DraftDecision), "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.")
 	Attribute("decision_removals", ArrayOf(DecisionRemoval), "Previously accepted choices whose removal still needs a response.")
 	Attribute("message", String, "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.")
-	Required("state", "stories", "diagnostics", "decisions", "decision_removals", "message", "draft_folder")
+	Required("state", "stories", "diagnostics", "service_placements", "decisions", "decision_removals", "message", "draft_folder")
 })
 
 // DraftCorrection is one file to correct before update_draft can bring a
@@ -118,12 +129,14 @@ func storyRefreshMethods() {
 		Description("Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.")
 		Result(StoryRefresh)
 		Error("unprocessable", ErrorResult, "The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.")
+		Error("not_implemented", ErrorResult, "The draft needs its first test module and this server has no exact published Highbay version to pin it to.")
 		Error("unavailable", ErrorResult, "The control plane is shutting down and is no longer starting Story refresh operations.")
 		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/), waiting briefly so fast evaluations return succeeded or failed directly, and otherwise returning op_id, state running, snapshot_digest and draft_folder. The design runs as an ordinary process with the user's file and network access. Takes no input. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. When state is still running, poll get_story_refresh until state is succeeded or failed, and resolve any blocking diagnostics before the user confirms Agreement (unresolved keys and missing C4 edges inside unfinished Story flows remain advisory).")
 		HTTP(func() {
 			POST("/workspace/story/refresh")
 			Response(StatusOK)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
@@ -143,6 +156,7 @@ func storyRefreshMethods() {
 		Result(DraftUpdateResult)
 		Error("unprocessable", ErrorResult, "Highbay could not read what the update needs; the message names the file or folder. The project folder holds no go.mod, so there is no draft (run init_project or create go.mod), or was replaced after startup; the draft is a link or a file rather than a folder, its .gitignore lacks Highbay's draft marker, or its made-from list is missing; the draft or its made-from list changed while Highbay was first making the draft; the go.mod of the draft or of the project folder is missing, or a go.mod, go.sum or design file there is not a regular file, cannot be read or is not valid UTF-8; or a design file in the project's current commit cannot be parsed as Go or is a link. The guide corrects a file of its draft and asks the user to correct one of the project folder or of its commit, then calls update_draft again.")
 		Error("conflict", ErrorResult, "The project's commit, the draft, the project's go.mod, go.sum or design files, or the draft's made-from list changed while Highbay prepared the update. Highbay brought no change into the draft; call update_draft again.")
+		Error("not_implemented", ErrorResult, "The draft needs its first test module and this server has no exact published Highbay version to pin it to.")
 		Error("unavailable", ErrorResult, "The control plane is shutting down.")
 		Tool("update_draft", "Bring design changes made outside Highbay, in the project folder, into your draft. Call it before drafting each new change and whenever you are told a design file changed. Takes no input. It returns the files it took, the files it merged with your edits, and files to correct, each with the folder that holds it. Correct a file whose folder is draft_folder yourself, in your draft. For a file whose folder is project_folder, tell the user what to correct in the project folder and wait: never edit it. Call update_draft again until no file is listed, then call refresh_story. When it answers that the project or the draft changed while it prepared the update, it brought nothing: call update_draft again. When it answers that it could not read a file, the message names the file and says who corrects it.")
 		HTTP(func() {
@@ -150,6 +164,7 @@ func storyRefreshMethods() {
 			Response(StatusOK)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("conflict", StatusConflict)
+			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

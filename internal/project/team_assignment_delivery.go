@@ -108,16 +108,21 @@ func (o *teamObservation) assignmentRecipient(
 ) (assignmentRecipient, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	if !o.listeningLocked(role.Handle, channel) {
+	return o.assignmentRecipientLocked(role.Handle, channel)
+}
+
+// assignmentRecipientLocked reads the delivery evidence with o.mu held.
+func (o *teamObservation) assignmentRecipientLocked(handle, channel string) (assignmentRecipient, bool) {
+	if !o.listeningLocked(handle, channel) {
 		return assignmentRecipient{}, false
 	}
-	recipient := assignmentRecipient{requests: o.requests[role.Handle]}
+	recipient := assignmentRecipient{requests: o.requests[handle]}
 	for _, conversation := range o.view.Channels {
 		if conversation.Name != channel {
 			continue
 		}
 		for _, position := range conversation.Positions {
-			if position.Handle == role.Handle {
+			if position.Handle == handle {
 				recipient.readSeq = position.ReadSeq
 				return recipient, true
 			}
@@ -128,7 +133,7 @@ func (o *teamObservation) assignmentRecipient(
 
 // observeAssignment records when a joined role's work was first seen.
 func (o *teamObservation) observeAssignment(
-	work controlplane.AssignmentGeneration, recipient assignmentRecipient, now time.Time,
+	work controlplane.AssignmentGeneration, now time.Time,
 ) assignmentDelivery {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -144,15 +149,23 @@ func (o *teamObservation) observeAssignment(
 	return delivery
 }
 
-// currentReminders retains only the batch items still eligible immediately
-// before posting. The work slice belongs to this batch.
-func (o *teamObservation) currentReminders(
-	now time.Time, recipient assignmentRecipient, work []controlplane.AssignmentGeneration,
+// currentNoticeWork checks channel membership, the read position, request
+// activity and reminder eligibility under the same lock. The work slice
+// belongs to this batch.
+func (o *teamObservation) currentNoticeWork(
+	now time.Time, channel string, batch pendingNoticeBatch,
 ) []controlplane.AssignmentGeneration {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	eligible := work[:0]
-	for _, generation := range work {
+	recipient, joined := o.assignmentRecipientLocked(batch.worker.Handle, channel)
+	if !joined {
+		return nil
+	}
+	if !batch.repeat {
+		return batch.work
+	}
+	eligible := batch.work[:0]
+	for _, generation := range batch.work {
 		if recipient.canRemind(now, o.notices[noticeKey(generation)], generation) {
 			eligible = append(eligible, generation)
 		}

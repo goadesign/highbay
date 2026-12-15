@@ -80,6 +80,8 @@ type (
 		view *genchorus.SwarmView
 		// posts records the posted messages.
 		posts []*genchorus.PostMessagePayload
+		// beforePost controls the outcome before Chorus stores the message.
+		beforePost func(context.Context, *genchorus.PostMessagePayload) error
 		// err, when set, fails every call.
 		err error
 		// connects counts how often the server was resolved.
@@ -138,9 +140,8 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown", LaunchOptionsStatus: "reported"},
 	}
 	return fakes, TeamDependencies{
-		Lifetime:  lifetime,
-		Processes: unavailableProcessReader{},
-		Shell:     "/bin/zsh",
+		Lifetime: lifetime,
+		Shell:    "/bin/zsh",
 		DialTerminals: func(context.Context) (TeamTerminals, error) {
 			return fakes.core.dial()
 		},
@@ -163,16 +164,6 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 		},
 		AgentEnv: map[string]string{"LOGIN": "yes"},
 	}
-}
-
-// unavailableProcessReader is the fixture process reader: no snapshot is
-// available, so waiting is judged from terminal facts alone unless a test
-// records its own snapshot on the observation.
-type unavailableProcessReader struct{}
-
-// Snapshot always fails: the fixture reads no real OS process table.
-func (unavailableProcessReader) Snapshot(context.Context) (map[int]ProcessInfo, error) {
-	return nil, errors.New("no process snapshot in fixture")
 }
 
 // fixtureTeamDependencies is fixtureTeam for tests that never look at the
@@ -550,7 +541,15 @@ func (c *fakeChorus) View(ctx context.Context, p *genchorus.ViewPayload) (*gench
 }
 
 // PostMessage stores the message in its channel and returns it.
-func (c *fakeChorus) PostMessage(_ context.Context, p *genchorus.PostMessagePayload) (*genchorus.PostMessageResult, error) {
+func (c *fakeChorus) PostMessage(ctx context.Context, p *genchorus.PostMessagePayload) (*genchorus.PostMessageResult, error) {
+	c.mu.Lock()
+	beforePost := c.beforePost
+	c.mu.Unlock()
+	if beforePost != nil {
+		if err := beforePost(ctx, p); err != nil {
+			return nil, err
+		}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.err != nil {
@@ -576,6 +575,13 @@ func (c *fakeChorus) PostMessage(_ context.Context, p *genchorus.PostMessagePayl
 	channel.Messages = append(channel.Messages, message)
 	c.bump()
 	return &genchorus.PostMessageResult{Target: p.To, Message: message}, nil
+}
+
+// interceptPosts controls the next posts without blocking unrelated Chorus reads.
+func (c *fakeChorus) interceptPosts(before func(context.Context, *genchorus.PostMessagePayload) error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.beforePost = before
 }
 
 // bump changes the swarm's ETag. c.mu is held.

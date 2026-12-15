@@ -21,6 +21,7 @@ import { WorkspaceLink, WorkspaceStage } from "./ui";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
+  focusStartupReview?: boolean;
   proposalArrival?: ProposalArrival;
   heading?: string;
   buildTitle: string;
@@ -48,7 +49,7 @@ export interface WorkspaceBuildStageProps {
 }
 
 export function WorkspaceBuildStage({
-  workspace, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
+  workspace, focusStartupReview, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, onUpdateBuild,
@@ -246,6 +247,9 @@ export function WorkspaceBuildStage({
       testerActivity={testerActivity}
       testerBlocker={testerBlocker}
       verification={verification}
+      serviceStartup={targetProgress.service_startup}
+      runtimeUpdate={targetProgress.runtime_update}
+      focusStartupReview={focusStartupReview}
       autoVerifyFailure={autoVerifyFailure}
       proposals={proposals}
       discarded={discarded}
@@ -271,6 +275,10 @@ export function WorkspaceBuildStage({
       singleServiceKey={singleServiceKey}
       onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
       onVerifyNow={verifyNow}
+      onApproveStartup={(version) => onUpdateBuild({
+        operation: "approve_service_startup", payload: { target_id: activeTarget.id, version },
+      })}
+      onMessageTester={() => agents.openQuickMessage({ to: "test_writer" })}
       copyReviews={{
         requests: copyReviews,
         recheck: (reviewID) => onUpdateBuild({

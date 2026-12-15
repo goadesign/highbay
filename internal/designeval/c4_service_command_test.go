@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"goa.design/goa/v3/http/codegen"
 
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
@@ -86,26 +88,38 @@ var Alerts = Service("alerts", func() {
 })`
 	intake := httpMCPFixture().design["services/intake/design/design.go"]
 	files := generatedC4Design("http", "", intake, alerts)
+	const model = "diagram/model/model.go"
+	files[model] = strings.Replace(files[model], `Key("entry")`, `Key("entry")
+   Prop("implementationPackage", "services/intake-api")
+   Prop("commandPackage", "services/intake-api/cmd/run")`, 1)
 	files = testmodule.Module(t, "example.com/design", "", files)
-
-	packages := []ProjectPackage{
-		{
-			Path: "example.com/design/services/alerts-api", Directory: "services/alerts-api",
-			Name: "api", Imports: []string{"example.com/design/gen/alerts"},
-		},
-		{
-			Path: "example.com/design/services/alerts-api/cmd/run", Directory: "services/alerts-api/cmd/run",
-			Name: "main", Imports: []string{
-				"example.com/design/gen/alerts", "example.com/design/services/alerts-api",
-			},
-		},
-		{
-			Path: "example.com/design/services/intake-api", Directory: "services/intake-api",
-			Name: "api", Imports: []string{"example.com/design/gen/intake"},
-		},
+	dir := t.TempDir()
+	files["services/alerts-api/service.go"] = `package api
+import "example.com/design/gen/alerts"
+type Service = alerts.Service
+`
+	files["services/alerts-api/cmd/run/main.go"] = `package main
+import (
+ "example.com/design/gen/alerts"
+ "example.com/design/services/alerts-api"
+)
+func main() { var _ alerts.Service = api.Service(nil) }
+`
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 	}
-	output, err := testEvaluator.generateSources(t.Context(), ModuleSnapshot{Files: files},
-		studioGeneration{composition: projectComposition, packages: packages})
+	root, err := os.OpenRoot(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	// Generation replaces an older inventory from live package evidence.
+	require.NoError(t, root.MkdirAll("gen", 0o700))
+	require.NoError(t, root.WriteFile(importguard.InventoryPath, []byte(
+		`{"alerts":{"service_package":"gen/alerts","generated":[],"clients":[]}}`,
+	), 0o600))
+	snapshot := ModuleSnapshot{Files: files, Source: SourceFromRoot(root)}
+	output, _, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
@@ -113,13 +127,38 @@ var Alerts = Service("alerts", func() {
 		Composition: importguard.ProjectComposition, Implementation: "services/alerts-api",
 		Command: "services/alerts-api/cmd/run",
 	}, inventory["alerts"].ServiceLocation)
-	assert.Equal(t, importguard.ProjectServiceWithoutCommand, inventory["intake"].Composition)
+	assert.Equal(t, importguard.ServiceLocation{
+		Composition: importguard.ProjectComposition, Implementation: "services/intake-api",
+		Command: "services/intake-api/cmd/run",
+	}, inventory["intake"].ServiceLocation)
 	_, clientExists := output["services/intake-api/clients/alerts/client_gen.go"]
 	assert.True(t, clientExists, "the alerts client belongs under the pinned caller directory")
 	assert.Contains(t, output, "gen/alerts/service.go")
 	assert.Contains(t, output, "gen/http/alerts/server/server.go")
 	assert.NotContains(t, output, "services/alerts/cmd/alerts/main.go")
 	assert.NotContains(t, output, "services/alerts/dependencies_gen.go")
+	assert.NotContains(t, output, "services/intake-api/cmd/run/main.go")
+	assert.NotContains(t, output, "services/intake-api/dependencies_gen.go")
+	_, err = genpublish.Publish(t.Context(), root, output)
+	require.NoError(t, err)
+	published, err := root.ReadFile(importguard.InventoryPath)
+	require.NoError(t, err)
+	assert.Equal(t, output[importguard.InventoryPath], published)
+	regenerated, _, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	require.NoError(t, err)
+	assert.Equal(t, output[importguard.InventoryPath], regenerated[importguard.InventoryPath])
+	assert.NotContains(t, regenerated, "services/intake-api/cmd/run/main.go")
+
+	// The same declaration would be valid against a commit without this file.
+	// The CLI sees the person's working files and protects them by name.
+	const localFile = "services/intake-api/cmd/run/notes.txt"
+	require.NoError(t, root.MkdirAll(filepath.Dir(localFile), 0o700))
+	require.NoError(t, root.WriteFile(localFile, []byte("local notes"), 0o600))
+	_, _, err = testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	assert.ErrorContains(t, err, "would take over "+localFile)
+	contents, err := root.ReadFile(localFile)
+	require.NoError(t, err)
+	assert.Equal(t, "local notes", string(contents))
 }
 
 // TestGenerateRepositoryWithOnlyDesign keeps first generation available
@@ -144,7 +183,7 @@ var Alerts = Service("alerts", func() {
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	output, err := testEvaluator.GenerateRepository(t.Context(), root, ModuleSnapshot{Files: files})
+	output, _, err := testEvaluator.GenerateRepository(t.Context(), root, ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)

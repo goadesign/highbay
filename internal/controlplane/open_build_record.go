@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,8 @@ type (
 		Current  *buildFile       `json:"current,omitempty"`
 		SetAside []buildAgreement `json:"set_aside,omitempty"`
 		Finished []finishedBuild  `json:"finished,omitempty"`
+		// Startup holds the project's approval across numbered builds.
+		Startup serviceStartupRecord `json:"startup,omitzero"`
 	}
 
 	// finishedBuild keeps the build's exact targets and closure after a new
@@ -78,6 +81,8 @@ type (
 	// buildFile is the project's numbered build, including a snapshot of
 	// the agreed revision. Legacy per-change records are not read.
 	buildFile struct {
+		// startup holds the project-owned decision read alongside this build.
+		startup serviceStartupRecord
 		// ChangeID and RequestRevision identify the change and agreed revision built.
 		ChangeID        string `json:"change_id"`
 		RequestRevision string `json:"request_revision"`
@@ -477,6 +482,9 @@ func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	if err := validateProjectBuilds(state); err != nil {
 		return projectBuilds{}, err
 	}
+	if state.Current != nil {
+		state.Current.startup = state.Startup
+	}
 	return state, nil
 }
 
@@ -518,6 +526,9 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 // validateProjectBuilds rejects an ambiguous agreement or build record before
 // the project uses it to offer work.
 func validateProjectBuilds(state projectBuilds) error {
+	if err := state.Startup.validate(); err != nil {
+		return fmt.Errorf("read project service startup: %w", err)
+	}
 	if err := validateBuildAgreements(state.SetAside); err != nil {
 		return err
 	}
@@ -624,10 +635,16 @@ func observedBuildMerge(taking genhighbay.BuildDisposition) *buildMerge {
 	return &buildMerge{TargetID: string(merged.TargetID), RunID: merged.RunID}
 }
 
-// saveProjectBuilds atomically saves target acceptance and agreement
-// placement. On a directory-sync error the process can see the new record
-// but its survival across a crash is uncertain. Callers hold the card lock.
+// saveProjectBuilds saves project-owned facts even if their original caller
+// has left. Callers hold the card lock.
 func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
+	return s.commitProjectBuilds(context.Background(), state)
+}
+
+// commitProjectBuilds stages a complete record and atomically publishes it
+// while ctx is live. On a directory-sync error the new record is visible,
+// but its survival across a crash is uncertain. Callers hold the card lock.
+func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
@@ -659,6 +676,9 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 		err = errors.Join(err, f.Close())
 	}
 	if err == nil {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return errors.Join(cancelErr, os.Remove(staging))
+		}
 		err = os.Rename(staging, filepath.Join(s.dir, openBuildRecordFile))
 	}
 	if err != nil {

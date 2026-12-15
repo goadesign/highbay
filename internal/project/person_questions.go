@@ -11,15 +11,18 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -43,9 +46,9 @@ const (
 // error and the post stands in the channel without a record; the agent
 // never learned the question_id, so nothing references the missing record.
 func (s *Server) AskPersonQuestion(
-	ctx context.Context, role, handle, question, context string, subject *genhighbay.PersonQuestionSubject,
+	caller context.Context, role, handle, question, contextText string, subject *genhighbay.PersonQuestionSubject,
 ) (*genhighbay.AskPersonResult, error) {
-	ctx, cancel := s.acceptedTeamContext(ctx)
+	ctx, cancel := s.acceptedTeamContext(caller)
 	defer cancel()
 	s.team.Lock()
 	defer s.team.Unlock()
@@ -65,7 +68,7 @@ func (s *Server) AskPersonQuestion(
 		ServiceKey: agent.ServiceKey,
 		ChangeID:   personQuestionChangeOf(subject),
 		Question:   question,
-		Context:    context,
+		Context:    contextText,
 		State:      personQuestionOpen,
 		AskedAt:    now,
 	}
@@ -80,7 +83,7 @@ func (s *Server) AskPersonQuestion(
 	}
 	entry.Seq = posted.Message.Seq
 	entry.SentAtMs = posted.Message.SentAtMs
-	answers, err := s.saveAskedPersonQuestion(ctx, entry)
+	answers, err := s.saveAskedPersonQuestion(caller, entry)
 	if err != nil {
 		return nil, err
 	}
@@ -118,12 +121,12 @@ func (s *Server) WithdrawPersonQuestion(
 	if record.PersonQuestions[index].State == personQuestionAnswered {
 		return nil, genhighbay.MakeConflict(errors.New("the person already answered this question"))
 	}
-	before := record.PersonQuestions
-	remaining := slices.Delete(slices.Clone(before), index, index+1)
-	remaining, answers := takePersonAnswers(remaining, handle)
-	record.PersonQuestions = remaining
-	if err := s.state.save(); err != nil {
-		record.PersonQuestions = before
+	remaining := slices.Delete(slices.Clone(record.PersonQuestions), index, index+1)
+	answers, err := s.commitPersonAnswerDelivery(ctx, remaining, handle)
+	if isContextEnd(err) {
+		return nil, err
+	}
+	if err != nil {
 		return nil, userTeamError(stateUnavailable(ctx, "withdraw_question", s.recordWriteFailure(err)))
 	}
 	return &genhighbay.WithdrawQuestionResult{QuestionID: questionID, Answers: answers}, nil
@@ -147,36 +150,37 @@ func (s *Server) DismissPersonQuestion(ctx context.Context, questionID string) e
 	case personQuestionAnswered:
 		return genhighbay.MakeConflict(errors.New("the person already answered this question"))
 	}
-	before := record.PersonQuestions[index].State
-	record.PersonQuestions[index].State = personQuestionDismissed
-	if err := s.state.save(); err != nil {
-		record.PersonQuestions[index].State = before
+	questions := slices.Clone(record.PersonQuestions)
+	questions[index].State = personQuestionDismissed
+	if err := s.state.savePersonQuestions(context.WithoutCancel(ctx), questions); err != nil {
 		return userTeamError(stateUnavailable(ctx, "dismiss_person_question", s.recordWriteFailure(err)))
 	}
 	return nil
 }
 
-// appendPersonQuestion saves one new question record before its Project
-// channel post exists, so a failed post rolls the record back instead of
-// leaving a question Needs you cannot open.
-// saveAskedPersonQuestion saves one just-posted question and deletes this
-// agent's answered questions whose answers the ask_person result carrying
-// this question delivers, in one save. If the save fails nothing is kept
-// and no answer is marked delivered by a result nobody saved.
+// saveAskedPersonQuestion saves a posted question and delivers earlier answers
+// to a live caller in the same replacement. A caller who cancels while
+// asking still leaves their new question for the person.
 func (s *Server) saveAskedPersonQuestion(
 	ctx context.Context, entry personQuestion,
 ) ([]*genhighbay.PersonQuestionAnswer, error) {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	record := &s.state.Record
-	before := record.PersonQuestions
-	remaining, answers := takePersonAnswers(append(slices.Clone(before), entry), entry.Handle)
-	record.PersonQuestions = remaining
-	if err := s.state.save(); err != nil {
-		record.PersonQuestions = before
+	questions := append(slices.Clone(s.state.Record.PersonQuestions), entry)
+	answers, err := s.commitPersonAnswerDelivery(ctx, questions, entry.Handle)
+	if isContextEnd(err) {
+		err = s.state.savePersonQuestions(context.WithoutCancel(ctx), questions)
+		answers = []*genhighbay.PersonQuestionAnswer{}
+	}
+	if err != nil {
 		return nil, userTeamError(stateUnavailable(ctx, "ask_person", s.recordWriteFailure(err)))
 	}
 	return answers, nil
+}
+
+// isContextEnd distinguishes canceled delivery from failure to write project state.
+func isContextEnd(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 // postPersonQuestion posts one question to Project channel from the asking
@@ -290,8 +294,8 @@ func isBuilderServiceSender(record Record, sender string) bool {
 
 // PendingPersonAnswers returns one handle's answered questions whose
 // answers no earlier result delivered, oldest answer first, without
-// deleting them. A waiting work read peeks through it to end the wait when
-// an answer arrives; TakePersonAnswers remains the only delivery.
+// deleting them. A waiting work read uses it to end the wait when an answer
+// arrives and TakePersonAnswers commits delivery in the final result.
 func (s *Server) PendingPersonAnswers(
 	ctx context.Context, handle string,
 ) ([]*genhighbay.PersonQuestionAnswer, error) {
@@ -312,32 +316,44 @@ func (s *Server) TakePersonAnswers(
 ) ([]*genhighbay.PersonQuestionAnswer, error) {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	answers, err := s.commitPersonAnswerDelivery(ctx, s.state.Record.PersonQuestions, handle)
+	if isContextEnd(err) {
+		return nil, err
 	}
-	record := &s.state.Record
-	before := record.PersonQuestions
-	remaining, answers := takePersonAnswers(before, handle)
-	record.PersonQuestions = remaining
-	if err := s.state.save(); err != nil {
-		record.PersonQuestions = before
+	if err != nil {
 		return nil, userTeamError(stateUnavailable(ctx, "take_person_answers", s.recordWriteFailure(err)))
 	}
 	return answers, nil
 }
 
-// takePersonAnswers splits one agent's answered questions out of a record
-// list, oldest answer first, and returns the remaining questions.
-func takePersonAnswers(questions []personQuestion, handle string) ([]personQuestion, []*genhighbay.PersonQuestionAnswer) {
-	answers := personAnswersFor(questions, handle)
-	remaining := make([]personQuestion, 0, len(questions)-len(answers))
-	for _, question := range questions {
-		if question.Handle == handle && question.State == personQuestionAnswered {
-			continue
-		}
-		remaining = append(remaining, question)
+// commitPersonAnswerDelivery removes answers only when it can include them
+// in a live caller's result. The caller holds the state lock and provides
+// the questions after any addition or withdrawal needed by that result.
+func (s *Server) commitPersonAnswerDelivery(
+	ctx context.Context, questions []personQuestion, handle string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	return remaining, answers
+	answers := personAnswersFor(questions, handle)
+	remaining := questions
+	if len(answers) > 0 {
+		remaining = slices.DeleteFunc(slices.Clone(questions), func(question personQuestion) bool {
+			return question.isAnswerFor(handle)
+		})
+	}
+	if !slices.Equal(s.state.Record.PersonQuestions, remaining) {
+		if err := s.state.savePersonQuestions(ctx, remaining); err != nil {
+			return nil, err
+		}
+	}
+	return answers, nil
+}
+
+// isAnswerFor reports whether the question carries a deliverable answer
+// for this exact agent, including when a role has multiple workers.
+func (q personQuestion) isAnswerFor(handle string) bool {
+	return q.Handle == handle && q.State == personQuestionAnswered
 }
 
 // personAnswersFor returns one agent's undelivered answers, oldest answer
@@ -345,7 +361,7 @@ func takePersonAnswers(questions []personQuestion, handle string) ([]personQuest
 func personAnswersFor(questions []personQuestion, handle string) []*genhighbay.PersonQuestionAnswer {
 	var answered []personQuestion
 	for _, question := range questions {
-		if question.Handle == handle && question.State == personQuestionAnswered {
+		if question.isAnswerFor(handle) {
 			answered = append(answered, question)
 		}
 	}
@@ -367,59 +383,53 @@ func personAnswersFor(questions []personQuestion, handle string) []*genhighbay.P
 	return answers
 }
 
-// recordPersonAnswer marks the open or dismissed question whose Project
-// channel post seq a person reply addresses as answered, at the moment the
-// reply is sent through Highbay. Dismissing a question hides it from Needs
-// you; it does not stop the person answering it from the channel post. It
-// returns the question ID, the state it held before (open or dismissed, so
-// a failed post can restore it exactly), whether one matched, and any save
-// failure (nothing was posted yet when it fails).
-func (s *Server) recordPersonAnswer(
-	ctx context.Context, replyTo *int, answer string,
-) (string, string, bool, error) {
-	if replyTo == nil {
-		return "", "", false, nil
-	}
-	s.state.mu.Lock()
-	defer s.state.mu.Unlock()
-	record := &s.state.Record
-	index := slices.IndexFunc(record.PersonQuestions, func(q personQuestion) bool {
-		return (q.State == personQuestionOpen || q.State == personQuestionDismissed) && q.Seq == *replyTo
-	})
+// personQuestionForReply finds the saved question with this Chorus post's sequence.
+func personQuestionForReply(questions []personQuestion, seq int) (personQuestion, bool) {
+	index := slices.IndexFunc(questions, func(q personQuestion) bool { return q.Seq == seq })
 	if index < 0 {
-		return "", "", false, nil
+		return personQuestion{}, false
 	}
-	prior := record.PersonQuestions[index].State
-	now := s.now().UTC()
-	record.PersonQuestions[index].State = personQuestionAnswered
-	record.PersonQuestions[index].Answer = answer
-	record.PersonQuestions[index].AnsweredAt = &now
-	if err := s.state.save(); err != nil {
-		record.PersonQuestions[index].State = prior
-		record.PersonQuestions[index].Answer = ""
-		record.PersonQuestions[index].AnsweredAt = nil
-		return "", "", false, userTeamError(stateUnavailable(ctx, "answer_person_question", s.recordWriteFailure(err)))
-	}
-	return record.PersonQuestions[index].ID, prior, true, nil
+	return questions[index], true
 }
 
-// clearPersonAnswer returns one answered question to the state it held
-// before the reply (open or dismissed) when that reply could not be posted
-// to Project channel after all.
-func (s *Server) clearPersonAnswer(questionID, priorState string) {
+// savePersonAnswer makes a confirmed Chorus reply available to work reads.
+// The team lock prevents withdrawal or another reply between selection and
+// saving. Dismissal during the post still permits saving the answer.
+func (s *Server) savePersonAnswer(ctx context.Context, questionID, answer string) error {
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	record := &s.state.Record
-	index := slices.IndexFunc(record.PersonQuestions, func(q personQuestion) bool { return q.ID == questionID })
-	if index < 0 || record.PersonQuestions[index].State != personQuestionAnswered {
-		return
+	questions := slices.Clone(s.state.Record.PersonQuestions)
+	index := slices.IndexFunc(questions, func(q personQuestion) bool { return q.ID == questionID })
+	now := s.now().UTC()
+	questions[index].State = personQuestionAnswered
+	questions[index].Answer = answer
+	questions[index].AnsweredAt = &now
+	return s.state.savePersonQuestions(context.WithoutCancel(ctx), questions)
+}
+
+// savePersonQuestions replaces the question list on disk and in memory under
+// the state lock. Once renamed, every reader can see the new list. A later
+// directory-sync failure affects crash durability and is recorded separately
+// so the operation reports the state readers can already see.
+func (s *State) savePersonQuestions(ctx context.Context, questions []personQuestion) error {
+	record := s.Record
+	record.PersonQuestions = questions
+	data, err := json.Marshal(record)
+	if err != nil {
+		return err
 	}
-	record.PersonQuestions[index].State = priorState
-	record.PersonQuestions[index].Answer = ""
-	record.PersonQuestions[index].AnsweredAt = nil
-	if err := s.state.save(); err != nil {
-		otel.Handle(err)
+	published, err := publishPrivate(ctx, filepath.Join(s.Dir, "project.json"), data)
+	if !published {
+		return err
 	}
+	s.Record = record
+	if err != nil {
+		span := trace.SpanFromContext(ctx)
+		failure := errors.New("the project record was replaced but its directory could not be synced")
+		span.RecordError(failure)
+		span.SetStatus(codes.Error, failure.Error())
+	}
+	return nil
 }
 
 // openPersonQuestions returns the open questions for Needs you, oldest

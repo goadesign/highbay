@@ -9,7 +9,17 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testmodule"
 )
+
+// scenarioDefinition pairs browser milestones with their repository fixture.
+type scenarioDefinition struct {
+	steps []step
+	// suiteVersion pins an existing test module in the fixture and its server.
+	suiteVersion string
+	// buildServices controls whether setup generates and builds the fixture's services.
+	buildServices bool
+}
 
 const longArchitectContext = "Before we finalize the **reservation hold policy**, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.\n\n" +
 	"Main Branch keeps holds on the pickup shelf for seventy-two hours after check-in, while Northside and Westview clear unclaimed holds after forty-eight hours to free limited locker capacity during weekend surges."
@@ -22,15 +32,15 @@ const reopenArchitectScenario = "reopen-architect-delivery"
 // reopenedBrief is saved before the predecessor shuts down.
 const reopenedBrief = "Add draft reservations to the library service."
 
-var scenarios = map[string][]step{
-	"build-activity-overflow": {
+var scenarios = map[string]scenarioDefinition{
+	"build-activity-overflow": buildScenario([]step{
 		{name: "agreement-ready", run: prepareBuild},
 		{name: "builder-reports-first", run: reportBuilderBeforeTester},
 		{name: "tester-joins", run: reportTesterJoiningActivity},
 		{name: "tester-reports-next-step", run: reportTesterNextActivityStep},
 		{name: "workers-between-turns", run: pauseWorkerTurns},
-	},
-	"build-activity-recovery": {
+	}),
+	"build-activity-recovery": buildScenario([]step{
 		{name: "agreement-ready", run: prepareBuild},
 		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
 		{name: "builder-recovery-needed", run: reportBuilderFailure},
@@ -40,8 +50,8 @@ var scenarios = map[string][]step{
 		{name: "builder-copy-more-work", run: expandBuilderCopyReview},
 		{name: "builder-copy-preserved", run: preserveBuilderWorkingCopy},
 		{name: "builder-copy-resumed", run: readResumedBuilderCopy},
-	},
-	"build-turn-pause": {
+	}),
+	"build-turn-pause": buildScenario([]step{
 		{name: "agreement-ready", run: prepareBuild},
 		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
 		{name: "architect-reports-next", run: reportOtherDesignActivity},
@@ -54,8 +64,8 @@ var scenarios = map[string][]step{
 		{name: "another-proposal-ready", run: proposeAdditionalBuildChange},
 		{name: "second-update-ready", run: proposeExpiryUpdate},
 		{name: "build-question-ready", run: proposeBuildQuestion},
-	},
-	"verify-repair-recovery": {
+	}),
+	"verify-repair-recovery": buildScenario([]step{
 		{name: "build-ready", run: prepareRepairBuild},
 		{name: "builder-checked", run: checkInitialServices},
 		{name: "builder-ended", run: endBuilders},
@@ -69,53 +79,69 @@ var scenarios = map[string][]step{
 		{name: "another-verification-accepted", run: acceptAnotherFixtureCheck},
 		{name: "merged", run: observeMergedBuild},
 		{name: "merged-new-brief", run: submitBriefAfterMerge},
-	},
+	}),
 
 	"identity-wake-spoof": {
-		{name: "architect-ready", run: startArchitect},
-		{name: "long-notice-posted", run: postLongArchitectNotice},
-		{name: "phone-draft-notice-posted", run: postPhoneDraftNotice},
-		{name: "question-posted", run: postArchitectQuestion},
-		{name: "answer-observed", run: observeAnswer},
-		{name: "architect-replaced", run: replaceArchitect},
-		{name: "replacement-answer-observed", run: observeAnswer},
-		{name: "lookalike-posted", run: postLookalike},
-		{name: "queue-scale-posted", run: postQueueScaleNotices},
-		{name: "queue-follow-up-posted", run: postQueueFollowUpNotice},
-		{name: "queue-terminal-request", run: postQueueTerminalRequest},
-		{name: "queue-proposal-question", run: postQueueProposalQuestion},
-		{name: "roster-tester-present", run: showRosterTester},
-		{name: "roster-notify-builder-joins", run: showRosterBuilder},
-		{name: "roster-quick-message-tester-present", run: showRosterTester},
-		{name: "roster-quick-message-builder-joins", run: showRosterBuilder},
-		{name: "roster-terminals-tester-present", run: showRosterTester},
-		{name: "roster-terminals-builder-joins", run: showRosterBuilder},
-		{name: "roster-switcher-tester-present", run: showRosterTester},
-		{name: "roster-switcher-builder-joins", run: showRosterBuilder},
+		steps: []step{
+			{name: "architect-ready", run: startArchitect},
+			{name: "long-notice-posted", run: postLongArchitectNotice},
+			{name: "phone-draft-notice-posted", run: postPhoneDraftNotice},
+			{name: "question-posted", run: postArchitectQuestion},
+			{name: "answer-observed", run: observeAnswer},
+			{name: "architect-replaced", run: replaceArchitect},
+			{name: "replacement-answer-observed", run: observeAnswer},
+			{name: "lookalike-posted", run: postLookalike},
+			{name: "queue-scale-posted", run: postQueueScaleNotices},
+			{name: "queue-follow-up-posted", run: postQueueFollowUpNotice},
+			{name: "queue-terminal-request", run: postQueueTerminalRequest},
+			{name: "queue-proposal-question", run: postQueueProposalQuestion},
+			{name: "roster-tester-present", run: showRosterTester},
+			{name: "roster-notify-builder-joins", run: showRosterBuilder},
+			{name: "roster-quick-message-tester-present", run: showRosterTester},
+			{name: "roster-quick-message-builder-joins", run: showRosterBuilder},
+			{name: "roster-terminals-tester-present", run: showRosterTester},
+			{name: "roster-terminals-builder-joins", run: showRosterBuilder},
+			{name: "roster-switcher-tester-present", run: showRosterTester},
+			{name: "roster-switcher-builder-joins", run: showRosterBuilder},
+		},
 	},
 	reopenArchitectScenario: {
-		{name: "project-reopened", run: prepareReopenedArchitect},
-		{name: "architect-starting", run: observeReplacementLaunch},
-		{name: "reply-read", run: readReplacementReply},
+		steps: []step{
+			{name: "project-reopened", run: prepareReopenedArchitect},
+			{name: "architect-starting", run: observeReplacementLaunch},
+			{name: "reply-read", run: readReplacementReply},
+		},
 	},
 	"design-scale-reading": {
-		{name: "project-ready", run: showDesignProject},
-		{name: "design-evaluated", run: evaluateDesign},
+		steps: []step{
+			{name: "project-ready", run: showDesignProject},
+			{name: "design-evaluated", run: evaluateDesign},
+		},
 	},
 	"design-failed-eval": {
-		{name: "project-ready", run: showFailedDesignProject},
-		{name: "design-evaluation-failed", run: evaluateFailedDesign},
+		steps: []step{
+			{name: "project-ready", run: showFailedDesignProject},
+			{name: "design-evaluation-failed", run: evaluateFailedDesign},
+		},
 	},
 	"answer-receipt": {
-		{name: "brief-saved", run: saveAnswerBrief},
-		{name: "skeptic-starting", run: prepareAnswerFlow},
-		{name: "proposal-with-choices", run: reviewAnswerFlow},
-		{name: "architect-evaluated-draft", run: evaluateDraftBeforeAnswers},
-		{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
-		{name: "answers-taken", run: takeAnswerFlow},
-		{name: "answers-applied", run: publishAnswerFlow},
-		{name: "answers-finalized", run: finalizeAnswerFlow},
+		suiteVersion: testmodule.UXPreviewHighbayVersion,
+		steps: []step{
+			{name: "brief-saved", run: saveAnswerBrief},
+			{name: "skeptic-starting", run: prepareAnswerFlow},
+			{name: "proposal-with-choices", run: reviewAnswerFlow},
+			{name: "architect-evaluated-draft", run: evaluateDraftBeforeAnswers},
+			{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
+			{name: "answers-taken", run: takeAnswerFlow},
+			{name: "answers-applied", run: publishAnswerFlow},
+			{name: "answers-finalized", run: finalizeAnswerFlow},
+		},
 	},
+}
+
+// buildScenario prepares a working service and the evaluator that exercises it.
+func buildScenario(steps []step) scenarioDefinition {
+	return scenarioDefinition{steps: steps, suiteVersion: testmodule.UXPreviewHighbayVersion, buildServices: true}
 }
 
 // startArchitect starts the managed role through the real user endpoint.

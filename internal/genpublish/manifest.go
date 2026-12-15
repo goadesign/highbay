@@ -22,10 +22,17 @@ import (
 )
 
 type (
-	// ManifestWithoutDigestsError carries the recovery instruction for an older
-	// generation record. Its path is relative to the project module.
+	// ManifestWithoutDigestsError identifies a generation record that cannot
+	// prove ownership. Its fingerprint identifies the bytes that were refused.
 	ManifestWithoutDigestsError struct {
-		name string
+		name        string
+		fingerprint [sha256.Size]byte
+	}
+
+	// ManifestUpgrade identifies the exact older record read by CLI generation.
+	// Publish checks that the record still matches before it exchanges gen/.
+	ManifestUpgrade struct {
+		fingerprint [sha256.Size]byte
 	}
 
 	// sideManifest records the output paths outside gen and the exact
@@ -54,6 +61,9 @@ const (
 	PendingManifestPath = ".highbay_gen_pending.json"
 	// ManifestPath names the published record of generated files outside gen.
 	ManifestPath = "gen/highbay_manifest.json"
+	// LegacyManifestArchivePath keeps the older record as a regular user file
+	// beside the current manifest. It never supplies ownership.
+	LegacyManifestArchivePath = "gen/highbay_manifest.v040.json"
 	// maxManifestBytes bounds the published and pending generation records.
 	maxManifestBytes = 1 << 20
 
@@ -81,14 +91,29 @@ var ErrInvalidOutputTarget = errors.New("invalid output target")
 // errNonregularSideOutput distinguishes missing generation provenance from I/O faults.
 var errNonregularSideOutput = errors.New("not a regular file")
 
-// ManagedServiceCommands names the service keys for which the project still
-// has the exact main and dependencies files that Highbay published.
-func ManagedServiceCommands(root *os.Root) (map[string]bool, error) {
+// ServiceOwnership reads the generated output record and checks which
+// services still have the exact main and dependencies files Highbay wrote.
+func ServiceOwnership(root *os.Root) (map[string]bool, map[string]string, error) {
 	published, err := readPublishedOutputs(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return managedServiceCommands(root, published)
+	commands, err := managedServiceCommands(root, published)
+	return commands, published.files, err
+}
+
+// GenerationServiceOwnership reads the ownership facts for explicit CLI
+// generation. An older published manifest grants no ownership and can be
+// replaced only by a publication that archives those exact bytes.
+func GenerationServiceOwnership(
+	root *os.Root,
+) (map[string]bool, map[string]string, *ManifestUpgrade, error) {
+	commands, files, err := ServiceOwnership(root)
+	var older *ManifestWithoutDigestsError
+	if errors.As(err, &older) && older.IsPublished() {
+		return nil, nil, &ManifestUpgrade{fingerprint: older.fingerprint}, nil
+	}
+	return commands, files, nil, err
 }
 
 // ReadManifest decodes the published output record from a pinned build base.
@@ -101,11 +126,19 @@ func ReadManifest(reader io.Reader) (map[string]string, error) {
 	return decodeManifest(ManifestPath, data)
 }
 
-// Error names the record the person can archive before retrying generation.
+// Error identifies the older format for callers that cannot replace it.
 func (err *ManifestWithoutDigestsError) Error() string {
-	return err.name + " was written by an earlier Highbay version without file digests. " +
-		"Move it outside the project and keep your service commands and dependency files in place. " +
-		"If the manifest is tracked, commit its removal before retrying."
+	message := err.name + " was written by an earlier Highbay version without file digests."
+	if !err.IsPublished() {
+		return message + " Finish the interrupted generation with the earlier Highbay before upgrading."
+	}
+	return message
+}
+
+// IsPublished distinguishes the record CLI generation can archive from an
+// interrupted publication's pending record.
+func (err *ManifestWithoutDigestsError) IsPublished() bool {
+	return err.name == ManifestPath
 }
 
 // managedServiceCommands checks each complete pair before either file is changed.
@@ -129,10 +162,16 @@ func managedServiceCommands(root *os.Root, published publishedSideOutputs) (map[
 
 // planSidePublication validates all proposed changes before changing gen.
 // Composition that the project edited stays in the project.
-func planSidePublication(root *os.Root, generated map[string][]byte) (sidePublication, error) {
-	published, err := readPublishedOutputs(root)
-	if err != nil {
-		return sidePublication{}, err
+func planSidePublication(
+	root *os.Root, generated map[string][]byte, upgrade *ManifestUpgrade,
+) (sidePublication, error) {
+	var published publishedSideOutputs
+	if upgrade == nil {
+		var err error
+		published, err = readPublishedOutputs(root)
+		if err != nil {
+			return sidePublication{}, err
+		}
 	}
 	managed, err := managedServiceCommands(root, published)
 	if err != nil {
@@ -422,7 +461,11 @@ func decodeManifest(name string, data []byte) (sideManifest, error) {
 		return nil, fmt.Errorf("generation manifest %s is too large", name)
 	}
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
-		return nil, &ManifestWithoutDigestsError{name: name}
+		var paths []string
+		if err := json.Unmarshal(data, &paths); err != nil {
+			return nil, fmt.Errorf("read %s: %w", name, err)
+		}
+		return nil, &ManifestWithoutDigestsError{name: name, fingerprint: sha256.Sum256(data)}
 	}
 	var outputs sideManifest
 	if err := json.Unmarshal(data, &outputs); err != nil {

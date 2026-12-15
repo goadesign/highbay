@@ -552,6 +552,20 @@ type RestoreSetAsideChangeRequestBody struct {
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
+// ProposeServiceStartupRequestBody is the type of the "highbay" service
+// "propose_service_startup" endpoint HTTP request body.
+type ProposeServiceStartupRequestBody struct {
+	// Launch inputs and local dependencies for all assigned service keys.
+	Setup *ServiceStartupSetupRequestBody `form:"setup" json:"setup" xml:"setup"`
+}
+
+// ApproveServiceStartupRequestBody is the type of the "highbay" service
+// "approve_service_startup" endpoint HTTP request body.
+type ApproveServiceStartupRequestBody struct {
+	// Exact version shown in the startup review.
+	Version string `form:"version" json:"version" xml:"version"`
+}
+
 // GetStudioSourceIndexRequestBody is the type of the "highbay" service
 // "get_studio_source_index" endpoint HTTP request body.
 type GetStudioSourceIndexRequestBody struct {
@@ -1679,6 +1693,9 @@ type RefreshStoryResponseBody struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*ServicePlacementResponseBody `form:"service_placements,omitempty" json:"service_placements,omitempty" xml:"service_placements,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -1723,6 +1740,9 @@ type GetStoryRefreshResponseBody struct {
 	// unresolved Story keys, missing C4 relationships, or compile errors); empty
 	// when none exist.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*ServicePlacementResponseBody `form:"service_placements,omitempty" json:"service_placements,omitempty" xml:"service_placements,omitempty"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
 	// Standing of Decisions evaluated from this draft. Empty until evaluation
@@ -2576,10 +2596,11 @@ type GetBuilderAssignmentResponseBody struct {
 // GetTestWriterAssignmentResponseBody is the type of the "highbay" service
 // "get_test_writer_assignment" endpoint HTTP response body.
 type GetTestWriterAssignmentResponseBody struct {
-	// Where the test writer's work stands: assigned with its assignment in full,
-	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-	// the build cannot serve material, or no_work while waiting for a build.
+	// Where the test writer's work stands: startup with the commands to prepare,
+	// assigned with its test-writing assignment in full, reported while Highbay's
+	// check runs, findings with its assignment in full, accepted, could_not_run,
+	// dropped, replaced by a newer build, waiting while the build cannot serve
+	// material, or no_work while waiting for a build.
 	Work *TestWriterWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -2594,10 +2615,11 @@ type GetTestWriterAssignmentResponseBody struct {
 // ReportTestsFinishedResponseBody is the type of the "highbay" service
 // "report_tests_finished" endpoint HTTP response body.
 type ReportTestsFinishedResponseBody struct {
-	// Where the test writer's work stands: assigned with its assignment in full,
-	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-	// the build cannot serve material, or no_work while waiting for a build.
+	// Where the test writer's work stands: startup with the commands to prepare,
+	// assigned with its test-writing assignment in full, reported while Highbay's
+	// check runs, findings with its assignment in full, accepted, could_not_run,
+	// dropped, replaced by a newer build, waiting while the build cannot serve
+	// material, or no_work while waiting for a build.
 	Work *TestWriterWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -2702,6 +2724,12 @@ type AddToBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // PauseBuildResponseBody is the type of the "highbay" service "pause_build"
@@ -2733,6 +2761,12 @@ type PauseBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // ResumeBuildResponseBody is the type of the "highbay" service "resume_build"
@@ -2764,6 +2798,12 @@ type ResumeBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // FinishBuildSetupResponseBody is the type of the "highbay" service
@@ -2795,6 +2835,12 @@ type FinishBuildSetupResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // StartBuildWorkersResponseBody is the type of the "highbay" service
@@ -2826,6 +2872,12 @@ type StartBuildWorkersResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // CheckBuildWorkingCopyResponseBody is the type of the "highbay" service
@@ -2857,6 +2909,12 @@ type CheckBuildWorkingCopyResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -3016,6 +3074,12 @@ type RebuildFromScratchResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // VerifyBuildTargetResponseBody is the type of the "highbay" service
@@ -3110,6 +3174,42 @@ type RunChecksAgainResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
+}
+
+// ProposeServiceStartupResponseBody is the type of the "highbay" service
+// "propose_service_startup" endpoint HTTP response body.
+type ProposeServiceStartupResponseBody struct {
+	// Saved version's identifier.
+	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// Whether the project owner's review is still due.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// ApproveServiceStartupResponseBody is the type of the "highbay" service
+// "approve_service_startup" endpoint HTTP response body.
+type ApproveServiceStartupResponseBody struct {
+	// Version to supply with approval.
+	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// Accepted target on which the Tester prepared the setup.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Exact commit the Tester read for this proposal.
+	SourceCommit *string `form:"source_commit,omitempty" json:"source_commit,omitempty" xml:"source_commit,omitempty"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `form:"source_revisions,omitempty" json:"source_revisions,omitempty" xml:"source_revisions,omitempty"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]*string `form:"development_sources,omitempty" json:"development_sources,omitempty" xml:"development_sources,omitempty"`
+	// Reviewed command package locations relative to the Go module by service key.
+	Commands map[string]string `form:"commands,omitempty" json:"commands,omitempty" xml:"commands,omitempty"`
+	// Instructions for starting the services and local dependencies.
+	Setup *ServiceStartupSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
 }
 
 // ReviewVerificationResponseBody is the type of the "highbay" service
@@ -3234,6 +3334,10 @@ type GetStudioSnapshotResponseBody struct {
 	TraceTicks []*TraceTickResponseBody `form:"trace_ticks,omitempty" json:"trace_ticks,omitempty" xml:"trace_ticks,omitempty"`
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts,omitempty" json:"service_contracts,omitempty" xml:"service_contracts,omitempty"`
+	// Locations the proposed design reserves for the Builder to write new service
+	// code. Empty when the proposal reserves none or the snapshot describes the
+	// current or agreed design.
+	NewServiceCode []*ServicePlacementResponseBody `form:"new_service_code,omitempty" json:"new_service_code,omitempty" xml:"new_service_code,omitempty"`
 	// Declared Pulse event streams.
 	PulseStreams []*StudioPulseStreamResponseBody `form:"pulse_streams,omitempty" json:"pulse_streams,omitempty" xml:"pulse_streams,omitempty"`
 	// Declared Pulse worker pools.
@@ -5653,6 +5757,24 @@ type RefreshStoryUnprocessableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// RefreshStoryNotImplementedResponseBody is the type of the "highbay" service
+// "refresh_story" endpoint HTTP response body for the "not_implemented" error.
+type RefreshStoryNotImplementedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // RefreshStoryUnavailableResponseBody is the type of the "highbay" service
 // "refresh_story" endpoint HTTP response body for the "unavailable" error.
 type RefreshStoryUnavailableResponseBody struct {
@@ -5728,6 +5850,24 @@ type UpdateDraftUnprocessableResponseBody struct {
 // UpdateDraftConflictResponseBody is the type of the "highbay" service
 // "update_draft" endpoint HTTP response body for the "conflict" error.
 type UpdateDraftConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// UpdateDraftNotImplementedResponseBody is the type of the "highbay" service
+// "update_draft" endpoint HTTP response body for the "not_implemented" error.
+type UpdateDraftNotImplementedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5906,6 +6046,19 @@ type SendTeamMessageForbiddenResponseBody struct {
 	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
 	// Is the error a server-side fault?
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SendTeamMessageAnswerNotRecordedResponseBody is the type of the "highbay"
+// service "send_team_message" endpoint HTTP response body for the
+// "answer_not_recorded" error.
+type SendTeamMessageAnswerNotRecordedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Which part of sending the reply succeeded and which part failed.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The reply saved to Project channel, including its position in the
+	// conversation.
+	PostedMessage *TeamMessageResponseBody `form:"posted_message,omitempty" json:"posted_message,omitempty" xml:"posted_message,omitempty"`
 }
 
 // DismissPersonQuestionNotFoundResponseBody is the type of the "highbay"
@@ -10367,6 +10520,139 @@ type RunChecksAgainForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ProposeServiceStartupConflictResponseBody is the type of the "highbay"
+// service "propose_service_startup" endpoint HTTP response body for the
+// "conflict" error.
+type ProposeServiceStartupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ProposeServiceStartupUnprocessableResponseBody is the type of the "highbay"
+// service "propose_service_startup" endpoint HTTP response body for the
+// "unprocessable" error.
+type ProposeServiceStartupUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ProposeServiceStartupUnavailableResponseBody is the type of the "highbay"
+// service "propose_service_startup" endpoint HTTP response body for the
+// "unavailable" error.
+type ProposeServiceStartupUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ProposeServiceStartupForbiddenResponseBody is the type of the "highbay"
+// service "propose_service_startup" endpoint HTTP response body for the
+// "forbidden" error.
+type ProposeServiceStartupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveServiceStartupConflictResponseBody is the type of the "highbay"
+// service "approve_service_startup" endpoint HTTP response body for the
+// "conflict" error.
+type ApproveServiceStartupConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveServiceStartupUnavailableResponseBody is the type of the "highbay"
+// service "approve_service_startup" endpoint HTTP response body for the
+// "unavailable" error.
+type ApproveServiceStartupUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ApproveServiceStartupForbiddenResponseBody is the type of the "highbay"
+// service "approve_service_startup" endpoint HTTP response body for the
+// "forbidden" error.
+type ApproveServiceStartupForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ReviewVerificationNotFoundResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body for the "not_found" error.
 type ReviewVerificationNotFoundResponseBody struct {
@@ -12769,6 +13055,36 @@ type VerificationNotCompletedResponseBody struct {
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
+	// The generated test program needs an updated Highbay runtime, returned when
+	// stage is describe.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+}
+
+// VerificationStartupFailureResponseBody is used to define fields on response
+// body types.
+type VerificationStartupFailureResponseBody struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `form:"resource,omitempty" json:"resource,omitempty" xml:"resource,omitempty"`
+	// Which kind of resource the key names.
+	ResourceKind *string `form:"resource_kind,omitempty" json:"resource_kind,omitempty" xml:"resource_kind,omitempty"`
+	// Why the approved resource could not start.
+	Cause *string `form:"cause,omitempty" json:"cause,omitempty" xml:"cause,omitempty"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
+}
+
+// SuiteRuntimeUpdateResponseBody is used to define fields on response body
+// types.
+type SuiteRuntimeUpdateResponseBody struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 }
 
 // VerificationRunResponseBody is used to define fields on response body types.
@@ -12892,6 +13208,20 @@ type ClientPackageNamingResponseBody struct {
 	// Derived or attempted Go package name; absent when naming was never attempted
 	// because a clientPackage override was empty.
 	AttemptedPackage *string `form:"attempted_package,omitempty" json:"attempted_package,omitempty" xml:"attempted_package,omitempty"`
+}
+
+// ServicePlacementResponseBody is used to define fields on response body types.
+type ServicePlacementResponseBody struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `form:"command_dir,omitempty" json:"command_dir,omitempty" xml:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -13646,6 +13976,12 @@ type BuildTargetProgressResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
 }
 
 // BuildTargetSetupResponseBody is used to define fields on response body types.
@@ -13776,6 +14112,11 @@ type VerificationAttemptResponseBody struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons,omitempty" json:"failure_reasons,omitempty" xml:"failure_reasons,omitempty"`
+	// The approved service or local dependency the person needs to address before
+	// retrying startup.
+	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
+	// The Tester must update the Highbay runtime and report the same suite again.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -13806,6 +14147,159 @@ type VerificationFailureResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Agreed service checked by the failure, when the run records an exact match.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// ServiceStartupStatusResponseBody is used to define fields on response body
+// types.
+type ServiceStartupStatusResponseBody struct {
+	// The steps waiting for the Tester or the owner, or the currently applicable
+	// setup.
+	Progress *ServiceStartupProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// ServiceStartupPreparingResponseBody is used to define fields on response
+// body types.
+type ServiceStartupPreparingResponseBody struct {
+}
+
+// ServiceStartupFirstReviewResponseBody is used to define fields on response
+// body types.
+type ServiceStartupFirstReviewResponseBody struct {
+	// Exact proposed version shown for approval.
+	Proposal *ServiceStartupReviewResponseBody `form:"proposal,omitempty" json:"proposal,omitempty" xml:"proposal,omitempty"`
+}
+
+// ServiceStartupReviewResponseBody is used to define fields on response body
+// types.
+type ServiceStartupReviewResponseBody struct {
+	// Version to supply with approval.
+	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// Accepted target on which the Tester prepared the setup.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Exact commit the Tester read for this proposal.
+	SourceCommit *string `form:"source_commit,omitempty" json:"source_commit,omitempty" xml:"source_commit,omitempty"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `form:"source_revisions,omitempty" json:"source_revisions,omitempty" xml:"source_revisions,omitempty"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]*string `form:"development_sources,omitempty" json:"development_sources,omitempty" xml:"development_sources,omitempty"`
+	// Reviewed command package locations relative to the Go module by service key.
+	Commands map[string]string `form:"commands,omitempty" json:"commands,omitempty" xml:"commands,omitempty"`
+	// Instructions for starting the services and local dependencies.
+	Setup *ServiceStartupSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+}
+
+// ServiceStartupSetupResponseBody is used to define fields on response body
+// types.
+type ServiceStartupSetupResponseBody struct {
+	// Complete set of project-owned commands, keyed by service key.
+	Services map[string]*ServiceLaunchResponseBody `form:"services,omitempty" json:"services,omitempty" xml:"services,omitempty"`
+	// Local dependencies keyed by the names services use in their bindings. Use an
+	// empty object when none are needed.
+	Dependencies map[string]*LocalDependencyLaunchResponseBody `form:"dependencies,omitempty" json:"dependencies,omitempty" xml:"dependencies,omitempty"`
+}
+
+// ServiceLaunchResponseBody is used to define fields on response body types.
+type ServiceLaunchResponseBody struct {
+	// Arguments in command-line order. Use [] when the command takes none.
+	Args [][]*StartupValuePartResponseBody `form:"args,omitempty" json:"args,omitempty" xml:"args,omitempty"`
+	// Environment bindings by variable name. Use an empty object when none are
+	// needed.
+	Env map[string][]*StartupValuePartResponseBody `form:"env,omitempty" json:"env,omitempty" xml:"env,omitempty"`
+	// Distinct loopback endpoints the service opens.
+	Listeners []*string `form:"listeners,omitempty" json:"listeners,omitempty" xml:"listeners,omitempty"`
+	// How Highbay checks that this service is ready.
+	Readiness *StartupReadinessResponseBody `form:"readiness,omitempty" json:"readiness,omitempty" xml:"readiness,omitempty"`
+	// Committed instructions for this command.
+	Sources []*StartupCitationResponseBody `form:"sources,omitempty" json:"sources,omitempty" xml:"sources,omitempty"`
+}
+
+// StartupValuePartResponseBody is used to define fields on response body types.
+type StartupValuePartResponseBody struct {
+	// Where the child input gets this fragment.
+	Source *StartupValueSourceResponseBody `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+}
+
+// StartupServiceAddressResponseBody is used to define fields on response body
+// types.
+type StartupServiceAddressResponseBody struct {
+	// Stable key of the service whose address this value needs.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Endpoint of that service whose address this value needs.
+	Listener *string `form:"listener,omitempty" json:"listener,omitempty" xml:"listener,omitempty"`
+	// Part of the address to pass to the child.
+	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
+}
+
+// StartupDependencyAddressResponseBody is used to define fields on response
+// body types.
+type StartupDependencyAddressResponseBody struct {
+	// Key of the dependency declared in this setup.
+	DependencyKey *string `form:"dependency_key,omitempty" json:"dependency_key,omitempty" xml:"dependency_key,omitempty"`
+	// Part of the published address to pass to the child.
+	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
+}
+
+// StartupReadinessResponseBody is used to define fields on response body types.
+type StartupReadinessResponseBody struct {
+	// Declared endpoint to check.
+	Listener *string `form:"listener,omitempty" json:"listener,omitempty" xml:"listener,omitempty"`
+	// A TCP connection or a successful HTTP response on the declared endpoint.
+	Check *StartupReadinessCheckResponseBody `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
+}
+
+// StartupTCPReadinessResponseBody is used to define fields on response body
+// types.
+type StartupTCPReadinessResponseBody struct {
+}
+
+// StartupCitationResponseBody is used to define fields on response body types.
+type StartupCitationResponseBody struct {
+	// Path relative to the project's Go module.
+	File *string `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
+	// Make target, configuration key, or section the owner can find inside the
+	// file.
+	Section *string `form:"section,omitempty" json:"section,omitempty" xml:"section,omitempty"`
+}
+
+// LocalDependencyLaunchResponseBody is used to define fields on response body
+// types.
+type LocalDependencyLaunchResponseBody struct {
+	// Image pinned by its SHA-256 digest, such as name@sha256: followed by 64
+	// hexadecimal digits.
+	Image *string `form:"image,omitempty" json:"image,omitempty" xml:"image,omitempty"`
+	// The TCP port in the container that Highbay publishes on loopback.
+	Port *int `form:"port,omitempty" json:"port,omitempty" xml:"port,omitempty"`
+	// Absolute directory in the container that receives fresh scenario-owned state.
+	DataDir *string `form:"data_dir,omitempty" json:"data_dir,omitempty" xml:"data_dir,omitempty"`
+	// Arguments for the image's existing entrypoint. Use [] when none are needed.
+	Args [][]*StartupValuePartResponseBody `form:"args,omitempty" json:"args,omitempty" xml:"args,omitempty"`
+	// Environment bindings by variable name. These may use literal text or
+	// development variable names.
+	Env map[string][]*StartupValuePartResponseBody `form:"env,omitempty" json:"env,omitempty" xml:"env,omitempty"`
+	// Committed configuration for this dependency.
+	Sources []*StartupCitationResponseBody `form:"sources,omitempty" json:"sources,omitempty" xml:"sources,omitempty"`
+}
+
+// ServiceStartupUpdateReviewResponseBody is used to define fields on response
+// body types.
+type ServiceStartupUpdateReviewResponseBody struct {
+	// Exact proposed version shown for approval.
+	Proposal *ServiceStartupReviewResponseBody `form:"proposal,omitempty" json:"proposal,omitempty" xml:"proposal,omitempty"`
+	// Setup the project owner approved previously.
+	Previous *ServiceStartupReviewResponseBody `form:"previous,omitempty" json:"previous,omitempty" xml:"previous,omitempty"`
+	// When the project owner approved the previous setup.
+	PreviousApprovedAt *string `form:"previous_approved_at,omitempty" json:"previous_approved_at,omitempty" xml:"previous_approved_at,omitempty"`
+}
+
+// ServiceStartupApprovedResponseBody is used to define fields on response body
+// types.
+type ServiceStartupApprovedResponseBody struct {
+	// Version Highbay uses for this Build.
+	Review *ServiceStartupReviewResponseBody `form:"review,omitempty" json:"review,omitempty" xml:"review,omitempty"`
+	// When the project owner approved the applicable setup.
+	ApprovedAt *string `form:"approved_at,omitempty" json:"approved_at,omitempty" xml:"approved_at,omitempty"`
 }
 
 // WorkspaceAdoptionResponseBody is used to define fields on response body
@@ -14706,6 +15200,27 @@ type BuilderReplacedResponseBody struct {
 type BuilderNoWorkResponseBody struct {
 }
 
+// ServiceStartupAssignmentResponseBody is used to define fields on response
+// body types.
+type ServiceStartupAssignmentResponseBody struct {
+	// Accepted Build target this work belongs to.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// The project's Git repository, from which the Tester can read the source
+	// commit.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty" xml:"repository,omitempty"`
+	// Exact commit to read for project launch inputs. Read committed files at this
+	// commit.
+	SourceCommit *string `form:"source_commit,omitempty" json:"source_commit,omitempty" xml:"source_commit,omitempty"`
+	// Go module path relative to the repository root. A dot names the root.
+	ModuleDirectory *string `form:"module_directory,omitempty" json:"module_directory,omitempty" xml:"module_directory,omitempty"`
+	// Command package locations relative to the Go module, keyed by service key. A
+	// reserved package can be part of the task before the Builder creates it.
+	Commands map[string]string `form:"commands,omitempty" json:"commands,omitempty" xml:"commands,omitempty"`
+	// The version change the Tester must make to eval/go.mod after submitting the
+	// startup proposal.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
+}
+
 // TestWriterAssignedResponseBody is used to define fields on response body
 // types.
 type TestWriterAssignedResponseBody struct {
@@ -14765,6 +15280,8 @@ type TestWriterAssignmentResponseBody struct {
 	// findings or a check that could not run; empty before any report or when none
 	// were stated.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements,omitempty" json:"coverage_statements,omitempty" xml:"coverage_statements,omitempty"`
+	// The version change to apply in eval/go.mod before reporting the tests.
+	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 }
 
 // TestWriterReportedResponseBody is used to define fields on response body
@@ -16323,6 +16840,98 @@ type BuildWaitingAgreementRequestBody struct {
 type AgreementPlacementCurrentTargetRequestBody struct {
 	// Newest accepted target whose membership the owner saw.
 	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+}
+
+// ServiceStartupSetupRequestBody is used to define fields on request body
+// types.
+type ServiceStartupSetupRequestBody struct {
+	// Complete set of project-owned commands, keyed by service key.
+	Services map[string]*ServiceLaunchRequestBody `form:"services" json:"services" xml:"services"`
+	// Local dependencies keyed by the names services use in their bindings. Use an
+	// empty object when none are needed.
+	Dependencies map[string]*LocalDependencyLaunchRequestBody `form:"dependencies" json:"dependencies" xml:"dependencies"`
+}
+
+// ServiceLaunchRequestBody is used to define fields on request body types.
+type ServiceLaunchRequestBody struct {
+	// Arguments in command-line order. Use [] when the command takes none.
+	Args [][]*StartupValuePartRequestBody `form:"args" json:"args" xml:"args"`
+	// Environment bindings by variable name. Use an empty object when none are
+	// needed.
+	Env map[string][]*StartupValuePartRequestBody `form:"env" json:"env" xml:"env"`
+	// Distinct loopback endpoints the service opens.
+	Listeners []string `form:"listeners" json:"listeners" xml:"listeners"`
+	// How Highbay checks that this service is ready.
+	Readiness *StartupReadinessRequestBody `form:"readiness" json:"readiness" xml:"readiness"`
+	// Committed instructions for this command.
+	Sources []*StartupCitationRequestBody `form:"sources" json:"sources" xml:"sources"`
+}
+
+// StartupValuePartRequestBody is used to define fields on request body types.
+type StartupValuePartRequestBody struct {
+	// Where the child input gets this fragment.
+	Source StartupValueSourceRequestBody `form:"source" json:"source" xml:"source"`
+}
+
+// StartupServiceAddressRequestBody is used to define fields on request body
+// types.
+type StartupServiceAddressRequestBody struct {
+	// Stable key of the service whose address this value needs.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+	// Endpoint of that service whose address this value needs.
+	Listener string `form:"listener" json:"listener" xml:"listener"`
+	// Part of the address to pass to the child.
+	Format string `form:"format" json:"format" xml:"format"`
+}
+
+// StartupDependencyAddressRequestBody is used to define fields on request body
+// types.
+type StartupDependencyAddressRequestBody struct {
+	// Key of the dependency declared in this setup.
+	DependencyKey string `form:"dependency_key" json:"dependency_key" xml:"dependency_key"`
+	// Part of the published address to pass to the child.
+	Format string `form:"format" json:"format" xml:"format"`
+}
+
+// StartupReadinessRequestBody is used to define fields on request body types.
+type StartupReadinessRequestBody struct {
+	// Declared endpoint to check.
+	Listener string `form:"listener" json:"listener" xml:"listener"`
+	// A TCP connection or a successful HTTP response on the declared endpoint.
+	Check StartupReadinessCheckRequestBody `form:"check" json:"check" xml:"check"`
+}
+
+// StartupTCPReadinessRequestBody is used to define fields on request body
+// types.
+type StartupTCPReadinessRequestBody struct {
+}
+
+// StartupCitationRequestBody is used to define fields on request body types.
+type StartupCitationRequestBody struct {
+	// Path relative to the project's Go module.
+	File string `form:"file" json:"file" xml:"file"`
+	// Make target, configuration key, or section the owner can find inside the
+	// file.
+	Section string `form:"section" json:"section" xml:"section"`
+}
+
+// LocalDependencyLaunchRequestBody is used to define fields on request body
+// types.
+type LocalDependencyLaunchRequestBody struct {
+	// Image pinned by its SHA-256 digest, such as name@sha256: followed by 64
+	// hexadecimal digits.
+	Image string `form:"image" json:"image" xml:"image"`
+	// The TCP port in the container that Highbay publishes on loopback.
+	Port int `form:"port" json:"port" xml:"port"`
+	// Absolute directory in the container that receives fresh scenario-owned state.
+	DataDir string `form:"data_dir" json:"data_dir" xml:"data_dir"`
+	// Arguments for the image's existing entrypoint. Use [] when none are needed.
+	Args [][]*StartupValuePartRequestBody `form:"args" json:"args" xml:"args"`
+	// Environment bindings by variable name. These may use literal text or
+	// development variable names.
+	Env map[string][]*StartupValuePartRequestBody `form:"env" json:"env" xml:"env"`
+	// Committed configuration for this dependency.
+	Sources []*StartupCitationRequestBody `form:"sources" json:"sources" xml:"sources"`
 }
 
 // StudioSourceRevisionRequestBody is used to define fields on request body
@@ -25629,6 +26238,270 @@ func (u *RunTestCoverageEvidenceResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ServiceStartupProgressResponseBody holds exactly one of its branch values.
+type ServiceStartupProgressResponseBody struct {
+	kind         ServiceStartupProgressResponseBodyKind
+	preparing    *ServiceStartupPreparingResponseBody
+	firstReview  *ServiceStartupFirstReviewResponseBody
+	updateReview *ServiceStartupUpdateReviewResponseBody
+	approved     *ServiceStartupApprovedResponseBody
+}
+
+// ServiceStartupProgressResponseBodyKind records which ServiceStartupProgressResponseBody branch is selected.
+type ServiceStartupProgressResponseBodyKind string
+
+const (
+	// ServiceStartupProgressResponseBodyKindPreparing identifies the preparing branch.
+	ServiceStartupProgressResponseBodyKindPreparing ServiceStartupProgressResponseBodyKind = "preparing"
+	// ServiceStartupProgressResponseBodyKindFirstReview identifies the first_review branch.
+	ServiceStartupProgressResponseBodyKindFirstReview ServiceStartupProgressResponseBodyKind = "first_review"
+	// ServiceStartupProgressResponseBodyKindUpdateReview identifies the update_review branch.
+	ServiceStartupProgressResponseBodyKindUpdateReview ServiceStartupProgressResponseBodyKind = "update_review"
+	// ServiceStartupProgressResponseBodyKindApproved identifies the approved branch.
+	ServiceStartupProgressResponseBodyKindApproved ServiceStartupProgressResponseBodyKind = "approved"
+)
+
+// Kind returns the selected branch.
+func (u ServiceStartupProgressResponseBody) Kind() ServiceStartupProgressResponseBodyKind {
+	return u.kind
+}
+
+// NewServiceStartupProgressResponseBodyPreparing constructs ServiceStartupProgressResponseBody with the preparing branch set.
+func NewServiceStartupProgressResponseBodyPreparing(v *ServiceStartupPreparingResponseBody) ServiceStartupProgressResponseBody {
+	return ServiceStartupProgressResponseBody{
+		kind:      ServiceStartupProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u ServiceStartupProgressResponseBody) AsPreparing() (_ *ServiceStartupPreparingResponseBody, ok bool) {
+	if u.kind != ServiceStartupProgressResponseBodyKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *ServiceStartupProgressResponseBody) SetPreparing(v *ServiceStartupPreparingResponseBody) {
+	*u = ServiceStartupProgressResponseBody{
+		kind:      ServiceStartupProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewServiceStartupProgressResponseBodyFirstReview constructs ServiceStartupProgressResponseBody with the first_review branch set.
+func NewServiceStartupProgressResponseBodyFirstReview(v *ServiceStartupFirstReviewResponseBody) ServiceStartupProgressResponseBody {
+	return ServiceStartupProgressResponseBody{
+		kind:        ServiceStartupProgressResponseBodyKindFirstReview,
+		firstReview: v,
+	}
+}
+
+// AsFirstReview returns the value when the first_review branch is selected.
+func (u ServiceStartupProgressResponseBody) AsFirstReview() (_ *ServiceStartupFirstReviewResponseBody, ok bool) {
+	if u.kind != ServiceStartupProgressResponseBodyKindFirstReview {
+		return
+	}
+	return u.firstReview, true
+}
+
+// SetFirstReview selects the first_review branch and stores v.
+func (u *ServiceStartupProgressResponseBody) SetFirstReview(v *ServiceStartupFirstReviewResponseBody) {
+	*u = ServiceStartupProgressResponseBody{
+		kind:        ServiceStartupProgressResponseBodyKindFirstReview,
+		firstReview: v,
+	}
+}
+
+// NewServiceStartupProgressResponseBodyUpdateReview constructs ServiceStartupProgressResponseBody with the update_review branch set.
+func NewServiceStartupProgressResponseBodyUpdateReview(v *ServiceStartupUpdateReviewResponseBody) ServiceStartupProgressResponseBody {
+	return ServiceStartupProgressResponseBody{
+		kind:         ServiceStartupProgressResponseBodyKindUpdateReview,
+		updateReview: v,
+	}
+}
+
+// AsUpdateReview returns the value when the update_review branch is selected.
+func (u ServiceStartupProgressResponseBody) AsUpdateReview() (_ *ServiceStartupUpdateReviewResponseBody, ok bool) {
+	if u.kind != ServiceStartupProgressResponseBodyKindUpdateReview {
+		return
+	}
+	return u.updateReview, true
+}
+
+// SetUpdateReview selects the update_review branch and stores v.
+func (u *ServiceStartupProgressResponseBody) SetUpdateReview(v *ServiceStartupUpdateReviewResponseBody) {
+	*u = ServiceStartupProgressResponseBody{
+		kind:         ServiceStartupProgressResponseBodyKindUpdateReview,
+		updateReview: v,
+	}
+}
+
+// NewServiceStartupProgressResponseBodyApproved constructs ServiceStartupProgressResponseBody with the approved branch set.
+func NewServiceStartupProgressResponseBodyApproved(v *ServiceStartupApprovedResponseBody) ServiceStartupProgressResponseBody {
+	return ServiceStartupProgressResponseBody{
+		kind:     ServiceStartupProgressResponseBodyKindApproved,
+		approved: v,
+	}
+}
+
+// AsApproved returns the value when the approved branch is selected.
+func (u ServiceStartupProgressResponseBody) AsApproved() (_ *ServiceStartupApprovedResponseBody, ok bool) {
+	if u.kind != ServiceStartupProgressResponseBodyKindApproved {
+		return
+	}
+	return u.approved, true
+}
+
+// SetApproved selects the approved branch and stores v.
+func (u *ServiceStartupProgressResponseBody) SetApproved(v *ServiceStartupApprovedResponseBody) {
+	*u = ServiceStartupProgressResponseBody{
+		kind:     ServiceStartupProgressResponseBodyKindApproved,
+		approved: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ServiceStartupProgressResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ServiceStartupProgressResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(ServiceStartupProgressResponseBodyKindPreparing),
+			string(ServiceStartupProgressResponseBodyKindFirstReview),
+			string(ServiceStartupProgressResponseBodyKindUpdateReview),
+			string(ServiceStartupProgressResponseBodyKindApproved),
+		})
+	case ServiceStartupProgressResponseBodyKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgressResponseBody")
+		}
+		return u.preparing, nil
+	case ServiceStartupProgressResponseBodyKindFirstReview:
+		if u.firstReview == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgressResponseBody")
+		}
+		return u.firstReview, nil
+	case ServiceStartupProgressResponseBodyKindUpdateReview:
+		if u.updateReview == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgressResponseBody")
+		}
+		return u.updateReview, nil
+	case ServiceStartupProgressResponseBodyKindApproved:
+		if u.approved == nil {
+			return nil, goa.MissingFieldError("value", "ServiceStartupProgressResponseBody")
+		}
+		return u.approved, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(ServiceStartupProgressResponseBodyKindPreparing),
+			string(ServiceStartupProgressResponseBodyKindFirstReview),
+			string(ServiceStartupProgressResponseBodyKindUpdateReview),
+			string(ServiceStartupProgressResponseBodyKindApproved),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ServiceStartupProgressResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ServiceStartupProgressResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ServiceStartupProgressResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "ServiceStartupProgressResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ServiceStartupProgressResponseBodyKindPreparing):
+		var v *ServiceStartupPreparingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(ServiceStartupProgressResponseBodyKindFirstReview):
+		var v *ServiceStartupFirstReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFirstReview(v)
+	case string(ServiceStartupProgressResponseBodyKindUpdateReview):
+		var v *ServiceStartupUpdateReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUpdateReview(v)
+	case string(ServiceStartupProgressResponseBodyKindApproved):
+		var v *ServiceStartupApprovedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApproved(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "ServiceStartupProgressResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(ServiceStartupProgressResponseBodyKindPreparing),
+			string(ServiceStartupProgressResponseBodyKindFirstReview),
+			string(ServiceStartupProgressResponseBodyKindUpdateReview),
+			string(ServiceStartupProgressResponseBodyKindApproved),
+		})
+	}
+	return nil
+}
+
 // SkepticWorkResponseBody holds exactly one of its branch values.
 type SkepticWorkResponseBody struct {
 	kind               SkepticWorkResponseBodyKind
@@ -25888,6 +26761,860 @@ func (u *SkepticWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(SkepticWorkResponseBodyKindRecheckOwed),
 			string(SkepticWorkResponseBodyKindEarlyAgreementOwed),
 			string(SkepticWorkResponseBodyKindNoWork),
+		})
+	}
+	return nil
+}
+
+// StartupReadinessCheckRequestBody holds exactly one of its branch values.
+type StartupReadinessCheckRequestBody struct {
+	kind  StartupReadinessCheckRequestBodyKind
+	tcp   *StartupTCPReadinessRequestBody
+	http_ string
+}
+
+// StartupReadinessCheckRequestBodyKind records which StartupReadinessCheckRequestBody branch is selected.
+type StartupReadinessCheckRequestBodyKind string
+
+const (
+	// StartupReadinessCheckRequestBodyKindTCP identifies the tcp branch.
+	StartupReadinessCheckRequestBodyKindTCP StartupReadinessCheckRequestBodyKind = "tcp"
+	// StartupReadinessCheckRequestBodyKindHTTP identifies the http branch.
+	StartupReadinessCheckRequestBodyKindHTTP StartupReadinessCheckRequestBodyKind = "http"
+)
+
+// Kind returns the selected branch.
+func (u StartupReadinessCheckRequestBody) Kind() StartupReadinessCheckRequestBodyKind {
+	return u.kind
+}
+
+// NewStartupReadinessCheckRequestBodyTCP constructs StartupReadinessCheckRequestBody with the tcp branch set.
+func NewStartupReadinessCheckRequestBodyTCP(v *StartupTCPReadinessRequestBody) StartupReadinessCheckRequestBody {
+	return StartupReadinessCheckRequestBody{
+		kind: StartupReadinessCheckRequestBodyKindTCP,
+		tcp:  v,
+	}
+}
+
+// AsTCP returns the value when the tcp branch is selected.
+func (u StartupReadinessCheckRequestBody) AsTCP() (_ *StartupTCPReadinessRequestBody, ok bool) {
+	if u.kind != StartupReadinessCheckRequestBodyKindTCP {
+		return
+	}
+	return u.tcp, true
+}
+
+// SetTCP selects the tcp branch and stores v.
+func (u *StartupReadinessCheckRequestBody) SetTCP(v *StartupTCPReadinessRequestBody) {
+	*u = StartupReadinessCheckRequestBody{
+		kind: StartupReadinessCheckRequestBodyKindTCP,
+		tcp:  v,
+	}
+}
+
+// NewStartupReadinessCheckRequestBodyHTTP constructs StartupReadinessCheckRequestBody with the http branch set.
+func NewStartupReadinessCheckRequestBodyHTTP(v string) StartupReadinessCheckRequestBody {
+	return StartupReadinessCheckRequestBody{
+		kind:  StartupReadinessCheckRequestBodyKindHTTP,
+		http_: v,
+	}
+}
+
+// AsHTTP returns the value when the http branch is selected.
+func (u StartupReadinessCheckRequestBody) AsHTTP() (_ string, ok bool) {
+	if u.kind != StartupReadinessCheckRequestBodyKindHTTP {
+		return
+	}
+	return u.http_, true
+}
+
+// SetHTTP selects the http branch and stores v.
+func (u *StartupReadinessCheckRequestBody) SetHTTP(v string) {
+	*u = StartupReadinessCheckRequestBody{
+		kind:  StartupReadinessCheckRequestBodyKindHTTP,
+		http_: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StartupReadinessCheckRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StartupReadinessCheckRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(StartupReadinessCheckRequestBodyKindTCP),
+			string(StartupReadinessCheckRequestBodyKindHTTP),
+		})
+	case StartupReadinessCheckRequestBodyKindTCP:
+		if u.tcp == nil {
+			return nil, goa.MissingFieldError("value", "StartupReadinessCheckRequestBody")
+		}
+		return u.tcp, nil
+	case StartupReadinessCheckRequestBodyKindHTTP:
+		return u.http_, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(StartupReadinessCheckRequestBodyKindTCP),
+			string(StartupReadinessCheckRequestBodyKindHTTP),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StartupReadinessCheckRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StartupReadinessCheckRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StartupReadinessCheckRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StartupReadinessCheckRequestBodyKindTCP):
+		var v *StartupTCPReadinessRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTCP(v)
+	case string(StartupReadinessCheckRequestBodyKindHTTP):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHTTP(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "StartupReadinessCheckRequestBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(StartupReadinessCheckRequestBodyKindTCP),
+			string(StartupReadinessCheckRequestBodyKindHTTP),
+		})
+	}
+	return nil
+}
+
+// StartupReadinessCheckResponseBody holds exactly one of its branch values.
+type StartupReadinessCheckResponseBody struct {
+	kind  StartupReadinessCheckResponseBodyKind
+	tcp   *StartupTCPReadinessResponseBody
+	http_ string
+}
+
+// StartupReadinessCheckResponseBodyKind records which StartupReadinessCheckResponseBody branch is selected.
+type StartupReadinessCheckResponseBodyKind string
+
+const (
+	// StartupReadinessCheckResponseBodyKindTCP identifies the tcp branch.
+	StartupReadinessCheckResponseBodyKindTCP StartupReadinessCheckResponseBodyKind = "tcp"
+	// StartupReadinessCheckResponseBodyKindHTTP identifies the http branch.
+	StartupReadinessCheckResponseBodyKindHTTP StartupReadinessCheckResponseBodyKind = "http"
+)
+
+// Kind returns the selected branch.
+func (u StartupReadinessCheckResponseBody) Kind() StartupReadinessCheckResponseBodyKind {
+	return u.kind
+}
+
+// NewStartupReadinessCheckResponseBodyTCP constructs StartupReadinessCheckResponseBody with the tcp branch set.
+func NewStartupReadinessCheckResponseBodyTCP(v *StartupTCPReadinessResponseBody) StartupReadinessCheckResponseBody {
+	return StartupReadinessCheckResponseBody{
+		kind: StartupReadinessCheckResponseBodyKindTCP,
+		tcp:  v,
+	}
+}
+
+// AsTCP returns the value when the tcp branch is selected.
+func (u StartupReadinessCheckResponseBody) AsTCP() (_ *StartupTCPReadinessResponseBody, ok bool) {
+	if u.kind != StartupReadinessCheckResponseBodyKindTCP {
+		return
+	}
+	return u.tcp, true
+}
+
+// SetTCP selects the tcp branch and stores v.
+func (u *StartupReadinessCheckResponseBody) SetTCP(v *StartupTCPReadinessResponseBody) {
+	*u = StartupReadinessCheckResponseBody{
+		kind: StartupReadinessCheckResponseBodyKindTCP,
+		tcp:  v,
+	}
+}
+
+// NewStartupReadinessCheckResponseBodyHTTP constructs StartupReadinessCheckResponseBody with the http branch set.
+func NewStartupReadinessCheckResponseBodyHTTP(v string) StartupReadinessCheckResponseBody {
+	return StartupReadinessCheckResponseBody{
+		kind:  StartupReadinessCheckResponseBodyKindHTTP,
+		http_: v,
+	}
+}
+
+// AsHTTP returns the value when the http branch is selected.
+func (u StartupReadinessCheckResponseBody) AsHTTP() (_ string, ok bool) {
+	if u.kind != StartupReadinessCheckResponseBodyKindHTTP {
+		return
+	}
+	return u.http_, true
+}
+
+// SetHTTP selects the http branch and stores v.
+func (u *StartupReadinessCheckResponseBody) SetHTTP(v string) {
+	*u = StartupReadinessCheckResponseBody{
+		kind:  StartupReadinessCheckResponseBodyKindHTTP,
+		http_: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StartupReadinessCheckResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StartupReadinessCheckResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(StartupReadinessCheckResponseBodyKindTCP),
+			string(StartupReadinessCheckResponseBodyKindHTTP),
+		})
+	case StartupReadinessCheckResponseBodyKindTCP:
+		if u.tcp == nil {
+			return nil, goa.MissingFieldError("value", "StartupReadinessCheckResponseBody")
+		}
+		return u.tcp, nil
+	case StartupReadinessCheckResponseBodyKindHTTP:
+		return u.http_, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(StartupReadinessCheckResponseBodyKindTCP),
+			string(StartupReadinessCheckResponseBodyKindHTTP),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StartupReadinessCheckResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StartupReadinessCheckResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StartupReadinessCheckResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StartupReadinessCheckResponseBodyKindTCP):
+		var v *StartupTCPReadinessResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTCP(v)
+	case string(StartupReadinessCheckResponseBodyKindHTTP):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHTTP(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "StartupReadinessCheckResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(StartupReadinessCheckResponseBodyKindTCP),
+			string(StartupReadinessCheckResponseBodyKindHTTP),
+		})
+	}
+	return nil
+}
+
+// StartupValueSourceRequestBody holds exactly one of its branch values.
+type StartupValueSourceRequestBody struct {
+	kind              StartupValueSourceRequestBodyKind
+	literal           string
+	serviceAddress    *StartupServiceAddressRequestBody
+	dependencyAddress *StartupDependencyAddressRequestBody
+	projectFile       string
+	developmentEnv    string
+}
+
+// StartupValueSourceRequestBodyKind records which StartupValueSourceRequestBody branch is selected.
+type StartupValueSourceRequestBodyKind string
+
+const (
+	// StartupValueSourceRequestBodyKindLiteral identifies the literal branch.
+	StartupValueSourceRequestBodyKindLiteral StartupValueSourceRequestBodyKind = "literal"
+	// StartupValueSourceRequestBodyKindServiceAddress identifies the service_address branch.
+	StartupValueSourceRequestBodyKindServiceAddress StartupValueSourceRequestBodyKind = "service_address"
+	// StartupValueSourceRequestBodyKindDependencyAddress identifies the dependency_address branch.
+	StartupValueSourceRequestBodyKindDependencyAddress StartupValueSourceRequestBodyKind = "dependency_address"
+	// StartupValueSourceRequestBodyKindProjectFile identifies the project_file branch.
+	StartupValueSourceRequestBodyKindProjectFile StartupValueSourceRequestBodyKind = "project_file"
+	// StartupValueSourceRequestBodyKindDevelopmentEnv identifies the development_env branch.
+	StartupValueSourceRequestBodyKindDevelopmentEnv StartupValueSourceRequestBodyKind = "development_env"
+)
+
+// Kind returns the selected branch.
+func (u StartupValueSourceRequestBody) Kind() StartupValueSourceRequestBodyKind {
+	return u.kind
+}
+
+// NewStartupValueSourceRequestBodyLiteral constructs StartupValueSourceRequestBody with the literal branch set.
+func NewStartupValueSourceRequestBodyLiteral(v string) StartupValueSourceRequestBody {
+	return StartupValueSourceRequestBody{
+		kind:    StartupValueSourceRequestBodyKindLiteral,
+		literal: v,
+	}
+}
+
+// AsLiteral returns the value when the literal branch is selected.
+func (u StartupValueSourceRequestBody) AsLiteral() (_ string, ok bool) {
+	if u.kind != StartupValueSourceRequestBodyKindLiteral {
+		return
+	}
+	return u.literal, true
+}
+
+// SetLiteral selects the literal branch and stores v.
+func (u *StartupValueSourceRequestBody) SetLiteral(v string) {
+	*u = StartupValueSourceRequestBody{
+		kind:    StartupValueSourceRequestBodyKindLiteral,
+		literal: v,
+	}
+}
+
+// NewStartupValueSourceRequestBodyServiceAddress constructs StartupValueSourceRequestBody with the service_address branch set.
+func NewStartupValueSourceRequestBodyServiceAddress(v *StartupServiceAddressRequestBody) StartupValueSourceRequestBody {
+	return StartupValueSourceRequestBody{
+		kind:           StartupValueSourceRequestBodyKindServiceAddress,
+		serviceAddress: v,
+	}
+}
+
+// AsServiceAddress returns the value when the service_address branch is selected.
+func (u StartupValueSourceRequestBody) AsServiceAddress() (_ *StartupServiceAddressRequestBody, ok bool) {
+	if u.kind != StartupValueSourceRequestBodyKindServiceAddress {
+		return
+	}
+	return u.serviceAddress, true
+}
+
+// SetServiceAddress selects the service_address branch and stores v.
+func (u *StartupValueSourceRequestBody) SetServiceAddress(v *StartupServiceAddressRequestBody) {
+	*u = StartupValueSourceRequestBody{
+		kind:           StartupValueSourceRequestBodyKindServiceAddress,
+		serviceAddress: v,
+	}
+}
+
+// NewStartupValueSourceRequestBodyDependencyAddress constructs StartupValueSourceRequestBody with the dependency_address branch set.
+func NewStartupValueSourceRequestBodyDependencyAddress(v *StartupDependencyAddressRequestBody) StartupValueSourceRequestBody {
+	return StartupValueSourceRequestBody{
+		kind:              StartupValueSourceRequestBodyKindDependencyAddress,
+		dependencyAddress: v,
+	}
+}
+
+// AsDependencyAddress returns the value when the dependency_address branch is selected.
+func (u StartupValueSourceRequestBody) AsDependencyAddress() (_ *StartupDependencyAddressRequestBody, ok bool) {
+	if u.kind != StartupValueSourceRequestBodyKindDependencyAddress {
+		return
+	}
+	return u.dependencyAddress, true
+}
+
+// SetDependencyAddress selects the dependency_address branch and stores v.
+func (u *StartupValueSourceRequestBody) SetDependencyAddress(v *StartupDependencyAddressRequestBody) {
+	*u = StartupValueSourceRequestBody{
+		kind:              StartupValueSourceRequestBodyKindDependencyAddress,
+		dependencyAddress: v,
+	}
+}
+
+// NewStartupValueSourceRequestBodyProjectFile constructs StartupValueSourceRequestBody with the project_file branch set.
+func NewStartupValueSourceRequestBodyProjectFile(v string) StartupValueSourceRequestBody {
+	return StartupValueSourceRequestBody{
+		kind:        StartupValueSourceRequestBodyKindProjectFile,
+		projectFile: v,
+	}
+}
+
+// AsProjectFile returns the value when the project_file branch is selected.
+func (u StartupValueSourceRequestBody) AsProjectFile() (_ string, ok bool) {
+	if u.kind != StartupValueSourceRequestBodyKindProjectFile {
+		return
+	}
+	return u.projectFile, true
+}
+
+// SetProjectFile selects the project_file branch and stores v.
+func (u *StartupValueSourceRequestBody) SetProjectFile(v string) {
+	*u = StartupValueSourceRequestBody{
+		kind:        StartupValueSourceRequestBodyKindProjectFile,
+		projectFile: v,
+	}
+}
+
+// NewStartupValueSourceRequestBodyDevelopmentEnv constructs StartupValueSourceRequestBody with the development_env branch set.
+func NewStartupValueSourceRequestBodyDevelopmentEnv(v string) StartupValueSourceRequestBody {
+	return StartupValueSourceRequestBody{
+		kind:           StartupValueSourceRequestBodyKindDevelopmentEnv,
+		developmentEnv: v,
+	}
+}
+
+// AsDevelopmentEnv returns the value when the development_env branch is selected.
+func (u StartupValueSourceRequestBody) AsDevelopmentEnv() (_ string, ok bool) {
+	if u.kind != StartupValueSourceRequestBodyKindDevelopmentEnv {
+		return
+	}
+	return u.developmentEnv, true
+}
+
+// SetDevelopmentEnv selects the development_env branch and stores v.
+func (u *StartupValueSourceRequestBody) SetDevelopmentEnv(v string) {
+	*u = StartupValueSourceRequestBody{
+		kind:           StartupValueSourceRequestBodyKindDevelopmentEnv,
+		developmentEnv: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StartupValueSourceRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StartupValueSourceRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(StartupValueSourceRequestBodyKindLiteral),
+			string(StartupValueSourceRequestBodyKindServiceAddress),
+			string(StartupValueSourceRequestBodyKindDependencyAddress),
+			string(StartupValueSourceRequestBodyKindProjectFile),
+			string(StartupValueSourceRequestBodyKindDevelopmentEnv),
+		})
+	case StartupValueSourceRequestBodyKindLiteral:
+		return u.literal, nil
+	case StartupValueSourceRequestBodyKindServiceAddress:
+		if u.serviceAddress == nil {
+			return nil, goa.MissingFieldError("value", "StartupValueSourceRequestBody")
+		}
+		return u.serviceAddress, nil
+	case StartupValueSourceRequestBodyKindDependencyAddress:
+		if u.dependencyAddress == nil {
+			return nil, goa.MissingFieldError("value", "StartupValueSourceRequestBody")
+		}
+		return u.dependencyAddress, nil
+	case StartupValueSourceRequestBodyKindProjectFile:
+		return u.projectFile, nil
+	case StartupValueSourceRequestBodyKindDevelopmentEnv:
+		return u.developmentEnv, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(StartupValueSourceRequestBodyKindLiteral),
+			string(StartupValueSourceRequestBodyKindServiceAddress),
+			string(StartupValueSourceRequestBodyKindDependencyAddress),
+			string(StartupValueSourceRequestBodyKindProjectFile),
+			string(StartupValueSourceRequestBodyKindDevelopmentEnv),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StartupValueSourceRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StartupValueSourceRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StartupValueSourceRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StartupValueSourceRequestBodyKindLiteral):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLiteral(v)
+	case string(StartupValueSourceRequestBodyKindServiceAddress):
+		var v *StartupServiceAddressRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceAddress(v)
+	case string(StartupValueSourceRequestBodyKindDependencyAddress):
+		var v *StartupDependencyAddressRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyAddress(v)
+	case string(StartupValueSourceRequestBodyKindProjectFile):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectFile(v)
+	case string(StartupValueSourceRequestBodyKindDevelopmentEnv):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDevelopmentEnv(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "StartupValueSourceRequestBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(StartupValueSourceRequestBodyKindLiteral),
+			string(StartupValueSourceRequestBodyKindServiceAddress),
+			string(StartupValueSourceRequestBodyKindDependencyAddress),
+			string(StartupValueSourceRequestBodyKindProjectFile),
+			string(StartupValueSourceRequestBodyKindDevelopmentEnv),
+		})
+	}
+	return nil
+}
+
+// StartupValueSourceResponseBody holds exactly one of its branch values.
+type StartupValueSourceResponseBody struct {
+	kind              StartupValueSourceResponseBodyKind
+	literal           string
+	serviceAddress    *StartupServiceAddressResponseBody
+	dependencyAddress *StartupDependencyAddressResponseBody
+	projectFile       string
+	developmentEnv    string
+}
+
+// StartupValueSourceResponseBodyKind records which StartupValueSourceResponseBody branch is selected.
+type StartupValueSourceResponseBodyKind string
+
+const (
+	// StartupValueSourceResponseBodyKindLiteral identifies the literal branch.
+	StartupValueSourceResponseBodyKindLiteral StartupValueSourceResponseBodyKind = "literal"
+	// StartupValueSourceResponseBodyKindServiceAddress identifies the service_address branch.
+	StartupValueSourceResponseBodyKindServiceAddress StartupValueSourceResponseBodyKind = "service_address"
+	// StartupValueSourceResponseBodyKindDependencyAddress identifies the dependency_address branch.
+	StartupValueSourceResponseBodyKindDependencyAddress StartupValueSourceResponseBodyKind = "dependency_address"
+	// StartupValueSourceResponseBodyKindProjectFile identifies the project_file branch.
+	StartupValueSourceResponseBodyKindProjectFile StartupValueSourceResponseBodyKind = "project_file"
+	// StartupValueSourceResponseBodyKindDevelopmentEnv identifies the development_env branch.
+	StartupValueSourceResponseBodyKindDevelopmentEnv StartupValueSourceResponseBodyKind = "development_env"
+)
+
+// Kind returns the selected branch.
+func (u StartupValueSourceResponseBody) Kind() StartupValueSourceResponseBodyKind {
+	return u.kind
+}
+
+// NewStartupValueSourceResponseBodyLiteral constructs StartupValueSourceResponseBody with the literal branch set.
+func NewStartupValueSourceResponseBodyLiteral(v string) StartupValueSourceResponseBody {
+	return StartupValueSourceResponseBody{
+		kind:    StartupValueSourceResponseBodyKindLiteral,
+		literal: v,
+	}
+}
+
+// AsLiteral returns the value when the literal branch is selected.
+func (u StartupValueSourceResponseBody) AsLiteral() (_ string, ok bool) {
+	if u.kind != StartupValueSourceResponseBodyKindLiteral {
+		return
+	}
+	return u.literal, true
+}
+
+// SetLiteral selects the literal branch and stores v.
+func (u *StartupValueSourceResponseBody) SetLiteral(v string) {
+	*u = StartupValueSourceResponseBody{
+		kind:    StartupValueSourceResponseBodyKindLiteral,
+		literal: v,
+	}
+}
+
+// NewStartupValueSourceResponseBodyServiceAddress constructs StartupValueSourceResponseBody with the service_address branch set.
+func NewStartupValueSourceResponseBodyServiceAddress(v *StartupServiceAddressResponseBody) StartupValueSourceResponseBody {
+	return StartupValueSourceResponseBody{
+		kind:           StartupValueSourceResponseBodyKindServiceAddress,
+		serviceAddress: v,
+	}
+}
+
+// AsServiceAddress returns the value when the service_address branch is selected.
+func (u StartupValueSourceResponseBody) AsServiceAddress() (_ *StartupServiceAddressResponseBody, ok bool) {
+	if u.kind != StartupValueSourceResponseBodyKindServiceAddress {
+		return
+	}
+	return u.serviceAddress, true
+}
+
+// SetServiceAddress selects the service_address branch and stores v.
+func (u *StartupValueSourceResponseBody) SetServiceAddress(v *StartupServiceAddressResponseBody) {
+	*u = StartupValueSourceResponseBody{
+		kind:           StartupValueSourceResponseBodyKindServiceAddress,
+		serviceAddress: v,
+	}
+}
+
+// NewStartupValueSourceResponseBodyDependencyAddress constructs StartupValueSourceResponseBody with the dependency_address branch set.
+func NewStartupValueSourceResponseBodyDependencyAddress(v *StartupDependencyAddressResponseBody) StartupValueSourceResponseBody {
+	return StartupValueSourceResponseBody{
+		kind:              StartupValueSourceResponseBodyKindDependencyAddress,
+		dependencyAddress: v,
+	}
+}
+
+// AsDependencyAddress returns the value when the dependency_address branch is selected.
+func (u StartupValueSourceResponseBody) AsDependencyAddress() (_ *StartupDependencyAddressResponseBody, ok bool) {
+	if u.kind != StartupValueSourceResponseBodyKindDependencyAddress {
+		return
+	}
+	return u.dependencyAddress, true
+}
+
+// SetDependencyAddress selects the dependency_address branch and stores v.
+func (u *StartupValueSourceResponseBody) SetDependencyAddress(v *StartupDependencyAddressResponseBody) {
+	*u = StartupValueSourceResponseBody{
+		kind:              StartupValueSourceResponseBodyKindDependencyAddress,
+		dependencyAddress: v,
+	}
+}
+
+// NewStartupValueSourceResponseBodyProjectFile constructs StartupValueSourceResponseBody with the project_file branch set.
+func NewStartupValueSourceResponseBodyProjectFile(v string) StartupValueSourceResponseBody {
+	return StartupValueSourceResponseBody{
+		kind:        StartupValueSourceResponseBodyKindProjectFile,
+		projectFile: v,
+	}
+}
+
+// AsProjectFile returns the value when the project_file branch is selected.
+func (u StartupValueSourceResponseBody) AsProjectFile() (_ string, ok bool) {
+	if u.kind != StartupValueSourceResponseBodyKindProjectFile {
+		return
+	}
+	return u.projectFile, true
+}
+
+// SetProjectFile selects the project_file branch and stores v.
+func (u *StartupValueSourceResponseBody) SetProjectFile(v string) {
+	*u = StartupValueSourceResponseBody{
+		kind:        StartupValueSourceResponseBodyKindProjectFile,
+		projectFile: v,
+	}
+}
+
+// NewStartupValueSourceResponseBodyDevelopmentEnv constructs StartupValueSourceResponseBody with the development_env branch set.
+func NewStartupValueSourceResponseBodyDevelopmentEnv(v string) StartupValueSourceResponseBody {
+	return StartupValueSourceResponseBody{
+		kind:           StartupValueSourceResponseBodyKindDevelopmentEnv,
+		developmentEnv: v,
+	}
+}
+
+// AsDevelopmentEnv returns the value when the development_env branch is selected.
+func (u StartupValueSourceResponseBody) AsDevelopmentEnv() (_ string, ok bool) {
+	if u.kind != StartupValueSourceResponseBodyKindDevelopmentEnv {
+		return
+	}
+	return u.developmentEnv, true
+}
+
+// SetDevelopmentEnv selects the development_env branch and stores v.
+func (u *StartupValueSourceResponseBody) SetDevelopmentEnv(v string) {
+	*u = StartupValueSourceResponseBody{
+		kind:           StartupValueSourceResponseBodyKindDevelopmentEnv,
+		developmentEnv: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StartupValueSourceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StartupValueSourceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(StartupValueSourceResponseBodyKindLiteral),
+			string(StartupValueSourceResponseBodyKindServiceAddress),
+			string(StartupValueSourceResponseBodyKindDependencyAddress),
+			string(StartupValueSourceResponseBodyKindProjectFile),
+			string(StartupValueSourceResponseBodyKindDevelopmentEnv),
+		})
+	case StartupValueSourceResponseBodyKindLiteral:
+		return u.literal, nil
+	case StartupValueSourceResponseBodyKindServiceAddress:
+		if u.serviceAddress == nil {
+			return nil, goa.MissingFieldError("value", "StartupValueSourceResponseBody")
+		}
+		return u.serviceAddress, nil
+	case StartupValueSourceResponseBodyKindDependencyAddress:
+		if u.dependencyAddress == nil {
+			return nil, goa.MissingFieldError("value", "StartupValueSourceResponseBody")
+		}
+		return u.dependencyAddress, nil
+	case StartupValueSourceResponseBodyKindProjectFile:
+		return u.projectFile, nil
+	case StartupValueSourceResponseBodyKindDevelopmentEnv:
+		return u.developmentEnv, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(StartupValueSourceResponseBodyKindLiteral),
+			string(StartupValueSourceResponseBodyKindServiceAddress),
+			string(StartupValueSourceResponseBodyKindDependencyAddress),
+			string(StartupValueSourceResponseBodyKindProjectFile),
+			string(StartupValueSourceResponseBodyKindDevelopmentEnv),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StartupValueSourceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StartupValueSourceResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StartupValueSourceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StartupValueSourceResponseBodyKindLiteral):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLiteral(v)
+	case string(StartupValueSourceResponseBodyKindServiceAddress):
+		var v *StartupServiceAddressResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceAddress(v)
+	case string(StartupValueSourceResponseBodyKindDependencyAddress):
+		var v *StartupDependencyAddressResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyAddress(v)
+	case string(StartupValueSourceResponseBodyKindProjectFile):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectFile(v)
+	case string(StartupValueSourceResponseBodyKindDevelopmentEnv):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDevelopmentEnv(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "StartupValueSourceResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(StartupValueSourceResponseBodyKindLiteral),
+			string(StartupValueSourceResponseBodyKindServiceAddress),
+			string(StartupValueSourceResponseBodyKindDependencyAddress),
+			string(StartupValueSourceResponseBodyKindProjectFile),
+			string(StartupValueSourceResponseBodyKindDevelopmentEnv),
 		})
 	}
 	return nil
@@ -26974,6 +28701,7 @@ func (u *TerminalServerEventResponseBody) UnmarshalJSON(data []byte) error {
 // TestWriterWorkResponseBody holds exactly one of its branch values.
 type TestWriterWorkResponseBody struct {
 	kind        TestWriterWorkResponseBodyKind
+	startup     *ServiceStartupAssignmentResponseBody
 	assigned    *TestWriterAssignedResponseBody
 	reported    *TestWriterReportedResponseBody
 	findings    *TestWriterFindingsResponseBody
@@ -26989,6 +28717,8 @@ type TestWriterWorkResponseBody struct {
 type TestWriterWorkResponseBodyKind string
 
 const (
+	// TestWriterWorkResponseBodyKindStartup identifies the startup branch.
+	TestWriterWorkResponseBodyKindStartup TestWriterWorkResponseBodyKind = "startup"
 	// TestWriterWorkResponseBodyKindAssigned identifies the assigned branch.
 	TestWriterWorkResponseBodyKindAssigned TestWriterWorkResponseBodyKind = "assigned"
 	// TestWriterWorkResponseBodyKindReported identifies the reported branch.
@@ -27012,6 +28742,30 @@ const (
 // Kind returns the selected branch.
 func (u TestWriterWorkResponseBody) Kind() TestWriterWorkResponseBodyKind {
 	return u.kind
+}
+
+// NewTestWriterWorkResponseBodyStartup constructs TestWriterWorkResponseBody with the startup branch set.
+func NewTestWriterWorkResponseBodyStartup(v *ServiceStartupAssignmentResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:    TestWriterWorkResponseBodyKindStartup,
+		startup: v,
+	}
+}
+
+// AsStartup returns the value when the startup branch is selected.
+func (u TestWriterWorkResponseBody) AsStartup() (_ *ServiceStartupAssignmentResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindStartup {
+		return
+	}
+	return u.startup, true
+}
+
+// SetStartup selects the startup branch and stores v.
+func (u *TestWriterWorkResponseBody) SetStartup(v *ServiceStartupAssignmentResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:    TestWriterWorkResponseBodyKindStartup,
+		startup: v,
+	}
 }
 
 // NewTestWriterWorkResponseBodyAssigned constructs TestWriterWorkResponseBody with the assigned branch set.
@@ -27242,6 +28996,7 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(TestWriterWorkResponseBodyKindStartup),
 			string(TestWriterWorkResponseBodyKindAssigned),
 			string(TestWriterWorkResponseBodyKindReported),
 			string(TestWriterWorkResponseBodyKindFindings),
@@ -27252,6 +29007,11 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
 		})
+	case TestWriterWorkResponseBodyKindStartup:
+		if u.startup == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.startup, nil
 	case TestWriterWorkResponseBodyKindAssigned:
 		if u.assigned == nil {
 			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
@@ -27299,6 +29059,7 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 		return u.noWork, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(TestWriterWorkResponseBodyKindStartup),
 			string(TestWriterWorkResponseBodyKindAssigned),
 			string(TestWriterWorkResponseBodyKindReported),
 			string(TestWriterWorkResponseBodyKindFindings),
@@ -27367,6 +29128,12 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
+	case string(TestWriterWorkResponseBodyKindStartup):
+		var v *ServiceStartupAssignmentResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartup(v)
 	case string(TestWriterWorkResponseBodyKindAssigned):
 		var v *TestWriterAssignedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -27426,6 +29193,7 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 			return goa.MissingFieldError("state", "TestWriterWorkResponseBody")
 		}
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(TestWriterWorkResponseBodyKindStartup),
 			string(TestWriterWorkResponseBodyKindAssigned),
 			string(TestWriterWorkResponseBodyKindReported),
 			string(TestWriterWorkResponseBodyKindFindings),
@@ -30084,6 +31852,25 @@ func NewRestoreSetAsideChangeRequestBody(p *highbay.BuildAgreement) *RestoreSetA
 	body := &RestoreSetAsideChangeRequestBody{
 		ChangeID:        p.ChangeID,
 		RequestRevision: p.RequestRevision,
+	}
+	return body
+}
+
+// NewProposeServiceStartupRequestBody builds the HTTP request body from the
+// payload of the "propose_service_startup" endpoint of the "highbay" service.
+func NewProposeServiceStartupRequestBody(p *highbay.ProposeServiceStartupPayload) *ProposeServiceStartupRequestBody {
+	body := &ProposeServiceStartupRequestBody{}
+	if p.Setup != nil {
+		body.Setup = marshalHighbayServiceStartupSetupToServiceStartupSetupRequestBody(p.Setup)
+	}
+	return body
+}
+
+// NewApproveServiceStartupRequestBody builds the HTTP request body from the
+// payload of the "approve_service_startup" endpoint of the "highbay" service.
+func NewApproveServiceStartupRequestBody(p *highbay.ApproveServiceStartupPayload) *ApproveServiceStartupRequestBody {
+	body := &ApproveServiceStartupRequestBody{
+		Version: string(p.Version),
 	}
 	return body
 }
@@ -33455,6 +35242,14 @@ func NewRefreshStoryStoryRefreshOK(body *RefreshStoryResponseBody) *highbay.Stor
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(val)
 	}
+	v.ServicePlacements = make([]*highbay.ServicePlacement, len(body.ServicePlacements))
+	for i, val := range body.ServicePlacements {
+		if val == nil {
+			v.ServicePlacements[i] = nil
+			continue
+		}
+		v.ServicePlacements[i] = unmarshalServicePlacementResponseBodyToHighbayServicePlacement(val)
+	}
 	v.Decisions = make([]*highbay.DraftDecision, len(body.Decisions))
 	for i, val := range body.Decisions {
 		if val == nil {
@@ -33478,6 +35273,21 @@ func NewRefreshStoryStoryRefreshOK(body *RefreshStoryResponseBody) *highbay.Stor
 // NewRefreshStoryUnprocessable builds a highbay service refresh_story endpoint
 // unprocessable error.
 func NewRefreshStoryUnprocessable(body *RefreshStoryUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRefreshStoryNotImplemented builds a highbay service refresh_story
+// endpoint not_implemented error.
+func NewRefreshStoryNotImplemented(body *RefreshStoryNotImplementedResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -33547,6 +35357,14 @@ func NewGetStoryRefreshStoryRefreshOK(body *GetStoryRefreshResponseBody) *highba
 			continue
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(val)
+	}
+	v.ServicePlacements = make([]*highbay.ServicePlacement, len(body.ServicePlacements))
+	for i, val := range body.ServicePlacements {
+		if val == nil {
+			v.ServicePlacements[i] = nil
+			continue
+		}
+		v.ServicePlacements[i] = unmarshalServicePlacementResponseBodyToHighbayServicePlacement(val)
 	}
 	v.Decisions = make([]*highbay.DraftDecision, len(body.Decisions))
 	for i, val := range body.Decisions {
@@ -33627,6 +35445,21 @@ func NewUpdateDraftUnprocessable(body *UpdateDraftUnprocessableResponseBody) *go
 // NewUpdateDraftConflict builds a highbay service update_draft endpoint
 // conflict error.
 func NewUpdateDraftConflict(body *UpdateDraftConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewUpdateDraftNotImplemented builds a highbay service update_draft endpoint
+// not_implemented error.
+func NewUpdateDraftNotImplemented(body *UpdateDraftNotImplementedResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -33862,6 +35695,18 @@ func NewSendTeamMessageForbidden(body *SendTeamMessageForbiddenResponseBody) *go
 		Timeout:   *body.Timeout,
 		Fault:     *body.Fault,
 	}
+
+	return v
+}
+
+// NewSendTeamMessageAnswerNotRecorded builds a highbay service
+// send_team_message endpoint answer_not_recorded error.
+func NewSendTeamMessageAnswerNotRecorded(body *SendTeamMessageAnswerNotRecordedResponseBody) *highbay.UnrecordedPersonAnswer {
+	v := &highbay.UnrecordedPersonAnswer{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	v.PostedMessage = unmarshalTeamMessageResponseBodyToHighbayTeamMessage(body.PostedMessage)
 
 	return v
 }
@@ -37537,6 +39382,15 @@ func NewGetBuilderAssignmentForbidden(body *GetBuilderAssignmentForbiddenRespons
 func NewGetTestWriterAssignmentTestWriterAssignmentOutcomeOK(body *GetTestWriterAssignmentResponseBody) *highbay.TestWriterAssignmentOutcome {
 	v := &highbay.TestWriterAssignmentOutcome{}
 	switch string(body.Work.Kind()) {
+	case "startup":
+		actual, _ := body.Work.AsStartup()
+		var obj *highbay.ServiceStartupAssignment
+		if actual != nil {
+			obj = unmarshalServiceStartupAssignmentResponseBodyToHighbayServiceStartupAssignment(actual)
+		}
+		u := v.Work
+		u.SetStartup((*highbay.ServiceStartupAssignment)(obj))
+		v.Work = u
 	case "assigned":
 		actual, _ := body.Work.AsAssigned()
 		var obj *highbay.TestWriterAssigned
@@ -37704,6 +39558,15 @@ func NewGetTestWriterAssignmentForbidden(body *GetTestWriterAssignmentForbiddenR
 func NewReportTestsFinishedTestWriterAssignmentOutcomeOK(body *ReportTestsFinishedResponseBody) *highbay.TestWriterAssignmentOutcome {
 	v := &highbay.TestWriterAssignmentOutcome{}
 	switch string(body.Work.Kind()) {
+	case "startup":
+		actual, _ := body.Work.AsStartup()
+		var obj *highbay.ServiceStartupAssignment
+		if actual != nil {
+			obj = unmarshalServiceStartupAssignmentResponseBodyToHighbayServiceStartupAssignment(actual)
+		}
+		u := v.Work
+		u.SetStartup((*highbay.ServiceStartupAssignment)(obj))
+		v.Work = u
 	case "assigned":
 		actual, _ := body.Work.AsAssigned()
 		var obj *highbay.TestWriterAssigned
@@ -38129,6 +39992,12 @@ func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.B
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
+	}
 
 	return v
 }
@@ -38407,6 +40276,12 @@ func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.B
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
+	}
 
 	return v
 }
@@ -38489,6 +40364,12 @@ func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay
 	}
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
+	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
 	}
 
 	return v
@@ -38588,6 +40469,12 @@ func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
+	}
 
 	return v
 }
@@ -38685,6 +40572,12 @@ func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBo
 	}
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
+	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
 	}
 
 	return v
@@ -38798,6 +40691,12 @@ func NewCheckBuildWorkingCopyBuildTargetProgressOK(body *CheckBuildWorkingCopyRe
 	}
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
+	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
 	}
 
 	return v
@@ -39262,6 +41161,12 @@ func NewRebuildFromScratchBuildTargetProgressOK(body *RebuildFromScratchResponse
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
+	}
 
 	return v
 }
@@ -39605,6 +41510,12 @@ func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *h
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
+	if body.RuntimeUpdate != nil {
+		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
+	}
+	if body.ServiceStartup != nil {
+		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
+	}
 
 	return v
 }
@@ -39657,6 +41568,160 @@ func NewRunChecksAgainUnavailable(body *RunChecksAgainUnavailableResponseBody) *
 // NewRunChecksAgainForbidden builds a highbay service run_checks_again
 // endpoint forbidden error.
 func NewRunChecksAgainForbidden(body *RunChecksAgainForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewProposeServiceStartupServiceStartupSubmissionOK builds a "highbay"
+// service "propose_service_startup" endpoint result from a HTTP "OK" response.
+func NewProposeServiceStartupServiceStartupSubmissionOK(body *ProposeServiceStartupResponseBody) *highbay.ServiceStartupSubmission {
+	v := &highbay.ServiceStartupSubmission{
+		Version: highbay.ServiceStartupVersion(*body.Version),
+		State:   *body.State,
+	}
+
+	return v
+}
+
+// NewProposeServiceStartupConflict builds a highbay service
+// propose_service_startup endpoint conflict error.
+func NewProposeServiceStartupConflict(body *ProposeServiceStartupConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewProposeServiceStartupUnprocessable builds a highbay service
+// propose_service_startup endpoint unprocessable error.
+func NewProposeServiceStartupUnprocessable(body *ProposeServiceStartupUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewProposeServiceStartupUnavailable builds a highbay service
+// propose_service_startup endpoint unavailable error.
+func NewProposeServiceStartupUnavailable(body *ProposeServiceStartupUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewProposeServiceStartupForbidden builds a highbay service
+// propose_service_startup endpoint forbidden error.
+func NewProposeServiceStartupForbidden(body *ProposeServiceStartupForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveServiceStartupServiceStartupReviewOK builds a "highbay" service
+// "approve_service_startup" endpoint result from a HTTP "OK" response.
+func NewApproveServiceStartupServiceStartupReviewOK(body *ApproveServiceStartupResponseBody) *highbay.ServiceStartupReview {
+	v := &highbay.ServiceStartupReview{
+		Version:      highbay.ServiceStartupVersion(*body.Version),
+		TargetID:     highbay.BuildTargetID(*body.TargetID),
+		SourceCommit: *body.SourceCommit,
+	}
+	v.SourceRevisions = make(map[string]string, len(body.SourceRevisions))
+	for key, val := range body.SourceRevisions {
+		tk := key
+		tv := val
+		v.SourceRevisions[tk] = tv
+	}
+	v.DevelopmentSources = make(map[string][]string, len(body.DevelopmentSources))
+	for key, val := range body.DevelopmentSources {
+		tk := key
+		if val == nil {
+			v.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]string, len(val))
+		for i, val := range val {
+			tv[i] = *val
+		}
+		v.DevelopmentSources[tk] = tv
+	}
+	v.Commands = make(map[string]string, len(body.Commands))
+	for key, val := range body.Commands {
+		tk := key
+		tv := val
+		v.Commands[tk] = tv
+	}
+	v.Setup = unmarshalServiceStartupSetupResponseBodyToHighbayServiceStartupSetup(body.Setup)
+
+	return v
+}
+
+// NewApproveServiceStartupConflict builds a highbay service
+// approve_service_startup endpoint conflict error.
+func NewApproveServiceStartupConflict(body *ApproveServiceStartupConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveServiceStartupUnavailable builds a highbay service
+// approve_service_startup endpoint unavailable error.
+func NewApproveServiceStartupUnavailable(body *ApproveServiceStartupUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewApproveServiceStartupForbidden builds a highbay service
+// approve_service_startup endpoint forbidden error.
+func NewApproveServiceStartupForbidden(body *ApproveServiceStartupForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -39996,6 +42061,14 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 			continue
 		}
 		v.ServiceContracts[i] = unmarshalStudioServiceContractResponseBodyToHighbayStudioServiceContract(val)
+	}
+	v.NewServiceCode = make([]*highbay.ServicePlacement, len(body.NewServiceCode))
+	for i, val := range body.NewServiceCode {
+		if val == nil {
+			v.NewServiceCode[i] = nil
+			continue
+		}
+		v.NewServiceCode[i] = unmarshalServicePlacementResponseBodyToHighbayServicePlacement(val)
 	}
 	v.PulseStreams = make([]*highbay.StudioPulseStream, len(body.PulseStreams))
 	for i, val := range body.PulseStreams {
@@ -43775,6 +45848,9 @@ func ValidateRefreshStoryResponseBody(body *RefreshStoryResponseBody) (err error
 	if body.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
 	}
@@ -43807,6 +45883,13 @@ func ValidateRefreshStoryResponseBody(body *RefreshStoryResponseBody) (err error
 	for _, e := range body.Diagnostics {
 		if e != nil {
 			if err2 := validateStudioDesignDiagnosticResponseBody(e, "body.diagnostics[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := validateServicePlacementResponseBody(e, "body.service_placements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -43840,6 +45923,9 @@ func ValidateGetStoryRefreshResponseBody(body *GetStoryRefreshResponseBody) (err
 	if body.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
 	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
 	if body.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
 	}
@@ -43872,6 +45958,13 @@ func ValidateGetStoryRefreshResponseBody(body *GetStoryRefreshResponseBody) (err
 	for _, e := range body.Diagnostics {
 		if e != nil {
 			if err2 := validateStudioDesignDiagnosticResponseBody(e, "body.diagnostics[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := validateServicePlacementResponseBody(e, "body.service_placements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -45808,6 +47901,13 @@ func ValidateGetTestWriterAssignmentResponseBody(body *GetTestWriterAssignmentRe
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Work.Kind()) {
+			case "startup":
+				actual, _ := body.Work.AsStartup()
+				if actual != nil {
+					if err2 := validateServiceStartupAssignmentResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "assigned":
 				actual, _ := body.Work.AsAssigned()
 				if actual != nil {
@@ -45880,8 +47980,8 @@ func ValidateGetTestWriterAssignmentResponseBody(body *GetTestWriterAssignmentRe
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(*e == "get_test_writer_assignment" || *e == "report_tests_finished" || *e == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			if !(*e == "get_test_writer_assignment" || *e == "propose_service_startup" || *e == "report_tests_finished" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 			}
 		}
 	}
@@ -45916,6 +48016,13 @@ func ValidateReportTestsFinishedResponseBody(body *ReportTestsFinishedResponseBo
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Work.Kind()) {
+			case "startup":
+				actual, _ := body.Work.AsStartup()
+				if actual != nil {
+					if err2 := validateServiceStartupAssignmentResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "assigned":
 				actual, _ := body.Work.AsAssigned()
 				if actual != nil {
@@ -45988,8 +48095,8 @@ func ValidateReportTestsFinishedResponseBody(body *ReportTestsFinishedResponseBo
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(*e == "get_test_writer_assignment" || *e == "report_tests_finished" || *e == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			if !(*e == "get_test_writer_assignment" || *e == "propose_service_startup" || *e == "report_tests_finished" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 			}
 		}
 	}
@@ -46230,6 +48337,16 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -46298,6 +48415,16 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -46372,6 +48499,16 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -46440,6 +48577,16 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -46514,6 +48661,16 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -46582,6 +48739,16 @@ func ValidateCheckBuildWorkingCopyResponseBody(body *CheckBuildWorkingCopyRespon
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -46968,6 +49135,16 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -47189,6 +49366,81 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateProposeServiceStartupResponseBody runs the validations defined on
+// ProposeServiceStartupResponseBody
+func ValidateProposeServiceStartupResponseBody(body *ProposeServiceStartupResponseBody) (err error) {
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *body.Version, "^[0-9a-f]{32}$"))
+	}
+	if body.State != nil {
+		if !(*body.State == "awaiting_review" || *body.State == "approved") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"awaiting_review", "approved"}))
+		}
+	}
+	return
+}
+
+// ValidateApproveServiceStartupResponseBody runs the validations defined on
+// ApproveServiceStartupResponseBody
+func ValidateApproveServiceStartupResponseBody(body *ApproveServiceStartupResponseBody) (err error) {
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if body.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
+	}
+	if body.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
+	}
+	if body.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if body.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if body.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *body.Version, "^[0-9a-f]{32}$"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	for _, v := range body.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.development_sources[key]", "[*]"))
+			}
+		}
+	}
+	if body.Setup != nil {
+		if err2 := validateServiceStartupSetupResponseBody(body.Setup, "body.setup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -47389,6 +49641,9 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.ServiceContracts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "body"))
 	}
+	if body.NewServiceCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("new_service_code", "body"))
+	}
 	if body.PulseStreams == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("pulse_streams", "body"))
 	}
@@ -47521,6 +49776,13 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	for _, e := range body.ServiceContracts {
 		if e != nil {
 			if err2 := validateStudioServiceContractResponseBody(e, "body.service_contracts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.NewServiceCode {
+		if e != nil {
+			if err2 := validateServicePlacementResponseBody(e, "body.new_service_code[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -51564,6 +53826,30 @@ func ValidateRefreshStoryUnprocessableResponseBody(body *RefreshStoryUnprocessab
 	return
 }
 
+// ValidateRefreshStoryNotImplementedResponseBody runs the validations defined
+// on RefreshStoryNotImplementedResponseBody
+func ValidateRefreshStoryNotImplementedResponseBody(body *RefreshStoryNotImplementedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateRefreshStoryUnavailableResponseBody runs the validations defined on
 // RefreshStoryUnavailableResponseBody
 func ValidateRefreshStoryUnavailableResponseBody(body *RefreshStoryUnavailableResponseBody) (err error) {
@@ -51663,6 +53949,30 @@ func ValidateUpdateDraftUnprocessableResponseBody(body *UpdateDraftUnprocessable
 // ValidateUpdateDraftConflictResponseBody runs the validations defined on
 // UpdateDraftConflictResponseBody
 func ValidateUpdateDraftConflictResponseBody(body *UpdateDraftConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateUpdateDraftNotImplementedResponseBody runs the validations defined
+// on UpdateDraftNotImplementedResponseBody
+func ValidateUpdateDraftNotImplementedResponseBody(body *UpdateDraftNotImplementedResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -51896,6 +54206,26 @@ func ValidateSendTeamMessageForbiddenResponseBody(body *SendTeamMessageForbidden
 	}
 	if body.Fault == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSendTeamMessageAnswerNotRecordedResponseBody runs the validations
+// defined on SendTeamMessageAnswerNotRecordedResponseBody
+func ValidateSendTeamMessageAnswerNotRecordedResponseBody(body *SendTeamMessageAnswerNotRecordedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.PostedMessage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("posted_message", "body"))
+	}
+	if body.PostedMessage != nil {
+		if err2 := validateTeamMessageResponseBody(body.PostedMessage, "body.posted_message"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -57699,6 +60029,174 @@ func ValidateRunChecksAgainForbiddenResponseBody(body *RunChecksAgainForbiddenRe
 	return
 }
 
+// ValidateProposeServiceStartupConflictResponseBody runs the validations
+// defined on ProposeServiceStartupConflictResponseBody
+func ValidateProposeServiceStartupConflictResponseBody(body *ProposeServiceStartupConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateProposeServiceStartupUnprocessableResponseBody runs the validations
+// defined on ProposeServiceStartupUnprocessableResponseBody
+func ValidateProposeServiceStartupUnprocessableResponseBody(body *ProposeServiceStartupUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateProposeServiceStartupUnavailableResponseBody runs the validations
+// defined on ProposeServiceStartupUnavailableResponseBody
+func ValidateProposeServiceStartupUnavailableResponseBody(body *ProposeServiceStartupUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateProposeServiceStartupForbiddenResponseBody runs the validations
+// defined on ProposeServiceStartupForbiddenResponseBody
+func ValidateProposeServiceStartupForbiddenResponseBody(body *ProposeServiceStartupForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveServiceStartupConflictResponseBody runs the validations
+// defined on ApproveServiceStartupConflictResponseBody
+func ValidateApproveServiceStartupConflictResponseBody(body *ApproveServiceStartupConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveServiceStartupUnavailableResponseBody runs the validations
+// defined on ApproveServiceStartupUnavailableResponseBody
+func ValidateApproveServiceStartupUnavailableResponseBody(body *ApproveServiceStartupUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateApproveServiceStartupForbiddenResponseBody runs the validations
+// defined on ApproveServiceStartupForbiddenResponseBody
+func ValidateApproveServiceStartupForbiddenResponseBody(body *ApproveServiceStartupForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateReviewVerificationNotFoundResponseBody runs the validations defined
 // on ReviewVerificationNotFoundResponseBody
 func ValidateReviewVerificationNotFoundResponseBody(body *ReviewVerificationNotFoundResponseBody) (err error) {
@@ -63246,8 +65744,8 @@ func ValidateVerificationScenariosResponseBody(body *VerificationScenariosRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "suite" || *body.Stage == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"suite", "report"}))
+		if !(*body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"startup", "suite", "report"}))
 		}
 	}
 	if body.ScenarioTotal != nil {
@@ -63268,8 +65766,8 @@ func validateVerificationScenariosResponseBody(body *VerificationScenariosRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", path))
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "suite" || *body.Stage == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"suite", "report"}))
+		if !(*body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"startup", "suite", "report"}))
 		}
 	}
 	if body.ScenarioTotal != nil {
@@ -63519,8 +66017,18 @@ func ValidateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 		}
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, "body.startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -63544,8 +66052,143 @@ func validateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 		}
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, path+".startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerificationStartupFailureResponseBody runs the validations defined
+// on VerificationStartupFailure
+func ValidateVerificationStartupFailureResponseBody(body *VerificationStartupFailureResponseBody) (err error) {
+	if body.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if body.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if body.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if body.Resource != nil {
+		if utf8.RuneCountInString(*body.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
+		}
+	}
+	if body.ResourceKind != nil {
+		if !(*body.ResourceKind == "service" || *body.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *body.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if body.Cause != nil {
+		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *body.ScenarioTotal, 0, true))
+		}
+	}
+	return
+}
+
+// validateVerificationStartupFailureResponseBody checks
+// VerificationStartupFailure and reports errors using the path supplied by its
+// caller
+func validateVerificationStartupFailureResponseBody(body *VerificationStartupFailureResponseBody, path string) (err error) {
+	if body.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", path))
+	}
+	if body.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", path))
+	}
+	if body.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", path))
+	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", path))
+	}
+	if body.Resource != nil {
+		if utf8.RuneCountInString(*body.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".resource", *body.Resource, utf8.RuneCountInString(*body.Resource), 1, true))
+		}
+	}
+	if body.ResourceKind != nil {
+		if !(*body.ResourceKind == "service" || *body.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".resource_kind", *body.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if body.Cause != nil {
+		if !(*body.Cause == "container_engine_unavailable" || *body.Cause == "port_refused" || *body.Cause == "readiness_timeout" || *body.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".cause", *body.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".scenario_total", *body.ScenarioTotal, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateSuiteRuntimeUpdateResponseBody runs the validations defined on
+// SuiteRuntimeUpdate
+func ValidateSuiteRuntimeUpdateResponseBody(body *SuiteRuntimeUpdateResponseBody) (err error) {
+	if body.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if body.Current != nil {
+		if utf8.RuneCountInString(*body.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *body.Current, utf8.RuneCountInString(*body.Current), 1, true))
+		}
+	}
+	if body.Required != nil {
+		if utf8.RuneCountInString(*body.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *body.Required, utf8.RuneCountInString(*body.Required), 1, true))
+		}
+	}
+	if body.Recovery != nil {
+		if !(*body.Recovery == "update_suite" || *body.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *body.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return
+}
+
+// validateSuiteRuntimeUpdateResponseBody checks SuiteRuntimeUpdate and reports
+// errors using the path supplied by its caller
+func validateSuiteRuntimeUpdateResponseBody(body *SuiteRuntimeUpdateResponseBody, path string) (err error) {
+	if body.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", path))
+	}
+	if body.Current != nil {
+		if utf8.RuneCountInString(*body.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current", *body.Current, utf8.RuneCountInString(*body.Current), 1, true))
+		}
+	}
+	if body.Required != nil {
+		if utf8.RuneCountInString(*body.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".required", *body.Required, utf8.RuneCountInString(*body.Required), 1, true))
+		}
+	}
+	if body.Recovery != nil {
+		if !(*body.Recovery == "update_suite" || *body.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".recovery", *body.Recovery, []any{"update_suite", "rebuild"}))
 		}
 	}
 	return
@@ -63970,8 +66613,8 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "generation_outdated" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -64007,8 +66650,8 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "generation_outdated" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -64054,6 +66697,76 @@ func validateClientPackageNamingResponseBody(body *ClientPackageNamingResponseBo
 	}
 	if body.CallingServices == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", path))
+	}
+	return
+}
+
+// ValidateServicePlacementResponseBody runs the validations defined on
+// ServicePlacement
+func ValidateServicePlacementResponseBody(body *ServicePlacementResponseBody) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
+		}
+	}
+	if body.Code != nil {
+		if !(*body.Code == "existing" || *body.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"existing", "new"}))
+		}
+	}
+	return
+}
+
+// validateServicePlacementResponseBody checks ServicePlacement and reports
+// errors using the path supplied by its caller
+func validateServicePlacementResponseBody(body *ServicePlacementResponseBody, path string) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", path))
+	}
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", path))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.ImplementationDir != nil {
+		if utf8.RuneCountInString(*body.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".implementation_dir", *body.ImplementationDir, utf8.RuneCountInString(*body.ImplementationDir), 1, true))
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
+		}
+	}
+	if body.Code != nil {
+		if !(*body.Code == "existing" || *body.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"existing", "new"}))
+		}
 	}
 	return
 }
@@ -67404,6 +70117,16 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -67472,6 +70195,16 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, path+".verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ServiceStartup != nil {
+		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, path+".service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -68113,6 +70846,16 @@ func ValidateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 			}
 		}
 	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, "body.startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -68190,6 +70933,16 @@ func validateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 			}
 		}
 	}
+	if body.StartupFailure != nil {
+		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, path+".startup_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -68255,6 +71008,940 @@ func validateVerificationFailureResponseBody(body *VerificationFailureResponseBo
 		if utf8.RuneCountInString(*body.Reason) > 240 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 240, false))
 		}
+	}
+	return
+}
+
+// ValidateServiceStartupStatusResponseBody runs the validations defined on
+// ServiceStartupStatus
+func ValidateServiceStartupStatusResponseBody(body *ServiceStartupStatusResponseBody) (err error) {
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "first_review":
+				actual, _ := body.Progress.AsFirstReview()
+				if actual != nil {
+					if err2 := validateServiceStartupFirstReviewResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update_review":
+				actual, _ := body.Progress.AsUpdateReview()
+				if actual != nil {
+					if err2 := validateServiceStartupUpdateReviewResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "approved":
+				actual, _ := body.Progress.AsApproved()
+				if actual != nil {
+					if err2 := validateServiceStartupApprovedResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateServiceStartupStatusResponseBody checks ServiceStartupStatus and
+// reports errors using the path supplied by its caller
+func validateServiceStartupStatusResponseBody(body *ServiceStartupStatusResponseBody, path string) (err error) {
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", path))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "first_review":
+				actual, _ := body.Progress.AsFirstReview()
+				if actual != nil {
+					if err2 := validateServiceStartupFirstReviewResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update_review":
+				actual, _ := body.Progress.AsUpdateReview()
+				if actual != nil {
+					if err2 := validateServiceStartupUpdateReviewResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "approved":
+				actual, _ := body.Progress.AsApproved()
+				if actual != nil {
+					if err2 := validateServiceStartupApprovedResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateServiceStartupFirstReviewResponseBody runs the validations defined
+// on ServiceStartupFirstReview
+func ValidateServiceStartupFirstReviewResponseBody(body *ServiceStartupFirstReviewResponseBody) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if body.Proposal != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Proposal, "body.proposal"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateServiceStartupFirstReviewResponseBody checks
+// ServiceStartupFirstReview and reports errors using the path supplied by its
+// caller
+func validateServiceStartupFirstReviewResponseBody(body *ServiceStartupFirstReviewResponseBody, path string) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", path))
+	}
+	if body.Proposal != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Proposal, path+".proposal"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupReviewResponseBody runs the validations defined on
+// ServiceStartupReview
+func ValidateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponseBody) (err error) {
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if body.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
+	}
+	if body.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
+	}
+	if body.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if body.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if body.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *body.Version, "^[0-9a-f]{32}$"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	for _, v := range body.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.development_sources[key]", "[*]"))
+			}
+		}
+	}
+	if body.Setup != nil {
+		if err2 := validateServiceStartupSetupResponseBody(body.Setup, "body.setup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateServiceStartupReviewResponseBody checks ServiceStartupReview and
+// reports errors using the path supplied by its caller
+func validateServiceStartupReviewResponseBody(body *ServiceStartupReviewResponseBody, path string) (err error) {
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", path))
+	}
+	if body.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", path))
+	}
+	if body.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", path))
+	}
+	if body.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", path))
+	}
+	if body.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", path))
+	}
+	if body.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".version", *body.Version, "^[0-9a-f]{32}$"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	for _, v := range body.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".development_sources[key]", "[*]"))
+			}
+		}
+	}
+	if body.Setup != nil {
+		if err2 := validateServiceStartupSetupResponseBody(body.Setup, path+".setup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupSetupResponseBody runs the validations defined on
+// ServiceStartupSetup
+func ValidateServiceStartupSetupResponseBody(body *ServiceStartupSetupResponseBody) (err error) {
+	if body.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "body"))
+	}
+	if body.Dependencies == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependencies", "body"))
+	}
+	if len(body.Services) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.services", body.Services, len(body.Services), 1, true))
+	}
+	for _, v := range body.Services {
+		if v != nil {
+			if err2 := validateServiceLaunchResponseBody(v, "body.services[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range body.Dependencies {
+		if v != nil {
+			if err2 := validateLocalDependencyLaunchResponseBody(v, "body.dependencies[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateServiceStartupSetupResponseBody checks ServiceStartupSetup and
+// reports errors using the path supplied by its caller
+func validateServiceStartupSetupResponseBody(body *ServiceStartupSetupResponseBody, path string) (err error) {
+	if body.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", path))
+	}
+	if body.Dependencies == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependencies", path))
+	}
+	if len(body.Services) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".services", body.Services, len(body.Services), 1, true))
+	}
+	for _, v := range body.Services {
+		if v != nil {
+			if err2 := validateServiceLaunchResponseBody(v, path+".services[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range body.Dependencies {
+		if v != nil {
+			if err2 := validateLocalDependencyLaunchResponseBody(v, path+".dependencies[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateServiceLaunchResponseBody runs the validations defined on
+// ServiceLaunch
+func ValidateServiceLaunchResponseBody(body *ServiceLaunchResponseBody) (err error) {
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if body.Listeners == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listeners", "body"))
+	}
+	if body.Readiness == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("readiness", "body"))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, "body.args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, "body.env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Listeners) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", body.Listeners, len(body.Listeners), 1, true))
+	}
+	if len(body.Listeners) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", body.Listeners, len(body.Listeners), 2, false))
+	}
+	for _, e := range body.Listeners {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.listeners", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "http" || *e == "grpc") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listeners[*]", *e, []any{"http", "grpc"}))
+			}
+		}
+	}
+	if body.Readiness != nil {
+		if err2 := validateStartupReadinessResponseBody(body.Readiness, "body.readiness"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationResponseBody(e, "body.sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateServiceLaunchResponseBody checks ServiceLaunch and reports errors
+// using the path supplied by its caller
+func validateServiceLaunchResponseBody(body *ServiceLaunchResponseBody, path string) (err error) {
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", path))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", path))
+	}
+	if body.Listeners == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listeners", path))
+	}
+	if body.Readiness == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("readiness", path))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, path+".args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, path+".env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Listeners) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".listeners", body.Listeners, len(body.Listeners), 1, true))
+	}
+	if len(body.Listeners) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".listeners", body.Listeners, len(body.Listeners), 2, false))
+	}
+	for _, e := range body.Listeners {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".listeners", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "http" || *e == "grpc") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".listeners[*]", *e, []any{"http", "grpc"}))
+			}
+		}
+	}
+	if body.Readiness != nil {
+		if err2 := validateStartupReadinessResponseBody(body.Readiness, path+".readiness"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationResponseBody(e, path+".sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStartupValuePartResponseBody runs the validations defined on
+// StartupValuePart
+func ValidateStartupValuePartResponseBody(body *StartupValuePartResponseBody) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Source != nil {
+
+		if err2 := body.Source.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Source.Kind()) {
+			case "service_address":
+				actual, _ := body.Source.AsServiceAddress()
+				if actual != nil {
+					if err2 := validateStartupServiceAddressResponseBody(actual, "body.source.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_address":
+				actual, _ := body.Source.AsDependencyAddress()
+				if actual != nil {
+					if err2 := validateStartupDependencyAddressResponseBody(actual, "body.source.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateStartupValuePartResponseBody checks StartupValuePart and reports
+// errors using the path supplied by its caller
+func validateStartupValuePartResponseBody(body *StartupValuePartResponseBody, path string) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
+	}
+	if body.Source != nil {
+
+		if err2 := body.Source.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Source.Kind()) {
+			case "service_address":
+				actual, _ := body.Source.AsServiceAddress()
+				if actual != nil {
+					if err2 := validateStartupServiceAddressResponseBody(actual, path+".source.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_address":
+				actual, _ := body.Source.AsDependencyAddress()
+				if actual != nil {
+					if err2 := validateStartupDependencyAddressResponseBody(actual, path+".source.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateStartupServiceAddressResponseBody runs the validations defined on
+// StartupServiceAddress
+func ValidateStartupServiceAddressResponseBody(body *StartupServiceAddressResponseBody) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if body.Listener != nil {
+		if !(*body.Listener == "http" || *body.Listener == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", *body.Listener, []any{"http", "grpc"}))
+		}
+	}
+	if body.Format != nil {
+		if !(*body.Format == "address" || *body.Format == "host" || *body.Format == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", *body.Format, []any{"address", "host", "port"}))
+		}
+	}
+	return
+}
+
+// validateStartupServiceAddressResponseBody checks StartupServiceAddress and
+// reports errors using the path supplied by its caller
+func validateStartupServiceAddressResponseBody(body *StartupServiceAddressResponseBody, path string) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", path))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", path))
+	}
+	if body.Listener != nil {
+		if !(*body.Listener == "http" || *body.Listener == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".listener", *body.Listener, []any{"http", "grpc"}))
+		}
+	}
+	if body.Format != nil {
+		if !(*body.Format == "address" || *body.Format == "host" || *body.Format == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".format", *body.Format, []any{"address", "host", "port"}))
+		}
+	}
+	return
+}
+
+// ValidateStartupDependencyAddressResponseBody runs the validations defined on
+// StartupDependencyAddress
+func ValidateStartupDependencyAddressResponseBody(body *StartupDependencyAddressResponseBody) (err error) {
+	if body.DependencyKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependency_key", "body"))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if body.Format != nil {
+		if !(*body.Format == "address" || *body.Format == "host" || *body.Format == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", *body.Format, []any{"address", "host", "port"}))
+		}
+	}
+	return
+}
+
+// validateStartupDependencyAddressResponseBody checks StartupDependencyAddress
+// and reports errors using the path supplied by its caller
+func validateStartupDependencyAddressResponseBody(body *StartupDependencyAddressResponseBody, path string) (err error) {
+	if body.DependencyKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependency_key", path))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", path))
+	}
+	if body.Format != nil {
+		if !(*body.Format == "address" || *body.Format == "host" || *body.Format == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".format", *body.Format, []any{"address", "host", "port"}))
+		}
+	}
+	return
+}
+
+// ValidateStartupReadinessResponseBody runs the validations defined on
+// StartupReadiness
+func ValidateStartupReadinessResponseBody(body *StartupReadinessResponseBody) (err error) {
+	if body.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if body.Listener != nil {
+		if !(*body.Listener == "http" || *body.Listener == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", *body.Listener, []any{"http", "grpc"}))
+		}
+	}
+	if body.Check != nil {
+
+		if err2 := body.Check.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+
+	}
+	return
+}
+
+// validateStartupReadinessResponseBody checks StartupReadiness and reports
+// errors using the path supplied by its caller
+func validateStartupReadinessResponseBody(body *StartupReadinessResponseBody, path string) (err error) {
+	if body.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", path))
+	}
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", path))
+	}
+	if body.Listener != nil {
+		if !(*body.Listener == "http" || *body.Listener == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".listener", *body.Listener, []any{"http", "grpc"}))
+		}
+	}
+	if body.Check != nil {
+
+		if err2 := body.Check.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+
+	}
+	return
+}
+
+// ValidateStartupCitationResponseBody runs the validations defined on
+// StartupCitation
+func ValidateStartupCitationResponseBody(body *StartupCitationResponseBody) (err error) {
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if body.Section == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("section", "body"))
+	}
+	if body.File != nil {
+		if utf8.RuneCountInString(*body.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", *body.File, utf8.RuneCountInString(*body.File), 1, true))
+		}
+	}
+	if body.Section != nil {
+		if utf8.RuneCountInString(*body.Section) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.section", *body.Section, utf8.RuneCountInString(*body.Section), 1, true))
+		}
+	}
+	return
+}
+
+// validateStartupCitationResponseBody checks StartupCitation and reports
+// errors using the path supplied by its caller
+func validateStartupCitationResponseBody(body *StartupCitationResponseBody, path string) (err error) {
+	if body.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", path))
+	}
+	if body.Section == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("section", path))
+	}
+	if body.File != nil {
+		if utf8.RuneCountInString(*body.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".file", *body.File, utf8.RuneCountInString(*body.File), 1, true))
+		}
+	}
+	if body.Section != nil {
+		if utf8.RuneCountInString(*body.Section) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".section", *body.Section, utf8.RuneCountInString(*body.Section), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateLocalDependencyLaunchResponseBody runs the validations defined on
+// LocalDependencyLaunch
+func ValidateLocalDependencyLaunchResponseBody(body *LocalDependencyLaunchResponseBody) (err error) {
+	if body.Image == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("image", "body"))
+	}
+	if body.Port == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("port", "body"))
+	}
+	if body.DataDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data_dir", "body"))
+	}
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if body.Image != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	}
+	if body.Port != nil {
+		if *body.Port < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", *body.Port, 1, true))
+		}
+		if *body.Port > 65535 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", *body.Port, 65535, false))
+		}
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, "body.args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, "body.env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationResponseBody(e, "body.sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateLocalDependencyLaunchResponseBody checks LocalDependencyLaunch and
+// reports errors using the path supplied by its caller
+func validateLocalDependencyLaunchResponseBody(body *LocalDependencyLaunchResponseBody, path string) (err error) {
+	if body.Image == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("image", path))
+	}
+	if body.Port == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("port", path))
+	}
+	if body.DataDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data_dir", path))
+	}
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", path))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", path))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
+	}
+	if body.Image != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", *body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	}
+	if body.Port != nil {
+		if *body.Port < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".port", *body.Port, 1, true))
+		}
+		if *body.Port > 65535 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".port", *body.Port, 65535, false))
+		}
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, path+".args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartResponseBody(e, path+".env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationResponseBody(e, path+".sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateServiceStartupUpdateReviewResponseBody runs the validations defined
+// on ServiceStartupUpdateReview
+func ValidateServiceStartupUpdateReviewResponseBody(body *ServiceStartupUpdateReviewResponseBody) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if body.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", "body"))
+	}
+	if body.Proposal != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Proposal, "body.proposal"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Previous != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Previous, "body.previous"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.previous_approved_at", *body.PreviousApprovedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateServiceStartupUpdateReviewResponseBody checks
+// ServiceStartupUpdateReview and reports errors using the path supplied by its
+// caller
+func validateServiceStartupUpdateReviewResponseBody(body *ServiceStartupUpdateReviewResponseBody, path string) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", path))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", path))
+	}
+	if body.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", path))
+	}
+	if body.Proposal != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Proposal, path+".proposal"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Previous != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Previous, path+".previous"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".previous_approved_at", *body.PreviousApprovedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateServiceStartupApprovedResponseBody runs the validations defined on
+// ServiceStartupApproved
+func ValidateServiceStartupApprovedResponseBody(body *ServiceStartupApprovedResponseBody) (err error) {
+	if body.Review == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
+	}
+	if body.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", "body"))
+	}
+	if body.Review != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Review, "body.review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *body.ApprovedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateServiceStartupApprovedResponseBody checks ServiceStartupApproved and
+// reports errors using the path supplied by its caller
+func validateServiceStartupApprovedResponseBody(body *ServiceStartupApprovedResponseBody, path string) (err error) {
+	if body.Review == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review", path))
+	}
+	if body.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", path))
+	}
+	if body.Review != nil {
+		if err2 := validateServiceStartupReviewResponseBody(body.Review, path+".review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".approved_at", *body.ApprovedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -71972,6 +75659,70 @@ func validateBuilderReplacedResponseBody(body *BuilderReplacedResponseBody, path
 	return
 }
 
+// ValidateServiceStartupAssignmentResponseBody runs the validations defined on
+// ServiceStartupAssignment
+func ValidateServiceStartupAssignmentResponseBody(body *ServiceStartupAssignmentResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if body.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if body.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
+	}
+	if body.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Commands) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", body.Commands, len(body.Commands), 1, true))
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateServiceStartupAssignmentResponseBody checks ServiceStartupAssignment
+// and reports errors using the path supplied by its caller
+func validateServiceStartupAssignmentResponseBody(body *ServiceStartupAssignmentResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", path))
+	}
+	if body.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", path))
+	}
+	if body.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", path))
+	}
+	if body.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.Commands) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".commands", body.Commands, len(body.Commands), 1, true))
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateTestWriterAssignedResponseBody runs the validations defined on
 // TestWriterAssigned
 func ValidateTestWriterAssignedResponseBody(body *TestWriterAssignedResponseBody) (err error) {
@@ -72085,6 +75836,11 @@ func ValidateTestWriterAssignmentResponseBody(body *TestWriterAssignmentResponse
 			}
 		}
 	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -72171,6 +75927,11 @@ func validateTestWriterAssignmentResponseBody(body *TestWriterAssignmentResponse
 			if err2 := validateTestCoverageStatementResponseBody(e, path+".coverage_statements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.RuntimeUpdate != nil {
+		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -78226,6 +81987,528 @@ func ValidateAgreementPlacementCurrentTargetRequestBody(body *AgreementPlacement
 // by its caller
 func validateAgreementPlacementCurrentTargetRequestBody(body *AgreementPlacementCurrentTargetRequestBody, path string) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", body.TargetID, "^[0-9a-f]{32}$"))
+	return
+}
+
+// ValidateServiceStartupSetupRequestBody runs the validations defined on
+// ServiceStartupSetup
+func ValidateServiceStartupSetupRequestBody(body *ServiceStartupSetupRequestBody) (err error) {
+	if body.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "body"))
+	}
+	if body.Dependencies == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependencies", "body"))
+	}
+	if len(body.Services) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.services", body.Services, len(body.Services), 1, true))
+	}
+	for _, v := range body.Services {
+		if v != nil {
+			if err2 := validateServiceLaunchRequestBody(v, "body.services[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range body.Dependencies {
+		if v != nil {
+			if err2 := validateLocalDependencyLaunchRequestBody(v, "body.dependencies[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateServiceStartupSetupRequestBody checks ServiceStartupSetup and
+// reports errors using the path supplied by its caller
+func validateServiceStartupSetupRequestBody(body *ServiceStartupSetupRequestBody, path string) (err error) {
+	if body.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", path))
+	}
+	if body.Dependencies == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependencies", path))
+	}
+	if len(body.Services) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".services", body.Services, len(body.Services), 1, true))
+	}
+	for _, v := range body.Services {
+		if v != nil {
+			if err2 := validateServiceLaunchRequestBody(v, path+".services[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range body.Dependencies {
+		if v != nil {
+			if err2 := validateLocalDependencyLaunchRequestBody(v, path+".dependencies[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateServiceLaunchRequestBody runs the validations defined on
+// ServiceLaunch
+func ValidateServiceLaunchRequestBody(body *ServiceLaunchRequestBody) (err error) {
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if body.Listeners == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listeners", "body"))
+	}
+	if body.Readiness == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("readiness", "body"))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, "body.args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, "body.env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Listeners) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", body.Listeners, len(body.Listeners), 1, true))
+	}
+	if len(body.Listeners) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", body.Listeners, len(body.Listeners), 2, false))
+	}
+	for _, e := range body.Listeners {
+		if !(e == "http" || e == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listeners[*]", e, []any{"http", "grpc"}))
+		}
+	}
+	if body.Readiness != nil {
+		if err2 := validateStartupReadinessRequestBody(body.Readiness, "body.readiness"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationRequestBody(e, "body.sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateServiceLaunchRequestBody checks ServiceLaunch and reports errors
+// using the path supplied by its caller
+func validateServiceLaunchRequestBody(body *ServiceLaunchRequestBody, path string) (err error) {
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", path))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", path))
+	}
+	if body.Listeners == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listeners", path))
+	}
+	if body.Readiness == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("readiness", path))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, path+".args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, path+".env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Listeners) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".listeners", body.Listeners, len(body.Listeners), 1, true))
+	}
+	if len(body.Listeners) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".listeners", body.Listeners, len(body.Listeners), 2, false))
+	}
+	for _, e := range body.Listeners {
+		if !(e == "http" || e == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".listeners[*]", e, []any{"http", "grpc"}))
+		}
+	}
+	if body.Readiness != nil {
+		if err2 := validateStartupReadinessRequestBody(body.Readiness, path+".readiness"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationRequestBody(e, path+".sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStartupValuePartRequestBody runs the validations defined on
+// StartupValuePart
+func ValidateStartupValuePartRequestBody(body *StartupValuePartRequestBody) (err error) {
+	if body.Source.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+
+	if err2 := body.Source.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(body.Source.Kind()) {
+		case "service_address":
+			actual, _ := body.Source.AsServiceAddress()
+			if actual != nil {
+				if err2 := validateStartupServiceAddressRequestBody(actual, "body.source.value"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "dependency_address":
+			actual, _ := body.Source.AsDependencyAddress()
+			if actual != nil {
+				if err2 := validateStartupDependencyAddressRequestBody(actual, "body.source.value"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return
+}
+
+// validateStartupValuePartRequestBody checks StartupValuePart and reports
+// errors using the path supplied by its caller
+func validateStartupValuePartRequestBody(body *StartupValuePartRequestBody, path string) (err error) {
+	if body.Source.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
+	}
+
+	if err2 := body.Source.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(body.Source.Kind()) {
+		case "service_address":
+			actual, _ := body.Source.AsServiceAddress()
+			if actual != nil {
+				if err2 := validateStartupServiceAddressRequestBody(actual, path+".source.value"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "dependency_address":
+			actual, _ := body.Source.AsDependencyAddress()
+			if actual != nil {
+				if err2 := validateStartupDependencyAddressRequestBody(actual, path+".source.value"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return
+}
+
+// ValidateStartupServiceAddressRequestBody runs the validations defined on
+// StartupServiceAddress
+func ValidateStartupServiceAddressRequestBody(body *StartupServiceAddressRequestBody) (err error) {
+	if !(body.Listener == "http" || body.Listener == "grpc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", body.Listener, []any{"http", "grpc"}))
+	}
+	if !(body.Format == "address" || body.Format == "host" || body.Format == "port") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", body.Format, []any{"address", "host", "port"}))
+	}
+	return
+}
+
+// validateStartupServiceAddressRequestBody checks StartupServiceAddress and
+// reports errors using the path supplied by its caller
+func validateStartupServiceAddressRequestBody(body *StartupServiceAddressRequestBody, path string) (err error) {
+	if !(body.Listener == "http" || body.Listener == "grpc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".listener", body.Listener, []any{"http", "grpc"}))
+	}
+	if !(body.Format == "address" || body.Format == "host" || body.Format == "port") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".format", body.Format, []any{"address", "host", "port"}))
+	}
+	return
+}
+
+// ValidateStartupDependencyAddressRequestBody runs the validations defined on
+// StartupDependencyAddress
+func ValidateStartupDependencyAddressRequestBody(body *StartupDependencyAddressRequestBody) (err error) {
+	if !(body.Format == "address" || body.Format == "host" || body.Format == "port") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", body.Format, []any{"address", "host", "port"}))
+	}
+	return
+}
+
+// validateStartupDependencyAddressRequestBody checks StartupDependencyAddress
+// and reports errors using the path supplied by its caller
+func validateStartupDependencyAddressRequestBody(body *StartupDependencyAddressRequestBody, path string) (err error) {
+	if !(body.Format == "address" || body.Format == "host" || body.Format == "port") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".format", body.Format, []any{"address", "host", "port"}))
+	}
+	return
+}
+
+// ValidateStartupReadinessRequestBody runs the validations defined on
+// StartupReadiness
+func ValidateStartupReadinessRequestBody(body *StartupReadinessRequestBody) (err error) {
+	if body.Check.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if !(body.Listener == "http" || body.Listener == "grpc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", body.Listener, []any{"http", "grpc"}))
+	}
+
+	if err2 := body.Check.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	}
+
+	return
+}
+
+// validateStartupReadinessRequestBody checks StartupReadiness and reports
+// errors using the path supplied by its caller
+func validateStartupReadinessRequestBody(body *StartupReadinessRequestBody, path string) (err error) {
+	if body.Check.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", path))
+	}
+	if !(body.Listener == "http" || body.Listener == "grpc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".listener", body.Listener, []any{"http", "grpc"}))
+	}
+
+	if err2 := body.Check.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	}
+
+	return
+}
+
+// ValidateStartupCitationRequestBody runs the validations defined on
+// StartupCitation
+func ValidateStartupCitationRequestBody(body *StartupCitationRequestBody) (err error) {
+	if utf8.RuneCountInString(body.File) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", body.File, utf8.RuneCountInString(body.File), 1, true))
+	}
+	if utf8.RuneCountInString(body.Section) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.section", body.Section, utf8.RuneCountInString(body.Section), 1, true))
+	}
+	return
+}
+
+// validateStartupCitationRequestBody checks StartupCitation and reports errors
+// using the path supplied by its caller
+func validateStartupCitationRequestBody(body *StartupCitationRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.File) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".file", body.File, utf8.RuneCountInString(body.File), 1, true))
+	}
+	if utf8.RuneCountInString(body.Section) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".section", body.Section, utf8.RuneCountInString(body.Section), 1, true))
+	}
+	return
+}
+
+// ValidateLocalDependencyLaunchRequestBody runs the validations defined on
+// LocalDependencyLaunch
+func ValidateLocalDependencyLaunchRequestBody(body *LocalDependencyLaunchRequestBody) (err error) {
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.image", body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	if body.Port < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", body.Port, 1, true))
+	}
+	if body.Port > 65535 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", body.Port, 65535, false))
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, "body.args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, "body.env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationRequestBody(e, "body.sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateLocalDependencyLaunchRequestBody checks LocalDependencyLaunch and
+// reports errors using the path supplied by its caller
+func validateLocalDependencyLaunchRequestBody(body *LocalDependencyLaunchRequestBody, path string) (err error) {
+	if body.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", path))
+	}
+	if body.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", path))
+	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".image", body.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	if body.Port < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".port", body.Port, 1, true))
+	}
+	if body.Port > 65535 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".port", body.Port, 65535, false))
+	}
+	for _, e := range body.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".args", "[*]"))
+		}
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".args[*]", e, len(e), 1, true))
+		}
+		for _, e := range e {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".args[*]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, path+".args[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	for _, v := range body.Env {
+		if len(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".env[key]", v, len(v), 1, true))
+		}
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError(path+".env[key]", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateStartupValuePartRequestBody(e, path+".env[key][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateStartupCitationRequestBody(e, path+".sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 

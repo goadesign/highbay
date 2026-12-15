@@ -58,7 +58,7 @@ func (c *ControlPlane) submitEarlyAgreementReview(
 	default:
 		return nil, genhighbay.MakeConflict(errors.New("a different report was already accepted for the waived review"))
 	}
-	return c.skepticOutcomeAfterReview(principal)
+	return c.currentSkepticOutcomeLocked(principal)
 }
 
 // carryEarlyReviewToProposal applies the same observations to the draft's own

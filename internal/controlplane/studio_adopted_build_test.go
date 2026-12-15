@@ -3,12 +3,16 @@
 package controlplane
 
 import (
+	"errors"
 	"maps"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -19,7 +23,10 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/verify/candidate"
+	"github.com/goadesign/highbay/verify/suite"
 )
 
 const shopInventoryFixture = `{"shop":{"service_package":"gen/shop","composition":"highbay",
@@ -58,30 +65,41 @@ func TestCommittedServicePackagesKeepThePublishedBytes(t *testing.T) {
 	_, publishErr := genpublish.Publish(t.Context(), root, map[string][]byte{
 		command:                               []byte("package main\n\nfunc main() {}\n"),
 		"services/orders/dependencies_gen.go": []byte("package orders\n"),
+		importguard.InventoryPath: []byte(`{"orders":{
+			"service_package":"gen/orders","composition":"highbay",
+			"implementation_dir":"services/orders","command_dir":"services/orders/cmd/orders",
+			"generated":[],"clients":[]
+		}}`),
 	})
 	require.NoError(t, root.Close())
 	require.NoError(t, publishErr)
 	require.NoError(t, initCommittedFixtureGit(repo))
 	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	// The new design replaces Orders. The pinned publication still tells
+	// Highbay who owns the repository's command.
+	contracts := map[string]string{"refunds": "example.com/orders/gen/refunds"}
 	project, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit,
-		&designeval.SystemEvaluation{ServicePackages: map[string]string{"orders": "example.com/orders/gen/orders"}})
+		&designeval.SystemEvaluation{ServicePackages: contracts})
 	require.NoError(t, err)
 	assert.True(t, project.Managed["orders"])
+	locations, _, issues := designeval.ResolveProjectServiceLocations(contracts, project)
+	assert.Empty(t, issues)
+	assert.Equal(t, importguard.HighbayServiceLocation("refunds"), locations["refunds"])
 
 	staged := t.TempDir()
 	require.NoError(t, exportCommitToDir(t.Context(), repo, commit, staged))
 	stageRoot, err := os.OpenRoot(staged)
 	require.NoError(t, err)
 	defer func() { assert.NoError(t, stageRoot.Close()) }()
-	managed, err := genpublish.ManagedServiceCommands(stageRoot)
+	managed, _, err := genpublish.ServiceOwnership(stageRoot)
 	require.NoError(t, err)
 	assert.True(t, managed["orders"], "Build must preserve the same committed digests as proposal evaluation")
 }
 
 // adoptedStudioBuildProject commits a C4 design and its existing application
 // before the Architect proposes a change. Verification already has a suite.
-func adoptedStudioBuildProject(t *testing.T) (
+func adoptedStudioBuildProject(t *testing.T, configure ...func(*Options)) (
 	string, *ControlPlane, map[string]string, map[string]string, string,
 ) {
 	t.Helper()
@@ -91,6 +109,9 @@ func adoptedStudioBuildProject(t *testing.T) (
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.BuildCacheDir = testmodule.CompilerCache(t)
 		opts.Verification = &VerificationConfig{RunsDir: t.TempDir()}
+		for _, set := range configure {
+			set(opts)
+		}
 	})
 	cp.studioGenerate = nil
 	files, _, _, module := studioTwoServiceDesign(t)
@@ -142,7 +163,7 @@ type Service = beta.Service
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(repo, root)
 	require.NoError(t, err)
-	generated, err := cp.evaluator.GenerateRepository(t.Context(), root,
+	generated, _, err := cp.evaluator.GenerateRepository(t.Context(), root,
 		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)})
 	require.NoError(t, err)
 	_, err = genpublish.Publish(t.Context(), root, generated)
@@ -153,6 +174,158 @@ type Service = beta.Service
 	productionBuildGit(t, repo, "commit", "-m", "Adopt the running service")
 	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	return repo, cp, files, manifests, project
+}
+
+// TestAdoptionSeedsTestModuleBeforeFirstBuild follows the saved browser brief
+// through the Architect's draft, Agreement, the first Build and Tester delivery.
+func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	repo, cp, files, _, _ := adoptedStudioBuildProject(t, func(opts *Options) {
+		opts.Verification = nil
+		opts.ObserveWorkspace = ObserveLocalWorkspace
+		opts.HighbayVersion = testmodule.UXPreviewHighbayVersion
+	})
+	productionBuildGit(t, repo, "rm", "-r", "--", "eval")
+	productionBuildGit(t, repo, "commit", "-m", "Adopt the system before adding a test module")
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	user := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	tester := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
+
+	brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		SubmissionKey: "7d6baf82-52cf-433c-afe4-3ccc7c0562e5",
+		Brief:         "Describe where the service reports accepted pings.",
+		Attachments:   []*genhighbay.TeamMessageAttachment{},
+		Commit:        genhighbay.RepositoryCommit(base),
+	})
+	require.NoError(t, err)
+	require.EventuallyWithT(t, func(probe *assert.CollectT) {
+		workspace, err := cp.GetWorkspace(user)
+		if assert.NoError(probe, err) && assert.NotNil(probe, workspace.Adoption) {
+			assert.Equal(probe, "send_request", string(workspace.Adoption.NextAction))
+		}
+	}, 60*time.Second, 100*time.Millisecond)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+
+	const occupied = "eval/README.md"
+	writeWorkspaceFiles(t, repo, map[string]string{occupied: "This package belongs to the project."})
+	_, err = cp.UpdateDraft(guide)
+	assertRefusalSays(t, err, "unprocessable", "Move that path aside and commit the change")
+	preserved, err := os.ReadFile(filepath.Join(repo, occupied))
+	require.NoError(t, err)
+	assert.Equal(t, "This package belongs to the project.", string(preserved))
+	require.NoError(t, os.Remove(filepath.Join(repo, occupied)))
+	require.NoError(t, os.Remove(filepath.Join(repo, "eval")))
+
+	draft, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	seedModule, err := os.ReadFile(filepath.Join(draft.DraftFolder, "eval", "go.mod"))
+	require.NoError(t, err)
+	assert.Contains(t, string(seedModule), "module example.com/studiobuild/eval")
+	assert.NoDirExists(t, filepath.Join(repo, "eval"))
+	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	const spec = "docs/design/alpha.md"
+	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{
+		spec: files[spec] + "\nThe dashboard reports accepted pings.\n",
+	})
+
+	refresh, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	if refresh.State == "running" {
+		require.EventuallyWithT(t, func(probe *assert.CollectT) {
+			var readErr error
+			refresh, readErr = cp.GetStoryRefresh(guide)
+			if assert.NoError(probe, readErr) {
+				assert.NotEqual(probe, "running", refresh.State)
+			}
+		}, 90*time.Second, 100*time.Millisecond)
+	}
+	require.Equal(t, "succeeded", refresh.State, "%+v", refresh.Diagnostics)
+	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID: brief.ChangeID, StoryRefreshOpID: refresh.OpID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary:            "Describe how the dashboard reports accepted pings.",
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1AnalysisExample{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	_, err = cp.SubmitDesignReview(asCaller(studioOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: proposed.ChangeID, ReviewedRevision: proposed.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
+		Answers: map[string]string{}, Examples: proposed.Examples,
+	})
+	require.NoError(t, err)
+	assert.NoDirExists(t, filepath.Join(repo, "eval"))
+	// The first Build uses the saved seed even after the draft is edited again.
+	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{"eval/go.mod": "not the agreed module"})
+	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	require.NoError(t, err)
+	var setupState genhighbay.BuildSetupState
+	require.Eventually(t, func() bool {
+		view, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: agreed.ChangeID})
+		if err != nil {
+			return false
+		}
+		started, ok := view.Build.AsStarted()
+		if !ok || started.TargetProgress == nil {
+			return false
+		}
+		setupState = started.TargetProgress.Setup.Progress
+		return setupState.Kind() == genhighbay.BuildSetupStateKindReady ||
+			setupState.Kind() == genhighbay.BuildSetupStateKindStopped
+	}, 90*time.Second, 100*time.Millisecond)
+	stopped, _ := setupState.AsStopped()
+	require.Equal(t, genhighbay.BuildSetupStateKindReady, setupState.Kind(), "Build setup stopped: %+v", stopped)
+	outcome, err := cp.GetTestWriterAssignment(tester)
+	require.NoError(t, err)
+	startup, ok := outcome.Work.AsStartup()
+	require.True(t, ok, "Tester got %s", outcome.Work.Kind())
+	assert.Equal(t, "services/alpha-api/cmd/run", startup.Commands["alpha"])
+	published, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, "eval/go.mod")
+	require.NoError(t, err)
+	require.True(t, found)
+	resolved, err := cp.cards.readDraftSuiteCommit(t.Context(), loadChange(t, cp, agreed.ChangeID).designCommit)
+	require.NoError(t, err)
+	assert.Equal(t, resolved["eval/go.mod"], string(published))
+	assert.Contains(t, string(published), "module example.com/studiobuild/eval")
+	assert.NoDirExists(t, filepath.Join(repo, "eval"))
+
+	// Submitting the startup proposal releases the ordinary test assignment
+	// while the owner reviews the setup. Preparation must use the same base.
+	setup := suite.LaunchSetup{Services: make(map[string]suite.ServiceLaunch, len(startup.Commands))}
+	for service, command := range startup.Commands {
+		address := suite.LaunchEndpoint{
+			Service: service, Listener: suite.HTTPListener, Format: suite.EndpointAddress,
+		}
+		setup.Services[service] = suite.ServiceLaunch{
+			Env:       map[string]suite.LaunchValue{"HTTP_ADDR": {{Endpoint: &address}}},
+			Listeners: []suite.ListenerKind{suite.HTTPListener},
+			Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+			Sources:   []suite.StartupCitation{{File: path.Join(command, "main.go"), Section: "main"}},
+		}
+	}
+	_, err = cp.ProposeServiceStartup(tester, &genhighbay.ProposeServiceStartupPayload{
+		TargetID: startup.TargetID, Setup: launchSetupResult(setup),
+	})
+	require.NoError(t, err)
+	after, err := cp.GetTestWriterAssignment(tester)
+	require.NoError(t, err)
+	assigned, ok := after.Work.AsAssigned()
+	require.True(t, ok, "Tester got %s after proposing startup: %v", after.Work.Kind(), mustOpenBuildFile(t, cp).TestWriter.Findings)
+	assert.FileExists(t, filepath.Join(assigned.Assignment.WorkingFolder, "eval", "design", "story_tests.go"))
 }
 
 // TestBuildAdoptedServiceKeepsExistingMain runs real contract generation and
@@ -187,20 +360,22 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		_, err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, files, &unresolved, nil)
+		err := cp.resolveProposalServices(t.Context(), repo, "", ambiguous, &unresolved)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
+		diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 		readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
-			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, unresolved.Diagnostics, "", nil)
+			revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
-		assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
-		assert.NotContains(t, readiness.Blockers[0].Message, second)
-		assert.NotContains(t, readiness.Blockers[0].Message, "service_location")
-		assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
+		assert.Equal(t, "alpha", derefStr(readiness.Blockers[0].TargetKey))
+		locationAt := slices.IndexFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 			return d.Code == "service_location" && derefStr(d.TargetKey) == "alpha" && strings.Contains(d.Message, second)
-		}))
+		})
+		require.GreaterOrEqual(t, locationAt, 0)
+		assert.Equal(t, unresolved.Diagnostics[locationAt].Message, readiness.Blockers[0].Message,
+			"the blocker carries the evaluator's message unchanged")
 
 		chosen := maps.Clone(files)
 		const model = "diagram/model/model.go"
@@ -211,7 +386,7 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
-		_, err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, chosen, resolved, nil)
+		err = cp.resolveProposalServices(t.Context(), repo, "", ambiguous, resolved)
 		require.NoError(t, err)
 		assert.Equal(t, second, resolved.ServiceLocations["alpha"].Command)
 		readiness = computeStudioAgreementReadiness(storedRevision{systemEval: resolved},
@@ -231,7 +406,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		})
 		unresolved := *evaluated
 		unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-		_, err := cp.resolveProposalServices(t.Context(), repo, "", indirect, files, &unresolved, nil)
+		err := cp.resolveProposalServices(t.Context(), repo, "", indirect, &unresolved)
 		require.NoError(t, err)
 		assert.NotContains(t, unresolved.ServiceLocations, "alpha")
 
@@ -244,13 +419,13 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, designeval.OutcomeFailed, resolved.Outcome, "%+v", resolved.Diagnostics)
-		_, err = cp.resolveProposalServices(t.Context(), repo, "", indirect, chosen, resolved, nil)
+		err = cp.resolveProposalServices(t.Context(), repo, "", indirect, resolved)
 		require.NoError(t, err)
 		assert.Equal(t, importguard.ServiceLocation{
 			Composition: importguard.ProjectComposition, Implementation: implementation, Command: "services/alpha-api/cmd/run",
 		}, resolved.ServiceLocations["alpha"])
 	})
-	_, err = cp.resolveProposalServices(t.Context(), repo, "", project, files, evaluated, nil)
+	err = cp.resolveProposalServices(t.Context(), repo, "", project, evaluated)
 	require.NoError(t, err)
 	require.Contains(t, evaluated.ServiceLocations, "alpha")
 	require.Contains(t, evaluated.ServiceLocations, "beta")
@@ -349,10 +524,10 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 	})
 }
 
-// TestBuildAdoptedProjectAddsNewService proves that an adopted repository can
-// get a Highbay-owned command for a service absent from its agreed baseline.
+// TestBuildAdoptedProjectAddsNewService follows a hand-committed contract
+// through Refresh, Agreement, and a project-owned Builder command.
 func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
-	repo, cp, baseline, manifests, project := adoptedStudioBuildProject(t)
+	repo, cp, baseline, _, _ := adoptedStudioBuildProject(t)
 	files := buildMinimalStudioDesign([]string{"alpha", "beta", "gamma"})
 	delete(files, "services/alpha/design/design.go")
 	files["services/alpha-api/design/design.go"] = baseline["services/alpha-api/design/design.go"]
@@ -377,21 +552,53 @@ func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
 		"Alpha recorded item", "Gamma recorded item").Replace(strings.TrimSuffix(gammaFlow, flowEnd))
 	files[stories] = strings.TrimSuffix(files[stories], flowEnd) + "\tFlow(" + gammaFlow + flowEnd
 
-	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
-		Authored: files, Manifests: manifests,
+	// A manually committed service already exists in the design. Its unrelated
+	// implementation has no contract link, and an Architect can mistype its path.
+	files["services/gamma-api/old.go"] = "package gamma\n"
+	writeWorkspaceFiles(t, repo, files)
+	productionBuildGit(t, repo, append([]string{"add", "--"}, slices.Sorted(maps.Keys(files))...)...)
+	productionBuildGit(t, repo, "commit", "-m", "Commit the service design before its command")
+	readDraftForTest(t, cp)
+	guide := asCaller(studioOwner, CallerGuide)
+	user := asCaller(studioOwner, CallerUser)
+	missing := mustRefreshStory(t, cp, guide)
+	assert.True(t, slices.ContainsFunc(missing.Diagnostics, func(diag *genhighbay.StudioDesignDiagnostic) bool {
+		return diag.Code == "service_location" && derefStr(diag.TargetKey) == "gamma" &&
+			strings.Contains(diag.Message, "services/alpha-api/cmd/run")
+	}))
+
+	const implementation = "services/gama-api"
+	const command = implementation + "/cmd/run"
+	files[model] = strings.Replace(files[model], `Key("gamma")`,
+		`Key("gamma")
+		Prop("implementationPackage", "`+implementation+`")
+		Prop("commandPackage", "`+command+`")`, 1)
+	files[stories] = strings.Replace(files[stories], `Expect("Gamma recorded item")`,
+		`Expect("Gamma records the item submitted to its new command")`, 1)
+	writeWorkspaceFiles(t, missing.DraftFolder, map[string]string{model: files[model], stories: files[stories]})
+	refreshed := mustRefreshStory(t, cp, guide)
+	assert.Contains(t, refreshed.ServicePlacements, &genhighbay.ServicePlacement{
+		ServiceKey: "gamma", ImplementationDir: implementation, CommandDir: new(command), Code: "new",
+	})
+	assert.Contains(t, refreshed.ServicePlacements, &genhighbay.ServicePlacement{
+		ServiceKey: "alpha", ImplementationDir: "services/alpha-api",
+		CommandDir: new("services/alpha-api/cmd/run"), Code: "existing",
+	})
+	card, err := proposeWithBriefFixture(t, cp, guide, "Build the new service", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-new-service", StoryRefreshOpID: refreshed.OpID, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
-	require.Equal(t, designeval.OutcomeSucceeded, evaluated.Outcome, "%+v", evaluated.Diagnostics)
-	previous, err := cp.resolveProposalServices(t.Context(), repo, "", project, files, evaluated, nil)
+	proposal, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 	require.NoError(t, err)
-	require.NotNil(t, previous)
-	require.NotNil(t, previous.evaluation)
-	assert.Equal(t, importguard.HighbayServiceLocation("gamma"), evaluated.ServiceLocations["gamma"])
-	assert.Equal(t, importguard.ProjectComposition, evaluated.ServiceLocations["alpha"].Composition)
-
-	files["go.sum"] = manifests["go.sum"]
-	card := confirmStudioChange(t, cp, "chg-new-service", project, files, manifests["go.mod"], evaluated.DesignDeps, evaluated)
-	started, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
+	assert.Equal(t, []*genhighbay.ServicePlacement{{
+		ServiceKey: "gamma", ImplementationDir: implementation, CommandDir: new(command), Code: "new",
+	}}, proposal.NewServiceCode)
+	card, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
@@ -405,30 +612,55 @@ func TestBuildAdoptedProjectAddsNewService(t *testing.T) {
 	assignment, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	require.NotNil(t, assignment.ImplementationDir)
-	assert.Equal(t, "services/gamma", *assignment.ImplementationDir)
-	assert.Nil(t, assignment.WritableCommandDir)
-	assert.Equal(t, []string{
-		"services/gamma/cmd/gamma/main.go",
-		"services/gamma/dependencies_gen.go",
-	}, assignment.HighbayGeneratedFiles)
-	assert.FileExists(t, filepath.Join(assignment.WorkingFolder, "services/gamma/cmd/gamma/main.go"))
+	assert.Equal(t, implementation, *assignment.ImplementationDir)
+	require.NotNil(t, assignment.WritableCommandDir)
+	assert.Equal(t, command, *assignment.WritableCommandDir)
+	assert.Empty(t, assignment.HighbayGeneratedFiles)
+	assert.NoFileExists(t, filepath.Join(assignment.WorkingFolder, command, "main.go"))
+	assert.NoFileExists(t, filepath.Join(assignment.WorkingFolder, implementation, "dependencies_gen.go"))
+	assert.NoFileExists(t, filepath.Join(assignment.WorkingFolder, "services/gamma/cmd/gamma/main.go"))
+	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{
+		implementation + "/service.go": `package gamma
+import "context"
+type Service struct{}
+func (Service) Ping(_ context.Context, text string) (string, error) { return text, nil }
+`,
+		command + "/main.go": `package main
+import (
+	contracts "example.com/studiobuild/gen/gamma"
+	"example.com/studiobuild/` + implementation + `"
+)
+func main() { var _ contracts.Service = gamma.Service{} }
+`,
+	})
+	buildDir := t.TempDir()
+	env, err := exec.CommandContext(t.Context(), "go", "env", "GOROOT", "GOMODCACHE").Output()
+	require.NoError(t, err)
+	settings := strings.Split(strings.TrimSpace(string(env)), "\n")
+	require.Len(t, settings, 2)
+	binary := filepath.Join(buildDir, "gamma")
+	require.NoError(t, candidate.BuildModule(t.Context(), candidate.BuildSpec{
+		SourceDir: assignment.WorkingFolder, ModuleDir: assignment.WorkingFolder,
+		Package: "./" + command, Out: binary, GOROOT: settings[0], ModCache: settings[1],
+		BuildCacheDir: testmodule.CompilerCache(t), WorkDir: buildDir, LogFile: filepath.Join(buildDir, "build.log"),
+	}, func(cmd *exec.Cmd) error {
+		run, stop := procgroup.Run(cmd, syscall.SIGKILL, time.Second, time.Second)
+		return errors.Join(run, stop)
+	}))
+	assert.FileExists(t, binary)
 
-	// The owner commits the design but drops the Build without taking its
-	// generated command. Refresh must still recognize gamma as unfinished.
-	writeWorkspaceFiles(t, repo, files)
-	productionBuildGit(t, repo, append([]string{"add", "--"}, slices.Sorted(maps.Keys(files))...)...)
-	productionBuildGit(t, repo, "commit", "-m", "Record the new service design only")
+	// A person can keep the placement in the design and drop the Build
+	// without bringing its Builder's package into the project.
+	writeWorkspaceFiles(t, repo, map[string]string{model: files[model]})
+	productionBuildGit(t, repo, "add", "--", model)
+	productionBuildGit(t, repo, "commit", "-m", "Record the agreed service placement only")
 	_, err = cp.DropBuild(asCaller(studioOwner, CallerUser), &genhighbay.DropBuildPayload{
 		ChangeID: card.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
 	})
 	require.NoError(t, err)
 	readDraftForTest(t, cp)
-	refreshed := mustRefreshStory(t, cp, asCaller(studioOwner, CallerGuide))
-	draft, err := cp.adoptStoryRefresh(Principal{ID: studioOwner}, *refreshed.OpID)
-	require.NoError(t, err)
-	require.NotNil(t, draft.systemEval)
-	assert.Equal(t, importguard.HighbayServiceLocation("gamma"), draft.systemEval.ServiceLocations["gamma"])
-	assert.Equal(t, evaluated.ServiceLocations["alpha"], draft.systemEval.ServiceLocations["alpha"])
+	afterDrop := mustRefreshStory(t, cp, guide)
+	assert.Equal(t, refreshed.ServicePlacements, afterDrop.ServicePlacements)
 }
 
 // TestAdoptedProposalRejectsUnlinkedExistingService exercises both a usable
@@ -456,24 +688,23 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			commit := commitStudioMutation(t, repo, project, scenario.branch, mutations)
 			unresolved := *evaluated
 			unresolved.Diagnostics = slices.Clone(evaluated.Diagnostics)
-			previous, err := cp.resolveProposalServices(t.Context(), repo, "", commit, files, &unresolved, nil)
+			err := cp.resolveProposalServices(t.Context(), repo, "", commit, &unresolved)
 			require.NoError(t, err)
 			assert.NotContains(t, unresolved.ServiceLocations, "beta")
+			diagnostics := studioPersonDiagnostics(unresolved.Diagnostics, nil, unfinishedFlowKeysOf(&unresolved))
 			readiness := computeStudioAgreementReadiness(storedRevision{systemEval: &unresolved},
-				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, unresolved.Diagnostics, "", nil)
+				revisionDecisionAssessment{}, nil, nil, storyRefreshStateSucceeded, diagnostics, "", nil)
 			assert.Equal(t, "blocked", readiness.State)
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
 			assert.Equal(t, "beta", derefStr(readiness.Blockers[0].TargetKey))
-			assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
-			assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
+			locationAt := slices.IndexFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 				return d.Code == "service_location" && derefStr(d.TargetKey) == "beta" &&
 					strings.Contains(d.Message, "no committed implementation found")
-			}))
-			require.NotNil(t, previous)
-			require.NotEmpty(t, previous.design.commit)
-			evaluatedBaseline := previous.evaluation != nil && previous.evaluation.Outcome != designeval.OutcomeFailed
-			assert.Equal(t, !scenario.authoredOnly, evaluatedBaseline)
+			})
+			require.GreaterOrEqual(t, locationAt, 0)
+			assert.Equal(t, unresolved.Diagnostics[locationAt].Message, readiness.Blockers[0].Message,
+				"the blocker carries the evaluator's message unchanged")
 		})
 	}
 
@@ -498,9 +729,65 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		require.Equal(t, started.OpID, result.OpID)
 		require.Equal(t, storyRefreshStateFailed, result.State)
 		require.NotNil(t, result.Diagnostic)
-		assert.Equal(t, "gen/highbay_manifest.json was written by an earlier Highbay version without file digests. "+
-			"Move it outside the project and keep your service commands and dependency files in place. "+
-			"If the manifest is tracked, commit its removal before retrying.", *result.Diagnostic)
+		assert.Contains(t, *result.Diagnostic, "Run highbay gen in the project folder once")
+		assert.Contains(t, *result.Diagnostic, "call update_draft and refresh_story")
+	})
+
+	t.Run("old inventory recovery reaches the person and the Architect", func(t *testing.T) {
+		// A draft pins the project commit when it is first materialized.
+		// Start with a fresh workspace so this operation reads this inventory.
+		repo, cp, _, _, _ := adoptedStudioBuildProject(t)
+		currentInventory, err := os.ReadFile(filepath.Join(repo, importguard.InventoryPath))
+		require.NoError(t, err)
+		writeWorkspaceFiles(t, repo, map[string]string{
+			importguard.InventoryPath: `{"alpha":{"service_package":"gen/alpha","generated":[],"clients":[]}}`,
+		})
+		productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
+		productionBuildGit(t, repo, "commit", "-m", "Record the earlier service inventory")
+		card := saveProposedCardFixture(t, cp, studioOwner, "older-inventory", "Add refunds", studioCP1Analysis())
+		before, provenance := readDraftForTest(t, cp)
+		guide := asCaller(studioOwner, CallerGuide)
+		started, err := cp.RefreshStory(guide)
+		require.NoError(t, err)
+		require.NotNil(t, started.OpID)
+		var result *genhighbay.StoryRefresh
+		require.EventuallyWithT(t, func(collect *assert.CollectT) {
+			refreshed, err := cp.GetStoryRefresh(guide)
+			if assert.NoError(collect, err) && assert.NotNil(collect, refreshed) {
+				result = refreshed
+				assert.Contains(collect, []string{storyRefreshStateFailed, storyRefreshStateSucceeded}, result.State)
+			}
+		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
+		require.Equal(t, started.OpID, result.OpID)
+		require.Equal(t, storyRefreshStateFailed, result.State)
+		assert.Contains(t, derefStr(result.Diagnostic), "Tell the person to run the command and commit it. Do not run it yourself.")
+		assert.Contains(t, derefStr(result.Diagnostic), "call update_draft and refresh_story")
+		proposal, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerSkeptic),
+			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, storyRefreshStateFailed, proposal.RefreshState)
+		assert.Contains(t, proposal.Diagnostics, &genhighbay.StudioDesignDiagnostic{
+			Code: "generation_outdated", Message: *result.Diagnostic,
+		})
+
+		// The person commits the regenerated inventory while the Architect has
+		// an unsaved specification edit in the draft.
+		const doc = "docs/design/alpha.md"
+		edited := before[doc] + "\nRecord which gateway received the call.\n"
+		writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), map[string]string{doc: edited})
+		writeWorkspaceFiles(t, repo, map[string]string{importguard.InventoryPath: string(currentInventory)})
+		productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
+		productionBuildGit(t, repo, "commit", "-m", "Publish the current service inventory")
+		updated, err := cp.UpdateDraft(guide)
+		require.NoError(t, err)
+		require.Empty(t, updated.ToCorrect)
+		refreshed := mustRefreshStory(t, cp, guide)
+		assert.True(t, slices.ContainsFunc(refreshed.ServicePlacements, func(p *genhighbay.ServicePlacement) bool {
+			return p.ServiceKey == "alpha" && derefStr(p.CommandDir) == "services/alpha-api/cmd/run"
+		}))
+		after, next := readDraftForTest(t, cp)
+		assert.Equal(t, provenance.Start, next.Start)
+		assert.Equal(t, edited, after[doc])
 	})
 }
 

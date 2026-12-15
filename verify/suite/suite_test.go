@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/eval"
 
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
@@ -206,9 +207,10 @@ func TestRunDescribesTheSuiteWithoutBinaries(t *testing.T) {
 	var d Declaration
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &d))
 	assert.Equal(t, Declaration{
-		ID:          "starter",
-		Environment: "sim",
-		Scenarios:   []DeclaredScenario{{ID: "smoke", Tags: []string{"smoke"}}, {ID: "hidden", Tags: []string{"holdout"}}},
+		ID:             "starter",
+		Environment:    "sim",
+		Scenarios:      []DeclaredScenario{{ID: "smoke", Tags: []string{"smoke"}}, {ID: "hidden", Tags: []string{"holdout"}}},
+		HighbayVersion: new(buildversion.Current()),
 	}, d)
 }
 

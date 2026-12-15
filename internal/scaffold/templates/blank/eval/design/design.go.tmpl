@@ -4,7 +4,9 @@ package design
 import (
 	_ "[[.Module]]/design"
 
+[[ if not .Adopted -]]
 	goaaidsl "goa.design/goa-ai/dsl"
+[[ end -]]
 	. "goa.design/goa-ai/eval/dsl"
 	"goa.design/goa/v3/dsl"
 )
@@ -12,9 +14,10 @@ import (
 var _ = Suite("[[.Name]]_acceptance", func() {
 	dsl.Description("Checks that the system starts and runs its designed workflows.")
 	dsl.Timeout("1m")
-
+[[ if not .Adopted ]]
 	Scenario("starts_and_listens", func() {
 		dsl.Description("Starts the service and waits for its generated readiness endpoint.")
 		goaaidsl.Tags("repair")
 	})
+[[ end -]]
 })

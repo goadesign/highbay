@@ -7,6 +7,7 @@ import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
+import { startupAttention } from "../domain/service-startup";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles } from "../domain/roles";
 import type {
   PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
@@ -91,7 +92,12 @@ export function NeedsYouTray({
   const prevCountRef = useRef<number | null>(null);
   const suppressCloseFocusRef = useRef(false);
   const trayContentRef = useRef<HTMLDivElement>(null);
-  const reviewCount = waiting.length;
+  const buildTarget = build?.target_progress;
+  const startup = buildTarget === undefined ? undefined : startupAttention(
+    buildTarget.phase, buildTarget.paused, buildTarget.service_startup, buildTarget.verification?.latest_attempt,
+  );
+  const startupNeedsYou = startup?.kind === "review" || (startup?.kind === "blocked" && startup.canRetry);
+  const reviewCount = waiting.length + (startupNeedsYou ? 1 : 0);
   const orderedWaiting = useOpenListOrder(open, waiting, waitingRequestKey);
 
   function closeForAction() {
@@ -380,6 +386,22 @@ export function NeedsYouTray({
                     </li>
                   );
                 })}
+                {startupNeedsYou ? (
+                  <li className="needs-you-tray-row">
+                    <WorkspaceLink address={{ kind: "build", focus: "service-startup" }} onNavigate={(next) => {
+                      closeForAction();
+                      onNavigate(next);
+                    }}>
+                      <div className="needs-you-tray-copy">
+                        <div className="needs-you-tray-meta">
+                          <Badge variant="warning">Build</Badge>
+                          <strong>{startup.kind === "review" ? "Review service startup" : "Retry service startup"}</strong>
+                        </div>
+                      </div>
+                      <Icon name="chevron" />
+                    </WorkspaceLink>
+                  </li>
+                ) : null}
               </ul>
             ) : null}
             {unreadable.length === 0 ? null : (

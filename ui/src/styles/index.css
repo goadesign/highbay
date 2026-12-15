@@ -22,6 +22,7 @@
 @import "./project.css" layer(layouts);
 @import "./delivery.css" layer(layouts);
 @import "./build.css" layer(layouts);
+@import "./service-startup.css" layer(layouts);
 @import "./verdict.css" layer(layouts);
 @import "./team.css" layer(layouts);
 @import "./live-work.css" layer(layouts);

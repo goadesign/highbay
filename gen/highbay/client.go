@@ -109,6 +109,8 @@ type Client struct {
 	VerifyBuildTargetEndpoint           goa.Endpoint
 	ListTargetVerificationsEndpoint     goa.Endpoint
 	RunChecksAgainEndpoint              goa.Endpoint
+	ProposeServiceStartupEndpoint       goa.Endpoint
+	ApproveServiceStartupEndpoint       goa.Endpoint
 	ReviewVerificationEndpoint          goa.Endpoint
 	GetRepositoryDocumentEndpoint       goa.Endpoint
 	GetStudioSnapshotEndpoint           goa.Endpoint
@@ -132,7 +134,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -228,6 +230,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		VerifyBuildTargetEndpoint:           verifyBuildTarget,
 		ListTargetVerificationsEndpoint:     listTargetVerifications,
 		RunChecksAgainEndpoint:              runChecksAgain,
+		ProposeServiceStartupEndpoint:       proposeServiceStartup,
+		ApproveServiceStartupEndpoint:       approveServiceStartup,
 		ReviewVerificationEndpoint:          reviewVerification,
 		GetRepositoryDocumentEndpoint:       getRepositoryDocument,
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
@@ -691,6 +695,7 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 // RefreshStory calls the "refresh_story" endpoint of the "highbay" service.
 // RefreshStory may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
+//   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -721,6 +726,7 @@ func (c *Client) GetStoryRefresh(ctx context.Context) (res *StoryRefresh, err er
 // UpdateDraft may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): Highbay could not read what the update needs; the message names the file or folder. The project folder holds no go.mod, so there is no draft (run init_project or create go.mod), or was replaced after startup; the draft is a link or a file rather than a folder, its .gitignore lacks Highbay's draft marker, or its made-from list is missing; the draft or its made-from list changed while Highbay was first making the draft; the go.mod of the draft or of the project folder is missing, or a go.mod, go.sum or design file there is not a regular file, cannot be read or is not valid UTF-8; or a design file in the project's current commit cannot be parsed as Go or is a link. The guide corrects a file of its draft and asks the user to correct one of the project folder or of its commit, then calls update_draft again.
 //   - "conflict" (type *goa.ServiceError): The project's commit, the draft, the project's go.mod, go.sum or design files, or the draft's made-from list changed while Highbay prepared the update. Highbay brought no change into the draft; call update_draft again.
+//   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -764,8 +770,9 @@ func (c *Client) GetTeamConversation(ctx context.Context) (res *TeamConversation
 // service.
 // SendTeamMessage may return the following errors:
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, accept the message in Chorus, or start the addressed design agent.
+//   - "answer_not_recorded" (type *UnrecordedPersonAnswer): Chorus accepted the reply to a person question, but Highbay could not save it as the answer.
 //   - "not_found" (type *goa.ServiceError): A revise_answers context names a change_id with no Change Card.
-//   - "conflict" (type *goa.ServiceError): A revise_answers context names a request_revision that is not the change's latest revision (the waiting proposal's, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.
+//   - "conflict" (type *goa.ServiceError): The person question was already answered or was closed during this send. A revise_answers context may also name a request_revision that is not the change's latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.
 //   - "unprocessable" (type *goa.ServiceError): Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1781,6 +1788,39 @@ func (c *Client) RunChecksAgain(ctx context.Context, p *RunChecksAgainPayload) (
 		return
 	}
 	return ires.(*BuildTargetProgress), nil
+}
+
+// ProposeServiceStartup calls the "propose_service_startup" endpoint of the
+// "highbay" service.
+// ProposeServiceStartup may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The target changed or has no project-owned service commands.
+//   - "unprocessable" (type *goa.ServiceError): The setup does not match the assigned services, a binding is invalid, a cited file is missing from the target commit, or none of an entry's cited files names its development variable.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read the committed source or save the proposal.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ProposeServiceStartup(ctx context.Context, p *ProposeServiceStartupPayload) (res *ServiceStartupSubmission, err error) {
+	var ires any
+	ires, err = c.ProposeServiceStartupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ServiceStartupSubmission), nil
+}
+
+// ApproveServiceStartup calls the "approve_service_startup" endpoint of the
+// "highbay" service.
+// ApproveServiceStartup may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The target or proposal has changed. Open the current review before approving.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the approved setup.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ApproveServiceStartup(ctx context.Context, p *ApproveServiceStartupPayload) (res *ServiceStartupReview, err error) {
+	var ires any
+	ires, err = c.ApproveServiceStartupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ServiceStartupReview), nil
 }
 
 // ReviewVerification calls the "review_verification" endpoint of the "highbay"

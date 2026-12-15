@@ -1,6 +1,8 @@
 package scaffold
 
 import (
+	"github.com/goadesign/highbay/internal/buildversion"
+
 	"context"
 	"errors"
 	"go/format"
@@ -41,19 +43,19 @@ func TestValidVersionAcceptsOnlyExactVersions(t *testing.T) {
 		"v1.2":               false,
 		"1.2.3":              false,
 	} {
-		assert.Equal(t, want, ValidVersion(v), v)
+		assert.Equal(t, want, buildversion.ValidVersion(v), v)
 	}
 }
 
 func TestHighbayVersionReadsHighbayModuleFromStandaloneAndEmbeddedBuildInfo(t *testing.T) {
-	assert.Equal(t, "", HighbayVersion(nil))
-	assert.Equal(t, published, HighbayVersion(&debug.BuildInfo{
+	assert.Equal(t, "", buildversion.ModuleVersion(nil))
+	assert.Equal(t, published, buildversion.ModuleVersion(&debug.BuildInfo{
 		Main: debug.Module{
 			Path:    highbayModule,
 			Version: published,
 		},
 	}))
-	assert.Equal(t, "", HighbayVersion(&debug.BuildInfo{
+	assert.Equal(t, "", buildversion.ModuleVersion(&debug.BuildInfo{
 		Main: debug.Module{
 			Path:    highbayModule,
 			Version: "(devel)",
@@ -61,7 +63,7 @@ func TestHighbayVersionReadsHighbayModuleFromStandaloneAndEmbeddedBuildInfo(t *t
 	}))
 	// Embedded host application counterexample: Main.Version is the host app's
 	// version (v2.4.1), while Highbay's version lives in Deps.
-	assert.Equal(t, published, HighbayVersion(&debug.BuildInfo{
+	assert.Equal(t, published, buildversion.ModuleVersion(&debug.BuildInfo{
 		Main: debug.Module{
 			Path:    "example.com/host-app",
 			Version: "v2.4.1",
@@ -77,7 +79,7 @@ func TestHighbayVersionReadsHighbayModuleFromStandaloneAndEmbeddedBuildInfo(t *t
 			},
 		},
 	}))
-	assert.Equal(t, "", HighbayVersion(&debug.BuildInfo{
+	assert.Equal(t, "", buildversion.ModuleVersion(&debug.BuildInfo{
 		Main: debug.Module{
 			Path:    "example.com/host-app",
 			Version: "v2.4.1",
@@ -92,7 +94,7 @@ func TestHighbayVersionReadsHighbayModuleFromStandaloneAndEmbeddedBuildInfo(t *t
 			},
 		},
 	}))
-	assert.Equal(t, "v0.2.0", HighbayVersion(&debug.BuildInfo{
+	assert.Equal(t, "v0.2.0", buildversion.ModuleVersion(&debug.BuildInfo{
 		Main: debug.Module{
 			Path:    "example.com/host-app",
 			Version: "v2.4.1",

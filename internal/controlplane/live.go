@@ -72,6 +72,9 @@ type (
 		targetID   string
 		// assembled is true when the launch names this ready target's candidate.
 		assembled bool
+		// usesExistingSuite records that the target has no Tester assigned to
+		// update the suite if its runtime check refuses this launch.
+		usesExistingSuite bool
 	}
 
 	// liveTarget is a started live target and the client(s) bound to it.
@@ -278,6 +281,12 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 			return nil, err
 		}
 	}
+	c.mu.RLock()
+	err = c.checkStartupApproval(verCfg.Plan.Startup)
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
 	env, settings, model, err := c.liveLaunch(verCfg.Plan.Tests == verify.TestsWritten)
 	if err != nil {
 		return nil, err
@@ -332,6 +341,8 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 			if plan.Tests == verify.TestsWritten {
 				summary = fmt.Sprintf("The live test program did not become ready within the configured start timeout (%s). Check the service startup at this commit; otherwise tell the user so the test writer can correct its acceptance package and report again. Then call start_live_target again.", timeout)
 			}
+		case nextGateKey.usesExistingSuite && errors.Is(err, verifyrun.ErrLiveSuiteRuntimeUpdate):
+			summary = verifyrun.RebuildOutdatedSuite
 		}
 		if start := (*verifyrun.LiveStartError)(nil); errors.As(err, &start) {
 			span.AddEvent("live target start failed", trace.WithAttributes(attribute.String("executor_log_tail", start.Detail)))
@@ -424,15 +435,34 @@ func (c *ControlPlane) livePlan(
 		}
 	}
 	c.mu.RUnlock()
+	ready, readinessErr := c.runReadiness(ctx, c.currentWorkspaceDir(), studioBuild, candidateCommit)
+	if readinessErr != nil {
+		if errors.Is(readinessErr, errStartupReviewNeeded) || errors.Is(readinessErr, errSuiteRebuildRequired) {
+			return VerificationConfig{}, livePlanKey{}, genhighbay.MakeConflict(readinessErr)
+		}
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(readinessErr)
+		span.SetStatus(codes.Error, "read service startup and test suite")
+		return VerificationConfig{}, livePlanKey{},
+			genhighbay.MakeLiveTargetUnavailable(errors.New("Highbay could not read the service startup and test suite."))
+	}
 	gateKey := livePlanKey{revision: revision}
 	if hasStudioBuild {
 		gateKey.baseCommit = studioBuild.CurrentBaseCommit()
+		gateKey.usesExistingSuite = studioBuild.existingSuiteCommit() != ""
 		if target := studioBuild.newestAcceptedTarget(); target != nil {
 			gateKey.targetID = target.ID
 			gateKey.assembled = studioBuild.TargetSetup.State == "ready" && studioBuild.AssembledCommit == candidateCommit
 		}
 	}
-	if err == nil && hasStudioBuild && runContractGate {
+	cfg, planErr := c.verificationPlanForTests(
+		ctx, candidateCommit, revision, selection.commit, selection.build.testsBaseCommit(), err,
+	)
+	if planErr != nil {
+		return VerificationConfig{}, livePlanKey{}, planErr
+	}
+	ready.bind(&cfg.Plan)
+	if hasStudioBuild && runContractGate {
 		c.workspaceMu.RLock()
 		gateErr := c.checkStudioCandidateContracts(ctx, c.activeWorkspaceDir, studioBuild, candidateCommit)
 		c.workspaceMu.RUnlock()
@@ -446,10 +476,7 @@ func (c *ControlPlane) livePlan(
 			return VerificationConfig{}, livePlanKey{}, gateErr
 		}
 	}
-	cfg, planErr := c.verificationPlanForTests(
-		ctx, candidateCommit, revision, selection.commit, selection.build.testsBaseCommit(), err,
-	)
-	return cfg, gateKey, planErr
+	return cfg, gateKey, nil
 }
 
 // StopLiveTarget stops the observed candidate. A request for an earlier

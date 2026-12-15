@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/shquote"
 )
@@ -78,7 +79,7 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	}
 	if *version == "" {
 		*version = highbayBuildVersion()
-		if !scaffold.ValidVersion(*version) {
+		if !buildversion.ValidVersion(*version) {
 			return fmt.Errorf("this highbay binary has no exact module version (%q); pass -highbay-version with the exact published version to use", buildVersion())
 		}
 	}
@@ -144,9 +145,5 @@ func buildVersion() string {
 // highbayBuildVersion returns the exact github.com/goadesign/highbay module version
 // from runtime build metadata when available, or "" for development builds.
 func highbayBuildVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return ""
-	}
-	return scaffold.HighbayVersion(info)
+	return buildversion.Current()
 }

@@ -7,6 +7,13 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// An older inventory has a recoverable outcome and provides no ownership data.
+func TestParseInventoryReportsOlderFormat(t *testing.T) {
+	inventory, err := ParseInventory([]byte(`{"intake":{"service_package":"gen/intake","generated":[],"clients":[]}}`))
+	assert.ErrorIs(t, err, ErrServiceLocationsMissing)
+	assert.Nil(t, inventory)
+}
+
 func TestParseInventoryRefusesInvalidPackageOwnership(t *testing.T) {
 	const entry = `{"service_package":"gen/intake","composition":"highbay","implementation_dir":"services/intake","command_dir":"services/intake/cmd/intake","generated":[],"clients":[]}`
 	for _, tc := range []struct {

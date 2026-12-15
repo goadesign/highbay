@@ -1,5 +1,6 @@
 // These tests exercise the failure consumer from both the unmodified generated
 // server contract and authored schemas for additional composition cases.
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import fs from "node:fs";
@@ -3605,6 +3606,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const snapshotBase = {
     model_json: model,
     service_contracts: [],
+    new_service_code: [],
     subject_kind: "proposal",
     change_id: "chg-1",
     request_revision: "rev-1",
@@ -3763,7 +3765,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -5055,6 +5057,60 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   });
 });
 
+test("a posted person reply clears the send draft when saving the answer fails", async () => {
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
+  const role = { role: "builder", handle: "builder-1" };
+  const channel = "#demo";
+  const parent = {
+    id: "#demo:1", target: channel, seq: 1, sender: "builder-1", sender_role: "builder",
+    text: "Which amount is allowed?", mentions: [], sent_at_ms: 1000,
+  };
+  const posted = {
+    id: "#demo:2", target: channel, seq: 2, sender: "you", sender_role: "you",
+    text: "Use $50 maximum.", reply_to: 1, mentions: [], sent_at_ms: 2000,
+  };
+  const team = { team: "demo", channel, roles: [role], recent_messages: [parent] };
+  const body = {
+    name: "answer_not_recorded",
+    message: "Your message was posted to Project channel. Highbay could not save it as the answer.",
+    posted_message: posted,
+  };
+  const generated = generatedConsumer(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
+  assert.equal(generated.ROUTES.send_team_message.decodeFailure(500, body), true);
+  assert.equal(generated.ROUTES.send_team_message.decodeFailure(500, { ...body, posted_message: undefined }), false);
+
+  const sends = [];
+  const controller = createAgentsController({
+    request: async (op, payload) => {
+      assert.equal(op, "send_team_message");
+      sends.push(payload);
+      return { ok: false, kind: "server", status: 500, body, message: body.message };
+    },
+    refresh: async () => true, render: () => {}, canAct: () => true, isSessionActive: () => true,
+  });
+  controller.setChannelReply(parent.seq);
+  controller.setChannelWords(posted.text);
+  await controller.sendChannelMessage();
+  assert.equal(controller.state.channelDraft.words, "");
+  assert.equal(controller.state.channelDraft.replyTo, undefined);
+  assert.equal(controller.state.channelError, body.message);
+  assert.equal(controller.mergedMessages(team).at(-1).id, posted.id);
+  await controller.sendChannelMessage();
+  assert.equal(sends.length, 1, "the channel composer has no draft to resend");
+
+  controller.setChannelWords("My unsent channel note");
+  controller.openAgentMessage(team, role, parent);
+  controller.setAgentMessageWords(role.handle, posted.text);
+  await controller.sendAgentMessage(role);
+  assert.equal(controller.state.agentMessageDrafts.has(role.handle), false);
+  assert.equal(controller.state.channelDraft.words, "My unsent channel note");
+  assert.equal(controller.state.channelError, body.message);
+  assert.equal(controller.state.tab, "channel");
+  assert.equal(controller.state.focusMessageID, posted.id);
+  await controller.sendAgentMessage(role);
+  assert.equal(sends.length, 2, "the Activity composer has no draft to resend");
+});
+
 test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {
   const entry = `
     export { buildDecisionDiagramPreview, findContainingViewKey } from "./src/domain/decision-deltas.ts";
@@ -5376,7 +5432,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
     },
     walkFlows: [],
     onWalk: () => {},
@@ -5734,6 +5790,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     agreed_predecessors: [],
     based_on: [],
     proposal_flow_keys: ["place_order"],
+    new_service_code: [],
     changes: [],
     diagnostics: [],
     decisions: [],
@@ -6993,6 +7050,103 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     "offline BuildView disables pulsing pipeline animation");
 });
 
+test("Verify and Needs you offer the same current service startup action", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { createElement } = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { buildVerifySummary } = bundleChannelModule("src/features/build/build-model.ts");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const { NeedsYouTray } = bundleChannelModule("src/ui/attention.tsx");
+  const { verificationChecklist } = bundleChannelModule("src/features/verdict/verification-model.ts");
+  const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
+  const review = { setup: { services: {}, dependencies: {} } };
+  const approvedAt = "2026-12-12T14:52:00Z";
+  const approved = { state: "approved", review, approved_at: approvedAt };
+  const failure = {
+    state: "not_completed", inputs_current: true, number: 1, failure_reasons: [],
+    startup_failure: { resource: "postgres", resource_kind: "dependency", cause: "container_engine_unavailable", scenario_total: 12 },
+    accepted_at: approvedAt,
+  };
+  const cases = [
+    ["implementing", { state: "first_review", proposal: review }, undefined, false, "Use this setup"],
+    ["implementing", { state: "update_review", proposal: review }, undefined, false, "Use updated setup"],
+    ["verification_blocked", approved, failure, false, "Retry startup"],
+    ["verification_blocked", approved, failure, true, undefined],
+    ["verification_blocked", approved, { ...failure, inputs_current: false }, false, undefined],
+  ];
+  for (const [phase, progress, latest, paused, action] of cases) {
+    const serviceStartup = { progress };
+    const verification = latest === undefined ? undefined : { latest_attempt: latest };
+    const summary = buildVerifySummary(phase, verification, undefined, false, paused, serviceStartup);
+    const tray = renderToStaticMarkup(createElement(NeedsYouTray, {
+      open: false, waiting: [], unreadable: [], roles: [], messages: [],
+      build: { target_progress: { phase, paused, service_startup: serviceStartup, verification } },
+    }));
+    const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
+      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification,
+      onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
+    }));
+    assert.equal(tray.includes('id="highbay-needs-you-toggle"'), action !== undefined, progress.state);
+    assert.equal(detail.includes(">Needs you</span>"), action !== undefined, progress.state);
+    for (const candidate of ["Use this setup", "Use updated setup", "Retry startup"]) {
+      assert.equal(detail.includes(">" + candidate + "</button>"), candidate === action, progress.state);
+    }
+    if (action === "Retry startup") {
+      assert.match(detail, /Run 12 scenarios/);
+      assert.match(detail, /Check what the scenarios prove/);
+      assert.match(detail, new RegExp('dateTime="' + approvedAt + '"'));
+      assert.match(detail, /Ask the Tester for changes/);
+    }
+  }
+  const starting = { type: "running_scenarios", value: { stage: "startup", scenario_total: 3 } };
+  assert.equal(buildVerifySummary("verifying", { latest_attempt: { state: "running", progress: starting } },
+    undefined, false, false, { progress: approved }).summary, "Starting services");
+  assert.equal(verificationChecklist(starting).currentLabel, "Start the services");
+  assert.equal(buildVerifySummary("verification_blocked", undefined, undefined, false, false,
+    { progress: approved }, { recovery: "rebuild", current: "v0.4.0", required: "v0.4.1" }).summary, "Rebuild required");
+  const reviewAddress = { kind: "build", focus: "service-startup" };
+  const url = new URL(workspaceURL(reviewAddress), "http://example.com");
+  assert.deepEqual(structuredClone(addressFromURL(url.search)), reviewAddress);
+});
+
+test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
+  const { compareStartup } = bundleChannelModule("src/domain/service-startup.ts");
+  const value = (kind, input) => [{ source: { kind, value: input } }];
+  const service = (file) => ({
+    env: {}, args: [], listeners: ["http"],
+    readiness: { listener: "http", check: { kind: "http", value: "/healthz" } },
+    sources: [{ file, section: "run" }],
+  });
+  const database = {
+    image: "postgres:17", port: 5432, data_dir: "pg-data", args: [],
+    env: { POSTGRES_DB: value("literal", "incidents") },
+    sources: [{ file: "compose.yaml", section: "postgres" }],
+  };
+  const previous = {
+    commands: { intake: "cmd/intake", archive: "cmd/archive", audit: "cmd/audit" },
+    development_sources: {},
+    source_revisions: { "Makefile": "a", "audit.yaml": "b", "compose.yaml": "c" },
+    setup: {
+      services: { intake: service("Makefile"), archive: service("Makefile"), audit: service("audit.yaml") },
+      dependencies: { postgres: database },
+    },
+  };
+  const next = structuredClone(previous);
+  next.commands.notify = "cmd/notify";
+  next.setup.services.notify = service("Makefile");
+  delete next.setup.services.archive;
+  next.source_revisions["audit.yaml"] = "d";
+  next.setup.dependencies.postgres.env.POSTGRES_DB = value("literal", "incidents, notify");
+  const result = structuredClone(compareStartup(next, previous));
+  assert.deepEqual(result.changed.map(({ kind, resource }) => [kind, resource.key]), [
+    ["changed", "audit"], ["added", "notify"], ["changed", "postgres"], ["removed", "archive"],
+  ]);
+  assert.deepEqual(result.changed[0].revisedFiles, ["audit.yaml"]);
+  const db = result.changed[2].fields[0];
+  assert.deepEqual([db.before.label, db.before.value, db.after.value], ["POSTGRES_DB", "incidents", "incidents, notify"]);
+  assert.deepEqual(result.unchanged.map(({ key }) => key), ["intake"]);
+});
+
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -7688,6 +7842,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [],
       waitingForProposals: false,
       onNavigate: () => {},
       onAgree: () => {},
@@ -8215,6 +8370,13 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       launchUnavailable: false,
       updating: false,
       includes: [],
+      newServiceCode: [{
+        service_key: "refunds",
+        title: "Refunds",
+        implementation_dir: "services/refudns-api",
+        command_dir: "services/refudns-api/cmd/run",
+        code: "new",
+      }],
       waitingForProposals: false,
       onNavigate: noop,
       onAgree: noop,
@@ -8232,6 +8394,10 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
     "Design Overview renders resizable SplitPane between flows and architecture");
+  assertAppearsBefore(proposalHtml, "Agree and build", "Refunds: new code in",
+    "the primary action keeps its position when the reserved paths change");
+  assert.match(proposalHtml, /Refunds: new code in <code[^>]*>services\/refudns-api<\/code>/);
+  assert.match(proposalHtml, /Refunds: command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
 
   const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
   const inspectHtml = renderToStaticMarkup(React.createElement(InspectView, {
@@ -12805,7 +12971,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       stale: false,
       compared_with: "none",
       baseline_layout_dirty: false,
-      diagnostics: [{ message: "design/orders.go:12: unknown identifier OrderState" }],
+      diagnostics: [{ code: "compile_error", file: "design/orders.go", line: 12, message: "design/orders.go:12: unknown identifier OrderState" }],
       areas: [],
       stories: [],
       flows: [],
@@ -12843,8 +13009,15 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       }));
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
-      assert.ok(tabHtml.includes("unknown identifier OrderState"),
-        `InspectView failed-eval shows diagnostic message on ${tab.kind}`);
+      const tabPlain = tabHtml.replaceAll("&#x27;", "'");
+      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go:12)"),
+        `InspectView failed-eval shows one compile fact row with its source on ${tab.kind}`);
+      assert.equal(tabPlain.includes("The Architect fixes these in your next change."), false,
+        `InspectView failed-eval stands alone with no lead line on ${tab.kind}`);
+      assert.equal(tabPlain.includes("This design has a check that needs attention."), false,
+        `InspectView failed-eval shows no generic per-diagnostic rows on ${tab.kind}`);
+      assert.equal(tabHtml.includes("unknown identifier OrderState"), false,
+        `InspectView failed-eval never prints the diagnostic's raw message on ${tab.kind}`);
       assert.ok(tabHtml.includes("Browse Goa source") && tabHtml.includes("Read Design doc"),
         `InspectView failed-eval offers Goa source and Design doc links on ${tab.kind}`);
       assert.equal(tabHtml.includes("Filter flows") || tabHtml.includes("The evaluation contains no flows"), false,
@@ -12910,7 +13083,7 @@ test("agreement blocker person text names evaluation states plainly", () => {
     "other kinds keep the server's message",
   );
   const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
-  assert.ok(proposalView.includes("agreementBlockerPersonText(item)"), "the Design checks list renders the person's sentence");
+  assert.ok(proposalView.includes("designCheckLines(designChecks, snapshot)"), "the Design checks pane renders through agreementCheckLines");
 });
 
 test("person-facing copy removes internal plumbing words", () => {
@@ -13391,4 +13564,343 @@ test("contracts empty line follows whether the design was checked", async () => 
       assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box"); // eslint-disable-line
     } finally { await cleanup(); }
   }
+});
+
+// The generated views.html must stay mergeable: two branches that change
+// disjoint parts of ui/src have to merge their bundles without conflicts.
+// Line breaks alone were not enough while esbuild minified identifiers:
+// adding one early symbol renumbered later symbols across the bundle
+// (measured: 2,498 changed views.html lines for a two-line addition), so
+// any two UI changes conflicted on views.html. Production builds keep
+// identifiers unminified; each case below builds the real bundle from a
+// temp copy of the workspace, merges two single-edit variants against the
+// base views.html with git merge-file, and bounds how many views.html
+// lines the edit churns. The bounds are the standing proof: flipping
+// minifyIdentifiers back on breaks them (a mid-bundle new function alone
+// churns 138 lines). Case 3 measures the residual scope-hoist cascade: a
+// colliding top-level name early in the bundle still renumbers the later
+// definitions of that name (54 lines), bounded here rather than zero.
+// Case 4 is the failure the setting exists for: two branches each add a
+// new top-level function, one early (roles.ts) and one late
+// (walk-view.tsx). With identifier minification on, the early addition
+// renames everything after it, so both sides rewrite the same later
+// lines and git merge-file reports conflicts; with it off the merge is
+// clean. The test also asserts the temp workspace build (whose
+// node_modules is a symlink into this checkout) is byte-identical to the
+// committed views.html: esbuild's per-module path headers named resolved
+// paths, so builds through a symlinked node_modules used to differ by
+// checkout; build.mjs now drops those headers.
+test("views.html merges disjoint UI edits without conflicts or identifier cascades", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "views-merge-test-"));
+  try {
+    const uiDir = path.join(tmp, "ui");
+    fs.mkdirSync(path.join(tmp, "internal", "controlplane"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "gen", "http"), { recursive: true });
+    fs.cpSync(dirname, uiDir, {
+      recursive: true,
+      filter: (src) => !src.includes(`${path.sep}node_modules${path.sep}`) && path.basename(src) !== "node_modules",
+    });
+    fs.symlinkSync(path.join(dirname, "node_modules"), path.join(uiDir, "node_modules"), "dir");
+    fs.symlinkSync(openApiPath, path.join(tmp, "gen", "http", "openapi3.json"));
+    fs.symlinkSync(path.join(dirname, "..", "go.mod"), path.join(tmp, "go.mod"));
+    const viewsPath = path.join(tmp, "internal", "controlplane", "views.html");
+    const briefPath = path.join(uiDir, "src/features/brief/brief-view.tsx");
+    const walkPath = path.join(uiDir, "src/features/walk/walk-view.tsx");
+    const rolesPath = path.join(uiDir, "src/domain/roles.ts");
+    const pristine = new Map([
+      [briefPath, fs.readFileSync(briefPath, "utf8")],
+      [walkPath, fs.readFileSync(walkPath, "utf8")],
+      [rolesPath, fs.readFileSync(rolesPath, "utf8")],
+    ]);
+    const restore = () => {
+      for (const [file, text] of pristine) fs.writeFileSync(file, text);
+    };
+    const build = () => {
+      try {
+        execFileSync("node", [path.join(uiDir, "build.mjs")], { cwd: uiDir, stdio: "pipe" });
+      } catch (e) {
+        assert.fail(`bundle build failed:\n${e.stderr?.toString() ?? e.message}`);
+      }
+      return fs.readFileSync(viewsPath, "utf8");
+    };
+    const replaceOnce = (text, from, to) => {
+      const i = text.indexOf(from);
+      assert.ok(i >= 0 && text.indexOf(from, i + 1) < 0, `edit anchor must occur exactly once: ${from}`);
+      return text.slice(0, i) + to + text.slice(i + from.length);
+    };
+    const changedLines = (files) => {
+      const [a, b] = files;
+      try {
+        execFileSync("git", ["diff", "--no-index", "--numstat", a, b], { encoding: "utf8" });
+        return 0;
+      } catch (e) {
+        const fields = (e.stdout?.toString() ?? "").trim().split("\t");
+        return fields.length >= 2 ? Number(fields[0]) + Number(fields[1]) : -1;
+      }
+    };
+    const merge = (base, a, b, label, maxChurnA, maxChurnB) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "views-merge-"));
+      try {
+        const [fa, fb, fc] = ["a.html", "base.html", "b.html"].map((n) => path.join(dir, n));
+        fs.writeFileSync(fa, a);
+        fs.writeFileSync(fb, base);
+        fs.writeFileSync(fc, b);
+        const churnA = changedLines([fb, fa]);
+        const churnB = changedLines([fb, fc]);
+        try {
+          execFileSync("git", ["merge-file", fa, fb, fc], { encoding: "utf8" });
+        } catch {
+          // merge-file writes conflict markers into fa and exits nonzero.
+        }
+        const conflicts = (fs.readFileSync(fa, "utf8").match(/^<<<<<<< /gm) ?? []).length;
+        t.diagnostic(`${label}: conflicts=${conflicts} churnA=${churnA} churnB=${churnB}`);
+        assert.equal(conflicts, 0, `${label}: disjoint edits must merge without conflicts`);
+        assert.ok(churnA <= maxChurnA, `${label}: edit A churned ${churnA} views.html lines (bound ${maxChurnA})`);
+        assert.ok(churnB <= maxChurnB, `${label}: edit B churned ${churnB} views.html lines (bound ${maxChurnB})`);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const briefTextEdit = (text) => replaceOnce(text, "hasn’t been opened yet", "hasn’t been read yet");
+    const walkTextEdit = (text) => replaceOnce(text, 'aria-label="Walk the design"', 'aria-label="Walk through the design"');
+    const appended = (name) => (text) =>
+      `${text}\nfunction ${name}() { return 1; }\nglobalThis.__viewsMerge${name} = ${name};\n`;
+    const variant = (edits) => {
+      restore();
+      for (const [file, edit] of edits) fs.writeFileSync(file, edit(pristine.get(file)));
+      return build();
+    };
+
+    const base = build();
+    const committed = fs.readFileSync(path.join(dirname, "..", "internal", "controlplane", "views.html"), "utf8");
+    assert.equal(base, committed,
+      "bundle built through a symlinked node_modules must equal the committed views.html (no resolved-path headers)");
+    const walkVariant = variant([[walkPath, walkTextEdit]]);
+    merge(base, variant([[briefPath, briefTextEdit]]), walkVariant,
+      "case1 disjoint text edits", 20, 20);
+    merge(base, variant([[briefPath, appended("mergeProofAddedFunction")]]), walkVariant,
+      "case2 new top-level function vs text edit", 20, 20);
+    merge(base, variant([[rolesPath, appended("isRecord")]]), walkVariant,
+      "case3 colliding early isRecord vs text edit", 120, 20);
+    merge(base, variant([[rolesPath, appended("mergeProofRolesFunction")]]),
+      variant([[walkPath, appended("mergeProofWalkFunction")]]),
+      "case4 early and late new top-level functions", 20, 20);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("card and pane build the same fact rows from one diagnostic list", () => {
+  const { designCheckFactRows, designCheckLines } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckFactRows, "function", "design-path exports the shared row builder");
+  const snapshot = {
+    service_contracts: [
+      { service_key: "orders", title: "Orders" },
+      { service_key: "refunds", title: "Refunds" },
+      { service_key: "settlements", title: "Settlements" },
+    ],
+    diagnostics: [
+      { code: "service_location", target_key: "orders", message: "RAW 1" },
+      { code: "missing_doc_anchor", target_key: "@service:payments", file: "docs/design/index.md", line: 3, message: "RAW 2" },
+      { code: "service_location", target_key: "refunds", message: "RAW 3" },
+      { code: "missing_service_doc", target_key: "orders", message: "RAW 4" },
+      { code: "service_location", target_key: "settlements", message: "RAW 5" },
+      { code: "missing_service_doc", target_key: "refunds", message: "RAW 6" },
+    ],
+  };
+  const rows = designCheckFactRows(snapshot.diagnostics, snapshot);
+  assert.deepEqual([...rows.map((row) => row.fact)], [
+    "Where Orders, Refunds and Settlements run isn't confirmed.",
+    "A design document links to something that isn't in the design yet.",
+    "The specification documents for Orders and Refunds are missing.",
+  ]);
+  assert.equal(rows[0].source, null, "a grouped row carries no single source");
+  assert.equal(rows[1].source, "docs/design/index.md:3", "a single-diagnostic row keeps its source");
+  assert.equal(rows[2].source, null, "a grouped row carries no single source");
+  const blockers = snapshot.diagnostics.map((diagnostic) => ({
+    kind: diagnostic.code === "missing_service_doc" ? "missing_specification" : "diagnostic",
+    target_key: diagnostic.target_key, message: diagnostic.message,
+  }));
+  assert.deepEqual([...designCheckLines(blockers, snapshot).lines], [...rows.map((row) => row.fact)],
+    "the pane shows the same rows as the card for the same diagnostics");
+});
+
+test("design checks card shows above every tab, not only All flows", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    areas: [], decisions: [], model_json: "{}",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined,
+    diagnostics: [{ code: "missing_service_doc", target_key: "orders", file: "docs/design/orders.md", message: "service orders has no specification file at docs/design/orders.md" }],
+    refresh_state: "succeeded", stale: false, embedded_design_changes: undefined,
+  };
+  const props = (position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "contracts" }),
+  );
+  try {
+    assert.match(rootElement.textContent, /Design checks/);
+    assert.match(rootElement.textContent, /specification document for Orders is missing/);
+    assert.match(rootElement.textContent, /The Architect fixes these in your next change\./);
+    assert.match(rootElement.textContent, /docs\/design\/orders\.md/);
+    assert.doesNotMatch(rootElement.textContent, /has no specification file/,
+      "the diagnostic's own message is the Architect's text and never prints");
+    await rerender(props({ kind: "source" }));
+    assert.match(rootElement.textContent, /Design checks/);
+    await rerender(props({ kind: "overview" }));
+    assert.match(rootElement.textContent, /Design checks/);
+  } finally { await cleanup(); }
+});
+
+test("host design notices render above every tab, beside the failed-check line", async () => {
+  const snapshot = {
+    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    service_contracts: [{
+      service_key: "orders", title: "Orders", container_key: "orders-container",
+      publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
+      types: [], transports: [], owned_state: [], area_keys: [],
+      methods: [{ name: "authorize", exposure_key: "authorize-http", kind: "http", description: "Authorize an order" }],
+    }],
+    pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [],
+    refresh_state: "failed", stale: false, embedded_design_changes: undefined,
+  };
+  const props = (position) => ({
+    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+    designNotices: "Typed dependency notice",
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "source" }),
+  );
+  try {
+    // The slot renders on Goa source, above the tab content.
+    assert.match(rootElement.textContent, /Typed dependency notice/);
+    // No snapshot carries B88's dependency block yet, so the generic
+    // failed-check line still shows on the readable-source tab; the
+    // suppression arm is proven when B88 fills dependencyUpdateNeeded.
+    assert.match(rootElement.textContent, /This design could not be evaluated\./);
+    await rerender(props({ kind: "contracts" }));
+    assert.match(rootElement.textContent, /Typed dependency notice/);
+  } finally { await cleanup(); }
+});
+
+test("design check person text states the missing fact for every code", () => {
+  const { designCheckLeadLine, designCheckPersonText } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckPersonText, "function", "design-path exports the person-text writer");
+  assert.equal(designCheckLeadLine("current_design"), "The Architect fixes these in your next change.");
+  assert.equal(designCheckLeadLine("agreement"), "The Architect fixes these before you can agree.");
+  const snapshot = {
+    service_contracts: [{ service_key: "orders", title: "Orders" }],
+    diagnostics: [],
+  };
+  const text = (diagnostic) => designCheckPersonText(diagnostic, snapshot);
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["Payments Gateway"], calling_services: [] }, message: "raw" }),
+    "The client package for Payments Gateway isn't named yet.");
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B"], calling_services: [] }, message: "raw" }),
+    "The client packages for A and B aren't named yet.");
+  assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B", "C"], calling_services: [] }, message: "raw" }),
+    "The client packages for A, B and C aren't named yet.");
+  assert.equal(text({ code: "client_package_name", message: "raw" }),
+    "A client package isn't named yet.");
+  assert.equal(text({ code: "service_location", target_key: "orders", message: "raw" }),
+    "Where Orders runs isn't confirmed.");
+  assert.equal(text({ code: "service_location", target_key: "gone", message: "raw" }),
+    "Where this service runs isn't confirmed.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "index", message: "raw" }),
+    "The design overview document is missing.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "orders", message: "raw" }),
+    "The specification document for Orders is missing.");
+  assert.equal(text({ code: "missing_service_doc", target_key: "gone", message: "raw" }),
+    "A specification document is missing.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:orders", message: "raw" }),
+    "A design document links to a section of Orders that doesn't exist yet.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "raw" }),
+    "A design document links to something that isn't in the design yet.");
+  assert.equal(text({ code: "missing_doc_anchor", target_key: "@method:orders.authorize", message: "raw" }),
+    "A design document links to something that isn't in the design yet.");
+  assert.equal(text({ code: "some_future_code", message: "raw" }),
+    "This design has a check that needs attention.");
+  assert.equal(text({ code: "compile_error", message: "raw" }),
+    "The design's Goa source doesn't compile.");
+  for (const line of [
+    text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "x references @service:payments, not declared in the evaluated design" }),
+    text({ code: "some_future_code", message: "raw evaluated text" }),
+  ]) {
+    assert.doesNotMatch(line, /@|evaluated/, "person text carries no anchor syntax or evaluator wording");
+  }
+});
+
+test("checks pane lines group by check, lead once, evaluation state alone", () => {
+  const { designCheckLines } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckLines, "function", "design-path exports the pane lines writer");
+  const snapshot = {
+    service_contracts: [
+      { service_key: "orders", title: "Orders" },
+      { service_key: "refunds", title: "Refunds" },
+      { service_key: "settlements", title: "Settlements" },
+    ],
+    diagnostics: [
+      { code: "client_package_name", target_key: "orders", client_package: { system_names: ["Payments"], calling_services: [] }, message: "RAW NAMING" },
+      { code: "missing_service_doc", target_key: "orders", message: "RAW DOC" },
+      { code: "missing_doc_anchor", target_key: "@service:orders", message: "RAW ANCHOR" },
+      { code: "service_location", target_key: "orders", message: "RAW LOCATION" },
+      { code: "missing_service_doc", target_key: "refunds", message: "RAW DOC 2" },
+      { code: "service_location", target_key: "refunds", message: "RAW LOCATION 2" },
+      { code: "service_location", target_key: "settlements", message: "RAW LOCATION 3" },
+    ],
+  };
+  const blockers = [
+    { kind: "diagnostic", target_key: "orders", message: "RAW NAMING" },
+    { kind: "missing_specification", target_key: "orders", message: "RAW DOC" },
+    { kind: "diagnostic", target_key: "@service:orders", message: "RAW ANCHOR" },
+    { kind: "diagnostic", target_key: "orders", message: "RAW LOCATION" },
+    { kind: "missing_specification", target_key: "refunds", message: "RAW DOC 2" },
+    { kind: "diagnostic", target_key: "refunds", message: "RAW LOCATION 2" },
+    { kind: "diagnostic", target_key: "settlements", message: "RAW LOCATION 3" },
+    { kind: "missing_flow_or_example", message: "system design modifies no finished Flow relative to the base design; add or update a Studio Flow" },
+    { kind: "defect", target_key: "rev-1", message: "The Architect must repair it." },
+    { kind: "diagnostic", target_key: "orphan", message: "RAW ORPHAN" },
+  ];
+  const checks = designCheckLines(blockers, snapshot);
+  assert.equal(checks.lead, "The Architect fixes these before you can agree.");
+  assert.deepEqual([...checks.lines], [
+    "The client package for Payments isn't named yet.",
+    "The specification documents for Orders and Refunds are missing.",
+    "A design document links to a section of Orders that doesn't exist yet.",
+    "Where Orders, Refunds and Settlements run isn't confirmed.",
+    "No finished flow covers this change yet.",
+    "The Architect must repair it.",
+    "This design has a check that needs attention.",
+  ]);
+  for (const line of checks.lines) {
+    assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated|is fixing|fixes it in your next change/,
+      "no pane line carries server text or an actor claim");
+  }
+  const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
+  assert.equal(failed.lead, null);
+  assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
+  const outdated = designCheckLines([{ kind: "evaluation_failed", message: "ARCHITECT INSTRUCTIONS" }], {
+    ...snapshot,
+    diagnostics: [{ code: "generation_outdated", message: "ARCHITECT INSTRUCTIONS" }],
+  });
+  assert.equal(outdated.lead, null);
+  assert.deepEqual([...outdated.lines], [
+    "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.",
+  ]);
+  const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
+  assert.equal(notRun.lead, null);
+  assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);
+  const running = designCheckLines([{ kind: "evaluation_running", message: "system design evaluation is currently running" }], snapshot);
+  assert.equal(running.lead, null);
+  assert.deepEqual([...running.lines], ["Highbay is checking the design…"]);
 });

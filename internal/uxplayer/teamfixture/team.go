@@ -53,15 +53,6 @@ func New() *Team {
 	}
 }
 
-// unavailableProcessReader reports that no OS process snapshot exists in
-// the fixture: waiting is judged from terminal facts alone, as before.
-type unavailableProcessReader struct{}
-
-// Snapshot always fails: the fixture runs no real terminal processes.
-func (unavailableProcessReader) Snapshot(context.Context) (map[int]project.ProcessInfo, error) {
-	return nil, errors.New("no process snapshot in fixture")
-}
-
 // Dependencies supplies the test's terminals, channel, and a scripted client
 // option. Lifetime ends the project supervisor and the connection.
 func (t *Team) Dependencies(lifetime context.Context) project.TeamDependencies {
@@ -71,9 +62,8 @@ func (t *Team) Dependencies(lifetime context.Context) project.TeamDependencies {
 		CatalogStatus: "unavailable", SignInStatus: "unknown", LaunchOptionsStatus: "reported", ModelSupported: true,
 	}}
 	return project.TeamDependencies{
-		Lifetime:  lifetime,
-		Processes: unavailableProcessReader{},
-		Shell:     "/bin/sh",
+		Lifetime: lifetime,
+		Shell:    "/bin/sh",
 		DialTerminals: func(context.Context) (project.TeamTerminals, error) {
 			return TerminalConnection{team: t, done: lifetime.Done()}, nil
 		},

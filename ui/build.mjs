@@ -64,6 +64,7 @@ const PAGE_OPERATIONS = [
   "highbay#rebuild_from_scratch",
   "highbay#run_checks_again",
   "highbay#verify_build_target",
+  "highbay#approve_service_startup",
   "highbay#list_target_verifications",
   "highbay#get_verification",
   "highbay#review_verification",
@@ -144,6 +145,7 @@ const IGNORED_KEYS = new Set([
   "maxLength",
   "minItems",
   "maxItems",
+  "minProperties",
   "pattern",
 ]);
 
@@ -843,7 +845,7 @@ export async function indentationStripIsSafe(rawJs) {
     platform: "browser",
     format: "iife",
     target: ["es2020"],
-    minifyIdentifiers: true,
+    minifyIdentifiers: false,
     minifySyntax: true,
     minifyWhitespace: true,
     legalComments: "none",
@@ -878,6 +880,54 @@ export function inlineScriptText(rawJs) {
   return scriptText;
 }
 
+// stripModuleHeaders drops the per-module header comments esbuild stamps
+// into unminified bundles (`// node_modules/react/index.js` in script,
+// `/* src/styles/base.css */` in styles). Each header names the module's
+// resolved path, which depends on where node_modules really lives: the
+// same sources built through a symlinked node_modules produce headers
+// like `// ../other-clone/ui/node_modules/react/index.js`, so views.html
+// would differ by checkout and fail its freshness check there. A line is
+// a header when its comment text is exactly a metafile input path or
+// ends with "/" plus one (the resolved-relative form), so real comments
+// are never removed by shape-guessing. The bundle then depends only on
+// sources and the lockfile. The headers appear only while whitespace is
+// kept (minifyWhitespace), which the mergeable bundle requires.
+function stripModuleHeaders(text, metafile, prefix, suffix) {
+  const keys = Object.keys(metafile.inputs);
+  return text.split("\n").filter((line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith(prefix) || (suffix && !trimmed.endsWith(suffix))) return true;
+    const named = trimmed.slice(prefix.length, suffix ? -suffix.length : undefined);
+    return !keys.some((key) => named === key || named.endsWith(`/${key}`));
+  }).join("\n");
+}
+
+// normalizeWrapperKeys rewrites the resolved-path keys esbuild stamps on
+// CommonJS module wrappers (`"ui/node_modules/react/index.js"(exports,
+// module) {`) to the path relative to this ui directory, for the same
+// reason headers are dropped: through a symlinked node_modules the key
+// becomes a checkout-specific relative path, so the bundle would differ
+// by checkout. The metafile keys carry the same resolved form, so the
+// canonical form is derived from the path itself: everything up to the
+// ui directory's segment (`…/ui/node_modules/…`, `…/ui/src/…`, or a
+// leading `ui/`) is discarded. Only a quoted path immediately called
+// with wrapper parameters and naming a metafile input is rewritten.
+function normalizeWrapperKeys(text, metafile) {
+  const keys = Object.keys(metafile.inputs);
+  const canonical = (named) => {
+    for (const marker of ["/ui/node_modules/", "/ui/src/"]) {
+      const at = named.lastIndexOf(marker);
+      if (at >= 0) return named.slice(at + "/ui/".length);
+    }
+    if (named.startsWith("ui/node_modules/") || named.startsWith("ui/src/")) return named.slice("ui/".length);
+    return named;
+  };
+  return text.replace(/"([^"\n]+)"(?=\((?:exports|module|__require))/g, (whole, named) => {
+    const known = keys.some((candidate) => named === candidate || named.endsWith(`/${candidate}`) || candidate.endsWith(`/${canonical(named)}`));
+    return known ? `"${canonical(named)}"` : whole;
+  });
+}
+
 async function buildArtifacts() {
   checkWorkspaceArchitecture(__dirname, pageShell);
   const viewer = verifyVendoredModelViewer();
@@ -892,14 +942,16 @@ async function buildArtifacts() {
     entryPoints: ["src/styles/index.css"],
     bundle: true,
     write: false,
-    // As with the script bundle below: keep identifier and syntax
-    // minification but keep line breaks, so unrelated stylesheet changes
-    // touch different lines of views.html and merge without conflict.
-    minifyIdentifiers: true,
+    metafile: true,
+    // As with the script bundle below: keep syntax minification but keep
+    // line breaks and leave identifiers alone, so unrelated stylesheet
+    // changes touch different lines of views.html and merge without
+    // conflict.
+    minifyIdentifiers: false,
     minifySyntax: true,
     minifyWhitespace: false,
   });
-  const stylesCss = cssBundle.outputFiles[0].text.trim();
+  const stylesCss = stripModuleHeaders(cssBundle.outputFiles[0].text.trim(), cssBundle.metafile, "/* ", " */");
   // Browser chrome takes literal colors, so use the same canvas palette as the page.
   const canvasPalette = /--bg:\s*light-dark\(\s*(#[\da-f]{3,8}),\s*(#[\da-f]{3,8})\s*\)/i.exec(stylesCss);
   if (canvasPalette === null) throw new Error("tokens.css must define both canvas colors");
@@ -909,16 +961,22 @@ async function buildArtifacts() {
     entryPoints: [path.join(__dirname, "src/app.tsx")],
     bundle: true,
     write: false,
+    metafile: true,
     platform: "browser",
     format: "iife",
     target: ["es2020"],
     // Keep library style strings on one physical line in the embedded script.
     supported: { "template-literal": false },
-    // Keep line breaks while minifying identifiers and syntax: the bundle
-    // then spans many lines, so unrelated UI changes touch different lines
-    // of views.html and Git can merge them instead of conflicting on one
-    // shared line.
-    minifyIdentifiers: true,
+    // Keep line breaks while minifying syntax, and do not minify
+    // identifiers: the bundle then spans many lines, so unrelated UI
+    // changes touch different lines of views.html and Git can merge them
+    // instead of conflicting on one shared line. Identifier minification
+    // renamed symbols across the whole bundle whenever one was added, so
+    // any two UI changes conflicted on views.html despite spanning lines.
+    // Scope-hoisted name collisions can still be renumbered (a second
+    // module-level `state` becomes `state2`); ui/build_test.mjs measures
+    // that residual cascade instead of assuming it away.
+    minifyIdentifiers: false,
     minifySyntax: true,
     minifyWhitespace: false,
     legalComments: "inline",
@@ -927,7 +985,7 @@ async function buildArtifacts() {
     },
   });
 
-  const rawJs = appBundle.outputFiles[0].text.trim();
+  const rawJs = normalizeWrapperKeys(stripModuleHeaders(appBundle.outputFiles[0].text.trim(), appBundle.metafile, "// ", ""), appBundle.metafile);
   if (!(await indentationStripIsSafe(rawJs))) {
     throw new Error("stripping bundle indentation would change the script text (a multi-line string literal spans lines); refusing to build");
   }

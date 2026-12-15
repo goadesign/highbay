@@ -218,6 +218,8 @@ var VerificationAttempt = Type("VerificationAttempt", func() {
 	Attribute("number", Int, "The attempt's one-based acceptance order within this numbered build, including earlier targets.", func() { Minimum(1) })
 	Attribute("target_id", BuildTargetID, "The accepted target checked by this attempt.")
 	Attribute("failure_reasons", ArrayOf(VerificationFailure), "A bounded summary for a failed or unfinished attempt. Open the result for the full report.", func() { MaxLength(3) })
+	Attribute("startup_failure", VerificationStartupFailure, "The approved service or local dependency the person needs to address before retrying startup.")
+	Attribute("runtime_update", SuiteRuntimeUpdate, "The Tester must update the Highbay runtime and report the same suite again.")
 	Required("number", "target_id", "failure_reasons")
 })
 
@@ -244,6 +246,8 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Attribute("assembled_commit", String, "Exact candidate available for verification or trial when the target has assembled.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("auto_verify_failure", AutoVerifyFailure, "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.")
 	Attribute("verification", BuildVerificationProgress, "Saved verification attempts when this target has been checked.")
+	Attribute("runtime_update", SuiteRuntimeUpdate, "Recovery for a test suite that must update its runtime before this target can verify.")
+	Attribute("service_startup", ServiceStartupStatus, "Startup for project-owned commands after Highbay publishes their locations. A target with only Highbay-generated commands has no review.")
 	Required("target", "setup", "phase", "paused", "running_attached_workers", "worker_blockers")
 })
 

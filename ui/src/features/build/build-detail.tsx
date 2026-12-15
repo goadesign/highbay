@@ -8,6 +8,7 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import {
   agentActivityIsWorking, formatRelativeTime, formatRoleModelBadge, formatSenderName,
 } from "../../domain/roles";
+import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceAgentActivity,
@@ -16,6 +17,7 @@ import {
   describeWorkerBlocker,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
+import { ServiceStartupReviewCard } from "./service-startup-review";
 import {
   Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, WorkspaceLink,
   useCheckSettling,
@@ -63,6 +65,9 @@ export interface BuildDetailPaneProps {
   testerActivity?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
+  serviceStartup?: BuildTargetProgress["service_startup"];
+  startupChanges?: StartupChanges;
+  runtimeUpdate?: BuildTargetProgress["runtime_update"];
   autoVerifyFailure?: AutoVerifyFailure;
   hasRecovery: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -74,6 +79,9 @@ export interface BuildDetailPaneProps {
   onNavigate: (address: WorkspaceAddress) => void;
   onFocusAgent?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
+  onRebuild?: () => void;
+  onApproveStartup?: (version: string) => void;
+  onMessageTester?: () => void;
 }
 
 // BuildStatusMark renders an accessible non-color-only status icon for each Build stage row.
@@ -178,7 +186,7 @@ export function BuildDetailPane({
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onVerifyNow,
+  onNavigate, onFocusAgent, onVerifyNow, onRebuild, onApproveStartup, onMessageTester, serviceStartup, startupChanges, runtimeUpdate,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
@@ -364,19 +372,54 @@ export function BuildDetailPane({
   // Verify detail pane: Completion Hero, live attempt, persistent repair cause, or calm waiting.
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
+  const startup = paused ? undefined : serviceStartup?.progress;
+  const attention = startupAttention(phase, paused, serviceStartup, latest);
+  const startupReview = attention?.kind === "review" ? attention.review : undefined;
+  const blocked = attention?.kind === "blocked" ? attention : undefined;
+  const startupNeedsYou = startupReview !== undefined || blocked?.canRetry === true;
+  const needsRebuild = runtimeUpdate?.recovery === "rebuild";
   return <>
     <div className="build-detail-head section-heading">
       <div className="build-detail-title">
         <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
         <h2 tabIndex={-1}>Verify</h2>
       </div>
-      {phase !== "review_ready" && verdict !== undefined && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
+      {phase !== "review_ready" && blocked === undefined && runtimeUpdate === undefined && verdict !== undefined &&
+          (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       ) : null}
       <Badge variant={selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-        {selectedRow.summary}
+        {startupNeedsYou ? "Needs you" : selectedRow.summary}
       </Badge>
     </div>
+    {startupReview === undefined ? null : (
+      <ServiceStartupReviewCard review={startupReview} changes={startupChanges} busy={busy || offline} serviceTitles={serviceTitles}
+        onApprove={onApproveStartup} onMessageTester={onMessageTester} />
+    )}
+    {startup?.state === "preparing" ? (
+      <p className="build-detail-note">The Tester is preparing how to start your services.</p>
+    ) : null}
+    {runtimeUpdate === undefined || startupReview !== undefined ? null : (
+      <Alert variant="warning" role="alert">
+        <strong>Test suite needs an update</strong>
+        <p>{needsRebuild
+          ? "This Build reuses tests written for an earlier Highbay. Rebuild it so the Tester updates them."
+          : runtimeUpdate.required === undefined
+          ? "The Tester needs to rebuild the same test suite with this version of Highbay."
+          : `The Tester needs to update the test suite to Highbay ${runtimeUpdate.required} and report it again.`}</p>
+        {needsRebuild ? (onRebuild === undefined ? null : (
+          <Button variant="primary" disabled={busy || offline} onClick={onRebuild}>Rebuild from scratch</Button>
+        )) : onMessageTester === undefined || paused ? null : (
+          <Button variant="secondary" disabled={busy || offline} onClick={onMessageTester}>Message the Tester</Button>
+        )}
+      </Alert>
+    )}
+    {blocked === undefined ? null : (
+      <StartupRecovery failure={blocked.failure} approved={serviceStartup?.progress.state === "approved"
+        ? serviceStartup.progress : undefined} serviceTitles={serviceTitles}
+        disabled={busy || offline} retry={blocked.canRetry ? onVerifyNow : undefined}
+        messageTester={blocked.canRetry ? onMessageTester : undefined} />
+    )}
     {phase === "review_ready" ? (
       <section className="build-hero" aria-label="Build verified">
         <div className="build-hero-head">
@@ -401,10 +444,13 @@ export function BuildDetailPane({
         </div>
       </section>
     ) : null}
-    {latest?.state === "running" ? (
+    {runtimeUpdate === undefined && latest?.state === "running" ? (
       <VerificationAttemptSummary
         attempt={latest}
-        label={`Running verification · Run #${latest.number}`}
+        label={latest.progress?.value.stage === "startup"
+          ? "Starting services"
+          : startup?.state === "approved" && latest.progress?.value.stage === "suite"
+            ? "Running tests" : `Running verification · Run #${latest.number}`}
         tone="active"
         nowMs={nowMs}
         serviceTitles={serviceTitles}
@@ -424,7 +470,8 @@ export function BuildDetailPane({
         serviceTitles={serviceTitles}
         flowLabels={flowLabels}
       />
-    ) : latest !== undefined && (latest.state === "failed" || latest.state === "not_completed") ? (
+    ) : blocked === undefined && runtimeUpdate === undefined && latest !== undefined &&
+        (latest.state === "failed" || latest.state === "not_completed") ? (
       <VerificationAttemptSummary
         attempt={latest}
         label={latest.state === "not_completed"
@@ -442,7 +489,7 @@ export function BuildDetailPane({
     {!paused && phase === "repairing" ? (
       <p className="build-detail-note">Builders are repairing the failure above. Highbay will run verification again once the updated services are checked.</p>
     ) : null}
-    {autoVerifyFailure !== undefined && !hasRecovery && phase !== "review_ready" ? (
+    {autoVerifyFailure !== undefined && runtimeUpdate === undefined && !hasRecovery && phase !== "review_ready" ? (
       <Alert variant="warning" role="alert">
         <p>Automatic verification could not start: {autoVerifyFailure.reason}</p>
         {onVerifyNow === undefined ? null : (
@@ -450,7 +497,8 @@ export function BuildDetailPane({
         )}
       </Alert>
     ) : null}
-    {!paused && phase !== "review_ready" && phase !== "verification_unreadable" &&
+    {!paused && startupReview === undefined && runtimeUpdate === undefined && startup?.state !== "preparing" &&
+      phase !== "review_ready" && phase !== "verification_unreadable" &&
       latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
       <p className="build-detail-note">
         {allReady
@@ -463,6 +511,61 @@ export function BuildDetailPane({
       </p>
     ) : null}
   </>;
+}
+
+// StartupRecovery shows where a run stopped and what Retry will run next.
+function StartupRecovery({ failure, approved, serviceTitles, disabled, retry, messageTester }: {
+  failure: NonNullable<VerificationAttempt["startup_failure"]>;
+  approved?: Extract<NonNullable<BuildTargetProgress["service_startup"]>["progress"], { state: "approved" }>;
+  serviceTitles?: ReadonlyMap<string, string>;
+  disabled: boolean;
+  retry?: () => void;
+  messageTester?: () => void;
+}) {
+  const serviceNames = approved === undefined ? [] : Object.keys(approved.review.setup.services)
+    .map((key) => serviceTitles?.get(key) ?? key);
+  const resource = failure.resource_kind === "service"
+    ? serviceTitles?.get(failure.resource) ?? failure.resource : failure.resource;
+  return <section className="startup-review" aria-labelledby="startup-review-heading">
+    <h3 id="startup-review-heading" data-service-startup-review="" tabIndex={-1}>Service startup stopped</h3>
+    <ol className="startup-recovery-steps" role="list" aria-label="Verification steps">
+      <li>
+        <strong>Start {failure.resource_kind === "dependency" ? "local " : ""}{resource}</strong>
+        <Alert variant="warning" role="alert">
+          <p>{startupFailureText(failure, resource)}</p>
+          {retry === undefined ? null : <Button variant="primary" disabled={disabled} onClick={retry}>Retry startup</Button>}
+        </Alert>
+      </li>
+      {failure.resource_kind === "dependency" && serviceNames.length > 0 ? <li>
+        <span>Start {serviceNames.length} {serviceNames.length === 1 ? "service" : "services"}</span>
+        <span className="startup-field-source">{new Intl.ListFormat("en").format(serviceNames)}</span>
+      </li> : null}
+      <li>Run {failure.scenario_total} {failure.scenario_total === 1 ? "scenario" : "scenarios"}</li>
+      <li>Check what the scenarios prove</li>
+    </ol>
+    {retry === undefined && messageTester === undefined ? null : <div className="startup-recovery-foot">
+      {approved === undefined || retry === undefined ? null : <p className="build-detail-note">
+        Retry uses this same Build and the service startup you approved at <time dateTime={approved.approved_at}>{
+          new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(approved.approved_at))
+        }</time>.
+      </p>}
+      {messageTester === undefined ? null :
+        <Button variant="secondary" disabled={disabled} onClick={messageTester}>Ask the Tester for changes</Button>}
+    </div>}
+  </section>;
+}
+
+// startupFailureText names the resource and the action that can restore it.
+function startupFailureText(
+  failure: NonNullable<VerificationAttempt["startup_failure"]>,
+  name: string,
+): string {
+  switch (failure.cause) {
+    case "container_engine_unavailable": return `${name} couldn’t start. Open Docker, then retry startup.`;
+    case "port_refused": return `Highbay couldn’t assign a port for ${name}. Retry startup to allocate a new port.`;
+    case "readiness_timeout": return `${name} didn’t become ready in time. Check the service and retry startup.`;
+    case "process_failed": return `${name} couldn’t start. Ask the Tester to check the setup or retry startup.`;
+  }
 }
 
 // BuildWorkerProgress keeps the selected report and terminal with its own agent.
