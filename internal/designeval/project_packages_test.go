@@ -47,6 +47,11 @@ func TestResolveAgentWorkerPlacement(t *testing.T) {
 			authored: true, diagnostic: "Declare both",
 		},
 		{
+			name: "no explicit implementation", selection: ProjectServiceSelection{Command: command},
+			imports: []string{agent, implementation}, implementation: directory + "/jobs",
+			authored: true, diagnostic: "Declare both",
+		},
+		{
 			name: "another service's agent", selection: full,
 			imports:        []string{module + "/gen/billing/agents/summary", implementation},
 			implementation: directory + "/jobs", authored: true, diagnostic: "directly import a generated agent package",
@@ -163,6 +168,63 @@ func TestResolveAgentWorkerPlacement(t *testing.T) {
 			assert.Equal(t, importguard.ServiceLocation{
 				Composition: importguard.ProjectComposition, Implementation: directory, Command: tt.wantCommand,
 			}, locations[service])
+		})
+	}
+
+	for _, tt := range []struct {
+		name        string
+		selection   ProjectServiceSelection
+		withManaged bool
+		occupied    map[string]bool
+		want        importguard.ServiceLocation
+		diagnostic  string
+	}{
+		{
+			name: "inspector leaves a declared reservation available", selection: full,
+			want: importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: directory, Command: command,
+			},
+		},
+		{
+			name: "inspector does not change default managed reservations", withManaged: true,
+			want: importguard.HighbayServiceLocation(service),
+		},
+		{
+			name: "reservation still rejects occupied project paths", selection: full,
+			occupied: map[string]bool{command + "/existing.go": true}, diagnostic: "would take over",
+		},
+		{
+			name: "unproved selected main does not change sibling reservations", withManaged: true,
+			selection:  ProjectServiceSelection{Implementation: directory, Command: "cmd/inspect"},
+			diagnostic: "directly import an authored Go package",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			contracts := map[string]string{service: contract}
+			project := ProjectServiceLayout{
+				Packages:            []ProjectPackage{{Directory: "cmd/inspect", Name: "main", Imports: []string{agent}}},
+				Selections:          map[string]ProjectServiceSelection{service: tt.selection},
+				WorkerAgentPackages: map[string][]string{service: {agent}},
+				Occupied:            func(importguard.ServiceLocation) (map[string]bool, error) { return tt.occupied, nil },
+			}
+			if tt.withManaged {
+				project.Managed = map[string]bool{"published": true}
+				contracts["published"] = module + "/gen/published"
+				contracts["receipts"] = module + "/gen/receipts"
+			}
+			locations, newCode, issues := ResolveProjectServiceLocations(contracts, project)
+			if tt.withManaged {
+				assert.Equal(t, importguard.HighbayServiceLocation("published"), locations["published"])
+				assert.Equal(t, importguard.HighbayServiceLocation("receipts"), locations["receipts"])
+				assert.Contains(t, newCode, "receipts")
+			}
+			if tt.diagnostic != "" {
+				assert.ErrorContains(t, issues[service], tt.diagnostic)
+				return
+			}
+			assert.Empty(t, issues)
+			assert.Equal(t, tt.want, locations[service])
+			assert.Contains(t, newCode, service)
 		})
 	}
 }

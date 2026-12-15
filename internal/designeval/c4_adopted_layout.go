@@ -91,16 +91,19 @@ func ResolveProjectServiceLocations(
 			continue
 		}
 		links := servicePackageLinks(project.Packages, key, contracts[key], selection.Implementation)
+		projectCommands = projectCommands || slices.ContainsFunc(links, func(link servicePackageLink) bool {
+			return len(link.Commands) > 0
+		})
 		selected := selectedPackageLinks(links, selection)
 		// Keep ordinary matches, including their ambiguity, authoritative when
 		// another main in the same project also imports a generated agent.
-		if roots := project.WorkerAgentPackages[key]; len(selected) == 0 && len(roots) > 0 {
+		if roots := project.WorkerAgentPackages[key]; len(selected) == 0 && len(roots) > 0 && selection.Command != "" {
 			location, found, err := adoptedAgentWorkerLocation(key, roots, project, selection)
 			if found {
-				projectCommands = true
 				if err != nil {
 					issues[key] = err
 				} else {
+					projectCommands = true
 					locations[key] = location
 				}
 				continue
@@ -110,9 +113,6 @@ func ResolveProjectServiceLocations(
 			unresolved = append(unresolved, key)
 			continue
 		}
-		projectCommands = projectCommands || slices.ContainsFunc(links, func(link servicePackageLink) bool {
-			return len(link.Commands) > 0
-		})
 		location, err := adoptedServiceLocation(key, selected)
 		if err != nil {
 			issues[key] = err
@@ -279,40 +279,28 @@ func selectedPackageLinks(links []servicePackageLink, selection ProjectServiceSe
 	return selected
 }
 
-// adoptedAgentWorkerLocation recognizes mains that directly import an agent
-// package for this service. It also checks an explicitly selected main that
-// has no ordinary contract link, so an existing command cannot count as new
-// code merely because it lacks the required agent import.
+// adoptedAgentWorkerLocation checks the Architect's selected main for a
+// direct agent import and a direct import of its authored implementation.
+// A command that does not exist yet goes through ordinary reservation.
 func adoptedAgentWorkerLocation(
 	key string, roots []string, project ProjectServiceLayout, selection ProjectServiceSelection,
 ) (importguard.ServiceLocation, bool, error) {
-	var found, selectedMain bool
-	var command *ProjectPackage
-	for i := range project.Packages {
-		pkg := &project.Packages[i]
-		if pkg.Name != "main" {
-			continue
-		}
-		selectedMain = selectedMain || pkg.Directory == selection.Command
-		if slices.ContainsFunc(roots, func(root string) bool {
-			return slices.Contains(pkg.Imports, root)
-		}) {
-			found = true
-			if pkg.Directory == selection.Command {
-				command = pkg
-			}
-		}
-	}
-	if !found && !selectedMain {
+	index := slices.IndexFunc(project.Packages, func(pkg ProjectPackage) bool {
+		return pkg.Name == "main" && pkg.Directory == selection.Command
+	})
+	if index < 0 {
 		return importguard.ServiceLocation{}, false, nil
 	}
-	if selection.Implementation == "" || selection.Command == "" {
+	if selection.Implementation == "" {
 		return importguard.ServiceLocation{}, true, fmt.Errorf(
 			`Select the existing worker for service %q in its Model container. `+
 				`Declare both implementationPackage and commandPackage.`, key,
 		)
 	}
-	if command == nil {
+	command := project.Packages[index]
+	if !slices.ContainsFunc(roots, func(root string) bool {
+		return slices.Contains(command.Imports, root)
+	}) {
 		return importguard.ServiceLocation{}, true, fmt.Errorf(
 			"command %q must directly import a generated agent package for service %q", selection.Command, key,
 		)
