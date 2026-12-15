@@ -63,6 +63,12 @@ export function dependencyUpdateNeeded(snapshot: StudioSnapshot): boolean {
   return false;
 }
 
+// generationUpgradeDiagnostic identifies the one-time project update that
+// takes priority over generic evaluation failures on both design surfaces.
+export function generationUpgradeDiagnostic(snapshot: StudioSnapshot): StudioDesignDiagnostic | undefined {
+  return snapshot.diagnostics.find((diagnostic) => diagnostic.code === "generation_outdated");
+}
+
 // serviceTitle names one service in a snapshot by its key, or undefined
 // when the snapshot declares no such service.
 function serviceTitle(snapshot: StudioSnapshot, key: string): string | undefined {
@@ -234,8 +240,7 @@ export function designCheckLines(blockers: readonly StudioAgreementBlocker[], sn
   const evaluation = blockers.find((blocker) =>
     blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
   if (evaluation !== undefined) {
-    const upgrade = evaluation.kind === "evaluation_failed"
-      ? snapshot.diagnostics.find((diagnostic) => diagnostic.code === "generation_outdated") : undefined;
+    const upgrade = evaluation.kind === "evaluation_failed" ? generationUpgradeDiagnostic(snapshot) : undefined;
     return { lead: null, lines: [upgrade === undefined
       ? agreementBlockerPersonText(evaluation) : designCheckPersonText(upgrade, snapshot)] };
   }

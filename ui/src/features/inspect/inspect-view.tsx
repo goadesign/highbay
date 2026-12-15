@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, compileFailureRow, dependencyUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, compileFailureRow, dependencyUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, generationUpgradeDiagnostic, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -111,7 +111,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   // why the design could not be evaluated; the generic failure texts stay
   // hidden so the same cause is never explained twice.
   const explainedByUpdate = dependencyUpdateNeeded(snapshot);
-  const upgrade = snapshot.diagnostics.find((diagnostic) => diagnostic.code === "generation_outdated");
+  const upgrade = generationUpgradeDiagnostic(snapshot);
   const upgradeText = upgrade === undefined ? null : designCheckPersonText(upgrade, snapshot);
   const designDiagnostics = snapshot.diagnostics.filter((diagnostic) => diagnostic !== upgrade);
   // compileRow is the failed-evaluation card's compile fact, present when
