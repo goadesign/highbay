@@ -60,8 +60,7 @@ func checkDesignBase(ctx context.Context, dir, commit string, saved *madeFromSna
 		}
 		if len(changed) != 0 {
 			return genhighbay.MakeDesignChangedOutside(fmt.Errorf(
-				"Embedded design file %s changed outside this agreement. Ask the Architect to update the draft, refresh the design and propose a revision before building.",
-				changed[0],
+				"Embedded design file %s changed outside this agreement. %s", changed[0], buildRevisionAction,
 			))
 		}
 	}
