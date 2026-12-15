@@ -277,13 +277,12 @@ func (g *c4Generation) planAdoptedProject(
 		toResolve[key] = contract.Path
 	}
 	resolved, _, issues := ResolveProjectServiceLocations(toResolve, project)
-	for _, key := range slices.Sorted(maps.Keys(issues)) {
-		return issues[key]
+	if err := importguard.JoinLocationIssues(issues); err != nil {
+		return err
 	}
 	maps.Copy(g.locations, resolved)
-	issues = importguard.ServiceLocationIssues(g.locations)
-	for _, key := range slices.Sorted(maps.Keys(issues)) {
-		return issues[key]
+	if err := importguard.JoinLocationIssues(importguard.ServiceLocationIssues(g.locations)); err != nil {
+		return err
 	}
 	return g.planClients(plan)
 }
@@ -310,7 +309,9 @@ func adoptedServiceLocation(key string, links []servicePackageLink) (importguard
 			matches = append(matches, fmt.Sprintf("%s uses %s", location.Command, location.Implementation))
 		}
 		return importguard.ServiceLocation{}, fmt.Errorf(
-			"ask the Architect which command starts service %q. The project has %s",
+			`Choose which command starts service %q and which package implements it. `+
+				`In its Model container, select a pair with Prop("commandPackage", "<command directory>") `+
+				`and Prop("implementationPackage", "<implementation directory>"). The project has these matches. %s.`,
 			key, strings.Join(matches, ", "),
 		)
 	case len(links) == 1:
@@ -324,7 +325,8 @@ func adoptedServiceLocation(key string, links []servicePackageLink) (importguard
 			matches = append(matches, link.Implementation)
 		}
 		return importguard.ServiceLocation{}, fmt.Errorf(
-			"ask the Architect which package implements service %q. The project has %s",
+			`Choose which package implements service %q. In its Model container, `+
+				`set Prop("implementationPackage", "<implementation directory>"). Matching directories are %s.`,
 			key, strings.Join(matches, ", "),
 		)
 	default:
