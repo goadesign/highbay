@@ -466,14 +466,14 @@ func (c *ControlPlane) markBuilderClosureRead(
 	}
 	if current := state.Current; current != nil && current.StartedAt.Equal(closed.startedAt) &&
 		current.ChangeID == closed.changeID {
-		_, err = c.commitAssignmentDelivery(ctx, state, builderClosureDelivery{
-			read: &current.Builder.TerminalRead, handle: principal.CallerID,
+		_, err = c.commitAssignmentDelivery(ctx, state, currentBuilderClosureDelivery{
+			builder: &current.Builder, handle: principal.CallerID,
 		})
 		return err
 	}
 	build := lastClosedBuilderBuild(state)
-	_, err = c.commitAssignmentDelivery(ctx, state, builderClosureDelivery{
-		read: &build.Builders.Read, handle: principal.CallerID,
+	_, err = c.commitAssignmentDelivery(ctx, state, finishedBuilderClosureDelivery{
+		builder: build.Builders, handle: principal.CallerID,
 	})
 	return err
 }

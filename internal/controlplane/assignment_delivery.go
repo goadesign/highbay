@@ -33,21 +33,35 @@ type (
 		index, slot int
 	}
 
-	// builderClosureDelivery records a drop or replacement for one handle.
-	builderClosureDelivery struct {
-		// read points into the reloaded build, whether current or finished.
-		read *[]string
+	// currentBuilderClosureDelivery records a drop while the build is current.
+	currentBuilderClosureDelivery struct {
+		// builder is the reloaded assignment to acknowledge.
+		builder *builderAssignment
 		// handle identifies the Builder receiving the closure.
 		handle string
 	}
 
-	// testerDelivery refers to the read markers for an open or finished cycle.
+	// finishedBuilderClosureDelivery records a finished build's closure.
+	finishedBuilderClosureDelivery struct {
+		// builder is the finished build's reloaded assignment.
+		builder *closedBuilderWork
+		// handle identifies the Builder receiving the closure.
+		handle string
+	}
+
+	// testerDelivery records a read of the current build's test cycle.
 	testerDelivery struct {
-		// read is the cycle's marker for its material or ordinary verdict.
-		read *bool
-		// outcomeRead is the separate marker for a drop or preparation failure.
-		outcomeRead *bool
-		// outcome reports whether this response carries that drop or failure.
+		// tester is the reloaded assignment or verdict to acknowledge.
+		tester *testWriterAssignment
+		// outcome reports whether the reply carries a drop or could_not_run.
+		outcome bool
+	}
+
+	// finishedTesterDelivery records a read of a finished build's test cycle.
+	finishedTesterDelivery struct {
+		// build is the reloaded finished build that holds the verdict.
+		build *finishedBuild
+		// outcome reports whether the reply carries a drop or could_not_run.
 		outcome bool
 	}
 )
@@ -95,22 +109,42 @@ func (d studioBuilderDelivery) markDelivered() bool {
 	return changed
 }
 
-// markDelivered records a closure once for the Builder who received it.
-func (d builderClosureDelivery) markDelivered() bool {
-	if slices.Contains(*d.read, d.handle) {
+// markDelivered records the Builder's read in the current build.
+func (d currentBuilderClosureDelivery) markDelivered() bool {
+	return markBuilderClosureRecipient(&d.builder.TerminalRead, d.handle)
+}
+
+// markDelivered records the Builder's read in the finished build.
+func (d finishedBuilderClosureDelivery) markDelivered() bool {
+	return markBuilderClosureRecipient(&d.builder.Read, d.handle)
+}
+
+// markDelivered records the Tester's read in the current build.
+func (d testerDelivery) markDelivered() bool {
+	return markTesterReceipt(&d.tester.Read, &d.tester.OutcomeRead, d.outcome)
+}
+
+// markDelivered records the Tester's read in the finished build.
+func (d finishedTesterDelivery) markDelivered() bool {
+	return markTesterReceipt(&d.build.TestWriterRead, &d.build.TestWriterOutcomeRead, d.outcome)
+}
+
+// markBuilderClosureRecipient records a closure once for its recipient.
+func markBuilderClosureRecipient(read *[]string, handle string) bool {
+	if slices.Contains(*read, handle) {
 		return false
 	}
-	*d.read = append(*d.read, d.handle)
+	*read = append(*read, handle)
 	return true
 }
 
-// markDelivered records the Tester read, including a drop or failure when
-// the outcome carries one.
-func (d testerDelivery) markDelivered() bool {
-	changed := !*d.read || (d.outcome && !*d.outcomeRead)
-	*d.read = true
-	if d.outcome {
-		*d.outcomeRead = true
+// markTesterReceipt records the read and also acknowledges a drop or failure
+// when the reply carries one.
+func markTesterReceipt(read, outcomeRead *bool, outcome bool) bool {
+	changed := !*read || (outcome && !*outcomeRead)
+	*read = true
+	if outcome {
+		*outcomeRead = true
 	}
 	return changed
 }

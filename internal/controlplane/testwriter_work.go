@@ -464,14 +464,12 @@ func (c *ControlPlane) markTestWriterCycleRead(
 	if served.fingerprint() != latest.fingerprint() {
 		return false, nil
 	}
-	delivery := testerDelivery{outcome: latest.needsOutcomeRead()}
+	var delivery assignmentDelivery
+	outcome := latest.needsOutcomeRead()
 	if cycle := latest.cycle; cycle.finishedIndex >= 0 {
-		build := &state.Finished[cycle.finishedIndex]
-		delivery.read = &build.TestWriterRead
-		delivery.outcomeRead = &build.TestWriterOutcomeRead
+		delivery = finishedTesterDelivery{build: &state.Finished[cycle.finishedIndex], outcome: outcome}
 	} else {
-		delivery.read = &state.Current.TestWriter.Read
-		delivery.outcomeRead = &state.Current.TestWriter.OutcomeRead
+		delivery = testerDelivery{tester: &state.Current.TestWriter, outcome: outcome}
 	}
 	_, err = c.commitAssignmentDelivery(ctx, state, delivery)
 	return err == nil, err
