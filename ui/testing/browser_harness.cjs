@@ -1208,8 +1208,8 @@ async function main() {
   }
 }
 
-// runServicePlacementScenario reads both placement states from saved
-// proposals and opens the person's Design checks in the unresolved case.
+// runServicePlacementScenario reads saved placements and opens Design checks
+// for unresolved paths and an older generation record.
 async function runServicePlacementScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -1253,6 +1253,26 @@ async function runServicePlacementScenario(dt, input) {
   await captureBriefScreens(tab, input.capture_directory, "service-placement-reserved", async () => {
     await evaluate(tab, 'document.querySelector("[aria-label=\\\"New service code\\\"]")?.scrollIntoView({ block: "center" })');
   });
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views" + input.outdated_url);
+  if ((await until(tab, `Array.from(document.querySelectorAll("button"))
+    .some((button) => button.textContent.trim() === "View design checks")`)).timed_out) {
+    throw new Error("The outdated project did not offer Design checks");
+  }
+  const upgrade = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.";
+  await showChecks();
+  if ((await until(tab, `(${designChecksPane})?.querySelector(".dp-entry p")?.textContent === ${JSON.stringify(upgrade)}`)).timed_out) {
+    throw new Error("The Design checks pane did not explain the one-time generation upgrade");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "generation-outdated-agreement");
+  await evaluate(tab, `(${designChecksPane})?.querySelector(".dp-back")?.click()`);
+  await evaluate(tab, `Array.from(document.querySelectorAll("nav.overview-tabs a"))
+    .find((link) => link.textContent.trim() === "Goa source")?.click()`);
+  if ((await until(tab, `Array.from(document.querySelectorAll(".inspect-status p"))
+    .some((row) => row.textContent === ${JSON.stringify(upgrade)})`)).timed_out) {
+    throw new Error("The Design checks card did not explain the one-time generation upgrade");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "generation-outdated-design");
 }
 
 // runGoaSourceScenario follows a real Markdown link into the committed Go files.

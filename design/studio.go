@@ -297,6 +297,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Attribute("code", String, "Diagnostic category.", func() {
 		Enum(
 			"compile_error",
+			"generation_outdated",
 			"unresolved_key",
 			"missing_c4_edge",
 			"incomplete_c4_notation",

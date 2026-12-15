@@ -213,9 +213,12 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
 		assert.Equal(t, "alpha", derefStr(readiness.Blockers[0].TargetKey))
-		assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
+		locationAt := slices.IndexFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 			return d.Code == "service_location" && derefStr(d.TargetKey) == "alpha" && strings.Contains(d.Message, second)
-		}))
+		})
+		require.GreaterOrEqual(t, locationAt, 0)
+		assert.Equal(t, unresolved.Diagnostics[locationAt].Message, readiness.Blockers[0].Message,
+			"the blocker carries the evaluator's message unchanged")
 
 		chosen := maps.Clone(files)
 		const model = "diagram/model/model.go"
@@ -538,10 +541,13 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
 			assert.Equal(t, "beta", derefStr(readiness.Blockers[0].TargetKey))
-			assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
+			locationAt := slices.IndexFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 				return d.Code == "service_location" && derefStr(d.TargetKey) == "beta" &&
 					strings.Contains(d.Message, "no committed implementation found")
-			}))
+			})
+			require.GreaterOrEqual(t, locationAt, 0)
+			assert.Equal(t, unresolved.Diagnostics[locationAt].Message, readiness.Blockers[0].Message,
+				"the blocker carries the evaluator's message unchanged")
 		})
 	}
 
@@ -599,13 +605,13 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		require.Equal(t, storyRefreshStateFailed, result.State)
 		assert.Contains(t, derefStr(result.Diagnostic), "Tell the person to run the command and commit it. Do not run it yourself.")
 		assert.Contains(t, derefStr(result.Diagnostic), "call update_draft and refresh_story")
-		proposal, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerUser),
+		proposal, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerSkeptic),
 			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 		require.NoError(t, err)
 		assert.Equal(t, storyRefreshStateFailed, proposal.RefreshState)
-		assert.True(t, slices.ContainsFunc(proposal.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
-			return d.Message == "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated."
-		}))
+		assert.Contains(t, proposal.Diagnostics, &genhighbay.StudioDesignDiagnostic{
+			Code: "generation_outdated", Message: *result.Diagnostic,
+		})
 
 		// The person commits the regenerated inventory while the Architect has
 		// an unsaved specification edit in the draft.

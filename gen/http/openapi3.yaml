@@ -36701,7 +36701,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -36717,7 +36717,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -36733,7 +36733,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -36749,7 +36749,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -45295,7 +45295,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -45311,7 +45311,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -45327,7 +45327,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -46880,7 +46880,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -46896,7 +46896,7 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: missing_service_doc
+                                      code: incomplete_c4_notation
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -74698,7 +74698,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -74714,7 +74714,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -76283,7 +76283,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -76299,7 +76299,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -80190,9 +80190,10 @@ components:
                 code:
                     type: string
                     description: Diagnostic category.
-                    example: missing_service_doc
+                    example: incomplete_c4_notation
                     enum:
                         - compile_error
+                        - generation_outdated
                         - unresolved_key
                         - missing_c4_edge
                         - incomplete_c4_notation
@@ -80237,7 +80238,7 @@ components:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                code: missing_service_doc
+                code: incomplete_c4_notation
                 file: Quo rerum repudiandae.
                 flow_key: ddh
                 line: 8700192173967439402
@@ -84168,7 +84169,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -84184,7 +84185,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -84200,7 +84201,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -84216,7 +84217,7 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: missing_service_doc
+                          code: incomplete_c4_notation
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -87508,7 +87509,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -87524,7 +87525,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -87540,7 +87541,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -87556,7 +87557,7 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: missing_service_doc
+                      code: incomplete_c4_notation
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
