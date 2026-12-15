@@ -95,6 +95,76 @@ func TestResolveAgentWorkerPlacement(t *testing.T) {
 			}, locations[service])
 		})
 	}
+
+	const ordinaryCommand = "cmd/report-api"
+	const secondCommand = "cmd/secondary-report-api"
+	const ordinaryImplementation = module + "/" + directory
+	ordinary := ProjectPackage{Directory: ordinaryCommand, Name: "main", Imports: []string{contract, ordinaryImplementation}}
+	worker := ProjectPackage{Directory: command, Name: "main", Imports: []string{agent, ordinaryImplementation}}
+	combined := ProjectPackage{Directory: command, Name: "main", Imports: []string{contract, agent, ordinaryImplementation}}
+	commandless := importguard.ServiceLocation{
+		Composition: importguard.ProjectServiceWithoutCommand, Implementation: directory,
+	}
+	for _, tt := range []struct {
+		name, selection, wantCommand, diagnostic string
+		mains                                    []ProjectPackage
+		published                                map[string]importguard.ServiceLocation
+	}{
+		{
+			name: "separate worker leaves ordinary choice valid", selection: ordinaryCommand, wantCommand: ordinaryCommand,
+			mains: []ProjectPackage{ordinary, worker},
+		},
+		{
+			name: "ordinary main can also import the agent", selection: command, wantCommand: command,
+			mains: []ProjectPackage{combined},
+		},
+		{
+			name: "worker leaves a published commandless placement valid", mains: []ProjectPackage{worker},
+			published: map[string]importguard.ServiceLocation{service: commandless},
+		},
+		{
+			name: "worker does not hide ordinary command ambiguity", diagnostic: "Choose which command starts service",
+			mains: []ProjectPackage{
+				ordinary,
+				worker,
+				{Directory: secondCommand, Name: "main", Imports: ordinary.Imports},
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			packages := append([]ProjectPackage{
+				{Path: ordinaryImplementation, Directory: directory, Name: "reports", Imports: []string{contract}},
+			}, tt.mains...)
+			locations, newCode, issues := ResolveProjectServiceLocations(
+				map[string]string{service: contract}, ProjectServiceLayout{
+					WorkerAgentPackages: map[string][]string{service: {agent}},
+					Selections: map[string]ProjectServiceSelection{service: {
+						Implementation: directory, Command: tt.selection,
+					}},
+					Packages:  packages,
+					Published: tt.published,
+					WorkerCode: func(ProjectPackage) (bool, error) {
+						t.Error("ordinary placement requested worker evidence")
+						return false, nil
+					},
+				},
+			)
+			assert.Empty(t, newCode)
+			if tt.diagnostic != "" {
+				assert.ErrorContains(t, issues[service], tt.diagnostic)
+				assert.NotContains(t, locations, service)
+				return
+			}
+			assert.Empty(t, issues)
+			if tt.wantCommand == "" {
+				assert.Equal(t, commandless, locations[service])
+				return
+			}
+			assert.Equal(t, importguard.ServiceLocation{
+				Composition: importguard.ProjectComposition, Implementation: directory, Command: tt.wantCommand,
+			}, locations[service])
+		})
+	}
 }
 
 // TestResolveProjectServiceLocationsReservesDeclaredProjectPaths proves that

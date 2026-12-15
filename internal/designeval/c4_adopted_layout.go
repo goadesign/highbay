@@ -91,8 +91,11 @@ func ResolveProjectServiceLocations(
 			continue
 		}
 		links := servicePackageLinks(project.Packages, key, contracts[key], selection.Implementation)
-		if roots := project.WorkerAgentPackages[key]; len(roots) > 0 {
-			location, found, err := adoptedAgentWorkerLocation(key, roots, links, project, selection)
+		selected := selectedPackageLinks(links, selection)
+		// Keep ordinary matches, including their ambiguity, authoritative when
+		// another main in the same project also imports a generated agent.
+		if roots := project.WorkerAgentPackages[key]; len(selected) == 0 && len(roots) > 0 {
+			location, found, err := adoptedAgentWorkerLocation(key, roots, project, selection)
 			if found {
 				projectCommands = true
 				if err != nil {
@@ -110,7 +113,7 @@ func ResolveProjectServiceLocations(
 		projectCommands = projectCommands || slices.ContainsFunc(links, func(link servicePackageLink) bool {
 			return len(link.Commands) > 0
 		})
-		location, err := adoptedServiceLocation(key, selectedPackageLinks(links, selection))
+		location, err := adoptedServiceLocation(key, selected)
 		if err != nil {
 			issues[key] = err
 			continue
@@ -281,8 +284,7 @@ func selectedPackageLinks(links []servicePackageLink, selection ProjectServiceSe
 // has no ordinary contract link, so an existing command cannot count as new
 // code merely because it lacks the required agent import.
 func adoptedAgentWorkerLocation(
-	key string, roots []string, links []servicePackageLink,
-	project ProjectServiceLayout, selection ProjectServiceSelection,
+	key string, roots []string, project ProjectServiceLayout, selection ProjectServiceSelection,
 ) (importguard.ServiceLocation, bool, error) {
 	var found, selectedMain bool
 	var command *ProjectPackage
@@ -301,7 +303,7 @@ func adoptedAgentWorkerLocation(
 			}
 		}
 	}
-	if !found && (!selectedMain || len(selectedPackageLinks(links, selection)) > 0) {
+	if !found && !selectedMain {
 		return importguard.ServiceLocation{}, false, nil
 	}
 	if selection.Implementation == "" || selection.Command == "" {
