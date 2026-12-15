@@ -1,169 +1,80 @@
-// This file tests where a project's tests come from.
+// This file checks test selection at pinned project and Agreement commits.
 package controlplane
 
 import (
-	"context"
-	"os"
 	"path/filepath"
-	"strings"
-	"syscall"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// TestProjectTestSourceHasThreeAnswers binds control planes as the project
-// server does, with and without stored verification settings, to workspaces
-// with and without the layout `highbay init` makes, including layouts an agent
-// could fake with links or special files, and checks each answer.
-func TestProjectTestSourceHasThreeAnswers(t *testing.T) {
+const (
+	testSourceRootManifest  = "module example.com/shop\n\ngo 1.27\n"
+	testSourceSuiteManifest = "module example.com/shop/eval\n\ngo 1.27\n"
+)
+
+// TestBuildTestSourceUsesPinnedFiles checks which suite the initial Build
+// selects, including a suite added after the Agreement and a conflict.
+func TestBuildTestSourceUsesPinnedFiles(t *testing.T) {
 	t.Parallel()
-	goMod := "module example.com/shop\n\ngo 1.26\n"
-	testGoMod := "module example.com/shop/eval\n\ngo 1.26\n"
-	starter := map[string]string{"go.mod": goMod, "eval/go.mod": testGoMod}
-	// padded returns goMod followed by a comment that makes it size bytes.
-	padded := func(size int) string {
-		return goMod + "//" + strings.Repeat("x", size-len(goMod)-3) + "\n"
-	}
-	// written stands for the project server's binding when the project has no
-	// stored verification settings: runs of each change's accepted tests.
-	cases := []struct {
-		name      string
-		files     map[string]string
-		prepare   func(t *testing.T, ws string)
-		stored    bool
-		written   bool
-		want      testSource
-		wantError string
+	for _, tt := range []struct {
+		name    string
+		files   map[string]string
+		seed    bool
+		want    testSource
+		wantErr string
 	}{
-		{name: "stored settings in an empty workspace", stored: true, want: testSourceStoredEvaluator},
-		{name: "stored settings in a starter project", files: starter, stored: true, want: testSourceStoredEvaluator},
-		{name: "starter project, no stored settings", files: starter, written: true, want: testSourceStarterLayout},
-		{name: "starter project, nothing configured", files: starter, want: testSourceStarterLayout},
-		{name: "empty workspace", want: testSourceNone},
-		{name: "no go.mod", files: map[string]string{"eval/go.mod": testGoMod}, want: testSourceNone},
-		{name: "no test module", files: map[string]string{"go.mod": goMod}, want: testSourceNone},
-		{name: "test module of another service", files: map[string]string{
-			"go.mod": goMod, "eval/go.mod": "module example.com/orders/eval\n\ngo 1.26\n",
-		}, want: testSourceNone},
-		{name: "module path without a service name", files: map[string]string{
-			"go.mod": "module example.com/Shop\n\ngo 1.26\n", "eval/go.mod": "module example.com/Shop/eval\n\ngo 1.26\n",
-		}, want: testSourceNone},
-		{name: "go.mod at its size bound", files: map[string]string{"go.mod": padded(maxLayoutFileBytes), "eval/go.mod": testGoMod}, want: testSourceStarterLayout},
-		{name: "go.mod over its size bound", files: map[string]string{"go.mod": padded(maxLayoutFileBytes + 1), "eval/go.mod": testGoMod}, want: testSourceNone},
-		{name: "link at go.mod", files: map[string]string{"real.mod": goMod, "eval/go.mod": testGoMod}, prepare: func(t *testing.T, ws string) {
-			require.NoError(t, os.Symlink("real.mod", filepath.Join(ws, "go.mod")))
-		}, want: testSourceNone},
-		{name: "link at go.mod leaving the workspace", files: map[string]string{"eval/go.mod": testGoMod}, prepare: func(t *testing.T, ws string) {
-			outside := filepath.Join(t.TempDir(), "go.mod")
-			require.NoError(t, os.WriteFile(outside, []byte(goMod), 0o600))
-			require.NoError(t, os.Symlink(outside, filepath.Join(ws, "go.mod")))
-		}, want: testSourceNone},
-		{name: "link at eval/go.mod", files: map[string]string{"go.mod": goMod, "eval/real.mod": testGoMod}, prepare: func(t *testing.T, ws string) {
-			require.NoError(t, os.Symlink("real.mod", filepath.Join(ws, "eval", "go.mod")))
-		}, want: testSourceNone},
-		{name: "link at the eval folder", files: map[string]string{"go.mod": goMod, "tests/go.mod": testGoMod}, prepare: func(t *testing.T, ws string) {
-			require.NoError(t, os.Symlink("tests", filepath.Join(ws, "eval")))
-		}, want: testSourceNone},
-		{name: "folder in place of go.mod", files: map[string]string{"eval/go.mod": testGoMod, "go.mod/keep": ""}, want: testSourceNone},
-		{name: "FIFO at go.mod", files: map[string]string{"eval/go.mod": testGoMod}, prepare: func(t *testing.T, ws string) {
-			require.NoError(t, syscall.Mkfifo(filepath.Join(ws, "go.mod"), 0o600))
-		}, want: testSourceNone},
-		{name: "FIFO at eval/go.mod", files: map[string]string{"go.mod": goMod, "eval/keep": ""}, prepare: func(t *testing.T, ws string) {
-			require.NoError(t, syscall.Mkfifo(filepath.Join(ws, "eval", "go.mod"), 0o600))
-		}, want: testSourceNone},
-		{name: "unreadable go.mod", files: starter, prepare: func(t *testing.T, ws string) {
-			goMod := filepath.Join(ws, "go.mod")
-			require.NoError(t, os.Chmod(goMod, 0))
-			t.Cleanup(func() { assert.NoError(t, os.Chmod(goMod, 0o600)) })
-		}, wantError: "read the test layout"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			opts := Options{WorkspaceDir: t.TempDir()}
-			writeWorkspaceFiles(t, opts.WorkspaceDir, tc.files)
-			if tc.stored {
-				opts.BuildCacheDir = t.TempDir()
-				opts.Verification = &VerificationConfig{RunsDir: t.TempDir()}
+		{name: "published suite", files: map[string]string{"eval/go.mod": testSourceSuiteManifest}, want: testSourceStarterLayout},
+		{name: "existing suite takes precedence", files: map[string]string{"eval/go.mod": testSourceSuiteManifest}, seed: true, want: testSourceStarterLayout},
+		{name: "agreed seed", seed: true, want: testSourceStarterLayout},
+		{name: "occupied eval path", files: map[string]string{"eval/README": "owned files"}, seed: true, wantErr: "Move that path aside"},
+		{name: "different test module", files: map[string]string{"eval/go.mod": testSourceRootManifest}, seed: true, wantErr: "Move that path aside"},
+		{name: "no suite or seed", wantErr: "Refresh the draft and agree to the updated design"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			project := t.TempDir()
+			writeWorkspaceFiles(t, project, map[string]string{"go.mod": testSourceRootManifest})
+			writeWorkspaceFiles(t, project, tt.files)
+			require.NoError(t, initCommittedFixtureGit(project))
+			base := productionBuildGit(t, project, "rev-parse", "HEAD")
+			cp := newControlPlane(t, Options{WorkspaceDir: project})
+
+			var agreement string
+			if tt.seed {
+				prepared, err := cp.cards.prepareDesignCommit(ctx, map[string]string{
+					"go.mod": testSourceRootManifest, "eval/go.mod": testSourceSuiteManifest,
+				})
+				require.NoError(t, err)
+				agreement = prepared.commit
 			}
-			if tc.written {
-				opts.RunsDir = t.TempDir()
-				opts.BuildCacheDir = t.TempDir()
-				opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute}
-			}
-			cp := newControlPlane(t, opts)
-			if tc.prepare != nil {
-				tc.prepare(t, opts.WorkspaceDir)
-			}
-			got, err := answerWithin(t, cp, t.Context())
-			if tc.wantError != "" {
-				assert.ErrorContains(t, err, tc.wantError)
+			// An untracked edit in the owner's checkout cannot select a suite.
+			writeWorkspaceFiles(t, project, map[string]string{"eval/go.mod": "invalid in the checkout"})
+			got, err := cp.buildTestSource(ctx, project, "", base, agreement)
+			if tt.wantErr != "" {
+				assert.ErrorContains(t, err, tt.wantErr)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
-			assert.Equal(t, tc.want == testSourceStoredEvaluator, cp.storedEvaluator(), "reads of a build use the same first answer")
+			assert.Equal(t, tt.want, got)
+			if tt.files["eval/go.mod"] != "" {
+				layout, workspace, err := cp.buildSuiteLayout(ctx, base)
+				require.NoError(t, err)
+				assert.Equal(t, cp.currentWorkspaceDir(), workspace)
+				assert.Equal(t, "shop", layout.Service)
+			}
 		})
 	}
-}
-
-// TestProjectTestSourceFailsRatherThanAnswer checks the two failures that are
-// not answers: a workspace replaced after start and a context that ended.
-func TestProjectTestSourceFailsRatherThanAnswer(t *testing.T) {
-	t.Parallel()
-	starter := map[string]string{
-		"go.mod":      "module example.com/shop\n\ngo 1.26\n",
-		"eval/go.mod": "module example.com/shop/eval\n\ngo 1.26\n",
-	}
-	t.Run("replaced workspace", func(t *testing.T) {
-		ws := filepath.Join(t.TempDir(), "workspace")
-		writeWorkspaceFiles(t, ws, starter)
-		cp := newControlPlane(t, Options{WorkspaceDir: ws})
-		_, oldDev, oldIno, _, err := openWorkspaceRootAndStat(ws)
+	t.Run("configured evaluator", func(t *testing.T) {
+		project := t.TempDir()
+		cp := newControlPlane(t, Options{
+			WorkspaceDir:  project,
+			BuildCacheDir: t.TempDir(),
+			Verification:  &VerificationConfig{RunsDir: filepath.Join(t.TempDir(), "runs")},
+		})
+		got, err := cp.buildTestSource(t.Context(), project, "", "", "")
 		require.NoError(t, err)
-		// Retain the original under the temporary parent so its inode cannot
-		// be reused and both directories are cleaned up with this test.
-		require.NoError(t, os.Rename(ws, ws+"-original"))
-		writeWorkspaceFiles(t, ws, starter)
-		_, newDev, newIno, _, err := openWorkspaceRootAndStat(ws)
-		require.NoError(t, err)
-		require.True(t, oldDev != newDev || oldIno != newIno,
-			"replacement has a distinct device/inode identity")
-		_, err = answerWithin(t, cp, t.Context())
-		assert.ErrorContains(t, err, "replaced or removed")
+		assert.Equal(t, testSourceStoredEvaluator, got)
 	})
-	t.Run("ended context", func(t *testing.T) {
-		ws := t.TempDir()
-		writeWorkspaceFiles(t, ws, starter)
-		cp := newControlPlane(t, Options{WorkspaceDir: ws})
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		_, err := answerWithin(t, cp, ctx)
-		assert.ErrorIs(t, err, context.Canceled)
-	})
-}
-
-// answerWithin calls projectTestSource and fails the test if it has not
-// answered within ten seconds, so a read that blocks (on a FIFO, say) fails
-// the test instead of stopping the run.
-func answerWithin(t *testing.T, cp *ControlPlane, ctx context.Context) (testSource, error) {
-	t.Helper()
-	type answer struct {
-		source testSource
-		err    error
-	}
-	done := make(chan answer, 1)
-	go func() {
-		source, err := cp.projectTestSource(ctx)
-		done <- answer{source, err}
-	}()
-	select {
-	case got := <-done:
-		return got.source, got.err
-	case <-time.After(10 * time.Second):
-		require.FailNow(t, "projectTestSource did not answer within ten seconds")
-		return "", nil
-	}
 }

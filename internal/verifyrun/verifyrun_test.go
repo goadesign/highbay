@@ -19,7 +19,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/eval"
 
+	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/verify/suite"
 )
 
 // TestRequestAndResultIgnoreRemovedFields proves saved verification
@@ -110,11 +112,33 @@ var evaluatorPlan = verify.Plan{Tests: verify.TestsEvaluator}
 
 // fakeRun stands in for verify.Run according to fakeModeEnv.
 func fakeRun(
-	ctx context.Context, plan verify.Plan, environ []string, record verify.ProgressRecorder,
+	ctx context.Context, plan verify.Plan, environ []string, values map[string]string,
+	record verify.ProgressRecorder,
 ) (verify.Report, error) {
 	switch os.Getenv(fakeModeEnv) {
+	case "outdated-suite":
+		update := &verify.SuiteRuntimeUpdate{Required: "v0.4.1"}
+		return verify.Report{}, &verify.StageError{Stage: verify.StageDescribe, Summary: update.Error(), Err: update}
 	case "workspace-preparation":
-		return verify.Run(ctx, plan, environ, os.Args[4], record)
+		return verify.RunWithStartup(ctx, plan, environ, values, os.Args[4], record)
+	case "startup-failure":
+		total := 12
+		if err := record(verify.Progress{Stage: verify.StageStartup, ScenarioTotal: &total}); err != nil {
+			return verify.Report{}, err
+		}
+		failure := &suite.StartupFailure{
+			Resource: "postgres", Kind: suite.StartupDependency, Cause: suite.StartupEngineUnavailable,
+		}
+		return verify.Report{}, &verify.StageError{
+			Stage: verify.StageStartup, Summary: failure.Error(), Err: failure, Startup: failure,
+		}
+	case "startup-values":
+		judge, _ := lookupEnv(verify.ProgramEnv(plan, environ, plan.WorkDir), "ANTHROPIC_API_KEY")
+		_, copied := lookupEnv(environ, "VERIFYRUN_TEST_STARTUP")
+		passed := judge == "sentinel-judge" && !copied &&
+			values["ANTHROPIC_API_KEY"] == "sentinel-development" &&
+			values["VERIFYRUN_TEST_STARTUP"] == "sentinel-startup-only" && len(values) == 2
+		return saveReport(plan, passed)
 	case "judge":
 		// An operator's suite whose judge needs its provider key: preparation
 		// runs in this process, the suite from environ.
@@ -286,6 +310,59 @@ func TestRunThatProducesAReportReadsAsCompleted(t *testing.T) {
 		"the caller owns the work directory; its built binaries stay readable after the run")
 }
 
+// TestStartupValuesStaySeparateFromEvaluatorSettings proves that the accepted
+// run receives only approved launch values from the server's environment,
+// even when the evaluator settings override a variable with the same name.
+func TestStartupValuesStaySeparateFromEvaluatorSettings(t *testing.T) {
+	t.Setenv(fakeModeEnv, "startup-values")
+	t.Setenv("ANTHROPIC_API_KEY", "sentinel-development")
+	t.Setenv("VERIFYRUN_TEST_STARTUP", "sentinel-startup-only")
+	t.Setenv("VERIFYRUN_TEST_UNUSED_STARTUP", "sentinel-unused")
+	settings, err := modelsettings.New("anthropic", map[string]string{"ANTHROPIC_API_KEY": "sentinel-judge"})
+	require.NoError(t, err)
+
+	root := t.TempDir()
+	runID := NewRunID()
+	dir := filepath.Join(root, runID)
+	startup := verify.ServiceStartup{
+		ID: NewRunID(), SourceCommit: strings.Repeat("a", 40),
+		SourceBlobs: map[string]string{"dev.env.example": strings.Repeat("c", 40)},
+		Commands:    map[string]string{"orders": "cmd/orders"},
+		Launch: suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{
+			"orders": {
+				Env: map[string]suite.LaunchValue{
+					"DEV_KEY": {{DevelopmentEnv: "ANTHROPIC_API_KEY"}},
+					"TOKEN":   {{DevelopmentEnv: "VERIFYRUN_TEST_STARTUP"}},
+				},
+				Listeners: []suite.ListenerKind{suite.HTTPListener},
+				Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+				Sources:   []suite.StartupCitation{{File: "dev.env.example", Section: "development variables"}},
+			},
+		}},
+	}
+	req := Request{
+		RunID: runID, Owner: "alice", AcceptedAt: time.Now().UTC(), Timeout: 10 * time.Second,
+		Plan: verify.Plan{
+			CandidateCommit: strings.Repeat("a", 40), SuiteCommit: strings.Repeat("b", 40),
+			ReportDir: t.TempDir(), WorkDir: filepath.Join(dir, "work"),
+			Tests: verify.TestsEvaluator, Startup: &startup,
+		},
+	}
+	_, err = Start(root, req, []string{os.Args[0]}, []modelsettings.Settings{settings}, t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, Wait(root, runID))
+	saved, state, err := Read(root, runID)
+	require.NoError(t, err)
+	require.Equal(t, StateCompleted, state.Kind, "%+v", state.Result)
+	assert.True(t, state.Report.Passed)
+	assert.Equal(t, &startup, saved.Plan.Startup)
+	for _, name := range []string{requestFile, resultFile, "executor.log", "supervisor.log"} {
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "sentinel-", name)
+	}
+}
+
 func TestRunWhoseReportFailedReadsAsCompleted(t *testing.T) {
 	root, runID, _ := start(t, "failing")
 	require.NoError(t, Wait(root, runID))
@@ -293,6 +370,44 @@ func TestRunWhoseReportFailedReadsAsCompleted(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, StateCompleted, state.Kind)
 	assert.False(t, state.Report.Passed)
+}
+
+// TestOutdatedSuitePointsToTheAvailableRecovery checks the saved failure the
+// caller reads after the executor refuses an older suite's declaration.
+func TestOutdatedSuitePointsToTheAvailableRecovery(t *testing.T) {
+	t.Setenv(fakeModeEnv, "outdated-suite")
+	for _, test := range []struct {
+		name     string
+		reused   bool
+		recovery string
+	}{
+		{"reused suite", true, RebuildOutdatedSuite},
+		{"assigned Tester", false, "Update eval/ to Highbay v0.4.1 and report the tests again."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root, runID := t.TempDir(), NewRunID()
+			now := time.Now().UTC()
+			req := Request{
+				RunID: runID, Owner: "alice", ChangeID: "chg", AcceptedAt: now, Timeout: 10 * time.Second,
+				Plan: verify.Plan{
+					CandidateCommit: strings.Repeat("a", 40), SuiteCommit: strings.Repeat("b", 40),
+					WorkDir: filepath.Join(root, runID, "work"), ReportDir: t.TempDir(), Tests: verify.TestsWritten,
+				},
+				StoryContext: StoryContext{
+					State: StoryRecorded, BuildNumber: 1, BuildStartedAt: now, UsesExistingSuite: test.reused,
+				},
+			}
+			sup, err := Start(root, req, []string{os.Args[0]}, nil, t.TempDir())
+			require.NoError(t, err)
+			<-sup.Exited
+			_, state, err := Read(root, runID)
+			require.NoError(t, err)
+			require.Equal(t, StateNotCompleted, state.Kind)
+			assert.Equal(t, string(verify.StageDescribe), state.Result.Stage)
+			assert.Equal(t, test.recovery, state.Result.Summary)
+			assert.Equal(t, &verify.SuiteRuntimeUpdate{Required: "v0.4.1"}, state.Result.RuntimeUpdate)
+		})
+	}
 }
 
 func TestFailedStepReadsAsExecutionFailedWithoutItsOutput(t *testing.T) {
@@ -309,6 +424,21 @@ func TestFailedStepReadsAsExecutionFailedWithoutItsOutput(t *testing.T) {
 	evidence, err := os.ReadFile(filepath.Join(root, runID, "executor.log"))
 	require.NoError(t, err)
 	assert.Contains(t, string(evidence), "/private/secret/path", "the full error stays with the evaluator")
+}
+
+// TestStartupFailureRetainsItsDeclaredScenarioCount reads the terminal run
+// left by the supervisor after approved services fail to start.
+func TestStartupFailureRetainsItsDeclaredScenarioCount(t *testing.T) {
+	root, runID, _ := start(t, "startup-failure")
+	require.NoError(t, Wait(root, runID))
+	_, state, err := Read(root, runID)
+	require.NoError(t, err)
+	assert.Equal(t, StateNotCompleted, state.Kind)
+	require.NotNil(t, state.Result.Startup)
+	assert.Equal(t, "postgres", state.Result.Startup.Resource)
+	assert.Equal(t, verify.StageStartup, state.Progress.Stage)
+	require.NotNil(t, state.Progress.ScenarioTotal)
+	assert.Equal(t, 12, *state.Progress.ScenarioTotal)
 }
 
 func TestKilledExecutorIsInterruptedAndLeavesNoProcesses(t *testing.T) {

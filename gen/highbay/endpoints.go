@@ -109,6 +109,8 @@ type Endpoints struct {
 	VerifyBuildTarget           goa.Endpoint
 	ListTargetVerifications     goa.Endpoint
 	RunChecksAgain              goa.Endpoint
+	ProposeServiceStartup       goa.Endpoint
+	ApproveServiceStartup       goa.Endpoint
 	ReviewVerification          goa.Endpoint
 	GetRepositoryDocument       goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
@@ -238,6 +240,8 @@ func NewEndpoints(s Service) *Endpoints {
 		VerifyBuildTarget:           NewVerifyBuildTargetEndpoint(s),
 		ListTargetVerifications:     NewListTargetVerificationsEndpoint(s),
 		RunChecksAgain:              NewRunChecksAgainEndpoint(s),
+		ProposeServiceStartup:       NewProposeServiceStartupEndpoint(s),
+		ApproveServiceStartup:       NewApproveServiceStartupEndpoint(s),
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetRepositoryDocument:       NewGetRepositoryDocumentEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
@@ -357,6 +361,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.VerifyBuildTarget = m(e.VerifyBuildTarget)
 	e.ListTargetVerifications = m(e.ListTargetVerifications)
 	e.RunChecksAgain = m(e.RunChecksAgain)
+	e.ProposeServiceStartup = m(e.ProposeServiceStartup)
+	e.ApproveServiceStartup = m(e.ApproveServiceStartup)
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetRepositoryDocument = m(e.GetRepositoryDocument)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
@@ -1201,6 +1207,24 @@ func NewRunChecksAgainEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RunChecksAgainPayload)
 		return s.RunChecksAgain(ctx, p)
+	}
+}
+
+// NewProposeServiceStartupEndpoint returns an endpoint function that calls the
+// method "propose_service_startup" of service "highbay".
+func NewProposeServiceStartupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ProposeServiceStartupPayload)
+		return s.ProposeServiceStartup(ctx, p)
+	}
+}
+
+// NewApproveServiceStartupEndpoint returns an endpoint function that calls the
+// method "approve_service_startup" of service "highbay".
+func NewApproveServiceStartupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ApproveServiceStartupPayload)
+		return s.ApproveServiceStartup(ctx, p)
 	}
 }
 

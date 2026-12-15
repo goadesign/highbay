@@ -1,5 +1,6 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import { agentReportStep } from "../../domain/activity";
+import { startupAttention } from "../../domain/service-startup";
 import {
   ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork, needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
@@ -315,10 +316,13 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
 // buildHasStageAttention reports whether a person must act on the active build.
 export function buildHasStageAttention(targetProgress: BuildTargetProgress | undefined): boolean {
   if (targetProgress === undefined || targetProgress.paused) return false;
-  return targetProgress.phase === "verification_blocked" || targetProgress.phase === "verification_unreadable" ||
+  return startupAttention(targetProgress.phase, targetProgress.paused, targetProgress.service_startup,
+    targetProgress.verification?.latest_attempt)?.kind === "review" ||
+    targetProgress.phase === "verification_blocked" || targetProgress.phase === "verification_unreadable" ||
     targetProgress.phase === "setup_blocked" ||
     targetProgress.worker_blockers.length > 0 || activeAutoVerifyFailure(targetProgress) !== undefined;
 }
+
 
 // openBuildIncludesChange checks the accepted build target, including secondary changes.
 export function openBuildIncludesChange(openBuild: WorkspaceOpenBuild | undefined, changeID: string | null): boolean {
@@ -473,6 +477,9 @@ export function buildVerifySummary(
   autoVerifyFailure: AutoVerifyFailure | undefined,
   allReady = false,
   paused = false,
+  startup?: BuildTargetProgress["service_startup"],
+  runtimeUpdate?: BuildTargetProgress["runtime_update"],
+  startupChangeCount?: number,
 ): { status: BuildRowStatus; summary: string; pulse: boolean; settled: boolean } {
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
@@ -480,9 +487,28 @@ export function buildVerifySummary(
     const label = latest !== undefined && latest.number > 1 ? `Passed · Run #${latest.number}` : "Passed";
     return { status: "done", summary: label, pulse: false, settled: true };
   }
+  if (runtimeUpdate !== undefined) {
+    const summary = runtimeUpdate.recovery === "rebuild" ? "Rebuild required" : "Test suite needs an update";
+    return { status: "attention", summary, pulse: false, settled: false };
+  }
   if (phase === "verifying" || latest?.state === "running") {
+    if (latest?.progress?.value.stage === "startup") {
+      return { status: "active", summary: "Starting services", pulse: true, settled: false };
+    }
     const label = latest !== undefined ? `Running · Run #${latest.number}` : "Running";
     return { status: "active", summary: label, pulse: true, settled: false };
+  }
+  const attention = startupAttention(phase, paused, startup, latest);
+  if (attention?.kind === "review") {
+    const summary = startupChangeCount === undefined || startupChangeCount === 0 ? "Review service startup"
+      : "Review service startup · " + startupChangeCount + (startupChangeCount === 1 ? " change" : " changes");
+    return { status: "attention", summary, pulse: false, settled: false };
+  }
+  if (attention?.kind === "blocked") {
+    return { status: attention.canRetry ? "attention" : "failed", summary: "Service startup stopped", pulse: false, settled: false };
+  }
+  if (!paused && startup?.progress.state === "preparing") {
+    return { status: "active", summary: "Preparing service startup", pulse: false, settled: false };
   }
   if (phase === "verification_unreadable") {
     return { status: "attention", summary: "Result unavailable", pulse: false, settled: false };
@@ -523,6 +549,7 @@ export function defaultSelectedBuildRow(
       phase === "verification_unreadable" || phase === "review_ready") {
     return findKind("verify") ?? rows[0].key;
   }
+  if (rows.some((row) => row.kind === "verify" && row.status === "attention")) return findKind("verify");
   const blockedWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && (row.status === "attention" || row.status === "failed"));
   if (blockedWorker !== undefined) return blockedWorker.key;
   const activeWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status === "active");

@@ -355,6 +355,10 @@ func (c *ControlPlane) runStoryRefresh(
 		len(sysEval.ServicePackages) > 0 {
 		err = c.resolveProposalServices(spanCtx, repo, prefix, op.madeFrom.projectCommit(), sysEval)
 	}
+	prepared := op.prepared
+	if err == nil && sysEval.Outcome != designeval.OutcomeFailed {
+		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests)
+	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
 	if sysEval != nil && sysEval.ModelJSON == "" && len(sysEval.ServiceContracts) == 0 {
@@ -395,6 +399,7 @@ func (c *ControlPlane) runStoryRefresh(
 		return
 	}
 	op.state = storyRefreshStateSucceeded
+	op.prepared = prepared
 	op.evalOutcome = sysEval.Outcome
 	op.systemEval = sysEval
 	op.designDeps = maps.Clone(sysEval.DesignDeps)

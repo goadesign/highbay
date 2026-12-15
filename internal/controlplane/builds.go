@@ -35,7 +35,7 @@ type (
 		record storedChangeCard
 		// inForce is buildInForce for file and its change's card.
 		inForce bool
-		// storedEvaluator is true when projectTestSource answers that the
+		// storedEvaluator is true when the project configures the
 		// project verifies with its stored evaluator (storedEvaluator): then
 		// no test writer is used, whatever file records.
 		storedEvaluator bool
@@ -131,7 +131,7 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		if err != nil {
 			return nil, err
 		}
-		build.TargetProgress, err = c.targetProgress(saved, record, observed, runs, build.Taking.Kind())
+		build.TargetProgress, err = c.targetProgress(ctx, c.currentWorkspaceDir(), saved, record, observed, runs, build.Taking.Kind())
 		if err != nil {
 			return nil, err
 		}

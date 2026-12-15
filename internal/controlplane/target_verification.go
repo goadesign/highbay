@@ -44,6 +44,9 @@ func (c *ControlPlane) VerifyBuildTarget(
 	}
 	run, err := c.acceptVerificationRun(ctx, principal, saved, saved.AssembledCommit, span)
 	if err != nil {
+		if errors.Is(err, errStartupReviewNeeded) || errors.Is(err, errSuiteRebuildRequired) {
+			return nil, genhighbay.MakeConflict(err)
+		}
 		return nil, targetVerificationRefusal(span, err)
 	}
 	return run, nil
@@ -198,7 +201,8 @@ func (c *ControlPlane) acceptedVerificationStory(
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: target.ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
 		StudioBuild: build.StudioBuild, TestCoverage: coverage, Agreements: agreements,
-		CheckedServices: build.checkedServiceKeys(),
+		CheckedServices:   build.checkedServiceKeys(),
+		UsesExistingSuite: build.existingSuiteCommit() != "",
 	}
 	return story, nil
 }

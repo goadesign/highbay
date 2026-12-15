@@ -78,6 +78,12 @@ observed repository class, module path, commit, and any readiness findings:
   tests** before writing a request (which wakes nothing), or write your request
   and select **Start designing** to save it, run or join that commit's baseline
   check, and have the server notify the Architect automatically once tests pass.
+- When you start designing in a project that has no test module or configured
+  evaluator, Highbay prepares `eval/` in the Architect's draft. Highbay
+  resolves the test module's dependencies when it checks the design, and the
+  first Build takes that module from the agreed revision. A Build keeps an existing
+  Highbay test module. If another package already occupies `eval/`, move it
+  and commit the change, or configure an evaluator before starting design.
 - **Adoption approach (`Adopt with my request` vs. `Migrate first`):** For an
   existing Go module or custom-layout Goa repository outside the Golden Path,
   Discover lets you either adopt the module while designing your request or
@@ -404,6 +410,11 @@ live**, and **Evidence & runs**. Open **Evidence & runs** to see the checked
 requests, the candidate and tests, and the scenarios that passed or failed.
 When the run recorded a mapping to the design, the evidence names the flows and
 the requests that affected them. Holdout results appear without scenario names.
+
+If your project supplies its own service commands, the Tester prepares how to
+start them. Open **Build**, select **Verify**, and review the proposed service
+startup before the first run or when its inputs change. **Try it live** uses the
+same approved startup. A configured external evaluator starts services itself.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
 service. **Check again** starts another run for the current candidate.

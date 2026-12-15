@@ -255,7 +255,7 @@ func (c *ControlPlane) builderAfterCheck(
 			}
 		}
 	}
-	running := false
+	running, startupBlocked := false, false
 	for _, run := range runs {
 		if run.Request.AcceptedAt.Before(saved.StartedAt) || !c.verificationInputsCurrent(work.held.record, saved, true, run.Request) {
 			continue
@@ -266,11 +266,14 @@ func (c *ControlPlane) builderAfterCheck(
 		if run.State.Kind == verifyrun.StateRunning {
 			running = true
 		}
+		if run.State.Kind == verifyrun.StateNotCompleted && (run.State.Result.Startup != nil || run.State.Result.RuntimeUpdate != nil) {
+			startupBlocked = true
+		}
 	}
 	if running {
 		return work.wait("verification")
 	}
-	if saved.StudioBuild && saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit {
+	if startupBlocked || (saved.StudioBuild && saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit) {
 		return work.wait(workerWaitOwner)
 	}
 	if !saved.StudioBuild && (saved.Builder.LastCheckPassed == nil || !*saved.Builder.LastCheckPassed) {

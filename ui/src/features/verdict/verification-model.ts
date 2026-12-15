@@ -58,6 +58,7 @@ const verificationStepByStage: Record<VerificationRunning["progress"]["value"]["
   build: 0,
   compile: 1,
   describe: 1,
+  startup: 2,
   suite: 2,
   report: 3,
 };
@@ -73,7 +74,7 @@ export function verificationChecklist(progress: VerificationRunning["progress"])
   const scenarios = total === undefined ? "Run the scenarios" : total === 0 ? "Run the test suite" :
     `Run ${scenarioCountLabel(total)}`;
   const titles: readonly [string, string, string, string] = [
-    "Build the services", "Compile the tests", scenarios,
+    "Build the services", "Compile the tests", stage === "startup" ? "Start the services" : scenarios,
     total === 0 ? "Check what the tests prove" : "Check what the scenarios prove",
   ];
   const detail = stage === "checkout" ? "Fetch the build files" : stage === "describe" ? "Read the scenario list" : undefined;

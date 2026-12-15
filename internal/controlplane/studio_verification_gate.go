@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"go/scanner"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -67,13 +66,7 @@ func studioServiceBinariesAt(
 			missing: invPath + " declares no services",
 		}
 	}
-	binaries := make(map[string]string, len(inv))
-	for _, svc := range slices.Sorted(maps.Keys(inv)) {
-		service := inv[svc]
-		if service.Composition != importguard.ProjectServiceWithoutCommand {
-			binaries[svc] = "./" + service.Command
-		}
-	}
+	binaries := serviceBinaries(inv)
 	if len(binaries) == 0 {
 		return nil, &layoutRefusal{
 			reason: refusedNoLayout, commit: baseCommit, actor: builderActs,
@@ -81,6 +74,18 @@ func studioServiceBinariesAt(
 		}
 	}
 	return binaries, nil
+}
+
+// serviceBinaries derives the candidate build packages from the exact service
+// locations. Library implementations have no command to build.
+func serviceBinaries(inventory importguard.Inventory) map[string]string {
+	binaries := make(map[string]string, len(inventory))
+	for key, service := range inventory {
+		if service.Composition != importguard.ProjectServiceWithoutCommand {
+			binaries[key] = "./" + service.Command
+		}
+	}
+	return binaries
 }
 
 // cleanPrefixDir converts a git --show-prefix value ("services/shop/" or "")

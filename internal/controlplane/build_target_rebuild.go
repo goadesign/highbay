@@ -32,7 +32,7 @@ func (c *ControlPlane) RebuildFromScratch(
 	}
 	defer release()
 	workspace := c.currentWorkspaceDir()
-	repo, _, err := resolveStarterRepo(work, workspace)
+	repo, prefix, err := resolveStarterRepo(work, workspace)
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
@@ -70,7 +70,7 @@ func (c *ControlPlane) RebuildFromScratch(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, err := c.saveFreshBuild(work, workspace, repo, string(p.TargetID), number)
+	saved, err := c.saveFreshBuild(work, workspace, repo, prefix, string(p.TargetID), number)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ func (c *ControlPlane) RebuildFromScratch(
 // saveFreshBuild records the owner's decision to discard only the selected
 // build's copies. Ref and copy effects begin after the new target is saved.
 func (c *ControlPlane) saveFreshBuild(
-	ctx context.Context, workspace, repo, targetID string, number int,
+	ctx context.Context, workspace, repo, prefix, targetID string, number int,
 ) (buildFile, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -97,6 +97,17 @@ func (c *ControlPlane) saveFreshBuild(
 	if err := checkProjectCheckout(ctx, repo, target.ProjectBranch, target.ProjectCommit); err != nil {
 		return buildFile{}, err
 	}
+	var changesFlows bool
+	if !c.storedEvaluator() {
+		changesFlows, err = c.agreementsChangeFinishedFlows(target.Agreements)
+		if err != nil {
+			return buildFile{}, genhighbay.MakeUnavailable(err)
+		}
+	}
+	roles, existingSuite, err := c.studioBuildRoles(ctx, len(current.Slices), changesFlows, repo, prefix, target.BaseCommit)
+	if err != nil {
+		return buildFile{}, err
+	}
 	id, err := newStudioAttemptID()
 	if err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(err)
@@ -108,6 +119,7 @@ func (c *ControlPlane) saveFreshBuild(
 	state.finishCurrentBuild(nil)
 	saved := current
 	target.ID, target.Cause = id, buildTargetRebuild
+	target.UsesExistingSuite = existingSuite
 	saved.Targets = []publishedBuildTarget{target}
 	saved.PendingTargets = nil
 	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
@@ -115,6 +127,7 @@ func (c *ControlPlane) saveFreshBuild(
 	saved.Paused, saved.ReplaceCopies = false, true
 	saved.BaseGeneration, saved.BaseCommits, saved.PendingBaseGen = 0, map[int]string{0: target.BaseCommit}, nil
 	saved.AssembledCommit, saved.AutoVerifyFailure, saved.LastRepairedRunID = "", nil, ""
+	saved.Roles, saved.TestWriterOnly = roles, roles == buildRolesTestWriterOnly
 	if saved.TestWriterOnly {
 		saved.AssembledCommit = target.BaseCommit
 	}

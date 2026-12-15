@@ -813,6 +813,157 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /build/target/{target_id}/service-startup/approve:
+        post:
+            tags:
+                - highbay
+            summary: approve_service_startup highbay
+            description: The project owner approves the proposal open in Build. Highbay records that version as the project's current setup when both the target and proposal still match.
+            operationId: highbay#approve_service_startup
+            parameters:
+                - name: target_id
+                  in: path
+                  description: Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: approve_service_startup_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayApproveServiceStartupRequestBody'
+                    required:
+                        - version
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/ServiceStartupReview'
+                        required:
+                            - version
+                            - target_id
+                            - source_commit
+                            - source_revisions
+                            - development_sources
+                            - commands
+                            - setup
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveServiceStartupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The target or proposal has changed. Open the current review before approving.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveServiceStartupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read or save the approved setup.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveServiceStartupUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /build/target/{target_id}/service-startup/propose:
+        post:
+            tags:
+                - highbay
+            summary: propose_service_startup highbay
+            description: The assigned Tester submits how to start the Build's project-owned services. Highbay checks the exact service keys and resolves the cited files from the target's committed source. A successful submission waits for the project owner's approval.
+            operationId: highbay#propose_service_startup
+            parameters:
+                - name: target_id
+                  in: path
+                  description: Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: propose_service_startup_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayProposeServiceStartupRequestBody'
+                    required:
+                        - setup
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/ServiceStartupSubmission'
+                        required:
+                            - version
+                            - state
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayProposeServiceStartupForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The target changed or has no project-owned service commands.'
+                    schema:
+                        $ref: '#/definitions/HighbayProposeServiceStartupConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The setup does not match the assigned services, a binding is invalid, a cited file is missing from the target commit, or none of an entry''s cited files names its development variable.'
+                    schema:
+                        $ref: '#/definitions/HighbayProposeServiceStartupUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the committed source or save the proposal.'
+                    schema:
+                        $ref: '#/definitions/HighbayProposeServiceStartupUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /build/target/{target_id}/start-workers:
         post:
             tags:
@@ -8144,6 +8295,18 @@ paths:
                             name: unprocessable
                             temporary: false
                             timeout: false
+                "501":
+                    description: 'not_implemented: The draft needs its first test module and this server has no exact published Highbay version to pin it to.'
+                    schema:
+                        $ref: '#/definitions/HighbayUpdateDraftNotImplementedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_implemented
+                            temporary: false
+                            timeout: false
                 "503":
                     description: 'unavailable: The control plane is shutting down.'
                     schema:
@@ -8420,6 +8583,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: unprocessable
+                            temporary: false
+                            timeout: false
+                "501":
+                    description: 'not_implemented: The draft needs its first test module and this server has no exact published Highbay version to pin it to.'
+                    schema:
+                        $ref: '#/definitions/HighbayRefreshStoryNotImplementedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_implemented
                             temporary: false
                             timeout: false
                 "503":
@@ -10299,6 +10474,10 @@ definitions:
                     - handle: z
                       role: test_writer
                       service_key: p
+            runtime_update:
+                $ref: '#/definitions/SuiteRuntimeUpdate'
+            service_startup:
+                $ref: '#/definitions/ServiceStartupStatus'
             setup:
                 $ref: '#/definitions/BuildTargetSetup'
             target:
@@ -10361,6 +10540,13 @@ definitions:
                 - handle: z
                   role: test_writer
                   service_key: p
+            runtime_update:
+                current: "2e0"
+                recovery: update_suite
+                required: u
+            service_startup:
+                progress:
+                    state: preparing
             setup:
                 progress:
                     state: preparing
@@ -10396,6 +10582,15 @@ definitions:
                         value:
                             stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
+                    runtime_update:
+                        current: "2e0"
+                        recovery: update_suite
+                        required: u
+                    startup_failure:
+                        cause: container_engine_unavailable
+                        resource: aa
+                        resource_kind: service
+                        scenario_total: 5177416683904443393
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
                 repair_attempt:
@@ -10417,6 +10612,15 @@ definitions:
                         value:
                             stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
+                    runtime_update:
+                        current: "2e0"
+                        recovery: update_suite
+                        required: u
+                    startup_failure:
+                        cause: container_engine_unavailable
+                        resource: aa
+                        resource_kind: service
+                        scenario_total: 5177416683904443393
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
             worker_blockers:
@@ -10547,7 +10751,16 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10568,7 +10781,16 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10589,7 +10811,16 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10610,7 +10841,16 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10677,7 +10917,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10698,7 +10947,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10719,7 +10977,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10740,7 +11007,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10785,6 +11061,15 @@ definitions:
                     value:
                         stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                runtime_update:
+                    current: "2e0"
+                    recovery: update_suite
+                    required: u
+                startup_failure:
+                    cause: container_engine_unavailable
+                    resource: aa
+                    resource_kind: service
+                    scenario_total: 5177416683904443393
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
             repair_attempt:
@@ -10806,6 +11091,15 @@ definitions:
                     value:
                         stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                runtime_update:
+                    current: "2e0"
+                    recovery: update_suite
+                    required: u
+                startup_failure:
+                    cause: container_engine_unavailable
+                    resource: aa
+                    resource_kind: service
+                    scenario_total: 5177416683904443393
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
         required:
@@ -12655,6 +12949,13 @@ definitions:
                             - handle: z
                               role: test_writer
                               service_key: p
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        service_startup:
+                            progress:
+                                state: preparing
                         setup:
                             progress:
                                 state: preparing
@@ -12690,6 +12991,15 @@ definitions:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                runtime_update:
+                                    current: "2e0"
+                                    recovery: update_suite
+                                    required: u
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                             repair_attempt:
@@ -12711,6 +13021,15 @@ definitions:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                runtime_update:
+                                    current: "2e0"
+                                    recovery: update_suite
+                                    required: u
+                                startup_failure:
+                                    cause: container_engine_unavailable
+                                    resource: aa
+                                    resource_kind: service
+                                    scenario_total: 5177416683904443393
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:
@@ -13422,6 +13741,13 @@ definitions:
                         - handle: z
                           role: test_writer
                           service_key: p
+                    runtime_update:
+                        current: "2e0"
+                        recovery: update_suite
+                        required: u
+                    service_startup:
+                        progress:
+                            state: preparing
                     setup:
                         progress:
                             state: preparing
@@ -13457,6 +13783,15 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                         repair_attempt:
@@ -13478,6 +13813,15 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
@@ -24371,6 +24715,148 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayApproveServiceStartupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayApproveServiceStartupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayApproveServiceStartupRequestBody:
+        title: HighbayApproveServiceStartupRequestBody
+        type: object
+        properties:
+            version:
+                type: string
+                description: Exact version shown in the startup review.
+                example: 6b7808ca0c3083edbf856a04ede255f2
+                pattern: ^[0-9a-f]{32}$
+        example:
+            version: 6b7808ca0c3083edbf856a04ede255f2
+        required:
+            - version
+    HighbayApproveServiceStartupUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayApproveTestRepairConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -32963,6 +33449,277 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayProposeServiceStartupConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayProposeServiceStartupForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayProposeServiceStartupRequestBody:
+        title: HighbayProposeServiceStartupRequestBody
+        type: object
+        properties:
+            setup:
+                $ref: '#/definitions/ServiceStartupSetup'
+        example:
+            setup:
+                dependencies:
+                    Ipsam quisquam harum ut cum quas.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        data_dir: Esse sit vero.
+                        env:
+                            Fuga rem veritatis eum.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Ipsum ducimus est.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        image: "\U0004590D\U0010D5B7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a"
+                        port: 54560
+                        sources:
+                            - file: cgv
+                              section: b3t
+                services:
+                    Error quasi omnis odit.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        env:
+                            Itaque minima molestiae tempore minima aut perferendis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Vitae omnis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        listeners:
+                            - http
+                        readiness:
+                            check:
+                                kind: tcp
+                                value: {}
+                            listener: http
+                        sources:
+                            - file: cgv
+                              section: b3t
+                            - file: cgv
+                              section: b3t
+                    Qui voluptatem non.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        env:
+                            Itaque minima molestiae tempore minima aut perferendis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Vitae omnis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        listeners:
+                            - http
+                        readiness:
+                            check:
+                                kind: tcp
+                                value: {}
+                            listener: http
+                        sources:
+                            - file: cgv
+                              section: b3t
+                            - file: cgv
+                              section: b3t
+        required:
+            - setup
+    HighbayProposeServiceStartupUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayProposeServiceStartupUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayReadCheckOutputForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -33763,6 +34520,49 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRefreshStoryNotImplementedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: false
         required:
             - name
@@ -40889,6 +41689,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayUpdateDraftNotImplementedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayUpdateDraftUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -42908,6 +43751,92 @@ definitions:
             target_id: 592dfbd056af2253afdd30b581624d0a
         required:
             - candidate_commit
+    LocalDependencyLaunch:
+        title: LocalDependencyLaunch
+        type: object
+        properties:
+            args:
+                type: array
+                items:
+                    $ref: '#/definitions/StartupValue'
+                description: Arguments for the image's existing entrypoint. Use [] when none are needed.
+                example:
+                    - - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+                    - - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+            data_dir:
+                type: string
+                description: Absolute directory in the container that receives fresh scenario-owned state.
+                example: Esse sit vero.
+            env:
+                type: object
+                description: Environment bindings by variable name. These may use literal text or development variable names.
+                example:
+                    Fuga rem veritatis eum.:
+                        - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+                    Ipsum ducimus est.:
+                        - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+                additionalProperties:
+                    $ref: '#/definitions/StartupValue'
+            image:
+                type: string
+                description: 'Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.'
+                example: "\U0004590D\U0010D5B7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a"
+                pattern: ^[^@[:space:]]+@sha256:[0-9a-f]{64}$
+            port:
+                type: integer
+                description: The TCP port in the container that Highbay publishes on loopback.
+                example: 54560
+                format: int64
+                minimum: 1
+                maximum: 65535
+            sources:
+                type: array
+                items:
+                    $ref: '#/definitions/StartupCitation'
+                description: Committed configuration for this dependency.
+                example:
+                    - file: cgv
+                      section: b3t
+                minItems: 1
+        description: A local container the verifier starts before the candidate services and removes after the scenario.
+        example:
+            args:
+                - - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+                - - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+            data_dir: Esse sit vero.
+            env:
+                Fuga rem veritatis eum.:
+                    - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+                Ipsum ducimus est.:
+                    - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+            image: "\U0004590D\U0010D5B7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a"
+            port: 54560
+            sources:
+                - file: cgv
+                  section: b3t
+        required:
+            - image
+            - port
+            - data_dir
+            - args
+            - env
+            - sources
     ManagedAgentLaunch:
         title: ManagedAgentLaunch
         type: object
@@ -43604,6 +44533,13 @@ definitions:
                         - handle: z
                           role: test_writer
                           service_key: p
+                    runtime_update:
+                        current: "2e0"
+                        recovery: update_suite
+                        required: u
+                    service_startup:
+                        progress:
+                            state: preparing
                     setup:
                         progress:
                             state: preparing
@@ -43639,6 +44575,15 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                         repair_attempt:
@@ -43660,6 +44605,15 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
@@ -51779,6 +52733,104 @@ definitions:
         required:
             - to
             - text
+    ServiceLaunch:
+        title: ServiceLaunch
+        type: object
+        properties:
+            args:
+                type: array
+                items:
+                    $ref: '#/definitions/StartupValue'
+                description: Arguments in command-line order. Use [] when the command takes none.
+                example:
+                    - - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+                    - - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+                    - - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+            env:
+                type: object
+                description: Environment bindings by variable name. Use an empty object when none are needed.
+                example:
+                    Itaque minima molestiae tempore minima aut perferendis.:
+                        - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+                    Vitae omnis.:
+                        - source:
+                            kind: literal
+                            value: Molestias consectetur quisquam.
+                additionalProperties:
+                    $ref: '#/definitions/StartupValue'
+            listeners:
+                type: array
+                items:
+                    type: string
+                    example: http
+                    enum:
+                        - http
+                        - grpc
+                description: Distinct loopback endpoints the service opens.
+                example:
+                    - http
+                minItems: 1
+                maxItems: 2
+            readiness:
+                $ref: '#/definitions/StartupReadiness'
+            sources:
+                type: array
+                items:
+                    $ref: '#/definitions/StartupCitation'
+                description: Committed instructions for this command.
+                example:
+                    - file: cgv
+                      section: b3t
+                    - file: cgv
+                      section: b3t
+                minItems: 1
+        description: How to start a compiled project service command for one verification scenario.
+        example:
+            args:
+                - - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+                - - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+                - - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+            env:
+                Itaque minima molestiae tempore minima aut perferendis.:
+                    - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+                Vitae omnis.:
+                    - source:
+                        kind: literal
+                        value: Molestias consectetur quisquam.
+            listeners:
+                - http
+            readiness:
+                check:
+                    kind: tcp
+                    value: {}
+                listener: http
+            sources:
+                - file: cgv
+                  section: b3t
+                - file: cgv
+                  section: b3t
+        required:
+            - args
+            - env
+            - listeners
+            - readiness
+            - sources
     ServicePlacement:
         title: ServicePlacement
         type: object
@@ -51815,6 +52867,491 @@ definitions:
             - service_key
             - implementation_dir
             - code
+    ServiceStartupReview:
+        title: ServiceStartupReview
+        type: object
+        properties:
+            commands:
+                type: object
+                description: Reviewed command package locations relative to the Go module by service key.
+                example:
+                    Aut et voluptas nam aut sint.: Qui culpa.
+                    Nesciunt hic qui est magni est earum.: Ut ipsam iste.
+                    Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+                additionalProperties:
+                    type: string
+                    example: Qui culpa.
+            development_sources:
+                type: object
+                description: For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.
+                example:
+                    Consequatur sit sit voluptatem sint.:
+                        - Sit corporis ea fuga.
+                        - Laudantium ad mollitia laborum et aperiam.
+                        - Nemo magni quod.
+                        - Provident autem ut fugit corporis soluta dignissimos.
+                    Cum voluptatibus ut voluptatem sint sint quia.:
+                        - Rem quos.
+                        - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                        - Corporis sit facere.
+                    Itaque placeat inventore.:
+                        - Suscipit magni optio aut.
+                        - Aliquam illo error ut voluptas non.
+                        - Inventore delectus vel omnis.
+                        - Harum natus.
+                additionalProperties:
+                    type: array
+                    items:
+                        type: string
+                        example: Sit corporis ea fuga.
+                    example:
+                        - Sit corporis ea fuga.
+                        - Laudantium ad mollitia laborum et aperiam.
+                        - Nemo magni quod.
+                        - Provident autem ut fugit corporis soluta dignissimos.
+            setup:
+                $ref: '#/definitions/ServiceStartupSetup'
+            source_commit:
+                type: string
+                description: Exact commit the Tester read for this proposal.
+                example: Quo nisi cumque eum in perspiciatis.
+            source_revisions:
+                type: object
+                description: Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.
+                example:
+                    Ea consectetur ea.: Consequatur quidem.
+                    Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
+                additionalProperties:
+                    type: string
+                    example: Nesciunt rem alias eum.
+            target_id:
+                type: string
+                description: Accepted target on which the Tester prepared the setup.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+            version:
+                type: string
+                description: Version to supply with approval.
+                example: 6b7808ca0c3083edbf856a04ede255f2
+                pattern: ^[0-9a-f]{32}$
+        description: The saved setup the project owner can review. Highbay derived the source commit from the accepted Build target.
+        example:
+            commands:
+                Aut et voluptas nam aut sint.: Qui culpa.
+                Nesciunt hic qui est magni est earum.: Ut ipsam iste.
+                Repellendus vel libero tempore modi.: Rem officiis autem ducimus.
+            development_sources:
+                Consequatur sit sit voluptatem sint.:
+                    - Sit corporis ea fuga.
+                    - Laudantium ad mollitia laborum et aperiam.
+                    - Nemo magni quod.
+                    - Provident autem ut fugit corporis soluta dignissimos.
+                Cum voluptatibus ut voluptatem sint sint quia.:
+                    - Rem quos.
+                    - Incidunt dolore aspernatur dolor et cupiditate ipsum.
+                    - Corporis sit facere.
+                Itaque placeat inventore.:
+                    - Suscipit magni optio aut.
+                    - Aliquam illo error ut voluptas non.
+                    - Inventore delectus vel omnis.
+                    - Harum natus.
+            setup:
+                dependencies:
+                    Ipsam quisquam harum ut cum quas.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        data_dir: Esse sit vero.
+                        env:
+                            Fuga rem veritatis eum.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Ipsum ducimus est.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        image: "\U0004590D\U0010D5B7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a"
+                        port: 54560
+                        sources:
+                            - file: cgv
+                              section: b3t
+                services:
+                    Error quasi omnis odit.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        env:
+                            Itaque minima molestiae tempore minima aut perferendis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Vitae omnis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        listeners:
+                            - http
+                        readiness:
+                            check:
+                                kind: tcp
+                                value: {}
+                            listener: http
+                        sources:
+                            - file: cgv
+                              section: b3t
+                            - file: cgv
+                              section: b3t
+                    Qui voluptatem non.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        env:
+                            Itaque minima molestiae tempore minima aut perferendis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Vitae omnis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        listeners:
+                            - http
+                        readiness:
+                            check:
+                                kind: tcp
+                                value: {}
+                            listener: http
+                        sources:
+                            - file: cgv
+                              section: b3t
+                            - file: cgv
+                              section: b3t
+            source_commit: Quo nisi cumque eum in perspiciatis.
+            source_revisions:
+                Ea consectetur ea.: Consequatur quidem.
+                Rerum aliquam ea est sequi harum praesentium.: Nesciunt rem alias eum.
+            target_id: 592dfbd056af2253afdd30b581624d0a
+            version: 6b7808ca0c3083edbf856a04ede255f2
+        required:
+            - version
+            - target_id
+            - source_commit
+            - source_revisions
+            - development_sources
+            - commands
+            - setup
+    ServiceStartupSetup:
+        title: ServiceStartupSetup
+        type: object
+        properties:
+            dependencies:
+                type: object
+                description: Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.
+                example:
+                    Ipsam quisquam harum ut cum quas.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        data_dir: Esse sit vero.
+                        env:
+                            Fuga rem veritatis eum.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Ipsum ducimus est.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        image: "\U0004590D\U0010D5B7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a"
+                        port: 54560
+                        sources:
+                            - file: cgv
+                              section: b3t
+                additionalProperties:
+                    $ref: '#/definitions/LocalDependencyLaunch'
+            services:
+                type: object
+                description: Complete set of project-owned commands, keyed by service key.
+                example:
+                    Error quasi omnis odit.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        env:
+                            Itaque minima molestiae tempore minima aut perferendis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Vitae omnis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        listeners:
+                            - http
+                        readiness:
+                            check:
+                                kind: tcp
+                                value: {}
+                            listener: http
+                        sources:
+                            - file: cgv
+                              section: b3t
+                            - file: cgv
+                              section: b3t
+                    Qui voluptatem non.:
+                        args:
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            - - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        env:
+                            Itaque minima molestiae tempore minima aut perferendis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                            Vitae omnis.:
+                                - source:
+                                    kind: literal
+                                    value: Molestias consectetur quisquam.
+                        listeners:
+                            - http
+                        readiness:
+                            check:
+                                kind: tcp
+                                value: {}
+                            listener: http
+                        sources:
+                            - file: cgv
+                              section: b3t
+                            - file: cgv
+                              section: b3t
+                additionalProperties:
+                    $ref: '#/definitions/ServiceLaunch'
+                minProperties: 1
+        description: The command inputs and local dependencies that run the project's own services. A setup stores development variable names and cited committed paths.
+        example:
+            dependencies:
+                Ipsam quisquam harum ut cum quas.:
+                    args:
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                    data_dir: Esse sit vero.
+                    env:
+                        Fuga rem veritatis eum.:
+                            - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        Ipsum ducimus est.:
+                            - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                    image: "\U0004590D\U0010D5B7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a"
+                    port: 54560
+                    sources:
+                        - file: cgv
+                          section: b3t
+            services:
+                Error quasi omnis odit.:
+                    args:
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                    env:
+                        Itaque minima molestiae tempore minima aut perferendis.:
+                            - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        Vitae omnis.:
+                            - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                    listeners:
+                        - http
+                    readiness:
+                        check:
+                            kind: tcp
+                            value: {}
+                        listener: http
+                    sources:
+                        - file: cgv
+                          section: b3t
+                        - file: cgv
+                          section: b3t
+                Qui voluptatem non.:
+                    args:
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        - - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                    env:
+                        Itaque minima molestiae tempore minima aut perferendis.:
+                            - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                        Vitae omnis.:
+                            - source:
+                                kind: literal
+                                value: Molestias consectetur quisquam.
+                    listeners:
+                        - http
+                    readiness:
+                        check:
+                            kind: tcp
+                            value: {}
+                        listener: http
+                    sources:
+                        - file: cgv
+                          section: b3t
+                        - file: cgv
+                          section: b3t
+        required:
+            - services
+            - dependencies
+    ServiceStartupStatus:
+        title: ServiceStartupStatus
+        type: object
+        properties:
+            progress:
+                type: object
+                description: The steps waiting for the Tester or the owner, or the currently applicable setup.
+                example:
+                    state: preparing
+                anyOf:
+                    - type: object
+                      properties:
+                        state:
+                            type: string
+                            enum:
+                                - preparing
+                      required:
+                        - state
+                    - type: object
+                      properties:
+                        proposal:
+                            $ref: '#/definitions/ServiceStartupReview'
+                        state:
+                            type: string
+                            enum:
+                                - first_review
+                      required:
+                        - proposal
+                        - state
+                    - type: object
+                      properties:
+                        previous:
+                            $ref: '#/definitions/ServiceStartupReview'
+                        previous_approved_at:
+                            type: string
+                            description: When the project owner approved the previous setup.
+                            example: "1999-04-20T12:53:14Z"
+                            format: date-time
+                        proposal:
+                            $ref: '#/definitions/ServiceStartupReview'
+                        state:
+                            type: string
+                            enum:
+                                - update_review
+                      required:
+                        - proposal
+                        - previous
+                        - previous_approved_at
+                        - state
+                    - type: object
+                      properties:
+                        approved_at:
+                            type: string
+                            description: When the project owner approved the applicable setup.
+                            example: "2003-08-03T15:22:30Z"
+                            format: date-time
+                        review:
+                            $ref: '#/definitions/ServiceStartupReview'
+                        state:
+                            type: string
+                            enum:
+                                - approved
+                      required:
+                        - review
+                        - approved_at
+                        - state
+        description: What the Build's project-owned commands need before verification. Native Highbay commands need no service startup review.
+        example:
+            progress:
+                state: preparing
+        required:
+            - progress
+    ServiceStartupSubmission:
+        title: ServiceStartupSubmission
+        type: object
+        properties:
+            state:
+                type: string
+                description: Whether the project owner's review is still due.
+                example: awaiting_review
+                enum:
+                    - awaiting_review
+                    - approved
+            version:
+                type: string
+                description: Saved version's identifier.
+                example: 6b7808ca0c3083edbf856a04ede255f2
+                pattern: ^[0-9a-f]{32}$
+        description: Highbay saved the proposed service startup version or found the same submission already saved.
+        example:
+            state: awaiting_review
+            version: 6b7808ca0c3083edbf856a04ede255f2
+        required:
+            - version
+            - state
     SkepticAssignmentOutcome:
         title: SkepticAssignmentOutcome
         type: object
@@ -52796,6 +54333,13 @@ definitions:
                     - handle: z
                       role: test_writer
                       service_key: p
+                runtime_update:
+                    current: "2e0"
+                    recovery: update_suite
+                    required: u
+                service_startup:
+                    progress:
+                        state: preparing
                 setup:
                     progress:
                         state: preparing
@@ -52831,6 +54375,15 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                     repair_attempt:
@@ -52852,6 +54405,15 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                 worker_blockers:
@@ -52894,6 +54456,220 @@ definitions:
             - coverage_statements
             - approval
             - taking
+    StartupCitation:
+        title: StartupCitation
+        type: object
+        properties:
+            file:
+                type: string
+                description: Path relative to the project's Go module.
+                example: cgv
+                minLength: 1
+            section:
+                type: string
+                description: Make target, configuration key, or section the owner can find inside the file.
+                example: b3t
+                minLength: 1
+        description: The committed development configuration the Tester used to prepare an entry in the setup. Highbay records the exact file identity from the accepted source.
+        example:
+            file: cgv
+            section: b3t
+        required:
+            - file
+            - section
+    StartupDependencyAddress:
+        title: StartupDependencyAddress
+        type: object
+        properties:
+            dependency_key:
+                type: string
+                description: Key of the dependency declared in this setup.
+                example: Est est tenetur.
+            format:
+                type: string
+                description: Part of the published address to pass to the child.
+                example: address
+                enum:
+                    - address
+                    - host
+                    - port
+        description: One loopback address of a local dependency started before the services.
+        example:
+            dependency_key: Est est tenetur.
+            format: address
+        required:
+            - dependency_key
+            - format
+    StartupReadiness:
+        title: StartupReadiness
+        type: object
+        properties:
+            check:
+                type: object
+                description: A TCP connection or a successful HTTP response on the declared endpoint.
+                example:
+                    kind: tcp
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - tcp
+                        value:
+                            $ref: '#/definitions/StartupTCPReadiness'
+                      required:
+                        - kind
+                        - value
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - http
+                        value:
+                            type: string
+                      required:
+                        - kind
+                        - value
+            listener:
+                type: string
+                description: Declared endpoint to check.
+                example: http
+                enum:
+                    - http
+                    - grpc
+        description: The condition the project-owned service must meet before verification exercises it.
+        example:
+            check:
+                kind: tcp
+                value: {}
+            listener: http
+        required:
+            - listener
+            - check
+    StartupServiceAddress:
+        title: StartupServiceAddress
+        type: object
+        properties:
+            format:
+                type: string
+                description: Part of the address to pass to the child.
+                example: address
+                enum:
+                    - address
+                    - host
+                    - port
+            listener:
+                type: string
+                description: Endpoint of that service whose address this value needs.
+                example: http
+                enum:
+                    - http
+                    - grpc
+            service_key:
+                type: string
+                description: Stable key of the service whose address this value needs.
+                example: Porro maxime sit accusamus.
+        description: One allocated address available to a service started for the same scenario.
+        example:
+            format: address
+            listener: http
+            service_key: Porro maxime sit accusamus.
+        required:
+            - service_key
+            - listener
+            - format
+    StartupTCPReadiness:
+        title: StartupTCPReadiness
+        type: object
+        description: The declared endpoint accepts a TCP connection.
+        example: {}
+    StartupValue:
+        title: StartupValue
+        type: array
+        items:
+            $ref: '#/definitions/StartupValuePart'
+        description: The ordered fragments Highbay joins into one argument token or one environment value.
+        example:
+            - source:
+                kind: literal
+                value: Molestias consectetur quisquam.
+        minItems: 1
+    StartupValuePart:
+        title: StartupValuePart
+        type: object
+        properties:
+            source:
+                type: object
+                description: Where the child input gets this fragment.
+                example:
+                    kind: literal
+                    value: Molestias consectetur quisquam.
+                anyOf:
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - literal
+                        value:
+                            type: string
+                      required:
+                        - kind
+                        - value
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - service_address
+                        value:
+                            $ref: '#/definitions/StartupServiceAddress'
+                      required:
+                        - kind
+                        - value
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - dependency_address
+                        value:
+                            $ref: '#/definitions/StartupDependencyAddress'
+                      required:
+                        - kind
+                        - value
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - project_file
+                        value:
+                            type: string
+                      required:
+                        - kind
+                        - value
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - development_env
+                        value:
+                            type: string
+                      required:
+                        - kind
+                        - value
+        description: One fragment in a command argument or an environment value. Highbay joins fragments by order and does not expand them through a shell.
+        example:
+            source:
+                kind: literal
+                value: Molestias consectetur quisquam.
+        required:
+            - source
     StopLiveTargetResult:
         title: StopLiveTargetResult
         type: object
@@ -69880,6 +71656,34 @@ definitions:
             - attachments
             - submitted_at
             - action
+    SuiteRuntimeUpdate:
+        title: SuiteRuntimeUpdate
+        type: object
+        properties:
+            current:
+                type: string
+                description: The version the suite uses, when it reported an exact module version.
+                example: "2e0"
+                minLength: 1
+            recovery:
+                type: string
+                description: Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.
+                example: update_suite
+                enum:
+                    - update_suite
+                    - rebuild
+            required:
+                type: string
+                description: The running Highbay module version, when it is a published build.
+                example: u
+                minLength: 1
+        description: The generated test program needs an updated Highbay module before it can start the candidate. Keep the suite's scenarios and report the revised tests.
+        example:
+            current: "2e0"
+            recovery: update_suite
+            required: u
+        required:
+            - recovery
     TeamConversation:
         title: TeamConversation
         type: object
@@ -72112,6 +73916,8 @@ definitions:
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                         - change_id: "0"
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+            runtime_update:
+                $ref: '#/definitions/SuiteRuntimeUpdate'
             stories:
                 type: array
                 items:
@@ -74393,6 +76199,10 @@ definitions:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                     - change_id: "0"
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+            runtime_update:
+                current: "2e0"
+                recovery: update_suite
+                required: u
             stories:
                 - actors:
                     - description: Dolores reprehenderit.
@@ -76575,22 +78385,69 @@ definitions:
                 type: array
                 items:
                     type: string
-                    example: get_test_writer_assignment
+                    example: report_tests_finished
                     enum:
                         - get_test_writer_assignment
+                        - propose_service_startup
                         - report_tests_finished
                         - report_progress
                 description: The calls valid from this outcome, computed by the same transition code that validates calls.
                 example:
-                    - get_test_writer_assignment
-                    - get_test_writer_assignment
+                    - report_tests_finished
+                    - report_tests_finished
             work:
                 type: object
-                description: 'Where the test writer''s work stands: assigned with its assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.'
+                description: 'Where the test writer''s work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.'
                 example:
-                    reason: owner
-                    state: waiting
+                    change_id: Voluptatem dolorem dolores accusamus.
+                    replacement_change_id: Numquam reprehenderit ullam.
+                    replacement_request_revision: Recusandae dolorum ipsam reprehenderit consectetur incidunt.
+                    report: 9104616566839601354
+                    request_revision: Dolorem consequatur rerum vero enim excepturi quis.
+                    state: replaced
                 anyOf:
+                    - type: object
+                      properties:
+                        commands:
+                            type: object
+                            description: Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.
+                            example:
+                                Excepturi doloribus nulla consectetur sequi voluptas.: Placeat ea sed sed.
+                                Soluta nihil voluptas aut facilis.: Recusandae vero nam non provident.
+                            additionalProperties:
+                                type: string
+                                example: Placeat ea sed sed.
+                            minProperties: 1
+                        module_directory:
+                            type: string
+                            description: Go module path relative to the repository root. A dot names the root.
+                            example: Ut facilis ipsam voluptates voluptatum mollitia.
+                        repository:
+                            type: string
+                            description: The project's Git repository, from which the Tester can read the source commit.
+                            example: Hic magni.
+                        runtime_update:
+                            $ref: '#/definitions/SuiteRuntimeUpdate'
+                        source_commit:
+                            type: string
+                            description: Exact commit to read for project launch inputs. Read committed files at this commit.
+                            example: Adipisci aut nihil distinctio.
+                        state:
+                            type: string
+                            enum:
+                                - startup
+                        target_id:
+                            type: string
+                            description: Accepted Build target this work belongs to.
+                            example: 592dfbd056af2253afdd30b581624d0a
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - target_id
+                        - repository
+                        - source_commit
+                        - module_directory
+                        - commands
+                        - state
                     - type: object
                       properties:
                         assignment:
@@ -76811,7 +78668,7 @@ definitions:
                       required:
                         - reason
                         - state
-        description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.
+        description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The startup outcome supplies the committed project commands that need a proposed startup setup. The assigned and findings outcomes carry the test-writing assignment. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.
         example:
             answers:
                 - answer: Aut sunt distinctio.
@@ -76831,11 +78688,15 @@ definitions:
                   question: Omnis delectus.
                   question_id: z
             next_actions:
-                - get_test_writer_assignment
-                - get_test_writer_assignment
+                - report_tests_finished
+                - report_tests_finished
             work:
-                reason: owner
-                state: waiting
+                change_id: Voluptatem dolorem dolores accusamus.
+                replacement_change_id: Numquam reprehenderit ullam.
+                replacement_request_revision: Recusandae dolorum ipsam reprehenderit consectetur incidunt.
+                report: 9104616566839601354
+                request_revision: Dolorem consequatur rerum vero enim excepturi quis.
+                state: replaced
         required:
             - work
             - next_actions
@@ -77708,6 +79569,10 @@ definitions:
                 type: string
                 description: Verification run identifier; get_verification takes it.
                 example: Accusamus labore nesciunt placeat vero ut iure.
+            runtime_update:
+                $ref: '#/definitions/SuiteRuntimeUpdate'
+            startup_failure:
+                $ref: '#/definitions/VerificationStartupFailure'
             state:
                 type: string
                 description: running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.
@@ -77742,6 +79607,15 @@ definitions:
                 value:
                     stage: checkout
             run_id: Accusamus labore nesciunt placeat vero ut iure.
+            runtime_update:
+                current: "2e0"
+                recovery: update_suite
+                required: u
+            startup_failure:
+                cause: container_engine_unavailable
+                resource: aa
+                resource_kind: service
+                scenario_total: 5177416683904443393
             state: passed
             target_id: 592dfbd056af2253afdd30b581624d0a
         required:
@@ -77937,7 +79811,16 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -77958,7 +79841,16 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -77979,7 +79871,16 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: suite
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            stage: report
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -78013,7 +79914,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -78034,7 +79944,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -78055,7 +79974,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -78079,18 +80007,23 @@ definitions:
                 enum:
                     - execution_failed
                     - interrupted
+            runtime_update:
+                $ref: '#/definitions/SuiteRuntimeUpdate'
             stage:
                 type: string
                 description: Where the run stopped.
-                example: suite
+                example: report
                 enum:
                     - checkout
                     - build
                     - compile
                     - describe
+                    - startup
                     - suite
                     - report
                     - supervise
+            startup_failure:
+                $ref: '#/definitions/VerificationStartupFailure'
             summary:
                 type: string
                 description: Builder-safe description of what stopped the run; never command output.
@@ -78098,7 +80031,16 @@ definitions:
         description: 'The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.'
         example:
             kind: interrupted
-            stage: suite
+            runtime_update:
+                current: "2e0"
+                recovery: update_suite
+                required: u
+            stage: report
+            startup_failure:
+                cause: container_engine_unavailable
+                resource: aa
+                resource_kind: service
+                scenario_total: 5177416683904443393
             summary: Aspernatur et quis voluptates qui.
         required:
             - kind
@@ -80835,7 +82777,16 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: suite
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        stage: report
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         summary: Aspernatur et quis voluptates qui.
                 anyOf:
                     - type: object
@@ -80966,7 +82917,16 @@ definitions:
                 type: not_completed
                 value:
                     kind: interrupted
-                    stage: suite
+                    runtime_update:
+                        current: "2e0"
+                        recovery: update_suite
+                        required: u
+                    stage: report
+                    startup_failure:
+                        cause: container_engine_unavailable
+                        resource: aa
+                        resource_kind: service
+                        scenario_total: 5177416683904443393
                     summary: Aspernatur et quis voluptates qui.
             suite_commit: Et et eos perferendis.
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -81039,7 +82999,7 @@ definitions:
                             type: running_scenarios
                             value:
                                 scenario_total: 8504854934353518879
-                                stage: suite
+                                stage: startup
                         started_at: "2003-08-23T19:58:55Z"
                 anyOf:
                     - type: object
@@ -81136,7 +83096,7 @@ definitions:
                         type: running_scenarios
                         value:
                             scenario_total: 8504854934353518879
-                            stage: suite
+                            stage: startup
                     started_at: "2003-08-23T19:58:55Z"
             suite_commit: Quidem unde soluta quasi dolore quo iste.
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -81236,7 +83196,7 @@ definitions:
                     type: running_scenarios
                     value:
                         scenario_total: 8504854934353518879
-                        stage: suite
+                        stage: startup
                 anyOf:
                     - type: object
                       properties:
@@ -81271,7 +83231,7 @@ definitions:
                 type: running_scenarios
                 value:
                     scenario_total: 8504854934353518879
-                    stage: suite
+                    stage: startup
             started_at: "2003-08-23T19:58:55Z"
         required:
             - started_at
@@ -81349,16 +83309,59 @@ definitions:
             stage:
                 type: string
                 description: Current work after reading the scenario declaration.
-                example: suite
+                example: startup
                 enum:
+                    - startup
                     - suite
                     - report
-        description: The verifier is running the declared scenarios or saving their report.
+        description: The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.
         example:
             scenario_total: 8504854934353518879
-            stage: suite
+            stage: startup
         required:
             - stage
+            - scenario_total
+    VerificationStartupFailure:
+        title: VerificationStartupFailure
+        type: object
+        properties:
+            cause:
+                type: string
+                description: Why the approved resource could not start.
+                example: container_engine_unavailable
+                enum:
+                    - container_engine_unavailable
+                    - port_refused
+                    - readiness_timeout
+                    - process_failed
+            resource:
+                type: string
+                description: Key of the service or dependency that could not start.
+                example: aa
+                minLength: 1
+            resource_kind:
+                type: string
+                description: Which kind of resource the key names.
+                example: service
+                enum:
+                    - service
+                    - dependency
+            scenario_total:
+                type: integer
+                description: Number of scenarios declared by this run's suite before startup stopped.
+                example: 5177416683904443393
+                format: int64
+                minimum: 0
+        description: A service or local dependency in the approved setup could not start. The resource key and cause tell the person what to fix before retrying startup.
+        example:
+            cause: container_engine_unavailable
+            resource: aa
+            resource_kind: service
+            scenario_total: 5177416683904443393
+        required:
+            - resource
+            - resource_kind
+            - cause
             - scenario_total
     VerifiedBuildTarget:
         title: VerifiedBuildTarget
@@ -82258,6 +84261,13 @@ definitions:
                     - handle: z
                       role: test_writer
                       service_key: p
+                runtime_update:
+                    current: "2e0"
+                    recovery: update_suite
+                    required: u
+                service_startup:
+                    progress:
+                        state: preparing
                 setup:
                     progress:
                         state: preparing
@@ -82293,6 +84303,15 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                     repair_attempt:
@@ -82314,6 +84333,15 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        runtime_update:
+                            current: "2e0"
+                            recovery: update_suite
+                            required: u
+                        startup_failure:
+                            cause: container_engine_unavailable
+                            resource: aa
+                            resource_kind: service
+                            scenario_total: 5177416683904443393
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
                 worker_blockers:
@@ -83007,6 +85035,13 @@ definitions:
                         - handle: z
                           role: test_writer
                           service_key: p
+                    runtime_update:
+                        current: "2e0"
+                        recovery: update_suite
+                        required: u
+                    service_startup:
+                        progress:
+                            state: preparing
                     setup:
                         progress:
                             state: preparing
@@ -83042,6 +85077,15 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                         repair_attempt:
@@ -83063,6 +85107,15 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            runtime_update:
+                                current: "2e0"
+                                recovery: update_suite
+                                required: u
+                            startup_failure:
+                                cause: container_engine_unavailable
+                                resource: aa
+                                resource_kind: service
+                                scenario_total: 5177416683904443393
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:

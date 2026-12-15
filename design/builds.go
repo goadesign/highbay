@@ -351,13 +351,14 @@ var TestWriterAssignment = Type("TestWriterAssignment", func() {
 	Attribute("examples", ArrayOf(AcceptanceExample), "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.")
 	Attribute("preserved_behaviors", ArrayOf(String), "The existing behaviors the change as agreed at request_revision keeps, copied when this build started; empty when it names none. The tests must hold the service to each.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "Statements submitted with the latest report, retained for correction after findings or a check that could not run; empty before any report or when none were stated.")
+	Attribute("runtime_update", SuiteRuntimeUpdate, "The version change to apply in eval/go.mod before reporting the tests.")
 	Required("change_id", "request_revision", "in_force", "progress", "findings", "working_folder", "design_source", "stories", "required_tests", "answers", "examples", "preserved_behaviors", "coverage_statements")
 })
 
 // TestWriterNextAction names one call the test writer may validly make from its current work outcome.
 var TestWriterNextAction = Type("TestWriterNextAction", String, func() {
-	Description("One valid next call for the test writer, computed by the same transition code that validates calls: read the work again, report the tests finished, or update the progress checklist shown to the person.")
-	Enum("get_test_writer_assignment", "report_tests_finished", "report_progress")
+	Description("One valid next call for the Tester to read work, propose startup, submit tests, or update test progress.")
+	Enum("get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress")
 })
 
 // TestWriterAssigned is work the test writer must do, with its assignment in full.
@@ -452,11 +453,12 @@ var TestWriterNoWork = Type("TestWriterNoWork", func() {
 
 // TestWriterAssignmentOutcome is the test writer's current work: one outcome and the valid next calls.
 var TestWriterAssignmentOutcome = Type("TestWriterAssignmentOutcome", func() {
-	Description("The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.")
-	OneOf("work", "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.", func() {
+	Description("The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The startup outcome supplies the committed project commands that need a proposed startup setup. The assigned and findings outcomes carry the test-writing assignment. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.")
+	OneOf("work", "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.", func() {
 		TypeName("TestWriterWork")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
+		Attribute("startup", ServiceStartupAssignment)
 		Attribute("assigned", TestWriterAssigned)
 		Attribute("reported", TestWriterReported)
 		Attribute("findings", TestWriterFindings)

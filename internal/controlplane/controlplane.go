@@ -28,6 +28,7 @@ import (
 	genmcphighbay "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/server"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/diff"
 	"github.com/goadesign/highbay/internal/goldenpath"
@@ -582,8 +583,7 @@ type (
 		resolveProtobuf func(context.Context) (string, error)
 		// initRunner runs external commands during InitProject.
 		initRunner scaffold.Runner
-		// highbayVersion pins the Highbay module version in eval/go.mod during
-		// InitProject.
+		// highbayVersion pins new test modules and identifies older runtimes.
 		highbayVersion string
 		// initStepHook is an optional test hook invoked in InitProject at
 		// "after_wal" (after Step 1 writeWorkspaceRecord before renameat.NoReplace)
@@ -726,7 +726,7 @@ func newWithWorkspaceGitTimeout(
 		return nil, errors.Join(errors.New("ObserveWorkspace is required"), cleanupFailedNew())
 	}
 	highbayVersion := strings.TrimSpace(opts.HighbayVersion)
-	if highbayVersion != "" && !scaffold.ValidVersion(highbayVersion) {
+	if highbayVersion != "" && !buildversion.ValidVersion(highbayVersion) {
 		err := fmt.Errorf("highbay version %q must be a canonical semantic version such as v0.1.0", opts.HighbayVersion)
 		return nil, errors.Join(err, cleanupFailedNew())
 	}

@@ -53,7 +53,7 @@ func (s *cardStore) prepareDesignTree(
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	for file := range files {
-		if file != "go.mod" && file != "go.sum" && !validProvenancePath(file) {
+		if file != "go.mod" && file != "go.sum" && !validProvenancePath(file) && !isDraftSuitePath(file) {
 			return preparedDesignCommit{}, fmt.Errorf("cannot record %q as a design file", file)
 		}
 	}
@@ -190,7 +190,7 @@ func (s *cardStore) changedDesignPaths(ctx context.Context, before, after string
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(paths, func(path string) bool { return path == "go.mod" || path == "go.sum" }), nil
+	return slices.DeleteFunc(paths, func(path string) bool { return path == "go.mod" || path == "go.sum" || isDraftSuitePath(path) }), nil
 }
 
 // changedDesignCommitPaths lists every changed file in the recorded snapshots,

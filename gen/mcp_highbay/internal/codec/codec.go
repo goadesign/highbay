@@ -11260,6 +11260,12 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	AutoVerifyFailure *GetBuildResultAutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *GetBuildResultBuildVerificationProgressTransport `json:"verification,omitempty"`
+	// Recovery for a test suite that must update its runtime before this target
+	// can verify.
+	RuntimeUpdate *GetBuildResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
+	// Startup for project-owned commands after Highbay publishes their locations.
+	// A target with only Highbay-generated commands has no review.
+	ServiceStartup *GetBuildResultServiceStartupStatusTransport `json:"service_startup,omitempty"`
 }
 
 // ValidateGetBuildResultBuildTargetProgressTransport checks decoded JSON before it becomes a service value.
@@ -11329,6 +11335,16 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 	}
 	if value.Verification != nil {
 		if err2 := ValidateGetBuildResultBuildVerificationProgressTransport(value.Verification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateGetBuildResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ServiceStartup != nil {
+		if err2 := ValidateGetBuildResultServiceStartupStatusTransport(value.ServiceStartup); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -11808,6 +11824,91 @@ func ValidateGetBuildResultEndedManagedWorkerTransport(value *GetBuildResultEnde
 	return err
 }
 
+// GetBuildResultLocalDependencyLaunchTransport stores JSON fields until they have been validated.
+type GetBuildResultLocalDependencyLaunchTransport struct {
+	// Image pinned by its SHA-256 digest, such as name@sha256: followed by 64
+	// hexadecimal digits.
+	Image *string `json:"image"`
+	// The TCP port in the container that Highbay publishes on loopback.
+	Port *int `json:"port"`
+	// Absolute directory in the container that receives fresh scenario-owned state.
+	DataDir *string `json:"data_dir"`
+	// Arguments for the image's existing entrypoint. Use [] when none are needed.
+	Args []GetBuildResultStartupValueTransport `json:"args"`
+	// Environment bindings by variable name. These may use literal text or
+	// development variable names.
+	Env map[string]GetBuildResultStartupValueTransport `json:"env"`
+	// Committed configuration for this dependency.
+	Sources []*GetBuildResultStartupCitationTransport `json:"sources"`
+}
+
+// ValidateGetBuildResultLocalDependencyLaunchTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultLocalDependencyLaunchTransport(value *GetBuildResultLocalDependencyLaunchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Image == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("image", "body"))
+	}
+	if value.Port == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("port", "body"))
+	}
+	if value.DataDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data_dir", "body"))
+	}
+	if value.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if value.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Image != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *value.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	}
+	if value.Port != nil {
+		if *value.Port < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", *value.Port, 1, true))
+		}
+		if *value.Port > 65535 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", *value.Port, 65535, false))
+		}
+	}
+	for _, e := range value.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuildResultStartupValueTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range value.Env {
+		if v != nil {
+			if err2 := ValidateGetBuildResultStartupValueTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuildResultStartupCitationTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetBuildResultMergedChangeTransport stores JSON fields until they have been validated.
 type GetBuildResultMergedChangeTransport struct {
 	// Change Card identifier.
@@ -11968,6 +12069,365 @@ func ValidateGetBuildResultRequiredTestTransport(value *GetBuildResultRequiredTe
 			}
 		}
 	}
+	return err
+}
+
+// GetBuildResultServiceLaunchTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceLaunchTransport struct {
+	// Arguments in command-line order. Use [] when the command takes none.
+	Args []GetBuildResultStartupValueTransport `json:"args"`
+	// Environment bindings by variable name. Use an empty object when none are
+	// needed.
+	Env map[string]GetBuildResultStartupValueTransport `json:"env"`
+	// Distinct loopback endpoints the service opens.
+	Listeners []*GetBuildResultStartupListenerTransport `json:"listeners"`
+	// How Highbay checks that this service is ready.
+	Readiness *GetBuildResultStartupReadinessTransport `json:"readiness"`
+	// Committed instructions for this command.
+	Sources []*GetBuildResultStartupCitationTransport `json:"sources"`
+}
+
+// ValidateGetBuildResultServiceLaunchTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceLaunchTransport(value *GetBuildResultServiceLaunchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if value.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if value.Listeners == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listeners", "body"))
+	}
+	if value.Readiness == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("readiness", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	for _, e := range value.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuildResultStartupValueTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range value.Env {
+		if v != nil {
+			if err2 := ValidateGetBuildResultStartupValueTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(value.Listeners) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", value.Listeners, len(value.Listeners), 1, true))
+	}
+	if len(value.Listeners) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", value.Listeners, len(value.Listeners), 2, false))
+	}
+	for _, e := range value.Listeners {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.listeners", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "http" || string(*e) == "grpc") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listeners[*]", string(*e), []any{"http", "grpc"}))
+			}
+		}
+	}
+	if value.Readiness != nil {
+		if err2 := ValidateGetBuildResultStartupReadinessTransport(value.Readiness); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuildResultStartupCitationTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetBuildResultServiceStartupApprovedTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupApprovedTransport struct {
+	// Version Highbay uses for this Build.
+	Review *GetBuildResultServiceStartupReviewTransport `json:"review"`
+	// When the project owner approved the applicable setup.
+	ApprovedAt *string `json:"approved_at"`
+}
+
+// ValidateGetBuildResultServiceStartupApprovedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupApprovedTransport(value *GetBuildResultServiceStartupApprovedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Review == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
+	}
+	if value.ApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approved_at", "body"))
+	}
+	if value.Review != nil {
+		if err2 := ValidateGetBuildResultServiceStartupReviewTransport(value.Review); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *value.ApprovedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// GetBuildResultServiceStartupFirstReviewTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupFirstReviewTransport struct {
+	// Exact proposed version shown for approval.
+	Proposal *GetBuildResultServiceStartupReviewTransport `json:"proposal"`
+}
+
+// ValidateGetBuildResultServiceStartupFirstReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupFirstReviewTransport(value *GetBuildResultServiceStartupFirstReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if value.Proposal != nil {
+		if err2 := ValidateGetBuildResultServiceStartupReviewTransport(value.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBuildResultServiceStartupPreparingTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupPreparingTransport struct {
+}
+
+// ValidateGetBuildResultServiceStartupPreparingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupPreparingTransport(value *GetBuildResultServiceStartupPreparingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuildResultServiceStartupReviewTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupReviewTransport struct {
+	// Version to supply with approval.
+	Version *GetBuildResultServiceStartupVersionTransport `json:"version"`
+	// Accepted target on which the Tester prepared the setup.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// Exact commit the Tester read for this proposal.
+	SourceCommit *string `json:"source_commit"`
+	// Pinned Git blob identity for each cited path relative to the Go module. A
+	// review can compare cited files without reading their contents.
+	SourceRevisions map[string]string `json:"source_revisions"`
+	// For each cited file, the development variable names Highbay found there and
+	// used in a binding. Only files with matches appear.
+	DevelopmentSources map[string][]*string `json:"development_sources"`
+	// Reviewed command package locations relative to the Go module by service key.
+	Commands map[string]string `json:"commands"`
+	// Instructions for starting the services and local dependencies.
+	Setup *GetBuildResultServiceStartupSetupTransport `json:"setup"`
+}
+
+// ValidateGetBuildResultServiceStartupReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupReviewTransport(value *GetBuildResultServiceStartupReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if value.SourceRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_revisions", "body"))
+	}
+	if value.DevelopmentSources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("development_sources", "body"))
+	}
+	if value.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if value.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if value.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", string(*value.Version), "^[0-9a-f]{32}$"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	for _, v := range value.DevelopmentSources {
+		for _, e := range v {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.development_sources[key]", "[*]"))
+			}
+		}
+	}
+	if value.Setup != nil {
+		if err2 := ValidateGetBuildResultServiceStartupSetupTransport(value.Setup); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBuildResultServiceStartupSetupTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupSetupTransport struct {
+	// Complete set of project-owned commands, keyed by service key.
+	Services map[string]*GetBuildResultServiceLaunchTransport `json:"services"`
+	// Local dependencies keyed by the names services use in their bindings. Use an
+	// empty object when none are needed.
+	Dependencies map[string]*GetBuildResultLocalDependencyLaunchTransport `json:"dependencies"`
+}
+
+// ValidateGetBuildResultServiceStartupSetupTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupSetupTransport(value *GetBuildResultServiceStartupSetupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "body"))
+	}
+	if value.Dependencies == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependencies", "body"))
+	}
+	if len(value.Services) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.services", value.Services, len(value.Services), 1, true))
+	}
+	for _, v := range value.Services {
+		if v != nil {
+			if err2 := ValidateGetBuildResultServiceLaunchTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range value.Dependencies {
+		if v != nil {
+			if err2 := ValidateGetBuildResultLocalDependencyLaunchTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetBuildResultServiceStartupStatusTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupStatusTransport struct {
+	// The steps waiting for the Tester or the owner, or the currently applicable
+	// setup.
+	Progress *GetBuildResultServiceStartupProgressTransport `json:"progress"`
+}
+
+// ValidateGetBuildResultServiceStartupStatusTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupStatusTransport(value *GetBuildResultServiceStartupStatusTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "first_review":
+				actual, _ := value.Progress.AsFirstReview()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultServiceStartupFirstReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update_review":
+				actual, _ := value.Progress.AsUpdateReview()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultServiceStartupUpdateReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "approved":
+				actual, _ := value.Progress.AsApproved()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultServiceStartupApprovedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetBuildResultServiceStartupUpdateReviewTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupUpdateReviewTransport struct {
+	// Exact proposed version shown for approval.
+	Proposal *GetBuildResultServiceStartupReviewTransport `json:"proposal"`
+	// Setup the project owner approved previously.
+	Previous *GetBuildResultServiceStartupReviewTransport `json:"previous"`
+	// When the project owner approved the previous setup.
+	PreviousApprovedAt *string `json:"previous_approved_at"`
+}
+
+// ValidateGetBuildResultServiceStartupUpdateReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupUpdateReviewTransport(value *GetBuildResultServiceStartupUpdateReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.PreviousApprovedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_approved_at", "body"))
+	}
+	if value.Proposal != nil {
+		if err2 := ValidateGetBuildResultServiceStartupReviewTransport(value.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateGetBuildResultServiceStartupReviewTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PreviousApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.previous_approved_at", *value.PreviousApprovedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// GetBuildResultServiceStartupVersionTransport stores JSON fields until they have been validated.
+type GetBuildResultServiceStartupVersionTransport string
+
+// ValidateGetBuildResultServiceStartupVersionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultServiceStartupVersionTransport(value GetBuildResultServiceStartupVersionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -12386,6 +12846,307 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 	return err
 }
 
+// GetBuildResultStartupAddressFormatTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupAddressFormatTransport string
+
+// ValidateGetBuildResultStartupAddressFormatTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupAddressFormatTransport(value GetBuildResultStartupAddressFormatTransport) (err error) {
+	if !(string(value) == "address" || string(value) == "host" || string(value) == "port") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"address", "host", "port"}))
+	}
+	return err
+}
+
+// GetBuildResultStartupCitationTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupCitationTransport struct {
+	// Path relative to the project's Go module.
+	File *string `json:"file"`
+	// Make target, configuration key, or section the owner can find inside the
+	// file.
+	Section *string `json:"section"`
+}
+
+// ValidateGetBuildResultStartupCitationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupCitationTransport(value *GetBuildResultStartupCitationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if value.Section == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("section", "body"))
+	}
+	if value.File != nil {
+		if utf8.RuneCountInString(*value.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", *value.File, utf8.RuneCountInString(*value.File), 1, true))
+		}
+	}
+	if value.Section != nil {
+		if utf8.RuneCountInString(*value.Section) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.section", *value.Section, utf8.RuneCountInString(*value.Section), 1, true))
+		}
+	}
+	return err
+}
+
+// GetBuildResultStartupDependencyAddressTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupDependencyAddressTransport struct {
+	// Key of the dependency declared in this setup.
+	DependencyKey *string `json:"dependency_key"`
+	// Part of the published address to pass to the child.
+	Format *GetBuildResultStartupAddressFormatTransport `json:"format"`
+}
+
+// ValidateGetBuildResultStartupDependencyAddressTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupDependencyAddressTransport(value *GetBuildResultStartupDependencyAddressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DependencyKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependency_key", "body"))
+	}
+	if value.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if value.Format != nil {
+		if !(string(*value.Format) == "address" || string(*value.Format) == "host" || string(*value.Format) == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", string(*value.Format), []any{"address", "host", "port"}))
+		}
+	}
+	return err
+}
+
+// GetBuildResultStartupListenerTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupListenerTransport string
+
+// ValidateGetBuildResultStartupListenerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupListenerTransport(value GetBuildResultStartupListenerTransport) (err error) {
+	if !(string(value) == "http" || string(value) == "grpc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"http", "grpc"}))
+	}
+	return err
+}
+
+// GetBuildResultStartupReadinessCheckHTTPTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupReadinessCheckHTTPTransport string
+
+// ValidateGetBuildResultStartupReadinessCheckHTTPTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupReadinessCheckHTTPTransport(value GetBuildResultStartupReadinessCheckHTTPTransport) (err error) {
+
+	return err
+}
+
+// GetBuildResultStartupReadinessTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupReadinessTransport struct {
+	// Declared endpoint to check.
+	Listener *GetBuildResultStartupListenerTransport `json:"listener"`
+	// A TCP connection or a successful HTTP response on the declared endpoint.
+	Check *GetBuildResultStartupReadinessCheckTransport `json:"check"`
+}
+
+// ValidateGetBuildResultStartupReadinessTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupReadinessTransport(value *GetBuildResultStartupReadinessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Listener != nil {
+		if !(string(*value.Listener) == "http" || string(*value.Listener) == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", string(*value.Listener), []any{"http", "grpc"}))
+		}
+	}
+	if value.Check != nil {
+
+		if err2 := value.Check.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+
+	}
+	return err
+}
+
+// GetBuildResultStartupServiceAddressTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupServiceAddressTransport struct {
+	// Stable key of the service whose address this value needs.
+	ServiceKey *string `json:"service_key"`
+	// Endpoint of that service whose address this value needs.
+	Listener *GetBuildResultStartupListenerTransport `json:"listener"`
+	// Part of the address to pass to the child.
+	Format *GetBuildResultStartupAddressFormatTransport `json:"format"`
+}
+
+// ValidateGetBuildResultStartupServiceAddressTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupServiceAddressTransport(value *GetBuildResultStartupServiceAddressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if value.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if value.Listener != nil {
+		if !(string(*value.Listener) == "http" || string(*value.Listener) == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", string(*value.Listener), []any{"http", "grpc"}))
+		}
+	}
+	if value.Format != nil {
+		if !(string(*value.Format) == "address" || string(*value.Format) == "host" || string(*value.Format) == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", string(*value.Format), []any{"address", "host", "port"}))
+		}
+	}
+	return err
+}
+
+// GetBuildResultStartupTCPReadinessTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupTCPReadinessTransport struct {
+}
+
+// ValidateGetBuildResultStartupTCPReadinessTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupTCPReadinessTransport(value *GetBuildResultStartupTCPReadinessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuildResultStartupValuePartTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupValuePartTransport struct {
+	// Where the child input gets this fragment.
+	Source *GetBuildResultStartupValueSourceTransport `json:"source"`
+}
+
+// ValidateGetBuildResultStartupValuePartTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupValuePartTransport(value *GetBuildResultStartupValuePartTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Source != nil {
+
+		if err2 := value.Source.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Source.Kind()) {
+			case "service_address":
+				actual, _ := value.Source.AsServiceAddress()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultStartupServiceAddressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_address":
+				actual, _ := value.Source.AsDependencyAddress()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultStartupDependencyAddressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetBuildResultStartupValueSourceDevelopmentEnvTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupValueSourceDevelopmentEnvTransport string
+
+// ValidateGetBuildResultStartupValueSourceDevelopmentEnvTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupValueSourceDevelopmentEnvTransport(value GetBuildResultStartupValueSourceDevelopmentEnvTransport) (err error) {
+
+	return err
+}
+
+// GetBuildResultStartupValueSourceLiteralTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupValueSourceLiteralTransport string
+
+// ValidateGetBuildResultStartupValueSourceLiteralTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupValueSourceLiteralTransport(value GetBuildResultStartupValueSourceLiteralTransport) (err error) {
+
+	return err
+}
+
+// GetBuildResultStartupValueSourceProjectFileTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupValueSourceProjectFileTransport string
+
+// ValidateGetBuildResultStartupValueSourceProjectFileTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupValueSourceProjectFileTransport(value GetBuildResultStartupValueSourceProjectFileTransport) (err error) {
+
+	return err
+}
+
+// GetBuildResultStartupValueTransport stores JSON fields until they have been validated.
+type GetBuildResultStartupValueTransport []*GetBuildResultStartupValuePartTransport
+
+// ValidateGetBuildResultStartupValueTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultStartupValueTransport(value GetBuildResultStartupValueTransport) (err error) {
+	if len(value) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", value, len(value), 1, true))
+	}
+	for _, e := range value {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuildResultStartupValuePartTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetBuildResultSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
+type GetBuildResultSuiteRuntimeUpdateTransport struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `json:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `json:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `json:"recovery"`
+}
+
+// ValidateGetBuildResultSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultSuiteRuntimeUpdateTransport(value *GetBuildResultSuiteRuntimeUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Current != nil {
+		if utf8.RuneCountInString(*value.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
+		}
+	}
+	if value.Required != nil {
+		if utf8.RuneCountInString(*value.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return err
+}
+
 // GetBuildResultTestCoverageReferenceTransport stores JSON fields until they have been validated.
 type GetBuildResultTestCoverageReferenceTransport string
 
@@ -12772,6 +13533,11 @@ type GetBuildResultVerificationAttemptTransport struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*GetBuildResultVerificationFailureTransport `json:"failure_reasons"`
+	// The approved service or local dependency the person needs to address before
+	// retrying startup.
+	StartupFailure *GetBuildResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
+	// The Tester must update the Highbay runtime and report the same suite again.
+	RuntimeUpdate *GetBuildResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -12834,6 +13600,16 @@ func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVer
 			if err2 := ValidateGetBuildResultVerificationFailureTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateGetBuildResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateGetBuildResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.State != nil {
@@ -12944,8 +13720,8 @@ func ValidateGetBuildResultVerificationScenariosTransport(value *GetBuildResultV
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		if !(string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"startup", "suite", "report"}))
 		}
 	}
 	if value.ScenarioTotal != nil {
@@ -12961,8 +13737,60 @@ type GetBuildResultVerificationStageTransport string
 
 // ValidateGetBuildResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultVerificationStageTransport(value GetBuildResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// GetBuildResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateGetBuildResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationStartupFailureTransport(value *GetBuildResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
 	}
 	return err
 }
@@ -22055,6 +22883,15 @@ func ValidateGetTestWriterAssignmentResultBuildAgreementTransport(value *GetTest
 	return err
 }
 
+// GetTestWriterAssignmentResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultBuildTargetIDTransport string
+
+// ValidateGetTestWriterAssignmentResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultBuildTargetIDTransport(value GetTestWriterAssignmentResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // GetTestWriterAssignmentResultConfirmedAnswerTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultConfirmedAnswerTransport struct {
 	// Question identifier on the Change Card.
@@ -22191,6 +23028,60 @@ func ValidateGetTestWriterAssignmentResultRequiredTestTransport(value *GetTestWr
 			if err2 := ValidateGetTestWriterAssignmentResultBuildAgreementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultServiceStartupAssignmentTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultServiceStartupAssignmentTransport struct {
+	// Accepted Build target this work belongs to.
+	TargetID *GetTestWriterAssignmentResultBuildTargetIDTransport `json:"target_id"`
+	// The project's Git repository, from which the Tester can read the source
+	// commit.
+	Repository *string `json:"repository"`
+	// Exact commit to read for project launch inputs. Read committed files at this
+	// commit.
+	SourceCommit *string `json:"source_commit"`
+	// Go module path relative to the repository root. A dot names the root.
+	ModuleDirectory *string `json:"module_directory"`
+	// Command package locations relative to the Go module, keyed by service key. A
+	// reserved package can be part of the task before the Builder creates it.
+	Commands map[string]string `json:"commands"`
+	// The version change the Tester must make to eval/go.mod after submitting the
+	// startup proposal.
+	RuntimeUpdate *GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
+}
+
+// ValidateGetTestWriterAssignmentResultServiceStartupAssignmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultServiceStartupAssignmentTransport(value *GetTestWriterAssignmentResultServiceStartupAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if value.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if value.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
+	}
+	if value.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Commands) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", value.Commands, len(value.Commands), 1, true))
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -22397,6 +23288,43 @@ func ValidateGetTestWriterAssignmentResultStorySummaryTransport(value *GetTestWr
 	return err
 }
 
+// GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `json:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `json:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `json:"recovery"`
+}
+
+// ValidateGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport(value *GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Current != nil {
+		if utf8.RuneCountInString(*value.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
+		}
+	}
+	if value.Required != nil {
+		if utf8.RuneCountInString(*value.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return err
+}
+
 // GetTestWriterAssignmentResultTestCoverageReferenceTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultTestCoverageReferenceTransport string
 
@@ -22597,6 +23525,8 @@ type GetTestWriterAssignmentResultTestWriterAssignmentTransport struct {
 	// findings or a check that could not run; empty before any report or when none
 	// were stated.
 	CoverageStatements []*GetTestWriterAssignmentResultTestCoverageStatementTransport `json:"coverage_statements"`
+	// The version change to apply in eval/go.mod before reporting the tests.
+	RuntimeUpdate *GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // ValidateGetTestWriterAssignmentResultTestWriterAssignmentTransport checks decoded JSON before it becomes a service value.
@@ -22684,6 +23614,11 @@ func ValidateGetTestWriterAssignmentResultTestWriterAssignmentTransport(value *G
 			if err2 := ValidateGetTestWriterAssignmentResultTestCoverageStatementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -22815,8 +23750,8 @@ type GetTestWriterAssignmentResultTestWriterNextActionTransport string
 
 // ValidateGetTestWriterAssignmentResultTestWriterNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetTestWriterAssignmentResultTestWriterNextActionTransport(value GetTestWriterAssignmentResultTestWriterNextActionTransport) (err error) {
-	if !(string(value) == "get_test_writer_assignment" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+	if !(string(value) == "get_test_writer_assignment" || string(value) == "propose_service_startup" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 	}
 	return err
 }
@@ -23167,10 +24102,11 @@ func ValidateGetTestWriterAssignmentResultTestsReportedTransport(value *GetTestW
 
 // GetTestWriterAssignmentResultTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultTransport struct {
-	// Where the test writer's work stands: assigned with its assignment in full,
-	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-	// the build cannot serve material, or no_work while waiting for a build.
+	// Where the test writer's work stands: startup with the commands to prepare,
+	// assigned with its test-writing assignment in full, reported while Highbay's
+	// check runs, findings with its assignment in full, accepted, could_not_run,
+	// dropped, replaced by a newer build, waiting while the build cannot serve
+	// material, or no_work while waiting for a build.
 	Work *GetTestWriterAssignmentResultTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -23202,6 +24138,13 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Work.Kind()) {
+			case "startup":
+				actual, _ := value.Work.AsStartup()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultServiceStartupAssignmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "assigned":
 				actual, _ := value.Work.AsAssigned()
 				if actual != nil {
@@ -23274,8 +24217,8 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "propose_service_startup" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 			}
 		}
 	}
@@ -23445,6 +24388,43 @@ func ValidateGetVerificationResultOperatorEvaluatorTestsTransport(value *GetVeri
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetVerificationResultSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
+type GetVerificationResultSuiteRuntimeUpdateTransport struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `json:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `json:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `json:"recovery"`
+}
+
+// ValidateGetVerificationResultSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultSuiteRuntimeUpdateTransport(value *GetVerificationResultSuiteRuntimeUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Current != nil {
+		if utf8.RuneCountInString(*value.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
+		}
+	}
+	if value.Required != nil {
+		if utf8.RuneCountInString(*value.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
 	return err
 }
 
@@ -23698,6 +24678,11 @@ type GetVerificationResultVerificationNotCompletedTransport struct {
 	Stage *GetVerificationResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *GetVerificationResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
+	// The generated test program needs an updated Highbay runtime, returned when
+	// stage is describe.
+	RuntimeUpdate *GetVerificationResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // ValidateGetVerificationResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -23720,8 +24705,18 @@ func ValidateGetVerificationResultVerificationNotCompletedTransport(value *GetVe
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateGetVerificationResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateGetVerificationResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -23859,8 +24854,8 @@ func ValidateGetVerificationResultVerificationScenariosTransport(value *GetVerif
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		if !(string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"startup", "suite", "report"}))
 		}
 	}
 	if value.ScenarioTotal != nil {
@@ -23876,8 +24871,60 @@ type GetVerificationResultVerificationStageTransport string
 
 // ValidateGetVerificationResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateGetVerificationResultVerificationStageTransport(value GetVerificationResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// GetVerificationResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type GetVerificationResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateGetVerificationResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultVerificationStartupFailureTransport(value *GetVerificationResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
 	}
 	return err
 }
@@ -24551,8 +25598,8 @@ func ValidateListChangesResultVerificationScenariosTransport(value *ListChangesR
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		if !(string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"startup", "suite", "report"}))
 		}
 	}
 	if value.ScenarioTotal != nil {
@@ -24568,8 +25615,8 @@ type ListChangesResultVerificationStageTransport string
 
 // ValidateListChangesResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateListChangesResultVerificationStageTransport(value ListChangesResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -24901,6 +25948,43 @@ func ValidateListVerificationsResultOperatorEvaluatorTestsTransport(value *ListV
 	return err
 }
 
+// ListVerificationsResultSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
+type ListVerificationsResultSuiteRuntimeUpdateTransport struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `json:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `json:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `json:"recovery"`
+}
+
+// ValidateListVerificationsResultSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultSuiteRuntimeUpdateTransport(value *ListVerificationsResultSuiteRuntimeUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Current != nil {
+		if utf8.RuneCountInString(*value.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
+		}
+	}
+	if value.Required != nil {
+		if utf8.RuneCountInString(*value.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return err
+}
+
 // ListVerificationsResultTransport stores JSON fields until they have been validated.
 type ListVerificationsResultTransport struct {
 	// Change Card identifier.
@@ -25039,6 +26123,11 @@ type ListVerificationsResultVerificationNotCompletedTransport struct {
 	Stage *ListVerificationsResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *ListVerificationsResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
+	// The generated test program needs an updated Highbay runtime, returned when
+	// stage is describe.
+	RuntimeUpdate *ListVerificationsResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // ValidateListVerificationsResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -25061,8 +26150,18 @@ func ValidateListVerificationsResultVerificationNotCompletedTransport(value *Lis
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateListVerificationsResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateListVerificationsResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -25348,8 +26447,8 @@ func ValidateListVerificationsResultVerificationScenariosTransport(value *ListVe
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		if !(string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"startup", "suite", "report"}))
 		}
 	}
 	if value.ScenarioTotal != nil {
@@ -25365,8 +26464,60 @@ type ListVerificationsResultVerificationStageTransport string
 
 // ValidateListVerificationsResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateListVerificationsResultVerificationStageTransport(value ListVerificationsResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// ListVerificationsResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type ListVerificationsResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateListVerificationsResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultVerificationStartupFailureTransport(value *ListVerificationsResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
 	}
 	return err
 }
@@ -28604,6 +29755,582 @@ func ValidateProposeChangeResultUnverifiedApprovalTransport(value *ProposeChange
 	return err
 }
 
+// ProposeServiceStartupPayloadBuildTargetIDTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadBuildTargetIDTransport string
+
+// ValidateProposeServiceStartupPayloadBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadBuildTargetIDTransport(value ProposeServiceStartupPayloadBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// ProposeServiceStartupPayloadIntTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *ProposeServiceStartupPayloadIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode ProposeServiceStartupPayloadIntTransport integer: %w", err)
+	}
+	*value = ProposeServiceStartupPayloadIntTransport(number)
+	return nil
+}
+
+// ValidateProposeServiceStartupPayloadIntTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadIntTransport(value ProposeServiceStartupPayloadIntTransport) (err error) {
+
+	return err
+}
+
+// ProposeServiceStartupPayloadLocalDependencyLaunchTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadLocalDependencyLaunchTransport struct {
+	// Image pinned by its SHA-256 digest, such as name@sha256: followed by 64
+	// hexadecimal digits.
+	Image *string `json:"image"`
+	// The TCP port in the container that Highbay publishes on loopback.
+	Port *ProposeServiceStartupPayloadIntTransport `json:"port"`
+	// Absolute directory in the container that receives fresh scenario-owned state.
+	DataDir *string `json:"data_dir"`
+	// Arguments for the image's existing entrypoint. Use [] when none are needed.
+	Args []ProposeServiceStartupPayloadStartupValueTransport `json:"args"`
+	// Environment bindings by variable name. These may use literal text or
+	// development variable names.
+	Env map[string]ProposeServiceStartupPayloadStartupValueTransport `json:"env"`
+	// Committed configuration for this dependency.
+	Sources []*ProposeServiceStartupPayloadStartupCitationTransport `json:"sources"`
+}
+
+// ValidateProposeServiceStartupPayloadLocalDependencyLaunchTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadLocalDependencyLaunchTransport(value *ProposeServiceStartupPayloadLocalDependencyLaunchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Image == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("image", "body"))
+	}
+	if value.Port == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("port", "body"))
+	}
+	if value.DataDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data_dir", "body"))
+	}
+	if value.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if value.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Image != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.image", *value.Image, "^[^@[:space:]]+@sha256:[0-9a-f]{64}$"))
+	}
+	if value.Port != nil {
+		if int(*value.Port) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", int(*value.Port), 1, true))
+		}
+		if int(*value.Port) > 65535 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.port", int(*value.Port), 65535, false))
+		}
+	}
+	for _, e := range value.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeServiceStartupPayloadStartupValueTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range value.Env {
+		if v != nil {
+			if err2 := ValidateProposeServiceStartupPayloadStartupValueTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeServiceStartupPayloadStartupCitationTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadServiceLaunchTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadServiceLaunchTransport struct {
+	// Arguments in command-line order. Use [] when the command takes none.
+	Args []ProposeServiceStartupPayloadStartupValueTransport `json:"args"`
+	// Environment bindings by variable name. Use an empty object when none are
+	// needed.
+	Env map[string]ProposeServiceStartupPayloadStartupValueTransport `json:"env"`
+	// Distinct loopback endpoints the service opens.
+	Listeners []*ProposeServiceStartupPayloadStartupListenerTransport `json:"listeners"`
+	// How Highbay checks that this service is ready.
+	Readiness *ProposeServiceStartupPayloadStartupReadinessTransport `json:"readiness"`
+	// Committed instructions for this command.
+	Sources []*ProposeServiceStartupPayloadStartupCitationTransport `json:"sources"`
+}
+
+// ValidateProposeServiceStartupPayloadServiceLaunchTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadServiceLaunchTransport(value *ProposeServiceStartupPayloadServiceLaunchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Args == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("args", "body"))
+	}
+	if value.Env == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("env", "body"))
+	}
+	if value.Listeners == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listeners", "body"))
+	}
+	if value.Readiness == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("readiness", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	for _, e := range value.Args {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.args", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeServiceStartupPayloadStartupValueTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range value.Env {
+		if v != nil {
+			if err2 := ValidateProposeServiceStartupPayloadStartupValueTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(value.Listeners) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", value.Listeners, len(value.Listeners), 1, true))
+	}
+	if len(value.Listeners) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.listeners", value.Listeners, len(value.Listeners), 2, false))
+	}
+	for _, e := range value.Listeners {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.listeners", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "http" || string(*e) == "grpc") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listeners[*]", string(*e), []any{"http", "grpc"}))
+			}
+		}
+	}
+	if value.Readiness != nil {
+		if err2 := ValidateProposeServiceStartupPayloadStartupReadinessTransport(value.Readiness); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.sources", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeServiceStartupPayloadStartupCitationTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadServiceStartupSetupTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadServiceStartupSetupTransport struct {
+	// Complete set of project-owned commands, keyed by service key.
+	Services map[string]*ProposeServiceStartupPayloadServiceLaunchTransport `json:"services"`
+	// Local dependencies keyed by the names services use in their bindings. Use an
+	// empty object when none are needed.
+	Dependencies map[string]*ProposeServiceStartupPayloadLocalDependencyLaunchTransport `json:"dependencies"`
+}
+
+// ValidateProposeServiceStartupPayloadServiceStartupSetupTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadServiceStartupSetupTransport(value *ProposeServiceStartupPayloadServiceStartupSetupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "body"))
+	}
+	if value.Dependencies == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependencies", "body"))
+	}
+	if len(value.Services) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.services", value.Services, len(value.Services), 1, true))
+	}
+	for _, v := range value.Services {
+		if v != nil {
+			if err2 := ValidateProposeServiceStartupPayloadServiceLaunchTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, v := range value.Dependencies {
+		if v != nil {
+			if err2 := ValidateProposeServiceStartupPayloadLocalDependencyLaunchTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupAddressFormatTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupAddressFormatTransport string
+
+// ValidateProposeServiceStartupPayloadStartupAddressFormatTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupAddressFormatTransport(value ProposeServiceStartupPayloadStartupAddressFormatTransport) (err error) {
+	if !(string(value) == "address" || string(value) == "host" || string(value) == "port") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"address", "host", "port"}))
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupCitationTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupCitationTransport struct {
+	// Path relative to the project's Go module.
+	File *string `json:"file"`
+	// Make target, configuration key, or section the owner can find inside the
+	// file.
+	Section *string `json:"section"`
+}
+
+// ValidateProposeServiceStartupPayloadStartupCitationTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupCitationTransport(value *ProposeServiceStartupPayloadStartupCitationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if value.Section == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("section", "body"))
+	}
+	if value.File != nil {
+		if utf8.RuneCountInString(*value.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", *value.File, utf8.RuneCountInString(*value.File), 1, true))
+		}
+	}
+	if value.Section != nil {
+		if utf8.RuneCountInString(*value.Section) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.section", *value.Section, utf8.RuneCountInString(*value.Section), 1, true))
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupDependencyAddressTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupDependencyAddressTransport struct {
+	// Key of the dependency declared in this setup.
+	DependencyKey *string `json:"dependency_key"`
+	// Part of the published address to pass to the child.
+	Format *ProposeServiceStartupPayloadStartupAddressFormatTransport `json:"format"`
+}
+
+// ValidateProposeServiceStartupPayloadStartupDependencyAddressTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupDependencyAddressTransport(value *ProposeServiceStartupPayloadStartupDependencyAddressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DependencyKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dependency_key", "body"))
+	}
+	if value.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if value.Format != nil {
+		if !(string(*value.Format) == "address" || string(*value.Format) == "host" || string(*value.Format) == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", string(*value.Format), []any{"address", "host", "port"}))
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupListenerTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupListenerTransport string
+
+// ValidateProposeServiceStartupPayloadStartupListenerTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupListenerTransport(value ProposeServiceStartupPayloadStartupListenerTransport) (err error) {
+	if !(string(value) == "http" || string(value) == "grpc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"http", "grpc"}))
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport string
+
+// ValidateProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport(value ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport) (err error) {
+
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupReadinessTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupReadinessTransport struct {
+	// Declared endpoint to check.
+	Listener *ProposeServiceStartupPayloadStartupListenerTransport `json:"listener"`
+	// A TCP connection or a successful HTTP response on the declared endpoint.
+	Check *ProposeServiceStartupPayloadStartupReadinessCheckTransport `json:"check"`
+}
+
+// ValidateProposeServiceStartupPayloadStartupReadinessTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupReadinessTransport(value *ProposeServiceStartupPayloadStartupReadinessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if value.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if value.Listener != nil {
+		if !(string(*value.Listener) == "http" || string(*value.Listener) == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", string(*value.Listener), []any{"http", "grpc"}))
+		}
+	}
+	if value.Check != nil {
+
+		if err2 := value.Check.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupServiceAddressTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupServiceAddressTransport struct {
+	// Stable key of the service whose address this value needs.
+	ServiceKey *string `json:"service_key"`
+	// Endpoint of that service whose address this value needs.
+	Listener *ProposeServiceStartupPayloadStartupListenerTransport `json:"listener"`
+	// Part of the address to pass to the child.
+	Format *ProposeServiceStartupPayloadStartupAddressFormatTransport `json:"format"`
+}
+
+// ValidateProposeServiceStartupPayloadStartupServiceAddressTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupServiceAddressTransport(value *ProposeServiceStartupPayloadStartupServiceAddressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.Listener == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("listener", "body"))
+	}
+	if value.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if value.Listener != nil {
+		if !(string(*value.Listener) == "http" || string(*value.Listener) == "grpc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.listener", string(*value.Listener), []any{"http", "grpc"}))
+		}
+	}
+	if value.Format != nil {
+		if !(string(*value.Format) == "address" || string(*value.Format) == "host" || string(*value.Format) == "port") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", string(*value.Format), []any{"address", "host", "port"}))
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupTCPReadinessTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupTCPReadinessTransport struct {
+}
+
+// ValidateProposeServiceStartupPayloadStartupTCPReadinessTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupTCPReadinessTransport(value *ProposeServiceStartupPayloadStartupTCPReadinessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupValuePartTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupValuePartTransport struct {
+	// Where the child input gets this fragment.
+	Source *ProposeServiceStartupPayloadStartupValueSourceTransport `json:"source"`
+}
+
+// ValidateProposeServiceStartupPayloadStartupValuePartTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupValuePartTransport(value *ProposeServiceStartupPayloadStartupValuePartTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Source != nil {
+
+		if err2 := value.Source.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Source.Kind()) {
+			case "service_address":
+				actual, _ := value.Source.AsServiceAddress()
+				if actual != nil {
+					if err2 := ValidateProposeServiceStartupPayloadStartupServiceAddressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_address":
+				actual, _ := value.Source.AsDependencyAddress()
+				if actual != nil {
+					if err2 := ValidateProposeServiceStartupPayloadStartupDependencyAddressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport string
+
+// ValidateProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport(value ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport) (err error) {
+
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupValueSourceLiteralTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupValueSourceLiteralTransport string
+
+// ValidateProposeServiceStartupPayloadStartupValueSourceLiteralTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupValueSourceLiteralTransport(value ProposeServiceStartupPayloadStartupValueSourceLiteralTransport) (err error) {
+
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport string
+
+// ValidateProposeServiceStartupPayloadStartupValueSourceProjectFileTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupValueSourceProjectFileTransport(value ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport) (err error) {
+
+	return err
+}
+
+// ProposeServiceStartupPayloadStartupValueTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadStartupValueTransport []*ProposeServiceStartupPayloadStartupValuePartTransport
+
+// ValidateProposeServiceStartupPayloadStartupValueTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadStartupValueTransport(value ProposeServiceStartupPayloadStartupValueTransport) (err error) {
+	if len(value) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", value, len(value), 1, true))
+	}
+	for _, e := range value {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeServiceStartupPayloadStartupValuePartTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupPayloadTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupPayloadTransport struct {
+	// Target in the startup assignment this proposal answers.
+	TargetID *ProposeServiceStartupPayloadBuildTargetIDTransport `json:"target_id"`
+	// Launch inputs and local dependencies for all assigned service keys.
+	Setup *ProposeServiceStartupPayloadServiceStartupSetupTransport `json:"setup"`
+}
+
+// ValidateProposeServiceStartupPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupPayloadTransport(value *ProposeServiceStartupPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.Setup != nil {
+		if err2 := ValidateProposeServiceStartupPayloadServiceStartupSetupTransport(value.Setup); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ProposeServiceStartupResultServiceStartupVersionTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupResultServiceStartupVersionTransport string
+
+// ValidateProposeServiceStartupResultServiceStartupVersionTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupResultServiceStartupVersionTransport(value ProposeServiceStartupResultServiceStartupVersionTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// ProposeServiceStartupResultTransport stores JSON fields until they have been validated.
+type ProposeServiceStartupResultTransport struct {
+	// Saved version's identifier.
+	Version *ProposeServiceStartupResultServiceStartupVersionTransport `json:"version"`
+	// Whether the project owner's review is still due.
+	State *string `json:"state"`
+}
+
+// ValidateProposeServiceStartupResultTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeServiceStartupResultTransport(value *ProposeServiceStartupResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", string(*value.Version), "^[0-9a-f]{32}$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "awaiting_review" || *value.State == "approved") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"awaiting_review", "approved"}))
+		}
+	}
+	return err
+}
+
 // ReadCheckOutputPayloadTransport stores JSON fields until they have been validated.
 type ReadCheckOutputPayloadTransport struct {
 	// Operation identifier from the check result, for the first page.
@@ -30560,6 +32287,15 @@ func ValidateReportTestsFinishedResultBuildAgreementTransport(value *ReportTests
 	return err
 }
 
+// ReportTestsFinishedResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultBuildTargetIDTransport string
+
+// ValidateReportTestsFinishedResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultBuildTargetIDTransport(value ReportTestsFinishedResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // ReportTestsFinishedResultConfirmedAnswerTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultConfirmedAnswerTransport struct {
 	// Question identifier on the Change Card.
@@ -30696,6 +32432,60 @@ func ValidateReportTestsFinishedResultRequiredTestTransport(value *ReportTestsFi
 			if err2 := ValidateReportTestsFinishedResultBuildAgreementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultServiceStartupAssignmentTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultServiceStartupAssignmentTransport struct {
+	// Accepted Build target this work belongs to.
+	TargetID *ReportTestsFinishedResultBuildTargetIDTransport `json:"target_id"`
+	// The project's Git repository, from which the Tester can read the source
+	// commit.
+	Repository *string `json:"repository"`
+	// Exact commit to read for project launch inputs. Read committed files at this
+	// commit.
+	SourceCommit *string `json:"source_commit"`
+	// Go module path relative to the repository root. A dot names the root.
+	ModuleDirectory *string `json:"module_directory"`
+	// Command package locations relative to the Go module, keyed by service key. A
+	// reserved package can be part of the task before the Builder creates it.
+	Commands map[string]string `json:"commands"`
+	// The version change the Tester must make to eval/go.mod after submitting the
+	// startup proposal.
+	RuntimeUpdate *ReportTestsFinishedResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
+}
+
+// ValidateReportTestsFinishedResultServiceStartupAssignmentTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultServiceStartupAssignmentTransport(value *ReportTestsFinishedResultServiceStartupAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if value.SourceCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_commit", "body"))
+	}
+	if value.ModuleDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_directory", "body"))
+	}
+	if value.Commands == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commands", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.Commands) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", value.Commands, len(value.Commands), 1, true))
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateReportTestsFinishedResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -30902,6 +32692,43 @@ func ValidateReportTestsFinishedResultStorySummaryTransport(value *ReportTestsFi
 	return err
 }
 
+// ReportTestsFinishedResultSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultSuiteRuntimeUpdateTransport struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `json:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `json:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `json:"recovery"`
+}
+
+// ValidateReportTestsFinishedResultSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultSuiteRuntimeUpdateTransport(value *ReportTestsFinishedResultSuiteRuntimeUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Current != nil {
+		if utf8.RuneCountInString(*value.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
+		}
+	}
+	if value.Required != nil {
+		if utf8.RuneCountInString(*value.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return err
+}
+
 // ReportTestsFinishedResultTestCoverageReferenceTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTestCoverageReferenceTransport string
 
@@ -31102,6 +32929,8 @@ type ReportTestsFinishedResultTestWriterAssignmentTransport struct {
 	// findings or a check that could not run; empty before any report or when none
 	// were stated.
 	CoverageStatements []*ReportTestsFinishedResultTestCoverageStatementTransport `json:"coverage_statements"`
+	// The version change to apply in eval/go.mod before reporting the tests.
+	RuntimeUpdate *ReportTestsFinishedResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // ValidateReportTestsFinishedResultTestWriterAssignmentTransport checks decoded JSON before it becomes a service value.
@@ -31189,6 +33018,11 @@ func ValidateReportTestsFinishedResultTestWriterAssignmentTransport(value *Repor
 			if err2 := ValidateReportTestsFinishedResultTestCoverageStatementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateReportTestsFinishedResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -31320,8 +33154,8 @@ type ReportTestsFinishedResultTestWriterNextActionTransport string
 
 // ValidateReportTestsFinishedResultTestWriterNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateReportTestsFinishedResultTestWriterNextActionTransport(value ReportTestsFinishedResultTestWriterNextActionTransport) (err error) {
-	if !(string(value) == "get_test_writer_assignment" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+	if !(string(value) == "get_test_writer_assignment" || string(value) == "propose_service_startup" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 	}
 	return err
 }
@@ -31672,10 +33506,11 @@ func ValidateReportTestsFinishedResultTestsReportedTransport(value *ReportTestsF
 
 // ReportTestsFinishedResultTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTransport struct {
-	// Where the test writer's work stands: assigned with its assignment in full,
-	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-	// the build cannot serve material, or no_work while waiting for a build.
+	// Where the test writer's work stands: startup with the commands to prepare,
+	// assigned with its test-writing assignment in full, reported while Highbay's
+	// check runs, findings with its assignment in full, accepted, could_not_run,
+	// dropped, replaced by a newer build, waiting while the build cannot serve
+	// material, or no_work while waiting for a build.
 	Work *ReportTestsFinishedResultTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -31707,6 +33542,13 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Work.Kind()) {
+			case "startup":
+				actual, _ := value.Work.AsStartup()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultServiceStartupAssignmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "assigned":
 				actual, _ := value.Work.AsAssigned()
 				if actual != nil {
@@ -31779,8 +33621,8 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "propose_service_startup" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "propose_service_startup", "report_tests_finished", "report_progress"}))
 			}
 		}
 	}
@@ -32695,6 +34537,43 @@ func ValidateReviewVerificationResultStorySummaryTransport(value *ReviewVerifica
 	return err
 }
 
+// ReviewVerificationResultSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultSuiteRuntimeUpdateTransport struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `json:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `json:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `json:"recovery"`
+}
+
+// ValidateReviewVerificationResultSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultSuiteRuntimeUpdateTransport(value *ReviewVerificationResultSuiteRuntimeUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Current != nil {
+		if utf8.RuneCountInString(*value.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
+		}
+	}
+	if value.Required != nil {
+		if utf8.RuneCountInString(*value.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return err
+}
+
 // ReviewVerificationResultTestCoverageNotRecordedTransport stores JSON fields until they have been validated.
 type ReviewVerificationResultTestCoverageNotRecordedTransport struct {
 }
@@ -33074,6 +34953,11 @@ type ReviewVerificationResultVerificationNotCompletedTransport struct {
 	Stage *ReviewVerificationResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *ReviewVerificationResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
+	// The generated test program needs an updated Highbay runtime, returned when
+	// stage is describe.
+	RuntimeUpdate *ReviewVerificationResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // ValidateReviewVerificationResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -33096,8 +34980,18 @@ func ValidateReviewVerificationResultVerificationNotCompletedTransport(value *Re
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateReviewVerificationResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateReviewVerificationResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -33312,8 +35206,8 @@ func ValidateReviewVerificationResultVerificationScenariosTransport(value *Revie
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		if !(string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"startup", "suite", "report"}))
 		}
 	}
 	if value.ScenarioTotal != nil {
@@ -33329,8 +35223,60 @@ type ReviewVerificationResultVerificationStageTransport string
 
 // ValidateReviewVerificationResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateReviewVerificationResultVerificationStageTransport(value ReviewVerificationResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// ReviewVerificationResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateReviewVerificationResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultVerificationStartupFailureTransport(value *ReviewVerificationResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
 	}
 	return err
 }
@@ -37596,6 +39542,43 @@ func ValidateVerifyChangeResultOperatorEvaluatorTestsTransport(value *VerifyChan
 	return err
 }
 
+// VerifyChangeResultSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
+type VerifyChangeResultSuiteRuntimeUpdateTransport struct {
+	// The version the suite uses, when it reported an exact module version.
+	Current *string `json:"current,omitempty"`
+	// The running Highbay module version, when it is a published build.
+	Required *string `json:"required,omitempty"`
+	// Whether the Tester updates the assignment or the owner rebuilds a target
+	// with no Tester.
+	Recovery *string `json:"recovery"`
+}
+
+// ValidateVerifyChangeResultSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultSuiteRuntimeUpdateTransport(value *VerifyChangeResultSuiteRuntimeUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Current != nil {
+		if utf8.RuneCountInString(*value.Current) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
+		}
+	}
+	if value.Required != nil {
+		if utf8.RuneCountInString(*value.Required) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
+		}
+	}
+	if value.Recovery != nil {
+		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
+		}
+	}
+	return err
+}
+
 // VerifyChangeResultTransport stores JSON fields until they have been validated.
 type VerifyChangeResultTransport struct {
 	// Verification run identifier; get_verification takes it.
@@ -37846,6 +39829,11 @@ type VerifyChangeResultVerificationNotCompletedTransport struct {
 	Stage *VerifyChangeResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
+	// The approved resource that could not start, returned when stage is startup.
+	StartupFailure *VerifyChangeResultVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
+	// The generated test program needs an updated Highbay runtime, returned when
+	// stage is describe.
+	RuntimeUpdate *VerifyChangeResultSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // ValidateVerifyChangeResultVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -37868,8 +39856,18 @@ func ValidateVerifyChangeResultVerificationNotCompletedTransport(value *VerifyCh
 		}
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+		}
+	}
+	if value.StartupFailure != nil {
+		if err2 := ValidateVerifyChangeResultVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RuntimeUpdate != nil {
+		if err2 := ValidateVerifyChangeResultSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -38007,8 +40005,8 @@ func ValidateVerifyChangeResultVerificationScenariosTransport(value *VerifyChang
 		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
 	}
 	if value.Stage != nil {
-		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		if !(string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"startup", "suite", "report"}))
 		}
 	}
 	if value.ScenarioTotal != nil {
@@ -38024,8 +40022,60 @@ type VerifyChangeResultVerificationStageTransport string
 
 // ValidateVerifyChangeResultVerificationStageTransport checks decoded JSON before it becomes a service value.
 func ValidateVerifyChangeResultVerificationStageTransport(value VerifyChangeResultVerificationStageTransport) (err error) {
-	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// VerifyChangeResultVerificationStartupFailureTransport stores JSON fields until they have been validated.
+type VerifyChangeResultVerificationStartupFailureTransport struct {
+	// Key of the service or dependency that could not start.
+	Resource *string `json:"resource"`
+	// Which kind of resource the key names.
+	ResourceKind *string `json:"resource_kind"`
+	// Why the approved resource could not start.
+	Cause *string `json:"cause"`
+	// Number of scenarios declared by this run's suite before startup stopped.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateVerifyChangeResultVerificationStartupFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultVerificationStartupFailureTransport(value *VerifyChangeResultVerificationStartupFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Resource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource", "body"))
+	}
+	if value.ResourceKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_kind", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Resource != nil {
+		if utf8.RuneCountInString(*value.Resource) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resource", *value.Resource, utf8.RuneCountInString(*value.Resource), 1, true))
+		}
+	}
+	if value.ResourceKind != nil {
+		if !(*value.ResourceKind == "service" || *value.ResourceKind == "dependency") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resource_kind", *value.ResourceKind, []any{"service", "dependency"}))
+		}
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "container_engine_unavailable" || *value.Cause == "port_refused" || *value.Cause == "readiness_timeout" || *value.Cause == "process_failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"container_engine_unavailable", "port_refused", "readiness_timeout", "process_failed"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
 	}
 	return err
 }
@@ -43625,6 +45675,444 @@ func (u GetBuildResultMergeableTestSuiteTransport) MarshalJSON() ([]byte, error)
 	return json.Marshal(fields)
 }
 
+// GetBuildResultServiceStartupProgressTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultServiceStartupProgressTransport struct {
+	kind         GetBuildResultServiceStartupProgressTransportKind
+	Preparing    *GetBuildResultServiceStartupPreparingTransport
+	FirstReview  *GetBuildResultServiceStartupFirstReviewTransport
+	UpdateReview *GetBuildResultServiceStartupUpdateReviewTransport
+	Approved     *GetBuildResultServiceStartupApprovedTransport
+}
+
+// GetBuildResultServiceStartupProgressTransportKind identifies the selected branch of GetBuildResultServiceStartupProgressTransport.
+type GetBuildResultServiceStartupProgressTransportKind string
+
+const (
+	GetBuildResultServiceStartupProgressTransportKindPreparing    GetBuildResultServiceStartupProgressTransportKind = "preparing"
+	GetBuildResultServiceStartupProgressTransportKindFirstReview  GetBuildResultServiceStartupProgressTransportKind = "first_review"
+	GetBuildResultServiceStartupProgressTransportKindUpdateReview GetBuildResultServiceStartupProgressTransportKind = "update_review"
+	GetBuildResultServiceStartupProgressTransportKindApproved     GetBuildResultServiceStartupProgressTransportKind = "approved"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultServiceStartupProgressTransport) Kind() GetBuildResultServiceStartupProgressTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultServiceStartupProgressTransportPreparing creates GetBuildResultServiceStartupProgressTransport with its preparing branch selected.
+func NewGetBuildResultServiceStartupProgressTransportPreparing(value *GetBuildResultServiceStartupPreparingTransport) GetBuildResultServiceStartupProgressTransport {
+	return GetBuildResultServiceStartupProgressTransport{kind: GetBuildResultServiceStartupProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u GetBuildResultServiceStartupProgressTransport) AsPreparing() (_ *GetBuildResultServiceStartupPreparingTransport, ok bool) {
+	if u.kind != GetBuildResultServiceStartupProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *GetBuildResultServiceStartupProgressTransport) SetPreparing(value *GetBuildResultServiceStartupPreparingTransport) {
+	u.kind = GetBuildResultServiceStartupProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewGetBuildResultServiceStartupProgressTransportFirstReview creates GetBuildResultServiceStartupProgressTransport with its first_review branch selected.
+func NewGetBuildResultServiceStartupProgressTransportFirstReview(value *GetBuildResultServiceStartupFirstReviewTransport) GetBuildResultServiceStartupProgressTransport {
+	return GetBuildResultServiceStartupProgressTransport{kind: GetBuildResultServiceStartupProgressTransportKindFirstReview, FirstReview: value}
+}
+
+// AsFirstReview returns the first_review branch when it is selected.
+func (u GetBuildResultServiceStartupProgressTransport) AsFirstReview() (_ *GetBuildResultServiceStartupFirstReviewTransport, ok bool) {
+	if u.kind != GetBuildResultServiceStartupProgressTransportKindFirstReview {
+		return
+	}
+	return u.FirstReview, true
+}
+
+// SetFirstReview selects the first_review branch.
+func (u *GetBuildResultServiceStartupProgressTransport) SetFirstReview(value *GetBuildResultServiceStartupFirstReviewTransport) {
+	u.kind = GetBuildResultServiceStartupProgressTransportKindFirstReview
+	u.FirstReview = value
+}
+
+// NewGetBuildResultServiceStartupProgressTransportUpdateReview creates GetBuildResultServiceStartupProgressTransport with its update_review branch selected.
+func NewGetBuildResultServiceStartupProgressTransportUpdateReview(value *GetBuildResultServiceStartupUpdateReviewTransport) GetBuildResultServiceStartupProgressTransport {
+	return GetBuildResultServiceStartupProgressTransport{kind: GetBuildResultServiceStartupProgressTransportKindUpdateReview, UpdateReview: value}
+}
+
+// AsUpdateReview returns the update_review branch when it is selected.
+func (u GetBuildResultServiceStartupProgressTransport) AsUpdateReview() (_ *GetBuildResultServiceStartupUpdateReviewTransport, ok bool) {
+	if u.kind != GetBuildResultServiceStartupProgressTransportKindUpdateReview {
+		return
+	}
+	return u.UpdateReview, true
+}
+
+// SetUpdateReview selects the update_review branch.
+func (u *GetBuildResultServiceStartupProgressTransport) SetUpdateReview(value *GetBuildResultServiceStartupUpdateReviewTransport) {
+	u.kind = GetBuildResultServiceStartupProgressTransportKindUpdateReview
+	u.UpdateReview = value
+}
+
+// NewGetBuildResultServiceStartupProgressTransportApproved creates GetBuildResultServiceStartupProgressTransport with its approved branch selected.
+func NewGetBuildResultServiceStartupProgressTransportApproved(value *GetBuildResultServiceStartupApprovedTransport) GetBuildResultServiceStartupProgressTransport {
+	return GetBuildResultServiceStartupProgressTransport{kind: GetBuildResultServiceStartupProgressTransportKindApproved, Approved: value}
+}
+
+// AsApproved returns the approved branch when it is selected.
+func (u GetBuildResultServiceStartupProgressTransport) AsApproved() (_ *GetBuildResultServiceStartupApprovedTransport, ok bool) {
+	if u.kind != GetBuildResultServiceStartupProgressTransportKindApproved {
+		return
+	}
+	return u.Approved, true
+}
+
+// SetApproved selects the approved branch.
+func (u *GetBuildResultServiceStartupProgressTransport) SetApproved(value *GetBuildResultServiceStartupApprovedTransport) {
+	u.kind = GetBuildResultServiceStartupProgressTransportKindApproved
+	u.Approved = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultServiceStartupProgressTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultServiceStartupProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "GetBuildResultServiceStartupProgressTransport")
+		}
+		return nil
+	case GetBuildResultServiceStartupProgressTransportKindFirstReview:
+		if u.FirstReview == nil {
+			return goa.MissingFieldError("value", "GetBuildResultServiceStartupProgressTransport")
+		}
+		return nil
+	case GetBuildResultServiceStartupProgressTransportKindUpdateReview:
+		if u.UpdateReview == nil {
+			return goa.MissingFieldError("value", "GetBuildResultServiceStartupProgressTransport")
+		}
+		return nil
+	case GetBuildResultServiceStartupProgressTransportKindApproved:
+		if u.Approved == nil {
+			return goa.MissingFieldError("value", "GetBuildResultServiceStartupProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "GetBuildResultServiceStartupProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultServiceStartupProgressTransportKindPreparing), string(GetBuildResultServiceStartupProgressTransportKindFirstReview), string(GetBuildResultServiceStartupProgressTransportKindUpdateReview), string(GetBuildResultServiceStartupProgressTransportKindApproved)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultServiceStartupProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultServiceStartupProgressTransportKindPreparing:
+		value = u.Preparing
+	case GetBuildResultServiceStartupProgressTransportKindFirstReview:
+		value = u.FirstReview
+	case GetBuildResultServiceStartupProgressTransportKindUpdateReview:
+		value = u.UpdateReview
+	case GetBuildResultServiceStartupProgressTransportKindApproved:
+		value = u.Approved
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultServiceStartupProgressTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("GetBuildResultServiceStartupProgressTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// GetBuildResultStartupReadinessCheckTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultStartupReadinessCheckTransport struct {
+	kind GetBuildResultStartupReadinessCheckTransportKind
+	TCP  *GetBuildResultStartupTCPReadinessTransport
+	HTTP GetBuildResultStartupReadinessCheckHTTPTransport
+}
+
+// GetBuildResultStartupReadinessCheckTransportKind identifies the selected branch of GetBuildResultStartupReadinessCheckTransport.
+type GetBuildResultStartupReadinessCheckTransportKind string
+
+const (
+	GetBuildResultStartupReadinessCheckTransportKindTCP  GetBuildResultStartupReadinessCheckTransportKind = "tcp"
+	GetBuildResultStartupReadinessCheckTransportKindHTTP GetBuildResultStartupReadinessCheckTransportKind = "http"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultStartupReadinessCheckTransport) Kind() GetBuildResultStartupReadinessCheckTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultStartupReadinessCheckTransportTCP creates GetBuildResultStartupReadinessCheckTransport with its tcp branch selected.
+func NewGetBuildResultStartupReadinessCheckTransportTCP(value *GetBuildResultStartupTCPReadinessTransport) GetBuildResultStartupReadinessCheckTransport {
+	return GetBuildResultStartupReadinessCheckTransport{kind: GetBuildResultStartupReadinessCheckTransportKindTCP, TCP: value}
+}
+
+// AsTCP returns the tcp branch when it is selected.
+func (u GetBuildResultStartupReadinessCheckTransport) AsTCP() (_ *GetBuildResultStartupTCPReadinessTransport, ok bool) {
+	if u.kind != GetBuildResultStartupReadinessCheckTransportKindTCP {
+		return
+	}
+	return u.TCP, true
+}
+
+// SetTCP selects the tcp branch.
+func (u *GetBuildResultStartupReadinessCheckTransport) SetTCP(value *GetBuildResultStartupTCPReadinessTransport) {
+	u.kind = GetBuildResultStartupReadinessCheckTransportKindTCP
+	u.TCP = value
+}
+
+// NewGetBuildResultStartupReadinessCheckTransportHTTP creates GetBuildResultStartupReadinessCheckTransport with its http branch selected.
+func NewGetBuildResultStartupReadinessCheckTransportHTTP(value GetBuildResultStartupReadinessCheckHTTPTransport) GetBuildResultStartupReadinessCheckTransport {
+	return GetBuildResultStartupReadinessCheckTransport{kind: GetBuildResultStartupReadinessCheckTransportKindHTTP, HTTP: value}
+}
+
+// AsHTTP returns the http branch when it is selected.
+func (u GetBuildResultStartupReadinessCheckTransport) AsHTTP() (_ GetBuildResultStartupReadinessCheckHTTPTransport, ok bool) {
+	if u.kind != GetBuildResultStartupReadinessCheckTransportKindHTTP {
+		return
+	}
+	return u.HTTP, true
+}
+
+// SetHTTP selects the http branch.
+func (u *GetBuildResultStartupReadinessCheckTransport) SetHTTP(value GetBuildResultStartupReadinessCheckHTTPTransport) {
+	u.kind = GetBuildResultStartupReadinessCheckTransportKindHTTP
+	u.HTTP = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultStartupReadinessCheckTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultStartupReadinessCheckTransportKindTCP:
+		if u.TCP == nil {
+			return goa.MissingFieldError("value", "GetBuildResultStartupReadinessCheckTransport")
+		}
+		return nil
+	case GetBuildResultStartupReadinessCheckTransportKindHTTP:
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetBuildResultStartupReadinessCheckTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultStartupReadinessCheckTransportKindTCP), string(GetBuildResultStartupReadinessCheckTransportKindHTTP)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultStartupReadinessCheckTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultStartupReadinessCheckTransportKindTCP:
+		value = u.TCP
+	case GetBuildResultStartupReadinessCheckTransportKindHTTP:
+		value = u.HTTP
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultStartupReadinessCheckTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// GetBuildResultStartupValueSourceTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultStartupValueSourceTransport struct {
+	kind              GetBuildResultStartupValueSourceTransportKind
+	Literal           GetBuildResultStartupValueSourceLiteralTransport
+	ServiceAddress    *GetBuildResultStartupServiceAddressTransport
+	DependencyAddress *GetBuildResultStartupDependencyAddressTransport
+	ProjectFile       GetBuildResultStartupValueSourceProjectFileTransport
+	DevelopmentEnv    GetBuildResultStartupValueSourceDevelopmentEnvTransport
+}
+
+// GetBuildResultStartupValueSourceTransportKind identifies the selected branch of GetBuildResultStartupValueSourceTransport.
+type GetBuildResultStartupValueSourceTransportKind string
+
+const (
+	GetBuildResultStartupValueSourceTransportKindLiteral           GetBuildResultStartupValueSourceTransportKind = "literal"
+	GetBuildResultStartupValueSourceTransportKindServiceAddress    GetBuildResultStartupValueSourceTransportKind = "service_address"
+	GetBuildResultStartupValueSourceTransportKindDependencyAddress GetBuildResultStartupValueSourceTransportKind = "dependency_address"
+	GetBuildResultStartupValueSourceTransportKindProjectFile       GetBuildResultStartupValueSourceTransportKind = "project_file"
+	GetBuildResultStartupValueSourceTransportKindDevelopmentEnv    GetBuildResultStartupValueSourceTransportKind = "development_env"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultStartupValueSourceTransport) Kind() GetBuildResultStartupValueSourceTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultStartupValueSourceTransportLiteral creates GetBuildResultStartupValueSourceTransport with its literal branch selected.
+func NewGetBuildResultStartupValueSourceTransportLiteral(value GetBuildResultStartupValueSourceLiteralTransport) GetBuildResultStartupValueSourceTransport {
+	return GetBuildResultStartupValueSourceTransport{kind: GetBuildResultStartupValueSourceTransportKindLiteral, Literal: value}
+}
+
+// AsLiteral returns the literal branch when it is selected.
+func (u GetBuildResultStartupValueSourceTransport) AsLiteral() (_ GetBuildResultStartupValueSourceLiteralTransport, ok bool) {
+	if u.kind != GetBuildResultStartupValueSourceTransportKindLiteral {
+		return
+	}
+	return u.Literal, true
+}
+
+// SetLiteral selects the literal branch.
+func (u *GetBuildResultStartupValueSourceTransport) SetLiteral(value GetBuildResultStartupValueSourceLiteralTransport) {
+	u.kind = GetBuildResultStartupValueSourceTransportKindLiteral
+	u.Literal = value
+}
+
+// NewGetBuildResultStartupValueSourceTransportServiceAddress creates GetBuildResultStartupValueSourceTransport with its service_address branch selected.
+func NewGetBuildResultStartupValueSourceTransportServiceAddress(value *GetBuildResultStartupServiceAddressTransport) GetBuildResultStartupValueSourceTransport {
+	return GetBuildResultStartupValueSourceTransport{kind: GetBuildResultStartupValueSourceTransportKindServiceAddress, ServiceAddress: value}
+}
+
+// AsServiceAddress returns the service_address branch when it is selected.
+func (u GetBuildResultStartupValueSourceTransport) AsServiceAddress() (_ *GetBuildResultStartupServiceAddressTransport, ok bool) {
+	if u.kind != GetBuildResultStartupValueSourceTransportKindServiceAddress {
+		return
+	}
+	return u.ServiceAddress, true
+}
+
+// SetServiceAddress selects the service_address branch.
+func (u *GetBuildResultStartupValueSourceTransport) SetServiceAddress(value *GetBuildResultStartupServiceAddressTransport) {
+	u.kind = GetBuildResultStartupValueSourceTransportKindServiceAddress
+	u.ServiceAddress = value
+}
+
+// NewGetBuildResultStartupValueSourceTransportDependencyAddress creates GetBuildResultStartupValueSourceTransport with its dependency_address branch selected.
+func NewGetBuildResultStartupValueSourceTransportDependencyAddress(value *GetBuildResultStartupDependencyAddressTransport) GetBuildResultStartupValueSourceTransport {
+	return GetBuildResultStartupValueSourceTransport{kind: GetBuildResultStartupValueSourceTransportKindDependencyAddress, DependencyAddress: value}
+}
+
+// AsDependencyAddress returns the dependency_address branch when it is selected.
+func (u GetBuildResultStartupValueSourceTransport) AsDependencyAddress() (_ *GetBuildResultStartupDependencyAddressTransport, ok bool) {
+	if u.kind != GetBuildResultStartupValueSourceTransportKindDependencyAddress {
+		return
+	}
+	return u.DependencyAddress, true
+}
+
+// SetDependencyAddress selects the dependency_address branch.
+func (u *GetBuildResultStartupValueSourceTransport) SetDependencyAddress(value *GetBuildResultStartupDependencyAddressTransport) {
+	u.kind = GetBuildResultStartupValueSourceTransportKindDependencyAddress
+	u.DependencyAddress = value
+}
+
+// NewGetBuildResultStartupValueSourceTransportProjectFile creates GetBuildResultStartupValueSourceTransport with its project_file branch selected.
+func NewGetBuildResultStartupValueSourceTransportProjectFile(value GetBuildResultStartupValueSourceProjectFileTransport) GetBuildResultStartupValueSourceTransport {
+	return GetBuildResultStartupValueSourceTransport{kind: GetBuildResultStartupValueSourceTransportKindProjectFile, ProjectFile: value}
+}
+
+// AsProjectFile returns the project_file branch when it is selected.
+func (u GetBuildResultStartupValueSourceTransport) AsProjectFile() (_ GetBuildResultStartupValueSourceProjectFileTransport, ok bool) {
+	if u.kind != GetBuildResultStartupValueSourceTransportKindProjectFile {
+		return
+	}
+	return u.ProjectFile, true
+}
+
+// SetProjectFile selects the project_file branch.
+func (u *GetBuildResultStartupValueSourceTransport) SetProjectFile(value GetBuildResultStartupValueSourceProjectFileTransport) {
+	u.kind = GetBuildResultStartupValueSourceTransportKindProjectFile
+	u.ProjectFile = value
+}
+
+// NewGetBuildResultStartupValueSourceTransportDevelopmentEnv creates GetBuildResultStartupValueSourceTransport with its development_env branch selected.
+func NewGetBuildResultStartupValueSourceTransportDevelopmentEnv(value GetBuildResultStartupValueSourceDevelopmentEnvTransport) GetBuildResultStartupValueSourceTransport {
+	return GetBuildResultStartupValueSourceTransport{kind: GetBuildResultStartupValueSourceTransportKindDevelopmentEnv, DevelopmentEnv: value}
+}
+
+// AsDevelopmentEnv returns the development_env branch when it is selected.
+func (u GetBuildResultStartupValueSourceTransport) AsDevelopmentEnv() (_ GetBuildResultStartupValueSourceDevelopmentEnvTransport, ok bool) {
+	if u.kind != GetBuildResultStartupValueSourceTransportKindDevelopmentEnv {
+		return
+	}
+	return u.DevelopmentEnv, true
+}
+
+// SetDevelopmentEnv selects the development_env branch.
+func (u *GetBuildResultStartupValueSourceTransport) SetDevelopmentEnv(value GetBuildResultStartupValueSourceDevelopmentEnvTransport) {
+	u.kind = GetBuildResultStartupValueSourceTransportKindDevelopmentEnv
+	u.DevelopmentEnv = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultStartupValueSourceTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultStartupValueSourceTransportKindLiteral:
+		return nil
+	case GetBuildResultStartupValueSourceTransportKindServiceAddress:
+		if u.ServiceAddress == nil {
+			return goa.MissingFieldError("value", "GetBuildResultStartupValueSourceTransport")
+		}
+		return nil
+	case GetBuildResultStartupValueSourceTransportKindDependencyAddress:
+		if u.DependencyAddress == nil {
+			return goa.MissingFieldError("value", "GetBuildResultStartupValueSourceTransport")
+		}
+		return nil
+	case GetBuildResultStartupValueSourceTransportKindProjectFile:
+		return nil
+	case GetBuildResultStartupValueSourceTransportKindDevelopmentEnv:
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetBuildResultStartupValueSourceTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultStartupValueSourceTransportKindLiteral), string(GetBuildResultStartupValueSourceTransportKindServiceAddress), string(GetBuildResultStartupValueSourceTransportKindDependencyAddress), string(GetBuildResultStartupValueSourceTransportKindProjectFile), string(GetBuildResultStartupValueSourceTransportKindDevelopmentEnv)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultStartupValueSourceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultStartupValueSourceTransportKindLiteral:
+		value = u.Literal
+	case GetBuildResultStartupValueSourceTransportKindServiceAddress:
+		value = u.ServiceAddress
+	case GetBuildResultStartupValueSourceTransportKindDependencyAddress:
+		value = u.DependencyAddress
+	case GetBuildResultStartupValueSourceTransportKindProjectFile:
+		value = u.ProjectFile
+	case GetBuildResultStartupValueSourceTransportKindDevelopmentEnv:
+		value = u.DevelopmentEnv
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultStartupValueSourceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"kind"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetBuildResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultVerificationProgressTransport struct {
 	kind             GetBuildResultVerificationProgressTransportKind
@@ -46770,6 +49258,7 @@ func (u GetStudioSnapshotResultDecisionStandingTransport) MarshalJSON() ([]byte,
 // GetTestWriterAssignmentResultTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
 type GetTestWriterAssignmentResultTestWriterWorkTransport struct {
 	kind        GetTestWriterAssignmentResultTestWriterWorkTransportKind
+	Startup     *GetTestWriterAssignmentResultServiceStartupAssignmentTransport
 	Assigned    *GetTestWriterAssignmentResultTestWriterAssignedTransport
 	Reported    *GetTestWriterAssignmentResultTestWriterReportedTransport
 	Findings    *GetTestWriterAssignmentResultTestWriterFindingsTransport
@@ -46785,6 +49274,7 @@ type GetTestWriterAssignmentResultTestWriterWorkTransport struct {
 type GetTestWriterAssignmentResultTestWriterWorkTransportKind string
 
 const (
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup     GetTestWriterAssignmentResultTestWriterWorkTransportKind = "startup"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "assigned"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindReported    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "reported"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "findings"
@@ -46799,6 +49289,25 @@ const (
 // Kind returns the selected branch.
 func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Kind() GetTestWriterAssignmentResultTestWriterWorkTransportKind {
 	return u.kind
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportStartup creates GetTestWriterAssignmentResultTestWriterWorkTransport with its startup branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportStartup(value *GetTestWriterAssignmentResultServiceStartupAssignmentTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup, Startup: value}
+}
+
+// AsStartup returns the startup branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsStartup() (_ *GetTestWriterAssignmentResultServiceStartupAssignmentTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup {
+		return
+	}
+	return u.Startup, true
+}
+
+// SetStartup selects the startup branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetStartup(value *GetTestWriterAssignmentResultServiceStartupAssignmentTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup
+	u.Startup = value
 }
 
 // NewGetTestWriterAssignmentResultTestWriterWorkTransportAssigned creates GetTestWriterAssignmentResultTestWriterWorkTransport with its assigned branch selected.
@@ -46975,6 +49484,11 @@ func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetNoWork(value *
 // Validate checks that one complete branch is selected.
 func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Validate() error {
 	switch u.kind {
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup:
+		if u.Startup == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned:
 		if u.Assigned == nil {
 			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
@@ -47023,7 +49537,7 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "GetTestWriterAssignmentResultTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReported), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReported), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -47034,6 +49548,8 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) MarshalJSON() ([]b
 	}
 	var value any
 	switch u.kind {
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup:
+		value = u.Startup
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned:
 		value = u.Assigned
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReported:
@@ -49423,6 +51939,357 @@ func (u ProposeChangeResultVerificationTestSourceTransport) MarshalJSON() ([]byt
 	return json.Marshal(fields)
 }
 
+// ProposeServiceStartupPayloadStartupReadinessCheckTransport stores exactly one selected Goa OneOf branch.
+type ProposeServiceStartupPayloadStartupReadinessCheckTransport struct {
+	kind ProposeServiceStartupPayloadStartupReadinessCheckTransportKind
+	TCP  *ProposeServiceStartupPayloadStartupTCPReadinessTransport
+	HTTP ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport
+}
+
+// ProposeServiceStartupPayloadStartupReadinessCheckTransportKind identifies the selected branch of ProposeServiceStartupPayloadStartupReadinessCheckTransport.
+type ProposeServiceStartupPayloadStartupReadinessCheckTransportKind string
+
+const (
+	ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP  ProposeServiceStartupPayloadStartupReadinessCheckTransportKind = "tcp"
+	ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP ProposeServiceStartupPayloadStartupReadinessCheckTransportKind = "http"
+)
+
+// Kind returns the selected branch.
+func (u ProposeServiceStartupPayloadStartupReadinessCheckTransport) Kind() ProposeServiceStartupPayloadStartupReadinessCheckTransportKind {
+	return u.kind
+}
+
+// NewProposeServiceStartupPayloadStartupReadinessCheckTransportTCP creates ProposeServiceStartupPayloadStartupReadinessCheckTransport with its tcp branch selected.
+func NewProposeServiceStartupPayloadStartupReadinessCheckTransportTCP(value *ProposeServiceStartupPayloadStartupTCPReadinessTransport) ProposeServiceStartupPayloadStartupReadinessCheckTransport {
+	return ProposeServiceStartupPayloadStartupReadinessCheckTransport{kind: ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP, TCP: value}
+}
+
+// AsTCP returns the tcp branch when it is selected.
+func (u ProposeServiceStartupPayloadStartupReadinessCheckTransport) AsTCP() (_ *ProposeServiceStartupPayloadStartupTCPReadinessTransport, ok bool) {
+	if u.kind != ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP {
+		return
+	}
+	return u.TCP, true
+}
+
+// SetTCP selects the tcp branch.
+func (u *ProposeServiceStartupPayloadStartupReadinessCheckTransport) SetTCP(value *ProposeServiceStartupPayloadStartupTCPReadinessTransport) {
+	u.kind = ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP
+	u.TCP = value
+}
+
+// NewProposeServiceStartupPayloadStartupReadinessCheckTransportHTTP creates ProposeServiceStartupPayloadStartupReadinessCheckTransport with its http branch selected.
+func NewProposeServiceStartupPayloadStartupReadinessCheckTransportHTTP(value ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport) ProposeServiceStartupPayloadStartupReadinessCheckTransport {
+	return ProposeServiceStartupPayloadStartupReadinessCheckTransport{kind: ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP, HTTP: value}
+}
+
+// AsHTTP returns the http branch when it is selected.
+func (u ProposeServiceStartupPayloadStartupReadinessCheckTransport) AsHTTP() (_ ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport, ok bool) {
+	if u.kind != ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP {
+		return
+	}
+	return u.HTTP, true
+}
+
+// SetHTTP selects the http branch.
+func (u *ProposeServiceStartupPayloadStartupReadinessCheckTransport) SetHTTP(value ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport) {
+	u.kind = ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP
+	u.HTTP = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeServiceStartupPayloadStartupReadinessCheckTransport) Validate() error {
+	switch u.kind {
+	case ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP:
+		if u.TCP == nil {
+			return goa.MissingFieldError("value", "ProposeServiceStartupPayloadStartupReadinessCheckTransport")
+		}
+		return nil
+	case ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP:
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ProposeServiceStartupPayloadStartupReadinessCheckTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP), string(ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP)})
+	}
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *ProposeServiceStartupPayloadStartupReadinessCheckTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode ProposeServiceStartupPayloadStartupReadinessCheckTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("kind", "ProposeServiceStartupPayloadStartupReadinessCheckTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ProposeServiceStartupPayloadStartupReadinessCheckTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP):
+		var value *ProposeServiceStartupPayloadStartupTCPReadinessTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP
+		u.TCP = value
+	case string(ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP):
+		var value ProposeServiceStartupPayloadStartupReadinessCheckHTTPTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP
+		u.HTTP = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(ProposeServiceStartupPayloadStartupReadinessCheckTransportKindTCP), string(ProposeServiceStartupPayloadStartupReadinessCheckTransportKindHTTP)})
+	}
+	return u.Validate()
+}
+
+// ProposeServiceStartupPayloadStartupValueSourceTransport stores exactly one selected Goa OneOf branch.
+type ProposeServiceStartupPayloadStartupValueSourceTransport struct {
+	kind              ProposeServiceStartupPayloadStartupValueSourceTransportKind
+	Literal           ProposeServiceStartupPayloadStartupValueSourceLiteralTransport
+	ServiceAddress    *ProposeServiceStartupPayloadStartupServiceAddressTransport
+	DependencyAddress *ProposeServiceStartupPayloadStartupDependencyAddressTransport
+	ProjectFile       ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport
+	DevelopmentEnv    ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport
+}
+
+// ProposeServiceStartupPayloadStartupValueSourceTransportKind identifies the selected branch of ProposeServiceStartupPayloadStartupValueSourceTransport.
+type ProposeServiceStartupPayloadStartupValueSourceTransportKind string
+
+const (
+	ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral           ProposeServiceStartupPayloadStartupValueSourceTransportKind = "literal"
+	ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress    ProposeServiceStartupPayloadStartupValueSourceTransportKind = "service_address"
+	ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress ProposeServiceStartupPayloadStartupValueSourceTransportKind = "dependency_address"
+	ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile       ProposeServiceStartupPayloadStartupValueSourceTransportKind = "project_file"
+	ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv    ProposeServiceStartupPayloadStartupValueSourceTransportKind = "development_env"
+)
+
+// Kind returns the selected branch.
+func (u ProposeServiceStartupPayloadStartupValueSourceTransport) Kind() ProposeServiceStartupPayloadStartupValueSourceTransportKind {
+	return u.kind
+}
+
+// NewProposeServiceStartupPayloadStartupValueSourceTransportLiteral creates ProposeServiceStartupPayloadStartupValueSourceTransport with its literal branch selected.
+func NewProposeServiceStartupPayloadStartupValueSourceTransportLiteral(value ProposeServiceStartupPayloadStartupValueSourceLiteralTransport) ProposeServiceStartupPayloadStartupValueSourceTransport {
+	return ProposeServiceStartupPayloadStartupValueSourceTransport{kind: ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral, Literal: value}
+}
+
+// AsLiteral returns the literal branch when it is selected.
+func (u ProposeServiceStartupPayloadStartupValueSourceTransport) AsLiteral() (_ ProposeServiceStartupPayloadStartupValueSourceLiteralTransport, ok bool) {
+	if u.kind != ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral {
+		return
+	}
+	return u.Literal, true
+}
+
+// SetLiteral selects the literal branch.
+func (u *ProposeServiceStartupPayloadStartupValueSourceTransport) SetLiteral(value ProposeServiceStartupPayloadStartupValueSourceLiteralTransport) {
+	u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral
+	u.Literal = value
+}
+
+// NewProposeServiceStartupPayloadStartupValueSourceTransportServiceAddress creates ProposeServiceStartupPayloadStartupValueSourceTransport with its service_address branch selected.
+func NewProposeServiceStartupPayloadStartupValueSourceTransportServiceAddress(value *ProposeServiceStartupPayloadStartupServiceAddressTransport) ProposeServiceStartupPayloadStartupValueSourceTransport {
+	return ProposeServiceStartupPayloadStartupValueSourceTransport{kind: ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress, ServiceAddress: value}
+}
+
+// AsServiceAddress returns the service_address branch when it is selected.
+func (u ProposeServiceStartupPayloadStartupValueSourceTransport) AsServiceAddress() (_ *ProposeServiceStartupPayloadStartupServiceAddressTransport, ok bool) {
+	if u.kind != ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress {
+		return
+	}
+	return u.ServiceAddress, true
+}
+
+// SetServiceAddress selects the service_address branch.
+func (u *ProposeServiceStartupPayloadStartupValueSourceTransport) SetServiceAddress(value *ProposeServiceStartupPayloadStartupServiceAddressTransport) {
+	u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress
+	u.ServiceAddress = value
+}
+
+// NewProposeServiceStartupPayloadStartupValueSourceTransportDependencyAddress creates ProposeServiceStartupPayloadStartupValueSourceTransport with its dependency_address branch selected.
+func NewProposeServiceStartupPayloadStartupValueSourceTransportDependencyAddress(value *ProposeServiceStartupPayloadStartupDependencyAddressTransport) ProposeServiceStartupPayloadStartupValueSourceTransport {
+	return ProposeServiceStartupPayloadStartupValueSourceTransport{kind: ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress, DependencyAddress: value}
+}
+
+// AsDependencyAddress returns the dependency_address branch when it is selected.
+func (u ProposeServiceStartupPayloadStartupValueSourceTransport) AsDependencyAddress() (_ *ProposeServiceStartupPayloadStartupDependencyAddressTransport, ok bool) {
+	if u.kind != ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress {
+		return
+	}
+	return u.DependencyAddress, true
+}
+
+// SetDependencyAddress selects the dependency_address branch.
+func (u *ProposeServiceStartupPayloadStartupValueSourceTransport) SetDependencyAddress(value *ProposeServiceStartupPayloadStartupDependencyAddressTransport) {
+	u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress
+	u.DependencyAddress = value
+}
+
+// NewProposeServiceStartupPayloadStartupValueSourceTransportProjectFile creates ProposeServiceStartupPayloadStartupValueSourceTransport with its project_file branch selected.
+func NewProposeServiceStartupPayloadStartupValueSourceTransportProjectFile(value ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport) ProposeServiceStartupPayloadStartupValueSourceTransport {
+	return ProposeServiceStartupPayloadStartupValueSourceTransport{kind: ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile, ProjectFile: value}
+}
+
+// AsProjectFile returns the project_file branch when it is selected.
+func (u ProposeServiceStartupPayloadStartupValueSourceTransport) AsProjectFile() (_ ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport, ok bool) {
+	if u.kind != ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile {
+		return
+	}
+	return u.ProjectFile, true
+}
+
+// SetProjectFile selects the project_file branch.
+func (u *ProposeServiceStartupPayloadStartupValueSourceTransport) SetProjectFile(value ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport) {
+	u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile
+	u.ProjectFile = value
+}
+
+// NewProposeServiceStartupPayloadStartupValueSourceTransportDevelopmentEnv creates ProposeServiceStartupPayloadStartupValueSourceTransport with its development_env branch selected.
+func NewProposeServiceStartupPayloadStartupValueSourceTransportDevelopmentEnv(value ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport) ProposeServiceStartupPayloadStartupValueSourceTransport {
+	return ProposeServiceStartupPayloadStartupValueSourceTransport{kind: ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv, DevelopmentEnv: value}
+}
+
+// AsDevelopmentEnv returns the development_env branch when it is selected.
+func (u ProposeServiceStartupPayloadStartupValueSourceTransport) AsDevelopmentEnv() (_ ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport, ok bool) {
+	if u.kind != ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv {
+		return
+	}
+	return u.DevelopmentEnv, true
+}
+
+// SetDevelopmentEnv selects the development_env branch.
+func (u *ProposeServiceStartupPayloadStartupValueSourceTransport) SetDevelopmentEnv(value ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport) {
+	u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv
+	u.DevelopmentEnv = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeServiceStartupPayloadStartupValueSourceTransport) Validate() error {
+	switch u.kind {
+	case ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral:
+		return nil
+	case ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress:
+		if u.ServiceAddress == nil {
+			return goa.MissingFieldError("value", "ProposeServiceStartupPayloadStartupValueSourceTransport")
+		}
+		return nil
+	case ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress:
+		if u.DependencyAddress == nil {
+			return goa.MissingFieldError("value", "ProposeServiceStartupPayloadStartupValueSourceTransport")
+		}
+		return nil
+	case ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile:
+		return nil
+	case ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv:
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ProposeServiceStartupPayloadStartupValueSourceTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv)})
+	}
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *ProposeServiceStartupPayloadStartupValueSourceTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"kind"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode ProposeServiceStartupPayloadStartupValueSourceTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("kind", "ProposeServiceStartupPayloadStartupValueSourceTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ProposeServiceStartupPayloadStartupValueSourceTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral):
+		var value ProposeServiceStartupPayloadStartupValueSourceLiteralTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral
+		u.Literal = value
+	case string(ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress):
+		var value *ProposeServiceStartupPayloadStartupServiceAddressTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress
+		u.ServiceAddress = value
+	case string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress):
+		var value *ProposeServiceStartupPayloadStartupDependencyAddressTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress
+		u.DependencyAddress = value
+	case string(ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile):
+		var value ProposeServiceStartupPayloadStartupValueSourceProjectFileTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile
+		u.ProjectFile = value
+	case string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv):
+		var value ProposeServiceStartupPayloadStartupValueSourceDevelopmentEnvTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv
+		u.DevelopmentEnv = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv)})
+	}
+	return u.Validate()
+}
+
 // RefreshStoryResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
 type RefreshStoryResultDecisionStandingTransport struct {
 	kind                 RefreshStoryResultDecisionStandingTransportKind
@@ -49781,6 +52648,7 @@ func (u *ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleTransport
 // ReportTestsFinishedResultTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
 type ReportTestsFinishedResultTestWriterWorkTransport struct {
 	kind        ReportTestsFinishedResultTestWriterWorkTransportKind
+	Startup     *ReportTestsFinishedResultServiceStartupAssignmentTransport
 	Assigned    *ReportTestsFinishedResultTestWriterAssignedTransport
 	Reported    *ReportTestsFinishedResultTestWriterReportedTransport
 	Findings    *ReportTestsFinishedResultTestWriterFindingsTransport
@@ -49796,6 +52664,7 @@ type ReportTestsFinishedResultTestWriterWorkTransport struct {
 type ReportTestsFinishedResultTestWriterWorkTransportKind string
 
 const (
+	ReportTestsFinishedResultTestWriterWorkTransportKindStartup     ReportTestsFinishedResultTestWriterWorkTransportKind = "startup"
 	ReportTestsFinishedResultTestWriterWorkTransportKindAssigned    ReportTestsFinishedResultTestWriterWorkTransportKind = "assigned"
 	ReportTestsFinishedResultTestWriterWorkTransportKindReported    ReportTestsFinishedResultTestWriterWorkTransportKind = "reported"
 	ReportTestsFinishedResultTestWriterWorkTransportKindFindings    ReportTestsFinishedResultTestWriterWorkTransportKind = "findings"
@@ -49810,6 +52679,25 @@ const (
 // Kind returns the selected branch.
 func (u ReportTestsFinishedResultTestWriterWorkTransport) Kind() ReportTestsFinishedResultTestWriterWorkTransportKind {
 	return u.kind
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportStartup creates ReportTestsFinishedResultTestWriterWorkTransport with its startup branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportStartup(value *ReportTestsFinishedResultServiceStartupAssignmentTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindStartup, Startup: value}
+}
+
+// AsStartup returns the startup branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsStartup() (_ *ReportTestsFinishedResultServiceStartupAssignmentTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindStartup {
+		return
+	}
+	return u.Startup, true
+}
+
+// SetStartup selects the startup branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetStartup(value *ReportTestsFinishedResultServiceStartupAssignmentTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindStartup
+	u.Startup = value
 }
 
 // NewReportTestsFinishedResultTestWriterWorkTransportAssigned creates ReportTestsFinishedResultTestWriterWorkTransport with its assigned branch selected.
@@ -49986,6 +52874,11 @@ func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetNoWork(value *Repo
 // Validate checks that one complete branch is selected.
 func (u ReportTestsFinishedResultTestWriterWorkTransport) Validate() error {
 	switch u.kind {
+	case ReportTestsFinishedResultTestWriterWorkTransportKindStartup:
+		if u.Startup == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
 	case ReportTestsFinishedResultTestWriterWorkTransportKindAssigned:
 		if u.Assigned == nil {
 			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
@@ -50034,7 +52927,7 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "ReportTestsFinishedResultTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReportTestsFinishedResultTestWriterWorkTransportKindAssigned), string(ReportTestsFinishedResultTestWriterWorkTransportKindReported), string(ReportTestsFinishedResultTestWriterWorkTransportKindFindings), string(ReportTestsFinishedResultTestWriterWorkTransportKindAccepted), string(ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun), string(ReportTestsFinishedResultTestWriterWorkTransportKindDropped), string(ReportTestsFinishedResultTestWriterWorkTransportKindReplaced), string(ReportTestsFinishedResultTestWriterWorkTransportKindWaiting), string(ReportTestsFinishedResultTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReportTestsFinishedResultTestWriterWorkTransportKindStartup), string(ReportTestsFinishedResultTestWriterWorkTransportKindAssigned), string(ReportTestsFinishedResultTestWriterWorkTransportKindReported), string(ReportTestsFinishedResultTestWriterWorkTransportKindFindings), string(ReportTestsFinishedResultTestWriterWorkTransportKindAccepted), string(ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun), string(ReportTestsFinishedResultTestWriterWorkTransportKindDropped), string(ReportTestsFinishedResultTestWriterWorkTransportKindReplaced), string(ReportTestsFinishedResultTestWriterWorkTransportKindWaiting), string(ReportTestsFinishedResultTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -50045,6 +52938,8 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) MarshalJSON() ([]byte,
 	}
 	var value any
 	switch u.kind {
+	case ReportTestsFinishedResultTestWriterWorkTransportKindStartup:
+		value = u.Startup
 	case ReportTestsFinishedResultTestWriterWorkTransportKindAssigned:
 		value = u.Assigned
 	case ReportTestsFinishedResultTestWriterWorkTransportKindReported:
@@ -55250,6 +58145,15 @@ func EncodeGetTestWriterAssignmentResult(in *highbay.TestWriterAssignmentOutcome
 		body = &GetTestWriterAssignmentResultTransport{}
 		var workValue GetTestWriterAssignmentResultTestWriterWorkTransport
 		switch string(in.Work.Kind()) {
+		case "startup":
+			actual, _ := in.Work.AsStartup()
+			var obj *GetTestWriterAssignmentResultServiceStartupAssignmentTransport
+			if actual != nil {
+				obj = encodeServiceStartupAssignmentToGetTestWriterAssignmentResultServiceStartupAssignmentTransport(actual)
+			}
+			u := workValue
+			u.SetStartup((*GetTestWriterAssignmentResultServiceStartupAssignmentTransport)(obj))
+			workValue = u
 		case "assigned":
 			actual, _ := in.Work.AsAssigned()
 			var obj *GetTestWriterAssignmentResultTestWriterAssignedTransport
@@ -55973,6 +58877,52 @@ func EncodeProposeChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeProposeServiceStartupPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeProposeServiceStartupPayload(data []byte) (out *highbay.ProposeServiceStartupPayload, err error) {
+	var body *ProposeServiceStartupPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProposeServiceStartupPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProposeServiceStartupPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProposeServiceStartupPayload JSON after first value: %w", err)
+	}
+	if err := ValidateProposeServiceStartupPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProposeServiceStartupPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.ProposeServiceStartupPayload{
+			TargetID: highbay.BuildTargetID(*body.TargetID),
+		}
+		out.Setup = decodeProposeServiceStartupPayloadServiceStartupSetupTransportToServiceStartupSetup(body.Setup)
+	}
+	return out, nil
+}
+
+// EncodeProposeServiceStartupResult turns a service value into JSON using the field names in the Goa design.
+func EncodeProposeServiceStartupResult(in *highbay.ServiceStartupSubmission) ([]byte, error) {
+	var body *ProposeServiceStartupResultTransport
+	{
+		body = &ProposeServiceStartupResultTransport{
+			State: &in.State,
+		}
+		version := ProposeServiceStartupResultServiceStartupVersionTransport(in.Version)
+		body.Version = &version
+	}
+	if err := ValidateProposeServiceStartupResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProposeServiceStartupResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProposeServiceStartupResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeReadCheckOutputPayload checks JSON field names from the Goa design and returns a service value.
 func DecodeReadCheckOutputPayload(data []byte) (out *highbay.ReadCheckOutputPayload, err error) {
 	var body *ReadCheckOutputPayloadTransport
@@ -56381,6 +59331,15 @@ func EncodeReportTestsFinishedResult(in *highbay.TestWriterAssignmentOutcome) ([
 		body = &ReportTestsFinishedResultTransport{}
 		var workValue ReportTestsFinishedResultTestWriterWorkTransport
 		switch string(in.Work.Kind()) {
+		case "startup":
+			actual, _ := in.Work.AsStartup()
+			var obj *ReportTestsFinishedResultServiceStartupAssignmentTransport
+			if actual != nil {
+				obj = encodeServiceStartupAssignmentToReportTestsFinishedResultServiceStartupAssignmentTransport(actual)
+			}
+			u := workValue
+			u.SetStartup((*ReportTestsFinishedResultServiceStartupAssignmentTransport)(obj))
+			workValue = u
 		case "assigned":
 			actual, _ := in.Work.AsAssigned()
 			var obj *ReportTestsFinishedResultTestWriterAssignedTransport
@@ -57406,6 +60365,467 @@ func decodeProposeChangePayloadCP1AnalysisTransportToCP1Analysis(v *ProposeChang
 	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = *val
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadLocalDependencyLaunchTransportToLocalDependencyLaunch(v *ProposeServiceStartupPayloadLocalDependencyLaunchTransport) *highbay.LocalDependencyLaunch {
+	res := &highbay.LocalDependencyLaunch{
+		Image:   *v.Image,
+		Port:    int(*v.Port),
+		DataDir: *v.DataDir,
+	}
+	res.Args = make([]highbay.StartupValue, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue3(val)
+	}
+	res.Env = make(map[string]highbay.StartupValue, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue4(val)
+	}
+	res.Sources = make([]*highbay.StartupCitation, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = decodeProposeServiceStartupPayloadStartupCitationTransportToStartupCitation2(val)
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadServiceLaunchTransportToServiceLaunch(v *ProposeServiceStartupPayloadServiceLaunchTransport) *highbay.ServiceLaunch {
+	res := &highbay.ServiceLaunch{}
+	res.Args = make([]highbay.StartupValue, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue(val)
+	}
+	res.Env = make(map[string]highbay.StartupValue, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue2(val)
+	}
+	res.Listeners = make([]highbay.StartupListener, len(v.Listeners))
+	for i, val := range v.Listeners {
+		res.Listeners[i] = highbay.StartupListener(*val)
+	}
+	res.Readiness = decodeProposeServiceStartupPayloadStartupReadinessTransportToStartupReadiness(v.Readiness)
+	res.Sources = make([]*highbay.StartupCitation, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = decodeProposeServiceStartupPayloadStartupCitationTransportToStartupCitation(val)
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadServiceStartupSetupTransportToServiceStartupSetup(v *ProposeServiceStartupPayloadServiceStartupSetupTransport) *highbay.ServiceStartupSetup {
+	res := &highbay.ServiceStartupSetup{}
+	res.Services = make(map[string]*highbay.ServiceLaunch, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = decodeProposeServiceStartupPayloadServiceLaunchTransportToServiceLaunch(val)
+	}
+	res.Dependencies = make(map[string]*highbay.LocalDependencyLaunch, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = decodeProposeServiceStartupPayloadLocalDependencyLaunchTransportToLocalDependencyLaunch(val)
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupCitationTransportToStartupCitation(v *ProposeServiceStartupPayloadStartupCitationTransport) *highbay.StartupCitation {
+	res := &highbay.StartupCitation{
+		File:    *v.File,
+		Section: *v.Section,
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupCitationTransportToStartupCitation2(v *ProposeServiceStartupPayloadStartupCitationTransport) *highbay.StartupCitation {
+	res := &highbay.StartupCitation{
+		File:    *v.File,
+		Section: *v.Section,
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress(v *ProposeServiceStartupPayloadStartupDependencyAddressTransport) *highbay.StartupDependencyAddress {
+	res := &highbay.StartupDependencyAddress{
+		DependencyKey: *v.DependencyKey,
+		Format:        highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress2(v *ProposeServiceStartupPayloadStartupDependencyAddressTransport) *highbay.StartupDependencyAddress {
+	res := &highbay.StartupDependencyAddress{
+		DependencyKey: *v.DependencyKey,
+		Format:        highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress3(v *ProposeServiceStartupPayloadStartupDependencyAddressTransport) *highbay.StartupDependencyAddress {
+	res := &highbay.StartupDependencyAddress{
+		DependencyKey: *v.DependencyKey,
+		Format:        highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress4(v *ProposeServiceStartupPayloadStartupDependencyAddressTransport) *highbay.StartupDependencyAddress {
+	res := &highbay.StartupDependencyAddress{
+		DependencyKey: *v.DependencyKey,
+		Format:        highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupReadinessTransportToStartupReadiness(v *ProposeServiceStartupPayloadStartupReadinessTransport) *highbay.StartupReadiness {
+	res := &highbay.StartupReadiness{
+		Listener: highbay.StartupListener(*v.Listener),
+	}
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *highbay.StartupTCPReadiness
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupTCPReadinessTransportToStartupTCPReadiness(actual)
+		}
+		u := res.Check
+		u.SetTCP((*highbay.StartupTCPReadiness)(obj))
+		res.Check = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := highbay.StartupReadinessCheckBranchHTTP(actual)
+
+		u := res.Check
+		u.SetHTTP((highbay.StartupReadinessCheckBranchHTTP)(obj))
+		res.Check = u
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress(v *ProposeServiceStartupPayloadStartupServiceAddressTransport) *highbay.StartupServiceAddress {
+	res := &highbay.StartupServiceAddress{
+		ServiceKey: *v.ServiceKey,
+		Listener:   highbay.StartupListener(*v.Listener),
+		Format:     highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress2(v *ProposeServiceStartupPayloadStartupServiceAddressTransport) *highbay.StartupServiceAddress {
+	res := &highbay.StartupServiceAddress{
+		ServiceKey: *v.ServiceKey,
+		Listener:   highbay.StartupListener(*v.Listener),
+		Format:     highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress3(v *ProposeServiceStartupPayloadStartupServiceAddressTransport) *highbay.StartupServiceAddress {
+	res := &highbay.StartupServiceAddress{
+		ServiceKey: *v.ServiceKey,
+		Listener:   highbay.StartupListener(*v.Listener),
+		Format:     highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress4(v *ProposeServiceStartupPayloadStartupServiceAddressTransport) *highbay.StartupServiceAddress {
+	res := &highbay.StartupServiceAddress{
+		ServiceKey: *v.ServiceKey,
+		Listener:   highbay.StartupListener(*v.Listener),
+		Format:     highbay.StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupTCPReadinessTransportToStartupTCPReadiness(v *ProposeServiceStartupPayloadStartupTCPReadinessTransport) *highbay.StartupTCPReadiness {
+	res := &highbay.StartupTCPReadiness{}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart(v *ProposeServiceStartupPayloadStartupValuePartTransport) *highbay.StartupValuePart {
+	res := &highbay.StartupValuePart{}
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := highbay.StartupValueSourceBranchLiteral(actual)
+
+		u := res.Source
+		u.SetLiteral((highbay.StartupValueSourceBranchLiteral)(obj))
+		res.Source = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *highbay.StartupServiceAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress(actual)
+		}
+		u := res.Source
+		u.SetServiceAddress((*highbay.StartupServiceAddress)(obj))
+		res.Source = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *highbay.StartupDependencyAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress(actual)
+		}
+		u := res.Source
+		u.SetDependencyAddress((*highbay.StartupDependencyAddress)(obj))
+		res.Source = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := highbay.StartupValueSourceBranchProjectFile(actual)
+
+		u := res.Source
+		u.SetProjectFile((highbay.StartupValueSourceBranchProjectFile)(obj))
+		res.Source = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := highbay.StartupValueSourceBranchDevelopmentEnv(actual)
+
+		u := res.Source
+		u.SetDevelopmentEnv((highbay.StartupValueSourceBranchDevelopmentEnv)(obj))
+		res.Source = u
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart2(v *ProposeServiceStartupPayloadStartupValuePartTransport) *highbay.StartupValuePart {
+	res := &highbay.StartupValuePart{}
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := highbay.StartupValueSourceBranchLiteral(actual)
+
+		u := res.Source
+		u.SetLiteral((highbay.StartupValueSourceBranchLiteral)(obj))
+		res.Source = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *highbay.StartupServiceAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress2(actual)
+		}
+		u := res.Source
+		u.SetServiceAddress((*highbay.StartupServiceAddress)(obj))
+		res.Source = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *highbay.StartupDependencyAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress2(actual)
+		}
+		u := res.Source
+		u.SetDependencyAddress((*highbay.StartupDependencyAddress)(obj))
+		res.Source = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := highbay.StartupValueSourceBranchProjectFile(actual)
+
+		u := res.Source
+		u.SetProjectFile((highbay.StartupValueSourceBranchProjectFile)(obj))
+		res.Source = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := highbay.StartupValueSourceBranchDevelopmentEnv(actual)
+
+		u := res.Source
+		u.SetDevelopmentEnv((highbay.StartupValueSourceBranchDevelopmentEnv)(obj))
+		res.Source = u
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart3(v *ProposeServiceStartupPayloadStartupValuePartTransport) *highbay.StartupValuePart {
+	res := &highbay.StartupValuePart{}
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := highbay.StartupValueSourceBranchLiteral(actual)
+
+		u := res.Source
+		u.SetLiteral((highbay.StartupValueSourceBranchLiteral)(obj))
+		res.Source = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *highbay.StartupServiceAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress3(actual)
+		}
+		u := res.Source
+		u.SetServiceAddress((*highbay.StartupServiceAddress)(obj))
+		res.Source = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *highbay.StartupDependencyAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress3(actual)
+		}
+		u := res.Source
+		u.SetDependencyAddress((*highbay.StartupDependencyAddress)(obj))
+		res.Source = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := highbay.StartupValueSourceBranchProjectFile(actual)
+
+		u := res.Source
+		u.SetProjectFile((highbay.StartupValueSourceBranchProjectFile)(obj))
+		res.Source = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := highbay.StartupValueSourceBranchDevelopmentEnv(actual)
+
+		u := res.Source
+		u.SetDevelopmentEnv((highbay.StartupValueSourceBranchDevelopmentEnv)(obj))
+		res.Source = u
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart4(v *ProposeServiceStartupPayloadStartupValuePartTransport) *highbay.StartupValuePart {
+	res := &highbay.StartupValuePart{}
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := highbay.StartupValueSourceBranchLiteral(actual)
+
+		u := res.Source
+		u.SetLiteral((highbay.StartupValueSourceBranchLiteral)(obj))
+		res.Source = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *highbay.StartupServiceAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupServiceAddressTransportToStartupServiceAddress4(actual)
+		}
+		u := res.Source
+		u.SetServiceAddress((*highbay.StartupServiceAddress)(obj))
+		res.Source = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *highbay.StartupDependencyAddress
+		if actual != nil {
+			obj = decodeProposeServiceStartupPayloadStartupDependencyAddressTransportToStartupDependencyAddress4(actual)
+		}
+		u := res.Source
+		u.SetDependencyAddress((*highbay.StartupDependencyAddress)(obj))
+		res.Source = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := highbay.StartupValueSourceBranchProjectFile(actual)
+
+		u := res.Source
+		u.SetProjectFile((highbay.StartupValueSourceBranchProjectFile)(obj))
+		res.Source = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := highbay.StartupValueSourceBranchDevelopmentEnv(actual)
+
+		u := res.Source
+		u.SetDevelopmentEnv((highbay.StartupValueSourceBranchDevelopmentEnv)(obj))
+		res.Source = u
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue(v ProposeServiceStartupPayloadStartupValueTransport) highbay.StartupValue {
+	res := make([]*highbay.StartupValuePart, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart(val)
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue2(v ProposeServiceStartupPayloadStartupValueTransport) highbay.StartupValue {
+	res := make([]*highbay.StartupValuePart, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart2(val)
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue3(v ProposeServiceStartupPayloadStartupValueTransport) highbay.StartupValue {
+	res := make([]*highbay.StartupValuePart, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart3(val)
+	}
+
+	return res
+}
+
+func decodeProposeServiceStartupPayloadStartupValueTransportToStartupValue4(v ProposeServiceStartupPayloadStartupValueTransport) highbay.StartupValue {
+	res := make([]*highbay.StartupValuePart, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = decodeProposeServiceStartupPayloadStartupValuePartTransportToStartupValuePart4(val)
 	}
 
 	return res
@@ -59509,6 +62929,12 @@ func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *hi
 	}
 	if v.Verification != nil {
 		res.Verification = encodeBuildVerificationProgressToGetBuildResultBuildVerificationProgressTransport(v.Verification)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToGetBuildResultSuiteRuntimeUpdateTransport3(v.RuntimeUpdate)
+	}
+	if v.ServiceStartup != nil {
+		res.ServiceStartup = encodeServiceStartupStatusToGetBuildResultServiceStartupStatusTransport(v.ServiceStartup)
 	}
 
 	return res
@@ -65636,6 +69062,146 @@ func encodeLiveTargetStartingToGetLiveTargetResultLiveTargetStartingTransport(v 
 	return res
 }
 
+func encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport(v *highbay.LocalDependencyLaunch) *GetBuildResultLocalDependencyLaunchTransport {
+	res := &GetBuildResultLocalDependencyLaunchTransport{
+		Image:   &v.Image,
+		Port:    &v.Port,
+		DataDir: &v.DataDir,
+	}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport3(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport4(val)
+	}
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport2(val)
+	}
+
+	return res
+}
+
+func encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport2(v *highbay.LocalDependencyLaunch) *GetBuildResultLocalDependencyLaunchTransport {
+	res := &GetBuildResultLocalDependencyLaunchTransport{
+		Image:   &v.Image,
+		Port:    &v.Port,
+		DataDir: &v.DataDir,
+	}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport7(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport8(val)
+	}
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport4(val)
+	}
+
+	return res
+}
+
+func encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport3(v *highbay.LocalDependencyLaunch) *GetBuildResultLocalDependencyLaunchTransport {
+	res := &GetBuildResultLocalDependencyLaunchTransport{
+		Image:   &v.Image,
+		Port:    &v.Port,
+		DataDir: &v.DataDir,
+	}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport11(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport12(val)
+	}
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport6(val)
+	}
+
+	return res
+}
+
+func encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport4(v *highbay.LocalDependencyLaunch) *GetBuildResultLocalDependencyLaunchTransport {
+	res := &GetBuildResultLocalDependencyLaunchTransport{
+		Image:   &v.Image,
+		Port:    &v.Port,
+		DataDir: &v.DataDir,
+	}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport15(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport16(val)
+	}
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport8(val)
+	}
+
+	return res
+}
+
 func encodeMergedChangeToApproveMergeResultMergedChangeTransport(v *highbay.MergedChange) *ApproveMergeResultMergedChangeTransport {
 	res := &ApproveMergeResultMergedChangeTransport{
 		ChangeID:        &v.ChangeID,
@@ -70374,6 +73940,158 @@ func encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport3(v *highbay.S
 	return res
 }
 
+func encodeServiceLaunchToGetBuildResultServiceLaunchTransport(v *highbay.ServiceLaunch) *GetBuildResultServiceLaunchTransport {
+	res := &GetBuildResultServiceLaunchTransport{}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport2(val)
+	}
+	res.Listeners = make([]*GetBuildResultStartupListenerTransport, len(v.Listeners))
+	for i, val := range v.Listeners {
+		var transformed GetBuildResultStartupListenerTransport
+		transformed = GetBuildResultStartupListenerTransport(val)
+		res.Listeners[i] = &transformed
+	}
+	res.Readiness = encodeStartupReadinessToGetBuildResultStartupReadinessTransport(v.Readiness)
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport(val)
+	}
+
+	return res
+}
+
+func encodeServiceLaunchToGetBuildResultServiceLaunchTransport2(v *highbay.ServiceLaunch) *GetBuildResultServiceLaunchTransport {
+	res := &GetBuildResultServiceLaunchTransport{}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport5(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport6(val)
+	}
+	res.Listeners = make([]*GetBuildResultStartupListenerTransport, len(v.Listeners))
+	for i, val := range v.Listeners {
+		var transformed GetBuildResultStartupListenerTransport
+		transformed = GetBuildResultStartupListenerTransport(val)
+		res.Listeners[i] = &transformed
+	}
+	res.Readiness = encodeStartupReadinessToGetBuildResultStartupReadinessTransport2(v.Readiness)
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport3(val)
+	}
+
+	return res
+}
+
+func encodeServiceLaunchToGetBuildResultServiceLaunchTransport3(v *highbay.ServiceLaunch) *GetBuildResultServiceLaunchTransport {
+	res := &GetBuildResultServiceLaunchTransport{}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport9(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport10(val)
+	}
+	res.Listeners = make([]*GetBuildResultStartupListenerTransport, len(v.Listeners))
+	for i, val := range v.Listeners {
+		var transformed GetBuildResultStartupListenerTransport
+		transformed = GetBuildResultStartupListenerTransport(val)
+		res.Listeners[i] = &transformed
+	}
+	res.Readiness = encodeStartupReadinessToGetBuildResultStartupReadinessTransport3(v.Readiness)
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport5(val)
+	}
+
+	return res
+}
+
+func encodeServiceLaunchToGetBuildResultServiceLaunchTransport4(v *highbay.ServiceLaunch) *GetBuildResultServiceLaunchTransport {
+	res := &GetBuildResultServiceLaunchTransport{}
+	res.Args = make([]GetBuildResultStartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToGetBuildResultStartupValueTransport13(val)
+	}
+	res.Env = make(map[string]GetBuildResultStartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToGetBuildResultStartupValueTransport14(val)
+	}
+	res.Listeners = make([]*GetBuildResultStartupListenerTransport, len(v.Listeners))
+	for i, val := range v.Listeners {
+		var transformed GetBuildResultStartupListenerTransport
+		transformed = GetBuildResultStartupListenerTransport(val)
+		res.Listeners[i] = &transformed
+	}
+	res.Readiness = encodeStartupReadinessToGetBuildResultStartupReadinessTransport4(v.Readiness)
+	res.Sources = make([]*GetBuildResultStartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToGetBuildResultStartupCitationTransport7(val)
+	}
+
+	return res
+}
+
 func encodeServicePlacementToGetStoryRefreshResultServicePlacementTransport(v *highbay.ServicePlacement) *GetStoryRefreshResultServicePlacementTransport {
 	res := &GetStoryRefreshResultServicePlacementTransport{
 		ServiceKey:        &v.ServiceKey,
@@ -70403,6 +74121,382 @@ func encodeServicePlacementToRefreshStoryResultServicePlacementTransport(v *high
 		CommandDir:        v.CommandDir,
 		Code:              &v.Code,
 	}
+
+	return res
+}
+
+func encodeServiceStartupApprovedToGetBuildResultServiceStartupApprovedTransport(v *highbay.ServiceStartupApproved) *GetBuildResultServiceStartupApprovedTransport {
+	res := &GetBuildResultServiceStartupApprovedTransport{
+		ApprovedAt: &v.ApprovedAt,
+	}
+	res.Review = encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport4(v.Review)
+
+	return res
+}
+
+func encodeServiceStartupAssignmentToGetTestWriterAssignmentResultServiceStartupAssignmentTransport(v *highbay.ServiceStartupAssignment) *GetTestWriterAssignmentResultServiceStartupAssignmentTransport {
+	res := &GetTestWriterAssignmentResultServiceStartupAssignmentTransport{
+		Repository:      &v.Repository,
+		SourceCommit:    &v.SourceCommit,
+		ModuleDirectory: &v.ModuleDirectory,
+	}
+	targetID := GetTestWriterAssignmentResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
+
+	return res
+}
+
+func encodeServiceStartupAssignmentToReportTestsFinishedResultServiceStartupAssignmentTransport(v *highbay.ServiceStartupAssignment) *ReportTestsFinishedResultServiceStartupAssignmentTransport {
+	res := &ReportTestsFinishedResultServiceStartupAssignmentTransport{
+		Repository:      &v.Repository,
+		SourceCommit:    &v.SourceCommit,
+		ModuleDirectory: &v.ModuleDirectory,
+	}
+	targetID := ReportTestsFinishedResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToReportTestsFinishedResultSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
+
+	return res
+}
+
+func encodeServiceStartupFirstReviewToGetBuildResultServiceStartupFirstReviewTransport(v *highbay.ServiceStartupFirstReview) *GetBuildResultServiceStartupFirstReviewTransport {
+	res := &GetBuildResultServiceStartupFirstReviewTransport{}
+	res.Proposal = encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport(v.Proposal)
+
+	return res
+}
+
+func encodeServiceStartupPreparingToGetBuildResultServiceStartupPreparingTransport(v *highbay.ServiceStartupPreparing) *GetBuildResultServiceStartupPreparingTransport {
+	res := &GetBuildResultServiceStartupPreparingTransport{}
+
+	return res
+}
+
+func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport(v *highbay.ServiceStartupReview) *GetBuildResultServiceStartupReviewTransport {
+	res := &GetBuildResultServiceStartupReviewTransport{
+		SourceCommit: &v.SourceCommit,
+	}
+	version := GetBuildResultServiceStartupVersionTransport(v.Version)
+	res.Version = &version
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	res.Setup = encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport(v.Setup)
+
+	return res
+}
+
+func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport2(v *highbay.ServiceStartupReview) *GetBuildResultServiceStartupReviewTransport {
+	res := &GetBuildResultServiceStartupReviewTransport{
+		SourceCommit: &v.SourceCommit,
+	}
+	version := GetBuildResultServiceStartupVersionTransport(v.Version)
+	res.Version = &version
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	res.Setup = encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport2(v.Setup)
+
+	return res
+}
+
+func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport3(v *highbay.ServiceStartupReview) *GetBuildResultServiceStartupReviewTransport {
+	res := &GetBuildResultServiceStartupReviewTransport{
+		SourceCommit: &v.SourceCommit,
+	}
+	version := GetBuildResultServiceStartupVersionTransport(v.Version)
+	res.Version = &version
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	res.Setup = encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport3(v.Setup)
+
+	return res
+}
+
+func encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport4(v *highbay.ServiceStartupReview) *GetBuildResultServiceStartupReviewTransport {
+	res := &GetBuildResultServiceStartupReviewTransport{
+		SourceCommit: &v.SourceCommit,
+	}
+	version := GetBuildResultServiceStartupVersionTransport(v.Version)
+	res.Version = &version
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	res.Setup = encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport4(v.Setup)
+
+	return res
+}
+
+func encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport(v *highbay.ServiceStartupSetup) *GetBuildResultServiceStartupSetupTransport {
+	res := &GetBuildResultServiceStartupSetupTransport{}
+	res.Services = make(map[string]*GetBuildResultServiceLaunchTransport, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = encodeServiceLaunchToGetBuildResultServiceLaunchTransport(val)
+	}
+	res.Dependencies = make(map[string]*GetBuildResultLocalDependencyLaunchTransport, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport(val)
+	}
+
+	return res
+}
+
+func encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport2(v *highbay.ServiceStartupSetup) *GetBuildResultServiceStartupSetupTransport {
+	res := &GetBuildResultServiceStartupSetupTransport{}
+	res.Services = make(map[string]*GetBuildResultServiceLaunchTransport, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = encodeServiceLaunchToGetBuildResultServiceLaunchTransport2(val)
+	}
+	res.Dependencies = make(map[string]*GetBuildResultLocalDependencyLaunchTransport, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport2(val)
+	}
+
+	return res
+}
+
+func encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport3(v *highbay.ServiceStartupSetup) *GetBuildResultServiceStartupSetupTransport {
+	res := &GetBuildResultServiceStartupSetupTransport{}
+	res.Services = make(map[string]*GetBuildResultServiceLaunchTransport, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = encodeServiceLaunchToGetBuildResultServiceLaunchTransport3(val)
+	}
+	res.Dependencies = make(map[string]*GetBuildResultLocalDependencyLaunchTransport, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport3(val)
+	}
+
+	return res
+}
+
+func encodeServiceStartupSetupToGetBuildResultServiceStartupSetupTransport4(v *highbay.ServiceStartupSetup) *GetBuildResultServiceStartupSetupTransport {
+	res := &GetBuildResultServiceStartupSetupTransport{}
+	res.Services = make(map[string]*GetBuildResultServiceLaunchTransport, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = encodeServiceLaunchToGetBuildResultServiceLaunchTransport4(val)
+	}
+	res.Dependencies = make(map[string]*GetBuildResultLocalDependencyLaunchTransport, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = encodeLocalDependencyLaunchToGetBuildResultLocalDependencyLaunchTransport4(val)
+	}
+
+	return res
+}
+
+func encodeServiceStartupStatusToGetBuildResultServiceStartupStatusTransport(v *highbay.ServiceStartupStatus) *GetBuildResultServiceStartupStatusTransport {
+	res := &GetBuildResultServiceStartupStatusTransport{}
+	var progressValue GetBuildResultServiceStartupProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *GetBuildResultServiceStartupPreparingTransport
+		if actual != nil {
+			obj = encodeServiceStartupPreparingToGetBuildResultServiceStartupPreparingTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*GetBuildResultServiceStartupPreparingTransport)(obj))
+		progressValue = u
+	case "first_review":
+		actual, _ := v.Progress.AsFirstReview()
+		var obj *GetBuildResultServiceStartupFirstReviewTransport
+		if actual != nil {
+			obj = encodeServiceStartupFirstReviewToGetBuildResultServiceStartupFirstReviewTransport(actual)
+		}
+		u := progressValue
+		u.SetFirstReview((*GetBuildResultServiceStartupFirstReviewTransport)(obj))
+		progressValue = u
+	case "update_review":
+		actual, _ := v.Progress.AsUpdateReview()
+		var obj *GetBuildResultServiceStartupUpdateReviewTransport
+		if actual != nil {
+			obj = encodeServiceStartupUpdateReviewToGetBuildResultServiceStartupUpdateReviewTransport(actual)
+		}
+		u := progressValue
+		u.SetUpdateReview((*GetBuildResultServiceStartupUpdateReviewTransport)(obj))
+		progressValue = u
+	case "approved":
+		actual, _ := v.Progress.AsApproved()
+		var obj *GetBuildResultServiceStartupApprovedTransport
+		if actual != nil {
+			obj = encodeServiceStartupApprovedToGetBuildResultServiceStartupApprovedTransport(actual)
+		}
+		u := progressValue
+		u.SetApproved((*GetBuildResultServiceStartupApprovedTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
+func encodeServiceStartupUpdateReviewToGetBuildResultServiceStartupUpdateReviewTransport(v *highbay.ServiceStartupUpdateReview) *GetBuildResultServiceStartupUpdateReviewTransport {
+	res := &GetBuildResultServiceStartupUpdateReviewTransport{
+		PreviousApprovedAt: &v.PreviousApprovedAt,
+	}
+	res.Proposal = encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport2(v.Proposal)
+	res.Previous = encodeServiceStartupReviewToGetBuildResultServiceStartupReviewTransport3(v.Previous)
 
 	return res
 }
@@ -71567,6 +75661,1558 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 		takingValue = u
 	}
 	res.Taking = &takingValue
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport2(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport3(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport4(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport5(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport6(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport7(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupCitationToGetBuildResultStartupCitationTransport8(v *highbay.StartupCitation) *GetBuildResultStartupCitationTransport {
+	res := &GetBuildResultStartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport10(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport11(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport12(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport13(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport14(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport15(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport16(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport2(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport3(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport4(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport5(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport6(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport7(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport8(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport9(v *highbay.StartupDependencyAddress) *GetBuildResultStartupDependencyAddressTransport {
+	res := &GetBuildResultStartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupReadinessToGetBuildResultStartupReadinessTransport(v *highbay.StartupReadiness) *GetBuildResultStartupReadinessTransport {
+	res := &GetBuildResultStartupReadinessTransport{}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	var checkValue GetBuildResultStartupReadinessCheckTransport
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *GetBuildResultStartupTCPReadinessTransport
+		if actual != nil {
+			obj = encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport(actual)
+		}
+		u := checkValue
+		u.SetTCP((*GetBuildResultStartupTCPReadinessTransport)(obj))
+		checkValue = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := GetBuildResultStartupReadinessCheckHTTPTransport(actual)
+
+		u := checkValue
+		u.SetHTTP((GetBuildResultStartupReadinessCheckHTTPTransport)(obj))
+		checkValue = u
+	}
+	res.Check = &checkValue
+
+	return res
+}
+
+func encodeStartupReadinessToGetBuildResultStartupReadinessTransport2(v *highbay.StartupReadiness) *GetBuildResultStartupReadinessTransport {
+	res := &GetBuildResultStartupReadinessTransport{}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	var checkValue GetBuildResultStartupReadinessCheckTransport
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *GetBuildResultStartupTCPReadinessTransport
+		if actual != nil {
+			obj = encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport2(actual)
+		}
+		u := checkValue
+		u.SetTCP((*GetBuildResultStartupTCPReadinessTransport)(obj))
+		checkValue = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := GetBuildResultStartupReadinessCheckHTTPTransport(actual)
+
+		u := checkValue
+		u.SetHTTP((GetBuildResultStartupReadinessCheckHTTPTransport)(obj))
+		checkValue = u
+	}
+	res.Check = &checkValue
+
+	return res
+}
+
+func encodeStartupReadinessToGetBuildResultStartupReadinessTransport3(v *highbay.StartupReadiness) *GetBuildResultStartupReadinessTransport {
+	res := &GetBuildResultStartupReadinessTransport{}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	var checkValue GetBuildResultStartupReadinessCheckTransport
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *GetBuildResultStartupTCPReadinessTransport
+		if actual != nil {
+			obj = encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport3(actual)
+		}
+		u := checkValue
+		u.SetTCP((*GetBuildResultStartupTCPReadinessTransport)(obj))
+		checkValue = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := GetBuildResultStartupReadinessCheckHTTPTransport(actual)
+
+		u := checkValue
+		u.SetHTTP((GetBuildResultStartupReadinessCheckHTTPTransport)(obj))
+		checkValue = u
+	}
+	res.Check = &checkValue
+
+	return res
+}
+
+func encodeStartupReadinessToGetBuildResultStartupReadinessTransport4(v *highbay.StartupReadiness) *GetBuildResultStartupReadinessTransport {
+	res := &GetBuildResultStartupReadinessTransport{}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	var checkValue GetBuildResultStartupReadinessCheckTransport
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *GetBuildResultStartupTCPReadinessTransport
+		if actual != nil {
+			obj = encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport4(actual)
+		}
+		u := checkValue
+		u.SetTCP((*GetBuildResultStartupTCPReadinessTransport)(obj))
+		checkValue = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := GetBuildResultStartupReadinessCheckHTTPTransport(actual)
+
+		u := checkValue
+		u.SetHTTP((GetBuildResultStartupReadinessCheckHTTPTransport)(obj))
+		checkValue = u
+	}
+	res.Check = &checkValue
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport10(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport11(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport12(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport13(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport14(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport15(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport16(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport2(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport3(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport4(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport5(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport6(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport7(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport8(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport9(v *highbay.StartupServiceAddress) *GetBuildResultStartupServiceAddressTransport {
+	res := &GetBuildResultStartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := GetBuildResultStartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := GetBuildResultStartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+
+func encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport(v *highbay.StartupTCPReadiness) *GetBuildResultStartupTCPReadinessTransport {
+	res := &GetBuildResultStartupTCPReadinessTransport{}
+
+	return res
+}
+
+func encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport2(v *highbay.StartupTCPReadiness) *GetBuildResultStartupTCPReadinessTransport {
+	res := &GetBuildResultStartupTCPReadinessTransport{}
+
+	return res
+}
+
+func encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport3(v *highbay.StartupTCPReadiness) *GetBuildResultStartupTCPReadinessTransport {
+	res := &GetBuildResultStartupTCPReadinessTransport{}
+
+	return res
+}
+
+func encodeStartupTCPReadinessToGetBuildResultStartupTCPReadinessTransport4(v *highbay.StartupTCPReadiness) *GetBuildResultStartupTCPReadinessTransport {
+	res := &GetBuildResultStartupTCPReadinessTransport{}
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport10(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport10(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport10(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport11(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport11(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport11(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport12(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport12(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport12(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport13(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport13(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport13(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport14(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport14(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport14(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport15(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport15(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport15(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport16(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport16(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport16(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport2(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport2(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport2(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport3(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport3(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport3(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport4(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport4(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport4(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport5(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport5(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport5(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport6(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport6(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport6(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport7(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport7(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport7(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport8(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport8(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport8(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValuePartToGetBuildResultStartupValuePartTransport9(v *highbay.StartupValuePart) *GetBuildResultStartupValuePartTransport {
+	res := &GetBuildResultStartupValuePartTransport{}
+	var sourceValue GetBuildResultStartupValueSourceTransport
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := GetBuildResultStartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((GetBuildResultStartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *GetBuildResultStartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToGetBuildResultStartupServiceAddressTransport9(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*GetBuildResultStartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *GetBuildResultStartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToGetBuildResultStartupDependencyAddressTransport9(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*GetBuildResultStartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := GetBuildResultStartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((GetBuildResultStartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := GetBuildResultStartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((GetBuildResultStartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport10(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport10(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport11(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport11(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport12(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport12(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport13(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport13(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport14(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport14(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport15(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport15(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport16(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport16(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport2(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport2(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport3(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport3(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport4(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport4(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport5(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport5(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport6(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport6(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport7(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport7(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport8(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport8(val)
+	}
+
+	return res
+}
+
+func encodeStartupValueToGetBuildResultStartupValueTransport9(v highbay.StartupValue) GetBuildResultStartupValueTransport {
+	res := make([]*GetBuildResultStartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToGetBuildResultStartupValuePartTransport9(val)
+	}
 
 	return res
 }
@@ -76001,6 +81647,136 @@ func encodeStudioWireResponseToGetStudioSnapshotResultStudioWireResponseTranspor
 	return res
 }
 
+func encodeSuiteRuntimeUpdateToGetBuildResultSuiteRuntimeUpdateTransport(v *highbay.SuiteRuntimeUpdate) *GetBuildResultSuiteRuntimeUpdateTransport {
+	res := &GetBuildResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToGetBuildResultSuiteRuntimeUpdateTransport2(v *highbay.SuiteRuntimeUpdate) *GetBuildResultSuiteRuntimeUpdateTransport {
+	res := &GetBuildResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToGetBuildResultSuiteRuntimeUpdateTransport3(v *highbay.SuiteRuntimeUpdate) *GetBuildResultSuiteRuntimeUpdateTransport {
+	res := &GetBuildResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport(v *highbay.SuiteRuntimeUpdate) *GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport {
+	res := &GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport2(v *highbay.SuiteRuntimeUpdate) *GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport {
+	res := &GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport3(v *highbay.SuiteRuntimeUpdate) *GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport {
+	res := &GetTestWriterAssignmentResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToGetVerificationResultSuiteRuntimeUpdateTransport(v *highbay.SuiteRuntimeUpdate) *GetVerificationResultSuiteRuntimeUpdateTransport {
+	res := &GetVerificationResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToListVerificationsResultSuiteRuntimeUpdateTransport(v *highbay.SuiteRuntimeUpdate) *ListVerificationsResultSuiteRuntimeUpdateTransport {
+	res := &ListVerificationsResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToReportTestsFinishedResultSuiteRuntimeUpdateTransport(v *highbay.SuiteRuntimeUpdate) *ReportTestsFinishedResultSuiteRuntimeUpdateTransport {
+	res := &ReportTestsFinishedResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToReportTestsFinishedResultSuiteRuntimeUpdateTransport2(v *highbay.SuiteRuntimeUpdate) *ReportTestsFinishedResultSuiteRuntimeUpdateTransport {
+	res := &ReportTestsFinishedResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToReportTestsFinishedResultSuiteRuntimeUpdateTransport3(v *highbay.SuiteRuntimeUpdate) *ReportTestsFinishedResultSuiteRuntimeUpdateTransport {
+	res := &ReportTestsFinishedResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToReviewVerificationResultSuiteRuntimeUpdateTransport(v *highbay.SuiteRuntimeUpdate) *ReviewVerificationResultSuiteRuntimeUpdateTransport {
+	res := &ReviewVerificationResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
+func encodeSuiteRuntimeUpdateToVerifyChangeResultSuiteRuntimeUpdateTransport(v *highbay.SuiteRuntimeUpdate) *VerifyChangeResultSuiteRuntimeUpdateTransport {
+	res := &VerifyChangeResultSuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
+
 func encodeTeamMessageRefToAskPersonResultTeamMessageRefTransport(v *highbay.TeamMessageRef) *AskPersonResultTeamMessageRefTransport {
 	res := &AskPersonResultTeamMessageRefTransport{
 		Channel:  &v.Channel,
@@ -76286,6 +82062,9 @@ func encodeTestWriterAssignmentToGetTestWriterAssignmentResultTestWriterAssignme
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToGetTestWriterAssignmentResultTestCoverageStatementTransport(val)
 	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport2(v.RuntimeUpdate)
+	}
 
 	return res
 }
@@ -76346,6 +82125,9 @@ func encodeTestWriterAssignmentToGetTestWriterAssignmentResultTestWriterAssignme
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToGetTestWriterAssignmentResultTestCoverageStatementTransport2(val)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToGetTestWriterAssignmentResultSuiteRuntimeUpdateTransport3(v.RuntimeUpdate)
 	}
 
 	return res
@@ -76408,6 +82190,9 @@ func encodeTestWriterAssignmentToReportTestsFinishedResultTestWriterAssignmentTr
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToReportTestsFinishedResultTestCoverageStatementTransport(val)
 	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToReportTestsFinishedResultSuiteRuntimeUpdateTransport2(v.RuntimeUpdate)
+	}
 
 	return res
 }
@@ -76468,6 +82253,9 @@ func encodeTestWriterAssignmentToReportTestsFinishedResultTestWriterAssignmentTr
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToReportTestsFinishedResultTestCoverageStatementTransport2(val)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToReportTestsFinishedResultSuiteRuntimeUpdateTransport3(v.RuntimeUpdate)
 	}
 
 	return res
@@ -77478,6 +83266,12 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v *hi
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport(val)
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToGetBuildResultSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
 	if v.Progress.Kind() != "" {
 		var progressValue GetBuildResultVerificationProgressTransport
 		switch string(v.Progress.Kind()) {
@@ -77523,6 +83317,12 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v *h
 			continue
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport2(val)
+	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport2(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToGetBuildResultSuiteRuntimeUpdateTransport2(v.RuntimeUpdate)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue GetBuildResultVerificationProgressTransport
@@ -77707,6 +83507,12 @@ func encodeVerificationNotCompletedToGetVerificationResultVerificationNotComplet
 	}
 	stage := GetVerificationResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToGetVerificationResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToGetVerificationResultSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
 
 	return res
 }
@@ -77718,6 +83524,12 @@ func encodeVerificationNotCompletedToListVerificationsResultVerificationNotCompl
 	}
 	stage := ListVerificationsResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToListVerificationsResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToListVerificationsResultSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
 
 	return res
 }
@@ -77729,6 +83541,12 @@ func encodeVerificationNotCompletedToReviewVerificationResultVerificationNotComp
 	}
 	stage := ReviewVerificationResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToReviewVerificationResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToReviewVerificationResultSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
 
 	return res
 }
@@ -77740,6 +83558,12 @@ func encodeVerificationNotCompletedToVerifyChangeResultVerificationNotCompletedT
 	}
 	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToVerifyChangeResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToVerifyChangeResultSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
 
 	return res
 }
@@ -78253,6 +84077,72 @@ func encodeVerificationScenariosToVerifyChangeResultVerificationScenariosTranspo
 	}
 	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *GetBuildResultVerificationStartupFailureTransport {
+	res := &GetBuildResultVerificationStartupFailureTransport{
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport2(v *highbay.VerificationStartupFailure) *GetBuildResultVerificationStartupFailureTransport {
+	res := &GetBuildResultVerificationStartupFailureTransport{
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToGetVerificationResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *GetVerificationResultVerificationStartupFailureTransport {
+	res := &GetVerificationResultVerificationStartupFailureTransport{
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToListVerificationsResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *ListVerificationsResultVerificationStartupFailureTransport {
+	res := &ListVerificationsResultVerificationStartupFailureTransport{
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToReviewVerificationResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *ReviewVerificationResultVerificationStartupFailureTransport {
+	res := &ReviewVerificationResultVerificationStartupFailureTransport{
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+
+	return res
+}
+
+func encodeVerificationStartupFailureToVerifyChangeResultVerificationStartupFailureTransport(v *highbay.VerificationStartupFailure) *VerifyChangeResultVerificationStartupFailureTransport {
+	res := &VerifyChangeResultVerificationStartupFailureTransport{
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
+	}
 
 	return res
 }

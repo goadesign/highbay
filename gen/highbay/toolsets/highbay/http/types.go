@@ -1126,10 +1126,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetTestWriterAssignmentResultTransport struct {
-		// Where the test writer's work stands: assigned with its assignment in full,
-		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-		// the build cannot serve material, or no_work while waiting for a build.
+		// Where the test writer's work stands: startup with the commands to prepare,
+		// assigned with its test-writing assignment in full, reported while Highbay's
+		// check runs, findings with its assignment in full, accepted, could_not_run,
+		// dropped, replaced by a newer build, waiting while the build cannot serve
+		// material, or no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1520,6 +1521,26 @@ type (
 		// reads this change with get_change.
 		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
+	// ProposeServiceStartupPayloadTransport is the internal JSON transport type for ProposeServiceStartupPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProposeServiceStartupPayloadTransport struct {
+		// Target in the startup assignment this proposal answers.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Launch inputs and local dependencies for all assigned service keys.
+		Setup *ServiceStartupSetupTransport `json:"setup"`
+	}
+	// ProposeServiceStartupResultTransport is the internal JSON transport type for ProposeServiceStartupResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProposeServiceStartupResultTransport struct {
+		// Saved version's identifier.
+		Version *ServiceStartupVersionTransport `json:"version"`
+		// Whether the project owner's review is still due.
+		State *string `json:"state"`
+	}
 	// ReadCheckOutputPayloadTransport is the internal JSON transport type for ReadCheckOutputPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1749,10 +1770,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReportTestsFinishedResultTransport struct {
-		// Where the test writer's work stands: assigned with its assignment in full,
-		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
-		// the build cannot serve material, or no_work while waiting for a build.
+		// Where the test writer's work stands: startup with the commands to prepare,
+		// assigned with its test-writing assignment in full, reported while Highbay's
+		// check runs, findings with its assignment in full, accepted, could_not_run,
+		// dropped, replaced by a newer build, waiting while the build cannot serve
+		// material, or no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -2536,6 +2558,12 @@ type (
 		AutoVerifyFailure *AutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
 		// Saved verification attempts when this target has been checked.
 		Verification *BuildVerificationProgressTransport `json:"verification,omitempty"`
+		// Recovery for a test suite that must update its runtime before this target
+		// can verify.
+		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
+		// Startup for project-owned commands after Highbay publishes their locations.
+		// A target with only Highbay-generated commands has no review.
+		ServiceStartup *ServiceStartupStatusTransport `json:"service_startup,omitempty"`
 	}
 	// BuildTargetSetupTransport is the internal JSON transport type for BuildTargetSetupTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3663,6 +3691,26 @@ type (
 		// When the start began.
 		Since *string `json:"since"`
 	}
+	// LocalDependencyLaunchTransport is the internal JSON transport type for LocalDependencyLaunchTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	LocalDependencyLaunchTransport struct {
+		// Image pinned by its SHA-256 digest, such as name@sha256: followed by 64
+		// hexadecimal digits.
+		Image *string `json:"image"`
+		// The TCP port in the container that Highbay publishes on loopback.
+		Port *int `json:"port"`
+		// Absolute directory in the container that receives fresh scenario-owned state.
+		DataDir *string `json:"data_dir"`
+		// Arguments for the image's existing entrypoint. Use [] when none are needed.
+		Args []StartupValueTransport `json:"args"`
+		// Environment bindings by variable name. These may use literal text or
+		// development variable names.
+		Env map[string]StartupValueTransport `json:"env"`
+		// Committed configuration for this dependency.
+		Sources []*StartupCitationTransport `json:"sources"`
+	}
 	// MergedChangeTransport is the internal JSON transport type for MergedChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4466,6 +4514,23 @@ type (
 		// Change Card identifier the saved brief belongs to.
 		ChangeID *string `json:"change_id"`
 	}
+	// ServiceLaunchTransport is the internal JSON transport type for ServiceLaunchTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceLaunchTransport struct {
+		// Arguments in command-line order. Use [] when the command takes none.
+		Args []StartupValueTransport `json:"args"`
+		// Environment bindings by variable name. Use an empty object when none are
+		// needed.
+		Env map[string]StartupValueTransport `json:"env"`
+		// Distinct loopback endpoints the service opens.
+		Listeners []*StartupListenerTransport `json:"listeners"`
+		// How Highbay checks that this service is ready.
+		Readiness *StartupReadinessTransport `json:"readiness"`
+		// Committed instructions for this command.
+		Sources []*StartupCitationTransport `json:"sources"`
+	}
 	// ServicePlacementTransport is the internal JSON transport type for ServicePlacementTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4482,6 +4547,111 @@ type (
 		// new code.
 		Code *string `json:"code"`
 	}
+	// ServiceStartupApprovedTransport is the internal JSON transport type for ServiceStartupApprovedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupApprovedTransport struct {
+		// Version Highbay uses for this Build.
+		Review *ServiceStartupReviewTransport `json:"review"`
+		// When the project owner approved the applicable setup.
+		ApprovedAt *string `json:"approved_at"`
+	}
+	// ServiceStartupAssignmentTransport is the internal JSON transport type for ServiceStartupAssignmentTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupAssignmentTransport struct {
+		// Accepted Build target this work belongs to.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// The project's Git repository, from which the Tester can read the source
+		// commit.
+		Repository *string `json:"repository"`
+		// Exact commit to read for project launch inputs. Read committed files at this
+		// commit.
+		SourceCommit *string `json:"source_commit"`
+		// Go module path relative to the repository root. A dot names the root.
+		ModuleDirectory *string `json:"module_directory"`
+		// Command package locations relative to the Go module, keyed by service key. A
+		// reserved package can be part of the task before the Builder creates it.
+		Commands map[string]string `json:"commands"`
+		// The version change the Tester must make to eval/go.mod after submitting the
+		// startup proposal.
+		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
+	}
+	// ServiceStartupFirstReviewTransport is the internal JSON transport type for ServiceStartupFirstReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupFirstReviewTransport struct {
+		// Exact proposed version shown for approval.
+		Proposal *ServiceStartupReviewTransport `json:"proposal"`
+	}
+	// ServiceStartupPreparingTransport is the internal JSON transport type for ServiceStartupPreparingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupPreparingTransport struct {
+	}
+	// ServiceStartupReviewTransport is the internal JSON transport type for ServiceStartupReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupReviewTransport struct {
+		// Version to supply with approval.
+		Version *ServiceStartupVersionTransport `json:"version"`
+		// Accepted target on which the Tester prepared the setup.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Exact commit the Tester read for this proposal.
+		SourceCommit *string `json:"source_commit"`
+		// Pinned Git blob identity for each cited path relative to the Go module. A
+		// review can compare cited files without reading their contents.
+		SourceRevisions map[string]string `json:"source_revisions"`
+		// For each cited file, the development variable names Highbay found there and
+		// used in a binding. Only files with matches appear.
+		DevelopmentSources map[string][]*string `json:"development_sources"`
+		// Reviewed command package locations relative to the Go module by service key.
+		Commands map[string]string `json:"commands"`
+		// Instructions for starting the services and local dependencies.
+		Setup *ServiceStartupSetupTransport `json:"setup"`
+	}
+	// ServiceStartupSetupTransport is the internal JSON transport type for ServiceStartupSetupTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupSetupTransport struct {
+		// Complete set of project-owned commands, keyed by service key.
+		Services map[string]*ServiceLaunchTransport `json:"services"`
+		// Local dependencies keyed by the names services use in their bindings. Use an
+		// empty object when none are needed.
+		Dependencies map[string]*LocalDependencyLaunchTransport `json:"dependencies"`
+	}
+	// ServiceStartupStatusTransport is the internal JSON transport type for ServiceStartupStatusTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupStatusTransport struct {
+		// The steps waiting for the Tester or the owner, or the currently applicable
+		// setup.
+		Progress *ServiceStartupProgress `json:"progress"`
+	}
+	// ServiceStartupUpdateReviewTransport is the internal JSON transport type for ServiceStartupUpdateReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupUpdateReviewTransport struct {
+		// Exact proposed version shown for approval.
+		Proposal *ServiceStartupReviewTransport `json:"proposal"`
+		// Setup the project owner approved previously.
+		Previous *ServiceStartupReviewTransport `json:"previous"`
+		// When the project owner approved the previous setup.
+		PreviousApprovedAt *string `json:"previous_approved_at"`
+	}
+	// ServiceStartupVersionTransport is the internal JSON transport type for ServiceStartupVersionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ServiceStartupVersionTransport string
 	// SkepticDissentResponseTransport is the internal JSON transport type for SkepticDissentResponseTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4674,6 +4844,98 @@ type (
 		// can start a new build after the open build is merged or dropped.
 		Taking *BuildDisposition `json:"taking"`
 	}
+	// StartupAddressFormatTransport is the internal JSON transport type for StartupAddressFormatTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupAddressFormatTransport string
+	// StartupCitationTransport is the internal JSON transport type for StartupCitationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupCitationTransport struct {
+		// Path relative to the project's Go module.
+		File *string `json:"file"`
+		// Make target, configuration key, or section the owner can find inside the
+		// file.
+		Section *string `json:"section"`
+	}
+	// StartupDependencyAddressTransport is the internal JSON transport type for StartupDependencyAddressTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupDependencyAddressTransport struct {
+		// Key of the dependency declared in this setup.
+		DependencyKey *string `json:"dependency_key"`
+		// Part of the published address to pass to the child.
+		Format *StartupAddressFormatTransport `json:"format"`
+	}
+	// StartupListenerTransport is the internal JSON transport type for StartupListenerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupListenerTransport string
+	// StartupReadinessCheckHTTPTransport is the internal JSON transport type for StartupReadinessCheckHTTPTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupReadinessCheckHTTPTransport string
+	// StartupReadinessTransport is the internal JSON transport type for StartupReadinessTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupReadinessTransport struct {
+		// Declared endpoint to check.
+		Listener *StartupListenerTransport `json:"listener"`
+		// A TCP connection or a successful HTTP response on the declared endpoint.
+		Check *StartupReadinessCheck `json:"check"`
+	}
+	// StartupServiceAddressTransport is the internal JSON transport type for StartupServiceAddressTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupServiceAddressTransport struct {
+		// Stable key of the service whose address this value needs.
+		ServiceKey *string `json:"service_key"`
+		// Endpoint of that service whose address this value needs.
+		Listener *StartupListenerTransport `json:"listener"`
+		// Part of the address to pass to the child.
+		Format *StartupAddressFormatTransport `json:"format"`
+	}
+	// StartupTCPReadinessTransport is the internal JSON transport type for StartupTCPReadinessTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupTCPReadinessTransport struct {
+	}
+	// StartupValuePartTransport is the internal JSON transport type for StartupValuePartTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupValuePartTransport struct {
+		// Where the child input gets this fragment.
+		Source *StartupValueSource `json:"source"`
+	}
+	// StartupValueSourceDevelopmentEnvTransport is the internal JSON transport type for StartupValueSourceDevelopmentEnvTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupValueSourceDevelopmentEnvTransport string
+	// StartupValueSourceLiteralTransport is the internal JSON transport type for StartupValueSourceLiteralTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupValueSourceLiteralTransport string
+	// StartupValueSourceProjectFileTransport is the internal JSON transport type for StartupValueSourceProjectFileTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupValueSourceProjectFileTransport string
+	// StartupValueTransport is the internal JSON transport type for StartupValueTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StartupValueTransport []*StartupValuePartTransport
 	// StoryActorTransport is the internal JSON transport type for StoryActorTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5465,6 +5727,19 @@ type (
 		// Response body or message shape.
 		Body *StudioContractValueTransport `json:"body,omitempty"`
 	}
+	// SuiteRuntimeUpdateTransport is the internal JSON transport type for SuiteRuntimeUpdateTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SuiteRuntimeUpdateTransport struct {
+		// The version the suite uses, when it reported an exact module version.
+		Current *string `json:"current,omitempty"`
+		// The running Highbay module version, when it is a published build.
+		Required *string `json:"required,omitempty"`
+		// Whether the Tester updates the assignment or the owner rebuilds a target
+		// with no Tester.
+		Recovery *string `json:"recovery"`
+	}
 	// TeamMessageRefTransport is the internal JSON transport type for TeamMessageRefTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5616,6 +5891,8 @@ type (
 		// findings or a check that could not run; empty before any report or when none
 		// were stated.
 		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
+		// The version change to apply in eval/go.mod before reporting the tests.
+		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	}
 	// TestWriterCouldNotRunTransport is the internal JSON transport type for TestWriterCouldNotRunTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5947,6 +6224,11 @@ type (
 		// A bounded summary for a failed or unfinished attempt. Open the result for
 		// the full report.
 		FailureReasons []*VerificationFailureTransport `json:"failure_reasons"`
+		// The approved service or local dependency the person needs to address before
+		// retrying startup.
+		StartupFailure *VerificationStartupFailureTransport `json:"startup_failure,omitempty"`
+		// The Tester must update the Highbay runtime and report the same suite again.
+		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
 		// running while the run builds or evaluates the candidate; passed or failed
@@ -6031,6 +6313,11 @@ type (
 		Stage *VerificationStageTransport `json:"stage"`
 		// Builder-safe description of what stopped the run; never command output.
 		Summary *string `json:"summary"`
+		// The approved resource that could not start, returned when stage is startup.
+		StartupFailure *VerificationStartupFailureTransport `json:"startup_failure,omitempty"`
+		// The generated test program needs an updated Highbay runtime, returned when
+		// stage is describe.
+		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	}
 	// VerificationPreparationTransport is the internal JSON transport type for VerificationPreparationTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6160,6 +6447,20 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationStageTransport string
+	// VerificationStartupFailureTransport is the internal JSON transport type for VerificationStartupFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationStartupFailureTransport struct {
+		// Key of the service or dependency that could not start.
+		Resource *string `json:"resource"`
+		// Which kind of resource the key names.
+		ResourceKind *string `json:"resource_kind"`
+		// Why the approved resource could not start.
+		Cause *string `json:"cause"`
+		// Number of scenarios declared by this run's suite before startup stopped.
+		ScenarioTotal *int `json:"scenario_total"`
+	}
 	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
