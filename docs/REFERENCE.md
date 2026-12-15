@@ -4562,7 +4562,8 @@ operating system version.
 | Root test groups | Control-plane page, lifecycle, build and review groups; selected compiler and generated service tests; the Story-table generator CLI test; and the complementary package groups. |
 | Root test coverage, Story and Incidents | Checks Go's test lists to ensure that each test, example and fuzz target in a sharded package has one owner. Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
 | Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests; `docker` alone adds none. |
-| Generated contracts | Formatting, concurrency-owner checks, TypeScript, root and target-prompt Goa regeneration, `highbay gen` of both Incidents modules, page consistency and Node consumer tests. |
+| Generated contracts | Formatting, concurrency-owner checks, TypeScript, root and target-prompt Goa regeneration, `highbay gen` of both Incidents modules and page consistency. |
+| Node tests in `root-cli-first` | Tests the page against the committed API and checks the Highbay npm launcher. |
 
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
 partitions and the full macOS nightly and manual native partitions. New roots,
