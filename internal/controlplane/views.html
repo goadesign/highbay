@@ -6080,7 +6080,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .dp[data-place=side] {
     width: min(var(--dp-side-width), 100vw);
   }
-  #highbay-workspace-view:has(> .dp[data-place=side]) > main {
+  #highbay-workspace-view:has(> .dp[data-place=side]) > main,
+  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]) > main:not(.workspace-main[data-layout=project]) {
     min-width: 0;
     margin-right: calc(var(--dp-side-width) + 24px);
     max-inline-size: calc(100% - var(--dp-side-width) - 24px);
@@ -6090,10 +6091,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]) .workspace-main[data-layout=project] {
     transform: translate(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
-  }
-  #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place=side]) > main:not(.workspace-main[data-layout=project]) {
-    margin-right: calc(var(--dp-side-width) + 24px);
-    max-inline-size: calc(100% - var(--dp-side-width) - 24px);
   }
   .dp[data-place=overlay] {
     position: fixed;

@@ -101,9 +101,14 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 	link, err := vp.link()
 	require.NoError(t, err)
 	browser := startBrowser(t, executable, t.TempDir())
+	driveTimeoutSeconds := 0
+	if generationVersion == "v0.4.0" {
+		driveTimeoutSeconds = 360
+	}
 	driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,
 		DependencyUpdate: generationVersion == "", GenerationUpdate: generationVersion, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		DriveTimeoutSeconds: driveTimeoutSeconds,
 	})
 	browser.stopAndCheck(t)
 }

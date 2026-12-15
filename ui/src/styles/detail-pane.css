@@ -115,12 +115,15 @@
    from --dp-overlay-width so the two cannot drift. */
 /* A side pane docks beside the stage: the stage reflows into the width
    left of it (plus a 24 px gutter, as beside the baseline pane) in the
-   same frame, so nothing sits under the pane. */
-#highbay-workspace-view:has(> .dp[data-place="side"]) > main {
+   same frame, so nothing sits under the pane. Stage mains size
+   themselves as min(100%, cap); the max-inline-size cap keeps that
+   percentage from overflowing under the pane. The baseline output pane
+   joins on every stage except the project column, which slides by
+   transform below instead of reflowing. */
+#highbay-workspace-view:has(> .dp[data-place="side"]) > main,
+#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) > main:not(.workspace-main[data-layout="project"]) {
   min-width: 0;
   margin-right: calc(var(--dp-side-width) + 24px);
-  /* Stage mains size themselves as min(100%, cap); the cap keeps that
-     percentage from overflowing under the pane. */
   max-inline-size: calc(100% - var(--dp-side-width) - 24px);
 }
 
@@ -135,16 +138,6 @@
    before the pane; it is never resized. */
 #highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) .workspace-main[data-layout="project"] {
   transform: translateX(calc(-1 * max(0px, calc(var(--dp-side-width) + 24px - (100vw - min(760px, 100vw)) / 2))));
-}
-
-/* On every other stage (Current design's inspect page, walk, split and
-   wide layouts) the same pane docks the way the reference side pane
-   does: the stage main reflows into the width left of the pane plus its
-   gutter, so nothing sits under it. The project column above keeps its
-   slide instead of this reflow. */
-#highbay-workspace-view:has(> [data-baseline-output] .dp[data-place="side"]) > main:not(.workspace-main[data-layout="project"]) {
-  margin-right: calc(var(--dp-side-width) + 24px);
-  max-inline-size: calc(100% - var(--dp-side-width) - 24px);
 }
 
 .dp[data-place="overlay"] {
