@@ -567,13 +567,14 @@ func stdioErrorResponse(raw *jsonrpc.RawRequest, err error) []byte {
 
 // serveStdioLoop reads frames from in and dispatches each request on its own
 // goroutine, so a long tool call does not hold up pings or discovery, until
-// in ends or ctx is done. It then waits for the requests in flight.
+// in ends or ctx is done. It cancels in-flight requests before waiting for them.
 func serveStdioLoop(
 	ctx context.Context,
 	in io.Reader,
 	out io.Writer,
 	dispatch func(context.Context, []byte, *jsonrpc.RawRequest, func([]byte)) ([]byte, error),
 ) error {
+	ctx, stopRequests := context.WithCancel(ctx)
 	frames := make(chan stdioFrame)
 	go readStdioFrames(ctx, in, frames)
 	writer := &stdioWriter{out: out}
@@ -641,6 +642,7 @@ loop:
 			}()
 		}
 	}
+	stopRequests()
 	wg.Wait()
 	if readErr != nil {
 		return fmt.Errorf("read stdio input: %w", readErr)
