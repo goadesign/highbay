@@ -3554,15 +3554,17 @@ numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
 earlier branch with `Left uncommitted when change <id> started`). Highbay
 includes project files in `eval/gen/` in that commit. It leaves ignored files
-out of Git. If switching branches would overwrite one, or Git's index stages an
-entry, including an unresolved one, that matches neither the earlier branch's
-last commit nor the files Highbay would put in its place, Highbay stops before
-changing the index or any branch and names a path. Save the staged versions,
-resolve the conflict or move the ignored file before reading the assignment
-again. Highbay commits accepted tests on `highbay/tests-<n>`, and records
-nothing when the index stages a version that matches neither that branch's last
-commit nor the accepted files. Deleting a working copy loses only uncommitted
-work. The next build recreates the folder.
+out of Git and stops if switching would overwrite one there. Before saving the
+Tester's work, Highbay restores its generated guide, Story table and pending
+publication record from the earlier branch.
+
+If you stage a project file and then edit it again, the staged version can
+differ from both the last commit and the files Highbay would record. Highbay
+keeps that staged version, names a path and stops before moving the branch.
+Save the staged work, resolve any conflict or move the ignored file before
+reading the assignment again. Highbay applies the same check when recording
+accepted tests on `highbay/tests-<n>`. Deleting a working copy loses only
+uncommitted work. The next build recreates the folder.
 
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays

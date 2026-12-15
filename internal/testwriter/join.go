@@ -202,7 +202,7 @@ func (w WorkingCopy) Head(ctx context.Context) (string, error) {
 //     role.Branch(n) at base with git switch --quiet -c. When the copy's
 //     index stages an entry that matches neither HEAD nor the tree Join
 //     would install, Join returns Refused with CopyFacts.StagedOnly before
-//     changing the index or any branch. If the copy is on any other branch
+//     replacing that entry or moving any branch. If on any other branch
 //     or detached HEAD, Join switches it to role.Branch(n) at base when
 //     UncommittedCount == 0 and returns Refused otherwise.
 //   - If a file changes in the copy after the leftover commit and before git
@@ -331,8 +331,8 @@ func indexLockStep(role Role, lockPath string) string {
 }
 
 // handleJoinWriteError handles an error from a copy-changing git command in
-// join: a *stagedOnlyError becomes Refused with CopyFacts.StagedOnly, as no
-// index or branch changed; if writeCtx did not time out and index.lock is
+// join. A *stagedOnlyError becomes Refused with CopyFacts.StagedOnly and
+// leaves those entries intact. If writeCtx did not time out and index.lock is
 // present (held by another process that acquired the lock during join), it
 // returns Refused with the lock's recovery step. Highbay never deletes
 // index.lock; if a timeout kills a copy-changing git command while it holds
