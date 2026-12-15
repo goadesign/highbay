@@ -12,10 +12,10 @@ import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
 import type { Transport } from "./transport";
 
-// DesignInspectTabProps are the inputs the stage body already holds for the
+// WorkspaceDesignTabProps are the inputs the stage body already holds for the
 // selected proposal design: the snapshot and its tab position, the question
 // and navigation callbacks, and the independent-review open state.
-export interface DesignInspectTabProps {
+export interface WorkspaceDesignTabProps {
   request: Transport;
   onRefresh: () => void;
   snapshot: StudioSnapshot;
@@ -43,7 +43,7 @@ export function WorkspaceDesignTab({
   request, onRefresh, snapshot, position, openDecisionKeys, onNavigate,
   reviewOpen, onToggleReview, documentEditing, documentHistory, notice,
   historical, exportAgreed, onQuestion, subject,
-}: DesignInspectTabProps) {
+}: WorkspaceDesignTabProps) {
   const openReviewDecision = (key: string | undefined) => {
     onToggleReview();
     if (key !== undefined) {
