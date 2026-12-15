@@ -1,0 +1,82 @@
+// WorkspaceDesignTab renders one proposal revision's design tabs (Overview,
+// Architecture, Contracts, Goa source, Design doc) and, while the
+// independent review is open over the Architecture tab, the review record
+// pane beside it. The stage body chooses this view when the address names a
+// design tab of a proposal revision; every other stage view stays there.
+import React from "react";
+import { InspectView } from "./features/inspect/inspect-view";
+import type { DocumentEditing } from "./features/inspect/design-document";
+import { ReviewRecordContent } from "./features/proposal/proposal-view";
+import { DetailPane, type AgreedDiagramExport } from "./ui";
+import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
+import type { StudioSnapshot } from "./types";
+import type { Transport } from "./transport";
+
+// DesignInspectTabProps are the inputs the stage body already holds for the
+// selected proposal design: the snapshot and its tab position, the question
+// and navigation callbacks, and the independent-review open state.
+export interface DesignInspectTabProps {
+  request: Transport;
+  onRefresh: () => void;
+  snapshot: StudioSnapshot;
+  position: DesignPosition;
+  // openDecisionKeys names decisions with an unanswered question to open
+  // on arrival; saved revisions pass none.
+  openDecisionKeys?: ReadonlySet<string>;
+  onNavigate: (address: WorkspaceAddress) => void;
+  reviewOpen: boolean;
+  onToggleReview: () => void;
+  documentEditing?: DocumentEditing;
+  documentHistory?: React.ReactNode;
+  notice?: React.ReactNode;
+  historical: boolean;
+  exportAgreed?: AgreedDiagramExport;
+  onQuestion: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
+  subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string };
+}
+
+// WorkspaceDesignTab shows the design tabs for the revision named in
+// subject. While reviewOpen is true and the Architecture tab is showing,
+// the independent review record opens over the diagram; choosing a linked
+// question in the record closes the review and navigates to it.
+export function WorkspaceDesignTab({
+  request, onRefresh, snapshot, position, openDecisionKeys, onNavigate,
+  reviewOpen, onToggleReview, documentEditing, documentHistory, notice,
+  historical, exportAgreed, onQuestion, subject,
+}: DesignInspectTabProps) {
+  const openReviewDecision = (key: string | undefined) => {
+    onToggleReview();
+    if (key !== undefined) {
+      onNavigate({
+        kind: "change", id: subject.changeID,
+        proposal: { revision: subject.revision, decision: key },
+      });
+    }
+  };
+  return (
+    <>
+      <InspectView
+        request={request} onRefresh={onRefresh}
+        snapshot={snapshot}
+        position={position}
+        openDecisionKeys={openDecisionKeys}
+        onNavigate={onNavigate}
+        reviewOpen={reviewOpen}
+        documentEditing={documentEditing}
+        documentHistory={documentHistory}
+        notice={notice}
+        historical={historical}
+        exportAgreed={exportAgreed}
+        onQuestion={onQuestion}
+        subject={subject}
+      />
+      {reviewOpen && position.kind === "architecture" ? (
+        <DetailPane place="overlay" title="Independent review" returnTo="the design"
+          sub={snapshot.skeptic_findings.length > 0 ? "Reviewed by the Skeptic" : undefined}
+          onClose={onToggleReview}>
+          <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={openReviewDecision} />
+        </DetailPane>
+      ) : null}
+    </>
+  );
+}

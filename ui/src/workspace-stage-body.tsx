@@ -8,6 +8,7 @@ import {
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import { WorkspaceDesignTab } from "./workspace-design-tab";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import {
@@ -16,7 +17,7 @@ import {
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { ProjectDesignUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
-import { ProposalReadFallback, ProposalVersionNotice, ProposalView, ReviewRecordContent } from "./features/proposal/proposal-view";
+import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
 import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
@@ -24,7 +25,7 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, DesignMarkdown, DetailPane, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
@@ -767,21 +768,15 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onHold: target === undefined ? undefined : () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
     };
     if (address.proposal?.design !== undefined) {
-      const openReviewDecision = (key: string | undefined) => {
-        onToggleReview();
-        if (key !== undefined) {
-          onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision: key } }, selected);
-        }
-      };
       return (
-        <>
-        <InspectView
+        <WorkspaceDesignTab
           request={request} onRefresh={onRefresh}
           snapshot={design.snapshot}
           position={address.proposal.design}
           openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
           reviewOpen={reviewOpen}
+          onToggleReview={onToggleReview}
           documentEditing={documentEditing}
           documentHistory={historyButton}
           notice={revisionNotice}
@@ -799,14 +794,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             latestRevision: successor?.request_revision ?? card?.request_revision,
           }}
         />
-        {reviewOpen && address.proposal.design.kind === "architecture" ? (
-          <DetailPane place="overlay" title="Independent review" returnTo="the design"
-            sub={design.snapshot.skeptic_findings.length > 0 ? "Reviewed by the Skeptic" : undefined}
-            onClose={onToggleReview}>
-            <ReviewRecordContent snapshot={design.snapshot} onOpenLinkedQuestion={openReviewDecision} />
-          </DetailPane>
-        ) : null}
-        </>
       );
     }
     if (walk !== undefined) {
