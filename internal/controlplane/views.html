@@ -114212,8 +114212,8 @@ detail: repair.message ?? (dependencyUpdate ? "A separate agent is preparing the
 case "checking":
 return {
 badgeVariant: "accent",
-badgeLabel: "Checking fix",
-detail: repair.candidate?.original_test_proof?.state === "running" ? "Candidate tests passed on commit ".concat(candidateShort ?? "latest", ". Now running the starting commit\u2019s unmodified tests and fixtures against the fix.") : dependencyUpdate ? "Checking the design, generated files, and candidate tests on commit ".concat(candidateShort ?? "latest", ".") : "Running candidate tests on isolated commit ".concat(candidateShort ?? "latest", " and capturing the full diff.")
+badgeLabel: dependencyUpdate ? "Checking update" : "Checking fix",
+detail: repair.candidate?.original_test_proof?.state === "running" ? "Candidate tests passed on commit ".concat(candidateShort ?? "latest", ". Now running the starting commit\u2019s unmodified tests and fixtures against the fix.") : dependencyUpdate ? "Highbay checks the design and generated files before running the tests on commit ".concat(candidateShort ?? "latest", ".") : "Running candidate tests on isolated commit ".concat(candidateShort ?? "latest", " and capturing the full diff.")
 };
 case "ready_for_approval":
 return repair.approval.type === "available" ? {
@@ -118545,7 +118545,7 @@ onOpenDiff,
 onOpenOutput,
 onRefresh
 }) {
-let headingID2 = (0, import_react32.useId)(), confirmID = (0, import_react32.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, canOpenDiff = candidate !== void 0 && candidate.candidate_check.state !== "running" && candidate.design_check?.state !== "failed", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0;
+let headingID2 = (0, import_react32.useId)(), confirmID = (0, import_react32.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, checkingCandidate = candidate?.candidate_check.state === "running", canOpenDiff = candidate !== void 0 && !checkingCandidate && candidate.design_check?.state !== "failed", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0;
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(
 "section",
 {
@@ -118615,7 +118615,7 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard repair"
 ] }) : null,
 !canApproveNow && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
 candidate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "repair-evidence", children: [
-/* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "repair-checks", children: [
+dependencyUpdate && checkingCandidate ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "repair-checks", children: [
 candidate.design_check === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("section", { className: "repair-check", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("h3", { children: "Design check" }),
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { children: candidate.design_check.message }),

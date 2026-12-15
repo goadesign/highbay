@@ -1697,11 +1697,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   }));
   assert.equal(activeRepairAdoptionHtml.includes("Have Highbay fix tests first"), false);
 
-  // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
-  // Module dependencies changed distinct, labels build failures clearly, and
-  // gates Approve on explicit confirmation bound to the exact candidate commit.
-  const unconfirmedHtml = renderToStaticMarkup(React.createElement(TestRepairPanel, {
-    repair: readyRepair,
+  const renderRepair = (repair) => renderToStaticMarkup(React.createElement(TestRepairPanel, {
+    repair,
     disabled: false,
     pending: null,
     error: null,
@@ -1714,6 +1711,43 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
+  // An update can fail the design check before the candidate tests start.
+  const checkingRepair = {
+    ...readyRepair,
+    state: "checking",
+    approval: { type: "unavailable", value: { reason: "Checks in progress" } },
+    candidate: {
+      commit: candCommitA,
+      changed_files: [{ path: "go.mod", change: "modified", category: "manifest" }],
+      candidate_check: { ...pureProdCandidate.candidate_check, state: "running" },
+    },
+  };
+  assert.match(renderRepair(checkingRepair), /Candidate tests are running/);
+  const checkingUpdate = { ...checkingRepair, reason: { type: "dependency_floor", value: { modules: [] } } };
+  const updateHtml = renderRepair(checkingUpdate);
+  assert.doesNotMatch(updateHtml, /Candidate tests|View candidate test output/);
+  assert.match(updateHtml, /checks the design and generated files before running the tests/);
+  assert.match(updateHtml, /go\.mod/);
+
+  // A published result can identify which tests are running and expose completed output.
+  const proofHtml = renderRepair({
+    ...checkingUpdate,
+    candidate: {
+      ...checkingUpdate.candidate,
+      design_check: { state: "passed", message: "Design check passed.", example_locations: [] },
+      candidate_check: pureProdCandidate.candidate_check,
+      original_test_proof: { ...pureProdCandidate.original_test_proof, state: "running" },
+    },
+  });
+  assert.match(proofHtml, /Design check passed/);
+  assert.match(proofHtml, /Candidate tests passed/);
+  assert.match(proofHtml, /View candidate test output/);
+  assert.match(proofHtml, /Unmodified tests and fixtures from commit \w+ are running/);
+
+  // TestRepairPanel keeps Original tests, Changed tests and fixtures, and
+  // Module dependencies changed distinct, labels build failures clearly, and
+  // gates Approve on explicit confirmation bound to the exact candidate commit.
+  const unconfirmedHtml = renderRepair(readyRepair);
   assert.ok(unconfirmedHtml.includes("Candidate tests"));
   assert.ok(unconfirmedHtml.includes("Original tests"));
   assert.ok(unconfirmedHtml.includes("Changed tests and fixtures"));

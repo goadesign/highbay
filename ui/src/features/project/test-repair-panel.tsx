@@ -163,7 +163,10 @@ export function TestRepairPanel({
   const showResume = repair.worker_action !== "none";
   const showDiscard = canDiscardTestRepair(repair);
   const busy = disabled || pending !== null;
-  const canOpenDiff = candidate !== undefined && candidate.candidate_check.state !== "running" &&
+  // A dependency update starts one check for design, generation, and tests.
+  // The server publishes the design and test results together.
+  const checkingCandidate = candidate?.candidate_check.state === "running";
+  const canOpenDiff = candidate !== undefined && !checkingCandidate &&
     candidate.design_check?.state !== "failed";
   const showTopResume = !canApproveNow && showResume;
   const showTopDiscard = !canApproveNow && showDiscard;
@@ -258,46 +261,48 @@ export function TestRepairPanel({
 
       {candidate !== undefined ? (
         <div className="repair-evidence">
-          <div className="repair-checks">
-            {candidate.design_check === undefined ? null : (
-              <section className="repair-check">
-                <h3>Design check</h3>
-                <p>{candidate.design_check.message}</p>
-                {candidate.design_check.example_locations.length === 0 ? null : (
-                  <ul>
-                    {candidate.design_check.example_locations.map((item) => (
-                      <li key={JSON.stringify([item.file, item.line, item.declaration])}>
-                        {item.error_count === 1 ? "1 example error" : `${item.error_count} example errors`} in {item.declaration}
-                        {" "}<code>{item.file}:{item.line}</code>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
-            {candidate.design_check?.state === "failed" ? null : <RepairCheckCard
-              heading="Candidate tests"
-              kind="candidate"
-              check={candidate.candidate_check}
-              baseCommit={repair.base_commit}
-              outputButtonLabel="View candidate test output"
-              outputTitle="Candidate test output"
-              disabled={disabled}
-              onOpenOutput={onOpenOutput}
-            />}
-            {candidate.original_test_proof === undefined ? null : (
-              <RepairCheckCard
-                heading="Original tests"
-                kind="original"
-                check={candidate.original_test_proof}
+          {dependencyUpdate && checkingCandidate ? null : (
+            <div className="repair-checks">
+              {candidate.design_check === undefined ? null : (
+                <section className="repair-check">
+                  <h3>Design check</h3>
+                  <p>{candidate.design_check.message}</p>
+                  {candidate.design_check.example_locations.length === 0 ? null : (
+                    <ul>
+                      {candidate.design_check.example_locations.map((item) => (
+                        <li key={JSON.stringify([item.file, item.line, item.declaration])}>
+                          {item.error_count === 1 ? "1 example error" : `${item.error_count} example errors`} in {item.declaration}
+                          {" "}<code>{item.file}:{item.line}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+              {candidate.design_check?.state === "failed" ? null : <RepairCheckCard
+                heading="Candidate tests"
+                kind="candidate"
+                check={candidate.candidate_check}
                 baseCommit={repair.base_commit}
-                outputButtonLabel="View original test output"
-                outputTitle="Original test output"
+                outputButtonLabel="View candidate test output"
+                outputTitle="Candidate test output"
                 disabled={disabled}
                 onOpenOutput={onOpenOutput}
-              />
-            )}
-          </div>
+              />}
+              {candidate.original_test_proof === undefined ? null : (
+                <RepairCheckCard
+                  heading="Original tests"
+                  kind="original"
+                  check={candidate.original_test_proof}
+                  baseCommit={repair.base_commit}
+                  outputButtonLabel="View original test output"
+                  outputTitle="Original test output"
+                  disabled={disabled}
+                  onOpenOutput={onOpenOutput}
+                />
+              )}
+            </div>
+          )}
 
           {partitioned !== null && partitioned.tests.length > 0 ? (
             <div
