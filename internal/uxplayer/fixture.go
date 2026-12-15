@@ -48,7 +48,7 @@ func PrepareVerificationFixture(ctx context.Context, source, dir, cache string) 
 		return err
 	}
 	defer func() { err = errors.Join(err, suite.Close()) }()
-	files, err := designeval.ReadModuleSnapshotFromRoot(suite.Name(), suite)
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, suite.Name(), suite)
 	if err != nil {
 		return err
 	}
@@ -190,7 +190,7 @@ func generateFixtureServices(ctx context.Context, dir, cache, suiteVersion strin
 		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	files, err := designeval.ReadModuleSnapshotFromRoot(dir, root)
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, dir, root)
 	if err != nil {
 		return err
 	}

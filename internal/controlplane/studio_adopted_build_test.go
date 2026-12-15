@@ -162,7 +162,7 @@ type Service = beta.Service
 	root, err := os.OpenRoot(repo)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(repo, root)
+	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), repo, root)
 	require.NoError(t, err)
 	generated, err := cp.evaluator.GenerateRepository(t.Context(), root,
 		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)})

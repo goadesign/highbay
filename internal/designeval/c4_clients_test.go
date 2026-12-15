@@ -155,7 +155,7 @@ type Client interface { Recent(redis.Options) (Statement, error) }
 	require.NoError(t, root.WriteFile("services/gateway/clients/ledger/record.go", []byte(
 		"package ledger\n\ntype Statement struct { Label string }\n",
 	), 0o600))
-	live, err := ReadModuleSnapshotFromRoot(dir, root)
+	live, err := ReadModuleSnapshotFromRoot(t.Context(), dir, root)
 	require.NoError(t, err)
 	repeated, err := testEvaluator.Generate(t.Context(), ModuleSnapshot{Files: live})
 	require.NoError(t, err)

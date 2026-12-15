@@ -931,7 +931,9 @@ func (c *Checker) generate(
 			return nil, err
 		}
 	}
-	files, err := designeval.ReadModuleSnapshotFromRoot(filepath.Join(copyRoot, filepath.FromSlash(modulePath)), root)
+	files, err := designeval.ReadModuleSnapshotFromRoot(
+		ctx, filepath.Join(copyRoot, filepath.FromSlash(modulePath)), root,
+	)
 	if _, ok := files["go.mod"]; err == nil && !ok {
 		err = errors.New("it has no go.mod")
 	}

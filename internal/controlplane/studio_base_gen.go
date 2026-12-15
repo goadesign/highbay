@@ -782,7 +782,7 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 			otel.Handle(closeErr)
 		}
 	}()
-	snapFiles, err := designeval.ReadModuleSnapshotFromRoot(modDir, modRoot)
+	snapFiles, err := designeval.ReadModuleSnapshotFromRoot(ctx, modDir, modRoot)
 	if err != nil {
 		return nil, err
 	}

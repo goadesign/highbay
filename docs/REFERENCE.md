@@ -676,9 +676,8 @@ Approval never merges or deploys.
 <a id="hbay-preview"></a>
 ### `highbay preview`
 
-Reads a design module into a snapshot (`go.mod`, `go.sum` and non-test `.go`
-files, never following symlinks; run `go mod tidy` first if `go.sum` is
-missing), evaluates it, and prints the architecture as
+Reads a design module into a snapshot of `go.mod`, `go.sum` and non-test `.go`
+files, evaluates it, and prints the architecture as
 indented JSON to standard output: `system_name`, `declarations`, C4
 `containers` and `edges`, `agent_policies`, `tools`, and `stories` when the
 design declares Stories. For a system, `containers` lists each service,
@@ -688,11 +687,17 @@ finished flow. Then it writes one
 summary line to standard error, such as
 `highbay: "incidents": 14 container(s), 15 boundary edge(s), 1 agent policy(s), 2 tool contract(s)`
 for the [Incidents example](../examples/incidents/README.md).
-It needs no server, no Change Card and no model key. Interrupt and termination
-signals cancel it; it removes its temporary folders before exiting, or names
-one it could not remove. It does not report a system's Areas, Decisions or
-[design evaluation](#design-evaluation) diagnostics.
-[`get_studio_snapshot`](#get_studio_snapshot) returns those details.
+
+Run `go mod tidy` first if `go.sum` is missing. Highbay leaves relative links
+like `tools/format` pointing to `tools/format.sh` in the repository and reads
+only regular files for design inputs, including assets selected by `//go:embed`.
+A link that escapes the module or exposes Go inputs prevents evaluation.
+
+Preview needs no server, Change Card, or model key. Interrupt and termination
+signals cancel the command. It removes its temporary folders before exiting
+and names any folder it could not remove. For a system's Areas, Decisions,
+and [design evaluation](#design-evaluation) diagnostics, call
+[`get_studio_snapshot`](#get_studio_snapshot).
 
 - `-dir <path>`: the module's root, holding `go.mod`, `go.sum` and `design/`
   (default `.`).

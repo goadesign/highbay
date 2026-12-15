@@ -210,7 +210,7 @@ func (c *ControlPlane) generateStudioSliceExternalMocks(
 		}
 		return res, nil
 	}
-	files, err := designeval.ReadModuleSnapshotFromRoot(moduleDir, module)
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, moduleDir, module)
 	if err != nil {
 		span.AddEvent("generation_refused", trace.WithAttributes(attribute.String("reason", "invalid_slice_snapshot")))
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("could not read the local %s slice: %w", serviceKey, err))

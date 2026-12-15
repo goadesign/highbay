@@ -122,7 +122,7 @@ func (c *ControlPlane) checkRepairDesign(
 		return result, new(err.Error())
 	}
 	defer root.Close()
-	files, err := designeval.ReadModuleSnapshotFromRoot(dir, root)
+	files, err := designeval.ReadModuleSnapshotFromRoot(ctx, dir, root)
 	if err != nil {
 		return result, new(err.Error())
 	}

@@ -536,7 +536,7 @@ var _ = Story("starter", func() {
 	root, err := os.OpenRoot(repo)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	starter, err := designeval.ReadModuleSnapshotFromRoot(repo, root)
+	starter, err := designeval.ReadModuleSnapshotFromRoot(t.Context(), repo, root)
 	require.NoError(t, err)
 	generated, err := cp.evaluator.Generate(t.Context(), designeval.ModuleSnapshot{
 		Files: starter, Source: designeval.SourceFromRoot(root),
