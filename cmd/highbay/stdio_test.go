@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -802,7 +803,10 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 					stdioRequest(5, "resources/read", `"uri":"highbay://golden-path"`, protocol.version),
 					stdioRequest(6, "tools/call", `"name":"`+worker.denied+`","arguments":{}`, protocol.version),
 				}
+				const answer = "Use the existing test plan."
+				var questionID string
 				if worker.name == "tester" {
+					questionID = answerStdioTesterQuestion(t, management, state.Record.Owner, answer)
 					requests = append(requests, stdioRequest(4, "tools/call",
 						`"name":"`+worker.assignment+`","arguments":{}`, protocol.version))
 				}
@@ -817,10 +821,10 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 				assert.Contains(t, string(results["3"].Result), "Running Highbay: ")
 				assert.Contains(t, string(results["3"].Result), "highbay://golden-path")
 				if worker.name == "tester" {
-					// The tester's one work read returns its outcome; with no
-					// build started it waits, then reports no work yet.
 					require.Nil(t, results["4"].Error)
 					assert.Contains(t, string(results["4"].Result), `"state":"no_work"`)
+					assert.Contains(t, string(results["4"].Result), questionID)
+					assert.Contains(t, string(results["4"].Result), answer)
 				}
 				assert.Contains(t, string(results["5"].Result), "# Golden Path")
 				assert.Contains(t, string(results["6"].Result), `"isError":true`)
@@ -845,6 +849,35 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 	require.NotNil(t, reply.Error)
 	assert.Contains(t, reply.Error.Message, errWrongProject.Error())
 	assert.Nil(t, session.currentRelay())
+}
+
+// answerStdioTesterQuestion saves a reply for the registered Tester. The
+// pending answer makes an idle work read return through the normal relay
+// without waiting for the assignment deadline.
+func answerStdioTesterQuestion(t *testing.T, server *project.Server, owner, answer string) string {
+	t.Helper()
+	ctx := t.Context()
+	team, err := server.ReadTeam(ctx)
+	require.NoError(t, err)
+	at := slices.IndexFunc(team.Roles, func(role *genhighbay.TeamRoleState) bool {
+		return role.Role == "test_writer"
+	})
+	require.GreaterOrEqual(t, at, 0, "the fixture must register a Tester")
+	tester := team.Roles[at]
+	subject := &genhighbay.PersonQuestionSubject{
+		Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{}),
+	}
+	question, err := server.AskPersonQuestion(ctx, tester.Role, tester.Handle,
+		"Which test plan should I use?", "", subject)
+	require.NoError(t, err)
+	user := controlplane.WithPrincipal(ctx, controlplane.Principal{
+		ID: owner, CallerID: owner, Kind: controlplane.CallerUser,
+	})
+	_, err = server.SendMessage(user, &genhighbay.SendTeamMessagePayload{
+		To: tester.Role, Text: answer, ReplyTo: &question.Message.Seq,
+	}, nil)
+	require.NoError(t, err)
+	return question.QuestionID
 }
 
 // stdioRequest adds the per-request metadata only for the modern MCP wire protocol.
