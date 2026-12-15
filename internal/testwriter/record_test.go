@@ -70,14 +70,26 @@ func TestRecordCommitsTheCheckedTreeOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "checked", runGit(t, repo, "show", recorded+":eval/staged_test.txt"))
 
-	// An unmerged path matches neither side either.
+	// A staged submodule revision still counts when the working copy asks
+	// Git to omit the submodule from diffs.
+	writeFiles(t, wc.Dir(), map[string]string{
+		".gitmodules": "[submodule \"lib\"]\n\tpath = eval/lib\n\tignore = all\n",
+	})
+	runGit(t, wc.Dir(), "update-index", "--add", "--cacheinfo", "160000,"+start+",eval/lib")
+	_, err = Record(t.Context(), snapshotVerdict(t, wc), branch, recorded, "Add the accepted tests")
+	require.ErrorAs(t, err, &refused)
+	assert.Contains(t, refused.Finding.Message, "'eval/lib'")
+	assert.Equal(t, start, runGit(t, wc.Dir(), "rev-parse", ":eval/lib"))
+	assert.Equal(t, recorded, runGit(t, repo, "rev-parse", branch))
+
+	// An unmerged entry counts alongside the staged revision.
 	writeFiles(t, wc.Project(), map[string]string{"eval/conflict_test.txt": "theirs\n"})
 	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(wc.Dir(), "eval/conflict_test.txt"))
 	runGitStdin(t, wc.Dir(), fmt.Sprintf("100644 %s 2\teval/conflict_test.txt\n100644 %s 3\teval/conflict_test.txt\n", blob, blob),
 		"update-index", "--index-info")
 	_, err = Record(t.Context(), snapshotVerdict(t, wc), branch, recorded, "Add the accepted tests")
 	require.ErrorAs(t, err, &refused)
-	assert.Contains(t, refused.Finding.Message, "'eval/conflict_test.txt'")
+	assert.Contains(t, refused.Finding.Message, "'eval/conflict_test.txt' and 1 other path")
 	assert.Equal(t, recorded, runGit(t, repo, "rev-parse", branch))
 }
 

@@ -359,8 +359,7 @@ func replaceIndex(ctx context.Context, wc WorkingCopy, treeish string, withFiles
 // files is refused first with a *stagedOnlyError, changing nothing.
 func resetFilesToHead(ctx context.Context, wc WorkingCopy, files []string) error {
 	return reserveIndex(wc, func() error {
-		raw, err := wc.git(ctx, wc.dir, nil, append([]string{"--literal-pathspecs", "diff-index", "--cached",
-			"--no-renames", "--name-only", "-z", "HEAD", "--"}, files...)...)
+		raw, err := indexChanges(ctx, wc, "HEAD", files...)
 		if err != nil {
 			return err
 		}
@@ -385,11 +384,11 @@ func resetFilesToHead(ctx context.Context, wc WorkingCopy, files []string) error
 // detection is off, so a staged rename keeps both of its paths. Working files
 // are not consulted: they can change at any time.
 func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, treeish string) ([]string, error) {
-	fromHead, err := wc.git(ctx, wc.dir, nil, "diff-index", "--cached", "--no-renames", "--name-only", "-z", "HEAD", "--")
+	fromHead, err := indexChanges(ctx, wc, "HEAD")
 	if err != nil || fromHead == "" {
 		return nil, err
 	}
-	fromTree, err := wc.git(ctx, wc.dir, nil, "diff-index", "--cached", "--no-renames", "--name-only", "-z", treeish, "--")
+	fromTree, err := indexChanges(ctx, wc, treeish)
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +403,19 @@ func stagedOnlyPaths(ctx context.Context, wc WorkingCopy, treeish string) ([]str
 		}
 	}
 	return paths, nil
+}
+
+// indexChanges lists the NUL-separated paths the index changes from treeish.
+// Both ends of a rename and submodule revisions hidden by .gitmodules must
+// count before replacing the index or resetting any of its entries.
+func indexChanges(
+	ctx context.Context, wc WorkingCopy, treeish string, paths ...string,
+) (string, error) {
+	args := []string{
+		"--literal-pathspecs", "diff-index", "--cached", "--no-renames",
+		"--ignore-submodules=none", "--name-only", "-z", treeish, "--",
+	}
+	return wc.git(ctx, wc.dir, nil, append(args, paths...)...)
 }
 
 // stagedOnlyNames names the first path a refusal lists and how many more.

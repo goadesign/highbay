@@ -358,17 +358,23 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 func TestJoinKeepsEntriesStagedBelowGeneratedSideFiles(t *testing.T) {
 	t.Parallel()
 	const child = "eval/AGENTS_QUICKSTART.md/private.txt"
-	repo, _ := newProject(t, map[string]string{"eval/acceptance/a_test.go": "package acceptance // A\n"})
+	const link = "eval/AGENTS_QUICKSTART.md/vendor"
+	repo, _ := newProject(t, map[string]string{
+		"eval/acceptance/a_test.go": "package acceptance // A\n",
+		".gitmodules":               "[submodule \"vendor\"]\n\tpath = " + link + "\n\tignore = all\n",
+	})
 	base := runGit(t, repo, "rev-parse", "HEAD")
 	tw, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), base)
 	require.NoError(t, err)
 	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(tw.Dir(), "eval/acceptance/a_test.go"))
 	runGit(t, tw.Dir(), "update-index", "--add", "--cacheinfo", "100644,"+blob+","+child)
+	runGit(t, tw.Dir(), "update-index", "--add", "--cacheinfo", "160000,"+base+","+link)
 
 	outcome, facts, err := tw.Join(t.Context(), TestsRole, 2, base, "refunds")
 	require.NoError(t, err)
 	require.Equal(t, Refused, outcome)
-	assert.Equal(t, []string{child}, facts.StagedOnly)
+	assert.Equal(t, []string{child, link}, facts.StagedOnly)
+	assert.Equal(t, base, runGit(t, tw.Dir(), "rev-parse", ":"+link))
 	assert.Equal(t, blob, runGit(t, tw.Dir(), "rev-parse", ":"+child))
 	assert.Equal(t, "highbay/tests-1", runGit(t, tw.Dir(), "branch", "--show-current"))
 	assert.Equal(t, base, runGit(t, repo, "rev-parse", "highbay/tests-1"))
