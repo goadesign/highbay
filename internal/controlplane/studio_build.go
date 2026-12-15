@@ -706,15 +706,8 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 				))
 			}
 			if locations != nil {
-				// Equal paths can conceal that an agreed service was removed
-				// and the same directories now qualify for new code.
-				for _, key := range newCode {
-					if !slices.Contains(revision.systemEval.NewServiceCode, key) {
-						return "", nil, genhighbay.MakeDesignChangedOutside(fmt.Errorf(
-							"The agreed implementation for service %q is missing from this project commit. Ask the Architect to refresh the design and propose a revision before building.",
-							key,
-						))
-					}
+				if err := missingAgreedServicesError(revision.systemEval.NewServiceCode, newCode); err != nil {
+					return "", nil, err
 				}
 				if !maps.Equal(locations, resolved) {
 					return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
@@ -742,6 +735,27 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		previous, authored, manifests, agreedAssets, locations, number, generation,
 	)
 	return commit, affected, err
+}
+
+// missingAgreedServicesError distinguishes a removed service from a service
+// the Agreement already reserved as new code. Put the cause and recovery
+// before the names so they survive the saved Build reason's length limit.
+func missingAgreedServicesError(agreedNewCode, newCode []string) error {
+	var missing []string
+	for _, key := range newCode {
+		if !slices.Contains(agreedNewCode, key) {
+			missing = append(missing, key)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	const action = "Ask the Architect to update the draft, refresh the design and propose a revision before building."
+	reason := fmt.Sprintf(
+		"The project commit is missing agreed code for existing services (%d affected). %s The affected services are %s.",
+		len(missing), action, strings.Join(missing, ", "),
+	)
+	return genhighbay.MakeDesignChangedOutside(errors.New(boundReason(reason)))
 }
 
 // carryStudioRuntimeRequirements keeps additive requirements without replacing
