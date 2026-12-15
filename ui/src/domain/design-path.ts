@@ -1,7 +1,7 @@
 // The selected case and branch identify the evaluated trace and diagram to show.
 import type { DesignPosition, WalkPath, WalkPosition } from "./journey";
 import { agreementBlockerPersonText } from "./roles";
-import type { DependencyFloorBlock, StudioAgreementBlocker, StudioChange, StudioDesignDiagnostic, StudioFlow, StudioSnapshot, TraceTick } from "../types";
+import type { StudioAgreementBlocker, StudioChange, StudioDesignDiagnostic, StudioFlow, StudioSnapshot, TraceTick } from "../types";
 
 // startFlow opens a flow at its first authored case, or at its main path.
 export function startFlow(flow: StudioFlow): Extract<WalkPosition, { kind: "flow" }> {
@@ -51,12 +51,9 @@ export function designChecked(snapshot: StudioSnapshot): boolean {
     snapshot.refresh_state === "succeeded_with_diagnostics";
 }
 
-// dependencyUpdateNeeded identifies a design blocked by the Go versions
-// selected for its dependencies. The stage shows the update card in that
-// case, and InspectView lets the card explain the failed check.
-export function dependencyUpdateNeeded(snapshot: StudioSnapshot):
-    snapshot is StudioSnapshot & { dependency_floor_block: DependencyFloorBlock } {
-  return snapshot.dependency_floor_block !== undefined;
+// designUpdateNeeded lets the project update card explain the design check.
+export function designUpdateNeeded(snapshot: Pick<StudioSnapshot, "dependency_floor_block" | "generation_update">): boolean {
+  return snapshot.dependency_floor_block !== undefined || snapshot.generation_update !== undefined;
 }
 
 // generationUpgradeDiagnostic identifies the one-time project update that
@@ -128,7 +125,7 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapsh
     case "compile_error":
       return "The design's Goa source doesn't compile.";
     case "generation_outdated":
-      return "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.";
+      return "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.";
     default:
       return unknownCheckSentence;
   }

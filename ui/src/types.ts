@@ -853,6 +853,7 @@ export interface RepositoryInspection {
   dependency_floor_block?: DependencyFloorBlock;
   dirty: boolean;
   findings: RepositoryFinding[];
+  generation_update?: "manifest" | "inventory";
   main_packages: string[];
   module_path?: string;
   source: "committed_tree" | "working_tree";
@@ -1471,6 +1472,7 @@ export interface StudioSnapshot {
   diagnostics: StudioDesignDiagnostic[];
   embedded_design_changes?: EmbeddedDesignChanges;
   flows: StudioFlow[];
+  generation_update?: "manifest" | "inventory";
   head_commit?: string;
   head_verified: boolean;
   layout_json: string;
@@ -1686,7 +1688,7 @@ export interface TestRepair {
   base_commit: string;
   candidate?: RepairCandidate;
   message?: string;
-  reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock });
+  reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock } | { "type": "generation_outdated"; "value": "manifest" | "inventory" });
   repair_id: string;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
   target_branch: string;
@@ -1925,7 +1927,7 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "prepare_generation_update" | "send_request";
   repository: RepositoryInspection;
 }
 
@@ -8378,6 +8380,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/RepositoryFinding"
         }
       },
+      "generation_update": {
+        "type": "string",
+        "enum": [
+          "manifest",
+          "inventory"
+        ]
+      },
       "main_packages": {
         "type": "array",
         "items": {
@@ -11365,6 +11374,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioFlow"
         }
       },
+      "generation_update": {
+        "type": "string",
+        "enum": [
+          "manifest",
+          "inventory"
+        ]
+      },
       "head_commit": {
         "type": "string"
       },
@@ -12625,6 +12641,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/DependencyFloorBlock"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "generation_outdated"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "manifest",
+                  "inventory"
+                ]
               }
             },
             "additionalProperties": false
@@ -14438,6 +14477,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "wait_for_baseline",
           "fix_tests",
           "prepare_dependency_update",
+          "prepare_generation_update",
           "send_request"
         ]
       },

@@ -102,7 +102,7 @@ func publish(
 			return result, err
 		}
 	}
-	if len(side.next) > 0 || upgrade != nil {
+	if len(side.next) > 0 {
 		if err := writeManifest(stage.dir, ManifestPath, side.next); err != nil {
 			return result, err
 		}

@@ -129,12 +129,16 @@ func (c *ControlPlane) readRepositoryDiff(
 // requireRepairApproval is shared by the owner action and its approval gate.
 // The caller holds the workspace and card locks while checking the exact checkout.
 func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRepairRecord) error {
+	if repair.State == "merging" && repair.GenerationUpdate != nil && repair.Message != "" {
+		return c.requireRepairProjectTip(ctx, repair, repair.Candidate.Commit)
+	}
 	if repair.State != "ready_for_approval" || repair.Candidate == nil ||
 		repair.Candidate.CandidateCheck.State != "passed" || !originalRepairProofComplete(repair.Candidate.OriginalTestProof) {
 		return genhighbay.MakeUnprocessable(errors.New("the repair needs passing candidate tests and a complete original test proof before approval"))
 	}
-	if repair.DependencyFloor != nil && (repair.Candidate.DesignCheck == nil || repair.Candidate.DesignCheck.State != "passed") {
-		return genhighbay.MakeUnprocessable(errors.New("the dependency update needs a passing design check before approval"))
+	if (repair.DependencyFloor != nil || repair.GenerationUpdate != nil) &&
+		(repair.Candidate.DesignCheck == nil || repair.Candidate.DesignCheck.State != "passed") {
+		return genhighbay.MakeUnprocessable(errors.New("the project update needs a passing design check before approval"))
 	}
 	if c.serverCtx.Err() != nil {
 		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
@@ -216,7 +220,7 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 	if err := c.requireRepairProjectTip(ctx, repair, expected); err != nil {
 		return testRepairRecord{}, err
 	}
-	if expected != commit && repair.DependencyFloor != nil {
+	if expected != commit && (repair.DependencyFloor != nil || repair.GenerationUpdate != nil) {
 		block, err := c.committedModuleFloors(ctx, repair.Repo, repair.Prefix, string(commit))
 		if err != nil {
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not confirm the candidate's dependency versions. Try applying the update again."))
@@ -225,8 +229,10 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("the candidate is below the current dependency requirements. Check a new candidate before approving."))
 		}
 	}
-	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
-		return testRepairRecord{}, err
+	if repair.GenerationUpdate == nil {
+		if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
+			return testRepairRecord{}, err
+		}
 	}
 	if expected != commit {
 		if err := c.fastForwardRepair(ctx, repair); err != nil {
@@ -243,7 +249,6 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return testRepairRecord{}, err
 	}
-	repair.State = "merged"
 	c.mu.Lock()
 	err = c.cards.saveAdoption(savedAdoption{
 		BaselineTarget: target,
@@ -252,9 +257,19 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 			Message: new("The selected Go module passed the candidate tests during repair."),
 		},
 	})
-	if err == nil {
-		err = c.cards.saveTestRepair(repair)
+	c.mu.Unlock()
+	if err != nil {
+		return testRepairRecord{}, err
 	}
+	if repair.GenerationUpdate != nil {
+		if err := c.team.Service.WakeAfterGenerationUpdate(ctx, commit); err != nil {
+			otel.Handle(err)
+			return testRepairRecord{}, genhighbay.MakeUnavailable(errors.New("The project update was applied. Highbay could not wake the Architect. Retry the wake from this update."))
+		}
+	}
+	repair.State, repair.Message = "merged", ""
+	c.mu.Lock()
+	err = c.cards.saveTestRepair(repair)
 	c.mu.Unlock()
 	if err != nil {
 		return testRepairRecord{}, err
@@ -369,8 +384,10 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 
 // finishRepairDiscard completes the recorded discard after its check exits.
 func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepairRecord) (testRepairRecord, error) {
-	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
-		return testRepairRecord{}, err
+	if repair.GenerationUpdate == nil {
+		if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
+			return testRepairRecord{}, err
+		}
 	}
 	if err := repair.checkout(c.cards.dir).remove(ctx, "", true); err != nil {
 		return testRepairRecord{}, err

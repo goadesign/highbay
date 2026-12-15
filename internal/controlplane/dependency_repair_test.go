@@ -132,7 +132,7 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	files, err := designeval.ReadModuleSnapshotFromRoot(folder, root)
 	require.NoError(t, err)
-	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
+	generated, _, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	require.NoError(t, err)

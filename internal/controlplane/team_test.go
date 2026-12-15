@@ -225,6 +225,14 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _
 	return f.wakeErr
 }
 
+// WakeAfterGenerationUpdate records the exact applied commit sent to the Architect.
+func (f *teamServiceFixture) WakeAfterGenerationUpdate(_ context.Context, commit genhighbay.RepositoryCommit) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "wake-generation:"+string(commit))
+	return f.wakeErr
+}
+
 // WakeRepositoryMigration records a migration-only notice.
 func (f *teamServiceFixture) WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error {
 	f.mu.Lock()

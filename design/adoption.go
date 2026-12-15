@@ -46,6 +46,12 @@ var DependencyFloorBlock = Type("DependencyFloorBlock", func() {
 	Required("modules")
 })
 
+// GenerationUpdateCause identifies the committed record the update replaces.
+var GenerationUpdateCause = Type("GenerationUpdateCause", String, func() {
+	Description("An older published generation record that Highbay can update in a separate checkout.")
+	Enum("manifest", "inventory")
+})
+
 // RepositoryInspection describes the first-use target as the server observed it.
 var RepositoryInspection = Type("RepositoryInspection", func() {
 	Description("Repository facts Highbay read from the workspace before making any adoption decision.")
@@ -61,6 +67,7 @@ var RepositoryInspection = Type("RepositoryInspection", func() {
 	Attribute("main_packages", ArrayOf(String), "Directories of main packages in this module that the owner can select, relative to the module.")
 	Attribute("findings", ArrayOf(RepositoryFinding), "Observed findings that affect the next step, in inspection order.")
 	Attribute("dependency_floor_block", DependencyFloorBlock, "Selected versions that block design evaluation, when a committed Go module has them.")
+	Attribute("generation_update", GenerationUpdateCause, "Older generation record that blocks design evaluation after dependency requirements are met.")
 	Required("class", "source", "dirty", "main_packages", "findings")
 })
 
@@ -114,7 +121,7 @@ var BaselineCheck = Type("BaselineCheck", func() {
 // WorkspaceNextAction names the one next step Discover offers for the bound workspace.
 var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
 	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.")
-	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request")
+	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request")
 })
 
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.

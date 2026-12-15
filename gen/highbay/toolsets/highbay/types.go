@@ -890,6 +890,9 @@ type (
 		// Selected module versions that prevent Current design from being evaluated at
 		// head_commit.
 		DependencyFloorBlock *DependencyFloorBlock
+		// Older generation record at head_commit that prevents Highbay from evaluating
+		// the design.
+		GenerationUpdate *GenerationUpdateCause
 		// Latest system design evaluation state.
 		RefreshState string
 		// True when the latest draft evaluation failed and the canvas retains the last
@@ -2981,6 +2984,8 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir string
 	}
+	// GenerationUpdateCause is a nested type used by the generated JSON contract.
+	GenerationUpdateCause = string
 	// InitializeProject is a nested type used by the generated JSON contract.
 	InitializeProject = struct {
 	}
@@ -3560,6 +3565,9 @@ type (
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlock
+		// Older generation record that blocks design evaluation after dependency
+		// requirements are met.
+		GenerationUpdate *GenerationUpdateCause
 	}
 	// RepositoryScope is a nested type used by the generated JSON contract.
 	RepositoryScope = struct {

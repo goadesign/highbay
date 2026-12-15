@@ -159,6 +159,25 @@ func TestWakeArchitect(t *testing.T) {
 	}
 }
 
+// TestWakeAfterGenerationUpdate routes the applied commit to the attached Architect.
+func TestWakeAfterGenerationUpdate(t *testing.T) {
+	server, fakes := teamServer(t)
+	record, _ := server.currentTeam()
+	handle := teamName("guide", record.ID)
+	fakes.chorus.set(func(view *genchorus.SwarmView) {
+		view.Agents = []*genchorus.Agent{{Handle: handle, WatchingOnThisServer: true}}
+	})
+	observeChorus(t, server, fakes)
+	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
+	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit))
+	assert.Empty(t, fakes.core.runs)
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 1)
+	assert.Equal(t, "service", posts[0].Kind)
+	assert.Contains(t, posts[0].Text, "@"+handle+" Highbay applied the checked project update at commit `"+string(commit)+"`.")
+	assert.Contains(t, posts[0].Text, "call update_draft and then refresh_story")
+}
+
 // TestReplaceArchitectRecoversUnopenedBrief proves the replacement receives
 // the previously launched request only while it remains unopened.
 func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {

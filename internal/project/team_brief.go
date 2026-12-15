@@ -24,6 +24,8 @@ func (key launchTaskKey) String() string {
 		return base + ":" + key.UpdateID
 	case controlplane.ArchitectMigration:
 		return base + ":" + string(key.StartingCommit)
+	case controlplane.ArchitectGenerationUpdate:
+		return string(key.Kind) + ":" + string(key.StartingCommit)
 	default:
 		return ""
 	}
@@ -35,6 +37,14 @@ func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *g
 	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
 		Kind: controlplane.ArchitectBrief, ChangeID: changeID,
 	}, adoption)
+	return err
+}
+
+// WakeAfterGenerationUpdate tells the Architect which checked commit Highbay applied.
+func (s *Server) WakeAfterGenerationUpdate(ctx context.Context, commit genhighbay.RepositoryCommit) error {
+	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
+		Kind: controlplane.ArchitectGenerationUpdate, StartingCommit: commit,
+	}, nil)
 	return err
 }
 
@@ -88,6 +98,9 @@ func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.W
 	case controlplane.ArchitectMigration:
 		notice := "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it."
 		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
+	case controlplane.ArchitectGenerationUpdate:
+		notice := fmt.Sprintf("Highbay applied the checked project update at commit `%s`. If a design draft was waiting on the update, call update_draft and then refresh_story to continue that draft.", work.StartingCommit)
+		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	default:
 		return roleTask{}, ""
 	}
@@ -102,6 +115,10 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 	key := launchTaskKey{Kind: controlplane.ArchitectTaskKind(kind)}
 	if key.Kind == controlplane.ArchitectBrief {
 		key.ChangeID = identity
+		return key
+	}
+	if key.Kind == controlplane.ArchitectGenerationUpdate {
+		key.StartingCommit = genhighbay.RepositoryCommit(identity)
 		return key
 	}
 	separator := strings.LastIndexByte(identity, ':')

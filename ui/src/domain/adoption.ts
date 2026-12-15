@@ -49,7 +49,8 @@ export function isUnsupportedRepository(adoption: WorkspaceAdoption | undefined)
 
 // adoptionBlocksStart reports whether repository blockers prevent starting design.
 export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): boolean {
-  return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
+  return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" ||
+    adoption?.next_action === "prepare_generation_update";
 }
 
 // isGoRepositoryClass reports whether cls is one of the existing Go module classes.
@@ -137,6 +138,8 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
       return { variant: "destructive", label: "Action needed" };
     case "prepare_dependency_update":
       return { variant: "warning", label: "Dependency update needed" };
+    case "prepare_generation_update":
+      return { variant: "warning", label: "Project update needed" };
     case "fix_tests":
       return { variant: "destructive", label: "Baseline failed" };
     case "wait_for_baseline":
@@ -303,6 +306,7 @@ export function deliveryRowLabel(
       if (repairLabel !== undefined) return repairLabel;
       if (adoption?.next_action === "fix_tests") return "Fix baseline tests";
       if (adoption?.next_action === "prepare_dependency_update") return "Update design dependencies";
+      if (adoption?.next_action === "prepare_generation_update") return "Update this project";
       if (adoption?.next_action === "resolve_findings") return "Action needed";
       return "Waiting for baseline";
     }

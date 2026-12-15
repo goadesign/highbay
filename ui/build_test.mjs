@@ -13718,7 +13718,7 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   });
   assert.equal(outdated.lead, null);
   assert.deepEqual([...outdated.lines], [
-    "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.",
+    "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.",
   ]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);

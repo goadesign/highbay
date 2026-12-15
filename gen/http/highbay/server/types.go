@@ -488,7 +488,7 @@ type ApproveLegacyCleanupRequestBody struct {
 // StartTestRepairRequestBody is the type of the "highbay" service
 // "start_test_repair" endpoint HTTP request body.
 type StartTestRepairRequestBody struct {
-	// Current commit shown with the failed baseline or dependency floor block.
+	// Current commit shown with the failed baseline or design update offer.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 }
 
@@ -3294,6 +3294,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
+	// Older generation record at head_commit that prevents Highbay from evaluating
+	// the design.
+	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState string `form:"refresh_state" json:"refresh_state" xml:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -14332,6 +14335,9 @@ type RepositoryInspectionResponseBody struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
+	// Older generation record that blocks design evaluation after dependency
+	// requirements are met.
+	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 }
 
 // RepositoryFindingResponseBody is used to define fields on response body
@@ -25293,9 +25299,10 @@ func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
 
 // RepairReasonResponseBody holds exactly one of its branch values.
 type RepairReasonResponseBody struct {
-	kind            RepairReasonResponseBodyKind
-	failedBaseline  *BaselineCheckResponseBody
-	dependencyFloor *DependencyFloorBlockResponseBody
+	kind               RepairReasonResponseBodyKind
+	failedBaseline     *BaselineCheckResponseBody
+	dependencyFloor    *DependencyFloorBlockResponseBody
+	generationOutdated string
 }
 
 // RepairReasonResponseBodyKind records which RepairReasonResponseBody branch is selected.
@@ -25306,6 +25313,8 @@ const (
 	RepairReasonResponseBodyKindFailedBaseline RepairReasonResponseBodyKind = "failed_baseline"
 	// RepairReasonResponseBodyKindDependencyFloor identifies the dependency_floor branch.
 	RepairReasonResponseBodyKindDependencyFloor RepairReasonResponseBodyKind = "dependency_floor"
+	// RepairReasonResponseBodyKindGenerationOutdated identifies the generation_outdated branch.
+	RepairReasonResponseBodyKindGenerationOutdated RepairReasonResponseBodyKind = "generation_outdated"
 )
 
 // Kind returns the selected branch.
@@ -25361,6 +25370,30 @@ func (u *RepairReasonResponseBody) SetDependencyFloor(v *DependencyFloorBlockRes
 	}
 }
 
+// NewRepairReasonResponseBodyGenerationOutdated constructs RepairReasonResponseBody with the generation_outdated branch set.
+func NewRepairReasonResponseBodyGenerationOutdated(v string) RepairReasonResponseBody {
+	return RepairReasonResponseBody{
+		kind:               RepairReasonResponseBodyKindGenerationOutdated,
+		generationOutdated: v,
+	}
+}
+
+// AsGenerationOutdated returns the value when the generation_outdated branch is selected.
+func (u RepairReasonResponseBody) AsGenerationOutdated() (_ string, ok bool) {
+	if u.kind != RepairReasonResponseBodyKindGenerationOutdated {
+		return
+	}
+	return u.generationOutdated, true
+}
+
+// SetGenerationOutdated selects the generation_outdated branch and stores v.
+func (u *RepairReasonResponseBody) SetGenerationOutdated(v string) {
+	*u = RepairReasonResponseBody{
+		kind:               RepairReasonResponseBodyKindGenerationOutdated,
+		generationOutdated: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u RepairReasonResponseBody) Validate() error {
 	_, err := u.Value()
@@ -25375,6 +25408,7 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
+			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	case RepairReasonResponseBodyKindFailedBaseline:
 		if u.failedBaseline == nil {
@@ -25386,10 +25420,13 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
 		}
 		return u.dependencyFloor, nil
+	case RepairReasonResponseBodyKindGenerationOutdated:
+		return u.generationOutdated, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
+			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 }
@@ -25437,6 +25474,12 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetDependencyFloor(v)
+	case string(RepairReasonResponseBodyKindGenerationOutdated):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetGenerationOutdated(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "RepairReasonResponseBody")
@@ -25444,6 +25487,7 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
+			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 	return nil
@@ -34167,6 +34211,13 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
 			body.Reason = u
+		case "generation_outdated":
+			actual, _ := res.Reason.AsGenerationOutdated()
+			obj := string(actual)
+
+			u := body.Reason
+			u.SetGenerationOutdated((string)(obj))
+			body.Reason = u
 		}
 	}
 	return body
@@ -34227,6 +34278,13 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 			}
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			body.Reason = u
+		case "generation_outdated":
+			actual, _ := res.Reason.AsGenerationOutdated()
+			obj := string(actual)
+
+			u := body.Reason
+			u.SetGenerationOutdated((string)(obj))
 			body.Reason = u
 		}
 	}
@@ -34289,6 +34347,13 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
 			body.Reason = u
+		case "generation_outdated":
+			actual, _ := res.Reason.AsGenerationOutdated()
+			obj := string(actual)
+
+			u := body.Reason
+			u.SetGenerationOutdated((string)(obj))
+			body.Reason = u
 		}
 	}
 	return body
@@ -34336,6 +34401,13 @@ func NewGetTestRepairAssignmentResponseBody(res *highbay.TestRepairAssignment) *
 			}
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			body.Reason = u
+		case "generation_outdated":
+			actual, _ := res.Reason.AsGenerationOutdated()
+			obj := string(actual)
+
+			u := body.Reason
+			u.SetGenerationOutdated((string)(obj))
 			body.Reason = u
 		}
 	}
@@ -36058,6 +36130,10 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		SkepticStatus:       res.SkepticStatus,
 		ComparedWith:        res.ComparedWith,
 		BaseCommit:          res.BaseCommit,
+	}
+	if res.GenerationUpdate != nil {
+		generationUpdate := string(*res.GenerationUpdate)
+		body.GenerationUpdate = &generationUpdate
 	}
 	if res.BasedOn != nil {
 		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))

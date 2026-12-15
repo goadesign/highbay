@@ -1831,7 +1831,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-diff: Read one page from the saved diff of the exact checked cleanup candidate.`)
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-assignment: Read the isolated module and current results assigned to the authenticated cleanup worker.`)
 	fmt.Fprintln(os.Stderr, `    check-legacy-cleanup: Check a worker's clean commit of retired-file deletions. Highbay runs the selected module tests and the accepted migration Story on that exact commit.`)
-	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for a failed baseline or a dependency floor block. Highbay observes the reason at the current commit and prepares a separate copy.`)
+	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for failed baseline tests, incompatible dependencies, or an older generation record. Highbay observes the reason at the selected commit and prepares a separate copy.`)
 	fmt.Fprintln(os.Stderr, `    approve-test-repair: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
 	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and remove its isolated copy. The project branch and any saved feature request are preserved.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-diff: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair and commit so a page from a replaced candidate is refused.`)
@@ -3142,7 +3142,7 @@ func highbayStartTestRepairUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Start an isolated repair for a failed baseline or a dependency floor block. Highbay observes the reason at the current commit and prepares a separate copy.`)
+	fmt.Fprintln(os.Stderr, `Start an isolated repair for failed baseline tests, incompatible dependencies, or an older generation record. Highbay observes the reason at the selected commit and prepares a separate copy.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

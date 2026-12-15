@@ -80,6 +80,11 @@ observed repository class, module path, commit, and any readiness findings:
   example, the update shows the owning declaration and the Architect can
   correct the example in the same branch. Review the diff, design check,
   and test results before choosing **Approve and merge**.
+- If an earlier Highbay generated the project, select **Prepare project
+  update** in **Discover** or **Current design**. Highbay regenerates and
+  checks the project on an isolated branch. Review the diff and check results,
+  then select **Approve and apply update**. Highbay applies the checked commit
+  and wakes the Architect so it can continue any draft that was waiting on it.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
   the observed commit inside the project server. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request

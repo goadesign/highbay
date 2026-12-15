@@ -1022,6 +1022,9 @@ type (
 		// Selected module versions that prevent Current design from being evaluated at
 		// head_commit.
 		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+		// Older generation record at head_commit that prevents Highbay from evaluating
+		// the design.
+		GenerationUpdate *GenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 		// Latest system design evaluation state.
 		RefreshState *string `json:"refresh_state"`
 		// True when the latest draft evaluation failed and the canvas retains the last
@@ -3608,6 +3611,11 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir *string `json:"package_dir"`
 	}
+	// GenerationUpdateCauseTransport is the internal JSON transport type for GenerationUpdateCauseTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GenerationUpdateCauseTransport string
 	// InitializeProjectTransport is the internal JSON transport type for InitializeProjectTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4355,6 +4363,9 @@ type (
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+		// Older generation record that blocks design evaluation after dependency
+		// requirements are met.
+		GenerationUpdate *GenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 	}
 	// RepositoryScopeTransport is the internal JSON transport type for RepositoryScopeTransport.
 	// It lives in the toolset-local http package and is used only for JSON

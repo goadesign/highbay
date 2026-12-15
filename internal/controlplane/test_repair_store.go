@@ -17,17 +17,18 @@ import (
 // testRepairRecord keeps the branch, starting evidence, and exact candidate
 // together. The current checkout's ability to merge is derived on each read.
 type testRepairRecord struct {
-	ID              genhighbay.TestRepairID          `json:"id"`
-	Target          adoptionTarget                   `json:"target"`
-	Baseline        *genhighbay.BaselineCheck        `json:"baseline,omitempty"`
-	DependencyFloor *genhighbay.DependencyFloorBlock `json:"dependency_floor,omitempty"`
-	Repo            string                           `json:"repo"`
-	Prefix          string                           `json:"prefix"`
-	TargetRef       string                           `json:"target_ref"`
-	State           genhighbay.TestRepairState       `json:"state"`
-	Message         string                           `json:"message,omitempty"`
-	Candidate       *genhighbay.RepairCandidate      `json:"candidate,omitempty"`
-	DesignOutput    *string                          `json:"design_output,omitempty"`
+	ID               genhighbay.TestRepairID           `json:"id"`
+	Target           adoptionTarget                    `json:"target"`
+	Baseline         *genhighbay.BaselineCheck         `json:"baseline,omitempty"`
+	DependencyFloor  *genhighbay.DependencyFloorBlock  `json:"dependency_floor,omitempty"`
+	GenerationUpdate *genhighbay.GenerationUpdateCause `json:"generation_update,omitempty"`
+	Repo             string                            `json:"repo"`
+	Prefix           string                            `json:"prefix"`
+	TargetRef        string                            `json:"target_ref"`
+	State            genhighbay.TestRepairState        `json:"state"`
+	Message          string                            `json:"message,omitempty"`
+	Candidate        *genhighbay.RepairCandidate       `json:"candidate,omitempty"`
+	DesignOutput     *string                           `json:"design_output,omitempty"`
 }
 
 const testRepairFile = "test-repair.json"
@@ -114,7 +115,13 @@ func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 // validateStartingPoint requires exactly one complete reason. Previously
 // saved baseline repairs already contain every field for that variant.
 func (repair testRepairRecord) validateStartingPoint() error {
-	if (repair.Baseline == nil) == (repair.DependencyFloor == nil) {
+	reasons := 0
+	for _, present := range []bool{repair.Baseline != nil, repair.DependencyFloor != nil, repair.GenerationUpdate != nil} {
+		if present {
+			reasons++
+		}
+	}
+	if reasons != 1 {
 		return errors.New("saved repair must have one starting reason")
 	}
 	if b := repair.Baseline; b != nil {
@@ -124,6 +131,9 @@ func (repair testRepairRecord) validateStartingPoint() error {
 		}
 		return nil
 	}
+	if repair.GenerationUpdate != nil {
+		return genhighbay.ValidateGenerationUpdateCauseValue(*repair.GenerationUpdate)
+	}
 	return genhighbay.ValidateDependencyFloorBlockValue(repair.DependencyFloor)
 }
 
@@ -132,7 +142,26 @@ func (repair testRepairRecord) reason() genhighbay.RepairReason {
 	if repair.Baseline != nil {
 		return genhighbay.NewRepairReasonFailedBaseline(repair.Baseline)
 	}
+	if repair.GenerationUpdate != nil {
+		return genhighbay.NewRepairReasonGenerationOutdated(*repair.GenerationUpdate)
+	}
 	return genhighbay.NewRepairReasonDependencyFloor(repair.DependencyFloor)
+}
+
+// withCandidateCheck binds both repair paths to the same checked commit and diff.
+func (repair testRepairRecord) withCandidateCheck(
+	commit genhighbay.RepositoryCommit, changes []*genhighbay.RepairFileChange,
+) testRepairRecord {
+	repair.State, repair.Message = "checking", ""
+	repair.DesignOutput = nil
+	repair.Candidate = &genhighbay.RepairCandidate{
+		Commit: commit, ChangedFiles: changes,
+		CandidateCheck: &genhighbay.RepairCheck{
+			OpID: newOperationID(), State: "running",
+			FailedPackages: []*genhighbay.TestPackageFailure{}, BuildFailedPackages: []string{},
+		},
+	}
+	return repair
 }
 
 // workerHandle names a credential for this attempt alone. It fits Chorus's

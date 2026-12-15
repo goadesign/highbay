@@ -7684,7 +7684,7 @@ paths:
             tags:
                 - highbay
             summary: start_test_repair highbay
-            description: Start an isolated repair for a failed baseline or a dependency floor block. Highbay observes the reason at the current commit and prepares a separate copy.
+            description: Start an isolated repair for failed baseline tests, incompatible dependencies, or an older generation record. Highbay observes the reason at the selected commit and prepares a separate copy.
             operationId: highbay#start_test_repair
             parameters:
                 - name: start_test_repair_request_body
@@ -7732,7 +7732,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The current repository has no failed baseline or supported dependency floor update to repair.'
+                    description: 'unprocessable: The selected commit has no failed baseline or supported design update to repair.'
                     schema:
                         $ref: '#/definitions/HighbayStartTestRepairUnprocessableResponseBody'
                     examples:
@@ -7744,7 +7744,7 @@ paths:
                             temporary: false
                             timeout: false
                 "501":
-                    description: 'not_implemented: The project server has no configured check runner.'
+                    description: 'not_implemented: The server lacks a check runner or the exact module version needed for generation.'
                     schema:
                         $ref: '#/definitions/HighbayStartTestRepairNotImplementedResponseBody'
                     examples:
@@ -9226,7 +9226,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: fix_tests
+                next_action: prepare_generation_update
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9255,6 +9255,7 @@ definitions:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
+                    generation_update: manifest
                     main_packages:
                         - Ex ea molestiae.
                         - Ducimus non quis.
@@ -9859,7 +9860,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: fix_tests
+                next_action: prepare_generation_update
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9888,6 +9889,7 @@ definitions:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
+                    generation_update: manifest
                     main_packages:
                         - Ex ea molestiae.
                         - Ducimus non quis.
@@ -10279,7 +10281,7 @@ definitions:
             action:
                 type: string
                 description: The workspace next step from the brief's adoption.
-                example: fix_tests
+                example: prepare_generation_update
                 enum:
                     - write_request
                     - resolve_findings
@@ -10287,10 +10289,11 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
+                    - prepare_generation_update
                     - send_request
         description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
         example:
-            action: fix_tests
+            action: prepare_generation_update
         required:
             - action
     BrowserSession:
@@ -40083,7 +40086,7 @@ definitions:
         properties:
             commit:
                 type: string
-                description: Current commit shown with the failed baseline or dependency floor block.
+                description: Current commit shown with the failed baseline or design update offer.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
         example:
@@ -51739,6 +51742,13 @@ definitions:
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
+            generation_update:
+                type: string
+                description: Older generation record that blocks design evaluation after dependency requirements are met.
+                example: manifest
+                enum:
+                    - manifest
+                    - inventory
             main_packages:
                 type: array
                 items:
@@ -51788,6 +51798,7 @@ definitions:
                   detail: Dolores dolorem nesciunt dicta.
                   severity: info
                   title: Labore sed voluptatum et.
+            generation_update: manifest
             main_packages:
                 - Ex ea molestiae.
                 - Ducimus non quis.
@@ -66527,6 +66538,13 @@ definitions:
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
+            generation_update:
+                type: string
+                description: Older generation record at head_commit that prevents Highbay from evaluating the design.
+                example: manifest
+                enum:
+                    - manifest
+                    - inventory
             head_commit:
                 type: string
                 description: Repository HEAD commit when subject_kind is repository_head.
@@ -69889,6 +69907,7 @@ definitions:
                       when: Fuga rerum eius id incidunt et.
                   story: yro
                   title: Ex corrupti.
+            generation_update: manifest
             head_commit: Iure est et praesentium ipsam aut adipisci.
             head_verified: false
             layout_json: Aspernatur suscipit suscipit.
@@ -73835,6 +73854,20 @@ definitions:
                       required:
                         - type
                         - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - generation_outdated
+                        value:
+                            type: string
+                            enum:
+                                - manifest
+                                - inventory
+                      required:
+                        - type
+                        - value
             repair_id:
                 type: string
                 description: Identifier for reading the diff, approving, or discarding this repair.
@@ -73988,18 +74021,8 @@ definitions:
                 type: object
                 description: The starting evidence the server observed for the repair.
                 example:
-                    type: dependency_floor
-                    value:
-                        modules:
-                            - floor: cs1
-                              module: "35"
-                              resolved_version: o
-                            - floor: cs1
-                              module: "35"
-                              resolved_version: o
-                            - floor: cs1
-                              module: "35"
-                              resolved_version: o
+                    type: generation_outdated
+                    value: manifest
                 anyOf:
                     - type: object
                       properties:
@@ -74023,6 +74046,20 @@ definitions:
                       required:
                         - type
                         - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - generation_outdated
+                        value:
+                            type: string
+                            enum:
+                                - manifest
+                                - inventory
+                      required:
+                        - type
+                        - value
         description: The isolated working copy, starting evidence, and check progress of the repair assigned to this worker.
         example:
             branch: Nihil soluta enim veritatis illo laborum nihil.
@@ -74040,18 +74077,8 @@ definitions:
                     state: setup_failed
                 state: ready_for_approval
             reason:
-                type: dependency_floor
-                value:
-                    modules:
-                        - floor: cs1
-                          module: "35"
-                          resolved_version: o
-                        - floor: cs1
-                          module: "35"
-                          resolved_version: o
-                        - floor: cs1
-                          module: "35"
-                          resolved_version: o
+                type: generation_outdated
+                value: manifest
         required:
             - folder
             - branch
@@ -84120,7 +84147,7 @@ definitions:
             next_action:
                 type: string
                 description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                example: fix_tests
+                example: prepare_generation_update
                 enum:
                     - write_request
                     - resolve_findings
@@ -84128,6 +84155,7 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
+                    - prepare_generation_update
                     - send_request
             repository:
                 $ref: '#/definitions/RepositoryInspection'
@@ -84139,7 +84167,7 @@ definitions:
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
                 state: interrupted
-            next_action: fix_tests
+            next_action: prepare_generation_update
             repository:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -84168,6 +84196,7 @@ definitions:
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
+                generation_update: manifest
                 main_packages:
                     - Ex ea molestiae.
                     - Ducimus non quis.
@@ -85208,7 +85237,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: fix_tests
+                next_action: prepare_generation_update
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -85237,6 +85266,7 @@ definitions:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
+                    generation_update: manifest
                     main_packages:
                         - Ex ea molestiae.
                         - Ducimus non quis.

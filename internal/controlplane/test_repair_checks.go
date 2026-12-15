@@ -32,9 +32,9 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	candidate := *repair.Candidate
 	var verifyDesign func(context.Context, string) error
 	var designOutput *string
-	if repair.DependencyFloor != nil {
+	if repair.DependencyFloor != nil || repair.GenerationUpdate != nil {
 		verifyDesign = func(ctx context.Context, root string) error {
-			candidate.DesignCheck, designOutput = c.checkDependencyRepairDesign(ctx, repair, root)
+			candidate.DesignCheck, designOutput = c.checkRepairDesign(ctx, repair, root)
 			if candidate.DesignCheck.State == "failed" {
 				return errors.New(candidate.DesignCheck.Message)
 			}
@@ -105,9 +105,9 @@ func (c *ControlPlane) runRepairCheck(
 	return check
 }
 
-// checkDependencyRepairDesign evaluates the candidate and regenerates only
+// checkRepairDesign evaluates the candidate and regenerates only
 // inside its exported copy. A mismatch means the diff has stale generated code.
-func (c *ControlPlane) checkDependencyRepairDesign(
+func (c *ControlPlane) checkRepairDesign(
 	ctx context.Context, repair testRepairRecord, dir string,
 ) (*genhighbay.RepairDesignCheck, *string) {
 	result := &genhighbay.RepairDesignCheck{State: "failed", ExampleLocations: []*genhighbay.RepairExampleLocation{}}
@@ -122,6 +122,14 @@ func (c *ControlPlane) checkDependencyRepairDesign(
 		return result, new(err.Error())
 	}
 	defer root.Close()
+	if repair.GenerationUpdate != nil && *repair.GenerationUpdate == "manifest" {
+		previous, found, err := readGitBlob(ctx, repair.Repo, string(repair.Target.Commit), prefix+genpublish.ManifestPath)
+		archive, archiveErr := root.ReadFile(genpublish.LegacyManifestArchivePath)
+		if err != nil || !found || archiveErr != nil || !bytes.Equal(archive, previous) {
+			result.Message = "The project update must keep the original generation record."
+			return result, nil
+		}
+	}
 	files, err := designeval.ReadModuleSnapshotFromRoot(dir, root)
 	if err != nil {
 		return result, new(err.Error())
@@ -136,10 +144,10 @@ func (c *ControlPlane) checkDependencyRepairDesign(
 	}
 	manifests := map[string]string{"go.mod": files["go.mod"], "go.sum": files["go.sum"]}
 	if _, err := c.evaluateSystemAt(ctx, repair.Repo, prefix, commit, "", authored, manifests); err != nil {
-		result.Message = "The updated dependencies could not evaluate this design."
+		result.Message = "Highbay could not evaluate the updated design."
 		output := designeval.GenerationDiagnostic(err)
 		result.ExampleLocations = repairExampleLocations(output, repair.Target.Module, authored)
-		if len(result.ExampleLocations) > 0 {
+		if repair.DependencyFloor != nil && len(result.ExampleLocations) > 0 {
 			result.Message = "Goa rejected examples in the candidate's design. The Architect can correct them in this update."
 		}
 		return result, &output

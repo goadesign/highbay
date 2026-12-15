@@ -729,7 +729,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		require.Equal(t, started.OpID, result.OpID)
 		require.Equal(t, storyRefreshStateFailed, result.State)
 		require.NotNil(t, result.Diagnostic)
-		assert.Contains(t, *result.Diagnostic, "Run highbay gen in the project folder once")
+		assert.Contains(t, *result.Diagnostic, "Highbay prepares a checked update")
 		assert.Contains(t, *result.Diagnostic, "call update_draft and refresh_story")
 	})
 
@@ -760,7 +760,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
 		require.Equal(t, started.OpID, result.OpID)
 		require.Equal(t, storyRefreshStateFailed, result.State)
-		assert.Contains(t, derefStr(result.Diagnostic), "Tell the person to run the command and commit it. Do not run it yourself.")
+		assert.Contains(t, derefStr(result.Diagnostic), "Wait for Highbay to wake you after the update is applied")
 		assert.Contains(t, derefStr(result.Diagnostic), "call update_draft and refresh_story")
 		proposal, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerSkeptic),
 			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})

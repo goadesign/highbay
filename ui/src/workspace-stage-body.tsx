@@ -14,7 +14,7 @@ import {
   WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions,
 } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
-import { DependencyUpdate } from "./features/project/adoption-panel";
+import { ProjectDesignUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
 import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
@@ -36,7 +36,7 @@ import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domai
 import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
-import { dependencyUpdateNeeded, designChangePosition } from "./domain/design-path";
+import { designChangePosition, designUpdateNeeded } from "./domain/design-path";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -185,7 +185,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const adoptionLeadsHome = activeRepair !== undefined || workspaceMigration !== undefined ||
     (workspaceAdoption !== undefined &&
       (workspaceAdoption.next_action === "resolve_findings" || workspaceAdoption.next_action === "fix_tests" ||
-        workspaceAdoption.next_action === "prepare_dependency_update"));
+        workspaceAdoption.next_action === "prepare_dependency_update" ||
+        workspaceAdoption.next_action === "prepare_generation_update"));
   const renderAdoptionPanel = (primaryBaselineAction: boolean, options?: AdoptionCardsOptions, showMigration = true) => {
     const migrationForCard = showMigration ? workspaceMigration : undefined;
     if (!showAdoptionPanel && activeRepair === undefined && migrationForCard === undefined) return undefined;
@@ -341,10 +342,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
 
   if (address.kind === "project-design") {
     const head = mergedDesign?.head_commit;
-    const dependencyNotice = mergedDesign === null || !dependencyUpdateNeeded(mergedDesign)
-      ? undefined : activeRepair?.reason.type === "dependency_floor"
+    const designNotice = activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
+        (head === activeRepair.base_commit || head === activeRepair.candidate?.commit)
       ? renderAdoptionPanel(false, undefined, false)
-      : <DependencyUpdate block={mergedDesign.dependency_floor_block} disabled={disabled || mergedDesign.stale}
+      : mergedDesign === null || !designUpdateNeeded(mergedDesign)
+      ? undefined
+      : <ProjectDesignUpdate block={mergedDesign.dependency_floor_block} disabled={disabled || mergedDesign.stale}
           starting={adoption.state.repairPending === "start"} error={adoption.state.repairError}
           onPrepare={head === undefined || activeRepair !== undefined
             ? undefined : () => void adoption.startTestRepair(head)} />;
@@ -355,7 +358,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         position={address.design}
         subject={undefined}
         onNavigate={onNavigate}
-        designNotices={dependencyNotice}
+        designNotices={designNotice}
         onResolveLanding={onReplaceNavigate}
         layout={disabled || mergedDesign.stale ? undefined : {
           draft: companion.diagramLayoutDraft,

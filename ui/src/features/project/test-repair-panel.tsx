@@ -146,6 +146,7 @@ export function TestRepairPanel({
   const confirmID = useId();
   const status = repairStatusSummary(repair);
   const dependencyUpdate = repair.reason.type === "dependency_floor";
+  const generationUpdate = repair.reason.type === "generation_outdated";
   const baseShort = shortCommit(repair.base_commit);
   const candidate = repair.candidate;
   const candidateShort = shortCommit(candidate?.commit);
@@ -155,7 +156,8 @@ export function TestRepairPanel({
   const confirmKey = repairConfirmationKey(repair);
   const needsConfirmation = candidate !== undefined && requiresDeliberateRepairConfirmation(candidate);
   const confirmed = confirmKey !== null && confirmedKey === confirmKey;
-  const canApproveNow = repair.state === "ready_for_approval" &&
+  const retryWake = generationUpdate && repair.state === "merging" && repair.message !== undefined;
+  const canApproveNow = (repair.state === "ready_for_approval" || retryWake) &&
     repair.approval.type === "available" &&
     candidate !== undefined;
   const showUnavailableReason = repair.state === "ready_for_approval" &&
@@ -179,7 +181,7 @@ export function TestRepairPanel({
     >
       <header className="adoption-head">
         <div className="adoption-title">
-          <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : "Baseline test repair"}</h2>
+          <h2 id={headingID}>{dependencyUpdate ? "Dependency update" : generationUpdate ? "Project update" : "Baseline test repair"}</h2>
           <div className="adoption-meta">
             <span>Branch <code>{repair.target_branch}</code></span>
             {baseShort === undefined ? null : <span>Base <code>{baseShort}</code></span>}
@@ -333,7 +335,7 @@ export function TestRepairPanel({
         </div>
       ) : null}
 
-      {canApproveNow && needsConfirmation && confirmKey !== null ? (
+      {canApproveNow && !retryWake && needsConfirmation && confirmKey !== null ? (
         <label className="repair-confirm" htmlFor={confirmID}>
           <Checkbox
             id={confirmID}
@@ -353,10 +355,12 @@ export function TestRepairPanel({
         <div className="adoption-actions">
           <Button
             variant="primary"
-            disabled={busy || (needsConfirmation && !confirmed)}
+            disabled={busy || (!retryWake && needsConfirmation && !confirmed)}
             onClick={() => onApprove(repair.repair_id, candidate.commit)}
           >
-            {pending === "approve" ? "Merging fix…" : "Approve and merge fix"}
+            {retryWake ? "Retry waking the Architect" : generationUpdate
+              ? pending === "approve" ? "Applying update…" : "Approve and apply update"
+              : pending === "approve" ? "Merging fix…" : "Approve and merge fix"}
           </Button>
           {showDiscard ? (
             <Button

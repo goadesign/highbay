@@ -673,7 +673,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: fix_tests
+                                    next_action: prepare_generation_update
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -702,6 +702,7 @@ paths:
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
+                                        generation_update: manifest
                                         main_packages:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
@@ -1655,7 +1656,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: fix_tests
+                                    next_action: prepare_generation_update
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -1684,6 +1685,7 @@ paths:
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
+                                        generation_update: manifest
                                         main_packages:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
@@ -10811,7 +10813,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: fix_tests
+                                    next_action: prepare_generation_update
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -10840,6 +10842,7 @@ paths:
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
+                                        generation_update: manifest
                                         main_packages:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
@@ -17843,7 +17846,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: fix_tests
+                                    next_action: prepare_generation_update
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -17872,6 +17875,7 @@ paths:
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
+                                        generation_update: manifest
                                         main_packages:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
@@ -18207,7 +18211,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: fix_tests
+                                    next_action: prepare_generation_update
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -18236,6 +18240,7 @@ paths:
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
+                                        generation_update: manifest
                                         main_packages:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
@@ -27399,7 +27404,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: fix_tests
+                                    next_action: prepare_generation_update
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -27428,6 +27433,7 @@ paths:
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
+                                        generation_update: manifest
                                         main_packages:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
@@ -39150,6 +39156,7 @@ paths:
                                           when: Fuga rerum eius id incidunt et.
                                       story: yro
                                       title: Ex corrupti.
+                                generation_update: manifest
                                 head_commit: Iure est et praesentium ipsam aut adipisci.
                                 head_verified: false
                                 layout_json: Aspernatur suscipit suscipit.
@@ -44111,18 +44118,8 @@ paths:
                                         state: setup_failed
                                     state: ready_for_approval
                                 reason:
-                                    type: dependency_floor
-                                    value:
-                                        modules:
-                                            - floor: cs1
-                                              module: "35"
-                                              resolved_version: o
-                                            - floor: cs1
-                                              module: "35"
-                                              resolved_version: o
-                                            - floor: cs1
-                                              module: "35"
-                                              resolved_version: o
+                                    type: generation_outdated
+                                    value: manifest
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -44231,7 +44228,7 @@ paths:
             tags:
                 - highbay
             summary: start_test_repair highbay
-            description: Start an isolated repair for a failed baseline or a dependency floor block. Highbay observes the reason at the current commit and prepares a separate copy.
+            description: Start an isolated repair for failed baseline tests, incompatible dependencies, or an older generation record. Highbay observes the reason at the selected commit and prepares a separate copy.
             operationId: highbay#start_test_repair
             requestBody:
                 description: Request body for start_test_repair.
@@ -44365,7 +44362,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The current repository has no failed baseline or supported dependency floor update to repair.'
+                    description: 'unprocessable: The selected commit has no failed baseline or supported design update to repair.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -44378,7 +44375,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "501":
-                    description: 'not_implemented: The project server has no configured check runner.'
+                    description: 'not_implemented: The server lacks a check runner or the exact module version needed for generation.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -44511,18 +44508,13 @@ paths:
                                         state: interrupted
                                 message: Explicabo iure eos.
                                 reason:
-                                    type: dependency_floor
+                                    type: failed_baseline
                                     value:
-                                        modules:
-                                            - floor: cs1
-                                              module: "35"
-                                              resolved_version: o
-                                            - floor: cs1
-                                              module: "35"
-                                              resolved_version: o
-                                            - floor: cs1
-                                              module: "35"
-                                              resolved_version: o
+                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        message: Provident ullam consequatur quos non ullam.
+                                        module_path: A suscipit dolores minus.
+                                        op_id: Perferendis iste suscipit error et magni tenetur.
+                                        state: interrupted
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 state: ready_for_approval
                                 target_branch: Nostrum voluptatem in dolore est commodi accusantium.
@@ -44782,13 +44774,8 @@ paths:
                                         state: interrupted
                                 message: Natus fugit ut.
                                 reason:
-                                    type: failed_baseline
-                                    value:
-                                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                        message: Provident ullam consequatur quos non ullam.
-                                        module_path: A suscipit dolores minus.
-                                        op_id: Perferendis iste suscipit error et magni tenetur.
-                                        state: interrupted
+                                    type: generation_outdated
+                                    value: manifest
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 state: ready_for_approval
                                 target_branch: Ipsa itaque culpa voluptatem nemo voluptatem autem.
@@ -45627,7 +45614,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next_action: fix_tests
+                                    next_action: prepare_generation_update
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -45656,6 +45643,7 @@ paths:
                                               detail: Dolores dolorem nesciunt dicta.
                                               severity: info
                                               title: Labore sed voluptatum et.
+                                        generation_update: manifest
                                         main_packages:
                                             - Ex ea molestiae.
                                             - Ducimus non quis.
@@ -50411,7 +50399,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next_action: fix_tests
+                    next_action: prepare_generation_update
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -50440,6 +50428,7 @@ components:
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
+                        generation_update: manifest
                         main_packages:
                             - Ex ea molestiae.
                             - Ducimus non quis.
@@ -51114,7 +51103,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next_action: fix_tests
+                    next_action: prepare_generation_update
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -51143,6 +51132,7 @@ components:
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
+                        generation_update: manifest
                         main_packages:
                             - Ex ea molestiae.
                             - Ducimus non quis.
@@ -51525,7 +51515,7 @@ components:
                 action:
                     type: string
                     description: The workspace next step from the brief's adoption.
-                    example: fix_tests
+                    example: prepare_generation_update
                     enum:
                         - write_request
                         - resolve_findings
@@ -51533,10 +51523,11 @@ components:
                         - wait_for_baseline
                         - fix_tests
                         - prepare_dependency_update
+                        - prepare_generation_update
                         - send_request
             description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
             example:
-                action: fix_tests
+                action: prepare_generation_update
             required:
                 - action
         BrowserLinkResponseBody:
@@ -73143,6 +73134,13 @@ components:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
+                generation_update:
+                    type: string
+                    description: Older generation record that blocks design evaluation after dependency requirements are met.
+                    example: manifest
+                    enum:
+                        - manifest
+                        - inventory
                 main_packages:
                     type: array
                     items:
@@ -73192,6 +73190,7 @@ components:
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
+                generation_update: manifest
                 main_packages:
                     - Ex ea molestiae.
                     - Ducimus non quis.
@@ -88745,6 +88744,13 @@ components:
                               when: Fuga rerum eius id incidunt et.
                           story: yro
                           title: Ex corrupti.
+                generation_update:
+                    type: string
+                    description: Older generation record at head_commit that prevents Highbay from evaluating the design.
+                    example: manifest
+                    enum:
+                        - manifest
+                        - inventory
                 head_commit:
                     type: string
                     description: Repository HEAD commit when subject_kind is repository_head.
@@ -92107,6 +92113,7 @@ components:
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
+                generation_update: manifest
                 head_commit: Iure est et praesentium ipsam aut adipisci.
                 head_verified: false
                 layout_json: Aspernatur suscipit suscipit.
@@ -96235,6 +96242,22 @@ components:
                           required:
                             - type
                             - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - generation_outdated
+                            value:
+                                type: string
+                                description: Older published generation record that Highbay will replace when it prepares the checked update.
+                                example: manifest
+                                enum:
+                                    - manifest
+                                    - inventory
+                          required:
+                            - type
+                            - value
                 repair_id:
                     type: string
                     description: Identifier for reading the diff, approving, or discarding this repair.
@@ -96387,18 +96410,8 @@ components:
                     type: object
                     description: The starting evidence the server observed for the repair.
                     example:
-                        type: dependency_floor
-                        value:
-                            modules:
-                                - floor: cs1
-                                  module: "35"
-                                  resolved_version: o
-                                - floor: cs1
-                                  module: "35"
-                                  resolved_version: o
-                                - floor: cs1
-                                  module: "35"
-                                  resolved_version: o
+                        type: generation_outdated
+                        value: manifest
                     anyOf:
                         - type: object
                           properties:
@@ -96422,6 +96435,22 @@ components:
                           required:
                             - type
                             - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - generation_outdated
+                            value:
+                                type: string
+                                description: Older published generation record that Highbay will replace when it prepares the checked update.
+                                example: manifest
+                                enum:
+                                    - manifest
+                                    - inventory
+                          required:
+                            - type
+                            - value
             description: The isolated working copy, starting evidence, and check progress of the repair assigned to this worker.
             example:
                 branch: Nihil soluta enim veritatis illo laborum nihil.
@@ -96439,18 +96468,8 @@ components:
                         state: setup_failed
                     state: ready_for_approval
                 reason:
-                    type: dependency_floor
-                    value:
-                        modules:
-                            - floor: cs1
-                              module: "35"
-                              resolved_version: o
-                            - floor: cs1
-                              module: "35"
-                              resolved_version: o
-                            - floor: cs1
-                              module: "35"
-                              resolved_version: o
+                    type: generation_outdated
+                    value: manifest
             required:
                 - folder
                 - branch
@@ -113479,7 +113498,7 @@ components:
                 next_action:
                     type: string
                     description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                    example: fix_tests
+                    example: prepare_generation_update
                     enum:
                         - write_request
                         - resolve_findings
@@ -113487,6 +113506,7 @@ components:
                         - wait_for_baseline
                         - fix_tests
                         - prepare_dependency_update
+                        - prepare_generation_update
                         - send_request
                 repository:
                     $ref: '#/components/schemas/RepositoryInspection'
@@ -113498,7 +113518,7 @@ components:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: fix_tests
+                next_action: prepare_generation_update
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -113527,6 +113547,7 @@ components:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
+                    generation_update: manifest
                     main_packages:
                         - Ex ea molestiae.
                         - Ducimus non quis.
@@ -114559,7 +114580,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next_action: fix_tests
+                    next_action: prepare_generation_update
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -114588,6 +114609,7 @@ components:
                               detail: Dolores dolorem nesciunt dicta.
                               severity: info
                               title: Labore sed voluptatum et.
+                        generation_update: manifest
                         main_packages:
                             - Ex ea molestiae.
                             - Ducimus non quis.

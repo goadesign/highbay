@@ -16728,6 +16728,10 @@ func marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v *hig
 		commit := string(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := string(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	if v.MainPackages != nil {
 		res.MainPackages = make([]string, len(v.MainPackages))
 		for i, val := range v.MainPackages {
@@ -16872,6 +16876,13 @@ func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *Te
 			}
 			u := res.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
+			res.Reason = u
+		case "generation_outdated":
+			actual, _ := v.Reason.AsGenerationOutdated()
+			obj := string(actual)
+
+			u := res.Reason
+			u.SetGenerationOutdated((string)(obj))
 			res.Reason = u
 		}
 	}

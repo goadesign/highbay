@@ -21554,6 +21554,10 @@ func unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v *R
 		commit := highbay.RepositoryCommit(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := highbay.GenerationUpdateCause(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -21683,6 +21687,13 @@ func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBod
 		}
 		u := res.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		res.Reason = u
+	case "generation_outdated":
+		actual, _ := v.Reason.AsGenerationOutdated()
+		obj := highbay.GenerationUpdateCause(actual)
+
+		u := res.Reason
+		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
 		res.Reason = u
 	}
 

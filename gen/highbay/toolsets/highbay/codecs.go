@@ -5799,6 +5799,11 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Minimum version required by the running Highbay evaluator.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -6094,6 +6099,11 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
 		Description: "Minimum version required by the running Highbay evaluator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -13723,6 +13733,11 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
 		Description: "Minimum version required by the running Highbay evaluator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -31608,6 +31623,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Minimum version required by the running Highbay evaluator.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record at head_commit that prevents Highbay from evaluating the design.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
 		JSONType:    "string",
 		Description: "Latest system design evaluation state.",
@@ -36929,6 +36949,7 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 		DiscriminatorValues: []string{
 			"failed_baseline",
 			"dependency_floor",
+			"generation_outdated",
 		},
 	},
 	{
@@ -37060,6 +37081,17 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
 				Value:         "dependency_floor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Older published generation record that Highbay will replace when it prepares the checked update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "generation_outdated",
 			},
 		},
 	},
@@ -66785,6 +66817,10 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		ComparedWith:        &in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
 	}
+	if in.GenerationUpdate != nil {
+		generationUpdate := toolhttp.GenerationUpdateCauseTransport(*in.GenerationUpdate)
+		out.GenerationUpdate = &generationUpdate
+	}
 	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
 	for i, val := range in.BasedOn {
 		if val == nil {
@@ -66980,6 +67016,10 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		SkepticStatus:       *in.SkepticStatus,
 		ComparedWith:        *in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
+	}
+	if in.GenerationUpdate != nil {
+		generationUpdate := GenerationUpdateCause(*in.GenerationUpdate)
+		out.GenerationUpdate = &generationUpdate
 	}
 	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
 	for i, val := range in.BasedOn {
@@ -67207,6 +67247,13 @@ func MarshalGetTestRepairAssignmentResult(v *GetTestRepairAssignmentResult) ([]b
 		u := reasonValue
 		u.SetDependencyFloor((*toolhttp.DependencyFloorBlockTransport)(obj))
 		reasonValue = u
+	case "generation_outdated":
+		actual, _ := in.Reason.AsGenerationOutdated()
+		obj := toolhttp.GenerationUpdateCauseTransport(actual)
+
+		u := reasonValue
+		u.SetGenerationOutdated((toolhttp.GenerationUpdateCauseTransport)(obj))
+		reasonValue = u
 	}
 	out.Reason = &reasonValue
 	return json.Marshal(out)
@@ -67256,6 +67303,13 @@ func UnmarshalGetTestRepairAssignmentResult(data []byte) (*GetTestRepairAssignme
 		}
 		u := out.Reason
 		u.SetDependencyFloor((*DependencyFloorBlock)(obj))
+		out.Reason = u
+	case "generation_outdated":
+		actual, _ := in.Reason.AsGenerationOutdated()
+		obj := GenerationUpdateCause(actual)
+
+		u := out.Reason
+		u.SetGenerationOutdated((GenerationUpdateCause)(obj))
 		out.Reason = u
 	}
 	return out, nil
@@ -83289,6 +83343,13 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
+		case "generation_update":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Older generation record that blocks design evaluation after dependency requirements are met.",
+			); err != nil {
+				return err
+			}
 		case "main_packages":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -83317,6 +83378,7 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 				"dependency_floor_block",
 				"dirty",
 				"findings",
+				"generation_update",
 				"main_packages",
 				"module_path",
 				"source",
@@ -84938,7 +85000,7 @@ func validateGetTestRepairAssignmentResultRootReasonJSONValue(path string, value
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"failed_baseline", "dependency_floor"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"failed_baseline", "dependency_floor", "generation_outdated"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -84949,8 +85011,10 @@ func validateGetTestRepairAssignmentResultRootReasonJSONValue(path string, value
 		return validateBeginChangeResultBaselineCheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Failed baseline whose original tests the repair must check.")
 	case "dependency_floor":
 		return validateBeginChangeResultDependencyFloorBlockTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
+	case "generation_outdated":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Older published generation record that Highbay will replace when it prepares the checked update.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"failed_baseline", "dependency_floor"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"failed_baseline", "dependency_floor", "generation_outdated"})
 	}
 }
 
@@ -90544,6 +90608,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "generation_update":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Older generation record at head_commit that prevents Highbay from evaluating the design.",
+			); err != nil {
+				return err
+			}
 		case "head_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -90704,6 +90775,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"diagnostics",
 				"embedded_design_changes",
 				"flows",
+				"generation_update",
 				"head_commit",
 				"head_verified",
 				"layout_json",
@@ -98181,6 +98253,10 @@ func decodeRepositoryInspectionTransportToRepositoryInspection(v *toolhttp.Repos
 		commit := RepositoryCommit(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := GenerationUpdateCause(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -98351,6 +98427,10 @@ func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInsp
 	if v.Commit != nil {
 		commit := toolhttp.RepositoryCommitTransport(*v.Commit)
 		res.Commit = &commit
+	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := toolhttp.GenerationUpdateCauseTransport(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
 	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {

@@ -488,7 +488,7 @@ type ApproveLegacyCleanupRequestBody struct {
 // StartTestRepairRequestBody is the type of the "highbay" service
 // "start_test_repair" endpoint HTTP request body.
 type StartTestRepairRequestBody struct {
-	// Current commit shown with the failed baseline or dependency floor block.
+	// Current commit shown with the failed baseline or design update offer.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
@@ -3294,6 +3294,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
+	// Older generation record at head_commit that prevents Highbay from evaluating
+	// the design.
+	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -14332,6 +14335,9 @@ type RepositoryInspectionResponseBody struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
+	// Older generation record that blocks design evaluation after dependency
+	// requirements are met.
+	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 }
 
 // RepositoryFindingResponseBody is used to define fields on response body
@@ -25293,9 +25299,10 @@ func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
 
 // RepairReasonResponseBody holds exactly one of its branch values.
 type RepairReasonResponseBody struct {
-	kind            RepairReasonResponseBodyKind
-	failedBaseline  *BaselineCheckResponseBody
-	dependencyFloor *DependencyFloorBlockResponseBody
+	kind               RepairReasonResponseBodyKind
+	failedBaseline     *BaselineCheckResponseBody
+	dependencyFloor    *DependencyFloorBlockResponseBody
+	generationOutdated string
 }
 
 // RepairReasonResponseBodyKind records which RepairReasonResponseBody branch is selected.
@@ -25306,6 +25313,8 @@ const (
 	RepairReasonResponseBodyKindFailedBaseline RepairReasonResponseBodyKind = "failed_baseline"
 	// RepairReasonResponseBodyKindDependencyFloor identifies the dependency_floor branch.
 	RepairReasonResponseBodyKindDependencyFloor RepairReasonResponseBodyKind = "dependency_floor"
+	// RepairReasonResponseBodyKindGenerationOutdated identifies the generation_outdated branch.
+	RepairReasonResponseBodyKindGenerationOutdated RepairReasonResponseBodyKind = "generation_outdated"
 )
 
 // Kind returns the selected branch.
@@ -25361,6 +25370,30 @@ func (u *RepairReasonResponseBody) SetDependencyFloor(v *DependencyFloorBlockRes
 	}
 }
 
+// NewRepairReasonResponseBodyGenerationOutdated constructs RepairReasonResponseBody with the generation_outdated branch set.
+func NewRepairReasonResponseBodyGenerationOutdated(v string) RepairReasonResponseBody {
+	return RepairReasonResponseBody{
+		kind:               RepairReasonResponseBodyKindGenerationOutdated,
+		generationOutdated: v,
+	}
+}
+
+// AsGenerationOutdated returns the value when the generation_outdated branch is selected.
+func (u RepairReasonResponseBody) AsGenerationOutdated() (_ string, ok bool) {
+	if u.kind != RepairReasonResponseBodyKindGenerationOutdated {
+		return
+	}
+	return u.generationOutdated, true
+}
+
+// SetGenerationOutdated selects the generation_outdated branch and stores v.
+func (u *RepairReasonResponseBody) SetGenerationOutdated(v string) {
+	*u = RepairReasonResponseBody{
+		kind:               RepairReasonResponseBodyKindGenerationOutdated,
+		generationOutdated: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u RepairReasonResponseBody) Validate() error {
 	_, err := u.Value()
@@ -25375,6 +25408,7 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
+			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	case RepairReasonResponseBodyKindFailedBaseline:
 		if u.failedBaseline == nil {
@@ -25386,10 +25420,13 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
 		}
 		return u.dependencyFloor, nil
+	case RepairReasonResponseBodyKindGenerationOutdated:
+		return u.generationOutdated, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
+			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 }
@@ -25437,6 +25474,12 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetDependencyFloor(v)
+	case string(RepairReasonResponseBodyKindGenerationOutdated):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetGenerationOutdated(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "RepairReasonResponseBody")
@@ -25444,6 +25487,7 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
+			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 	return nil
@@ -38736,6 +38780,13 @@ func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *hi
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
 		v.Reason = u
+	case "generation_outdated":
+		actual, _ := body.Reason.AsGenerationOutdated()
+		obj := highbay.GenerationUpdateCause(actual)
+
+		u := v.Reason
+		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
+		v.Reason = u
 	}
 
 	return v
@@ -38869,6 +38920,13 @@ func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *high
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
 		v.Reason = u
+	case "generation_outdated":
+		actual, _ := body.Reason.AsGenerationOutdated()
+		obj := highbay.GenerationUpdateCause(actual)
+
+		u := v.Reason
+		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
+		v.Reason = u
 	}
 
 	return v
@@ -39001,6 +39059,13 @@ func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *high
 		}
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		v.Reason = u
+	case "generation_outdated":
+		actual, _ := body.Reason.AsGenerationOutdated()
+		obj := highbay.GenerationUpdateCause(actual)
+
+		u := v.Reason
+		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
 		v.Reason = u
 	}
 
@@ -39151,6 +39216,13 @@ func NewGetTestRepairAssignmentTestRepairAssignmentOK(body *GetTestRepairAssignm
 		}
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		v.Reason = u
+	case "generation_outdated":
+		actual, _ := body.Reason.AsGenerationOutdated()
+		obj := highbay.GenerationUpdateCause(actual)
+
+		u := v.Reason
+		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
 		v.Reason = u
 	}
 
@@ -42214,6 +42286,10 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		SkepticStatus:       *body.SkepticStatus,
 		ComparedWith:        *body.ComparedWith,
 		BaseCommit:          body.BaseCommit,
+	}
+	if body.GenerationUpdate != nil {
+		generationUpdate := highbay.GenerationUpdateCause(*body.GenerationUpdate)
+		v.GenerationUpdate = &generationUpdate
 	}
 	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
 	for i, val := range body.BasedOn {
@@ -47780,6 +47856,11 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "generation_outdated":
+				actual, _ := body.Reason.AsGenerationOutdated()
+				if !(actual == "manifest" || actual == "inventory") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
+				}
 			}
 		}
 
@@ -47868,6 +47949,11 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
+				}
+			case "generation_outdated":
+				actual, _ := body.Reason.AsGenerationOutdated()
+				if !(actual == "manifest" || actual == "inventory") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
 				}
 			}
 		}
@@ -47958,6 +48044,11 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "generation_outdated":
+				actual, _ := body.Reason.AsGenerationOutdated()
+				if !(actual == "manifest" || actual == "inventory") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
+				}
 			}
 		}
 
@@ -48019,6 +48110,11 @@ func ValidateGetTestRepairAssignmentResponseBody(body *GetTestRepairAssignmentRe
 					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
+				}
+			case "generation_outdated":
+				actual, _ := body.Reason.AsGenerationOutdated()
+				if !(actual == "manifest" || actual == "inventory") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
 				}
 			}
 		}
@@ -50060,6 +50156,11 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, "body.dependency_floor_block"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.GenerationUpdate != nil {
+		if !(*body.GenerationUpdate == "manifest" || *body.GenerationUpdate == "inventory") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", *body.GenerationUpdate, []any{"manifest", "inventory"}))
 		}
 	}
 	if body.RefreshState != nil {
@@ -72325,8 +72426,8 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_generation_update" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return
@@ -72352,8 +72453,8 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_generation_update" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return
@@ -72402,6 +72503,11 @@ func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.GenerationUpdate != nil {
+		if !(*body.GenerationUpdate == "manifest" || *body.GenerationUpdate == "inventory") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", *body.GenerationUpdate, []any{"manifest", "inventory"}))
+		}
+	}
 	return
 }
 
@@ -72446,6 +72552,11 @@ func validateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 	if body.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, path+".dependency_floor_block"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.GenerationUpdate != nil {
+		if !(*body.GenerationUpdate == "manifest" || *body.GenerationUpdate == "inventory") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".generation_update", *body.GenerationUpdate, []any{"manifest", "inventory"}))
 		}
 	}
 	return
@@ -72738,6 +72849,11 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "generation_outdated":
+				actual, _ := body.Reason.AsGenerationOutdated()
+				if !(actual == "manifest" || actual == "inventory") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
+				}
 			}
 		}
 
@@ -72826,6 +72942,11 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 					if err2 := validateDependencyFloorBlockResponseBody(actual, path+".reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
+				}
+			case "generation_outdated":
+				actual, _ := body.Reason.AsGenerationOutdated()
+				if !(actual == "manifest" || actual == "inventory") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason.value", actual, []any{"manifest", "inventory"}))
 				}
 			}
 		}
@@ -74277,8 +74398,8 @@ func ValidateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_generation_update" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return
@@ -74291,8 +74412,8 @@ func validateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_generation_update" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return
