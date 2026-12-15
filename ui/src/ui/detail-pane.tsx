@@ -25,7 +25,9 @@ import { resolveDialogReturnFocus } from "./dialog";
 // rail column from its left edge to the window's right edge, "side" docks a
 // 480 px pane at the window's right edge with nothing under it, "overlay"
 // lies over a canvas with a shadow, and "sheet" is the phone full-screen
-// place under the top bar.
+// place under the top bar. Side and overlay share their top and bottom
+// edges in detail-pane.css: the top bar's bottom at top, and the docks'
+// published heights at bottom, so neither pane covers the app bar or a dock.
 export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 
 // DetailPaneProps configures a detail pane:
@@ -81,10 +83,13 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
     };
   }, []);
 
-  // Escape closes the pane, the same as Back or ×.
+  // Escape closes the pane, the same as Back or × — unless a modal dialog
+  // is open above it: Escape belongs to the top layer (the dialog's native
+  // cancel closes it and returns focus into this pane).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCloseRef.current();
+      if (event.key !== "Escape" || document.querySelector("dialog[open]") !== null) return;
+      onCloseRef.current();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
@@ -112,13 +117,7 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
     const aside = asideRef.current;
     if (aside === null || typeof window === "undefined") return;
     const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
-    const restTop = (el: Element) => {
-      let top = el.getBoundingClientRect().top;
-      for (let p = el.parentElement; p !== null && p !== document.documentElement; p = p.parentElement) {
-        top += p.scrollTop;
-      }
-      return Math.max(topbarH, top + (document.scrollingElement?.scrollTop ?? 0));
-    };
+    const restTop = (el: Element) => restingTop(el, topbarH);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => placeRail());
     const observed = new Set<Element>();
     const watch = (el: Element | null | undefined) => {
@@ -193,4 +192,16 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
       <div className="dp-body">{children}</div>
     </aside>
   );
+}
+
+// restingTop is an element's top edge in document coordinates: its current
+// top plus every scroll amount above it, never above the app bar. A fixed
+// pane records it as its resting top so the pane starts where the element
+// sits when the page is unscrolled, below the header stack.
+function restingTop(el: Element, topbarH: number): number {
+  let top = el.getBoundingClientRect().top;
+  for (let p = el.parentElement; p !== null && p !== document.documentElement; p = p.parentElement) {
+    top += p.scrollTop;
+  }
+  return Math.max(topbarH, top + (document.scrollingElement?.scrollTop ?? 0));
 }

@@ -8,6 +8,7 @@ import {
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import { WorkspaceDesignTab } from "./workspace-design-tab";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import {
@@ -53,6 +54,8 @@ import {
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
+  reviewOpen: boolean;
+  onToggleReview: () => void;
   mergeNotice?: ProjectMergeNotice;
   proposalArrival?: ProposalArrival;
   address: WorkspaceAddress;
@@ -171,6 +174,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
     onSendBrief, composer, adoption,
+    reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
 
@@ -765,12 +769,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     };
     if (address.proposal?.design !== undefined) {
       return (
-        <InspectView
+        <WorkspaceDesignTab
           request={request} onRefresh={onRefresh}
           snapshot={design.snapshot}
           position={address.proposal.design}
           openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+          reviewOpen={reviewOpen}
+          onToggleReview={onToggleReview}
           documentEditing={documentEditing}
           documentHistory={historyButton}
           notice={revisionNotice}
@@ -891,6 +897,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
+        reviewOpen={reviewOpen}
+        onToggleReview={onToggleReview}
         onAnswer={async (question, answer, nextDecision, draftUpdateID) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };

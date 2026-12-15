@@ -18,7 +18,7 @@ import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
-  addressFromURL, changeRevisionKey, workspaceURL,
+  addressFromURL, changeRevisionKey, createReviewOpenState, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type {
@@ -62,6 +62,7 @@ export function bootstrapViewsPage() {
   const viewRoot = createRoot(viewElement);
   const notices = createRoot(noticesElement);
   let address = addressFromURL(window.location.search);
+  const review = createReviewOpenState(address, render);
   let lastScrollKey: string | null = null;
   let workspace: WorkspaceOverview | null = null;
   let buildDetails: ChangeBuild["build"] | null = null;
@@ -174,7 +175,7 @@ export function bootstrapViewsPage() {
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
-    setAddress: (next) => { address = next; },
+    setAddress: (next) => { address = next; review.syncAddress(next); },
     getSelected: () => selected,
     setSelected: (content) => { selected = content; },
     getMergedDesign: () => mergedDesign,
@@ -826,7 +827,7 @@ export function bootstrapViewsPage() {
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
           <WorkspaceStageBody
-          proposalArrival={proposalArrival}
+          reviewOpen={review.open} onToggleReview={review.toggle} proposalArrival={proposalArrival}
           mergeNotice={mergeNotice === undefined ? undefined : {
             ...mergeNotice,
             onDismiss: () => { mergeNotice = undefined; render(); },

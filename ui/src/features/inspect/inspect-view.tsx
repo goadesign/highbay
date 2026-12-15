@@ -41,6 +41,7 @@ interface InspectViewProps {
   designNotices?: React.ReactNode;
   historical?: boolean;
   exportAgreed?: AgreedDiagramExport;
+  reviewOpen?: boolean;
 }
 
 interface LayoutEditor {
@@ -66,7 +67,7 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
 export function InspectView({ snapshot, request, onRefresh, position, subject, openDecisionKeys, layout, onNavigate, onQuestion,
-  documentEditing, documentHistory, notice, designNotices, historical, exportAgreed, onResolveLanding }: InspectViewProps) {
+  documentEditing, documentHistory, notice, designNotices, historical, exportAgreed, onResolveLanding, reviewOpen }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   // resolved is the tab the reader sees: the addressed tab, or for the
   // landing the first tab with content in tab order.
@@ -243,7 +244,8 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           {resolved.kind === "architecture" ? (
             <div className="inspect-record">
               <InspectArchitecture snapshot={snapshot} position={resolved} address={address}
-                layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
+                layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed}
+                reviewOpen={reviewOpen} />
             </div>
           ) : null}
         </>
@@ -253,7 +255,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
 }
 
 // InspectArchitecture fits an authored view and provides DDD's single-row View / Find / Arrange toolbar.
-function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = false }: {
+function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = false, reviewOpen = false }: {
   snapshot: StudioSnapshot;
   position: Extract<DesignPosition, { kind: "architecture" }>;
   address: (position: DesignPosition) => WorkspaceAddress;
@@ -262,6 +264,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   layout?: LayoutEditor;
   exportAgreed?: AgreedDiagramExport;
   embedded?: boolean;
+  reviewOpen?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [focusSelectionToken, setFocusSelectionToken] = useState(0);
@@ -442,6 +445,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
               return true;
             },
           }}
+          overlayOpen={reviewOpen}
         />
       )}
     </>

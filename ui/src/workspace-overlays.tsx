@@ -1,7 +1,7 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
 import React, { useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
-import { BaselineOutputDialog } from "./features/project/adoption-panel";
+import { BaselineOutputPane } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { WorkspaceReference } from "./features/project/project-view";
@@ -13,7 +13,7 @@ import { QuickMessagePopover } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
-import { ArrivalToast, Button, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
+import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
 import { teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
@@ -236,7 +236,7 @@ export function WorkspaceOverlays({
     <>
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
-      <BaselineOutputDialog
+      <BaselineOutputPane
         output={adoption.state.output}
         disabled={disabled}
         onClose={adoption.closeOutput}
@@ -366,20 +366,21 @@ export function WorkspaceOverlays({
           </>
         )}
       </ModalDialog>
-      <ModalDialog
-        id="workspace-reference"
-        variant="sheet"
-        open={companionState.referenceOpen}
-        title="How Highbay designs your system"
-        onClose={() => { companionState.referenceOpen = false; onRender(); }}
-        footer={
-          <Button variant="ghost" onClick={companion.openSupport}>
-            Support info <Icon name="arrow" />
-          </Button>
-        }
-      >
-        <WorkspaceReference snapshot={referenceSnapshot} />
-      </ModalDialog>
+      {companionState.referenceOpen ? (
+        <DetailPane
+          place="side"
+          title="How Highbay designs your system"
+          returnTo="the page you were reading"
+          onClose={() => { companionState.referenceOpen = false; onRender(); }}
+        >
+          <WorkspaceReference snapshot={referenceSnapshot} />
+          <div className="workspace-actions">
+            <Button variant="ghost" onClick={companion.openSupport}>
+              Support info <Icon name="arrow" />
+            </Button>
+          </div>
+        </DetailPane>
+      ) : null}
       <SupportInfo
         open={companionState.supportOpen}
         session={session}
