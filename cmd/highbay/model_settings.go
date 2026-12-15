@@ -44,7 +44,7 @@ func handOverModelSettings(ctx context.Context, state *project.State, sel models
 // hand-over, or "" when the server holds nothing and nothing was left
 // unsent. It names variables only, never a value, because a value such as a
 // base URL can carry credentials. Each provider's held names say whether
-// they came from this shell or an earlier highbay; family variables left
+// they came from this shell or a previous highbay run; family variables left
 // unsent are named, with the missing key when that is the reason; then the
 // model live targets use, and how to forget the settings.
 //
@@ -63,7 +63,7 @@ func modelSettingsLine(sel modelsettings.Selection, result *genhighbay.ModelSett
 		if len(names) == 0 {
 			continue
 		}
-		source := "from an earlier highbay"
+		source := "from a previous highbay run"
 		if _, sent := sel.Send[p.Name]; sent {
 			source = "from this shell"
 		}

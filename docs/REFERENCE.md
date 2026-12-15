@@ -319,10 +319,10 @@ It prints one line with the settings' names, for example
 Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent: ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.
 ```
 
-A shell without a key sends nothing. An existing server keeps what an earlier
-`highbay` handed over, marked `(from an earlier highbay)`. A restart opens a
-fresh server with the settings from the current shell. A family variable without its key is
-named as not sent, such as `ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not
+A shell without a key sends nothing. An existing server keeps the settings a
+previous `highbay` run handed over, marked `(from a previous highbay run)`. A
+restart opens a fresh server with the settings from the current shell. A family
+variable without its key is named as not sent, such as `ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not
 set)`. With nothing held and nothing left unsent, no line prints. A refused
 hand-over stops `highbay` before opening the page; a value longer than 4,096
 characters is refused with that limit named.

@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -97,13 +98,11 @@ type (
 	}
 )
 
-// TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision verifies CP5:
-// approve_merge checks the verification report against the chosen tests'
-// commit and the promotion target's current binary digests, records the
-// approval on the owner's confirmed card, keeps it across a no-op
-// confirmation, and drops it when the revision changes, even when the change
-// lands while the report is being loaded.
-func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
+// TestApproveMergeRecordsApprovalForTheCheckedTarget checks that approval
+// belongs to the passed target and its agreed revision. An earlier revision
+// can still be approved while its accepted target is eligible. Replacing
+// the build while the report loads prevents saving its approval.
+func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 	t.Parallel()
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bobCtx := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
@@ -138,6 +137,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 	saveStoredBuildFixture(t, seedCP, seedCard)
 	require.Equal(t, StatusConfirmed, seedCard.Status)
 	commit = commitBuilderCandidateFixture(t, seedCP, seedCard)
+	seedBuild := mustOpenBuildFile(t, seedCP)
 	require.NoError(t, seedCP.Close())
 	require.NoError(t, os.RemoveAll(filepath.Join(seedWorkspace, testwriter.BuilderRole.Folder)))
 	runGitForTest(t, seedWorkspace, "worktree", "prune")
@@ -145,6 +145,11 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 	require.NoError(t, err)
 	seedCardsTree, err := snapshotFixtureTree(seedCards)
 	require.NoError(t, err)
+	// Supply the completed Build after startup so the startup reconciler
+	// doesn't try to launch its own evaluator while the fixture is being saved.
+	seedCardsTree = slices.DeleteFunc(seedCardsTree, func(e cachedFixtureTreeEntry) bool {
+		return e.rel == openBuildRecordFile
+	})
 	baseReport := passingReport(t, seedCard.RequestRevision, commit, spec)
 
 	seeded := map[*ControlPlane]*genhighbay.ApproveMergePayload{}
@@ -169,6 +174,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 			Verification:    cfg,
 			PromotionTarget: target,
 		})
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &seedBuild})
 		cardCopy := *seedCard
 		seeded[cp] = approveTargetFixture(t, cp, baseReport)
 		return cp, target, &cardCopy
@@ -242,6 +248,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 			BuildCacheDir: t.TempDir(),
 			Verification:  cfg,
 		})
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &seedBuild})
 		card := *seedCard
 		seeded[cp] = approveTargetFixture(t, cp, baseReport)
 
@@ -272,10 +279,14 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 			{
 				name: "suite commit",
 				change: func(cp *ControlPlane, _ *promotionTargetStub) {
+					cp.mu.Lock()
 					cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = "suite-2"
+					cp.mu.Unlock()
 				},
 				restore: func(cp *ControlPlane, _ *promotionTargetStub) {
+					cp.mu.Lock()
 					cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = spec.SuiteCommit
+					cp.mu.Unlock()
 				},
 			},
 			{
@@ -427,24 +438,38 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		assert.Nil(t, read.Approval, "a fresh read checks the changed target")
 	})
 
-	t.Run("a revision minted while the report loads is not approved", func(t *testing.T) {
+	t.Run("replacing the build while the report loads refuses approval", func(t *testing.T) {
 		cp, target, card := setup(t)
 		target.loading = make(chan struct{})
 		target.release = make(chan struct{})
+		releaseReport := sync.OnceFunc(func() { close(target.release) })
+		defer releaseReport()
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		user := WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 		errc := make(chan error, 1)
 		go func() {
-			_, err := approve(aliceCtx, cp, card, target.report.Digest)
+			_, err := approve(user, cp, card, target.report.Digest)
 			errc <- err
 		}()
-		<-target.loading
-		_, err := reconfirm(cp, card, "Manager approval")
-		require.NoError(t, err)
-		close(target.release)
-		assert.ErrorContains(t, <-errc, "request_revision mismatch")
+		select {
+		case <-target.loading:
+		case <-ctx.Done():
+			t.Fatal("approval did not reach the report read")
+		}
+		saveAssignedBuildFixture(t, cp, card)
+		releaseReport()
+		select {
+		case err := <-errc:
+			assertRefusalSays(t, err, "conflict", "This run's build is closed. Its evidence remains available.")
+		case <-ctx.Done():
+			t.Fatal("approval did not finish after reading the report")
+		}
 
-		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
+		saved, found, err := cp.cards.load(card.ChangeID)
 		require.NoError(t, err)
-		assert.Nil(t, read.Approval)
+		require.True(t, found)
+		assert.Nil(t, saved.card.Approval)
 	})
 
 	t.Run("candidate commit other than the report's is stale", func(t *testing.T) {
@@ -454,12 +479,20 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		assert.ErrorContains(t, err, "candidate commit")
 	})
 
-	t.Run("revision already superseded at entry", func(t *testing.T) {
+	t.Run("an earlier revision can be approved while its accepted target stays open", func(t *testing.T) {
 		cp, target, card := setup(t)
-		_, err := reconfirm(cp, card, "Manager approval")
+		current, err := reconfirm(cp, card, "Manager approval")
 		require.NoError(t, err)
-		_, err = approve(aliceCtx, cp, card, target.report.Digest)
-		assert.ErrorContains(t, err, "request_revision mismatch")
+		require.NotEqual(t, card.RequestRevision, current.RequestRevision)
+		approved, err := approve(aliceCtx, cp, card, target.report.Digest)
+		require.NoError(t, err)
+		require.NotNil(t, approved.Approval)
+		assert.Equal(t, card.RequestRevision, approved.RequestRevision)
+		assert.Equal(t, seeded[cp].TargetID, approved.Approval.TargetID)
+		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, current.RequestRevision, read.RequestRevision)
+		assert.Nil(t, read.Approval)
 	})
 
 	t.Run("card still needs confirmation", func(t *testing.T) {
@@ -513,9 +546,11 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 			return target.report.Digest
 		}, "find the built binaries in the verification result. Publish them in the release folder named by the promotion settings, in a folder named after the commit, or remove the promotion settings", false, http.StatusUnprocessableEntity},
 		{"chosen suite commit differs from report", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
+			cp.mu.Lock()
 			cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = "suite-2"
+			cp.mu.Unlock()
 			return target.report.Digest
-		}, "The verification used tests at suite-1. This project's configured suite is at suite-2. Ask the Builder to verify again. Approve that run once it passes.", false, http.StatusUnprocessableEntity},
+		}, "The verification used tests at suite-1. This project's configured suite is at suite-2. Highbay starts verification when the current build is ready. Approve that run once it passes.", false, http.StatusUnprocessableEntity},
 		{"report did not pass", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string {
 			target.report = failingReport(t, card.RequestRevision, commit, spec)
 			seeded[cp] = approveTargetFixture(t, cp, target.report)
@@ -639,7 +674,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "unprocessable",
 			wantHTTPStatus: http.StatusUnprocessableEntity,
 			wantStep: func(revision string) string {
-				return "The verification used tests at " + commitU + ". The tests accepted for revision " + revision + " are at " + commitT + ". Ask the Builder to verify again. Approve that run once it passes."
+				return "The verification used tests at " + commitU + ". The tests accepted for revision " + revision + " are at " + commitT + ". Highbay starts verification when the current build is ready. Approve that run once it passes."
 			},
 		},
 		{
@@ -710,7 +745,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "unprocessable",
 			wantHTTPStatus: http.StatusUnprocessableEntity,
 			wantStep: func(string) string {
-				return "The verification used tests at " + commitU + ". This project's configured suite is at " + commitT + ". Ask the Builder to verify again. Approve that run once it passes."
+				return "The verification used tests at " + commitU + ". This project's configured suite is at " + commitT + ". Highbay starts verification when the current build is ready. Approve that run once it passes."
 			},
 		},
 	}

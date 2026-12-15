@@ -35,11 +35,16 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 	user := asCaller("alice@example.com", CallerUser)
 	writer := asCaller("alice@example.com", CallerTestWriter)
 	card := buildableChange(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, card)
+	savedBuild, story := checkedBaseStoryFixture(t, cp)
 	older, newer := strings.Repeat("1", 32), strings.Repeat("2", 32)
 	for i, runID := range []string{older, newer} {
-		writeListedRun(t, runsDir, "alice@example.com", card, runID,
-			time.Date(2026, 10, 1+i, 9, 0, 0, 0, time.UTC), true)
-		setListedRunSource(t, runsDir, runID, verify.TestsWritten)
+		writeListedRunAt(t, runsDir, "alice@example.com", card, runID,
+			savedBuild.StartedAt.Add(time.Duration(i+1)*time.Second), true, savedBuild.AssembledCommit, story)
+		editVerificationRequest(t, runsDir, runID, func(req *verifyrun.Request) {
+			req.Plan.Tests = verify.TestsWritten
+			req.Plan.BaseCommit = savedBuild.testsBaseCommit()
+		})
 	}
 	newCommit, oldCommit := strings.Repeat("3", 40), strings.Repeat("2", 40)
 	editVerificationRequest(t, runsDir, newer, func(req *verifyrun.Request) {
@@ -69,13 +74,7 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 			Commit: oldCommit, Notice: writtenTestsNotice,
 		}), listed.Runs[1].TestSource)
 	}
-	check(false, false) // Written verification requires a usable build.
-	start := func() {
-		t.Helper()
-		saveAssignedBuildFixture(t, cp, card)
-	}
-	start()
-	check(false, false)
+	check(false, false) // This Build has no accepted tests yet.
 	for _, state := range []string{testsReported, testsNeedChanges, testsCouldNotRun} {
 		saveListedTestState(t, cp, card.ChangeID, state, "")
 		check(false, false)
@@ -85,10 +84,6 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 		_, err = cp.ListVerifications(writer, &genhighbay.ListVerificationsPayload{ChangeID: card.ChangeID})
 		require.NoError(t, err)
 	}
-	saveListedTestState(t, cp, card.ChangeID, testsAccepted, oldCommit)
-	check(true, false)
-	start() // A rebuild clears acceptance even at the same agreed revision.
-	check(false, false)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, oldCommit)
 	check(true, false)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, newCommit)
@@ -112,19 +107,10 @@ func TestVerificationCurrentInputsFollowWrittenSelection(t *testing.T) {
 	assert.False(t, build.Builder.Read)
 	assert.False(t, build.TestWriter.Read)
 
-	updated, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{},
-		Examples: append(card.Examples, &genhighbay.AcceptanceExample{
-			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
-			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
-		}),
-	})
-	require.NoError(t, err)
+	// Reusing the same tests in a replacement Build keeps both runs historical.
+	saveAssignedBuildFixture(t, cp, card)
+	saveListedTestState(t, cp, card.ChangeID, testsAccepted, oldCommit)
 	check(false, false)
-	editVerificationRequest(t, runsDir, newer, func(req *verifyrun.Request) {
-		req.Plan.RequestRevision, req.Plan.SuiteCommit = updated.RequestRevision, oldCommit
-	})
-	check(false, false) // Matching run revision cannot make the old build in force.
 }
 
 // TestVerificationCurrentInputsUseFullStoredTuple verifies evaluator identity
@@ -344,9 +330,14 @@ func TestDroppedWrittenBuildMakesVerificationInputsNonCurrent(t *testing.T) {
 	card := buildableChange(t, cp, "chg")
 	user := asCaller("alice@example.com", CallerUser)
 	runID := strings.Repeat("a", 32)
-	writeListedRun(t, runs, "alice@example.com", card, runID, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), true)
-	setListedRunSource(t, runs, runID, verify.TestsWritten)
-	first := saveAssignedBuildFixture(t, cp, card)
+	saveAssignedBuildFixture(t, cp, card)
+	first, story := checkedBaseStoryFixture(t, cp)
+	writeListedRunAt(t, runs, "alice@example.com", card, runID,
+		first.StartedAt.Add(time.Second), true, first.AssembledCommit, story)
+	editVerificationRequest(t, runs, runID, func(req *verifyrun.Request) {
+		req.Plan.Tests = verify.TestsWritten
+		req.Plan.BaseCommit = first.testsBaseCommit()
+	})
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, strings.Repeat("2", 40))
 	check := func(want bool) {
 		t.Helper()

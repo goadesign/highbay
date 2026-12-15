@@ -214,30 +214,25 @@ func TestProgressMilestonesComposeFromSavedState(t *testing.T) {
 		RunsDir: runsDir, WrittenTestRuns: writtenRuns,
 	})
 	card := buildableChange(t, cp, "chg")
-	build := saveAssignedBuildFixture(t, cp, card)
+	saveAssignedBuildFixture(t, cp, card)
+	build, story := checkedBaseStoryFixture(t, cp)
 	commit := strings.Repeat("3", 40)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, commit)
-	targetID := build.Targets[len(build.Targets)-1].ID
 
 	spec := reportSpec{
-		SuiteID: "orders_acceptance", SuiteCommit: strings.Repeat("2", 40),
+		SuiteID: "orders_acceptance", SuiteCommit: commit,
 		Environment: "sim", Artifacts: map[string]string{"orders": strings.Repeat("a", 64)},
 	}
-	failedReport := failingReport(t, card.RequestRevision, build.Base, spec)
-	passedReport := passingReport(t, card.RequestRevision, build.Base, spec)
+	failedReport := failingReport(t, card.RequestRevision, build.AssembledCommit, spec)
+	passedReport := passingReport(t, card.RequestRevision, build.AssembledCommit, spec)
 	runRequest := func(runID string, accepted time.Time) verifyrun.Request {
 		return verifyrun.Request{
 			RunID: runID, Owner: "alice@example.com", ChangeID: card.ChangeID,
 			AcceptedAt: accepted, Timeout: time.Minute,
-			StoryContext: verifyrun.StoryContext{
-				State:          verifyrun.StoryRecorded,
-				BuildNumber:    build.Number,
-				BuildStartedAt: build.StartedAt,
-				TargetID:       targetID,
-				BaseGeneration: &build.BaseGeneration,
-			},
+			StoryContext: story,
 			Plan: verify.Plan{
-				CandidateCommit: build.Base, RequestRevision: card.RequestRevision,
+				CandidateCommit: build.AssembledCommit, RequestRevision: card.RequestRevision,
+				BaseCommit:  build.testsBaseCommit(),
 				SuiteCommit: commit, Tests: verify.TestsWritten,
 				ReportDir: filepath.Join(runsDir, "reports"),
 				WorkDir:   filepath.Join(runsDir, runID, "work"),
@@ -258,7 +253,7 @@ func TestProgressMilestonesComposeFromSavedState(t *testing.T) {
 		cp.mu.RUnlock()
 		snapshot := &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
 			{Role: string(CallerTestWriter), Handle: "tester-1"},
-			{Role: string(CallerBuilder), Handle: "builder-1", Progress: &genhighbay.TeamRoleProgress{
+			{Role: string(CallerBuilder), Handle: build.WorkerSlots[0].Handle, Progress: &genhighbay.TeamRoleProgress{
 				Stage: "building", Headline: "Building the shop service",
 			}},
 		}}
@@ -301,8 +296,10 @@ func TestProgressMilestonesComposeFromSavedState(t *testing.T) {
 	// The newest attempt's inputs go stale: it drops out, and the earlier
 	// current-input failed attempt becomes the current one.
 	stale := runRequest(newerID, build.StartedAt.Add(2*time.Minute))
-	stale.Plan.SuiteCommit = strings.Repeat("9", 40)
-	writeMilestoneRun(t, runsDir, newerID, stale, &passedReport)
+	spec.SuiteCommit = strings.Repeat("9", 40)
+	stale.Plan.SuiteCommit = spec.SuiteCommit
+	staleReport := passingReport(t, card.RequestRevision, build.AssembledCommit, spec)
+	writeMilestoneRun(t, runsDir, newerID, stale, &staleReport)
 	snapshot = compose(cp)
 	assert.Equal(t, []milestoneView{{Kind: "verification", Title: "Verification", Status: "failed", Detail: "Did not pass"}},
 		milestoneViews(snapshot.Roles[1].Milestones))

@@ -325,6 +325,10 @@ func (c *ControlPlane) buildForVerificationStart(
 // verificationStartInputError preserves declared refusals and keeps raw input
 // read failures on the operation span, outside the builder's public response.
 func verificationStartInputError(span trace.Span, changeID string, err error) error {
+	var layout *layoutRefusal
+	if errors.As(err, &layout) {
+		return refuseNoTestLayout(layout)
+	}
 	var refusal goa.GoaErrorNamer
 	if errors.As(err, &refusal) {
 		return err

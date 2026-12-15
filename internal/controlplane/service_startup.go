@@ -162,17 +162,32 @@ func (c *ControlPlane) verificationReadinessAt(
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	repo, prefix, err := resolveStarterRepo(ctx, workspace)
+	if errors.Is(err, errNoRepository) {
+		return ready, &layoutRefusal{reason: refusedNoRepository, folder: workspace}
+	}
 	if err != nil {
 		return ready, err
 	}
-	suiteCommit := build.writtenSuiteCommit()
+	acceptedTests := build.writtenSuiteCommit()
+	suiteCommit := acceptedTests
 	if suiteCommit == "" {
 		suiteCommit = build.testsBaseCommit()
 	}
 	ready.runtimeUpdate, err = c.suiteRuntimeUpdateAt(ctx, repo, prefix, suiteCommit)
-	ready.requiresRebuild = ready.runtimeUpdate != nil && build.existingSuiteCommit() != ""
-	if err != nil || ready.requiresRebuild {
+	if err != nil {
+		// The version read needs a real commit. Report a lost accepted tip
+		// with the same recovery step as the test plan's layout check.
+		if acceptedTests != "" {
+			found, probeErr := commitExists(ctx, repo, acceptedTests)
+			if probeErr == nil && !found {
+				return ready, &layoutRefusal{reason: refusedMissingTests, commit: acceptedTests, actor: testWriterActs}
+			}
+		}
 		return ready, err
+	}
+	ready.requiresRebuild = ready.runtimeUpdate != nil && build.existingSuiteCommit() != ""
+	if ready.requiresRebuild {
+		return ready, nil
 	}
 	base := build.CurrentBaseCommit()
 	_, inventory, err := readStudioImportInventory(ctx, repo, prefix, base)

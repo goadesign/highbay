@@ -3,7 +3,6 @@ package controlplane
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
-	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/modfile"
@@ -94,8 +92,14 @@ func buildFixtureOptions(t *testing.T, opts Options) Options {
 	goMod := filepath.Join(opts.WorkspaceDir, "go.mod")
 	data, err := os.ReadFile(goMod)
 	if os.IsNotExist(err) {
-		data = []byte(fmt.Sprintf("module example.com/shop\n\ngo 1.27.3\n\nrequire github.com/goadesign/highbay/story %s\n", testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story")))
+		fixture := filepath.Join("..", "project", "testdata", "story-fixture")
+		mod, readErr := os.ReadFile(filepath.Join(fixture, "go.mod"))
+		require.NoError(t, readErr)
+		data = []byte(strings.Replace(string(mod), "module example.com/story-design", "module example.com/shop", 1))
 		require.NoError(t, os.WriteFile(goMod, data, 0o600))
+		sum, readErr := os.ReadFile(filepath.Join(fixture, "go.sum"))
+		require.NoError(t, readErr)
+		require.NoError(t, os.WriteFile(filepath.Join(opts.WorkspaceDir, "go.sum"), sum, 0o600))
 	} else {
 		require.NoError(t, err)
 	}

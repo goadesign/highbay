@@ -440,6 +440,10 @@ func (c *ControlPlane) livePlan(
 		if errors.Is(readinessErr, errStartupReviewNeeded) || errors.Is(readinessErr, errSuiteRebuildRequired) {
 			return VerificationConfig{}, livePlanKey{}, genhighbay.MakeConflict(readinessErr)
 		}
+		var layout *layoutRefusal
+		if errors.As(readinessErr, &layout) {
+			return VerificationConfig{}, livePlanKey{}, refuseNoTestLayout(layout)
+		}
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(readinessErr)
 		span.SetStatus(codes.Error, "read service startup and test suite")

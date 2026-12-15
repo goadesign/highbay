@@ -89,8 +89,8 @@ func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 			f.cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = strings.Repeat("c", 40)
 			f.cp.mu.Unlock()
 		}},
-		{name: "agreement changed", want: genhighbay.RunApprovalObservationKindBlocked, change: func(t *testing.T, f reviewFixture) {
-			changeReviewAgreement(t, f)
+		{name: "build replaced", want: genhighbay.RunApprovalObservationKindBlocked, change: func(t *testing.T, f reviewFixture) {
+			saveAssignedBuildFixture(t, f.cp, f.card)
 		}},
 		{name: "artifacts changed", want: genhighbay.RunApprovalObservationKindBlocked, change: func(t *testing.T, f reviewFixture) {
 			f.target.artifacts = map[string]string{"orders": "other"}
@@ -132,9 +132,9 @@ func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 	}
 }
 
-// TestReviewVerificationRechecksAgreementDuringArtifacts prevents an available
-// observation assembled from agreement/test facts that changed while unlocked.
-func TestReviewVerificationRechecksAgreementDuringArtifacts(t *testing.T) {
+// TestReviewVerificationRechecksTargetDuringArtifacts verifies that replacing
+// the build during an artifact read blocks approval of the original run.
+func TestReviewVerificationRechecksTargetDuringArtifacts(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
 	reading, release := make(chan struct{}), make(chan struct{})
@@ -154,12 +154,14 @@ func TestReviewVerificationRechecksAgreementDuringArtifacts(t *testing.T) {
 		releaseArtifacts()
 		t.Fatal("review never reached artifact read")
 	}
-	changeReviewAgreement(t, f)
+	saveAssignedBuildFixture(t, f.cp, f.card)
 	releaseArtifacts()
 	select {
 	case got := <-result:
 		require.NoError(t, <-resultErrors)
-		assert.Equal(t, genhighbay.RunApprovalObservationKindBlocked, got.Review.Approval.Kind())
+		blocked, ok := got.Review.Approval.AsBlocked()
+		require.True(t, ok, "approval kind = %s", got.Review.Approval.Kind())
+		assert.Contains(t, blocked.Reason, "This run's build is closed. Its evidence remains available.")
 	case <-time.After(10 * time.Second):
 		t.Fatal("review did not finish after artifact read")
 	}
@@ -202,18 +204,17 @@ func TestReviewVerificationHTTPPolicy(t *testing.T) {
 }
 
 // TestReviewVerificationKeepsHistoricalStory reads accepted evidence after a
-// real agreement revision and restart, and distinguishes old missing context.
+// real agreement revision and restart, and distinguishes explicitly unrecorded context.
 func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
 	f.req.StoryContext.Stories = sampleAdoptedStories()
+	f.req.StoryContext.Stories[0].Flows[0].ExampleIDs = []string{f.card.Examples[0].ID}
 	adoptedScenarios, _, err := designeval.StoryScenarios(f.req.StoryContext.Stories)
 	require.NoError(t, err)
 	require.NotEmpty(t, adoptedScenarios)
-	// This historical written-test record remains readable when the server
-	// now uses a configured evaluator; current settings cannot supply its basis.
-	// The record predates Studio builds, so its coverage candidates are
-	// the full recorded example list, not one flow's examples.
+	// A historical written-test record keeps the coverage accepted for its
+	// flow even when the current server uses a configured evaluator.
 	f.req.Plan.Tests = verify.TestsWritten
 	f.req.StoryContext.TestCoverage = &verifyrun.TestCoverageSnapshot{
 		Report: 1, Answers: []*genhighbay.ConfirmedAnswer{}, Examples: f.card.Examples,
@@ -259,12 +260,9 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 	_, missingCoverage := recorded.TestCoverage.AsNotRecorded()
 	assert.True(t, missingCoverage)
 
-	// Remove the whole field as in an older on-disk request, not an explicit
-	// recorded empty list; only verifyrun interprets that absence.
-	var old map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(raw, &old))
-	delete(old, "story_context")
-	raw, err = json.Marshal(old)
+	// A request can explicitly record that the run had no Story evidence.
+	f.req.StoryContext = verifyrun.StoryContext{State: verifyrun.StoryNotRecorded}
+	raw, err = json.Marshal(f.req)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(requestFile, raw, 0o600))
 	got, err = f.cp.ReviewVerification(asCaller("alice@example.com", CallerUser), &genhighbay.ReviewVerificationPayload{RunID: f.req.RunID})

@@ -5,8 +5,6 @@ package controlplane
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -153,43 +151,6 @@ func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
 			assert.Equal(t, agreed.Examples, assignedWork.Assignment.Examples)
 		})
 	}
-}
-
-// TestBuildWithoutAgreedTermsAsksToBuildAgain writes a test-writer build file
-// without the agreed terms, as Highbay saved builds before it kept them. The
-// file still decodes, so the build reads, but the test writer's work read is refused with the step to
-// build again, recording no read; building again gives the terms.
-func TestBuildWithoutAgreedTermsAsksToBuildAgain(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	agreed := confirmAgreedTerms(t, cp, "chg")
-	saved := fixtureOpenBuild(t, cp, agreed, buildRolesBuilderAndTestWriter)
-	saved.Examples = nil
-	raw, err := json.Marshal(saved)
-	require.NoError(t, err)
-	var fields map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(raw, &fields))
-	delete(fields, "answers")
-	delete(fields, "examples")
-	delete(fields, "preserved_behaviors")
-	raw, err = json.Marshal(fields)
-	require.NoError(t, err)
-	projectRecord, err := json.Marshal(map[string]json.RawMessage{"current": raw})
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), projectRecord, 0o600))
-
-	build := mustStartedBuild(t, cp, agreedUser, "chg")
-	assert.True(t, build.InForce)
-	before := readBuildFile(t, cp, "chg")
-	_, err = getTestWriterOutcome(cp, agreedTestWriter)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "the user builds this change again on the views page")
-	assert.Equal(t, before, readBuildFile(t, cp, "chg"), "a refused read records nothing")
-
-	saveAssignedBuildFixture(t, cp, agreed)
-	assignment, err := getTestWriterMaterial(cp, agreedTestWriter)
-	require.NoError(t, err)
-	assert.Equal(t, agreed.Examples, assignment.Examples)
 }
 
 // confirmAgreedTerms authors a legacy saved card with two questions, one

@@ -825,7 +825,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			))
 		}
 		if err := validateBuilderFolder(folder, copyRoot); err != nil {
-			return builderReadyCopy{}, err
+			return builderReadyCopy{}, genhighbay.MakeUnprocessable(err)
 		}
 		facts, factsErr := wc.Facts(work)
 		if factsErr != nil {

@@ -105,7 +105,7 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 				build, found, err := cp.cards.loadOpenBuild()
 				require.NoError(t, err)
 				require.True(t, found)
-				build.Builder.Read = false
+				build.Slices[0].Read = false
 				require.NoError(t, cp.cards.saveOpenBuild(build))
 				want = "assignment_unread"
 			case "dropped":
@@ -353,7 +353,7 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 				build, found, err := cp.cards.loadOpenBuild()
 				var saveErr error
 				if err == nil && found {
-					build.Builder.Read = false
+					build.Slices[0].Read = false
 					saveErr = cp.cards.saveOpenBuild(build)
 				}
 				cp.mu.Unlock()

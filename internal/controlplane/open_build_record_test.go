@@ -59,6 +59,7 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 		{name: "invalid base", edit: func(b *buildFile) { b.Base = "HEAD" }},
 		{name: "no design commit", edit: func(b *buildFile) { b.DesignCommit = "" }},
 		{name: "invalid design commit", edit: func(b *buildFile) { b.DesignCommit = "module (" }},
+		{name: "no agreed terms", edit: func(b *buildFile) { b.Answers, b.Examples, b.PreservedBehaviors = nil, nil, nil }},
 		{name: "no provenance", edit: func(b *buildFile) { b.MadeFrom = madeFromSnapshot{} }},
 		{name: "builder without a slice", edit: func(b *buildFile) { b.Slices, b.WorkerSlots = nil, nil }},
 		{name: "unknown role", edit: func(b *buildFile) { b.Roles = "automatic" }},

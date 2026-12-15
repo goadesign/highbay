@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -526,8 +527,9 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 			require.NoError(t, os.WriteFile(filepath.Join(ws, ".gitignore"), []byte("tests.txt\nblocked\n"), 0o600))
 			productionBuildGit(t, ws, "add", ".gitignore")
 		}
-		productionBuildGit(t, ws, "add", "base.txt")
-		productionBuildGit(t, ws, "commit", "-m", "Record merge base")
+		writeTree(t, ws, map[string]string{importguard.InventoryPath: shopInventoryFixture})
+		productionBuildGit(t, ws, "add", "base.txt", importguard.InventoryPath)
+		productionBuildGit(t, ws, "commit", "-m", "Record merge base with the Build inventory")
 		saveCard(t, seedCP, nil)
 		card := attachBuildSnapshot(t, seedCP, "chg")
 		seedBuild := fixtureOpenBuild(t, seedCP, card, roles)

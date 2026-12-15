@@ -361,7 +361,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	require.ErrorAs(t, err, &offBranch)
 	assert.Nil(t, offBranch.Branch)
 	assert.Nil(t, offBranch.BuildBranch, "BuildBranch is absent before the copy joined the build")
-	assert.Equal(t, "Your working copy has a detached HEAD (not on any branch). Uncommitted (1): eval/t_test.go. Highbay puts it on change c2's new branch highbay/tests-2 only when nothing is uncommitted, or when it is on an earlier highbay/tests branch, where Highbay commits what is left. Return your copy to an earlier highbay/tests branch with your files, where Highbay commits them, or remove them; then call get_test_writer_assignment again.", offBranch.Message)
+	assert.Equal(t, "Your working copy has a detached HEAD (not on any branch). Uncommitted (1): eval/t_test.go. Highbay puts it on change c2's new branch highbay/tests-2 only when nothing is uncommitted, or when it is on an earlier numbered highbay/tests branch, where Highbay commits what is left. Return your copy to an earlier highbay/tests branch with your files, where Highbay commits them, or remove them; then call get_test_writer_assignment again.", offBranch.Message)
 
 	// 5. copyOffBranchRefusal covers in-progress Git operations, index.lock,
 	// truncated uncommitted lists, and unprintable branch names.
@@ -376,7 +376,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	testsUnprintable := copyOffBranchRefusal(testwriter.TestsRole, "c2", "highbay/tests-2", false, testwriter.CopyFacts{
 		Branch: "a name that is not shown", Operation: "merge",
 	}, "get_test_writer_assignment")
-	assert.Equal(t, "Your working copy is on branch a name that is not shown. A merge is in progress in your working copy: abort it. Uncommitted: none. Highbay puts it on change c2's new branch highbay/tests-2 only when nothing is uncommitted, or when it is on an earlier highbay/tests branch, where Highbay commits what is left. Return your copy to an earlier highbay/tests branch with your files, where Highbay commits them, or remove them; then call get_test_writer_assignment again.", testsUnprintable.Message)
+	assert.Equal(t, "Your working copy is on branch a name that is not shown. A merge is in progress in your working copy: abort it. Uncommitted: none. Highbay puts it on change c2's new branch highbay/tests-2 only when nothing is uncommitted, or when it is on an earlier numbered highbay/tests branch, where Highbay commits what is left. Return your copy to an earlier highbay/tests branch with your files, where Highbay commits them, or remove them; then call get_test_writer_assignment again.", testsUnprintable.Message)
 }
 
 // TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch verifies:

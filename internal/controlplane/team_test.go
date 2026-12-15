@@ -1322,13 +1322,14 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, afterDrop.TestWriterHasWork)
 	assert.Equal(t, active.BuildIdentity, afterDrop.BuildIdentity)
 	assert.True(t, afterDrop.Dropped)
-	// The drop itself is unread news for the test writer: it owes the
-	// dropped outcome once, even though the build gives it no work.
-	require.Len(t, afterDrop.Unread, 1)
-	assert.Equal(t, "test_writer", afterDrop.Unread[0].Role)
-	bList, err = builderStateForTest(cp, builder)
+	// Both roles observe the end of the Build even though neither has work.
+	require.Len(t, afterDrop.Unread, 2)
+	assert.Equal(t, "builder", afterDrop.Unread[0].Role)
+	assert.Equal(t, NoticeBuilderBuildEnded, afterDrop.Unread[0].NoticeKind)
+	assert.Equal(t, "test_writer", afterDrop.Unread[1].Role)
+	ended, err := cp.GetBuilderAssignment(builder)
 	require.NoError(t, err)
-	assert.True(t, bList.waiting())
+	assert.Equal(t, genhighbay.BuilderWorkKindDropped, ended.Work.Kind())
 	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, wList.Work.Kind(), "the work read reports the drop the test writer has not read")
@@ -1431,11 +1432,11 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	acceptTests(t, cp, "chg", suiteCommit)
 	_, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
-	builderTree := productionBuildGit(t, cp.activeWorkspaceDir, "write-tree")
+	base := mustOpenBuildFile(t, cp).CurrentBaseCommit()
+	builderTree := productionBuildGit(t, cp.activeWorkspaceDir, "rev-parse", base+"^{tree}")
 	commit = productionBuildGit(
-		t, cp.activeWorkspaceDir, "commit-tree", "--no-gpg-sign", builderTree, "-p", suiteCommit, "-m", "Builder candidate",
+		t, cp.activeWorkspaceDir, "commit-tree", "--no-gpg-sign", builderTree, "-p", base, "-m", "Builder candidate",
 	)
-	productionBuildGit(t, cp.activeWorkspaceDir, "update-ref", "refs/heads/highbay/build-2", commit)
 	afterBuilderRead, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterBuilderRead.BuilderHasWork)
@@ -1445,6 +1446,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, bList.waiting())
 
+	saveAssembledCandidateFixture(t, cp, commit)
 	spec := reportSpec{
 		SuiteID: "shop_acceptance", SuiteCommit: suiteCommit, Environment: "sim",
 		Artifacts: map[string]string{"shop": strings.Repeat("a", 64)},
@@ -1460,8 +1462,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 		require.NoError(t, os.MkdirAll(dir, 0o700))
 		plan := verify.Plan{
 			CandidateRepo: "/repos/candidate", CandidateCommit: commit, CandidateModule: ".",
-			Binaries:  map[string]string{"shop": "./cmd/shop"},
-			SuiteRepo: "/repos/suite", SuiteCommit: suiteCommit, SuiteModule: "eval",
+			BaseCommit: savedBuild.testsBaseCommit(),
+			Binaries:   map[string]string{"shop": "./cmd/shop"},
+			SuiteRepo:  "/repos/suite", SuiteCommit: suiteCommit, SuiteModule: "eval",
 			SuiteCommand: "./gen/cmd/shop-evals", RequestRevision: revision,
 			ReportDir: reportDir, WorkDir: filepath.Join(dir, "work"), Tests: verify.TestsWritten,
 		}
@@ -1509,7 +1512,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// accepted at/after StartedAt. The Builder waits for review, and the
 	// unopened assignment generates no notice.
 	editBuildFile(t, cp, "chg", func(f map[string]any) map[string]any {
-		f["builder"].(map[string]any)["read"] = false
+		f["slices"].([]any)[0].(map[string]any)["read"] = false
 		return f
 	})
 	saveRun("chg", card.RequestRevision, startedAt.Add(5*time.Millisecond), `{"kind":"report","report_digest":"`+passBefore.Digest+`"}`)
@@ -1527,7 +1530,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.Equal(t, "review", bList.reason)
 	assert.Equal(t, "chg", bList.held.file.ChangeID)
 	assert.Equal(t, card.RequestRevision, bList.held.file.RequestRevision)
-	assert.False(t, bList.held.file.Builder.Read, "waiting does not consume the assignment")
+	assert.False(t, bList.held.file.Slices[0].Read, "waiting does not consume the assignment")
 
 	// Approval changes nothing with or without promotion settings.
 	_, err = cp.ApproveMerge(user, approveTargetFixture(t, cp, passBefore))
@@ -1539,10 +1542,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, afterApproval.TestWriterHasWork)
 	cp.promotionTarget = nil
 
-	// Accepting later tests after a pass makes the earlier pass's inputs no
-	// longer current (InputsCurrent=false): the builder has work again, its
-	// assignment is listed and unread again, and Unread carries its new
-	// generation; then a pass on the new inputs restores no_work.
+	// Accepting later tests makes the earlier pass historical. Highbay
+	// verifies the checked assembly against the new suite without assigning
+	// the Builder work unless the new run needs a repair.
 	tree := productionBuildGit(t, cp.activeWorkspaceDir, "write-tree")
 	laterSuiteCommit := productionBuildGit(
 		t, cp.activeWorkspaceDir, "commit-tree", "--no-gpg-sign", tree, "-p", commit, "-m", "Accept later tests",
@@ -1551,20 +1553,17 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	saveTestWriter(t, cp, "chg", testWriterAssignment{
 		State: testsAccepted, Read: true, Findings: []string{}, Commit: laterSuiteCommit, CheckedAt: checkedAt.Add(time.Second),
 	})
-	editBuildFile(t, cp, "chg", func(f map[string]any) map[string]any {
-		f["builder"].(map[string]any)["read"] = false
-		return f
-	})
 	afterLaterTests, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	assert.True(t, afterLaterTests.BuilderHasWork, "earlier pass ran older tests, so builder has work again")
+	assert.False(t, afterLaterTests.BuilderHasWork)
 	assert.False(t, afterLaterTests.TestWriterHasWork)
-	require.Len(t, afterLaterTests.Unread, 1)
-	assert.Equal(t, "builder", afterLaterTests.Unread[0].Role)
+	assert.False(t, afterLaterTests.LatestRunPassed, "the earlier pass ran older tests")
+	assert.Empty(t, afterLaterTests.Unread)
 	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	assert.False(t, bList.waiting())
-	assert.False(t, bList.held.file.Builder.Read)
+	assert.True(t, bList.waiting())
+	assert.Equal(t, "verification", bList.reason)
+	assert.False(t, bList.held.file.Slices[0].Read)
 	acceptedView, ok := writtenTests(bList.held).AsAccepted()
 	require.True(t, ok)
 	assert.Equal(t, laterSuiteCommit, acceptedView.Commit)
@@ -1654,6 +1653,8 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// older result. The generations carry no Builder work, and the
 	// Builder assignment read waits for verification, exactly as while
 	// a run is in progress.
+	savedBuild = mustOpenBuildFile(t, configured)
+	saveAssembledCandidateFixture(t, configured, savedBuild.CurrentBaseCommit())
 	configured.mu.RLock()
 	savedBuild, foundBuild, buildErr := configured.cards.loadOpenBuild()
 	configured.mu.RUnlock()

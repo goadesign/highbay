@@ -157,15 +157,9 @@ func TestRebuildFromScratch(t *testing.T) {
 func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
+	saveAssembledCandidateFixture(t, f.cp, f.req.Plan.CandidateCommit)
 	build := mustOpenBuildFile(t, f.cp)
 	target := build.newestAcceptedTarget()
-	build.AssembledCommit = f.req.Plan.CandidateCommit
-	now := time.Now().UTC()
-	build.Slices = []sliceAssignment{{
-		ServiceKey: "orders", State: "checked", LastCheckAt: &now,
-		BaseGeneration: build.BaseGeneration, SliceCommit: build.AssembledCommit,
-	}}
-	saveProjectTargetFixture(t, f.cp, projectBuilds{Current: &build})
 	user := asCaller("alice@example.com", CallerUser)
 	request := &genhighbay.VerifyBuildTargetPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
 	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, f.req.RunID, "result.json"), []byte("{"), 0o600))
@@ -191,7 +185,7 @@ func TestVerifyBuildTargetRecordsCurrentInputs(t *testing.T) {
 	saved, _, err := verifyrun.Read(f.cfg.RunsDir, run.RunID)
 	require.NoError(t, err)
 	assert.Equal(t, f.req.StoryContext.Agreements, saved.StoryContext.Agreements)
-	assert.Equal(t, []string{"orders"}, saved.StoryContext.CheckedServices)
+	assert.Equal(t, []string{"shop"}, saved.StoryContext.CheckedServices)
 
 	history, err := f.cp.ListTargetVerifications(user, listRequest)
 	require.NoError(t, err)

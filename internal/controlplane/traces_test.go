@@ -84,7 +84,7 @@ func TestCloseKeepsTracingUntilCheckRequestEnds(t *testing.T) {
 	})
 	requestDone := make(chan error, 1)
 	go func() {
-		_, err := cp.CheckProject(WithPrincipal(deadline, Principal{ID: "alice@example.com", CallerID: "test-user", Kind: CallerUser}))
+		_, err := cp.CheckProject(WithPrincipal(deadline, Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 		requestDone <- err
 	}()
 	select {

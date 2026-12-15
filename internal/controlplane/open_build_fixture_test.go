@@ -178,7 +178,7 @@ func fixtureOpenBuild(
 		}, BaseCommit: generatedBase}},
 		TargetSetup: buildTargetSetup{State: "ready"},
 		MadeFrom:    *record.madeFrom, Roles: roles,
-		Stories: cloneStorySummaries(record.stories), DesignCommit: record.designCommit,
+		Stories: cloneStorySummaries(record.stories), DesignCommit: record.designCommit, DesignDeps: record.designDeps,
 		Answers: nonNilSlice(confirmedAnswers(card)), Examples: nonNilSlice(card.Examples),
 		PreservedBehaviors: nonNilSlice(card.PreservedBehaviors),
 		TestWriter:         testWriterAssignment{State: testsAssigned},
@@ -265,12 +265,15 @@ func saveStoredCardBuildFixture(
 	card := attachBuildSnapshot(t, cp, "chg")
 	build := saveStoredBuildFixture(t, cp, card)
 	if approval != nil {
-		report := passingReport(t, card.RequestRevision, approval.CandidateCommit, reportSpec{
+		saveAssembledCandidateFixture(t, cp, build.CurrentBaseCommit())
+		build = mustOpenBuildFile(t, cp)
+		report := passingReport(t, card.RequestRevision, build.AssembledCommit, reportSpec{
 			SuiteID: approval.SuiteID, SuiteCommit: approval.SuiteCommit,
 			Environment: approval.Environment, Artifacts: approval.Artifacts,
 		})
 		run := writeTargetVerificationFixture(t, cp, build, report)
 		recorded := *approval
+		recorded.CandidateCommit = build.AssembledCommit
 		recorded.RunID, recorded.TargetID = run.RunID, genhighbay.BuildTargetID(run.StoryContext.TargetID)
 		recorded.ReportDigest, recorded.ScenarioCount = report.Digest, report.Counts.Required
 		recorded.Agreements = []*genhighbay.AgreedChangeSummary{{
