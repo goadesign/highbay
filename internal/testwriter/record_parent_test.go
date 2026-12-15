@@ -91,7 +91,7 @@ func TestRecordV1CASRejectionPreservesTheIndex(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "judged\n", string(file))
 	assert.NoFileExists(t, filepath.Join(wc.gitDir, "index.lock"))
-	left, err := filepath.Glob(filepath.Join(wc.gitDir, "highbay-record-*"))
+	left, err := filepath.Glob(filepath.Join(wc.gitDir, "highbay-index-*"))
 	require.NoError(t, err)
 	assert.Empty(t, left)
 }

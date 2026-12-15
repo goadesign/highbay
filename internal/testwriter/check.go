@@ -294,8 +294,10 @@ func NewCheckerWithCache(
 // already holds that tree, as when the copy did not change since the last
 // record, it returns the branch's commit and makes
 // none, after confirming that the tip still equals checkedTip. Edits made
-// after Check are not recorded. AuthorError marks a changed tip/branch or a
-// Git operation the author can fix. Other errors preserve operational causes;
+// after Check are not recorded. AuthorError marks a changed tip/branch, an
+// index entry staged in a version that matches neither the checked tip nor the
+// recorded files (recording would replace the index and drop it), or a Git
+// operation the author can fix. Other errors preserve operational causes;
 // if the reference was published but its index could not be updated, both the
 // returned commit and error name that publication. Empty branch, checkedTip
 // or message, and a verdict not made by Check or with findings are refused.

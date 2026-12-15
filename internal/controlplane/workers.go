@@ -598,6 +598,19 @@ func copyOffBranchRefusal(
 	}
 
 	switch {
+	case len(facts.StagedOnly) > 0:
+		more := ""
+		switch extra := len(facts.StagedOnly) - 1; extra {
+		case 0:
+		case 1:
+			more = " and 1 other path"
+		default:
+			more = fmt.Sprintf(" and %d other paths", extra)
+		}
+		parts = append(parts, fmt.Sprintf(
+			"Git's index stages entries for %s%s that match neither the last commit on %s nor the files Highbay would commit there before moving the copy to %s, and moving it replaces the index. Highbay kept the copy on its branch. Inspect the staged versions and save any you need, reconcile them with your files, then call %s again.",
+			testwriter.ShownName(facts.StagedOnly[0]), more, formatRefusalBranch(facts.Branch), ownBranch, operation,
+		))
 	case !isTester && (facts.Operation != "none" || facts.IndexLock != ""):
 		parts = append(parts, fmt.Sprintf("Highbay kept the copy. When Git releases it, call %s again.", operation))
 	case isTester && len(facts.ConflictPaths) > 0:

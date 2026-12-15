@@ -51,6 +51,10 @@ type (
 		UncommittedCount int
 		// ConflictPaths are the repository paths that conflicted in commit replay.
 		ConflictPaths []string
+		// StagedOnly lists, in Git's order, the paths whose staged entries
+		// match neither HEAD nor the tree Join was about to install. Join
+		// refused rather than drop them, and changed no branch.
+		StagedOnly []string
 	}
 
 	// JoinOutcome is the result of WorkingCopy.Join.
@@ -195,7 +199,10 @@ func (w WorkingCopy) Head(ctx context.Context) (string, error) {
 //     a private index, commits that tree on the earlier build branch with the
 //     message "Left uncommitted when change <changeID> started" (updating the
 //     copy's index before advancing the branch ref), and then switches the
-//     copy to role.Branch(n) at base with git switch --quiet -c. If the copy
+//     copy to role.Branch(n) at base with git switch --quiet -c. When the
+//     copy's index stages an entry that matches neither HEAD nor the tree Join
+//     would install, Join returns Refused with CopyFacts.StagedOnly before
+//     changing the index or any branch. If the copy
 //     is on any other branch or detached HEAD, Join switches it to
 //     role.Branch(n) at base when UncommittedCount == 0 and returns Refused
 //     otherwise.
@@ -283,6 +290,10 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 				}
 			}
 			if err := w.commitLeftoversOnEarlier(writeCtx, rawBranch, changeID, hooks); err != nil {
+				if staged := (*stagedOnlyError)(nil); errors.As(err, &staged) {
+					facts.StagedOnly = staged.paths
+					return Refused, facts, nil
+				}
 				return w.handleJoinWriteError(writeCtx, role, err)
 			}
 		}
@@ -723,10 +734,8 @@ func (w WorkingCopy) commitLeftoversOnEarlier(ctx context.Context,
 		if indexErr != nil || indexTree != headTree {
 			// The working tree matches HEAD while the copy's index holds a
 			// staged or unmerged entry; align the copy's index with HEAD so
-			// git switch -c succeeds.
-			if _, err := w.git(ctx, w.dir, nil, "read-tree", "HEAD"); err != nil {
-				return fmt.Errorf("update the working copy's index: %w", err)
-			}
+			// git switch -c succeeds, unless that drops a staged version.
+			return replaceIndex(ctx, w, "HEAD")
 		}
 		return nil
 	}

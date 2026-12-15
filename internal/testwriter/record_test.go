@@ -2,6 +2,7 @@ package testwriter
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,6 +46,39 @@ func TestRecordCommitsTheCheckedTreeOnce(t *testing.T) {
 	assert.Equal(t, commit, again, "an unchanged copy returns the existing commit")
 	assert.Equal(t, commit, runGit(t, repo, "rev-parse", branch))
 	assert.Empty(t, runGit(t, wc.Dir(), "status", "--porcelain"))
+
+	// A version staged apart from the checked files matches neither the tip
+	// nor the recorded tree. Record refuses before writing: the branch does
+	// not move and the index keeps that staged version.
+	writeFiles(t, wc.Project(), map[string]string{"eval/staged_test.txt": "staged before the check\n"})
+	runGit(t, wc.Dir(), "add", "eval/staged_test.txt")
+	staged := runGit(t, wc.Dir(), "rev-parse", ":eval/staged_test.txt")
+	writeFiles(t, wc.Project(), map[string]string{"eval/staged_test.txt": "checked\n"})
+	checked := snapshotVerdict(t, wc)
+	_, err = Record(t.Context(), checked, branch, commit, "Add the accepted tests")
+	var refused *AuthorError
+	require.ErrorAs(t, err, &refused)
+	assert.Equal(t, FindingWorkingCopy, refused.Finding.Kind)
+	assert.Contains(t, refused.Finding.Message, "stages entries for 'eval/staged_test.txt' that match neither the last commit on "+branch)
+	assert.Equal(t, commit, runGit(t, repo, "rev-parse", branch), "nothing is recorded")
+	assert.Equal(t, staged, runGit(t, wc.Dir(), "rev-parse", ":eval/staged_test.txt"), "the staged version stays")
+	assert.NoFileExists(t, filepath.Join(wc.gitDir, "index.lock"))
+
+	// Staging exactly the checked version is allowed.
+	runGit(t, wc.Dir(), "add", "eval/staged_test.txt")
+	recorded, err := Record(t.Context(), checked, branch, commit, "Add the accepted tests")
+	require.NoError(t, err)
+	assert.Equal(t, "checked", runGit(t, repo, "show", recorded+":eval/staged_test.txt"))
+
+	// An unmerged path matches neither side either.
+	writeFiles(t, wc.Project(), map[string]string{"eval/conflict_test.txt": "theirs\n"})
+	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(wc.Dir(), "eval/conflict_test.txt"))
+	runGitStdin(t, wc.Dir(), fmt.Sprintf("100644 %s 2\teval/conflict_test.txt\n100644 %s 3\teval/conflict_test.txt\n", blob, blob),
+		"update-index", "--index-info")
+	_, err = Record(t.Context(), snapshotVerdict(t, wc), branch, recorded, "Add the accepted tests")
+	require.ErrorAs(t, err, &refused)
+	assert.Contains(t, refused.Finding.Message, "'eval/conflict_test.txt'")
+	assert.Equal(t, recorded, runGit(t, repo, "rev-parse", branch))
 }
 
 // TestRecordRefusesAVerdictWithFindingsOrNoMessage records nothing for a

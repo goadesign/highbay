@@ -167,6 +167,23 @@ func TestJoinCommitsLeftoversAndReplacesIgnoredFile(t *testing.T) {
 	runGit(t, repo, "commit", "--quiet", "-m", "B2")
 	b2 := runGit(t, repo, "rev-parse", "HEAD")
 
+	// A version staged apart from the working files matches neither HEAD nor
+	// the leftover commit. Join refuses before writing: the earlier branch
+	// gets no leftover commit and the index keeps the staged version.
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // staged only\n"})
+	runGit(t, wc.Dir(), "add", "svc/a.go")
+	staged := runGit(t, wc.Dir(), "rev-parse", ":svc/a.go")
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // edit\n"})
+	earlier := runGit(t, repo, "rev-parse", "highbay/build-1")
+	refused, refusedFacts, err := wc.Join(t.Context(), BuilderRole, 2, b2, "exports")
+	require.NoError(t, err)
+	assert.Equal(t, Refused, refused)
+	assert.Equal(t, []string{"svc/a.go"}, refusedFacts.StagedOnly)
+	assert.Equal(t, earlier, runGit(t, repo, "rev-parse", "highbay/build-1"))
+	assert.Equal(t, staged, runGit(t, wc.Dir(), "rev-parse", ":svc/a.go"))
+	assert.Equal(t, "highbay/build-1", runGit(t, wc.Dir(), "branch", "--show-current"))
+	runGit(t, wc.Dir(), "add", "svc/a.go")
+
 	// S1: join build 2 (and N1: skip to build 3 later).
 	outcome, facts, err := wc.Join(t.Context(), BuilderRole, 2, b2, "exports")
 	require.NoError(t, err)
@@ -192,6 +209,19 @@ func TestJoinCommitsLeftoversAndReplacesIgnoredFile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, AlreadyJoined, outcome)
 	assert.Equal(t, "highbay/build-2", facts.Branch)
+
+	// Files that match HEAD with a different version staged: aligning the
+	// index with HEAD would drop that version, so Join refuses there too.
+	atHead := runGit(t, wc.Dir(), "show", "HEAD:svc/a.go") + "\n"
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": "package svc // staged again\n"})
+	runGit(t, wc.Dir(), "add", "svc/a.go")
+	writeFiles(t, wc.Dir(), map[string]string{"svc/a.go": atHead})
+	refused, refusedFacts, err = wc.Join(t.Context(), BuilderRole, 4, b2, "invoices")
+	require.NoError(t, err)
+	assert.Equal(t, Refused, refused)
+	assert.Equal(t, []string{"svc/a.go"}, refusedFacts.StagedOnly)
+	assert.Equal(t, "package svc // staged again", runGit(t, wc.Dir(), "show", ":svc/a.go"))
+	runGit(t, wc.Dir(), "reset", "--quiet", "--", "svc/a.go")
 
 	// S4 + N1: joining build 4 with nothing uncommitted on highbay/build-2 makes
 	// no leftover commit on highbay/build-2.
