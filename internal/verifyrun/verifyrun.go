@@ -112,8 +112,6 @@ type (
 		Summary string `json:"summary,omitempty"`
 		// Startup identifies the approved resource that could not start.
 		Startup *suite.StartupFailure `json:"startup_failure,omitempty"`
-		// RuntimeUpdate identifies a generated suite that was refused before launch.
-		RuntimeUpdate *verify.SuiteRuntimeUpdate `json:"runtime_update,omitempty"`
 		// PartialReportDigest names, for an interrupted run, the report the
 		// suite saved while it was being stopped, if it saved one. Such a
 		// report never passes; highbay verify prints it as evidence, and
@@ -524,15 +522,9 @@ func Execute(
 			return fmt.Errorf("verification failed without a stage: %w", err)
 		}
 		fmt.Fprintln(errLog, err)
-		var runtime *verify.SuiteRuntimeUpdate
-		errors.As(err, &runtime)
-		summary := stage.Summary
-		if runtime != nil && req.StoryContext.UsesExistingSuite {
-			summary = RebuildOutdatedSuite
-		}
 		result = Result{
 			Kind: ResultNoReport, Failure: FailureExecution, Stage: string(stage.Stage),
-			Summary: summary, Startup: stage.Startup, RuntimeUpdate: runtime,
+			Summary: stage.Summary, Startup: stage.Startup,
 		}
 	}
 	return json.NewEncoder(out).Encode(result)
@@ -754,9 +746,6 @@ func decodeResult(raw []byte) (Result, error) {
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return Result{}, errors.New("decode run result: unexpected trailing data")
-	}
-	if r.RuntimeUpdate != nil && (r.Kind != ResultNoReport || r.Failure != FailureExecution || r.Stage != string(verify.StageDescribe)) {
-		return Result{}, errors.New("a runtime update requires a run that stopped while reading the suite declaration")
 	}
 	if r.Startup != nil {
 		if r.Kind != ResultNoReport || r.Failure != FailureExecution || r.Stage != string(verify.StageStartup) {

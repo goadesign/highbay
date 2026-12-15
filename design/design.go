@@ -701,7 +701,6 @@ var VerificationNotCompleted = Type("VerificationNotCompleted", func() {
 	Attribute("stage", VerificationStage, "Where the run stopped.")
 	Attribute("summary", String, "Builder-safe description of what stopped the run; never command output.")
 	Attribute("startup_failure", VerificationStartupFailure, "The approved resource that could not start, returned when stage is startup.")
-	Attribute("runtime_update", SuiteRuntimeUpdate, "The generated test program needs an updated Highbay runtime, returned when stage is describe.")
 	Required("kind", "stage", "summary")
 })
 

@@ -20,7 +20,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/internal/gitenv"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
@@ -482,9 +481,6 @@ func runPrepared(
 	if err != nil {
 		return Report{}, stageError(StageDescribe, "The evaluator suite did not describe its scenarios.", err)
 	}
-	if err := checkSuiteRuntime(p, declaration, buildversion.Current()); err != nil {
-		return Report{}, stageError(StageDescribe, err.Error(), err)
-	}
 	declared := Suite{ID: declaration.ID, Environment: declaration.Environment}
 	for _, scenario := range declaration.Scenarios {
 		declared.Scenarios = append(declared.Scenarios, Scenario{ID: scenario.ID, Holdout: slices.Contains(scenario.Tags, holdoutTag)})
@@ -604,7 +600,7 @@ func (r *runner) checkout(ctx context.Context, label, repo, commit, dir string) 
 	return nil
 }
 
-// describe reads the suite runtime and scenario declarations before launch.
+// describe reads the scenario declarations before launch.
 func (r *runner) describe(ctx context.Context, env []string, suiteBin string) (suite.Declaration, error) {
 	if err := r.run(ctx, "describe", "", env, suiteBin, "--describe"); err != nil {
 		return suite.Declaration{}, fmt.Errorf("describe suite: %w", err)

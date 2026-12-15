@@ -104,7 +104,6 @@ interface BuildViewProps {
   onFocusAgent?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
   serviceStartup?: BuildTargetProgress["service_startup"];
-  runtimeUpdate?: BuildTargetProgress["runtime_update"];
   focusStartupReview?: boolean;
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
@@ -351,7 +350,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
-  serviceStartup, runtimeUpdate, focusStartupReview,
+  serviceStartup, focusStartupReview,
   included, waiting, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
@@ -455,7 +454,7 @@ export function BuildView({
   const deferVerifyForLoad = loadingSlices && verification === undefined && phase === "implementing";
   if (!preparing && !setupStopped && !deferVerifyForLoad) {
     const verifyMeta = buildVerifySummary(
-      phase, verification, autoVerifyFailure, allReady, paused, serviceStartup, runtimeUpdate, startupChanges?.changed.length,
+      phase, verification, autoVerifyFailure, allReady, paused, serviceStartup, startupChanges?.changed.length,
     );
     const summary = verifyMeta.status !== "pending" ? verifyMeta.summary : paused ? "Paused"
       : servicesChecked ? "Waiting for the acceptance tests" : "Waiting for service checks";
@@ -723,7 +722,6 @@ export function BuildView({
             verification={verification}
             serviceStartup={serviceStartup}
             startupChanges={startupChanges}
-            runtimeUpdate={runtimeUpdate}
             autoVerifyFailure={autoVerifyFailure}
             hasRecovery={recovery !== undefined}
             serviceTitles={serviceTitles}
@@ -735,7 +733,6 @@ export function BuildView({
             onNavigate={onNavigate}
             onFocusAgent={onFocusAgent}
             onVerifyNow={onVerifyNow}
-            onRebuild={rebuild === undefined ? undefined : () => setBuildToRebuild(rebuild)}
             onApproveStartup={onApproveStartup}
             onMessageTester={onMessageTester}
           />

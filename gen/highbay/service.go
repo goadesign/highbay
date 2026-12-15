@@ -580,9 +580,9 @@ type Service interface {
 	// Check a worker's clean commit of retired-file deletions. Highbay runs the
 	// selected module tests and the accepted migration Story on that exact commit.
 	CheckLegacyCleanup(context.Context) (res *LegacyCleanupAssignment, err error)
-	// Start an isolated repair for failed baseline tests, incompatible
-	// dependencies, or an older generation record. Highbay observes the reason at
-	// the selected commit and prepares a separate copy.
+	// Start an isolated repair for failed baseline tests or incompatible
+	// dependencies. Highbay observes the reason at the selected commit and
+	// prepares a separate copy.
 	StartTestRepair(context.Context, *StartTestRepairPayload) (res *TestRepair, err error)
 	// Apply the exact inspected candidate to the original clean local branch.
 	// Highbay fast-forwards only from the saved starting commit, then records the
@@ -1533,9 +1533,6 @@ type BuildTargetProgress struct {
 	AutoVerifyFailure *AutoVerifyFailure
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgress
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdate
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatus
@@ -3118,10 +3115,6 @@ type GenerateCodeResult struct {
 	Warnings []string
 }
 
-// An older published generation record that Highbay can update in a separate
-// checkout.
-type GenerationUpdateCause string
-
 // GetBriefPayload is the payload type of the highbay service get_brief method.
 type GetBriefPayload struct {
 	// Server-issued change identifier from begin_change, list_changes, or a notice
@@ -4571,9 +4564,6 @@ type RepositoryInspection struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlock
-	// Older generation record that blocks design evaluation after dependency
-	// requirements are met.
-	GenerationUpdate *GenerationUpdateCause
 }
 
 // RepositoryMigration is the result type of the highbay service
@@ -4999,9 +4989,6 @@ type ServiceStartupAssignment struct {
 	// Command package locations relative to the Go module, keyed by service key. A
 	// reserved package can be part of the task before the Builder creates it.
 	Commands map[string]string
-	// The version change the Tester must make to eval/go.mod after submitting the
-	// startup proposal.
-	RuntimeUpdate *SuiteRuntimeUpdate
 }
 
 // The Tester submitted a setup and the project owner can use it for future
@@ -6295,9 +6282,6 @@ type StudioSnapshot struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *DependencyFloorBlock
-	// Older generation record at head_commit that prevents Highbay from evaluating
-	// the design.
-	GenerationUpdate *GenerationUpdateCause
 	// Latest system design evaluation state.
 	RefreshState string
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -6510,18 +6494,6 @@ type SubmittedBrief struct {
 	Delivery *BriefDelivery
 	// The action the workspace can offer for this request now.
 	Action BriefAction
-}
-
-// The generated test program needs an updated Highbay module before it can
-// start the candidate. Keep the suite's scenarios and report the revised tests.
-type SuiteRuntimeUpdate struct {
-	// The version the suite uses, when it reported an exact module version.
-	Current *string
-	// The running Highbay module version, when it is a published build.
-	Required *string
-	// Whether the Tester updates the assignment or the owner rebuilds a target
-	// with no Tester.
-	Recovery string
 }
 
 // TakeDesignUpdatePayload is the payload type of the highbay service
@@ -6995,8 +6967,6 @@ type TestWriterAssignment struct {
 	// findings or a check that could not run; empty before any report or when none
 	// were stated.
 	CoverageStatements []*TestCoverageStatement
-	// The version change to apply in eval/go.mod before reporting the tests.
-	RuntimeUpdate *SuiteRuntimeUpdate
 }
 
 // TestWriterAssignmentOutcome is the result type of the highbay service
@@ -7407,8 +7377,6 @@ type VerificationAttempt struct {
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
 	StartupFailure *VerificationStartupFailure
-	// The Tester must update the Highbay runtime and report the same suite again.
-	RuntimeUpdate *SuiteRuntimeUpdate
 	// Verification run identifier; get_verification takes it.
 	RunID string
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -7502,9 +7470,6 @@ type VerificationNotCompleted struct {
 	Summary string
 	// The approved resource that could not start, returned when stage is startup.
 	StartupFailure *VerificationStartupFailure
-	// The generated test program needs an updated Highbay runtime, returned when
-	// stage is describe.
-	RuntimeUpdate *SuiteRuntimeUpdate
 }
 
 // The verifier is preparing the candidate or tests, or reading the scenario
@@ -9997,8 +9962,8 @@ func validatejsonBriefWorkspaceActionTransport(value *jsonBriefWorkspaceActionTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "prepare_generation_update" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return err
@@ -10338,9 +10303,6 @@ type jsonBuildTargetProgressTransport struct {
 	AutoVerifyFailure *jsonAutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *jsonBuildVerificationProgressTransport `json:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *jsonSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *jsonServiceStartupStatusTransport `json:"service_startup,omitempty"`
@@ -10413,11 +10375,6 @@ func validatejsonBuildTargetProgressTransport(value *jsonBuildTargetProgressTran
 	}
 	if value.Verification != nil {
 		if err2 := validatejsonBuildVerificationProgressTransport(value.Verification); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validatejsonSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -14942,17 +14899,6 @@ func validatejsonGenerateCodeResultTransport(value *jsonGenerateCodeResultTransp
 	return err
 }
 
-// jsonGenerationUpdateCauseTransport stores JSON fields until they have been validated.
-type jsonGenerationUpdateCauseTransport string
-
-// validatejsonGenerationUpdateCauseTransport checks decoded JSON before it becomes a service value.
-func validatejsonGenerationUpdateCauseTransport(value jsonGenerationUpdateCauseTransport) (err error) {
-	if !(string(value) == "manifest" || string(value) == "inventory") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"manifest", "inventory"}))
-	}
-	return err
-}
-
 // jsonGetChangePayloadTransport stores JSON fields until they have been validated.
 type jsonGetChangePayloadTransport struct {
 	// Change identifier.
@@ -18931,9 +18877,6 @@ type jsonRepositoryInspectionTransport struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *jsonDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
-	// Older generation record that blocks design evaluation after dependency
-	// requirements are met.
-	GenerationUpdate *jsonGenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 }
 
 // validatejsonRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
@@ -18979,11 +18922,6 @@ func validatejsonRepositoryInspectionTransport(value *jsonRepositoryInspectionTr
 	if value.DependencyFloorBlock != nil {
 		if err2 := validatejsonDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.GenerationUpdate != nil {
-		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
 		}
 	}
 	return err
@@ -20027,9 +19965,6 @@ type jsonServiceStartupAssignmentTransport struct {
 	// Command package locations relative to the Go module, keyed by service key. A
 	// reserved package can be part of the task before the Builder creates it.
 	Commands map[string]string `json:"commands"`
-	// The version change the Tester must make to eval/go.mod after submitting the
-	// startup proposal.
-	RuntimeUpdate *jsonSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // validatejsonServiceStartupAssignmentTransport checks decoded JSON before it becomes a service value.
@@ -20057,11 +19992,6 @@ func validatejsonServiceStartupAssignmentTransport(value *jsonServiceStartupAssi
 	}
 	if len(value.Commands) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", value.Commands, len(value.Commands), 1, true))
-	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validatejsonSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
 	}
 	return err
 }
@@ -22483,8 +22413,8 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "generation_outdated" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if value.Line != nil {
@@ -23722,9 +23652,6 @@ type jsonStudioSnapshotTransport struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *jsonDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
-	// Older generation record at head_commit that prevents Highbay from evaluating
-	// the design.
-	GenerationUpdate *jsonGenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState *string `json:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -23920,11 +23847,6 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 	if value.DependencyFloorBlock != nil {
 		if err2 := validatejsonDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.GenerationUpdate != nil {
-		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
 		}
 	}
 	if value.RefreshState != nil {
@@ -24466,43 +24388,6 @@ func validatejsonSubmittedBriefTransport(value *jsonSubmittedBriefTransport) (er
 	if value.Action != nil {
 		if !(string(*value.Action) == "start" || string(*value.Action) == "retry" || string(*value.Action) == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"start", "retry", "none"}))
-		}
-	}
-	return err
-}
-
-// jsonSuiteRuntimeUpdateTransport stores JSON fields until they have been validated.
-type jsonSuiteRuntimeUpdateTransport struct {
-	// The version the suite uses, when it reported an exact module version.
-	Current *string `json:"current,omitempty"`
-	// The running Highbay module version, when it is a published build.
-	Required *string `json:"required,omitempty"`
-	// Whether the Tester updates the assignment or the owner rebuilds a target
-	// with no Tester.
-	Recovery *string `json:"recovery"`
-}
-
-// validatejsonSuiteRuntimeUpdateTransport checks decoded JSON before it becomes a service value.
-func validatejsonSuiteRuntimeUpdateTransport(value *jsonSuiteRuntimeUpdateTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Recovery == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
-	}
-	if value.Current != nil {
-		if utf8.RuneCountInString(*value.Current) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
-		}
-	}
-	if value.Required != nil {
-		if utf8.RuneCountInString(*value.Required) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
-		}
-	}
-	if value.Recovery != nil {
-		if !(*value.Recovery == "update_suite" || *value.Recovery == "rebuild") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *value.Recovery, []any{"update_suite", "rebuild"}))
 		}
 	}
 	return err
@@ -25658,11 +25543,6 @@ func validatejsonTestRepairAssignmentTransport(value *jsonTestRepairAssignmentTr
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "generation_outdated":
-				actual, _ := value.Reason.AsGenerationOutdated()
-				if !(string(actual) == "manifest" || string(actual) == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", string(actual), []any{"manifest", "inventory"}))
-				}
 			}
 		}
 
@@ -25837,11 +25717,6 @@ func validatejsonTestRepairTransport(value *jsonTestRepairTransport) (err error)
 					if err2 := validatejsonDependencyFloorBlockTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
-				}
-			case "generation_outdated":
-				actual, _ := value.Reason.AsGenerationOutdated()
-				if !(string(actual) == "manifest" || string(actual) == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", string(actual), []any{"manifest", "inventory"}))
 				}
 			}
 		}
@@ -26107,8 +25982,6 @@ type jsonTestWriterAssignmentTransport struct {
 	// findings or a check that could not run; empty before any report or when none
 	// were stated.
 	CoverageStatements []*jsonTestCoverageStatementTransport `json:"coverage_statements"`
-	// The version change to apply in eval/go.mod before reporting the tests.
-	RuntimeUpdate *jsonSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // validatejsonTestWriterAssignmentTransport checks decoded JSON before it becomes a service value.
@@ -26196,11 +26069,6 @@ func validatejsonTestWriterAssignmentTransport(value *jsonTestWriterAssignmentTr
 			if err2 := validatejsonTestCoverageStatementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
-		}
-	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validatejsonSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -27207,8 +27075,6 @@ type jsonVerificationAttemptTransport struct {
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
 	StartupFailure *jsonVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
-	// The Tester must update the Highbay runtime and report the same suite again.
-	RuntimeUpdate *jsonSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -27275,11 +27141,6 @@ func validatejsonVerificationAttemptTransport(value *jsonVerificationAttemptTran
 	}
 	if value.StartupFailure != nil {
 		if err2 := validatejsonVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validatejsonSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -27488,9 +27349,6 @@ type jsonVerificationNotCompletedTransport struct {
 	Summary *string `json:"summary"`
 	// The approved resource that could not start, returned when stage is startup.
 	StartupFailure *jsonVerificationStartupFailureTransport `json:"startup_failure,omitempty"`
-	// The generated test program needs an updated Highbay runtime, returned when
-	// stage is describe.
-	RuntimeUpdate *jsonSuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 }
 
 // validatejsonVerificationNotCompletedTransport checks decoded JSON before it becomes a service value.
@@ -27519,11 +27377,6 @@ func validatejsonVerificationNotCompletedTransport(value *jsonVerificationNotCom
 	}
 	if value.StartupFailure != nil {
 		if err2 := validatejsonVerificationStartupFailureTransport(value.StartupFailure); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validatejsonSuiteRuntimeUpdateTransport(value.RuntimeUpdate); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -28622,8 +28475,8 @@ func validatejsonWorkspaceAdoptionTransport(value *jsonWorkspaceAdoptionTranspor
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "prepare_generation_update" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return err
@@ -28952,8 +28805,8 @@ type jsonWorkspaceNextActionTransport string
 
 // validatejsonWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func validatejsonWorkspaceNextActionTransport(value jsonWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "prepare_generation_update" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 	}
 	return err
 }
@@ -30193,8 +30046,8 @@ func validateWorkspaceAdoptionOriginal(value *WorkspaceAdoption) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if !(string(value.NextAction) == "write_request" || string(value.NextAction) == "resolve_findings" || string(value.NextAction) == "run_baseline" || string(value.NextAction) == "wait_for_baseline" || string(value.NextAction) == "fix_tests" || string(value.NextAction) == "prepare_dependency_update" || string(value.NextAction) == "prepare_generation_update" || string(value.NextAction) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_action", string(value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+	if !(string(value.NextAction) == "write_request" || string(value.NextAction) == "resolve_findings" || string(value.NextAction) == "run_baseline" || string(value.NextAction) == "wait_for_baseline" || string(value.NextAction) == "fix_tests" || string(value.NextAction) == "prepare_dependency_update" || string(value.NextAction) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_action", string(value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 	}
 	return err
 }
@@ -30226,11 +30079,6 @@ func validateRepositoryInspectionOriginal(value *RepositoryInspection) (err erro
 	if value.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockOriginal(value.DependencyFloorBlock); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.GenerationUpdate != nil {
-		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
 		}
 	}
 	return err
@@ -30356,8 +30204,8 @@ func validateContinueDesignOriginal(value *ContinueDesign) (err error) {
 
 // validateBriefWorkspaceActionOriginal checks the original typed value before JSON conversion.
 func validateBriefWorkspaceActionOriginal(value *BriefWorkspaceAction) (err error) {
-	if !(string(value.Action) == "write_request" || string(value.Action) == "resolve_findings" || string(value.Action) == "run_baseline" || string(value.Action) == "wait_for_baseline" || string(value.Action) == "fix_tests" || string(value.Action) == "prepare_dependency_update" || string(value.Action) == "prepare_generation_update" || string(value.Action) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+	if !(string(value.Action) == "write_request" || string(value.Action) == "resolve_findings" || string(value.Action) == "run_baseline" || string(value.Action) == "wait_for_baseline" || string(value.Action) == "fix_tests" || string(value.Action) == "prepare_dependency_update" || string(value.Action) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", string(value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 	}
 	return err
 }
@@ -30970,11 +30818,6 @@ func validateBuildTargetProgressOriginal(value *BuildTargetProgress) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateOriginal(value.RuntimeUpdate); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if value.ServiceStartup != nil {
 		if err2 := validateServiceStartupStatusOriginal(value.ServiceStartup); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -31187,11 +31030,6 @@ func validateVerificationAttemptOriginal(value *VerificationAttempt) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateOriginal(value.RuntimeUpdate); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if !(value.State == "running" || value.State == "passed" || value.State == "failed" || value.State == "not_completed") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"running", "passed", "failed", "not_completed"}))
 	}
@@ -31247,24 +31085,6 @@ func validateVerificationStartupFailureOriginal(value *VerificationStartupFailur
 	}
 	if value.ScenarioTotal < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.scenario_total", value.ScenarioTotal, 0, true))
-	}
-	return err
-}
-
-// validateSuiteRuntimeUpdateOriginal checks the original typed value before JSON conversion.
-func validateSuiteRuntimeUpdateOriginal(value *SuiteRuntimeUpdate) (err error) {
-	if value.Current != nil {
-		if utf8.RuneCountInString(*value.Current) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("value.current", *value.Current, utf8.RuneCountInString(*value.Current), 1, true))
-		}
-	}
-	if value.Required != nil {
-		if utf8.RuneCountInString(*value.Required) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("value.required", *value.Required, utf8.RuneCountInString(*value.Required), 1, true))
-		}
-	}
-	if !(value.Recovery == "update_suite" || value.Recovery == "rebuild") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.recovery", value.Recovery, []any{"update_suite", "rebuild"}))
 	}
 	return err
 }
@@ -31819,11 +31639,6 @@ func validateVerificationNotCompletedOriginal(value *VerificationNotCompleted) (
 	}
 	if value.StartupFailure != nil {
 		if err2 := validateVerificationStartupFailureOriginal(value.StartupFailure); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateOriginal(value.RuntimeUpdate); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -34226,14 +34041,6 @@ func validateGenerateCodeResultOriginal(value *GenerateCodeResult) (err error) {
 	return err
 }
 
-// validateGenerationUpdateCauseOriginal checks the original typed value before JSON conversion.
-func validateGenerationUpdateCauseOriginal(value GenerationUpdateCause) (err error) {
-	if !(string(value) == "manifest" || string(value) == "inventory") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"manifest", "inventory"}))
-	}
-	return err
-}
-
 // validateGoSourceLocationOriginal checks the original typed value before JSON conversion.
 func validateGoSourceLocationOriginal(value *GoSourceLocation) (err error) {
 	if utf8.RuneCountInString(value.File) < 1 {
@@ -35561,11 +35368,6 @@ func validateServiceStartupAssignmentOriginal(value *ServiceStartupAssignment) (
 	if len(value.Commands) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.commands", value.Commands, len(value.Commands), 1, true))
 	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateOriginal(value.RuntimeUpdate); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	return err
 }
 
@@ -35837,8 +35639,8 @@ func validateStoryRefreshOriginal(value *StoryRefresh) (err error) {
 
 // validateStudioDesignDiagnosticOriginal checks the original typed value before JSON conversion.
 func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err error) {
-	if !(value.Code == "compile_error" || value.Code == "generation_outdated" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc" || value.Code == "client_package_name" || value.Code == "service_location") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc" || value.Code == "client_package_name" || value.Code == "service_location") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 	}
 	if value.Line != nil {
 		if *value.Line < 1 {
@@ -36765,11 +36567,6 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.GenerationUpdate != nil {
-		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
-		}
-	}
 	if !(value.RefreshState == "none" || value.RefreshState == "running" || value.RefreshState == "succeeded" || value.RefreshState == "succeeded_with_diagnostics" || value.RefreshState == "failed") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.refresh_state", value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
 	}
@@ -37539,11 +37336,6 @@ func validateTestRepairOriginal(value *TestRepair) (err error) {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
-		case "generation_outdated":
-			actual, _ := value.Reason.AsGenerationOutdated()
-			if !(string(actual) == "manifest" || string(actual) == "inventory") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason.value", string(actual), []any{"manifest", "inventory"}))
-			}
 		}
 	}
 
@@ -37581,11 +37373,6 @@ func validateTestRepairAssignmentOriginal(value *TestRepairAssignment) (err erro
 				if err2 := validateDependencyFloorBlockOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
-			}
-		case "generation_outdated":
-			actual, _ := value.Reason.AsGenerationOutdated()
-			if !(string(actual) == "manifest" || string(actual) == "inventory") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason.value", string(actual), []any{"manifest", "inventory"}))
 			}
 		}
 	}
@@ -37711,11 +37498,6 @@ func validateTestWriterAssignmentOriginal(value *TestWriterAssignment) (err erro
 			if err2 := validateTestCoverageStatementOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
-		}
-	}
-	if value.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateOriginal(value.RuntimeUpdate); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -38395,8 +38177,8 @@ func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 
 // validateWorkspaceNextActionOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceNextActionOriginal(value WorkspaceNextAction) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "prepare_generation_update" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 	}
 	return err
 }
@@ -45257,19 +45039,17 @@ func (u *jsonRepairApprovalTransport) UnmarshalJSON(data []byte) error {
 
 // jsonRepairReasonTransport stores exactly one selected Goa OneOf branch.
 type jsonRepairReasonTransport struct {
-	kind               jsonRepairReasonTransportKind
-	FailedBaseline     *jsonBaselineCheckTransport
-	DependencyFloor    *jsonDependencyFloorBlockTransport
-	GenerationOutdated jsonGenerationUpdateCauseTransport
+	kind            jsonRepairReasonTransportKind
+	FailedBaseline  *jsonBaselineCheckTransport
+	DependencyFloor *jsonDependencyFloorBlockTransport
 }
 
 // jsonRepairReasonTransportKind identifies the selected branch of jsonRepairReasonTransport.
 type jsonRepairReasonTransportKind string
 
 const (
-	jsonRepairReasonTransportKindFailedBaseline     jsonRepairReasonTransportKind = "failed_baseline"
-	jsonRepairReasonTransportKindDependencyFloor    jsonRepairReasonTransportKind = "dependency_floor"
-	jsonRepairReasonTransportKindGenerationOutdated jsonRepairReasonTransportKind = "generation_outdated"
+	jsonRepairReasonTransportKindFailedBaseline  jsonRepairReasonTransportKind = "failed_baseline"
+	jsonRepairReasonTransportKindDependencyFloor jsonRepairReasonTransportKind = "dependency_floor"
 )
 
 // Kind returns the selected branch.
@@ -45315,25 +45095,6 @@ func (u *jsonRepairReasonTransport) SetDependencyFloor(value *jsonDependencyFloo
 	u.DependencyFloor = value
 }
 
-// newjsonRepairReasonTransportGenerationOutdated creates jsonRepairReasonTransport with its generation_outdated branch selected.
-func newjsonRepairReasonTransportGenerationOutdated(value jsonGenerationUpdateCauseTransport) jsonRepairReasonTransport {
-	return jsonRepairReasonTransport{kind: jsonRepairReasonTransportKindGenerationOutdated, GenerationOutdated: value}
-}
-
-// AsGenerationOutdated returns the generation_outdated branch when it is selected.
-func (u jsonRepairReasonTransport) AsGenerationOutdated() (_ jsonGenerationUpdateCauseTransport, ok bool) {
-	if u.kind != jsonRepairReasonTransportKindGenerationOutdated {
-		return
-	}
-	return u.GenerationOutdated, true
-}
-
-// SetGenerationOutdated selects the generation_outdated branch.
-func (u *jsonRepairReasonTransport) SetGenerationOutdated(value jsonGenerationUpdateCauseTransport) {
-	u.kind = jsonRepairReasonTransportKindGenerationOutdated
-	u.GenerationOutdated = value
-}
-
 // Validate checks that one complete branch is selected.
 func (u jsonRepairReasonTransport) Validate() error {
 	switch u.kind {
@@ -45347,12 +45108,10 @@ func (u jsonRepairReasonTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonRepairReasonTransport")
 		}
 		return nil
-	case jsonRepairReasonTransportKindGenerationOutdated:
-		return nil
 	case "":
 		return goa.MissingFieldError("type", "jsonRepairReasonTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRepairReasonTransportKindFailedBaseline), string(jsonRepairReasonTransportKindDependencyFloor), string(jsonRepairReasonTransportKindGenerationOutdated)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonRepairReasonTransportKindFailedBaseline), string(jsonRepairReasonTransportKindDependencyFloor)})
 	}
 }
 
@@ -45367,8 +45126,6 @@ func (u jsonRepairReasonTransport) MarshalJSON() ([]byte, error) {
 		value = u.FailedBaseline
 	case jsonRepairReasonTransportKindDependencyFloor:
 		value = u.DependencyFloor
-	case jsonRepairReasonTransportKindGenerationOutdated:
-		value = u.GenerationOutdated
 	default:
 		return nil, fmt.Errorf("unexpected jsonRepairReasonTransport branch %q", u.kind)
 	}
@@ -45423,17 +45180,8 @@ func (u *jsonRepairReasonTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonRepairReasonTransportKindDependencyFloor
 		u.DependencyFloor = value
-	case string(jsonRepairReasonTransportKindGenerationOutdated):
-		var value jsonGenerationUpdateCauseTransport
-		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
-		u.kind = jsonRepairReasonTransportKindGenerationOutdated
-		u.GenerationOutdated = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepairReasonTransportKindFailedBaseline), string(jsonRepairReasonTransportKindDependencyFloor), string(jsonRepairReasonTransportKindGenerationOutdated)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonRepairReasonTransportKindFailedBaseline), string(jsonRepairReasonTransportKindDependencyFloor)})
 	}
 	return u.Validate()
 }
@@ -54674,9 +54422,6 @@ func EncodeBuildTargetProgress(in *BuildTargetProgress) ([]byte, error) {
 		if in.Verification != nil {
 			body.Verification = encodeBuildVerificationProgressToBuildVerificationProgressTransport(in.Verification)
 		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(in.RuntimeUpdate)
-		}
 		if in.ServiceStartup != nil {
 			body.ServiceStartup = encodeServiceStartupStatusToServiceStartupStatusTransport(in.ServiceStartup)
 		}
@@ -54739,9 +54484,6 @@ func ValidateBuildTargetProgressValue(in *BuildTargetProgress) error {
 		}
 		if in.Verification != nil {
 			body.Verification = encodeBuildVerificationProgressToBuildVerificationProgressTransport(in.Verification)
-		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(in.RuntimeUpdate)
 		}
 		if in.ServiceStartup != nil {
 			body.ServiceStartup = encodeServiceStartupStatusToServiceStartupStatusTransport(in.ServiceStartup)
@@ -54809,9 +54551,6 @@ func DecodeBuildTargetProgress(data []byte) (out *BuildTargetProgress, err error
 		}
 		if body.Verification != nil {
 			out.Verification = decodeBuildVerificationProgressTransportToBuildVerificationProgress(body.Verification)
-		}
-		if body.RuntimeUpdate != nil {
-			out.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(body.RuntimeUpdate)
 		}
 		if body.ServiceStartup != nil {
 			out.ServiceStartup = decodeServiceStartupStatusTransportToServiceStartupStatus(body.ServiceStartup)
@@ -54935,7 +54674,7 @@ func DecodeBuildTargetSetup(data []byte) (out *BuildTargetSetup, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuildTargetSetup JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue31("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue30("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildTargetSetup JSON: %w", err)
 	}
 	var body *jsonBuildTargetSetupTransport
@@ -55210,7 +54949,7 @@ func DecodeBuildVerificationProgress(data []byte) (out *BuildVerificationProgres
 	if err != nil {
 		return out, fmt.Errorf("decode BuildVerificationProgress JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue34("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue33("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildVerificationProgress JSON: %w", err)
 	}
 	var body *jsonBuildVerificationProgressTransport
@@ -55604,7 +55343,7 @@ func DecodeBuildWorkerBlocker(data []byte) (out *BuildWorkerBlocker, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode BuildWorkerBlocker JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue44("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue43("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildWorkerBlocker JSON: %w", err)
 	}
 	var body *jsonBuildWorkerBlockerTransport
@@ -63396,7 +63135,7 @@ func DecodeDetachedWorkingCopy(data []byte) (out *DetachedWorkingCopy, err error
 	if err != nil {
 		return out, fmt.Errorf("decode DetachedWorkingCopy JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue53("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue52("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DetachedWorkingCopy JSON: %w", err)
 	}
 	var body *jsonDetachedWorkingCopyTransport
@@ -65078,7 +64817,7 @@ func DecodeEndedManagedWorker(data []byte) (out *EndedManagedWorker, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode EndedManagedWorker JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue47("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue45("", root, ""); err != nil {
 		return out, fmt.Errorf("decode EndedManagedWorker JSON: %w", err)
 	}
 	var body *jsonEndedManagedWorkerTransport
@@ -65353,79 +65092,6 @@ func DecodeGenerateCodeResult(data []byte) (out *GenerateCodeResult, err error) 
 		for i, val := range body.Warnings {
 			out.Warnings[i] = val
 		}
-	}
-	return out, nil
-}
-
-// EncodeGenerationUpdateCause turns a service value into JSON using the field names in the Goa design.
-func EncodeGenerationUpdateCause(in GenerationUpdateCause) ([]byte, error) {
-	if err := checkGenerationUpdateCauseValue(in); err != nil {
-		return nil, fmt.Errorf("encode GenerationUpdateCause JSON: %w", err)
-	}
-	if err := validateGenerationUpdateCauseOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate GenerationUpdateCause value: %w", err)
-	}
-	var body jsonGenerationUpdateCauseTransport
-	{
-		body = jsonGenerationUpdateCauseTransport(in)
-	}
-	if err := validatejsonGenerationUpdateCauseTransport(body); err != nil {
-		return nil, fmt.Errorf("validate GenerationUpdateCause JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode GenerationUpdateCause JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateGenerationUpdateCauseValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateGenerationUpdateCauseValue(in GenerationUpdateCause) error {
-	if err := checkGenerationUpdateCauseValue(in); err != nil {
-		return fmt.Errorf("validate GenerationUpdateCause value: %w", err)
-	}
-	if err := validateGenerationUpdateCauseOriginal(in); err != nil {
-		return fmt.Errorf("validate GenerationUpdateCause value: %w", err)
-	}
-
-	var body jsonGenerationUpdateCauseTransport
-	{
-		body = jsonGenerationUpdateCauseTransport(in)
-	}
-	if err := validatejsonGenerationUpdateCauseTransport(body); err != nil {
-		return fmt.Errorf("validate GenerationUpdateCause value: %w", err)
-	}
-	return nil
-}
-
-// DecodeGenerationUpdateCause checks JSON field names from the Goa design and returns a service value.
-func DecodeGenerationUpdateCause(data []byte) (out GenerationUpdateCause, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode GenerationUpdateCause JSON: %w", err)
-	}
-	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
-		return out, fmt.Errorf("decode GenerationUpdateCause JSON: %w", err)
-	}
-	var body jsonGenerationUpdateCauseTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode GenerationUpdateCause JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode GenerationUpdateCause JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode GenerationUpdateCause JSON after first value: %w", err)
-	}
-	if err := validatejsonGenerationUpdateCauseTransport(body); err != nil {
-		return out, fmt.Errorf("validate GenerationUpdateCause JSON: %w", err)
-	}
-	{
-		out = GenerationUpdateCause(body)
 	}
 	return out, nil
 }
@@ -68597,7 +68263,7 @@ func DecodeLocalDependencyLaunch(data []byte) (out *LocalDependencyLaunch, err e
 	if err != nil {
 		return out, fmt.Errorf("decode LocalDependencyLaunch JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue7("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode LocalDependencyLaunch JSON: %w", err)
 	}
 	var body *jsonLocalDependencyLaunchTransport
@@ -75268,10 +74934,6 @@ func EncodeRepositoryInspection(in *RepositoryInspection) ([]byte, error) {
 			commit := jsonRepositoryCommitTransport(*in.Commit)
 			body.Commit = &commit
 		}
-		if in.GenerationUpdate != nil {
-			generationUpdate := jsonGenerationUpdateCauseTransport(*in.GenerationUpdate)
-			body.GenerationUpdate = &generationUpdate
-		}
 		body.MainPackages = make([]string, len(in.MainPackages))
 		for i, val := range in.MainPackages {
 			body.MainPackages[i] = val
@@ -75324,10 +74986,6 @@ func ValidateRepositoryInspectionValue(in *RepositoryInspection) error {
 		if in.Commit != nil {
 			commit := jsonRepositoryCommitTransport(*in.Commit)
 			body.Commit = &commit
-		}
-		if in.GenerationUpdate != nil {
-			generationUpdate := jsonGenerationUpdateCauseTransport(*in.GenerationUpdate)
-			body.GenerationUpdate = &generationUpdate
 		}
 		body.MainPackages = make([]string, len(in.MainPackages))
 		for i, val := range in.MainPackages {
@@ -75385,10 +75043,6 @@ func DecodeRepositoryInspection(data []byte) (out *RepositoryInspection, err err
 		if body.Commit != nil {
 			commit := RepositoryCommit(*body.Commit)
 			out.Commit = &commit
-		}
-		if body.GenerationUpdate != nil {
-			generationUpdate := GenerationUpdateCause(*body.GenerationUpdate)
-			out.GenerationUpdate = &generationUpdate
 		}
 		out.MainPackages = make([]string, len(body.MainPackages))
 		for i, val := range body.MainPackages {
@@ -77966,7 +77620,7 @@ func DecodeServiceLaunch(data []byte) (out *ServiceLaunch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceLaunch JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue19("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue18("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceLaunch JSON: %w", err)
 	}
 	var body *jsonServiceLaunchTransport
@@ -78171,7 +77825,7 @@ func DecodeServiceStartupApproved(data []byte) (out *ServiceStartupApproved, err
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupApproved JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue30("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue29("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupApproved JSON: %w", err)
 	}
 	var body *jsonServiceStartupApprovedTransport
@@ -78221,9 +77875,6 @@ func EncodeServiceStartupAssignment(in *ServiceStartupAssignment) ([]byte, error
 			tv := val
 			body.Commands[tk] = tv
 		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport4(in.RuntimeUpdate)
-		}
 	}
 	if err := validatejsonServiceStartupAssignmentTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ServiceStartupAssignment JSON: %w", err)
@@ -78264,9 +77915,6 @@ func ValidateServiceStartupAssignmentValue(in *ServiceStartupAssignment) error {
 			tk := key
 			tv := val
 			body.Commands[tk] = tv
-		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport4(in.RuntimeUpdate)
 		}
 	}
 	if err := validatejsonServiceStartupAssignmentTransport(body); err != nil {
@@ -78311,9 +77959,6 @@ func DecodeServiceStartupAssignment(data []byte) (out *ServiceStartupAssignment,
 			tk := key
 			tv := val
 			out.Commands[tk] = tv
-		}
-		if body.RuntimeUpdate != nil {
-			out.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(body.RuntimeUpdate)
 		}
 	}
 	return out, nil
@@ -78374,7 +78019,7 @@ func DecodeServiceStartupFirstReview(data []byte) (out *ServiceStartupFirstRevie
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupFirstReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue56("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue54("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupFirstReview JSON: %w", err)
 	}
 	var body *jsonServiceStartupFirstReviewTransport
@@ -78446,7 +78091,7 @@ func DecodeServiceStartupPreparing(data []byte) (out *ServiceStartupPreparing, e
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupPreparing JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue55("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue46("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupPreparing JSON: %w", err)
 	}
 	var body *jsonServiceStartupPreparingTransport
@@ -78591,7 +78236,7 @@ func DecodeServiceStartupReview(data []byte) (out *ServiceStartupReview, err err
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue57("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue55("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupReview JSON: %w", err)
 	}
 	var body *jsonServiceStartupReviewTransport
@@ -78734,7 +78379,7 @@ func DecodeServiceStartupSetup(data []byte) (out *ServiceStartupSetup, err error
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupSetup JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue5("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupSetup JSON: %w", err)
 	}
 	var body *jsonServiceStartupSetupTransport
@@ -78909,7 +78554,7 @@ func DecodeServiceStartupStatus(data []byte) (out *ServiceStartupStatus, err err
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupStatus JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue35("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue24("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupStatus JSON: %w", err)
 	}
 	var body *jsonServiceStartupStatusTransport
@@ -79120,7 +78765,7 @@ func DecodeServiceStartupUpdateReview(data []byte) (out *ServiceStartupUpdateRev
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupUpdateReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue29("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue28("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupUpdateReview JSON: %w", err)
 	}
 	var body *jsonServiceStartupUpdateReviewTransport
@@ -80985,7 +80630,7 @@ func DecodeStartupCitation(data []byte) (out *StartupCitation, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupCitation JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue17("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue16("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupCitation JSON: %w", err)
 	}
 	var body *jsonStartupCitationTransport
@@ -81073,7 +80718,7 @@ func DecodeStartupDependencyAddress(data []byte) (out *StartupDependencyAddress,
 	if err != nil {
 		return out, fmt.Errorf("decode StartupDependencyAddress JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue14("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue12("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupDependencyAddress JSON: %w", err)
 	}
 	var body *jsonStartupDependencyAddressTransport
@@ -81270,7 +80915,7 @@ func DecodeStartupReadiness(data []byte) (out *StartupReadiness, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupReadiness JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue23("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue22("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupReadiness JSON: %w", err)
 	}
 	var body *jsonStartupReadinessTransport
@@ -81379,7 +81024,7 @@ func DecodeStartupServiceAddress(data []byte) (out *StartupServiceAddress, err e
 	if err != nil {
 		return out, fmt.Errorf("decode StartupServiceAddress JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue12("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue11("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupServiceAddress JSON: %w", err)
 	}
 	var body *jsonStartupServiceAddressTransport
@@ -81454,7 +81099,7 @@ func DecodeStartupTCPReadiness(data []byte) (out *StartupTCPReadiness, err error
 	if err != nil {
 		return out, fmt.Errorf("decode StartupTCPReadiness JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue26("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue25("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupTCPReadiness JSON: %w", err)
 	}
 	var body *jsonStartupTCPReadinessTransport
@@ -81541,7 +81186,7 @@ func DecodeStartupValue(data []byte) (out StartupValue, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupValue JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue9("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupValue JSON: %w", err)
 	}
 	var body jsonStartupValueTransport
@@ -81711,7 +81356,7 @@ func DecodeStartupValuePart(data []byte) (out *StartupValuePart, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupValuePart JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue10("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupValuePart JSON: %w", err)
 	}
 	var body *jsonStartupValuePartTransport
@@ -87473,10 +87118,6 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			ComparedWith:        &in.ComparedWith,
 			BaseCommit:          in.BaseCommit,
 		}
-		if in.GenerationUpdate != nil {
-			generationUpdate := jsonGenerationUpdateCauseTransport(*in.GenerationUpdate)
-			body.GenerationUpdate = &generationUpdate
-		}
 		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
@@ -87677,10 +87318,6 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 			SkepticStatus:       &in.SkepticStatus,
 			ComparedWith:        &in.ComparedWith,
 			BaseCommit:          in.BaseCommit,
-		}
-		if in.GenerationUpdate != nil {
-			generationUpdate := jsonGenerationUpdateCauseTransport(*in.GenerationUpdate)
-			body.GenerationUpdate = &generationUpdate
 		}
 		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
@@ -87886,10 +87523,6 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 			SkepticStatus:       *body.SkepticStatus,
 			ComparedWith:        *body.ComparedWith,
 			BaseCommit:          body.BaseCommit,
-		}
-		if body.GenerationUpdate != nil {
-			generationUpdate := GenerationUpdateCause(*body.GenerationUpdate)
-			out.GenerationUpdate = &generationUpdate
 		}
 		out.BasedOn = make([]*ChangeRevision, len(body.BasedOn))
 		for i, val := range body.BasedOn {
@@ -89010,95 +88643,6 @@ func DecodeSubmittedBrief(data []byte) (out *SubmittedBrief, err error) {
 		}
 		if body.Delivery != nil {
 			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
-		}
-	}
-	return out, nil
-}
-
-// EncodeSuiteRuntimeUpdate turns a service value into JSON using the field names in the Goa design.
-func EncodeSuiteRuntimeUpdate(in *SuiteRuntimeUpdate) ([]byte, error) {
-	if err := checkSuiteRuntimeUpdateValue(in); err != nil {
-		return nil, fmt.Errorf("encode SuiteRuntimeUpdate JSON: %w", err)
-	}
-	if err := validateSuiteRuntimeUpdateOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate SuiteRuntimeUpdate value: %w", err)
-	}
-	var body *jsonSuiteRuntimeUpdateTransport
-	{
-		body = &jsonSuiteRuntimeUpdateTransport{
-			Current:  in.Current,
-			Required: in.Required,
-			Recovery: &in.Recovery,
-		}
-	}
-	if err := validatejsonSuiteRuntimeUpdateTransport(body); err != nil {
-		return nil, fmt.Errorf("validate SuiteRuntimeUpdate JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode SuiteRuntimeUpdate JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateSuiteRuntimeUpdateValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateSuiteRuntimeUpdateValue(in *SuiteRuntimeUpdate) error {
-	if err := checkSuiteRuntimeUpdateValue(in); err != nil {
-		return fmt.Errorf("validate SuiteRuntimeUpdate value: %w", err)
-	}
-	if err := validateSuiteRuntimeUpdateOriginal(in); err != nil {
-		return fmt.Errorf("validate SuiteRuntimeUpdate value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "SuiteRuntimeUpdate")
-	}
-
-	var body *jsonSuiteRuntimeUpdateTransport
-	{
-		body = &jsonSuiteRuntimeUpdateTransport{
-			Current:  in.Current,
-			Required: in.Required,
-			Recovery: &in.Recovery,
-		}
-	}
-	if err := validatejsonSuiteRuntimeUpdateTransport(body); err != nil {
-		return fmt.Errorf("validate SuiteRuntimeUpdate value: %w", err)
-	}
-	return nil
-}
-
-// DecodeSuiteRuntimeUpdate checks JSON field names from the Goa design and returns a service value.
-func DecodeSuiteRuntimeUpdate(data []byte) (out *SuiteRuntimeUpdate, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode SuiteRuntimeUpdate JSON: %w", err)
-	}
-	if err := validateBuildTargetProgressJSONValue24("", root, ""); err != nil {
-		return out, fmt.Errorf("decode SuiteRuntimeUpdate JSON: %w", err)
-	}
-	var body *jsonSuiteRuntimeUpdateTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode SuiteRuntimeUpdate JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode SuiteRuntimeUpdate JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode SuiteRuntimeUpdate JSON after first value: %w", err)
-	}
-	if err := validatejsonSuiteRuntimeUpdateTransport(body); err != nil {
-		return out, fmt.Errorf("validate SuiteRuntimeUpdate JSON: %w", err)
-	}
-	{
-		out = &SuiteRuntimeUpdate{
-			Current:  body.Current,
-			Required: body.Required,
-			Recovery: *body.Recovery,
 		}
 	}
 	return out, nil
@@ -91684,13 +91228,6 @@ func EncodeTestRepair(in *TestRepair) ([]byte, error) {
 			u := reasonValue
 			u.SetDependencyFloor((*jsonDependencyFloorBlockTransport)(obj))
 			reasonValue = u
-		case "generation_outdated":
-			actual, _ := in.Reason.AsGenerationOutdated()
-			obj := jsonGenerationUpdateCauseTransport(actual)
-
-			u := reasonValue
-			u.SetGenerationOutdated((jsonGenerationUpdateCauseTransport)(obj))
-			reasonValue = u
 		}
 		body.Reason = &reasonValue
 	}
@@ -91778,13 +91315,6 @@ func ValidateTestRepairValue(in *TestRepair) error {
 			u := reasonValue
 			u.SetDependencyFloor((*jsonDependencyFloorBlockTransport)(obj))
 			reasonValue = u
-		case "generation_outdated":
-			actual, _ := in.Reason.AsGenerationOutdated()
-			obj := jsonGenerationUpdateCauseTransport(actual)
-
-			u := reasonValue
-			u.SetGenerationOutdated((jsonGenerationUpdateCauseTransport)(obj))
-			reasonValue = u
 		}
 		body.Reason = &reasonValue
 	}
@@ -91869,13 +91399,6 @@ func DecodeTestRepair(data []byte) (out *TestRepair, err error) {
 			u := out.Reason
 			u.SetDependencyFloor((*DependencyFloorBlock)(obj))
 			out.Reason = u
-		case "generation_outdated":
-			actual, _ := body.Reason.AsGenerationOutdated()
-			obj := GenerationUpdateCause(actual)
-
-			u := out.Reason
-			u.SetGenerationOutdated((GenerationUpdateCause)(obj))
-			out.Reason = u
 		}
 	}
 	return out, nil
@@ -91916,13 +91439,6 @@ func EncodeTestRepairAssignment(in *TestRepairAssignment) ([]byte, error) {
 			}
 			u := reasonValue
 			u.SetDependencyFloor((*jsonDependencyFloorBlockTransport)(obj))
-			reasonValue = u
-		case "generation_outdated":
-			actual, _ := in.Reason.AsGenerationOutdated()
-			obj := jsonGenerationUpdateCauseTransport(actual)
-
-			u := reasonValue
-			u.SetGenerationOutdated((jsonGenerationUpdateCauseTransport)(obj))
 			reasonValue = u
 		}
 		body.Reason = &reasonValue
@@ -91979,13 +91495,6 @@ func ValidateTestRepairAssignmentValue(in *TestRepairAssignment) error {
 			}
 			u := reasonValue
 			u.SetDependencyFloor((*jsonDependencyFloorBlockTransport)(obj))
-			reasonValue = u
-		case "generation_outdated":
-			actual, _ := in.Reason.AsGenerationOutdated()
-			obj := jsonGenerationUpdateCauseTransport(actual)
-
-			u := reasonValue
-			u.SetGenerationOutdated((jsonGenerationUpdateCauseTransport)(obj))
 			reasonValue = u
 		}
 		body.Reason = &reasonValue
@@ -92045,13 +91554,6 @@ func DecodeTestRepairAssignment(data []byte) (out *TestRepairAssignment, err err
 			}
 			u := out.Reason
 			u.SetDependencyFloor((*DependencyFloorBlock)(obj))
-			out.Reason = u
-		case "generation_outdated":
-			actual, _ := body.Reason.AsGenerationOutdated()
-			obj := GenerationUpdateCause(actual)
-
-			u := out.Reason
-			u.SetGenerationOutdated((GenerationUpdateCause)(obj))
 			out.Reason = u
 		}
 	}
@@ -92560,9 +92062,6 @@ func EncodeTestWriterAssignment(in *TestWriterAssignment) ([]byte, error) {
 			}
 			body.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
 		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport5(in.RuntimeUpdate)
-		}
 	}
 	if err := validatejsonTestWriterAssignmentTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TestWriterAssignment JSON: %w", err)
@@ -92646,9 +92145,6 @@ func ValidateTestWriterAssignmentValue(in *TestWriterAssignment) error {
 				continue
 			}
 			body.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
-		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport5(in.RuntimeUpdate)
 		}
 	}
 	if err := validatejsonTestWriterAssignmentTransport(body); err != nil {
@@ -92737,9 +92233,6 @@ func DecodeTestWriterAssignment(data []byte) (out *TestWriterAssignment, err err
 				continue
 			}
 			out.CoverageStatements[i] = decodeTestCoverageStatementTransportToTestCoverageStatement(val)
-		}
-		if body.RuntimeUpdate != nil {
-			out.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(body.RuntimeUpdate)
 		}
 	}
 	return out, nil
@@ -95400,7 +94893,7 @@ func DecodeUnavailableBuildWorker(data []byte) (out *UnavailableBuildWorker, err
 	if err != nil {
 		return out, fmt.Errorf("decode UnavailableBuildWorker JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue49("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue48("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnavailableBuildWorker JSON: %w", err)
 	}
 	var body *jsonUnavailableBuildWorkerTransport
@@ -96051,9 +95544,6 @@ func EncodeVerificationAttempt(in *VerificationAttempt) ([]byte, error) {
 		if in.StartupFailure != nil {
 			body.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(in.StartupFailure)
 		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport2(in.RuntimeUpdate)
-		}
 		if in.Progress.Kind() != "" {
 			var progressValue jsonVerificationProgressTransport
 			switch string(in.Progress.Kind()) {
@@ -96127,9 +95617,6 @@ func ValidateVerificationAttemptValue(in *VerificationAttempt) error {
 		if in.StartupFailure != nil {
 			body.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(in.StartupFailure)
 		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport2(in.RuntimeUpdate)
-		}
 		if in.Progress.Kind() != "" {
 			var progressValue jsonVerificationProgressTransport
 			switch string(in.Progress.Kind()) {
@@ -96167,7 +95654,7 @@ func DecodeVerificationAttempt(data []byte) (out *VerificationAttempt, err error
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationAttempt JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue36("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue34("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationAttempt JSON: %w", err)
 	}
 	var body *jsonVerificationAttemptTransport
@@ -96204,9 +95691,6 @@ func DecodeVerificationAttempt(data []byte) (out *VerificationAttempt, err error
 		}
 		if body.StartupFailure != nil {
 			out.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(body.StartupFailure)
-		}
-		if body.RuntimeUpdate != nil {
-			out.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(body.RuntimeUpdate)
 		}
 		if body.Progress != nil {
 			switch string(body.Progress.Kind()) {
@@ -96564,7 +96048,7 @@ func DecodeVerificationFailure(data []byte) (out *VerificationFailure, err error
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationFailure JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue38("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue37("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationFailure JSON: %w", err)
 	}
 	var body *jsonVerificationFailureTransport
@@ -96730,9 +96214,6 @@ func EncodeVerificationNotCompleted(in *VerificationNotCompleted) ([]byte, error
 		if in.StartupFailure != nil {
 			body.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport2(in.StartupFailure)
 		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport3(in.RuntimeUpdate)
-		}
 	}
 	if err := validatejsonVerificationNotCompletedTransport(body); err != nil {
 		return nil, fmt.Errorf("validate VerificationNotCompleted JSON: %w", err)
@@ -96769,9 +96250,6 @@ func ValidateVerificationNotCompletedValue(in *VerificationNotCompleted) error {
 		body.Stage = &stage
 		if in.StartupFailure != nil {
 			body.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport2(in.StartupFailure)
-		}
-		if in.RuntimeUpdate != nil {
-			body.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport3(in.RuntimeUpdate)
 		}
 	}
 	if err := validatejsonVerificationNotCompletedTransport(body); err != nil {
@@ -96812,9 +96290,6 @@ func DecodeVerificationNotCompleted(data []byte) (out *VerificationNotCompleted,
 		}
 		if body.StartupFailure != nil {
 			out.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(body.StartupFailure)
-		}
-		if body.RuntimeUpdate != nil {
-			out.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(body.RuntimeUpdate)
 		}
 	}
 	return out, nil
@@ -96877,7 +96352,7 @@ func DecodeVerificationPreparation(data []byte) (out *VerificationPreparation, e
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationPreparation JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue40("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue39("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationPreparation JSON: %w", err)
 	}
 	var body *jsonVerificationPreparationTransport
@@ -98248,7 +97723,7 @@ func DecodeVerificationScenarios(data []byte) (out *VerificationScenarios, err e
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationScenarios JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue41("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue40("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationScenarios JSON: %w", err)
 	}
 	var body *jsonVerificationScenariosTransport
@@ -98413,7 +97888,7 @@ func DecodeVerificationStartupFailure(data []byte) (out *VerificationStartupFail
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationStartupFailure JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue42("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue41("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationStartupFailure JSON: %w", err)
 	}
 	var body *jsonVerificationStartupFailureTransport
@@ -98873,7 +98348,7 @@ func DecodeWorkingCopyBranch(data []byte) (out *WorkingCopyBranch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode WorkingCopyBranch JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue52("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue51("", root, ""); err != nil {
 		return out, fmt.Errorf("decode WorkingCopyBranch JSON: %w", err)
 	}
 	var body *jsonWorkingCopyBranchTransport
@@ -99028,7 +98503,7 @@ func DecodeWorkingCopyReview(data []byte) (out *WorkingCopyReview, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode WorkingCopyReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue50("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue49("", root, ""); err != nil {
 		return out, fmt.Errorf("decode WorkingCopyReview JSON: %w", err)
 	}
 	var body *jsonWorkingCopyReviewTransport
@@ -102132,9 +101607,6 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *jsonBuildTargetP
 	if v.Verification != nil {
 		res.Verification = decodeBuildVerificationProgressTransportToBuildVerificationProgress(v.Verification)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 	if v.ServiceStartup != nil {
 		res.ServiceStartup = decodeServiceStartupStatusTransportToServiceStartupStatus(v.ServiceStartup)
 	}
@@ -104628,10 +104100,6 @@ func decodeRepositoryInspectionTransportToRepositoryInspection(v *jsonRepository
 		commit := RepositoryCommit(*v.Commit)
 		res.Commit = &commit
 	}
-	if v.GenerationUpdate != nil {
-		generationUpdate := GenerationUpdateCause(*v.GenerationUpdate)
-		res.GenerationUpdate = &generationUpdate
-	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -104971,9 +104439,6 @@ func decodeServiceStartupAssignmentTransportToServiceStartupAssignment(v *jsonSe
 		tk := key
 		tv := val
 		res.Commands[tk] = tv
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 
 	return res
@@ -106452,16 +105917,6 @@ func decodeSubmittedBriefTransportToSubmittedBrief(v *jsonSubmittedBriefTranspor
 	return res
 }
 
-func decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v *jsonSuiteRuntimeUpdateTransport) *SuiteRuntimeUpdate {
-	res := &SuiteRuntimeUpdate{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: *v.Recovery,
-	}
-
-	return res
-}
-
 func decodeTeamMessageAttachmentTransportToTeamMessageAttachment(v *jsonTeamMessageAttachmentTransport) *TeamMessageAttachment {
 	res := &TeamMessageAttachment{
 		Name:      *v.Name,
@@ -106799,13 +106254,6 @@ func decodeTestRepairTransportToTestRepair(v *jsonTestRepairTransport) *TestRepa
 		u := res.Reason
 		u.SetDependencyFloor((*DependencyFloorBlock)(obj))
 		res.Reason = u
-	case "generation_outdated":
-		actual, _ := v.Reason.AsGenerationOutdated()
-		obj := GenerationUpdateCause(actual)
-
-		u := res.Reason
-		u.SetGenerationOutdated((GenerationUpdateCause)(obj))
-		res.Reason = u
 	}
 
 	return res
@@ -106886,9 +106334,6 @@ func decodeTestWriterAssignmentTransportToTestWriterAssignment(v *jsonTestWriter
 			continue
 		}
 		res.CoverageStatements[i] = decodeTestCoverageStatementTransportToTestCoverageStatement(val)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 
 	return res
@@ -107246,9 +106691,6 @@ func decodeVerificationAttemptTransportToVerificationAttempt(v *jsonVerification
 	if v.StartupFailure != nil {
 		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 	if v.Progress != nil {
 		switch string(v.Progress.Kind()) {
 		case "preparing":
@@ -107325,9 +106767,6 @@ func decodeVerificationNotCompletedTransportToVerificationNotCompleted(v *jsonVe
 	}
 	if v.StartupFailure != nil {
 		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 
 	return res
@@ -108678,9 +108117,6 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 	if v.Verification != nil {
 		res.Verification = encodeBuildVerificationProgressToBuildVerificationProgressTransport(v.Verification)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
-	}
 	if v.ServiceStartup != nil {
 		res.ServiceStartup = encodeServiceStartupStatusToServiceStartupStatusTransport(v.ServiceStartup)
 	}
@@ -108720,9 +108156,6 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport2(v *BuildTargetProg
 	}
 	if v.Verification != nil {
 		res.Verification = encodeBuildVerificationProgressToBuildVerificationProgressTransport(v.Verification)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
 	}
 	if v.ServiceStartup != nil {
 		res.ServiceStartup = encodeServiceStartupStatusToServiceStartupStatusTransport(v.ServiceStartup)
@@ -112234,10 +111667,6 @@ func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInsp
 		commit := jsonRepositoryCommitTransport(*v.Commit)
 		res.Commit = &commit
 	}
-	if v.GenerationUpdate != nil {
-		generationUpdate := jsonGenerationUpdateCauseTransport(*v.GenerationUpdate)
-		res.GenerationUpdate = &generationUpdate
-	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -112612,9 +112041,6 @@ func encodeServiceStartupAssignmentToServiceStartupAssignmentTransport(v *Servic
 		tk := key
 		tv := val
 		res.Commands[tk] = tv
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport4(v.RuntimeUpdate)
 	}
 
 	return res
@@ -115111,56 +114537,6 @@ func encodeSubmittedBriefToSubmittedBriefTransport(v *SubmittedBrief) *jsonSubmi
 	return res
 }
 
-func encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v *SuiteRuntimeUpdate) *jsonSuiteRuntimeUpdateTransport {
-	res := &jsonSuiteRuntimeUpdateTransport{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: &v.Recovery,
-	}
-
-	return res
-}
-
-func encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport2(v *SuiteRuntimeUpdate) *jsonSuiteRuntimeUpdateTransport {
-	res := &jsonSuiteRuntimeUpdateTransport{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: &v.Recovery,
-	}
-
-	return res
-}
-
-func encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport3(v *SuiteRuntimeUpdate) *jsonSuiteRuntimeUpdateTransport {
-	res := &jsonSuiteRuntimeUpdateTransport{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: &v.Recovery,
-	}
-
-	return res
-}
-
-func encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport4(v *SuiteRuntimeUpdate) *jsonSuiteRuntimeUpdateTransport {
-	res := &jsonSuiteRuntimeUpdateTransport{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: &v.Recovery,
-	}
-
-	return res
-}
-
-func encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport5(v *SuiteRuntimeUpdate) *jsonSuiteRuntimeUpdateTransport {
-	res := &jsonSuiteRuntimeUpdateTransport{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: &v.Recovery,
-	}
-
-	return res
-}
-
 func encodeTeamMessageAttachmentToTeamMessageAttachmentTransport(v *TeamMessageAttachment) *jsonTeamMessageAttachmentTransport {
 	res := &jsonTeamMessageAttachmentTransport{
 		Name:      &v.Name,
@@ -115587,13 +114963,6 @@ func encodeTestRepairToTestRepairTransport(v *TestRepair) *jsonTestRepairTranspo
 		u := reasonValue
 		u.SetDependencyFloor((*jsonDependencyFloorBlockTransport)(obj))
 		reasonValue = u
-	case "generation_outdated":
-		actual, _ := v.Reason.AsGenerationOutdated()
-		obj := jsonGenerationUpdateCauseTransport(actual)
-
-		u := reasonValue
-		u.SetGenerationOutdated((jsonGenerationUpdateCauseTransport)(obj))
-		reasonValue = u
 	}
 	res.Reason = &reasonValue
 
@@ -115677,9 +115046,6 @@ func encodeTestWriterAssignmentToTestWriterAssignmentTransport(v *TestWriterAssi
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport5(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -115740,9 +115106,6 @@ func encodeTestWriterAssignmentToTestWriterAssignmentTransport2(v *TestWriterAss
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport5(v.RuntimeUpdate)
 	}
 
 	return res
@@ -116189,9 +115552,6 @@ func encodeVerificationAttemptToVerificationAttemptTransport(v *VerificationAtte
 	if v.StartupFailure != nil {
 		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport2(v.RuntimeUpdate)
-	}
 	if v.Progress.Kind() != "" {
 		var progressValue jsonVerificationProgressTransport
 		switch string(v.Progress.Kind()) {
@@ -116241,9 +115601,6 @@ func encodeVerificationAttemptToVerificationAttemptTransport2(v *VerificationAtt
 	}
 	if v.StartupFailure != nil {
 		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport2(v.RuntimeUpdate)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue jsonVerificationProgressTransport
@@ -116328,9 +115685,6 @@ func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *Verifi
 	res.Stage = &stage
 	if v.StartupFailure != nil {
 		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport2(v.StartupFailure)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport3(v.RuntimeUpdate)
 	}
 
 	return res
@@ -118517,13 +117871,6 @@ func validateArchitectBriefJSONValue24(path string, value any, description strin
 			); err != nil {
 				return err
 			}
-		case "generation_update":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Older generation record that blocks design evaluation after dependency requirements are met.",
-			); err != nil {
-				return err
-			}
 		case "main_packages":
 			if err := validateArchitectBriefJSONValue34(
 				generatedJSONChildPath(path, key, false),
@@ -118552,7 +117899,6 @@ func validateArchitectBriefJSONValue24(path string, value any, description strin
 				"dependency_floor_block",
 				"dirty",
 				"findings",
-				"generation_update",
 				"main_packages",
 				"module_path",
 				"source",
@@ -121775,22 +121121,15 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateBuildTargetProgressJSONValue24(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Recovery for a test suite that must update its runtime before this target can verify.",
-			); err != nil {
-				return err
-			}
 		case "service_startup":
-			if err := validateBuildTargetProgressJSONValue35(
+			if err := validateBuildTargetProgressJSONValue24(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Startup for project-owned commands after Highbay publishes their locations. A target with only Highbay-generated commands has no review.",
 			); err != nil {
 				return err
 			}
 		case "setup":
-			if err := validateBuildTargetProgressJSONValue31(
+			if err := validateBuildTargetProgressJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The saved setup outcome for the newest target.",
 			); err != nil {
@@ -121804,14 +121143,14 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 				return err
 			}
 		case "verification":
-			if err := validateBuildTargetProgressJSONValue34(
+			if err := validateBuildTargetProgressJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved verification attempts when this target has been checked.",
 			); err != nil {
 				return err
 			}
 		case "worker_blockers":
-			if err := validateBuildTargetProgressJSONValue43(
+			if err := validateBuildTargetProgressJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Assigned workers observed unable to continue after setup.",
 			); err != nil {
@@ -121825,7 +121164,6 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 				"phase",
 				"previous_target",
 				"running_attached_workers",
-				"runtime_update",
 				"service_startup",
 				"setup",
 				"target",
@@ -121936,60 +121274,8 @@ func validateBuildTargetProgressJSONValue24(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "current":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The version the suite uses, when it reported an exact module version.",
-			); err != nil {
-				return err
-			}
-		case "recovery":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
-			); err != nil {
-				return err
-			}
-		case "required":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The running Highbay module version, when it is a published build.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"current",
-				"recovery",
-				"required",
-			})
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue35 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue35(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue46(
+			if err := validateBuildTargetProgressJSONValue35(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The steps waiting for the Tester or the owner, or the currently applicable setup.",
 			); err != nil {
@@ -122004,8 +121290,8 @@ func validateBuildTargetProgressJSONValue35(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue46 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue46(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue35 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue35(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122029,20 +121315,20 @@ func validateBuildTargetProgressJSONValue46(path string, value any, description 
 	}
 	switch discriminator {
 	case "preparing":
-		return validateBuildTargetProgressJSONValue55(path, branch, "")
+		return validateBuildTargetProgressJSONValue46(path, branch, "")
 	case "first_review":
-		return validateBuildTargetProgressJSONValue56(path, branch, "")
+		return validateBuildTargetProgressJSONValue54(path, branch, "")
 	case "update_review":
-		return validateBuildTargetProgressJSONValue29(path, branch, "")
+		return validateBuildTargetProgressJSONValue28(path, branch, "")
 	case "approved":
-		return validateBuildTargetProgressJSONValue30(path, branch, "")
+		return validateBuildTargetProgressJSONValue29(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue55(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue46 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue46(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122068,8 +121354,8 @@ func validateBuildTargetProgressJSONValue55(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue56(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue54(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122089,7 +121375,7 @@ func validateBuildTargetProgressJSONValue56(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "proposal":
-			if err := validateBuildTargetProgressJSONValue57(
+			if err := validateBuildTargetProgressJSONValue55(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact proposed version shown for approval.",
 			); err != nil {
@@ -122104,8 +121390,8 @@ func validateBuildTargetProgressJSONValue56(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue57 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue57(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue55(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122125,21 +121411,21 @@ func validateBuildTargetProgressJSONValue57(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "commands":
-			if err := validateBuildTargetProgressJSONValue58(
+			if err := validateBuildTargetProgressJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Reviewed command package locations relative to the Go module by service key.",
 			); err != nil {
 				return err
 			}
 		case "development_sources":
-			if err := validateBuildTargetProgressJSONValue3(
+			if err := validateBuildTargetProgressJSONValue57(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
 			); err != nil {
 				return err
 			}
 		case "setup":
-			if err := validateBuildTargetProgressJSONValue5(
+			if err := validateBuildTargetProgressJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Instructions for starting the services and local dependencies.",
 			); err != nil {
@@ -122153,7 +121439,7 @@ func validateBuildTargetProgressJSONValue57(path string, value any, description 
 				return err
 			}
 		case "source_revisions":
-			if err := validateBuildTargetProgressJSONValue28(
+			if err := validateBuildTargetProgressJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 			); err != nil {
@@ -122188,8 +121474,8 @@ func validateBuildTargetProgressJSONValue57(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue58(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue56(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122217,8 +121503,8 @@ func validateBuildTargetProgressJSONValue58(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue3(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue57 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue57(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122239,7 +121525,7 @@ func validateBuildTargetProgressJSONValue3(path string, value any, description s
 		if typed[key] == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue4(
+		if err := validateBuildTargetProgressJSONValue3(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
 		); err != nil {
@@ -122249,8 +121535,8 @@ func validateBuildTargetProgressJSONValue3(path string, value any, description s
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue4(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122268,6 +121554,50 @@ func validateBuildTargetProgressJSONValue4(path string, value any, description s
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "dependencies":
+			if err := validateBuildTargetProgressJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+			); err != nil {
+				return err
+			}
+		case "services":
+			if err := validateBuildTargetProgressJSONValue17(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete set of project-owned commands, keyed by service key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"dependencies",
+				"services",
+			})
 		}
 	}
 	return nil
@@ -122292,26 +121622,14 @@ func validateBuildTargetProgressJSONValue5(path string, value any, description s
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		switch key {
-		case "dependencies":
-			if err := validateBuildTargetProgressJSONValue6(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
-			); err != nil {
-				return err
-			}
-		case "services":
-			if err := validateBuildTargetProgressJSONValue18(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Complete set of project-owned commands, keyed by service key.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"dependencies",
-				"services",
-			})
+		if typed[key] == nil {
+			continue
+		}
+		if err := validateBuildTargetProgressJSONValue6(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -122336,41 +121654,9 @@ func validateBuildTargetProgressJSONValue6(path string, value any, description s
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		if typed[key] == nil {
-			continue
-		}
-		if err := validateBuildTargetProgressJSONValue7(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue7(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
 		switch key {
 		case "args":
-			if err := validateBuildTargetProgressJSONValue8(
+			if err := validateBuildTargetProgressJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Arguments for the image's existing entrypoint. Use [] when none are needed.",
 			); err != nil {
@@ -122384,7 +121670,7 @@ func validateBuildTargetProgressJSONValue7(path string, value any, description s
 				return err
 			}
 		case "env":
-			if err := validateBuildTargetProgressJSONValue15(
+			if err := validateBuildTargetProgressJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Environment bindings by variable name. These may use literal text or development variable names.",
 			); err != nil {
@@ -122405,7 +121691,7 @@ func validateBuildTargetProgressJSONValue7(path string, value any, description s
 				return err
 			}
 		case "sources":
-			if err := validateBuildTargetProgressJSONValue16(
+			if err := validateBuildTargetProgressJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Committed configuration for this dependency.",
 			); err != nil {
@@ -122420,6 +121706,30 @@ func validateBuildTargetProgressJSONValue7(path string, value any, description s
 				"port",
 				"sources",
 			})
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBuildTargetProgressJSONValue8(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -122456,30 +121766,6 @@ func validateBuildTargetProgressJSONValue9(path string, value any, description s
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue10(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue10(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
 		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
 	typed, ok := value.(map[string]any)
@@ -122494,7 +121780,7 @@ func validateBuildTargetProgressJSONValue10(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "source":
-			if err := validateBuildTargetProgressJSONValue11(
+			if err := validateBuildTargetProgressJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the child input gets this fragment.",
 			); err != nil {
@@ -122509,8 +121795,8 @@ func validateBuildTargetProgressJSONValue10(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue11(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122539,9 +121825,9 @@ func validateBuildTargetProgressJSONValue11(path string, value any, description 
 	case "literal":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Non-secret text, including an empty argument.")
 	case "service_address":
-		return validateBuildTargetProgressJSONValue12(generatedJSONChildPath(path, "value", false), branch, "Address of an endpoint of a project-owned service.")
+		return validateBuildTargetProgressJSONValue11(generatedJSONChildPath(path, "value", false), branch, "Address of an endpoint of a project-owned service.")
 	case "dependency_address":
-		return validateBuildTargetProgressJSONValue14(generatedJSONChildPath(path, "value", false), branch, "Address of a local dependency.")
+		return validateBuildTargetProgressJSONValue12(generatedJSONChildPath(path, "value", false), branch, "Address of a local dependency.")
 	case "project_file":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "A cited path relative to the candidate's Go module.")
 	case "development_env":
@@ -122551,8 +121837,8 @@ func validateBuildTargetProgressJSONValue11(path string, value any, description 
 	}
 }
 
-// validateBuildTargetProgressJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue12(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue11(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122603,8 +121889,8 @@ func validateBuildTargetProgressJSONValue12(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue14(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue12(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122647,8 +121933,8 @@ func validateBuildTargetProgressJSONValue14(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue15(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122669,7 +121955,7 @@ func validateBuildTargetProgressJSONValue15(path string, value any, description 
 		if typed[key] == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue9(
+		if err := validateBuildTargetProgressJSONValue8(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
 		); err != nil {
@@ -122679,8 +121965,8 @@ func validateBuildTargetProgressJSONValue15(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue16(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122693,7 +121979,7 @@ func validateBuildTargetProgressJSONValue16(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue17(
+		if err := validateBuildTargetProgressJSONValue16(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -122703,8 +121989,8 @@ func validateBuildTargetProgressJSONValue16(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue17(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122747,6 +122033,38 @@ func validateBuildTargetProgressJSONValue17(path string, value any, description 
 	return nil
 }
 
+// validateBuildTargetProgressJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue17(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if typed[key] == nil {
+			continue
+		}
+		if err := validateBuildTargetProgressJSONValue18(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateBuildTargetProgressJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuildTargetProgressJSONValue18(path string, value any, description string) error {
 	field := path
@@ -122766,69 +122084,37 @@ func validateBuildTargetProgressJSONValue18(path string, value any, description 
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		if typed[key] == nil {
-			continue
-		}
-		if err := validateBuildTargetProgressJSONValue19(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue19(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
 		switch key {
 		case "args":
-			if err := validateBuildTargetProgressJSONValue20(
+			if err := validateBuildTargetProgressJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Arguments in command-line order. Use [] when the command takes none.",
 			); err != nil {
 				return err
 			}
 		case "env":
-			if err := validateBuildTargetProgressJSONValue21(
+			if err := validateBuildTargetProgressJSONValue20(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Environment bindings by variable name. Use an empty object when none are needed.",
 			); err != nil {
 				return err
 			}
 		case "listeners":
-			if err := validateBuildTargetProgressJSONValue22(
+			if err := validateBuildTargetProgressJSONValue21(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Distinct loopback endpoints the service opens.",
 			); err != nil {
 				return err
 			}
 		case "readiness":
-			if err := validateBuildTargetProgressJSONValue23(
+			if err := validateBuildTargetProgressJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "How Highbay checks that this service is ready.",
 			); err != nil {
 				return err
 			}
 		case "sources":
-			if err := validateBuildTargetProgressJSONValue27(
+			if err := validateBuildTargetProgressJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Committed instructions for this command.",
 			); err != nil {
@@ -122847,8 +122133,8 @@ func validateBuildTargetProgressJSONValue19(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue20(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122861,7 +122147,7 @@ func validateBuildTargetProgressJSONValue20(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue9(
+		if err := validateBuildTargetProgressJSONValue8(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -122871,8 +122157,8 @@ func validateBuildTargetProgressJSONValue20(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue21(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue20(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122893,7 +122179,7 @@ func validateBuildTargetProgressJSONValue21(path string, value any, description 
 		if typed[key] == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue9(
+		if err := validateBuildTargetProgressJSONValue8(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
 		); err != nil {
@@ -122903,8 +122189,8 @@ func validateBuildTargetProgressJSONValue21(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue22(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue21(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122927,8 +122213,8 @@ func validateBuildTargetProgressJSONValue22(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue23(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue22(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122948,7 +122234,7 @@ func validateBuildTargetProgressJSONValue23(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "check":
-			if err := validateBuildTargetProgressJSONValue25(
+			if err := validateBuildTargetProgressJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "A TCP connection or a successful HTTP response on the declared endpoint.",
 			); err != nil {
@@ -122971,8 +122257,8 @@ func validateBuildTargetProgressJSONValue23(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue25(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue23(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122999,7 +122285,7 @@ func validateBuildTargetProgressJSONValue25(path string, value any, description 
 	}
 	switch discriminator {
 	case "tcp":
-		return validateBuildTargetProgressJSONValue26(generatedJSONChildPath(path, "value", false), branch, "The endpoint accepts a TCP connection.")
+		return validateBuildTargetProgressJSONValue25(generatedJSONChildPath(path, "value", false), branch, "The endpoint accepts a TCP connection.")
 	case "http":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Absolute request path on the HTTP endpoint, such as /ready.")
 	default:
@@ -123007,8 +122293,8 @@ func validateBuildTargetProgressJSONValue25(path string, value any, description 
 	}
 }
 
-// validateBuildTargetProgressJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue26(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123034,8 +122320,8 @@ func validateBuildTargetProgressJSONValue26(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue27(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123048,7 +122334,7 @@ func validateBuildTargetProgressJSONValue27(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue17(
+		if err := validateBuildTargetProgressJSONValue16(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -123058,8 +122344,8 @@ func validateBuildTargetProgressJSONValue27(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue28(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123087,8 +122373,8 @@ func validateBuildTargetProgressJSONValue28(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue29(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123108,7 +122394,7 @@ func validateBuildTargetProgressJSONValue29(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "previous":
-			if err := validateBuildTargetProgressJSONValue57(
+			if err := validateBuildTargetProgressJSONValue55(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Setup the project owner approved previously.",
 			); err != nil {
@@ -123122,7 +122408,7 @@ func validateBuildTargetProgressJSONValue29(path string, value any, description 
 				return err
 			}
 		case "proposal":
-			if err := validateBuildTargetProgressJSONValue57(
+			if err := validateBuildTargetProgressJSONValue55(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact proposed version shown for approval.",
 			); err != nil {
@@ -123139,8 +122425,8 @@ func validateBuildTargetProgressJSONValue29(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue30(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue29(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123167,7 +122453,7 @@ func validateBuildTargetProgressJSONValue30(path string, value any, description 
 				return err
 			}
 		case "review":
-			if err := validateBuildTargetProgressJSONValue57(
+			if err := validateBuildTargetProgressJSONValue55(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Version Highbay uses for this Build.",
 			); err != nil {
@@ -123183,8 +122469,8 @@ func validateBuildTargetProgressJSONValue30(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue31(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123204,7 +122490,7 @@ func validateBuildTargetProgressJSONValue31(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue32(
+			if err := validateBuildTargetProgressJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The target's current setup outcome.",
 			); err != nil {
@@ -123219,8 +122505,8 @@ func validateBuildTargetProgressJSONValue31(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue32(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue31(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123248,14 +122534,14 @@ func validateBuildTargetProgressJSONValue32(path string, value any, description 
 	case "ready":
 		return validateBuildSetupReadyJSONValue(path, branch, "")
 	case "stopped":
-		return validateBuildTargetProgressJSONValue33(path, branch, "Setup stopped after the target was saved. Finish setup resumes work on the same target.")
+		return validateBuildTargetProgressJSONValue32(path, branch, "Setup stopped after the target was saved. Finish setup resumes work on the same target.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue33(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue32(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123298,8 +122584,8 @@ func validateBuildTargetProgressJSONValue33(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue34(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123319,14 +122605,14 @@ func validateBuildTargetProgressJSONValue34(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "latest_attempt":
-			if err := validateBuildTargetProgressJSONValue36(
+			if err := validateBuildTargetProgressJSONValue34(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The most recently accepted attempt for this target, including its observed state.",
 			); err != nil {
 				return err
 			}
 		case "repair_attempt":
-			if err := validateBuildTargetProgressJSONValue36(
+			if err := validateBuildTargetProgressJSONValue34(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The earlier failed attempt whose repair is being checked. Omitted when that attempt is still the newest or when the repaired inputs pass.",
 			); err != nil {
@@ -123342,8 +122628,8 @@ func validateBuildTargetProgressJSONValue34(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue36(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue34(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123370,7 +122656,7 @@ func validateBuildTargetProgressJSONValue36(path string, value any, description 
 				return err
 			}
 		case "failure_reasons":
-			if err := validateBuildTargetProgressJSONValue37(
+			if err := validateBuildTargetProgressJSONValue36(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
 			); err != nil {
@@ -123391,7 +122677,7 @@ func validateBuildTargetProgressJSONValue36(path string, value any, description 
 				return err
 			}
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue39(
+			if err := validateBuildTargetProgressJSONValue38(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
@@ -123404,15 +122690,8 @@ func validateBuildTargetProgressJSONValue36(path string, value any, description 
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateBuildTargetProgressJSONValue24(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The Tester must update the Highbay runtime and report the same suite again.",
-			); err != nil {
-				return err
-			}
 		case "startup_failure":
-			if err := validateBuildTargetProgressJSONValue42(
+			if err := validateBuildTargetProgressJSONValue41(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The approved service or local dependency the person needs to address before retrying startup.",
 			); err != nil {
@@ -123440,7 +122719,6 @@ func validateBuildTargetProgressJSONValue36(path string, value any, description 
 				"number",
 				"progress",
 				"run_id",
-				"runtime_update",
 				"startup_failure",
 				"state",
 				"target_id",
@@ -123450,8 +122728,8 @@ func validateBuildTargetProgressJSONValue36(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue37(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue36(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123467,7 +122745,7 @@ func validateBuildTargetProgressJSONValue37(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue38(
+		if err := validateBuildTargetProgressJSONValue37(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -123477,8 +122755,8 @@ func validateBuildTargetProgressJSONValue37(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue38(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue37(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123529,8 +122807,8 @@ func validateBuildTargetProgressJSONValue38(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue39(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue38(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123557,16 +122835,16 @@ func validateBuildTargetProgressJSONValue39(path string, value any, description 
 	}
 	switch discriminator {
 	case "preparing":
-		return validateBuildTargetProgressJSONValue40(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateBuildTargetProgressJSONValue39(generatedJSONChildPath(path, "value", false), branch, "")
 	case "running_scenarios":
-		return validateBuildTargetProgressJSONValue41(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateBuildTargetProgressJSONValue40(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue40(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue39(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123601,8 +122879,8 @@ func validateBuildTargetProgressJSONValue40(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue41(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue40(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123645,8 +122923,8 @@ func validateBuildTargetProgressJSONValue41(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue42(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue41(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123705,8 +122983,8 @@ func validateBuildTargetProgressJSONValue42(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue43(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue42(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123722,7 +123000,7 @@ func validateBuildTargetProgressJSONValue43(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue44(
+		if err := validateBuildTargetProgressJSONValue43(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -123732,8 +123010,8 @@ func validateBuildTargetProgressJSONValue43(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue44(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue43(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123753,7 +123031,7 @@ func validateBuildTargetProgressJSONValue44(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "blocker":
-			if err := validateBuildTargetProgressJSONValue45(
+			if err := validateBuildTargetProgressJSONValue44(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The observed condition that prevents this worker from continuing.",
 			); err != nil {
@@ -123776,8 +123054,8 @@ func validateBuildTargetProgressJSONValue44(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue45(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue44(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123801,20 +123079,20 @@ func validateBuildTargetProgressJSONValue45(path string, value any, description 
 	}
 	switch discriminator {
 	case "ended_managed":
-		return validateBuildTargetProgressJSONValue47(path, branch, "")
+		return validateBuildTargetProgressJSONValue45(path, branch, "")
 	case "needs_attention":
-		return validateBuildTargetProgressJSONValue48(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
+		return validateBuildTargetProgressJSONValue47(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
 	case "unavailable":
-		return validateBuildTargetProgressJSONValue49(path, branch, "")
+		return validateBuildTargetProgressJSONValue48(path, branch, "")
 	case "working_copy_review":
-		return validateBuildTargetProgressJSONValue50(path, branch, "")
+		return validateBuildTargetProgressJSONValue49(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue47(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue45(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123840,8 +123118,8 @@ func validateBuildTargetProgressJSONValue47(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue48(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue47(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123876,8 +123154,8 @@ func validateBuildTargetProgressJSONValue48(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue49(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue48(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123903,8 +123181,8 @@ func validateBuildTargetProgressJSONValue49(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue50(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue49(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -123924,7 +123202,7 @@ func validateBuildTargetProgressJSONValue50(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "checkout":
-			if err := validateBuildTargetProgressJSONValue51(
+			if err := validateBuildTargetProgressJSONValue50(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether the observed commit is checked out on a branch or directly.",
 			); err != nil {
@@ -123980,7 +123258,7 @@ func validateBuildTargetProgressJSONValue50(path string, value any, description 
 				return err
 			}
 		case "paths":
-			if err := validateBuildTargetProgressJSONValue54(
+			if err := validateBuildTargetProgressJSONValue53(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Up to five affected paths from the working copy check.",
 			); err != nil {
@@ -124003,8 +123281,8 @@ func validateBuildTargetProgressJSONValue50(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue51(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue50(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -124028,16 +123306,16 @@ func validateBuildTargetProgressJSONValue51(path string, value any, description 
 	}
 	switch discriminator {
 	case "on_branch":
-		return validateBuildTargetProgressJSONValue52(path, branch, "")
+		return validateBuildTargetProgressJSONValue51(path, branch, "")
 	case "detached":
-		return validateBuildTargetProgressJSONValue53(path, branch, "")
+		return validateBuildTargetProgressJSONValue52(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue52(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue51(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -124072,8 +123350,8 @@ func validateBuildTargetProgressJSONValue52(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue53(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue52(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -124099,8 +123377,8 @@ func validateBuildTargetProgressJSONValue53(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue54(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue53(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -124599,7 +123877,7 @@ func validateBuildVerificationListJSONValue19(path string, value any, descriptio
 	for _, key := range keys {
 		switch key {
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue39(
+			if err := validateBuildTargetProgressJSONValue38(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
@@ -125003,13 +124281,6 @@ func validateBuildVerificationListJSONValue9(path string, value any, description
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateBuildTargetProgressJSONValue24(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
-			); err != nil {
-				return err
-			}
 		case "stage":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -125018,7 +124289,7 @@ func validateBuildVerificationListJSONValue9(path string, value any, description
 				return err
 			}
 		case "startup_failure":
-			if err := validateBuildTargetProgressJSONValue42(
+			if err := validateBuildTargetProgressJSONValue41(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The approved resource that could not start, returned when stage is startup.",
 			); err != nil {
@@ -125034,7 +124305,6 @@ func validateBuildVerificationListJSONValue9(path string, value any, description
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"kind",
-				"runtime_update",
 				"stage",
 				"startup_failure",
 				"summary",
@@ -132400,7 +131670,7 @@ func validateChangeListJSONValue4(path string, value any, description string) er
 				return err
 			}
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue39(
+			if err := validateBuildTargetProgressJSONValue38(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
@@ -140977,13 +140247,6 @@ func validateServiceStartupAssignmentJSONValue(path string, value any, descripti
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateBuildTargetProgressJSONValue24(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The version change the Tester must make to eval/go.mod after submitting the startup proposal.",
-			); err != nil {
-				return err
-			}
 		case "source_commit":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -141003,7 +140266,6 @@ func validateServiceStartupAssignmentJSONValue(path string, value any, descripti
 				"commands",
 				"module_directory",
 				"repository",
-				"runtime_update",
 				"source_commit",
 				"target_id",
 			})
@@ -146163,13 +145425,6 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
-		case "generation_update":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Older generation record at head_commit that prevents Highbay from evaluating the design.",
-			); err != nil {
-				return err
-			}
 		case "head_commit":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -146330,7 +145585,6 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"diagnostics",
 				"embedded_design_changes",
 				"flows",
-				"generation_update",
 				"head_commit",
 				"head_verified",
 				"layout_json",
@@ -149015,8 +148269,6 @@ func validateTestRepairJSONValue3(path string, value any, description string) er
 		return validateArchitectBriefJSONValue13(generatedJSONChildPath(path, "value", false), branch, "Failed baseline whose original tests the repair must check.")
 	case "dependency_floor":
 		return validateArchitectBriefJSONValue29(generatedJSONChildPath(path, "value", false), branch, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
-	case "generation_outdated":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Older published generation record that Highbay will replace when it prepares the checked update.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -149351,13 +148603,6 @@ func validateTestWriterAssignedJSONValue2(path string, value any, description st
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateBuildTargetProgressJSONValue24(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The version change to apply in eval/go.mod before reporting the tests.",
-			); err != nil {
-				return err
-			}
 		case "stories":
 			if err := validateTestWriterAssignedJSONValue9(
 				generatedJSONChildPath(path, key, false),
@@ -149385,7 +148630,6 @@ func validateTestWriterAssignedJSONValue2(path string, value any, description st
 				"progress",
 				"request_revision",
 				"required_tests",
-				"runtime_update",
 				"stories",
 				"working_folder",
 			})
@@ -153535,11 +152779,6 @@ func checkArchitectBriefRepositoryInspectionValue(in *RepositoryInspection, fiel
 		if err := checkArchitectBriefDependencyFloorBlockValue(in.DependencyFloorBlock, generatedJSONChildPath(field, "dependency_floor_block", false), active); err != nil {
 			return err
 		}
-		if in.GenerationUpdate != nil {
-			if err := checkArchitectBriefGenerationUpdateCauseValue(*in.GenerationUpdate, generatedJSONChildPath(field, "generation_update", false), active); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
 }
@@ -153621,14 +152860,6 @@ func checkArchitectBriefModuleFloorBlockValue(in *ModuleFloorBlock, field string
 		if !utf8.ValidString(string(in.Floor)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "floor", false))
 		}
-	}
-	return nil
-}
-
-// checkArchitectBriefGenerationUpdateCauseValue checks one generated value on the active path.
-func checkArchitectBriefGenerationUpdateCauseValue(in GenerationUpdateCause, field string, active map[any]bool) error {
-	if !utf8.ValidString(string(in)) {
-		return fmt.Errorf("%s: invalid UTF-8", field)
 	}
 	return nil
 }
@@ -155306,9 +154537,6 @@ func checkBuildTargetProgressBuildTargetProgressValue(in *BuildTargetProgress, f
 		if err := checkBuildTargetProgressBuildVerificationProgressValue(in.Verification, generatedJSONChildPath(field, "verification", false), active); err != nil {
 			return err
 		}
-		if err := checkBuildTargetProgressSuiteRuntimeUpdateValue(in.RuntimeUpdate, generatedJSONChildPath(field, "runtime_update", false), active); err != nil {
-			return err
-		}
 		if err := checkBuildTargetProgressServiceStartupStatusValue(in.ServiceStartup, generatedJSONChildPath(field, "service_startup", false), active); err != nil {
 			return err
 		}
@@ -155642,9 +154870,6 @@ func checkBuildTargetProgressVerificationAttemptValue(in *VerificationAttempt, f
 		if err := checkBuildTargetProgressVerificationStartupFailureValue(in.StartupFailure, generatedJSONChildPath(field, "startup_failure", false), active); err != nil {
 			return err
 		}
-		if err := checkBuildTargetProgressSuiteRuntimeUpdateValue(in.RuntimeUpdate, generatedJSONChildPath(field, "runtime_update", false), active); err != nil {
-			return err
-		}
 		if !utf8.ValidString(string(in.RunID)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "run_id", false))
 		}
@@ -155717,34 +154942,6 @@ func checkBuildTargetProgressVerificationStartupFailureValue(in *VerificationSta
 		}
 		if !utf8.ValidString(string(in.Cause)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "cause", false))
-		}
-	}
-	return nil
-}
-
-// checkBuildTargetProgressSuiteRuntimeUpdateValue checks one generated value on the active path.
-func checkBuildTargetProgressSuiteRuntimeUpdateValue(in *SuiteRuntimeUpdate, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if in.Current != nil {
-			if !utf8.ValidString(string(*in.Current)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "current", false))
-			}
-		}
-		if in.Required != nil {
-			if !utf8.ValidString(string(*in.Required)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "required", false))
-			}
-		}
-		if !utf8.ValidString(string(in.Recovery)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "recovery", false))
 		}
 	}
 	return nil
@@ -156646,9 +155843,6 @@ func checkBuildVerificationListVerificationNotCompletedValue(in *VerificationNot
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
 		}
 		if err := checkBuildTargetProgressVerificationStartupFailureValue(in.StartupFailure, generatedJSONChildPath(field, "startup_failure", false), active); err != nil {
-			return err
-		}
-		if err := checkBuildTargetProgressSuiteRuntimeUpdateValue(in.RuntimeUpdate, generatedJSONChildPath(field, "runtime_update", false), active); err != nil {
 			return err
 		}
 	}
@@ -162033,15 +161227,6 @@ func checkGenerateCodeResultGenerateCodeResultValue(in *GenerateCodeResult, fiel
 	return nil
 }
 
-// checkGenerationUpdateCauseValue checks text and cycles before conversion.
-func checkGenerationUpdateCauseValue(in GenerationUpdateCause) error {
-	active := make(map[any]bool)
-	if err := checkArchitectBriefGenerationUpdateCauseValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
 // checkGetChangePayloadValue checks text and cycles before conversion.
 func checkGetChangePayloadValue(in *GetChangePayload) error {
 	if in == nil {
@@ -165928,9 +165113,6 @@ func checkServiceStartupAssignmentServiceStartupAssignmentValue(in *ServiceStart
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "commands", false), string(key1), true))
 			}
 		}
-		if err := checkBuildTargetProgressSuiteRuntimeUpdateValue(in.RuntimeUpdate, generatedJSONChildPath(field, "runtime_update", false), active); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -168676,11 +167858,6 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, field string, ac
 		if err := checkArchitectBriefDependencyFloorBlockValue(in.DependencyFloorBlock, generatedJSONChildPath(field, "dependency_floor_block", false), active); err != nil {
 			return err
 		}
-		if in.GenerationUpdate != nil {
-			if err := checkArchitectBriefGenerationUpdateCauseValue(*in.GenerationUpdate, generatedJSONChildPath(field, "generation_update", false), active); err != nil {
-				return err
-			}
-		}
 		if !utf8.ValidString(string(in.RefreshState)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "refresh_state", false))
 		}
@@ -169143,18 +168320,6 @@ func checkSubmittedBriefValue(in *SubmittedBrief) error {
 	}
 	active := make(map[any]bool)
 	if err := checkBriefSubmissionRecordSubmittedBriefValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkSuiteRuntimeUpdateValue checks text and cycles before conversion.
-func checkSuiteRuntimeUpdateValue(in *SuiteRuntimeUpdate) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkBuildTargetProgressSuiteRuntimeUpdateValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -170018,12 +169183,6 @@ func checkTestRepairTestRepairValue(in *TestRepair, field string, active map[any
 				return err
 			}
 		}
-		if branch1, ok := in.Reason.AsGenerationOutdated(); ok {
-			_ = branch1
-			if err := checkArchitectBriefGenerationUpdateCauseValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "reason", false), "value", false), active); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
 }
@@ -170090,12 +169249,6 @@ func checkTestRepairAssignmentTestRepairAssignmentValue(in *TestRepairAssignment
 		if branch1, ok := in.Reason.AsDependencyFloor(); ok {
 			_ = branch1
 			if err := checkArchitectBriefDependencyFloorBlockValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "reason", false), "value", false), active); err != nil {
-				return err
-			}
-		}
-		if branch1, ok := in.Reason.AsGenerationOutdated(); ok {
-			_ = branch1
-			if err := checkArchitectBriefGenerationUpdateCauseValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "reason", false), "value", false), active); err != nil {
 				return err
 			}
 		}
@@ -170305,9 +169458,6 @@ func checkTestWriterAssignedTestWriterAssignmentValue(in *TestWriterAssignment, 
 			if err := checkChangeBuildTestCoverageStatementValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "coverage_statements", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
-		}
-		if err := checkBuildTargetProgressSuiteRuntimeUpdateValue(in.RuntimeUpdate, generatedJSONChildPath(field, "runtime_update", false), active); err != nil {
-			return err
 		}
 	}
 	return nil

@@ -109,7 +109,7 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, verificationStartInputError(span, p.ChangeID, err)
 	}
 	run, err := c.acceptVerificationRun(ctx, principal, held.file, p.CandidateCommit, span)
-	if errors.Is(err, errStartupReviewNeeded) || errors.Is(err, errSuiteRebuildRequired) {
+	if errors.Is(err, errStartupReviewNeeded) {
 		return nil, genhighbay.MakeConflict(err)
 	}
 	return run, err
@@ -138,7 +138,7 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	workspace := c.currentWorkspaceDir()
 	ready, err := c.runReadiness(ctx, workspace, held, candidate)
 	if err != nil {
-		if errors.Is(err, errStartupReviewNeeded) || errors.Is(err, errSuiteRebuildRequired) {
+		if errors.Is(err, errStartupReviewNeeded) {
 			return nil, false, err
 		}
 		return nil, false, verificationStartInputError(span, held.ChangeID, err)
@@ -702,7 +702,6 @@ func statusResult(
 			Stage:          genhighbay.VerificationStage(state.Result.Stage),
 			Summary:        state.Result.Summary,
 			StartupFailure: verificationStartupFailureResult(state),
-			RuntimeUpdate:  suiteRuntimeUpdateResult(state.Result.RuntimeUpdate, req.StoryContext.UsesExistingSuite),
 		}
 		res.State = genhighbay.NewVerificationRunStateNotCompleted(stopped)
 	}

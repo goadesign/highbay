@@ -116,9 +116,6 @@ func fakeRun(
 	record verify.ProgressRecorder,
 ) (verify.Report, error) {
 	switch os.Getenv(fakeModeEnv) {
-	case "outdated-suite":
-		update := &verify.SuiteRuntimeUpdate{Required: "v0.4.1"}
-		return verify.Report{}, &verify.StageError{Stage: verify.StageDescribe, Summary: update.Error(), Err: update}
 	case "workspace-preparation":
 		return verify.RunWithStartup(ctx, plan, environ, values, os.Args[4], record)
 	case "startup-failure":
@@ -370,44 +367,6 @@ func TestRunWhoseReportFailedReadsAsCompleted(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, StateCompleted, state.Kind)
 	assert.False(t, state.Report.Passed)
-}
-
-// TestOutdatedSuitePointsToTheAvailableRecovery checks the saved failure the
-// caller reads after the executor refuses an older suite's declaration.
-func TestOutdatedSuitePointsToTheAvailableRecovery(t *testing.T) {
-	t.Setenv(fakeModeEnv, "outdated-suite")
-	for _, test := range []struct {
-		name     string
-		reused   bool
-		recovery string
-	}{
-		{"reused suite", true, RebuildOutdatedSuite},
-		{"assigned Tester", false, "Update eval/ to Highbay v0.4.1 and report the tests again."},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			root, runID := t.TempDir(), NewRunID()
-			now := time.Now().UTC()
-			req := Request{
-				RunID: runID, Owner: "alice", ChangeID: "chg", AcceptedAt: now, Timeout: 10 * time.Second,
-				Plan: verify.Plan{
-					CandidateCommit: strings.Repeat("a", 40), SuiteCommit: strings.Repeat("b", 40),
-					WorkDir: filepath.Join(root, runID, "work"), ReportDir: t.TempDir(), Tests: verify.TestsWritten,
-				},
-				StoryContext: StoryContext{
-					State: StoryRecorded, BuildNumber: 1, BuildStartedAt: now, UsesExistingSuite: test.reused,
-				},
-			}
-			sup, err := Start(root, req, []string{os.Args[0]}, nil, t.TempDir())
-			require.NoError(t, err)
-			<-sup.Exited
-			_, state, err := Read(root, runID)
-			require.NoError(t, err)
-			require.Equal(t, StateNotCompleted, state.Kind)
-			assert.Equal(t, string(verify.StageDescribe), state.Result.Stage)
-			assert.Equal(t, test.recovery, state.Result.Summary)
-			assert.Equal(t, &verify.SuiteRuntimeUpdate{Required: "v0.4.1"}, state.Result.RuntimeUpdate)
-		})
-	}
 }
 
 func TestFailedStepReadsAsExecutionFailedWithoutItsOutput(t *testing.T) {

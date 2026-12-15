@@ -163,7 +163,7 @@ type Service = beta.Service
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
 	moduleFiles, err := designeval.ReadModuleSnapshotFromRoot(repo, root)
 	require.NoError(t, err)
-	generated, _, err := cp.evaluator.GenerateRepository(t.Context(), root,
+	generated, err := cp.evaluator.GenerateRepository(t.Context(), root,
 		designeval.ModuleSnapshot{Files: moduleFiles, Source: designeval.SourceFromRoot(root)})
 	require.NoError(t, err)
 	_, err = genpublish.Publish(t.Context(), root, generated)
@@ -666,7 +666,6 @@ func main() { var _ contracts.Service = gamma.Service{} }
 // TestAdoptedProposalRejectsUnlinkedExistingService exercises both a usable
 // baseline and the authored design recovered after baseline evaluation fails.
 func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
-	const waitForUpdate = "Highbay wakes you once the person applies the update and tells you which draft to resume. End your turn until then."
 
 	repo, cp, files, manifests, project := adoptedStudioBuildProject(t)
 	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
@@ -710,112 +709,6 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		})
 	}
 
-	t.Run("old manifest recovery in the Story refresh result", func(t *testing.T) {
-		const manifest = "gen/highbay_manifest.json"
-		writeWorkspaceFiles(t, repo, map[string]string{manifest: "[\"diagram/design.json\"]\n"})
-		productionBuildGit(t, repo, "add", "--", manifest)
-		productionBuildGit(t, repo, "commit", "-m", "Record the earlier generation manifest")
-		readDraftForTest(t, cp)
-		guide := asCaller(studioOwner, CallerGuide)
-		started, err := cp.RefreshStory(guide)
-		require.NoError(t, err)
-		require.NotNil(t, started.OpID)
-		var result *genhighbay.StoryRefresh
-		require.EventuallyWithT(t, func(collect *assert.CollectT) {
-			refreshed, err := cp.GetStoryRefresh(guide)
-			if assert.NoError(collect, err) && assert.NotNil(collect, refreshed) {
-				result = refreshed
-				assert.Contains(collect, []string{storyRefreshStateSucceeded, storyRefreshStateFailed}, refreshed.State)
-			}
-		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
-		require.Equal(t, started.OpID, result.OpID)
-		require.Equal(t, storyRefreshStateFailed, result.State)
-		require.NotNil(t, result.Diagnostic)
-		assert.Contains(t, *result.Diagnostic, "Highbay prepares a checked update")
-		assert.Contains(t, *result.Diagnostic, waitForUpdate)
-	})
-
-	t.Run("old inventory recovery reaches the person and the Architect", func(t *testing.T) {
-		// A draft pins the project commit when it is first materialized.
-		// Start with a fresh workspace so this operation reads this inventory.
-		repo, cp, _, _, _ := adoptedStudioBuildProject(t)
-		currentInventory, err := os.ReadFile(filepath.Join(repo, importguard.InventoryPath))
-		require.NoError(t, err)
-		writeWorkspaceFiles(t, repo, map[string]string{
-			importguard.InventoryPath: `{"alpha":{"service_package":"gen/alpha","generated":[],"clients":[]}}`,
-		})
-		productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
-		productionBuildGit(t, repo, "commit", "-m", "Record the earlier service inventory")
-		card := saveProposedCardFixture(t, cp, studioOwner, "older-inventory", "Add refunds", studioCP1Analysis())
-		before, provenance := readDraftForTest(t, cp)
-		guide := asCaller(studioOwner, CallerGuide)
-		started, err := cp.RefreshStory(guide)
-		require.NoError(t, err)
-		require.NotNil(t, started.OpID)
-		var result *genhighbay.StoryRefresh
-		require.EventuallyWithT(t, func(collect *assert.CollectT) {
-			refreshed, err := cp.GetStoryRefresh(guide)
-			if assert.NoError(collect, err) && assert.NotNil(collect, refreshed) {
-				result = refreshed
-				assert.Contains(collect, []string{storyRefreshStateFailed, storyRefreshStateSucceeded}, result.State)
-			}
-		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
-		require.Equal(t, started.OpID, result.OpID)
-		require.Equal(t, storyRefreshStateFailed, result.State)
-		assert.Contains(t, derefStr(result.Diagnostic), "Highbay prepares a checked update")
-		assert.Contains(t, derefStr(result.Diagnostic), waitForUpdate)
-		proposal, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerSkeptic),
-			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
-		require.NoError(t, err)
-		assert.Equal(t, storyRefreshStateFailed, proposal.RefreshState)
-		assert.Contains(t, proposal.Diagnostics, &genhighbay.StudioDesignDiagnostic{
-			Code: "generation_outdated", Message: *result.Diagnostic,
-		})
-
-		// The person commits the regenerated inventory while the Architect has
-		// an unsaved specification edit in the draft.
-		const doc = "docs/design/alpha.md"
-		edited := before[doc] + "\nRecord which gateway received the call.\n"
-		writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), map[string]string{doc: edited})
-		writeWorkspaceFiles(t, repo, map[string]string{importguard.InventoryPath: string(currentInventory)})
-		productionBuildGit(t, repo, "add", "--", importguard.InventoryPath)
-		productionBuildGit(t, repo, "commit", "-m", "Publish the current service inventory")
-		updated, err := cp.UpdateDraft(guide)
-		require.NoError(t, err)
-		require.Empty(t, updated.ToCorrect)
-		refreshed := mustRefreshStory(t, cp, guide)
-		assert.True(t, slices.ContainsFunc(refreshed.ServicePlacements, func(p *genhighbay.ServicePlacement) bool {
-			return p.ServiceKey == "alpha" && derefStr(p.CommandDir) == "services/alpha-api/cmd/run"
-		}))
-		after, next := readDraftForTest(t, cp)
-		assert.Equal(t, provenance.Start, next.Start)
-		assert.Equal(t, edited, after[doc])
-	})
-}
-
-// TestSavedBuildRebuildsOlderServiceInventory proves a ready build with an
-// earlier inventory starts a new target from the exact prior inputs.
-func TestSavedBuildRebuildsOlderServiceInventory(t *testing.T) {
-	cp := newBuildControlPlane(t, Options{})
-	card := buildableChange(t, cp, "repair")
-	saved := numberedTargetFixture(t, cp, card, 1)
-	old := writeAssignmentInventoryFixture(t, cp, saved.Base,
-		`{"shop":{"service_package":"gen/shop","generated":[],"clients":[]}}`)
-	saved.BaseCommits[0], saved.Targets[0].BaseCommit = old, old
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
-
-	migrated, err := cp.queueServiceLocationRebuild(saved)
-	require.NoError(t, err)
-	require.Len(t, migrated.PendingTargets, 1)
-	target := migrated.PendingTargets[0]
-	assert.Equal(t, saved.Targets[0].ID, target.PredecessorID)
-	assert.Equal(t, buildTargetRebuild, target.Cause)
-	assert.Equal(t, saved.Targets[0].ProjectCommit, target.ProjectCommit)
-	assert.Equal(t, saved.Targets[0].Agreements, target.Agreements)
-	assert.Equal(t, saved.Targets[0].DesignCommit, target.DesignCommit)
-	assert.Equal(t, old, migrated.CurrentBaseCommit())
-	assert.Equal(t, "preparing", migrated.TargetSetup.State)
-	assert.Equal(t, migrated.PendingTargets, mustOpenBuildFile(t, cp).PendingTargets)
 }
 
 // writeAssignmentInventoryFixture keeps the original project checkout at the

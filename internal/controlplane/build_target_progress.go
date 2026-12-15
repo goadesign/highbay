@@ -33,13 +33,7 @@ func (c *ControlPlane) targetProgress(
 	if err != nil {
 		return nil, err
 	}
-	if ready.requiresRebuild {
-		if !reviewReady {
-			progress.RuntimeUpdate = suiteRuntimeUpdateResult(ready.runtimeUpdate, true)
-		}
-	} else {
-		progress.ServiceStartup = startupStatusResult(ready, build.startup.Approved)
-	}
+	progress.ServiceStartup = startupStatusResult(ready, build.startup.Approved)
 	var latest, repair *genhighbay.VerificationAttempt
 	var currentRunning, currentFailed bool
 	for i, run := range runs {
@@ -78,12 +72,6 @@ func (c *ControlPlane) targetProgress(
 		progress.Phase = "review_ready"
 	case currentRunning:
 		progress.Phase = "verifying"
-		progress.RuntimeUpdate = nil
-	case progress.RuntimeUpdate != nil:
-		progress.Phase = "verification_blocked"
-	case latest != nil && latest.InputsCurrent && latest.RuntimeUpdate != nil:
-		progress.RuntimeUpdate = latest.RuntimeUpdate
-		progress.Phase = "verification_blocked"
 	case progress.AutoVerifyFailure != nil:
 		progress.Phase = "verification_blocked"
 	case latest != nil && latest.InputsCurrent && latest.StartupFailure != nil:
@@ -110,7 +98,6 @@ func buildVerificationAttempt(
 		AcceptedAt:     run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
 		Progress:       verificationProgress(run.State),
 		StartupFailure: verificationStartupFailureResult(run.State),
-		RuntimeUpdate:  suiteRuntimeUpdateResult(run.State.Result.RuntimeUpdate, run.Request.StoryContext.UsesExistingSuite),
 	}, nil
 }
 

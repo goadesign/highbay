@@ -7694,7 +7694,7 @@ paths:
             tags:
                 - highbay
             summary: start_test_repair highbay
-            description: Start an isolated repair for failed baseline tests, incompatible dependencies, or an older generation record. Highbay observes the reason at the selected commit and prepares a separate copy.
+            description: Start an isolated repair for failed baseline tests or incompatible dependencies. Highbay observes the reason at the selected commit and prepares a separate copy.
             operationId: highbay#start_test_repair
             parameters:
                 - name: start_test_repair_request_body
@@ -7754,7 +7754,7 @@ paths:
                             temporary: false
                             timeout: false
                 "501":
-                    description: 'not_implemented: The server lacks a check runner or the exact module version needed for generation.'
+                    description: 'not_implemented: The server lacks a check runner.'
                     schema:
                         $ref: '#/definitions/HighbayStartTestRepairNotImplementedResponseBody'
                     examples:
@@ -9236,7 +9236,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: prepare_generation_update
+                next_action: fix_tests
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9265,7 +9265,6 @@ definitions:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                    generation_update: manifest
                     main_packages:
                         - Ex ea molestiae.
                         - Ducimus non quis.
@@ -9870,7 +9869,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: prepare_generation_update
+                next_action: fix_tests
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9899,7 +9898,6 @@ definitions:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                    generation_update: manifest
                     main_packages:
                         - Ex ea molestiae.
                         - Ducimus non quis.
@@ -10291,7 +10289,7 @@ definitions:
             action:
                 type: string
                 description: The workspace next step from the brief's adoption.
-                example: prepare_generation_update
+                example: fix_tests
                 enum:
                     - write_request
                     - resolve_findings
@@ -10299,11 +10297,10 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
-                    - prepare_generation_update
                     - send_request
         description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
         example:
-            action: prepare_generation_update
+            action: fix_tests
         required:
             - action
     BrowserSession:
@@ -10513,8 +10510,6 @@ definitions:
                     - handle: z
                       role: test_writer
                       service_key: p
-            runtime_update:
-                $ref: '#/definitions/SuiteRuntimeUpdate'
             service_startup:
                 $ref: '#/definitions/ServiceStartupStatus'
             setup:
@@ -10579,10 +10574,6 @@ definitions:
                 - handle: z
                   role: test_writer
                   service_key: p
-            runtime_update:
-                current: "2e0"
-                recovery: update_suite
-                required: u
             service_startup:
                 progress:
                     state: preparing
@@ -10621,10 +10612,6 @@ definitions:
                         value:
                             stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
-                    runtime_update:
-                        current: "2e0"
-                        recovery: update_suite
-                        required: u
                     startup_failure:
                         cause: container_engine_unavailable
                         resource: aa
@@ -10651,10 +10638,6 @@ definitions:
                         value:
                             stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
-                    runtime_update:
-                        current: "2e0"
-                        recovery: update_suite
-                        required: u
                     startup_failure:
                         cause: container_engine_unavailable
                         resource: aa
@@ -10790,10 +10773,6 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             stage: report
                             startup_failure:
                                 cause: container_engine_unavailable
@@ -10820,10 +10799,6 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             stage: report
                             startup_failure:
                                 cause: container_engine_unavailable
@@ -10850,10 +10825,6 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             stage: report
                             startup_failure:
                                 cause: container_engine_unavailable
@@ -10880,10 +10851,6 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             stage: report
                             startup_failure:
                                 cause: container_engine_unavailable
@@ -10956,10 +10923,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -10986,10 +10949,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -11016,10 +10975,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -11046,10 +11001,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -11100,10 +11051,6 @@ definitions:
                     value:
                         stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
-                runtime_update:
-                    current: "2e0"
-                    recovery: update_suite
-                    required: u
                 startup_failure:
                     cause: container_engine_unavailable
                     resource: aa
@@ -11130,10 +11077,6 @@ definitions:
                     value:
                         stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
-                runtime_update:
-                    current: "2e0"
-                    recovery: update_suite
-                    required: u
                 startup_failure:
                     cause: container_engine_unavailable
                     resource: aa
@@ -12984,10 +12927,6 @@ definitions:
                             - handle: z
                               role: test_writer
                               service_key: p
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         service_startup:
                             progress:
                                 state: preparing
@@ -13026,10 +12965,6 @@ definitions:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
-                                runtime_update:
-                                    current: "2e0"
-                                    recovery: update_suite
-                                    required: u
                                 startup_failure:
                                     cause: container_engine_unavailable
                                     resource: aa
@@ -13056,10 +12991,6 @@ definitions:
                                     value:
                                         stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
-                                runtime_update:
-                                    current: "2e0"
-                                    recovery: update_suite
-                                    required: u
                                 startup_failure:
                                     cause: container_engine_unavailable
                                     resource: aa
@@ -13776,10 +13707,6 @@ definitions:
                         - handle: z
                           role: test_writer
                           service_key: p
-                    runtime_update:
-                        current: "2e0"
-                        recovery: update_suite
-                        required: u
                     service_startup:
                         progress:
                             state: preparing
@@ -13818,10 +13745,6 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             startup_failure:
                                 cause: container_engine_unavailable
                                 resource: aa
@@ -13848,10 +13771,6 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             startup_failure:
                                 cause: container_engine_unavailable
                                 resource: aa
@@ -44628,10 +44547,6 @@ definitions:
                         - handle: z
                           role: test_writer
                           service_key: p
-                    runtime_update:
-                        current: "2e0"
-                        recovery: update_suite
-                        required: u
                     service_startup:
                         progress:
                             state: preparing
@@ -44670,10 +44585,6 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             startup_failure:
                                 cause: container_engine_unavailable
                                 resource: aa
@@ -44700,10 +44611,6 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             startup_failure:
                                 cause: container_engine_unavailable
                                 resource: aa
@@ -51748,13 +51655,6 @@ definitions:
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-            generation_update:
-                type: string
-                description: Older generation record that blocks design evaluation after dependency requirements are met.
-                example: manifest
-                enum:
-                    - manifest
-                    - inventory
             main_packages:
                 type: array
                 items:
@@ -51804,7 +51704,6 @@ definitions:
                   detail: Dolores dolorem nesciunt dicta.
                   severity: info
                   title: Labore sed voluptatum et.
-            generation_update: manifest
             main_packages:
                 - Ex ea molestiae.
                 - Ducimus non quis.
@@ -54573,10 +54472,6 @@ definitions:
                     - handle: z
                       role: test_writer
                       service_key: p
-                runtime_update:
-                    current: "2e0"
-                    recovery: update_suite
-                    required: u
                 service_startup:
                     progress:
                         state: preparing
@@ -54615,10 +54510,6 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         startup_failure:
                             cause: container_engine_unavailable
                             resource: aa
@@ -54645,10 +54536,6 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         startup_failure:
                             cause: container_engine_unavailable
                             resource: aa
@@ -55551,7 +55438,7 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -55567,7 +55454,7 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -57136,7 +57023,7 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -57152,7 +57039,7 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -61062,10 +60949,9 @@ definitions:
             code:
                 type: string
                 description: Diagnostic category.
-                example: incomplete_c4_notation
+                example: missing_service_doc
                 enum:
                     - compile_error
-                    - generation_outdated
                     - unresolved_key
                     - missing_c4_edge
                     - incomplete_c4_notation
@@ -61110,7 +60996,7 @@ definitions:
                     - Eveniet omnis explicabo repudiandae non ea vero.
                     - Quidem dicta nemo.
                     - Exercitationem velit aliquid.
-            code: incomplete_c4_notation
+            code: missing_service_doc
             file: Quo rerum repudiandae.
             flow_key: ddh
             line: 8700192173967439402
@@ -65063,7 +64949,7 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -65079,7 +64965,7 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -65095,7 +64981,7 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -65111,7 +64997,7 @@ definitions:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -66544,13 +66430,6 @@ definitions:
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
-            generation_update:
-                type: string
-                description: Older generation record at head_commit that prevents Highbay from evaluating the design.
-                example: manifest
-                enum:
-                    - manifest
-                    - inventory
             head_commit:
                 type: string
                 description: Repository HEAD commit when subject_kind is repository_head.
@@ -68421,7 +68300,7 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -68437,7 +68316,7 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -68453,7 +68332,7 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -68469,7 +68348,7 @@ definitions:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                  code: incomplete_c4_notation
+                  code: missing_service_doc
                   file: Quo rerum repudiandae.
                   flow_key: ddh
                   line: 8700192173967439402
@@ -69913,7 +69792,6 @@ definitions:
                       when: Fuga rerum eius id incidunt et.
                   story: yro
                   title: Ex corrupti.
-            generation_update: manifest
             head_commit: Iure est et praesentium ipsam aut adipisci.
             head_verified: false
             layout_json: Aspernatur suscipit suscipit.
@@ -71917,34 +71795,6 @@ definitions:
             - attachments
             - submitted_at
             - action
-    SuiteRuntimeUpdate:
-        title: SuiteRuntimeUpdate
-        type: object
-        properties:
-            current:
-                type: string
-                description: The version the suite uses, when it reported an exact module version.
-                example: "2e0"
-                minLength: 1
-            recovery:
-                type: string
-                description: Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.
-                example: update_suite
-                enum:
-                    - update_suite
-                    - rebuild
-            required:
-                type: string
-                description: The running Highbay module version, when it is a published build.
-                example: u
-                minLength: 1
-        description: The generated test program needs an updated Highbay module before it can start the candidate. Keep the suite's scenarios and report the revised tests.
-        example:
-            current: "2e0"
-            recovery: update_suite
-            required: u
-        required:
-            - recovery
     TeamConversation:
         title: TeamConversation
         type: object
@@ -73860,20 +73710,6 @@ definitions:
                       required:
                         - type
                         - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - generation_outdated
-                        value:
-                            type: string
-                            enum:
-                                - manifest
-                                - inventory
-                      required:
-                        - type
-                        - value
             repair_id:
                 type: string
                 description: Identifier for reading the diff, approving, or discarding this repair.
@@ -74027,8 +73863,18 @@ definitions:
                 type: object
                 description: The starting evidence the server observed for the repair.
                 example:
-                    type: generation_outdated
-                    value: manifest
+                    type: dependency_floor
+                    value:
+                        modules:
+                            - floor: cs1
+                              module: "35"
+                              resolved_version: o
+                            - floor: cs1
+                              module: "35"
+                              resolved_version: o
+                            - floor: cs1
+                              module: "35"
+                              resolved_version: o
                 anyOf:
                     - type: object
                       properties:
@@ -74052,20 +73898,6 @@ definitions:
                       required:
                         - type
                         - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - generation_outdated
-                        value:
-                            type: string
-                            enum:
-                                - manifest
-                                - inventory
-                      required:
-                        - type
-                        - value
         description: The isolated working copy, starting evidence, and check progress of the repair assigned to this worker.
         example:
             branch: Nihil soluta enim veritatis illo laborum nihil.
@@ -74083,8 +73915,18 @@ definitions:
                     state: setup_failed
                 state: ready_for_approval
             reason:
-                type: generation_outdated
-                value: manifest
+                type: dependency_floor
+                value:
+                    modules:
+                        - floor: cs1
+                          module: "35"
+                          resolved_version: o
+                        - floor: cs1
+                          module: "35"
+                          resolved_version: o
+                        - floor: cs1
+                          module: "35"
+                          resolved_version: o
         required:
             - folder
             - branch
@@ -74307,8 +74149,6 @@ definitions:
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                         - change_id: "0"
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-            runtime_update:
-                $ref: '#/definitions/SuiteRuntimeUpdate'
             stories:
                 type: array
                 items:
@@ -76590,10 +76430,6 @@ definitions:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                     - change_id: "0"
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-            runtime_update:
-                current: "2e0"
-                recovery: update_suite
-                required: u
             stories:
                 - actors:
                     - description: Dolores reprehenderit.
@@ -78817,8 +78653,6 @@ definitions:
                             type: string
                             description: The project's Git repository, from which the Tester can read the source commit.
                             example: Hic magni.
-                        runtime_update:
-                            $ref: '#/definitions/SuiteRuntimeUpdate'
                         source_commit:
                             type: string
                             description: Exact commit to read for project launch inputs. Read committed files at this commit.
@@ -80005,8 +79839,6 @@ definitions:
                 type: string
                 description: Verification run identifier; get_verification takes it.
                 example: Accusamus labore nesciunt placeat vero ut iure.
-            runtime_update:
-                $ref: '#/definitions/SuiteRuntimeUpdate'
             startup_failure:
                 $ref: '#/definitions/VerificationStartupFailure'
             state:
@@ -80043,10 +79875,6 @@ definitions:
                 value:
                     stage: checkout
             run_id: Accusamus labore nesciunt placeat vero ut iure.
-            runtime_update:
-                current: "2e0"
-                recovery: update_suite
-                required: u
             startup_failure:
                 cause: container_engine_unavailable
                 resource: aa
@@ -80247,10 +80075,6 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             stage: report
                             startup_failure:
                                 cause: container_engine_unavailable
@@ -80277,10 +80101,6 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             stage: report
                             startup_failure:
                                 cause: container_engine_unavailable
@@ -80307,10 +80127,6 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             stage: report
                             startup_failure:
                                 cause: container_engine_unavailable
@@ -80350,10 +80166,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -80380,10 +80192,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -80410,10 +80218,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -80443,8 +80247,6 @@ definitions:
                 enum:
                     - execution_failed
                     - interrupted
-            runtime_update:
-                $ref: '#/definitions/SuiteRuntimeUpdate'
             stage:
                 type: string
                 description: Where the run stopped.
@@ -80467,10 +80269,6 @@ definitions:
         description: 'The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.'
         example:
             kind: interrupted
-            runtime_update:
-                current: "2e0"
-                recovery: update_suite
-                required: u
             stage: report
             startup_failure:
                 cause: container_engine_unavailable
@@ -83213,10 +83011,6 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         stage: report
                         startup_failure:
                             cause: container_engine_unavailable
@@ -83353,10 +83147,6 @@ definitions:
                 type: not_completed
                 value:
                     kind: interrupted
-                    runtime_update:
-                        current: "2e0"
-                        recovery: update_suite
-                        required: u
                     stage: report
                     startup_failure:
                         cause: container_engine_unavailable
@@ -84198,7 +83988,7 @@ definitions:
             next_action:
                 type: string
                 description: The one next step for this workspace, derived by the server from the inspection and baseline.
-                example: prepare_generation_update
+                example: fix_tests
                 enum:
                     - write_request
                     - resolve_findings
@@ -84206,7 +83996,6 @@ definitions:
                     - wait_for_baseline
                     - fix_tests
                     - prepare_dependency_update
-                    - prepare_generation_update
                     - send_request
             repository:
                 $ref: '#/definitions/RepositoryInspection'
@@ -84218,7 +84007,7 @@ definitions:
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
                 state: interrupted
-            next_action: prepare_generation_update
+            next_action: fix_tests
             repository:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -84247,7 +84036,6 @@ definitions:
                       detail: Dolores dolorem nesciunt dicta.
                       severity: info
                       title: Labore sed voluptatum et.
-                generation_update: manifest
                 main_packages:
                     - Ex ea molestiae.
                     - Ducimus non quis.
@@ -84711,10 +84499,6 @@ definitions:
                     - handle: z
                       role: test_writer
                       service_key: p
-                runtime_update:
-                    current: "2e0"
-                    recovery: update_suite
-                    required: u
                 service_startup:
                     progress:
                         state: preparing
@@ -84753,10 +84537,6 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         startup_failure:
                             cause: container_engine_unavailable
                             resource: aa
@@ -84783,10 +84563,6 @@ definitions:
                             value:
                                 stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
-                        runtime_update:
-                            current: "2e0"
-                            recovery: update_suite
-                            required: u
                         startup_failure:
                             cause: container_engine_unavailable
                             resource: aa
@@ -85288,7 +85064,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next_action: prepare_generation_update
+                next_action: fix_tests
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -85317,7 +85093,6 @@ definitions:
                           detail: Dolores dolorem nesciunt dicta.
                           severity: info
                           title: Labore sed voluptatum et.
-                    generation_update: manifest
                     main_packages:
                         - Ex ea molestiae.
                         - Ducimus non quis.
@@ -85497,10 +85272,6 @@ definitions:
                         - handle: z
                           role: test_writer
                           service_key: p
-                    runtime_update:
-                        current: "2e0"
-                        recovery: update_suite
-                        required: u
                     service_startup:
                         progress:
                             state: preparing
@@ -85539,10 +85310,6 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             startup_failure:
                                 cause: container_engine_unavailable
                                 resource: aa
@@ -85569,10 +85336,6 @@ definitions:
                                 value:
                                     stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            runtime_update:
-                                current: "2e0"
-                                recovery: update_suite
-                                required: u
                             startup_failure:
                                 cause: container_engine_unavailable
                                 resource: aa

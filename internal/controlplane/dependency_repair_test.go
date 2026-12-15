@@ -56,11 +56,9 @@ var _ = Service("orders", func() {
 	module := filepath.Join(repo, "backend")
 	startingVersion := testmodule.MinimumGoaAIGoaVersion
 	starting := testmodule.Snapshot(t, startingVersion, authored)
-	const oldManifest = "[]\n"
-	starting[genpublish.ManifestPath] = oldManifest
 	writeWorkspaceFiles(t, module, starting)
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file, "backend/"+genpublish.ManifestPath)
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file)
 	adoptionTestGit(t, repo, "commit", "-m", "Commit starting design")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	team := testTeamBinding()
@@ -94,9 +92,6 @@ var _ = Service("orders", func() {
 	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_dependency_update"), workspace.Adoption.NextAction)
 
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
-	_, err = cp.StartTestRepair(user, request)
-	require.ErrorContains(t, err, "no exact github.com/goadesign/highbay module version")
-	cp.highbayVersion = "v0.4.0"
 	repair, err := cp.StartTestRepair(user, request)
 	require.NoError(t, err)
 	reason, ok := repair.Reason.AsDependencyFloor()
@@ -138,12 +133,11 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	files, err := designeval.ReadModuleSnapshotFromRoot(folder, root)
 	require.NoError(t, err)
-	generated, upgrade, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
+	generated, err := cp.evaluator.GenerateRepository(t.Context(), root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	require.NoError(t, err)
-	require.NotNil(t, upgrade)
-	published, err := upgrade.Publish(t.Context(), root, generated)
+	published, err := genpublish.Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	require.NoError(t, root.Close())
 	stage := []string{"add", "--", file, "gen"}
@@ -161,18 +155,17 @@ var _ = Service("orders", func() {
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.TestRepair)
-	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), workspace.TestRepair.State, "%+v", workspace.TestRepair.Candidate)
+	candidateResult := workspace.TestRepair.Candidate
+	require.NotNil(t, candidateResult)
+	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), workspace.TestRepair.State,
+		"design: %+v, candidate tests: %+v, original tests: %+v",
+		candidateResult.DesignCheck, candidateResult.CandidateCheck, candidateResult.OriginalTestProof)
 	merged, err := cp.ApproveTestRepair(user, &genhighbay.ApproveTestRepairPayload{
 		RepairID: repair.RepairID, CandidateCommit: head,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)
 	assert.Equal(t, head, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
-	archived, err := os.ReadFile(filepath.Join(module, genpublish.LegacyManifestArchivePath))
-	require.NoError(t, err)
-	assert.Equal(t, oldManifest, string(archived))
-	assert.NotContains(t, strings.Join(team.Service.(*teamServiceFixture).calls, "\n"), "wake-generation:",
-		"applying a generation update before any draft must leave the Architect idle")
 	studio, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.Nil(t, studio.DependencyFloorBlock)

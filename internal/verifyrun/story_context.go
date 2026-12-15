@@ -29,9 +29,6 @@ type (
 		TargetID string `json:"target_id,omitempty"`
 		// BaseGeneration binds a Studio verification run to one base generation.
 		BaseGeneration *int `json:"base_generation,omitempty"`
-		// UsesExistingSuite records that the build reused the project suite
-		// without assigning a Tester to update it.
-		UsesExistingSuite bool `json:"uses_existing_suite,omitempty"`
 		// Stories is the immutable agreed Story; an empty recorded list is valid.
 		Stories []designeval.StorySummary `json:"stories,omitempty"`
 		// Agreements pins the ordered revisions and flow changes checked by this run.
@@ -140,7 +137,8 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
-		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil || s.UsesExistingSuite || len(s.Stories) != 0 || s.TestCoverage != nil ||
+		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil ||
+			len(s.Stories) != 0 || s.TestCoverage != nil ||
 			len(s.Agreements) != 0 || len(s.CheckedServices) != 0 || len(s.ServiceLocations) != 0 {
 			return errors.New("not-recorded Story context must not carry build evidence")
 		}

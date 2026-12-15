@@ -431,7 +431,7 @@ func TestRebaseBuilderGeneratedConflict(t *testing.T) {
 		{name: "handwritten file at generated client path", file: internal,
 			prefix: "package notifier\n", outcome: SliceRebaseConflict},
 		{name: "recorded generated client", file: internal, prefix: header, recorded: true, outcome: SliceRebased},
-		{name: "client from an archived generation record", file: internal, prefix: header, outcome: SliceRebaseConflict},
+		{name: "client without recorded generation ownership", file: internal, prefix: header, outcome: SliceRebaseConflict},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

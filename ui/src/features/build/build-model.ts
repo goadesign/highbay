@@ -478,7 +478,6 @@ export function buildVerifySummary(
   allReady = false,
   paused = false,
   startup?: BuildTargetProgress["service_startup"],
-  runtimeUpdate?: BuildTargetProgress["runtime_update"],
   startupChangeCount?: number,
 ): { status: BuildRowStatus; summary: string; pulse: boolean; settled: boolean } {
   const latest = verification?.latest_attempt;
@@ -486,10 +485,6 @@ export function buildVerifySummary(
   if (phase === "review_ready") {
     const label = latest !== undefined && latest.number > 1 ? `Passed · Run #${latest.number}` : "Passed";
     return { status: "done", summary: label, pulse: false, settled: true };
-  }
-  if (runtimeUpdate !== undefined) {
-    const summary = runtimeUpdate.recovery === "rebuild" ? "Rebuild required" : "Test suite needs an update";
-    return { status: "attention", summary, pulse: false, settled: false };
   }
   if (phase === "verifying" || latest?.state === "running") {
     if (latest?.progress?.value.stage === "startup") {

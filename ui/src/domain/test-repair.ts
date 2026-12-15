@@ -47,8 +47,7 @@ export function canStartTestRepair(
   repair: TestRepair | undefined,
 ): boolean {
   if (adoption === undefined || adoption.repository.commit === undefined) return false;
-  if (adoption.next_action !== "fix_tests" && adoption.next_action !== "prepare_dependency_update" &&
-      adoption.next_action !== "prepare_generation_update") return false;
+  if (adoption.next_action !== "fix_tests" && adoption.next_action !== "prepare_dependency_update") return false;
   return !isActiveTestRepair(repair);
 }
 
@@ -120,7 +119,7 @@ export function repairConfirmationLabel(candidate: RepairCandidate): string {
 
 // repairStatusSummary describes the overall lifecycle state of a TestRepair.
 export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
-  const dependencyUpdate = repair.reason.type !== "failed_baseline";
+  const dependencyUpdate = repair.reason.type === "dependency_floor";
   const baseShort = shortCommit(repair.base_commit) ?? repair.base_commit;
   const candidateShort = shortCommit(repair.candidate?.commit);
   switch (repair.state) {
@@ -132,9 +131,6 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
       };
     case "working":
       if (repair.worker_action !== "none") {
-        if (repair.reason.type === "generation_outdated") {
-          return { badgeVariant: "warning", badgeLabel: "Check failed", detail: "Review the check results. Retry the update or discard it." };
-        }
         return {
           badgeVariant: "warning",
           badgeLabel: "Worker stopped",
@@ -173,9 +169,6 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         detail: `Candidate commit ${candidateShort ?? ""} was checked, but it cannot be merged onto ${repair.target_branch} right now.`,
       };
     case "merging":
-      if (repair.approval.type === "available" && repair.message !== undefined) {
-        return { badgeVariant: "warning", badgeLabel: "Update applied", detail: repair.message };
-      }
       return {
         badgeVariant: "accent",
         badgeLabel: "Merging fix",
@@ -278,7 +271,6 @@ export function repairCheckSummary(
 // repairHeadingForBrief returns the Discover Saved Brief headline when an
 // active repository repair owns the user's next step.
 export function repairHeadingForBrief(repair: TestRepair): string {
-  if (repair.reason.type === "generation_outdated") return "Review the project update before starting";
   const update = repair.reason.type === "dependency_floor";
   switch (repair.state) {
     case "ready_for_approval":
@@ -308,7 +300,6 @@ export function repairHeadingForBrief(repair: TestRepair): string {
 // while an isolated baseline repair is active.
 export function repairRowLabel(repair: TestRepair | undefined): string | undefined {
   if (!isActiveTestRepair(repair)) return undefined;
-  if (repair.reason.type === "generation_outdated") return "Project update";
   const update = repair.reason.type === "dependency_floor";
   switch (repair.state) {
     case "ready_for_approval":

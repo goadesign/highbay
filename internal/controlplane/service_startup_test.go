@@ -61,7 +61,6 @@ func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, build.Base, assignment.SourceCommit)
 	assert.Equal(t, map[string]string{"shop": "cmd/shop"}, assignment.Commands)
-	assert.Nil(t, assignment.RuntimeUpdate)
 	_, err = cp.StartLiveTarget(asCaller(owner, CallerBuilder), &genhighbay.StartLiveTargetPayload{
 		ChangeID: card.ChangeID, CandidateCommit: assignment.SourceCommit,
 	})
