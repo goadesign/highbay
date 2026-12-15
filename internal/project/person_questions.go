@@ -422,7 +422,7 @@ func (s *State) savePersonQuestions(ctx context.Context, questions []personQuest
 	if !published {
 		return err
 	}
-	s.Record = record
+	s.Record.PersonQuestions = questions
 	if err != nil {
 		span := trace.SpanFromContext(ctx)
 		failure := errors.New("the project record was replaced but its directory could not be synced")

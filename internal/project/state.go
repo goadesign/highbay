@@ -31,7 +31,8 @@ type (
 	State struct {
 		// Dir holds every private artifact belonging to this project.
 		Dir string
-		// Record is read or changed under mu after the start lock or card-store lock is acquired.
+		// Record's ID, Directory, Owner, and Port are immutable while the server runs.
+		// Access mutable fields or copy the whole record under mu.
 		Record Record
 		// sessions holds the project's managed-agent lifecycle record under mu.
 		sessions map[string]managedAgentSession
