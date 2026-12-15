@@ -1,5 +1,5 @@
 name: Highbay browser compiler inputs
-description: Set isolated Go directories and the exact browser compiler cache key.
+description: Set isolated Go directories and archive keys for the browser journeys.
 inputs:
   go-version:
     description: Exact toolchain selected by setup-go.
@@ -8,6 +8,9 @@ outputs:
   key:
     description: Cache key shared by the trusted producer and browser jobs.
     value: ${{ steps.paths.outputs.key }}
+  prefix:
+    description: Earlier browser archives for the same platform, image family and Go version.
+    value: ${{ steps.paths.outputs.prefix }}
   paths:
     description: Build and module directories stored in one browser archive.
     value: ${{ steps.paths.outputs.paths }}
@@ -31,4 +34,6 @@ runs:
           "$browser_build" "$browser_modules" "$browser_build" >> "$GITHUB_ENV"
         printf 'paths<<browser_cache_paths\n%s\n%s\nbrowser_cache_paths\n' \
           "$browser_build" "$browser_modules" >> "$GITHUB_OUTPUT"
-        echo "key=highbay-browser-v2-race-browser-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$BROWSER_GO_VERSION-$BROWSER_DEPENDENCIES" >> "$GITHUB_OUTPUT"
+        prefix="highbay-browser-v2-race-browser-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$BROWSER_GO_VERSION-"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        echo "key=$prefix$BROWSER_DEPENDENCIES" >> "$GITHUB_OUTPUT"
