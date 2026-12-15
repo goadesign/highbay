@@ -315,7 +315,10 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 	}{
 		{name: "info attributes", detail: "local info/attributes"},
 		{name: "ignored live attributes", detail: "nested/.gitattributes"},
+		{name: "modified live attributes", detail: "worktree's \"nested/.gitattributes\""},
+		{name: "staged attributes", detail: "index's \"nested/.gitattributes\""},
 		{name: "candidate attributes", detail: "nested/.gitattributes"},
+		{name: "opaque candidate attributes", detail: "nested/.gitattributes"},
 		{name: "suite attributes", detail: "nested/.gitattributes"},
 		{name: "global attributes", detail: "global Git attributes file"},
 		{name: "default merge driver", detail: "merge.fixture.driver"},
@@ -326,7 +329,7 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 		t.Run(tc.name, func(t *testing.T) {
 			f := newMergeFixture(t, "written", "conflict")
 			const marker = "printf invoked > .git/fixture-command-ran"
-			const attrs = "* filter=fixture merge=fixture\n"
+			const attrs = "*.css linguist-generated=false\n* filter=fixture merge=fixture\n"
 			switch tc.name {
 			case "info attributes":
 				f.write(t, ".git/info/attributes", attrs)
@@ -334,8 +337,21 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 				f.write(t, ".git/info/exclude", "nested/\n")
 				require.NoError(t, os.Mkdir(filepath.Join(f.repo, "nested"), 0o700))
 				f.write(t, "nested/.gitattributes", attrs)
+			case "modified live attributes", "staged attributes":
+				const name = "nested/.gitattributes"
+				const metadata = "*.css linguist-generated=false\n"
+				staged, live := metadata, attrs
+				if tc.name == "staged attributes" {
+					staged, live = live, staged
+				}
+				require.NoError(t, os.Mkdir(filepath.Join(f.repo, "nested"), 0o700))
+				f.write(t, name, staged)
+				productionBuildGit(t, f.repo, "add", name)
+				f.write(t, name, live)
 			case "candidate attributes", "suite attributes":
 				addMergeFixtureAttributes(t, f, tc.name == "suite attributes", attrs)
+			case "opaque candidate attributes":
+				addMergeFixtureAttributes(t, f, false, "*.css linguist-language=CSS linguist-unrecognized\n")
 			case "global attributes":
 				path := filepath.Join(t.TempDir(), "attributes")
 				require.NoError(t, os.WriteFile(path, []byte(attrs), 0o600))
@@ -376,9 +392,15 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 	}
 }
 
-func TestMergeChangeAllowsUnusedGitHelpersInAnExternalConfig(t *testing.T) {
+func TestMergeChangeAllowsMetadataWithUnusedGitHelpers(t *testing.T) {
 	t.Parallel()
 	f := newMergeFixture(t, "written", "")
+	const metadata = `# Describe generated assets
+*.css linguist-generated=false linguist-language=CSS
+vendor/** linguist-vendored -linguist-detectable
+docs/** linguist-documentation
+`
+	addMergeFixtureAttributes(t, f, false, metadata)
 	config := filepath.Join(t.TempDir(), "config")
 	require.NoError(t, os.WriteFile(config, []byte("[filter \"lfs\"]\nprocess = printf invoked > .git/fixture-command-ran\n"), 0o600))
 	productionBuildGit(t, f.repo, "config", "include.path", config)
@@ -388,6 +410,9 @@ func TestMergeChangeAllowsUnusedGitHelpersInAnExternalConfig(t *testing.T) {
 	assert.Equal(t, f.branch, result.Branch)
 	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
 	assert.NoFileExists(t, filepath.Join(f.repo, ".git", "fixture-command-ran"))
+	data, err := os.ReadFile(filepath.Join(f.repo, "nested/.gitattributes"))
+	require.NoError(t, err)
+	assert.Equal(t, metadata, string(data))
 }
 
 // addMergeFixtureAttributes places rules in only one approved input tree.

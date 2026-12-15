@@ -1275,6 +1275,9 @@ optional `candidate`, and server-computed `approval` (`available` or
 losing checked evidence. Returns `conflict` (`409`),
 `unprocessable` (`422`), `not_implemented` (`501`), or `unavailable` (`503`).
 
+The isolated checkout accepts the same [repository attribute rules](#repository-attribute-rules)
+as server merge.
+
 #### `approve_test_repair`
 
 `POST /workspace/adoption/repairs/{repair_id}/approve`, the browser user. Input
@@ -3342,16 +3345,6 @@ that would be overwritten blocks the merge. If a write fails, Highbay
 attempts to restore the original tracked state while it can still establish
 that it owns the merge. A successful merge stops the workers of that build.
 
-Server Merge refuses Git attribute files in the project, approved input trees,
-or local, global or system attribute locations. It also refuses a configured
-custom default merge driver, command hooks, and Git configuration stored in
-or included from the working tree. These settings can run content handlers
-while Git reads or merges the candidate. Use the page's manual merge
-instructions for those repositories. Unused filter or driver definitions,
-external configuration includes, installed filesystem hooks and commit
-signing remain supported. The refusal leaves the branch and tracked files
-unchanged; Highbay does not silently discard the configured behavior.
-
 | Refusal | Recovery |
 | --- | --- |
 | `not_found` (`404`) | Find the owned change before merging. |
@@ -3361,6 +3354,25 @@ unchanged; Highbay does not silently discard the configured behavior.
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
 | `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
 | `merge_conflict` (`409`) | Read the Git and restoration outcomes. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+
+##### Repository attribute rules
+
+Highbay accepts tracked `.gitattributes` files that use plain path patterns
+to set GitHub Linguist metadata. For example, `*.css linguist-generated=false`
+labels CSS files on GitHub. The supported keys are `linguist-detectable`,
+`linguist-documentation`, `linguist-generated`, `linguist-language`, and
+`linguist-vendored`. Highbay checks each copy in the working tree, the index,
+and the commits involved in the operation.
+
+Highbay refuses other attribute rules, untracked attribute files, and rules
+from local, global, or system attribute files. Server merge also refuses a
+custom default merge driver, command hooks, and Git configuration stored in or
+included from the working tree. These settings can run content handlers while
+Git reads or merges the candidate. Unused filter or driver definitions,
+external configuration includes, installed filesystem hooks, and commit
+signing remain supported. A refusal leaves the branch and tracked files
+unchanged. If server merge refuses, review the named source and use the page's
+manual merge instructions when the repository requires those settings.
 
 #### `approve_and_merge`
 
