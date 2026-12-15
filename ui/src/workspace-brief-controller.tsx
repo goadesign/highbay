@@ -35,7 +35,6 @@ export function createBriefController(host: BriefControllerHost) {
   const state = {
     draft: restoreBriefDraft(storageKey),
     files: [] as File[],
-    saving: false,
     draftMessage: null as string | null,
     waking: false,
     wakeMessage: null as string | null,
@@ -116,12 +115,15 @@ export function createBriefController(host: BriefControllerHost) {
     return { guide, roles, choices, agents, unavailableRole };
   }
 
+  // A sign-in can check an interrupted request, but only the live upload
+  // can say whether it succeeded. A lookup can arrive before the upload.
+  let action: "submit" | "check" | null = null;
   // Signing in and Check saved request can overlap. Only the newest read of
   // this attempt may open the saved request or make it editable again.
   let recovery = 0;
   async function recoverDraft() {
     const draft = state.draft;
-    if (!draft.attempted) return;
+    if (action === "submit" || !draft.attempted) return;
     const read = ++recovery;
     const result = await host.request("recover_brief_submission", { submission_key: draft.key });
     if (read !== recovery || state.draft !== draft) return;
@@ -134,14 +136,14 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   async function submitDraft() {
-    if (state.saving || !host.canAct()) return;
+    if (action !== null || !host.canAct()) return;
     const adoption = host.getAdoption();
     if (!state.draft.attempted && adoptionBlocksStart(adoption)) return;
-    state.saving = true;
+    action = state.draft.attempted ? "check" : "submit";
     state.draftMessage = null;
     host.render();
     try {
-      if (state.draft.attempted) {
+      if (action === "check") {
         await recoverDraft();
         return;
       }
@@ -184,7 +186,7 @@ export function createBriefController(host: BriefControllerHost) {
     } catch {
       state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
     } finally {
-      state.saving = false;
+      action = null;
       host.render();
     }
   }
@@ -232,6 +234,7 @@ export function createBriefController(host: BriefControllerHost) {
   }
 
   function renderComposer(disabled: boolean): React.ReactElement {
+    const saving = action !== null;
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
@@ -263,7 +266,7 @@ export function createBriefController(host: BriefControllerHost) {
       <BriefComposer
         draft={state.draft}
         files={state.files}
-        saving={state.saving}
+        saving={saving}
         disabled={disabled || (!state.draft.attempted && (launch.unavailableRole !== undefined || blocked))}
         architect={architect}
         submitLabel={selectedStrategy === "migrate_first" ? "Start migration" : "Start designing"}
@@ -271,7 +274,7 @@ export function createBriefController(host: BriefControllerHost) {
         strategySelector={showStrategyChoice ? (
           <StrategyChoiceSection
             value={state.draft.strategy}
-            disabled={disabled || state.saving || state.draft.attempted}
+            disabled={disabled || saving || state.draft.attempted}
             onChange={(strategy) => editDraft({ ...state.draft, strategy })}
           />
         ) : undefined}
@@ -279,7 +282,7 @@ export function createBriefController(host: BriefControllerHost) {
           <ServiceChoiceSection
             mainPackages={adoption.repository.main_packages}
             value={state.draft.service}
-            disabled={disabled || state.saving || state.draft.attempted}
+            disabled={disabled || saving || state.draft.attempted}
             onChange={(service) => editDraft({ ...state.draft, service })}
           />
         ) : undefined}

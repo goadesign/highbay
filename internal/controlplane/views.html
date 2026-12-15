@@ -116915,7 +116915,6 @@ function createBriefController(host) {
 let storageKey = draftKey(host.draftScope, "request"), state = {
 draft: restoreBriefDraft(storageKey),
 files: [],
-saving: !1,
 draftMessage: null,
 waking: !1,
 wakeMessage: null,
@@ -116958,20 +116957,20 @@ choices[role] = overrides[role] ?? installedSaved ?? options?.suggested_choices[
 let unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== void 0) && installedClient(agents, choices[role]) === void 0);
 return { guide, roles, choices, agents, unavailableRole };
 }
-let recovery = 0;
+let action = null, recovery = 0;
 async function recoverDraft() {
 let draft = state.draft;
-if (!draft.attempted) return;
+if (action === "submit" || !draft.attempted) return;
 let read = ++recovery, result = await host.request("recover_brief_submission", { submission_key: draft.key });
 read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = null, markAttempted(!1)) : state.draftMessage = result.message);
 }
 async function submitDraft() {
-if (state.saving || !host.canAct()) return;
+if (action !== null || !host.canAct()) return;
 let adoption = host.getAdoption();
 if (!(!state.draft.attempted && adoptionBlocksStart(adoption))) {
-state.saving = !0, state.draftMessage = null, host.render();
+action = state.draft.attempted ? "check" : "submit", state.draftMessage = null, host.render();
 try {
-if (state.draft.attempted) {
+if (action === "check") {
 await recoverDraft();
 return;
 }
@@ -116994,7 +116993,7 @@ result.ok ? acceptBrief(result.result) : (state.draftMessage = result.message, (
 } catch {
 state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
 } finally {
-state.saving = !1, host.render();
+action = null, host.render();
 }
 }
 }
@@ -117021,13 +117020,13 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled) {
-let launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : adoption?.next_action === "run_baseline" ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : unavailableChoice ?? (canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : adoption?.next_action === "run_baseline" ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 BriefComposer,
 {
 draft: state.draft,
 files: state.files,
-saving: state.saving,
+saving,
 disabled: disabled || !state.draft.attempted && (launch.unavailableRole !== void 0 || blocked),
 architect,
 submitLabel: selectedStrategy === "migrate_first" ? "Start migration" : "Start designing",
@@ -117036,7 +117035,7 @@ strategySelector: showStrategyChoice ? /* @__PURE__ */ (0, import_jsx_runtime51.
 StrategyChoiceSection,
 {
 value: state.draft.strategy,
-disabled: disabled || state.saving || state.draft.attempted,
+disabled: disabled || saving || state.draft.attempted,
 onChange: (strategy) => editDraft({ ...state.draft, strategy })
 }
 ) : void 0,
@@ -117045,7 +117044,7 @@ ServiceChoiceSection,
 {
 mainPackages: adoption.repository.main_packages,
 value: state.draft.service,
-disabled: disabled || state.saving || state.draft.attempted,
+disabled: disabled || saving || state.draft.attempted,
 onChange: (service) => editDraft({ ...state.draft, service })
 }
 ) : void 0,

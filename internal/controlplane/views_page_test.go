@@ -848,15 +848,42 @@ const siblingPicker = await until(() => sibling.$("[data-brief-form] input[type=
 Object.defineProperty(siblingPicker, "files", { value: [new sibling.win.File(["Confirm pickup."], "arrival.txt", { type: "text/plain" })] });
 siblingPicker.dispatchEvent(new sibling.win.Event("change", { bubbles: true }));
 await until(() => !sibling.$("[data-brief-form] button[type=submit]").disabled, "the sibling was not ready to save");
+// Sign in while the upload is still on its way to the server. At this
+// point a lookup would correctly say the request has not arrived yet.
+const upload = "POST /changes/briefs";
+await control(origin, "hold", { key: upload });
 sibling.$("[data-brief-form] button[type=submit]").click();
-await until(() => sibling.text("main h1") === "Your request is saved", "the replacement file was not saved");
+await control(origin, "wait-held", { key: upload });
+const pending = "/changes/brief-submissions/" + sibling.sent("POST", "/changes/briefs")[0].body.submission_key;
+const reads = sibling.sent("GET", "/workspace/overview").length;
+sibling.win.location.hash = "link=" + input.link + "-upload";
+await until(() => sibling.sent("GET", "/workspace/overview").slice(reads).some((read) => read.status === 200) &&
+  sibling.sent("GET", pending).every((read) => read.status === 200), "the replacement session did not refresh");
+await control(origin, "release", { key: upload });
+await until(() => sibling.text("main h1") === "Your request is saved" || sibling.$("[data-brief-form] button[type=submit]")?.disabled === false,
+  "the upload never settled");
+expect(sibling.sent("POST", "/changes/briefs").length === 1 && sibling.sent("POST", "/changes/briefs")[0].status === 201,
+  "the server did not accept exactly one upload");
+expect(sibling.text("main h1") === "Your request is saved" && sibling.text(".brief-original").includes("arrival.txt") && !sibling.beforeUnload(),
+  "signing in during upload left the accepted request editable or lost its file");
 const siblingID = sibling.win.location.search;
 sibling.close();
 await until(() => !second.$("[data-brief-form] button[type=submit]").disabled, "the later brief did not become ready to send");
+// Once the local upload has ended without an answer, checking the saved
+// request must still work without sending the attachment again.
+second.win.fetch = async (path, init) => {
+  const response = await send(path, init);
+  if (path !== "/changes/briefs" || init.method !== "POST") return response;
+  await response.text();
+  throw new Error("Connection lost before the reply");
+};
 second.$("[data-brief-form] button[type=submit]").click();
-await until(() => second.sent("POST", "/changes/briefs")[0]?.status, "the original tab did not submit its file");
+const check = await until(() => second.$$("button").find((button) => button.textContent === "Check saved request" && !button.disabled),
+  "the original tab could not check an interrupted save");
+check.click();
 expect(second.sent("POST", "/changes/briefs")[0].status !== 409, "different files reused a sibling's submission key");
 await until(() => second.win.location.search !== siblingID && second.win.location.search !== "?change=" + id && second.text("main h1") === "Your request is saved", "the later request did not open a different brief");
+expect(second.sent("POST", "/changes/briefs").length === 1, "checking the saved request submitted it again");
 second.close();
 `)
 }
