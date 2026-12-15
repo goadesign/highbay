@@ -11,7 +11,7 @@
   flex-direction: column;
   block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
   min-block-size: 0;
-  max-block-size: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
+  max-block-size: var(--dock-maximum);
   border-block-start: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: var(--shadow-dock);
@@ -19,6 +19,17 @@
 }
 
 .ui-dock[hidden] { display: none; }
+
+/* A terminal needs room for its live output. It uses the person's chosen
+   height or the default, not the height fitted to a short Activity list.
+   It never shows fewer rows than it asks the agent's screen for, so its
+   minimum, which the resize control also reads, fits 5 rows beside a
+   waiting or view-only notice. */
+.ui-dock[data-terminal] {
+  --dock-resize-minimum: var(--dock-terminal-minimum);
+  block-size: var(--dock-preferred-height, var(--dock-default-height));
+  min-block-size: min(var(--dock-resize-minimum), var(--dock-maximum));
+}
 
 .ui-dock[data-expanded="true"] {
   block-size: calc(100dvh - var(--topbar-h));
