@@ -166,9 +166,11 @@ const (
 	refusedNoCommonBase
 )
 
-// testsNotAcceptedBuilderStep tells the Builder how to resume after a tests
-// acceptance notice, including when the refused call opened a live target.
-const testsNotAcceptedBuilderStep = "when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"
+// testsNotAcceptedBuilderStep tells the Builder what to do now: continue its
+// assigned work, or wait for Highbay if none remains; a live target requires
+// accepted tests, and Highbay starts verification automatically when the
+// build is ready, so no later retry is promised.
+const testsNotAcceptedBuilderStep = "continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"
 
 // Error says what is refused, why and who acts.
 func (r *layoutRefusal) Error() string {
@@ -767,11 +769,11 @@ func refuseApprovalTestsNotAccepted(saved testWriterAssignment) error {
 	var state, step string
 	switch saved.State {
 	case testsAssigned:
-		state, step = "assigned", "the test writer writes the required tests and reports them finished; the builder verifies again once Highbay accepts them"
+		state, step = "assigned", "the test writer writes the required tests and reports them finished; Highbay starts verification automatically when the build is ready"
 	case testsReported:
-		state, step = "reported", "Highbay is checking the test writer's report; the builder verifies again after its verdict"
+		state, step = "reported", "Highbay is checking the test writer's report; Highbay starts verification automatically when the build is ready"
 	case testsNeedChanges:
-		state, step = "needs changes", "the test writer fixes Highbay's findings and reports again; the builder verifies again once Highbay accepts them"
+		state, step = "needs changes", "the test writer fixes Highbay's findings and reports again; Highbay starts verification automatically when the build is ready"
 	case testsCouldNotRun:
 		state, step = "could not run", "Highbay's check could not run ("+saved.Reason+"); the user's step: "+saved.Step
 	}

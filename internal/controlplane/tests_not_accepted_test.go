@@ -23,11 +23,12 @@ var notAcceptedStates = []testWriterAssignment{
 
 // TestTestsNotAcceptedEndsWithBuilderStep verifies that the refusal keeps each
 // state's own first clause and ends, in all four states, with the one step the
-// builder can take: retry the live target after acceptance while Highbay
-// starts verification as soon as the candidate is assembled.
+// builder can take now: continue its assigned work or wait for Highbay, because
+// a live target needs accepted tests and Highbay starts verification
+// automatically when the build is ready.
 func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 	t.Parallel()
-	step := "; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"
+	step := "; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"
 	firstClauses := map[string]string{
 		testsAssigned:    "their state is assigned: the test writer writes the required tests and reports them finished" + step,
 		testsReported:    "their state is reported: Highbay is checking the test writer's report" + step,

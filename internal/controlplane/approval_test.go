@@ -693,7 +693,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is assigned: the test writer writes the required tests and reports them finished; the builder verifies again once Highbay accepts them"
+				return "the tests of this build are not accepted; their state is assigned: the test writer writes the required tests and reports them finished; Highbay starts verification automatically when the build is ready"
 			},
 		},
 		{
@@ -704,7 +704,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict"
+				return "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; Highbay starts verification automatically when the build is ready"
 			},
 		},
 		{
@@ -715,7 +715,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is needs changes: the test writer fixes Highbay's findings and reports again; the builder verifies again once Highbay accepts them"
+				return "the tests of this build are not accepted; their state is needs changes: the test writer fixes Highbay's findings and reports again; Highbay starts verification automatically when the build is ready"
 			},
 		},
 		{
