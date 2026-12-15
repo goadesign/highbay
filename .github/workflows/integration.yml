@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [resources, server, cli]
+        group: [resources-and-cli, server]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -92,18 +92,26 @@ jobs:
           cold: ${{ inputs.cold == true }}
           reuse-compatible: 'true'
       - name: Prefetch fixed compiler fixture inputs
+        id: prefetch
         run: |
           GOWORK=off go mod download </dev/null
           GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
           GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
           GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
           GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-      - name: Run the native process and filesystem contracts
-        env:
-          NATIVE_GROUP: ${{ matrix.group }}
-        run: bash .github/scripts/test-native.sh "$NATIVE_GROUP" </dev/null
+      - name: Run native resource tests
+        if: matrix.group == 'resources-and-cli'
+        run: bash .github/scripts/test-native.sh resources </dev/null
+      - name: Run native CLI tests
+        if: ${{ !cancelled() && matrix.group == 'resources-and-cli' && steps.prefetch.outcome == 'success' }}
+        run: bash .github/scripts/test-native.sh cli </dev/null
+      - name: Run native server tests
+        if: matrix.group == 'server'
+        run: bash .github/scripts/test-native.sh server </dev/null
       - name: Verify the pinned macOS protobuf toolchain
-        if: github.event_name != 'pull_request' && matrix.group == 'resources'
+        if: >-
+          ${{ !cancelled() && github.event_name != 'pull_request' &&
+          matrix.group == 'resources-and-cli' && steps.prefetch.outcome == 'success' }}
         env:
           HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS: "1"
         # The parent downloads and verifies the tools, generates mixed
