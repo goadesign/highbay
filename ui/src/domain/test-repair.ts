@@ -148,11 +148,11 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
     case "checking":
       return {
         badgeVariant: "accent",
-        badgeLabel: "Checking fix",
+        badgeLabel: dependencyUpdate ? "Checking update" : "Checking fix",
         detail: repair.candidate?.original_test_proof?.state === "running"
           ? `Candidate tests passed on commit ${candidateShort ?? "latest"}. Now running the starting commit’s unmodified tests and fixtures against the fix.`
           : dependencyUpdate
-            ? `Checking the design, generated files, and candidate tests on commit ${candidateShort ?? "latest"}.`
+            ? `Highbay checks the design and generated files before running the tests on commit ${candidateShort ?? "latest"}.`
             : `Running candidate tests on isolated commit ${candidateShort ?? "latest"} and capturing the full diff.`,
       };
     case "ready_for_approval":
