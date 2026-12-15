@@ -168,7 +168,7 @@ const (
 
 // testsNotAcceptedBuilderStep tells the Builder how to resume after a tests
 // acceptance notice, including when the refused call opened a live target.
-const testsNotAcceptedBuilderStep = "wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target"
+const testsNotAcceptedBuilderStep = "when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"
 
 // Error says what is refused, why and who acts.
 func (r *layoutRefusal) Error() string {

@@ -633,6 +633,8 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 // saveApprovedRun records the passing result of the fixture after its inputs change.
 func (f *mergeFixture) saveApprovedRun(t *testing.T) {
 	t.Helper()
+	saveAssembledCandidateFixture(t, f.cp, f.payload.CandidateCommit)
+	f.build = mustOpenBuildFile(t, f.cp)
 	report := f.writeReport(t, passingReport)
 	record := loadMetadataRecord(t, f.cp, f.payload.ChangeID)
 	stored, _, err := verifyrun.Read(f.cp.runsDir, f.payload.RunID)

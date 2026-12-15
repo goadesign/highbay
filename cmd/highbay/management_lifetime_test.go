@@ -267,7 +267,7 @@ func TestManagementClientRefreshesOnlyChangedRefusals(t *testing.T) {
 					assert.NoError(t, err)
 					return
 				}
-				_, err := fmt.Fprintf(w, `{"project_id":%q,"directory":%q,"owner":%q,"build":%q}`, state.Record.ID, state.Record.Directory, state.Record.Owner, build)
+				_, err := fmt.Fprintf(w, `{"project_id":%q,"directory":%q,"owner":%q,"build":%q,"version":"(devel)"}`, state.Record.ID, state.Record.Directory, state.Record.Owner, build)
 				assert.NoError(t, err)
 			}))
 			t.Cleanup(server.Close)
@@ -329,7 +329,7 @@ func TestManagementWaitsForRecord(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)
 				w.Header().Set("Content-Type", "application/json")
-				_, err := fmt.Fprintf(w, `{"project_id":%q,"directory":%q,"owner":%q,"build":%q}`, state.Record.ID, state.Record.Directory, state.Record.Owner, build)
+				_, err := fmt.Fprintf(w, `{"project_id":%q,"directory":%q,"owner":%q,"build":%q,"version":"(devel)"}`, state.Record.ID, state.Record.Directory, state.Record.Owner, build)
 				assert.NoError(t, err)
 			}))
 			t.Cleanup(server.Close)

@@ -78,7 +78,7 @@ func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) 
 	})
 
 	t.Run("accepted run carries the operator's suite and the caller's commit and revision", func(t *testing.T) {
-		started, err := start(alice, card.RequestRevision)
+		started, err := start(asCaller("alice@example.com", CallerBuilder), card.RequestRevision)
 		require.NoError(t, err)
 		assert.Equal(t, "chg", started.ChangeID)
 		assert.Equal(t, card.RequestRevision, started.RequestRevision)

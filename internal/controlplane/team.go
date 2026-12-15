@@ -684,10 +684,9 @@ func (c *ControlPlane) superviseTeam() {
 // revision and start) and what the role's assignment shows of the verdicts.
 // The builder's adds the accepted commit; the test writer's adds the report
 // number and the verdict's time. Every verdict gives the test writer a new
-// generation, an acceptance included: it ends the test writer's work on that
-// build (and gives the builder a new unread generation while no run of the
-// open build has passed), but the accepted outcome is still news the test
-// writer must read. A dropped build whose test writer cycle has not
+// generation. Acceptance ends the Tester's work and updates the Builder's
+// assignment with the tests commit. The Tester still reads the accepted
+// outcome. A dropped build whose test writer cycle has not
 // concluded, and a newer build that replaced an in-flight unread cycle, owe
 // the test writer a generation the same way.
 func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignments, error) {

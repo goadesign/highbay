@@ -697,8 +697,9 @@ func isActiveWorkspaceProposal(records []storedChangeCard, owner, changeID strin
 	})
 }
 
-// activeWorkspaceProposal selects the open proposal with the newest evaluation
-// sequence. An intent without an evaluation does not own the working draft.
+// activeWorkspaceProposal selects the open proposal with the latest draft
+// sequence. Before the first evaluation assigns a sequence, the most recently
+// saved intent receives workspace refresh activity.
 func activeWorkspaceProposal(records []storedChangeCard, owner string) (changeRevision, uint64) {
 	var active *storedChangeCard
 	var activeSequence, maxSequence uint64
@@ -715,7 +716,8 @@ func activeWorkspaceProposal(records []storedChangeCard, owner string) (changeRe
 		} else if rec.card.Status == StatusConfirmed {
 			continue
 		}
-		if sequence > activeSequence {
+		if active == nil || sequence > activeSequence ||
+			(sequence == 0 && activeSequence == 0 && rec.savedAt.After(active.savedAt)) {
 			active, activeSequence = rec, sequence
 		}
 	}

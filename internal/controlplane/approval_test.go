@@ -919,15 +919,18 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	assert.Nil(t, read.Approval, "accepting another commit hides the approval")
 	assert.Nil(t, read.UnverifiedApproval)
 
-	// 3. Rebuild and accept T again -> returned.
-	saveAssignedBuildFixture(t, cp, card)
-	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
-	assert.Nil(t, read.Approval, "hidden while the rebuilt tests are not yet accepted")
+	// Accepting the original tests for the same assembled candidate reveals
+	// its approval again. A replacement Build needs its own run and approval.
 	acceptTests(t, cp, "chg", commitT)
 	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	assert.Equal(t, approved.Approval, read.Approval, "accepting the same commit again restores the approval")
+	assert.Equal(t, approved.Approval, read.Approval)
+
+	saveAssignedBuildFixture(t, cp, card)
+	acceptTests(t, cp, "chg", commitT)
+	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
+	require.NoError(t, err)
+	assert.Nil(t, read.Approval)
 }
 
 // TestApproveMergeRejectsAcceptanceChangedDuringReportLoad verifies Proof

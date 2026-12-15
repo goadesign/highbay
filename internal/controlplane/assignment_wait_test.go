@@ -31,12 +31,8 @@ func TestBuilderWorkReadWaitsForItsOwnDrop(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "chg", material.ChangeID)
 	started := mustStartedBuild(t, cp, agreedUser, "chg").StartedAt
-	editBuildFile(t, cp, "chg", func(f map[string]any) map[string]any {
-		state := f["builder"].(map[string]any)
-		state["last_check_passed"] = true
-		state["last_check_at"] = time.Now().UTC().Format(time.RFC3339Nano)
-		return f
-	})
+	candidate := productionBuildGit(t, material.WorkingFolder, "rev-parse", "HEAD")
+	saveAssembledCandidateFixture(t, cp, candidate)
 	waiting, err := cp.deriveBuilderWork(t.Context(), principal)
 	require.NoError(t, err)
 	require.Equal(t, "accepted_tests", waiting.reason)

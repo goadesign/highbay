@@ -51,7 +51,7 @@ func (runtime projectRuntime) stopProject(ctx context.Context, state *project.St
 	}
 	var changeTitle string
 	if client != nil {
-		// Older servers may not report the current change.
+		// Read the current change for the stop summary if status answers within two seconds.
 		statusCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		status, err := client.Status(statusCtx)
 		cancel()

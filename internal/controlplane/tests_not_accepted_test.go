@@ -27,7 +27,7 @@ var notAcceptedStates = []testWriterAssignment{
 // verification or the live target after acceptance.
 func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 	t.Parallel()
-	step := "; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target"
+	step := "; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"
 	firstClauses := map[string]string{
 		testsAssigned:    "their state is assigned: the test writer writes the required tests and reports them finished" + step,
 		testsReported:    "their state is reported: Highbay is checking the test writer's report" + step,

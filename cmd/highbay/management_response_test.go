@@ -64,7 +64,7 @@ func TestStartOpensOnlyProjectViewsLinks(t *testing.T) {
 			api := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if r.URL.Path == "/project/identity" {
-					_, err := fmt.Fprintf(w, `{"project_id":%q,"directory":%q,"owner":%q,"build":%q}`, state.Record.ID, state.Record.Directory, state.Record.Owner, build)
+					_, err := fmt.Fprintf(w, `{"project_id":%q,"directory":%q,"owner":%q,"build":%q,"version":"(devel)"}`, state.Record.ID, state.Record.Directory, state.Record.Owner, build)
 					assert.NoError(t, err)
 					return
 				}

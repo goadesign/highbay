@@ -701,7 +701,7 @@ func TestReadinessStopsOnAnyReceivedHTTPResponse(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"wrong project", http.StatusOK, `{"project_id":"another-project","directory":"/another","owner":"another"}`},
+		{"wrong project", http.StatusOK, `{"project_id":"another-project","directory":"/another","owner":"another","build":"` + strings.Repeat("a", 64) + `","version":"(devel)"}`},
 		{"unauthorized", http.StatusUnauthorized, `{"message":"refused"}`},
 		{"not found", http.StatusNotFound, "not found"},
 		{"non JSON", http.StatusOK, "not JSON"},

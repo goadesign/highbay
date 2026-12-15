@@ -523,7 +523,7 @@ func TestStoredEvaluatorRunsReceiveEveryHeldProviderSnapshot(t *testing.T) {
 	})
 	verifyOnce := func() string {
 		t.Helper()
-		run, err := cp.VerifyChange(alice, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate})
+		run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate})
 		require.NoError(t, err)
 		return waitForPresence(t, filepath.Join(report, "run"), run.RunID)
 	}

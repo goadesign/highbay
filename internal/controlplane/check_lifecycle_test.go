@@ -363,7 +363,7 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 	failEvalTest.Store(false)
-	restarted, err := reopened.CheckProject(WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+	restarted, err := reopened.CheckProject(WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 	require.NoError(t, err)
 	assert.True(t, requireCheckCompleted(t, restarted).Passed)
 	assert.DirExists(t, moduleCache)
@@ -591,7 +591,7 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 				}
 				return "tidied\n", "", 0
 			})
-			result, err := clients.cp.UpdateDependencies(WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+			result, err := clients.cp.UpdateDependencies(WithPrincipal(ctx, Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 			require.NoError(t, err)
 			assert.NotNil(t, result.FilesWritten)
 			assert.Empty(t, result.FilesWritten)
@@ -630,7 +630,7 @@ func TestCheckOperationsConcurrentIsolation(t *testing.T) {
 // across distinct CardsDir servers on the same workspace, and startup cleanup
 // of ownerless pre-container scratch.
 func TestCheckOperationsRecoveryAndRetainedOwner(t *testing.T) {
-	authCtx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	authCtx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
 	dockerBin := installFakeDocker(t)
 
 	t.Run("failed_close_isolates_peer_server_and_recovers_on_restart", func(t *testing.T) {
@@ -917,7 +917,7 @@ func runPinned(t *testing.T, ws, cards string, d *fakeDockerDaemon, moduleCache 
 		}
 		return "pinned check output\n", "", 0
 	})
-	_, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+	_, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 	require.Error(t, err)
 	name, ok := pinned.Load().(string)
 	require.True(t, ok)

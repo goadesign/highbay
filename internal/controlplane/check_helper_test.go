@@ -234,7 +234,7 @@ func TestCanceledCreateIsAnsweredAndItsContainerRemoved(t *testing.T) {
 			close(senderGone)
 		}
 	})
-	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
 	done := make(chan error, 1)
 	go func() {
 		_, err := cp.CheckProject(ctx)
@@ -295,7 +295,7 @@ func TestUnansweredCreateKeepsItsPendingRecord(t *testing.T) {
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
 	daemon.setFailCreate(true)
 	cards := filepath.Join(realTempDir(t), "cards")
-	authCtx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	authCtx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
 	cp := openCheckCP(t, cards, newShopModule(t, nil))
 	readCheckBuilderFixture(t, cp)
 	_, err := cp.CheckProject(authCtx)
@@ -430,7 +430,7 @@ func TestOwnerRecordIsWrittenBeforeEachStep(t *testing.T) {
 			cp := openCheckCP(t, cards, newShopModule(t, nil))
 			defer func() { assert.NoError(t, cp.Close()) }()
 			readCheckBuilderFixture(t, cp)
-			_, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+			_, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 			opDir := onlyOperationDir(t, cards)
 			mu.Lock()
 			defer mu.Unlock()
@@ -444,6 +444,7 @@ func TestOwnerRecordIsWrittenBeforeEachStep(t *testing.T) {
 			assert.Equal(t, []string{
 				"create 0=creation_pending", "start 0=creation_answered", "rm 0=creation_answered",
 				"create 1=creation_pending", "start 1=creation_answered", "rm 1=creation_answered",
+				"create 2=creation_pending", "start 2=creation_answered", "rm 2=creation_answered",
 			}, seen)
 			assert.Empty(t, readOwnerRecord(t, opDir).Containers)
 		})
@@ -518,7 +519,7 @@ func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
 		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute, TracerProvider: tp,
 	})
 	readCheckBuilderFixture(t, cp)
-	res, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
+	res, err := cp.CheckProject(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder}))
 	require.NoError(t, err)
 	require.True(t, requireCheckCompleted(t, res).Passed)
 
@@ -538,14 +539,14 @@ func TestCheckHelperSpansJoinTheServerTrace(t *testing.T) {
 	root := byName["highbay.check.helper"][0]
 	assert.Equal(t, serve.TraceID().String(), root.TraceID)
 	assert.Equal(t, serve.SpanID().String(), root.ParentSpanID)
-	require.Len(t, byName["highbay.check.container"], 2, "download and test")
+	require.Len(t, byName["highbay.check.container"], 3, "download for the check and the host, then test")
 	containers := map[string]bool{}
 	for _, c := range byName["highbay.check.container"] {
 		assert.Equal(t, root.SpanID, c.ParentSpanID)
 		containers[c.SpanID] = true
 	}
 	for _, phase := range []string{"highbay.check.container.create", "highbay.check.container.run", "highbay.check.container.remove"} {
-		require.Len(t, byName[phase], 2, phase)
+		require.Len(t, byName[phase], len(containers), phase)
 		for _, s := range byName[phase] {
 			assert.True(t, containers[s.ParentSpanID], "%s is a child of its container span", phase)
 		}
@@ -575,8 +576,8 @@ func runKillCase(t *testing.T, self string, tc killCase) {
 			return
 		}
 		if tc.tool == checkToolDependencies {
-			// go mod tidy changed go.sum in the copy, so only cancellation
-			// can keep it from being published.
+			// Resolving dependencies changed go.sum in the copy. Cancellation
+			// must keep the change from being published.
 			created := daemon.createdContainers()
 			src := findMount(t, &created[len(created)-1], working).Source
 			assert.NoError(t, os.WriteFile(filepath.Join(src, "go.sum"), []byte("new-sum\n"), 0o644))
@@ -808,7 +809,7 @@ func checkHost(cardsDir, workspace, tool string) int {
 		fmt.Println("new:", err)
 		return 2
 	}
-	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "builder", Kind: CallerBuilder})
 	switch tool {
 	case checkToolProject:
 		_, err = cp.CheckProject(ctx)

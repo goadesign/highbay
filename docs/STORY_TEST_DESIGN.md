@@ -673,8 +673,9 @@ assert." On a Tester-only build, an acceptance starts the verification of
 The verdict is saved only while the build still answers to the report that
 was checked: the same change, revision, start and report number. A newer
 report or a new build replaces it, and a dropped build takes no verdict:
-nothing is saved then. A verdict marks the Tester's assignment unread,
-and an acceptance also marks the Builder's. `get_build` counts the findings,
+nothing is saved then. The Tester reads the verdict on its next assignment read.
+Highbay starts verification once the candidate is assembled and the tests are
+ready. `get_build` counts the findings,
 the Tester reads their text in its assignment, and the user reads them
 with `get_test_findings`.
 

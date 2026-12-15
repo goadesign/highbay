@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
+	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/stretchr/testify/assert"
@@ -69,10 +71,8 @@ func testBuild(t *testing.T) string {
 	return build
 }
 
-// serveFixtureIdentity answers the project's identity at its saved address while the card
-// store is held, as a running server of the given build would; an empty build omits the
-// field, as servers built before it did. A server that reports its build also
-// reports the current change. Stop requests release the store.
+// serveFixtureIdentity serves the given build and its current change while the
+// project card store is held. Stop requests release the store.
 func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 	t.Helper()
 	cp, err := openFixtureProjectCards(state)
@@ -89,6 +89,13 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 				"build": build, "version": "(devel)",
 			}
 			assert.NoError(t, json.NewEncoder(w).Encode(identity))
+		case "/project/status":
+			status := &genproject.ProjectStatus{
+				ProjectName: "shop", Directory: state.Record.Directory, Team: "fixture",
+				Stage: "build", ChangeID: "change-1", ChangeTitle: "Build the shop",
+				Roles: []*genproject.RoleStatus{},
+			}
+			assert.NoError(t, json.NewEncoder(w).Encode(genprojectserver.NewStatusResponseBody(status)))
 		case "/project/stop":
 			w.WriteHeader(http.StatusAccepted)
 			go closeStore()
@@ -146,7 +153,7 @@ func TestStopAcceptsServerOfAnyBuild(t *testing.T) {
 	serveFixtureIdentity(t, state, strings.Repeat("0", 64))
 	var output strings.Builder
 	require.NoError(t, testProjectRuntime().stop(nil, &output))
-	assert.Equal(t, "Highbay stopped.\n", output.String())
+	assert.Equal(t, "Highbay stopped.\nCurrent change \"Build the shop\".\n", output.String())
 }
 
 // TestStopProjectAgentsRefusesAReplacementServer checks the update window

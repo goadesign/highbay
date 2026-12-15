@@ -141,10 +141,8 @@ func accepting(context.Context, int) (testwriter.Verdict, error) { return testwr
 
 // TestAReportIsJudgedWithoutAnotherCall runs the checker and reports twice. A
 // report returns reported with its number at once, while the check it wakes
-// is still running; its verdict follows with no other call. Findings make the
-// test writer's assignment unread and leave the builder's read; an acceptance
-// records the tests once, carries the commit and the fixed sentence, and
-// makes both assignments unread.
+// is still running. Each verdict becomes unread for the Tester. An acceptance
+// records the tests once and carries the commit and the fixed sentence.
 func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 	t.Parallel()
 	checking, release := make(chan int, 2), make(chan struct{})
@@ -183,7 +181,7 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 	assert.Equal(t, standInCommit, accepted.Commit)
 	assert.Equal(t, testsNotJudged, accepted.NotJudged)
 	assert.False(t, build.TestWriter.Read)
-	assert.False(t, build.Builder.Read, "an acceptance marks the builder's assignment unread too")
+	assert.True(t, build.Builder.Read, "the Builder has already read its slice")
 	assert.Equal(t, []string{"Add the tests Highbay accepted for change chg, report 2"}, tests.recorded())
 	assert.Equal(t, []string{testwriter.TestsRole.Branch(1)}, tests.recordedBranches())
 }
@@ -210,13 +208,14 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				return strings.Repeat(fmt.Sprint(call), 40), nil
 			}}
 			cp, revision := newReportFixture(t, Options{}, tests)
-			readBothAssignments(t, cp)
 
 			basis := mustOpenBuildFile(t, cp)
 			basis.Stories = refundStory("Refund over the limit")
+			basis.Stories[0].Flows[0].ExampleIDs = []string{basis.Examples[0].ID}
 			cp.mu.Lock()
 			require.NoError(t, cp.cards.saveOpenBuild(basis))
 			cp.mu.Unlock()
+			readBothAssignments(t, cp)
 			basis = mustOpenBuildFile(t, cp)
 			report := func(explanation string) {
 				_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
@@ -844,11 +843,9 @@ func TestAcceptedTestsCarryTheContractsSentence(t *testing.T) {
 }
 
 // TestVerdictsGiveSupervisionNewGenerations reads both assignments, then
-// saves verdicts: findings owe the test writer a read of a new generation and
-// leave the builder's read; an acceptance finishes the test writer's work and
-// owes both the builder a generation it never had and the test writer a read
-// of its accepted outcome. Assigned work and findings become owed only when
-// the build can serve their material.
+// saves verdicts. The Tester must read each new verdict. Acceptance ends the
+// Tester's work and updates the already-open Builder assignment. Assigned
+// work and findings become owed when the Build can serve their material.
 func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	t.Parallel()
 	answers := []testwriter.Verdict{needsChanges("RefundOverLimit is not implemented"), {}}
@@ -915,10 +912,11 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, afterAcceptance.BuilderHasWork)
 	assert.False(t, afterAcceptance.TestWriterHasWork)
-	require.Len(t, afterAcceptance.Unread, 2)
-	assert.Equal(t, "builder", afterAcceptance.Unread[0].Role)
-	assert.Equal(t, "test_writer", afterAcceptance.Unread[1].Role)
-	assert.NotEqual(t, unread.Unread[0].Generation, afterAcceptance.Unread[0].Generation)
+	require.Len(t, afterAcceptance.Unread, 1)
+	assert.Equal(t, "test_writer", afterAcceptance.Unread[0].Role)
+	require.Len(t, afterAcceptance.Opened, 1)
+	assert.Equal(t, "builder", afterAcceptance.Opened[0].Role)
+	assert.NotEqual(t, unread.Unread[0].Generation, afterAcceptance.Opened[0].Generation)
 
 	// The verdict alone stays readable even though no checkout can be opened.
 	paused = mustOpenBuildFile(t, cp)
@@ -927,7 +925,7 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	pausedAcceptance, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	require.Len(t, pausedAcceptance.Unread, 1)
-	assert.Equal(t, afterAcceptance.Unread[1:], pausedAcceptance.Unread)
+	assert.Equal(t, afterAcceptance.Unread, pausedAcceptance.Unread)
 	assert.False(t, pausedAcceptance.Unread[0].Owed())
 	tester := asCaller("alice@example.com", CallerTestWriter)
 	assert.Equal(t, genhighbay.TestWriterWorkKindAccepted, testWriterOutcome(t, cp, tester).Work.Kind())
@@ -1136,7 +1134,7 @@ func newReportFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPl
 		// The checker uses the stand-in, but reads the actual numbered copy
 		// and branch tip before recording its verdict.
 		_, err := testwriter.MakeCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole,
-			testwriter.TestsRole.Branch(saved.Number), saved.Base)
+			testwriter.TestsRole.Branch(saved.Number), saved.testsBaseCommit())
 		require.NoError(t, err)
 	}
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }

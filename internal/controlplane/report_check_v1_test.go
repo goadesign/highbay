@@ -103,7 +103,7 @@ func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
 			require.Equal(t, 1, receive(t, checking))
 			want := ""
 			foreign := ""
-			checkedTip := build.Base
+			checkedTip := build.testsBaseCommit()
 			switch scenario {
 			case "wrong branch":
 				productionBuildGit(t, folder, "switch", "-q", "-c", "side-work")
@@ -113,20 +113,20 @@ func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
 				want = "detached HEAD"
 			case "operation":
 				gitDir := productionBuildGit(t, folder, "rev-parse", "--absolute-git-dir")
-				require.NoError(t, os.WriteFile(filepath.Join(gitDir, "MERGE_HEAD"), []byte(build.Base+"\n"), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(gitDir, "MERGE_HEAD"), []byte(build.testsBaseCommit()+"\n"), 0o600))
 				want = "abort it"
 			case "foreign", "zero-file foreign", "same build branch":
-				other := testwriter.BuilderRole.Branch(2)
+				other := testwriter.SliceBranch(2, build.Slices[0].ServiceKey)
 				otherWork := workspace
 				projectBranch := ""
 				if scenario == "same build branch" {
-					copy, found, err := testwriter.OpenCopy(t.Context(), workspace, testwriter.BuilderRole)
+					copy, found, err := testwriter.OpenCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0))
 					require.NoError(t, err)
 					require.True(t, found)
 					otherWork = copy.Project()
 				} else {
 					projectBranch = productionBuildGit(t, workspace, "symbolic-ref", "--short", "HEAD")
-					productionBuildGit(t, workspace, "checkout", "-q", "-b", other, build.Base)
+					productionBuildGit(t, workspace, "checkout", "-q", "-b", other, build.testsBaseCommit())
 				}
 				if scenario != "zero-file foreign" {
 					files := map[string]string{"eval/a copy.txt": "Other branch's tests.\n"}
@@ -147,11 +147,11 @@ func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
 					want = "merges work the user has not taken"
 				}
 			case "unrelated tip":
-				tip := productionBuildGit(t, workspace, "commit-tree", build.Base+"^{tree}", "-m", "Unrelated root")
+				tip := productionBuildGit(t, workspace, "commit-tree", build.testsBaseCommit()+"^{tree}", "-m", "Unrelated root")
 				productionBuildGit(t, folder, "reset", "--hard", tip)
-				want = "does not descend from this build's base " + build.Base
+				want = "does not descend from this build's base " + build.testsBaseCommit()
 			case "other branch at B":
-				productionBuildGit(t, workspace, "branch", "highbay/build-2", build.Base)
+				productionBuildGit(t, workspace, "branch", testwriter.SliceBranch(2, build.Slices[0].ServiceKey), build.testsBaseCommit())
 			}
 			before := productionBuildGit(t, workspace, "rev-parse", "refs/heads/highbay/tests-1")
 			close(release)
@@ -269,7 +269,7 @@ func TestReportV1DropDuringRecordRetryStopsPublication(t *testing.T) {
 	assert.Equal(t, callsAtDrop, tests.recordCalls(), "no Record attempt follows accepted Drop")
 	assert.Equal(t, before, readBuildFile(t, cp, build.ChangeID))
 	for _, parent := range tests.recordedParents() {
-		assert.Equal(t, build.Base, parent)
+		assert.Equal(t, build.testsBaseCommit(), parent)
 	}
 }
 
@@ -289,7 +289,7 @@ func TestReportV1RecordRetriesKeepTheCheckedParent(t *testing.T) {
 				workspace := cp.activeWorkspaceDir // Record already holds c.mu.
 				if call == 1 {
 					foreign := productionBuildGit(t, workspace, "commit-tree", checkedTip+"^{tree}", "-p", checkedTip, "-m", "Concurrent other build")
-					productionBuildGit(t, workspace, "update-ref", "refs/heads/highbay/build-2", foreign)
+					productionBuildGit(t, workspace, "update-ref", "refs/heads/"+testwriter.SliceBranch(2, "shop"), foreign)
 					productionBuildGit(t, workspace, "update-ref", "refs/heads/highbay/tests-1", foreign, checkedTip)
 					if duringRetry {
 						return "", &testwriter.IndexLockError{Path: "index.lock", Err: fmt.Errorf("index.lock is held")}
@@ -305,7 +305,7 @@ func TestReportV1RecordRetriesKeepTheCheckedParent(t *testing.T) {
 			cp, revision = newReportFixture(t, Options{}, tests)
 			cp.reports.retry = 20 * time.Millisecond
 			readBothAssignments(t, cp)
-			base := mustOpenBuildFile(t, cp).Base
+			base := mustOpenBuildFile(t, cp).testsBaseCommit()
 			reportTests(t, cp, revision)
 			waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 			wantCalls := 1
