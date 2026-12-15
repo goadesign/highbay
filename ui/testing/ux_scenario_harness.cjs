@@ -3582,15 +3582,16 @@ async function probeDraftPreservation(tab, stepFn) {
   return { nextState, beforeMetrics, afterMetrics, probe: { exercised: typed, ...after } };
 }
 
-// elementAnchors measures a stable content position before and after a live change.
-async function elementAnchors(tab, selector, viewports, themes) {
-  const anchors = [];
+// Read related positions in the same frame at each size and theme. Each
+// selector gets its own series so callers can compare across live changes.
+async function elementAnchors(tab, viewports, themes, ...selectors) {
+  const anchors = selectors.map(() => []);
   for (const viewport of viewports) {
     for (const theme of themes) {
       await setViewportAndTheme(tab, viewport, theme);
       await waitForPaint(tab);
-      const point = await evaluate(tab, `(() => {
-        const element = document.querySelector(${JSON.stringify(selector)});
+      const points = await evaluate(tab, `${JSON.stringify(selectors)}.map(selector => {
+        const element = document.querySelector(selector);
         const rect = element?.getBoundingClientRect();
         const buildLayout = element?.closest("#build-stage-detail") == null ? undefined : Object.fromEntries(
           [".workspace-bar", ".change-header", ".build-stage-header", ".build-stage-title h1",
@@ -3606,16 +3607,19 @@ async function elementAnchors(tab, selector, viewports, themes) {
           scrollTop: document.scrollingElement.scrollTop,
           buildLayout,
         };
-      })()`);
-      if (point.rect === null) {
-        throw new Error(`${selector} is missing at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
-      }
-      const overflow = Math.max(0, point.scrollWidth - point.clientWidth);
-      if (overflow > 0) {
-        throw new Error(`The page overflows by ${overflow}px while measuring ${selector} at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
-      }
-      anchors.push({ viewport: viewport.name, theme, left: point.rect.left, top: point.rect.top + point.scrollTop,
-        overflow, buildLayout: point.buildLayout });
+      })`);
+      points.forEach((point, index) => {
+        const selector = selectors[index];
+        if (point.rect === null) {
+          throw new Error(`${selector} is missing at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
+        }
+        const overflow = Math.max(0, point.scrollWidth - point.clientWidth);
+        if (overflow > 0) {
+          throw new Error(`The page overflows by ${overflow}px while measuring ${selector} at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
+        }
+        anchors[index].push({ viewport: viewport.name, theme, left: point.rect.left, top: point.rect.top + point.scrollTop,
+          overflow, buildLayout: point.buildLayout });
+      });
     }
   }
   return anchors;
@@ -4076,8 +4080,7 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
     const ready = await until(tab, 'Boolean(document.querySelector(".walk-ready-main") && document.querySelector(".proposal-agreement"))');
     if (ready.timed_out) throw new Error("build update: the proposal preview or its agreement actions did not open");
     const compact = viewports.filter(({ name }) => name === "laptop" || name === "phone");
-    const preview = await elementAnchors(tab, ".walk-ready-main", compact, themes);
-    const actions = await elementAnchors(tab, ".proposal-agreement", compact, themes);
+    const [preview, actions] = await elementAnchors(tab, compact, themes, ".walk-ready-main", ".proposal-agreement");
     actions.forEach((row, index) => {
       if (Math.abs(row.left - preview[index].left) > 1) {
         throw new Error(`build update: agreement actions start at ${row.left} and preview content at ${preview[index].left} on ${row.viewport}/${row.theme}`);
@@ -5390,7 +5393,7 @@ async function keepAndReopenProposal(tab, viewports, themes, captureDir = "") {
 
 // exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
 async function exerciseAnswerReceipt(tab, viewports, themes) {
-  const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
+  const [before] = await elementAnchors(tab, viewports, themes, ".ui-question-card");
   const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);
   await setQuestionActivity(tab, true, true);
@@ -5424,7 +5427,8 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
     throw new Error("answer-receipt: the second pick did not join the saved receipt");
   }
   await checkAnswerPickup(tab, viewports, themes, false);
-  sameAnchors(before, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
+  const [receipt] = await elementAnchors(tab, viewports, themes, ".answer-receipt");
+  sameAnchors(before, receipt, "The question");
   const url = await evaluate(tab, "location.href");
   await setViewportAndTheme(tab, phone, themes[0]);
   await navigate(tab, url);
@@ -5441,27 +5445,34 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   return before;
 }
 
-// checkAnswerPickup verifies the receipt names only what the saved update says
-// on the two layouts where the person can act on the pending answer.
-// captureFinalizedAnswers photographs the proposal after the Architect
-// finalizes the options the person picked: the Decision step and the
-// recorded-answers list, at every capture viewport and theme. On a build
-// that reopens the choice the Decision step shows the question again; the
-// recorded-answers list is captured when its entry is present.
+// Check the finalized proposal and its recorded answers at every capture
+// size and theme, including when the run does not save screenshots.
 async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
+  const overview = `Array.from(document.querySelectorAll("a")).find(link =>
+    link.textContent.trim() === "Overview" && new URL(link.href).searchParams.has("revision"))`;
+  const opener = `Array.from(document.querySelectorAll(".walk-foot button")).find(button =>
+    /answers?$|decisions$/.test(button.textContent.trim()))`;
+
+  // This revision has saved answers, even if a question also appears.
+  async function openOverview(label) {
+    await evaluate(tab, `(${overview})?.click()`);
+    const ready = await until(tab, `new URL(location.href).searchParams.has("revision") && Boolean(${opener})`);
+    if (ready.timed_out) throw new Error(`answer-receipt: the finalized proposal offers no answers link on ${label}`);
+  }
+
+  // A pressed link must reveal the saved entries in the rail beside the proposal.
+  async function openAnswers(label) {
+    await evaluate(tab, `(${opener}).click()`);
+    const opened = await until(tab, `(${opener})?.getAttribute("aria-pressed") === "true" &&
+      document.querySelector('.dp[data-place="rail"] .dp-entry') !== null`);
+    if (opened.timed_out) throw new Error(`answer-receipt: the answers pane did not open on ${label}`);
+  }
+
   // One reading detail at a time: opening the review record clears the
   // answers detail, so closing the review returns to the rail instead
   // of resurrecting the answers pane under it.
-  await evaluate(tab, `Array.from(document.querySelectorAll("a")).find(link =>
-    link.textContent.trim() === "Overview" && new URL(link.href).searchParams.has("revision"))?.click()`);
-  const finalizedAnswersOpener = `Array.from(document.querySelectorAll("button")).find(button => /answers?$|decisions$/.test(button.textContent.trim()))`;
-  if ((await until(tab, `Boolean(${finalizedAnswersOpener})`)).timed_out) {
-    throw new Error("answer-receipt: the finalized proposal offers no answers link");
-  }
-  await evaluate(tab, `(${finalizedAnswersOpener}).click(), true`);
-  if ((await until(tab, "document.querySelector('.dp[data-place=\"rail\"]') !== null")).timed_out) {
-    throw new Error("answer-receipt: the answers pane did not open on the finalized proposal");
-  }
+  await openOverview("the first visit");
+  await openAnswers("the first visit");
   if ((await until(tab, `Array.from(document.querySelectorAll("main button")).some((el) => el.innerText.trim() === "Review record")`)).timed_out) {
     throw new Error("answer-receipt: the finalized proposal offers no Review record link");
   }
@@ -5473,39 +5484,30 @@ async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
   if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
     throw new Error("answer-receipt: closing the review reopened the answers pane instead of the rail");
   }
-  if ((await evaluate(tab, `(${finalizedAnswersOpener})?.getAttribute('aria-pressed')`)) !== "false") {
+  if ((await evaluate(tab, `(${opener})?.getAttribute('aria-pressed')`)) !== "false") {
     throw new Error("answer-receipt: the answers link stayed pressed after the review opened over it");
   }
   for (const viewport of viewports.filter(({ name }) =>
     ["wide", "desktop", "laptop", "phone"].includes(name))) {
     for (const theme of themes) {
       await setViewportAndTheme(tab, viewport, theme);
-      await evaluate(tab, `Array.from(document.querySelectorAll("a")).find(link =>
-        link.textContent.trim() === "Overview" && new URL(link.href).searchParams.has("revision"))?.click()`);
-      const settled = await until(tab, `new URL(location.href).searchParams.has("revision") &&
-        (document.querySelector(".ui-question-card") !== null ||
-          Array.from(document.querySelectorAll("button")).some(button => /answers?$|decisions$/.test(button.textContent.trim())))`);
-      if (settled.timed_out) throw new Error("answer-receipt: the finalized proposal did not reach a readable state");
-      if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-decision-${viewport.name}-${theme}.png`));
-      const opened = await evaluate(tab, `(() => {
-        const trigger = Array.from(document.querySelectorAll("button")).find(button => /answers?$|decisions$/.test(button.textContent.trim()));
-        if (trigger === undefined) return false;
-        trigger.click();
-        return true;
-      })()`);
-      if (opened) {
-        const dialog = await until(tab, `document.getElementById("workspace-proposal-answers")?.open === true`);
-        if (!dialog.timed_out) {
-          await waitForFiniteAnimations(tab, "document.getAnimations()", "answer-receipt");
-          if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-answers-${viewport.name}-${theme}.png`));
-          await evaluate(tab, `document.getElementById("workspace-proposal-answers")?.close()`);
-        }
-      }
+      const label = `${viewport.name}-${theme}`;
+      await openOverview(label);
+      if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-decision-${label}.png`));
+      await openAnswers(label);
+      // The rail's top follows scrolling. Only time-based animations, including
+      // the pane's entrance, can finish while the person is reading it.
+      await waitForFiniteAnimations(tab, "document.getAnimations().filter(a => a.timeline instanceof DocumentTimeline)", label);
+      if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-answers-${label}.png`));
+      await evaluate(tab, `document.querySelector(".dp .dp-back").click()`);
+      const closed = await until(tab, `document.querySelector(".dp") === null && (${opener})?.getAttribute("aria-pressed") === "false"`);
+      if (closed.timed_out) throw new Error(`answer-receipt: Back did not close the answers pane on ${label}`);
     }
   }
   await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
+// Check the saved update's status on the layouts where the person can act on it.
 async function checkAnswerPickup(tab, viewports, themes, taken) {
   const label = taken ? "The Architect has taken your answers" : "Saved · waiting for the Architect to pick it up";
   for (const viewport of viewports.filter(({width}) => width === 1440 || width === 390)) {
@@ -5755,7 +5757,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
       await checkAnswerPickup(tab, viewports, themes, true);
       await changeTakenAnswer(tab);
-      answerDetailsBefore = await elementAnchors(tab, ".walk-foot", viewports, themes);
+      [answerDetailsBefore] = await elementAnchors(tab, viewports, themes, ".walk-foot");
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-awaiting-worker") {
       await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
@@ -5775,7 +5777,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .some(button => /Builder.*loans/.test(button.textContent))`);
       if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
-      repairAttemptBefore = await elementAnchors(tab, repairAttempt, repairViewports, themes);
+      [repairAttemptBefore] = await elementAnchors(tab, repairViewports, themes, repairAttempt);
     }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
       const sentBefore = tab.sentMessageRequests;
@@ -6032,7 +6034,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = stepped;
     } else if (scenarioName === "answer-receipt" && state.step_name === "architect-evaluated-draft") {
       const question = ".ui-question-card";
-      const before = await elementAnchors(tab, question, [primaryVP], [primaryTheme]);
+      const [before] = await elementAnchors(tab, [primaryVP], [primaryTheme], question);
       const focused = await evaluate(tab, `(() => {
         const option = document.querySelector(".ui-question-pick");
         option?.focus({ preventScroll: true });
@@ -6052,7 +6054,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         newerRevision = revisions[1];
         const stillReading = await evaluate(tab, 'document.querySelector(".ui-question-pick") !== null');
         if (!stillReading) throw new Error("answer-receipt: a workspace response for the earlier revision removed the open question");
-        sameAnchors(before, await elementAnchors(tab, question, [primaryVP], [primaryTheme]), "The open question");
+        const [after] = await elementAnchors(tab, [primaryVP], [primaryTheme], question);
+        sameAnchors(before, after, "The open question");
       } finally {
         await evaluate(tab, "window.__proposalOverviewHold.finish()");
       }
@@ -6197,7 +6200,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       if (cleared.timed_out) throw new Error("Verify must remove the blocked input prompt once the Builder resumes");
       const stale = await evaluate(tab, `document.querySelector('.activity-panel-checklist, [aria-label="Builder checklist"], [aria-label="Tester checklist"]') !== null`);
       if (stale) throw new Error("reading the repair assignment must not bring back earlier checklists");
-      sameAnchors(repairAttemptBefore, await elementAnchors(tab, repairAttempt, repairViewports, themes), "The saved Verify failure");
+      const [repairAttemptAfter] = await elementAnchors(tab, repairViewports, themes, repairAttempt);
+      sameAnchors(repairAttemptBefore, repairAttemptAfter, "The saved Verify failure");
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
     }
 
@@ -6345,8 +6349,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
     const applied = await until(tab, showsApplied);
     if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
-    sameAnchors(answerBefore, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
-    sameAnchors(answerDetailsBefore, await elementAnchors(tab, ".walk-foot", viewports, themes), "Design details");
+    const [receipt, details] = await elementAnchors(tab, viewports, themes, ".answer-receipt", ".walk-foot");
+    sameAnchors(answerBefore, receipt, "The question");
+    sameAnchors(answerDetailsBefore, details, "Design details");
     const activityWasOpen = await evaluate(tab, `Boolean(document.querySelector('#highbay-agents[data-state=open][data-tab=activity]'))`);
     await setQuestionActivity(tab, true);
     const simultaneous = await evaluate(tab, `(() => {
