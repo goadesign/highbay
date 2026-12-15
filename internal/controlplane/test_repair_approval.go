@@ -192,6 +192,12 @@ func (c *ControlPlane) admitRepairApproval(
 	if err := c.requireRepairApproval(ctx, repair); err != nil {
 		return testRepairRecord{}, err
 	}
+	if repair.GenerationUpdate != nil {
+		repair.WakeDraft, err = c.generationBlockedDraft(repair.Target)
+		if err != nil {
+			return testRepairRecord{}, err
+		}
+	}
 	repair.State, repair.Message = "merging", ""
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return testRepairRecord{}, err
@@ -264,8 +270,8 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 	if err != nil {
 		return testRepairRecord{}, err
 	}
-	if repair.GenerationUpdate != nil {
-		if err := c.team.Service.WakeAfterGenerationUpdate(ctx, commit); err != nil {
+	if repair.WakeDraft != nil {
+		if err := c.team.Service.WakeAfterGenerationUpdate(ctx, commit, genhighbay.ChangeRevision(*repair.WakeDraft)); err != nil {
 			otel.Handle(err)
 			return testRepairRecord{}, genhighbay.MakeUnavailable(errors.New("The project update was applied. Highbay could not wake the Architect. Retry the wake from this update."))
 		}

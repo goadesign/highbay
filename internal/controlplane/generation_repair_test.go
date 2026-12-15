@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,21 +104,40 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 	}
 	assert.Equal(t, started.RepairID, repair.RepairID)
 	assert.Equal(t, base, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
+	card := saveProposedCardFixture(t, cp, team.Owner, "generation-blocked", "Add parcel tracking", studioCP1Analysis())
+	ws, dev, ino := cp.currentWorkspaceTarget()
+	refreshKey := storyRefreshKey{owner: team.Owner, workspaceDir: ws, workspaceDev: dev, workspaceIno: ino}
+	cp.storyRefreshMu.Lock()
+	if cp.storyRefreshes == nil {
+		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
+	}
+	cp.storyRefreshes[refreshKey] = &storyRefreshOp{
+		state: storyRefreshStateFailed, generationOutdated: true,
+		draftRevision: changeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision},
+	}
+	cp.storyRefreshMu.Unlock()
+	wake := "wake-generation:" + string(repair.Candidate.Commit) + ":" + card.ChangeID + ":" + card.RequestRevision
 	approval := &genhighbay.ApproveTestRepairPayload{RepairID: repair.RepairID, CandidateCommit: base}
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "checked candidate changed")
-	assert.NotContains(t, service.calls, "wake-generation:"+string(repair.Candidate.Commit))
+	assert.NotContains(t, service.calls, wake)
 
 	approval.CandidateCommit = repair.Candidate.Commit
 	service.wakeErr = errors.New("Chorus unavailable")
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "project update was applied")
 	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	assert.Contains(t, service.calls, wake)
+	// A restarted server has no in-memory refresh, so the retry must use the
+	// target saved before applying the checked commit.
+	cp.storyRefreshMu.Lock()
+	delete(cp.storyRefreshes, refreshKey)
+	cp.storyRefreshMu.Unlock()
 	service.wakeErr = nil
 	merged, err := cp.ApproveTestRepair(user, approval)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)
-	assert.Contains(t, service.calls, "wake-generation:"+string(approval.CandidateCommit))
+	assert.Equal(t, 2, strings.Count(strings.Join(service.calls, "\n"), wake))
 	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	archive, err := os.ReadFile(filepath.Join(module, genpublish.LegacyManifestArchivePath))
 	require.NoError(t, err)

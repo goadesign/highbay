@@ -84,7 +84,8 @@ observed repository class, module path, commit, and any readiness findings:
   update** in **Discover** or **Current design**. Highbay regenerates and
   checks the project on an isolated branch. Review the diff and check results,
   then select **Approve and apply update**. Highbay applies the checked commit
-  and wakes the Architect so it can continue any draft that was waiting on it.
+  and wakes the Architect if a draft was waiting on it. The notice names that
+  change and its revision so the Architect can continue the draft.
   If the project also needs newer dependencies, **Prepare dependency update**
   covers both changes in one review.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of

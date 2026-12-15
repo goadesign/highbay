@@ -22,13 +22,15 @@ type testRepairRecord struct {
 	Baseline         *genhighbay.BaselineCheck         `json:"baseline,omitempty"`
 	DependencyFloor  *genhighbay.DependencyFloorBlock  `json:"dependency_floor,omitempty"`
 	GenerationUpdate *genhighbay.GenerationUpdateCause `json:"generation_update,omitempty"`
-	Repo             string                            `json:"repo"`
-	Prefix           string                            `json:"prefix"`
-	TargetRef        string                            `json:"target_ref"`
-	State            genhighbay.TestRepairState        `json:"state"`
-	Message          string                            `json:"message,omitempty"`
-	Candidate        *genhighbay.RepairCandidate       `json:"candidate,omitempty"`
-	DesignOutput     *string                           `json:"design_output,omitempty"`
+	// WakeDraft records the blocked revision when the owner approves the update.
+	WakeDraft    *changeRevision             `json:"wake_draft,omitempty"`
+	Repo         string                      `json:"repo"`
+	Prefix       string                      `json:"prefix"`
+	TargetRef    string                      `json:"target_ref"`
+	State        genhighbay.TestRepairState  `json:"state"`
+	Message      string                      `json:"message,omitempty"`
+	Candidate    *genhighbay.RepairCandidate `json:"candidate,omitempty"`
+	DesignOutput *string                     `json:"design_output,omitempty"`
 }
 
 const testRepairFile = "test-repair.json"
@@ -115,6 +117,15 @@ func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 // validateStartingPoint accepts a failed baseline or a design update. A single
 // design update can require both newer dependencies and a generation update.
 func (repair testRepairRecord) validateStartingPoint() error {
+	if repair.WakeDraft != nil {
+		if repair.GenerationUpdate == nil {
+			return errors.New("a saved draft wake requires a generation update")
+		}
+		revision := genhighbay.ChangeRevision(*repair.WakeDraft)
+		if err := genhighbay.ValidateChangeRevisionValue(&revision); err != nil {
+			return err
+		}
+	}
 	if (repair.Baseline != nil) == (repair.DependencyFloor != nil || repair.GenerationUpdate != nil) {
 		return errors.New("saved repair must have a failed baseline or a design update")
 	}

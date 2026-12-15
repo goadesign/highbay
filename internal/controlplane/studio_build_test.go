@@ -1340,7 +1340,9 @@ func confirmStudioChange(
 			Start:   prov.Start,
 			Entries: prov.Entries,
 		})
-		order, provErr = cp.draftRevisionOrder(t.Context(), cp.team.Owner, prov)
+		var inputs draftRevisionInputs
+		inputs, provErr = cp.draftRevisionOrder(t.Context(), cp.team.Owner, prov)
+		order = inputs.order
 	}
 	cp.mu.Unlock()
 	require.NoError(t, provErr)

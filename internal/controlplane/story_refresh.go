@@ -111,6 +111,8 @@ type (
 		madeFrom *madeFromSnapshot
 		// revisions preserves the exact earlier designs available at this refresh.
 		revisions []draftDesignRevision
+		// draftRevision names the active saved draft when these inputs were read.
+		draftRevision changeRevision
 		// dropNote remains visible until a revision saves this generation.
 		dropNote bool
 		// diagnostic holds the safe failure or timeout message when state is
@@ -194,7 +196,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		c.workspaceMu.RUnlock()
 		return nil, err
 	}
-	order, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
+	revisions, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
 	if err != nil {
 		c.mu.RUnlock()
 		c.workspaceMu.RUnlock()
@@ -203,7 +205,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	c.storyRefreshMu.Lock()
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
-		slices.Equal(current.revisions, order) &&
+		current.draftRevision == revisions.active && slices.Equal(current.revisions, revisions.order) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
 		c.storyRefreshMu.Unlock()
@@ -233,7 +235,8 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		files:          files,
 		prepared:       prepared,
 		madeFrom:       &snapshot,
-		revisions:      order,
+		revisions:      revisions.order,
+		draftRevision:  revisions.active,
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
 	}
@@ -806,7 +809,7 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
 	}
 	if needsGenerationUpgrade(err) {
-		return "The committed project uses an older Highbay generation record. Highbay prepares a checked update for the person to review in Current design. Wait for Highbay to wake you after the update is applied, then call update_draft and refresh_story."
+		return "The committed project uses an older Highbay generation record. Highbay prepares a checked update for the person to review in Current design. After the update is applied, call update_draft and refresh_story before continuing the draft."
 	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest

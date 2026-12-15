@@ -169,13 +169,15 @@ func TestWakeAfterGenerationUpdate(t *testing.T) {
 	})
 	observeChorus(t, server, fakes)
 	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
-	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit))
+	draft := genhighbay.ChangeRevision{ChangeID: "change-tracking", RequestRevision: "revision-7"}
+	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit, draft))
 	assert.Empty(t, fakes.core.runs)
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 1)
 	assert.Equal(t, "service", posts[0].Kind)
 	assert.Contains(t, posts[0].Text, "@"+handle+" Highbay applied the checked project update at commit `"+string(commit)+"`.")
-	assert.Contains(t, posts[0].Text, "call update_draft and then refresh_story")
+	assert.Contains(t, posts[0].Text, "Draft `change-tracking` at revision `revision-7` was waiting on this update.")
+	assert.Contains(t, posts[0].Text, "Call `update_draft`, then `refresh_story`")
 }
 
 // TestLaunchArchitectAfterGenerationUpdate delivers the landed commit on launch
@@ -186,10 +188,14 @@ func TestLaunchArchitectAfterGenerationUpdate(t *testing.T) {
 		return controlplane.ArchitectTask{}, nil
 	})
 	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
-	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit))
+	draft := genhighbay.ChangeRevision{ChangeID: "change-tracking", RequestRevision: "revision-7"}
+	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit, draft))
 	require.Len(t, fakes.core.runs, 1)
 	argv := fakes.core.runs[0].Argv
 	assert.Contains(t, argv[len(argv)-1], "Highbay applied the checked project update at commit `"+string(commit)+"`.")
+	assert.Contains(t, argv[len(argv)-1], "Draft `change-tracking` at revision `revision-7` was waiting on this update.")
+	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit, draft))
+	require.Len(t, fakes.core.runs, 1)
 	assert.Empty(t, fakes.chorus.posted(), "the first task already carries the notice")
 }
 

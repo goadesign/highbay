@@ -18,6 +18,8 @@ type (
 		ChangeID       string
 		UpdateID       string
 		StartingCommit genhighbay.RepositoryCommit
+		// RequestRevision identifies the blocked draft in a generation update notice.
+		RequestRevision string
 	}
 	// ArchitectTaskKind names the owner operation the Architect can start.
 	ArchitectTaskKind string

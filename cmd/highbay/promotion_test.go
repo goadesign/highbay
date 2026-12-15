@@ -228,7 +228,7 @@ func (f *workflowTeamFixture) WakeArchitect(context.Context, string, *genhighbay
 }
 
 // WakeAfterGenerationUpdate refuses because this fixture has no Architect.
-func (f *workflowTeamFixture) WakeAfterGenerationUpdate(context.Context, genhighbay.RepositoryCommit) error {
+func (f *workflowTeamFixture) WakeAfterGenerationUpdate(context.Context, genhighbay.RepositoryCommit, genhighbay.ChangeRevision) error {
 	return errors.New("the test host runs no agents")
 }
 

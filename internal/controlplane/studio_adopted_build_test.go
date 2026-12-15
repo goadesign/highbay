@@ -760,7 +760,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
 		require.Equal(t, started.OpID, result.OpID)
 		require.Equal(t, storyRefreshStateFailed, result.State)
-		assert.Contains(t, derefStr(result.Diagnostic), "Wait for Highbay to wake you after the update is applied")
+		assert.Contains(t, derefStr(result.Diagnostic), "Highbay prepares a checked update")
 		assert.Contains(t, derefStr(result.Diagnostic), "call update_draft and refresh_story")
 		proposal, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerSkeptic),
 			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
@@ -769,6 +769,14 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		assert.Contains(t, proposal.Diagnostics, &genhighbay.StudioDesignDiagnostic{
 			Code: "generation_outdated", Message: *result.Diagnostic,
 		})
+		ws, dev, ino := cp.currentWorkspaceTarget()
+		cp.workspaceMu.Lock()
+		cp.mu.RLock()
+		blocked, err := cp.generationBlockedDraft(adoptionTarget{Directory: ws, Device: dev, Inode: ino})
+		cp.mu.RUnlock()
+		cp.workspaceMu.Unlock()
+		require.NoError(t, err)
+		assert.Equal(t, &changeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}, blocked)
 
 		// The person commits the regenerated inventory while the Architect has
 		// an unsaved specification edit in the draft.

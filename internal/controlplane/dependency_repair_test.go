@@ -171,7 +171,8 @@ var _ = Service("orders", func() {
 	archived, err := os.ReadFile(filepath.Join(module, genpublish.LegacyManifestArchivePath))
 	require.NoError(t, err)
 	assert.Equal(t, oldManifest, string(archived))
-	assert.Contains(t, team.Service.(*teamServiceFixture).calls, "wake-generation:"+string(head))
+	assert.NotContains(t, strings.Join(team.Service.(*teamServiceFixture).calls, "\n"), "wake-generation:",
+		"applying a generation update before any draft must leave the Architect idle")
 	studio, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
 	assert.Nil(t, studio.DependencyFloorBlock)

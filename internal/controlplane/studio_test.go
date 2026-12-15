@@ -97,13 +97,13 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, exists)
 		cp.mu.RLock()
-		order, err := cp.draftRevisionOrder(t.Context(), studioOwner, provenance)
+		inputs, err := cp.draftRevisionOrder(t.Context(), studioOwner, provenance)
 		cp.mu.RUnlock()
 		require.NoError(t, err)
 		wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 		key := storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
 		cp.storyRefreshMu.Lock()
-		cp.storyRefreshes[key].revisions = order
+		cp.storyRefreshes[key].revisions = inputs.order
 		cp.storyRefreshMu.Unlock()
 		return op
 	}
