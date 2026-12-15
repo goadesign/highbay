@@ -178,6 +178,21 @@ func TestWakeAfterGenerationUpdate(t *testing.T) {
 	assert.Contains(t, posts[0].Text, "call update_draft and then refresh_story")
 }
 
+// TestLaunchArchitectAfterGenerationUpdate delivers the landed commit on launch
+// when there is no saved brief or design update ahead of it.
+func TestLaunchArchitectAfterGenerationUpdate(t *testing.T) {
+	server, fakes := teamServer(t)
+	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) {
+		return controlplane.ArchitectTask{}, nil
+	})
+	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
+	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit))
+	require.Len(t, fakes.core.runs, 1)
+	argv := fakes.core.runs[0].Argv
+	assert.Contains(t, argv[len(argv)-1], "Highbay applied the checked project update at commit `"+string(commit)+"`.")
+	assert.Empty(t, fakes.chorus.posted(), "the first task already carries the notice")
+}
+
 // TestReplaceArchitectRecoversUnopenedBrief proves the replacement receives
 // the previously launched request only while it remains unopened.
 func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {

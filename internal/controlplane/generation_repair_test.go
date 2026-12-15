@@ -90,7 +90,7 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 	if repair.State != "ready_for_approval" {
 		saved, _, err := cp.cards.loadTestRepair()
 		require.NoError(t, err)
-		require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), repair.State, "repair=%+v output=%v", repair, saved.DesignOutput)
+		require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), repair.State, "repair=%+v output=%s", repair, derefStr(saved.DesignOutput))
 	}
 	assert.Equal(t, started.RepairID, repair.RepairID)
 	assert.Equal(t, base, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
