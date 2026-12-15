@@ -1,4 +1,4 @@
-// This file declares the v2 causal domain discovery DSL functions: Areas,
+// This file declares the causal domain discovery DSL functions: Areas,
 // Triggers, Happens, Reactions, Branches, Examples, Decisions, and Option
 // structural deltas.
 package dsl
@@ -55,14 +55,14 @@ func OwnsState(names ...string) {
 
 // Trigger declares the initiating actor action of a causal Flow. ActorKey names
 // an Actor in the same Story. Inside fn, call Sees, InArea, Calls, Chapter,
-// Assumption, Decision, Question, and Description.
+// Assumption, Decision, and Description.
 func Trigger(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.TriggerKind, key, actorKey, summary, fn)
 }
 
 // Happens declares a domain fact or state transition in a Flow or Branch without
 // requiring an ActorKey. Inside fn, call After, InArea, Chapter, Publishes,
-// Dispatches, AsOutcome, Assumption, Decision, Question, and Description.
+// Dispatches, AsOutcome, Assumption, Decision, and Description.
 func Happens(key, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.HappensKind, key, "", summary, fn)
 }
@@ -129,11 +129,11 @@ func When(stepKey string) {
 }
 
 // Sees describes the UI surface, projection, or notification observed by the
-// actor when initiating a Trigger or StartsWith step.
+// actor when initiating a Trigger.
 func Sees(viewSummary string) {
 	step, ok := eval.Current().(*expr.StepExpr)
 	if !ok {
-		eval.ReportError("invalid use of Sees: must appear in Trigger or StartsWith")
+		eval.ReportError("invalid use of Sees: must appear in Trigger")
 		return
 	}
 	step.SeesText = viewSummary
@@ -271,7 +271,7 @@ func Example(key, title string, fn func()) *expr.ExampleExpr {
 	return ex
 }
 
-// Input sets the sample input payload shown at the Flow's Trigger/Start step inside Example.
+// Input sets the sample payload shown at the Flow's Trigger inside Example.
 func Input(payload string) {
 	ex, ok := eval.Current().(*expr.ExampleExpr)
 	if !ok {

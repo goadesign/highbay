@@ -86,11 +86,11 @@ type (
 		Title string
 		// Description explains the edge case or business invariant exercised.
 		Description string
-		// Input holds the sample input payload shown on the Flow's Trigger/Start step.
+		// Input holds the sample input payload shown on the Flow's Trigger.
 		Input string
 		// StepValues holds optional intermediate payload values keyed by StepKey in declaration order.
 		StepValues []StepValueExpr
-		// Expect holds the expected observable outcome assertion shown on Outcome steps.
+		// Expect holds the expected result shown on steps marked with AsOutcome.
 		Expect string
 		// Kind selects "deterministic" (default) or "model_judged" verification.
 		Kind ExampleKind
@@ -109,7 +109,7 @@ type (
 	// Story source; they come strictly from server-owned skeptic_findings records.
 	DecisionExpr struct {
 		eval.DSLFunc
-		// Key is the Flow-scoped stable identifier (shared across Questions and Decisions).
+		// Key is the stable identifier shared across a Flow's Decisions.
 		Key string
 		// Prompt is the human-facing decision question.
 		Prompt string
@@ -391,7 +391,7 @@ func validateStepCausalBindings(
 		verr.Add(step, "AsOutcome() is not valid on %s %q; declare a separate outcome step", step.Kind, step.Key)
 	}
 	if step.SeesText != "" && !step.InitiatesFlow() {
-		verr.Add(step, "Sees(...) is only valid on a Trigger or StartsWith step")
+		verr.Add(step, "Sees(...) is only valid on a Trigger")
 	}
 	for _, call := range step.Calls {
 		if !keyPattern.MatchString(call.ServiceKey) {

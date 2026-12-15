@@ -19,40 +19,30 @@ func TestStoryFinishedAndUnfinishedFlows(t *testing.T) {
 		Story("Refunds", func() {
 			Description("Return money after a refund request.")
 			Actor("customer", "Customer", func() { Description("Requests a refund.") })
-			Actor("insurance-agent", "Insurance agent")
-			Actor("warehouse-worker", "Warehouse worker")
 			Flow("refund-over-limit", "Refund above the limit", func() {
 				Description("Approve and pay a refund.")
-				StartsWith("request-refund", "customer", "Requests a refund", func() {
+				Trigger("request-refund", "customer", "Requests a refund", func() {
 					Description("The request exceeds the automatic approval limit.")
 				})
-				Step("approve-refund", "insurance-agent", "Approves the refund", func() {
+				Happens("approve-refund", "The insurance agent approves the refund", func() {
+					After("request-refund")
 					Assumption("The receipt is available during approval.")
 				})
-				Outcome("refund-paid", "customer", "Receives the refund")
-				Outcome("stock-returned", "warehouse-worker", "Receives the returned goods")
+				Happens("refund-paid", "The customer receives the refund", func() {
+					After("approve-refund")
+					AsOutcome()
+				})
+				Happens("stock-returned", "The warehouse worker receives the returned goods", func() {
+					After("approve-refund")
+					AsOutcome()
+				})
 			})
 			Flow("empty", "Still being explored", func() {})
-			Flow("no-start", "No start yet", func() {
-				Outcome("paid", "customer", "Receives money")
+			Flow("no-trigger", "No trigger yet", func() {
+				Happens("paid", "The customer receives money", func() { AsOutcome() })
 			})
 			Flow("no-outcome", "No outcome yet", func() {
-				StartsWith("request", "customer", "Requests money")
-			})
-			Flow("open-flow", "Decision remains", func() {
-				StartsWith("request", "customer", "Requests money")
-				Outcome("paid", "customer", "Receives money")
-				Question("currency", "Which currency?", func() {
-					Description("Choose a supported settlement currency.")
-					Option("EUR")
-					Option("USD")
-				})
-			})
-			Flow("open-step", "Step decision remains", func() {
-				StartsWith("request", "customer", "Requests money")
-				Outcome("paid", "customer", "Receives money", func() {
-					Question("timing", "When is the refund paid?")
-				})
+				Trigger("request", "customer", "Requests money")
 			})
 		})
 	})
@@ -60,7 +50,7 @@ func TestStoryFinishedAndUnfinishedFlows(t *testing.T) {
 	story := root.Stories[0]
 	assert.Equal(t, "Return money after a refund request.", story.Description)
 	assert.Equal(t, "Requests a refund.", story.Actors[0].Description)
-	require.Len(t, story.Flows, 6)
+	require.Len(t, story.Flows, 4)
 	for i, flow := range story.Flows {
 		assert.Equal(t, i == 0, flow.Complete(), flow.Key)
 		assert.Same(t, story, flow.Story)
@@ -69,17 +59,11 @@ func TestStoryFinishedAndUnfinishedFlows(t *testing.T) {
 	assert.Equal(t, "Approve and pay a refund.", finished.Description)
 	assert.Equal(t, "The request exceeds the automatic approval limit.", finished.Steps[0].Description)
 	assert.Equal(t, []string{"The receipt is available during approval."}, finished.Steps[1].Assumptions)
-	assert.Equal(t, []expr.StepKind{expr.Start, expr.Action, expr.Outcome, expr.Outcome}, []expr.StepKind{
+	assert.Equal(t, []expr.StepKind{expr.TriggerKind, expr.HappensKind, expr.HappensKind, expr.HappensKind}, []expr.StepKind{
 		finished.Steps[0].Kind, finished.Steps[1].Kind, finished.Steps[2].Kind, finished.Steps[3].Kind,
 	})
-	question := story.Flows[4].Questions[0]
-	assert.Equal(t, "Choose a supported settlement currency.", question.Description)
-	assert.Equal(t, []string{"EUR", "USD"}, question.Options)
-
-	// Completion follows the current expressions, including a resolved question,
-	// without another prepare pass or mutable completion flag.
-	story.Flows[4].Questions = nil
-	assert.True(t, story.Flows[4].Complete())
+	assert.True(t, finished.Steps[2].ResolvesOutcome())
+	assert.True(t, finished.Steps[3].ResolvesOutcome())
 }
 
 func TestStableKeysSurviveWordingAndOrderEdits(t *testing.T) {
@@ -92,14 +76,17 @@ func TestStableKeysSurviveWordingAndOrderEdits(t *testing.T) {
 					title = "Refund above the automatic approval limit"
 				}
 				Flow(key, title, func() {
-					StartsWith("request", "claims-agent", "A refund is requested")
+					Trigger("request", "claims-agent", "Requests a refund")
 					first, second := "approve-refund", "notify-customer"
 					if revised {
 						first, second = second, first
 					}
-					Step(first, "claims-agent", title)
-					Step(second, "claims-agent", title)
-					Outcome("refund-paid", "claims-agent", "Refund is paid")
+					Happens(first, title, func() { After("request") })
+					Happens(second, title, func() { After("request") })
+					Happens("refund-paid", "Refund is paid", func() {
+						After("approve-refund", "notify-customer")
+						AsOutcome()
+					})
 				})
 			})
 		}
@@ -118,14 +105,16 @@ func TestIndependentKeyScopesAndPortableNames(t *testing.T) {
 		for _, storyName := range []string{"Refunds", "Returns"} {
 			Story(storyName, func() {
 				Actor("a", "A")
-				Actor("a0", "A0")
 				// These keys may collide after evaluator-specific normalization,
 				// or name reserved generated symbols. Neither concerns this DSL.
 				for _, key := range []string{"a", "refund-paid", "refund_paid", "hooks", "new"} {
 					Flow(key, key, func() {
-						StartsWith("a", "a", "Start")
-						Outcome("done", "a0", "Done")
-						Question("a", "What remains?")
+						Trigger("a", "a", "Starts")
+						Happens("done", "Done", func() {
+							After("a")
+							AsOutcome()
+						})
+						Decision("a", "What remains?")
 					})
 				}
 			})
@@ -145,8 +134,11 @@ func TestStoryCoexistsWithGoaAPI(t *testing.T) {
 		Story("Refunds", func() {
 			Actor("customer", "Customer")
 			Flow("refund", "Refund", func() {
-				StartsWith("request", "customer", "Requests a refund")
-				Outcome("paid", "customer", "Receives money")
+				Trigger("request", "customer", "Requests a refund")
+				Happens("paid", "The customer receives money", func() {
+					After("request")
+					AsOutcome()
+				})
 			})
 		})
 	}, nil), eval.Context.Error())
@@ -159,11 +151,11 @@ func TestStoryCoexistsWithGoaAPI(t *testing.T) {
 
 func TestInvalidKeys(t *testing.T) {
 	for _, key := range []string{"", "A", "a b", " a", "a ", "a--b", "a__b", "a-", "1a", "a/b"} {
-		for _, kind := range []string{"actor", "flow", "step", "question"} {
+		for _, kind := range []string{"actor", "flow", "step", "decision"} {
 			t.Run(fmt.Sprintf("%s/%q", kind, key), func(t *testing.T) {
 				err := evaluate(t, func() {
 					Story("Refunds", func() {
-						actorKey, flowKey, stepKey, questionKey := "customer", "refund", "start", "currency"
+						actorKey, flowKey, stepKey, decisionKey := "customer", "refund", "request", "currency"
 						switch kind {
 						case "actor":
 							actorKey = key
@@ -171,13 +163,13 @@ func TestInvalidKeys(t *testing.T) {
 							flowKey = key
 						case "step":
 							stepKey = key
-						case "question":
-							questionKey = key
+						case "decision":
+							decisionKey = key
 						}
 						Actor(actorKey, "Customer")
 						Flow(flowKey, "Refund", func() {
-							StartsWith(stepKey, actorKey, "Requests refund")
-							Question(questionKey, "Which currency?")
+							Trigger(stepKey, actorKey, "Requests refund")
+							Decision(decisionKey, "Which currency?")
 						})
 					})
 				})
@@ -198,38 +190,40 @@ func TestInvalidRelationships(t *testing.T) {
 			Flow("f", "F", func() {})
 			Flow("f", "Again", func() {})
 		}, "duplicate key"},
-		{"duplicate step kinds", func() {
+		{"duplicate step keys across kinds", func() {
 			Actor("a", "A")
 			Flow("f", "F", func() {
-				StartsWith("same", "a", "Starts")
-				Outcome("same", "a", "Ends")
+				Trigger("same", "a", "Starts")
+				Happens("same", "Ends")
 			})
 		}, "duplicate key"},
-		{"duplicate attached question", func() {
-			Actor("a", "A")
+		{"duplicate attached decision", func() {
 			Flow("f", "F", func() {
-				Question("q", "First?")
-				Step("s", "a", "Acts", func() { Question("q", "Second?") })
+				Decision("d", "First?")
+				Happens("s", "Acts", func() { Decision("d", "Second?") })
 			})
 		}, "duplicate key"},
 		{"undeclared actor in unfinished flow", func() {
-			Flow("f", "F", func() { Step("s", "unknown", "Acts") })
+			Flow("f", "F", func() { Trigger("s", "unknown", "Acts") })
 		}, `actor "unknown" is not declared`},
-		{"multiple starts", func() {
+		{"multiple triggers", func() {
 			Actor("a", "A")
 			Flow("f", "F", func() {
-				StartsWith("first", "a", "Starts")
-				StartsWith("second", "a", "Starts again")
+				Trigger("first", "a", "Starts")
+				Trigger("second", "a", "Starts again")
 			})
 		}, "more than one starting step"},
 		{"empty option", func() {
-			Flow("f", "F", func() { Question("q", "Choose?", func() { Option(" \t") }) })
-		}, "option must not be empty"},
+			Flow("f", "F", func() { Decision("d", "Choose?", func() { Option(" \t") }) })
+		}, "option label must not be empty"},
 		{"duplicate options", func() {
 			Flow("f", "F", func() {
-				Question("q", "Choose?", func() { Option("First"); Option("First") })
+				Decision("d", "Choose?", func() {
+					Option("First", func() { NoStructuralChange() })
+					Option("First", func() { NoStructuralChange() })
+				})
 			})
-		}, "duplicate question option"},
+		}, "duplicate decision option"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -242,7 +236,7 @@ func TestInvalidRelationships(t *testing.T) {
 	err := evaluate(t, func() {
 		Story("First", func() { Actor("a", "A") })
 		Story("Second", func() {
-			Flow("f", "F", func() { Outcome("done", "a", "Done") })
+			Flow("f", "F", func() { Trigger("s", "a", "Starts") })
 		})
 	})
 	assert.ErrorContains(t, err, `actor "a" is not declared in Story "Second"`)
@@ -255,19 +249,19 @@ func TestWrongDSLContexts(t *testing.T) {
 	}{
 		{"actor at top", func() { Actor("a", "A") }},
 		{"flow at top", func() { Flow("f", "F", func() {}) }},
-		{"start at top", func() { StartsWith("s", "a", "Starts") }},
-		{"step at top", func() { Step("s", "a", "Acts") }},
-		{"outcome at top", func() { Outcome("s", "a", "Ends") }},
-		{"question at top", func() { Question("q", "Why?") }},
+		{"trigger at top", func() { Trigger("s", "a", "Starts") }},
+		{"happens at top", func() { Happens("s", "Acts") }},
+		{"reaction at top", func() { Reaction("s", "Responds") }},
+		{"decision at top", func() { Decision("d", "Why?") }},
 		{"option at top", func() { Option("Yes") }},
 		{"description at top", func() { Description("Details") }},
 		{"nested Story", func() { Story("S", func() { Story("Nested", func() {}) }) }},
-		{"question in actor", func() {
-			Story("S", func() { Actor("a", "A", func() { Question("q", "Why?") }) })
+		{"decision in actor", func() {
+			Story("S", func() { Actor("a", "A", func() { Decision("d", "Why?") }) })
 		}},
-		{"step in question", func() {
+		{"step in decision", func() {
 			Story("S", func() {
-				Flow("f", "F", func() { Question("q", "Why?", func() { Step("s", "a", "Acts") }) })
+				Flow("f", "F", func() { Decision("d", "Why?", func() { Happens("s", "Acts") }) })
 			})
 		}},
 		{"option in flow", func() { Story("S", func() { Flow("f", "F", func() { Option("Yes") }) }) }},
@@ -285,17 +279,17 @@ func TestOnlyOneOptionalDSLFunction(t *testing.T) {
 		dsl  func()
 	}{
 		{"actor", func() { Actor("a", "A", func() {}, func() {}) }},
-		{"start", func() {
-			Flow("f", "F", func() { StartsWith("s", "a", "Starts", func() {}, func() {}) })
+		{"trigger", func() {
+			Flow("f", "F", func() { Trigger("s", "a", "Starts", func() {}, func() {}) })
 		}},
-		{"step", func() {
-			Flow("f", "F", func() { Step("s", "a", "Acts", func() {}, func() {}) })
+		{"happens", func() {
+			Flow("f", "F", func() { Happens("s", "Acts", func() {}, func() {}) })
 		}},
-		{"outcome", func() {
-			Flow("f", "F", func() { Outcome("s", "a", "Ends", func() {}, func() {}) })
+		{"reaction", func() {
+			Flow("f", "F", func() { Reaction("s", "Responds", func() {}, func() {}) })
 		}},
-		{"question", func() {
-			Flow("f", "F", func() { Question("q", "Why?", func() {}, func() {}) })
+		{"decision", func() {
+			Flow("f", "F", func() { Decision("d", "Why?", func() {}, func() {}) })
 		}},
 	}
 	for _, test := range tests {
