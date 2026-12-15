@@ -90,6 +90,7 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
+          reuse-compatible: 'true'
       - name: Prefetch fixed compiler fixture inputs
         run: |
           GOWORK=off go mod download </dev/null
