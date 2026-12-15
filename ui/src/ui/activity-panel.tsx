@@ -111,6 +111,11 @@ function keepFocusedActionVisible(
 }
 
 // ActivitySummary is the collapsed one-row entry to the same Agents panel.
+// The panel owns its height: it publishes the measured height as
+// --workspace-activity-h on the workspace root (updated on resize, removed
+// on unmount), the same way the Agents dock publishes --workspace-dock-h
+// (dock.tsx). Panes and stage scrolling read the published value; the
+// stylesheet's :has rule is only the pre-measurement fallback.
 export function ActivitySummary({
   row, details, onOpen,
 }: {
@@ -118,6 +123,24 @@ export function ActivitySummary({
   details: boolean;
   onOpen: (trigger: HTMLButtonElement) => void;
 }) {
+  const panelRef = useRef<HTMLElement | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    const panel = panelRef.current;
+    const host = panel?.parentElement;
+    if (panel === null || host === null || host === undefined) return () => {};
+    const publish = () => {
+      const height = panel.offsetHeight;
+      if (height > 0) host.style.setProperty("--workspace-activity-h", `${height}px`);
+      else host.style.removeProperty("--workspace-activity-h");
+    };
+    publish();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(publish);
+    observer?.observe(panel);
+    return () => {
+      observer?.disconnect();
+      host.style.removeProperty("--workspace-activity-h");
+    };
+  }, []);
   const compact = row.action?.compact;
   const headline = <>
     <span className="activity-panel-dot" aria-hidden="true" />
@@ -131,7 +154,7 @@ export function ActivitySummary({
     {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
   </>;
   return (
-    <section className="workspace-activity-panel" aria-label="Activity" data-tone={row.tone}>
+    <section ref={panelRef} className="workspace-activity-panel" aria-label="Activity" data-tone={row.tone}>
       <div className="activity-panel-header" data-activity-update={row.updateID} data-compact-action={compact !== undefined || undefined}>
         {details ? (
           <Button id="highbay-activity-toggle" variant="ghost" aria-expanded={false} onClick={(event) => onOpen(event.currentTarget)}>

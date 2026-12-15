@@ -5130,30 +5130,53 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
           await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
       }
-      // The overlay belongs to the stage: at desktop widths it starts
-      // below the design studio header (the app bar and Design tabs stay
-      // visible) and ends above the activity dock, so nothing readable
-      // is covered at either end.
+      // The overlay belongs to the stage: at desktop widths it starts at
+      // the app bar's bottom (the same top edge the side pane uses) and
+      // ends above the docks, whose heights they publish, so nothing
+      // readable is covered at either end. The resized-dock check grows
+      // the Agents dock and re-reads the same edges.
+      const overlayGeometry = `(() => {
+        const pane = document.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
+        const bar = document.querySelector('.workspace-bar')?.getBoundingClientRect();
+        const docks = [document.querySelector('.workspace-activity-panel:not([hidden])'), document.querySelector('.ui-dock:not([hidden])')]
+          .filter((el) => el !== null).map((el) => el.getBoundingClientRect()).filter((rect) => rect.height > 0);
+        return { paneTop: pane?.top, paneBottom: pane?.bottom, barBottom: bar?.bottom,
+          dockTop: docks.length ? Math.min(...docks.map((rect) => rect.top)) : undefined };
+      })()`;
+      const checkOverlayGeometry = async (label) => {
+        const geometry = await evaluate(tab, overlayGeometry);
+        if (geometry.paneTop === undefined || geometry.barBottom === undefined || geometry.paneTop < geometry.barBottom) {
+          throw new Error(`answer-receipt: the review overlay covers the app bar ${label}: ${JSON.stringify(geometry)}`);
+        }
+        if (geometry.dockTop !== undefined && geometry.paneBottom > geometry.dockTop) {
+          throw new Error(`answer-receipt: the review overlay covers a dock ${label}: ${JSON.stringify(geometry)}`);
+        }
+        return geometry;
+      };
       for (const viewport of viewports.filter((entry) => entry.width === 1280 || entry.width === 1440)) {
         await setViewportAndTheme(tab, viewport, themes[0]);
         if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
           throw new Error(`answer-receipt: the review overlay is missing at ${viewport.width}px`);
         }
-        const geometry = await evaluate(tab, `(() => {
-          const pane = document.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
-          const bar = document.querySelector('.workspace-bar')?.getBoundingClientRect();
-          const head = document.querySelector('.design-studio-head')?.getBoundingClientRect();
-          const docks = [document.querySelector('.workspace-activity-panel:not([hidden])'), document.querySelector('.ui-dock:not([hidden])')]
-            .filter((el) => el !== null).map((el) => el.getBoundingClientRect()).filter((rect) => rect.height > 0);
-          const dock = docks.length ? { top: Math.min(...docks.map((rect) => rect.top)) } : undefined;
-          return { paneTop: pane?.top, paneBottom: pane?.bottom, barBottom: bar?.bottom, headBottom: head?.bottom, dockTop: dock?.top };
-        })()`);
-        if (geometry.paneTop === undefined || geometry.barBottom === undefined || geometry.paneTop < geometry.barBottom ||
-            geometry.headBottom === undefined || geometry.paneTop < geometry.headBottom) {
-          throw new Error(`answer-receipt: the review overlay covers the app bar or studio header at ${viewport.width}px: ${JSON.stringify(geometry)}`);
-        }
-        if (geometry.dockTop !== undefined && geometry.paneBottom > geometry.dockTop) {
-          throw new Error(`answer-receipt: the review overlay covers the activity dock at ${viewport.width}px: ${JSON.stringify(geometry)}`);
+        const before = await checkOverlayGeometry(`at ${viewport.width}px`);
+        if (viewport.width === 1440 && before.dockTop !== undefined) {
+          const gripReady = await until(tab, "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip') !== null");
+          if (!gripReady.timed_out) {
+            const dockHeightBefore = await evaluate(tab, "document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height ?? 0");
+            await evaluate(tab, `document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip')?.focus(), true`);
+            for (let i = 0; i < 3; i++) {
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 }, tab.sessionId);
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 }, tab.sessionId);
+            }
+            if ((await until(tab, `document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height > ${dockHeightBefore} + 40`)).timed_out) {
+              throw new Error("answer-receipt: growing the Agents dock by keyboard did not resize it");
+            }
+            await checkOverlayGeometry("with the Agents dock grown at 1440px");
+            for (let i = 0; i < 3; i++) {
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, tab.sessionId);
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, tab.sessionId);
+            }
+          }
         }
       }
       await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review-architecture", viewports, themes);

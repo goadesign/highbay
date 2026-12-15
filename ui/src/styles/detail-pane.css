@@ -60,12 +60,13 @@
 }
 
 /* Places: rail runs from its host column's left edge and the stage body's
-   top edge (both set inline by the pane) to the window's right and bottom
-   edges; side docks 480 px at the right edge with nothing under it;
-   overlay lies over its canvas at the window's right edge (480 px, the
-   --dp-overlay-width token below) with a shadow, from under the stage
-   header to above the dock (both edges set inline by the pane, measured
-   like rail's); sheet is the phone full-screen place under the top bar. */
+   top edge (both set inline by the pane, the one measured place) to the
+   window's right and bottom edges; side docks 480 px at the right edge
+   with nothing under it; overlay lies over its canvas at the window's
+   right edge (480 px, the --dp-overlay-width token below) with a shadow;
+   sheet is the phone full-screen place under the top bar. Side and
+   overlay share the .dp top edge (the app bar's bottom) and the dock
+   bottom rule below, so the two places cannot drift apart. */
 .dp[data-place="rail"] {
   width: min(520px, 100vw);
   /* The pane's top rests below the stage header stack, then travels up
@@ -110,14 +111,8 @@
   width: min(480px, 100vw);
 }
 
-/* The overlay's top and bottom edges are set inline by the pane
-   (detail-pane.tsx): the top rests at the stage body's top edge below
-   the design studio header, and the bottom ends above the dock. The
-   rule below carries the same bounds as its fallback (the app-bar
-   bottom at top, the window bottom at bottom) so the pane is correctly
-   placed before its first measurement and wherever measurement finds
-   no header or dock. Hosts that inset their canvas by the pane read
-   the width from --dp-overlay-width so the two cannot drift. */
+/* Hosts that inset their canvas by the overlay pane read its width
+   from --dp-overlay-width so the two cannot drift. */
 /* A side pane docks beside the stage: the stage reflows into the width
    left of it (plus a 24 px gutter, as beside the baseline pane) in the
    same frame, so nothing sits under the pane. */
@@ -141,12 +136,22 @@
 
 .dp[data-place="overlay"] {
   position: fixed;
-  top: var(--topbar-h);
   right: 0;
-  bottom: 0;
   width: min(var(--dp-overlay-width), 92vw);
   border-left: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
+}
+
+/* Side and overlay panes end above the docks. Each dock owns its height
+   and publishes it on the workspace root — the Agents dock publishes
+   --workspace-dock-h (dock.tsx), the activity panel publishes
+   --workspace-activity-h (activity-panel.tsx) — and both pane places
+   read the sum here, plus --s6, the gutter the floating panel itself
+   floats by. The panes observe nothing; the bounds live in this one
+   rule. On a phone every pane is the sheet below instead. */
+.dp[data-place="side"],
+.dp[data-place="overlay"] {
+  bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
 }
 
 .dp[data-place="sheet"] {
