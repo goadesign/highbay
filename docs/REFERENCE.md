@@ -4600,14 +4600,17 @@ operating system version.
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
 partitions and the full macOS nightly and manual native partitions. New roots,
 examples and fuzz targets land in the complementary groups. [The native
-selector](../.github/scripts/test-native.sh) owns three parallel macOS PR and
-push jobs for resource packages, project server contracts, and CLI contracts.
-They cover process groups, signals, executable and descriptor identity, physical
-paths, permissions, atomic rename, locks, staging, and project-server start and
-stop. Run the selector without an argument to execute all three groups locally.
-Pushes also verify the pinned macOS protobuf tools by downloading them,
-generating mixed HTTP and gRPC code, and compiling the result. When a native
-boundary gains or renames a test, update its selector in the same change.
+selector](../.github/scripts/test-native.sh) runs three groups on pull requests,
+pushes to `main` and manual runs of all suites. One macOS runner checks resource
+packages and the CLI in separate steps. A second checks the project server in
+parallel. The tests cover process groups, signals, executable and descriptor
+identity, physical paths, permissions, atomic rename, locks, staging, and project
+server start and stop. Run the selector without an argument to execute all
+three groups locally.
+Pushes and manual runs of all suites also verify the pinned macOS protobuf
+tools by downloading them, generating mixed HTTP and gRPC code, and compiling
+the result. When a native boundary gains or renames a test, update its selector
+in the same change.
 New packages retain an owner in the complete suites, including packages
 without tests. Project page tests stay with the project package. Control-plane
 page tests belong to the page group. Packages recorded as concurrency owners
