@@ -184,8 +184,9 @@ type (
 		Complete bool `json:"complete"`
 		// Steps lists the starting, intermediate, and outcome steps in declaration order.
 		Steps []StoryStep `json:"steps,omitempty"`
-		// Questions retains questions written by the previous build for saved
-		// revision validation. The evaluator no longer sets this field.
+		// Questions stays readable because e6748c06 cards include it in
+		// request_revision. It remains part of the saved identity after
+		// one-step conversions expire.
 		Questions []StoryQuestion `json:"questions,omitempty"`
 		// ExampleIDs names the Examples supplied by the evaluated Studio flow.
 		ExampleIDs []string `json:"example_ids,omitempty"`
@@ -206,8 +207,9 @@ type (
 		Description string `json:"description,omitempty"`
 		// Kind is "start", "step", or "outcome".
 		Kind string `json:"kind"`
-		// Questions retains questions written by the previous build for saved
-		// revision validation. The evaluator no longer sets this field.
+		// Questions stays readable because e6748c06 cards include it in
+		// request_revision. It remains part of the saved identity after
+		// one-step conversions expire.
 		Questions []StoryQuestion `json:"questions,omitempty"`
 	}
 

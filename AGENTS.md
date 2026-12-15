@@ -446,6 +446,9 @@ Close stdin (`</dev/null`) on all commands:
   Remove one-step conversions the previous release added.
   A dependency minimum Highbay enforces on projects is the oldest version
   its readers support, never its own pin.
+  Fields that a saved record's identity hash covers stay readable while
+  such records can exist. Keep these fields when removing one-step
+  conversions.
 - **Documentation & positioning:** Update affected docs in the same change:
   [README.md](README.md), [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md),
   [docs/REFERENCE.md](docs/REFERENCE.md),
