@@ -704,7 +704,7 @@ func newWithWorkspaceGitTimeout(
 	if err != nil {
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
-	if err := validateStartupCheckInputs(opts, runsDir, initStageDir, verif, protectedDirs); err != nil {
+	if err := validateStartupCheckCaches(opts, runsDir, initStageDir, verif, protectedDirs); err != nil {
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
 	cards, err := openCardStore(opts.CardsDir)

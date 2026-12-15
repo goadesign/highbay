@@ -180,6 +180,7 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	moduleCache := newCheckModuleCache(t)
 	runsDir := realTempDir(t)
 	proxyDir := newCheckModuleCache(t)
+	require.NoError(t, os.Chmod(proxyDir, 0o755))
 	goProxy := []string{
 		"GOPROXY=file://" + proxyDir + "|https://proxy.example.test,direct",
 		"GOPRIVATE=example.com/*", "GONOPROXY=none", "GONOSUMDB=example.com/*",
@@ -205,6 +206,16 @@ func TestCheckProjectLifecycle(t *testing.T) {
 			return ti.Name == want
 		}), want)
 	}
+
+	// The server and Builder tools stay available with a misconfigured
+	// proxy. Even a pipe fallback cannot send the module name elsewhere.
+	_, err = clients.httpClient.CheckProject(ctx)
+	require.ErrorContains(t, err, "GOPROXY file entry")
+	assert.ErrorContains(t, err, "0700 or 0500")
+	assert.NotContains(t, err.Error(), proxyDir)
+	assert.NotContains(t, err.Error(), "proxy.example.test")
+	assert.Empty(t, daemon.createdContainers())
+	require.NoError(t, os.Chmod(proxyDir, 0o700))
 
 	targets := []string{".", "./services/shop/..."}
 	downloadArgs := append([]string{"list", "-deps", "-test", `-f={{""}}`}, targets...)

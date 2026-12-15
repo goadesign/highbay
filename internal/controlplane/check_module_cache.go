@@ -34,15 +34,16 @@ func resolveStartupCheckCache(label, dir string) (string, error) {
 	return resolved, nil
 }
 
-// validateStartupCheckInputs keeps Docker caches and operator-selected
-// file proxies separate from the project, protected storage and each other.
-func validateStartupCheckInputs(
+// validateStartupCheckCaches admits only the retained caches at startup.
+// The helper checks local proxies when a dependency command needs them.
+func validateStartupCheckCaches(
 	opts Options, runsDir, initStageDir string, verif verifier, protectedDirs []string,
 ) error {
-	excluded := append([]string{opts.CardsDir, runsDir, initStageDir, opts.BuildCacheDir}, protectedDirs...)
-	if cfg := verifierRuns(verif); cfg != nil {
-		excluded = append(excluded, cfg.RunsDir, cfg.Plan.ReportDir)
+	if opts.CheckModuleCacheDir == "" && opts.CheckBuildCacheDir == "" {
+		return nil
 	}
+	excluded := checkProtectedDirs(protectedDirs, runsDir, initStageDir, opts.BuildCacheDir, verif)
+	excluded = append(excluded, opts.CardsDir)
 	if opts.CheckModuleCacheDir != "" {
 		modExcluded := append(slices.Clone(excluded), opts.CheckBuildCacheDir)
 		if err := validateCheckModuleCacheDir(opts.CheckModuleCacheDir, modExcluded...); err != nil {
@@ -55,8 +56,20 @@ func validateStartupCheckInputs(
 			return err
 		}
 	}
-	_, _, err := dockerGoProxy(opts.GoProxyEnv, append(excluded, opts.CheckModuleCacheDir, opts.CheckBuildCacheDir)...)
-	return err
+	return nil
+}
+
+// checkProtectedDirs keeps both caches and local proxies separate from the
+// original checkout and server storage, even when the helper checks a snapshot
+// and the operator stores verification reports outside project state.
+func checkProtectedDirs(
+	workspace []string, runsDir, initStageDir, buildCacheDir string, verif verifier,
+) []string {
+	dirs := append([]string{runsDir, initStageDir, buildCacheDir}, workspace...)
+	if cfg := verifierRuns(verif); cfg != nil {
+		dirs = append(dirs, cfg.RunsDir, cfg.Plan.ReportDir)
+	}
+	return dirs
 }
 
 // validateCheckModuleCacheDir admits an existing physical, private directory

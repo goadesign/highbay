@@ -159,6 +159,9 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	assert.Contains(t, calls[1].Args, "./...")
 
 	require.NoError(t, cp.Close())
+	// The helper's grant is an exported snapshot. A valid private directory
+	// in a sibling module of the original checkout must still be refused.
+	opts.GoProxyEnv = []string{"GOPROXY=file://" + filepath.Join(repo, "sibling") + "|https://proxy.example.test"}
 	reopened := newControlPlane(t, opts)
 	resumed, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
@@ -166,6 +169,20 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	recovered, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, saved, recovered)
+
+	_, err = reopened.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: current})
+	require.NoError(t, err)
+	reopened.work.wait(checkWork)
+	refused, err := reopened.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Equal(t, "setup_failed", refused.Adoption.Baseline.State)
+	require.NotNil(t, refused.Adoption.Baseline.Message)
+	assert.Contains(t, *refused.Adoption.Baseline.Message, "outside the project")
+	assert.NotContains(t, *refused.Adoption.Baseline.Message, repo)
+	assert.Len(t, daemon.createdContainers(), len(calls), "no fallback after a refused file proxy")
+	require.NoError(t, reopened.Close())
+	opts.GoProxyEnv = nil
+	reopened = newControlPlane(t, opts)
 
 	draftInput := filepath.Join(node, "go.sum")
 	require.NoError(t, os.WriteFile(draftInput, nil, 0o600))

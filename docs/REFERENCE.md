@@ -2813,7 +2813,7 @@ retained cache directory. Projects keep separate caches.
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
 | `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (Highbay starts verification when the sibling slices and tests are ready); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
-| `unavailable` (`503`) | `docker` is missing, the engine does not answer or is not local, or the image cannot be pulled. Start Docker and call again: the server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
+| `unavailable` (`503`) | A [local Go module proxy](#local-go-proxy) cannot be mounted safely, or Docker is missing, unreachable, remote or unable to pull the image. Correct the proxy directory or start Docker and call again. The server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
 
 <a id="local-go-proxy"></a>
@@ -2824,6 +2824,8 @@ If a baseline check, Test Repair, `check_project` or `update_dependencies`
 cannot fetch a private dependency directly, you can give Docker a local
 directory of approved modules. Highbay reads the Go settings from the shell
 that starts the project server. It does not forward your Git credentials.
+Local file proxies require [Docker CLI 25.0 or later](https://docs.docker.com/engine/release-notes/25.0/#2500)
+for the `bind-recursive=disabled` mount option.
 
 1. Prepare a dedicated directory in the
    [Go module proxy format](https://go.dev/ref/mod#goproxy-protocol).
@@ -2859,9 +2861,14 @@ that starts the project server. It does not forward your Git credentials.
    Modules already downloaded stay in this project's private cache.
 
 Use a `file:///` URL without a host, credentials, query or fragment. Encode
-commas and pipes in a path as `%2C` and `%7C`. Go tries proxies in order.
-A comma allows fallback for a missing module, a pipe allows it on any error,
-and `off` or `direct` ends the list. **A fallback can send private module
+commas and pipes in a path as `%2C` and `%7C`. The server can start even if a
+directory is unavailable. Before Go runs, Highbay checks every file entry up
+to the first `off` or `direct`. An invalid entry stops dependency setup even
+with a fallback. Correct the directory and retry, or change `GOPROXY` and
+restart the server.
+
+Once setup succeeds, Go tries proxies in order. A comma allows fallback for
+a missing module and a pipe allows it on any error. **A fallback can send private module
 names to the next server.** Use only endpoints allowed to see those names.
 
 <a id="import-check"></a>

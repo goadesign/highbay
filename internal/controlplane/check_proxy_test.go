@@ -45,7 +45,7 @@ func TestDockerGoProxy(t *testing.T) {
 }
 
 // TestCheckProxyAdmission refuses unsafe proxy URLs and paths before the
-// server allocates storage. Diagnostics must not reproduce the URL or path.
+// dependency command runs. Diagnostics must not reproduce the URL or path.
 func TestCheckProxyAdmission(t *testing.T) {
 	t.Parallel()
 	root := newCheckModuleCache(t)
@@ -70,8 +70,7 @@ func TestCheckProxyAdmission(t *testing.T) {
 		"file://" + source + "/sub", "file://" + root, "file://" + private + "/check-work",
 		"file://" + regular, "file://" + public, "file://" + link, "file://" + link + "/sub",
 	} {
-		opts := Options{CardsDir: private, GoProxyEnv: []string{"GOPROXY=https://proxy.test|" + entry}}
-		err := validateStartupCheckInputs(opts, "", "", nil, []string{source})
+		_, _, err := dockerGoProxy([]string{"GOPROXY=https://proxy.test|" + entry}, private, source)
 		require.ErrorContains(t, err, "GOPROXY file entry", entry)
 		assert.NotContains(t, err.Error(), "secret")
 		assert.NotContains(t, err.Error(), root)
@@ -86,11 +85,19 @@ func TestCheckProxyMountBoundary(t *testing.T) {
 	private := newCheckModuleCache(t)
 	proxy := filepath.Join(private, "other-project")
 	require.NoError(t, os.Mkdir(proxy, 0o700))
-	op := checkOperation{dir: filepath.Join(realTempDir(t), "check-work", newOperationID()), operatorRoot: private}
-	_, _, err := op.runGoContainer(t.Context(), "check", ".", "download", "bridge", "/work", nil,
+	log := filepath.Join(t.TempDir(), outputFile)
+	out, err := newCapWriter(log)
+	require.NoError(t, err)
+	op := checkOperation{proxyExclusions: []string{private}, out: out}
+	_, _, err = op.runGoContainer(t.Context(), "check", ".", "download", "bridge", "/work", nil,
 		[]string{"GOPROXY=file://" + proxy}, "mod", "download")
+	require.NoError(t, out.close())
 	assert.ErrorContains(t, err, "private state")
 	assert.Empty(t, op.owner.Containers)
+	saved, err := os.ReadFile(log)
+	require.NoError(t, err)
+	assert.Contains(t, string(saved), "restart the project server")
+	assert.NotContains(t, string(saved), private)
 
 	for _, target := range []string{"/", "/highbay-goproxy", "/repo/../highbay-goproxy/0/sub"} {
 		err := checkProxyTargets([]candidate.Mount{{Target: target}})

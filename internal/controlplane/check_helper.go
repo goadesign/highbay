@@ -79,6 +79,9 @@ type (
 		WorkspaceIno uint64 `json:"workspace_ino"`
 		// GoProxyEnv is the operator's module proxy settings.
 		GoProxyEnv []string `json:"go_proxy_env"`
+		// ProxyExclusions lists project and external storage directories
+		// that the helper cannot infer from a detached snapshot.
+		ProxyExclusions []string `json:"proxy_exclusions"`
 		// ModuleCacheDir is the optional server-owned retained dependency cache.
 		// It is transient helper input, never part of the operation record.
 		ModuleCacheDir string `json:"module_cache_dir,omitempty"`
@@ -222,7 +225,10 @@ func RunCheckHelper(
 	}
 	// Closing the directory, last, releases the operation's lock.
 	defer dir.Close()
-	op.operatorRoot = operatorRoot
+	// The helper protects its own private state, grant, operation storage
+	// and caches even when invoked directly without the server's exclusions.
+	op.proxyExclusions = append(spec.ProxyExclusions, operatorRoot, op.grantRoot,
+		filepath.Dir(filepath.Dir(op.dir)), op.moduleCacheDir, op.buildCacheDir)
 
 	ctx := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier(spec.TraceContext))
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGTERM)
@@ -697,7 +703,10 @@ func (op *checkOperation) openBuilderLive(project *os.Root, ready builderReadyCo
 // ctx ends, and waits for it to exit. The helper bounds every phase of its
 // own cleanup, so the wait ends once it has finished. A helper that ends
 // without a valid result is an error naming the operation's output.
-func (c *ControlPlane) startCheckHelper(ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation) (checkHelperResult, error) {
+func (c *ControlPlane) startCheckHelper(
+	ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation,
+) (checkHelperResult, error) {
+	spec.ProxyExclusions = checkProtectedDirs(c.protectedDirs, c.runsDir, c.initStageDir, c.buildCacheDir, c.verifier)
 	raw, err := json.Marshal(spec)
 	if err != nil {
 		return checkHelperResult{}, errors.Join(err, os.Remove(spec.Dir), lock.Close())
@@ -851,14 +860,15 @@ func (op *checkOperation) runGoContainer(
 	// Check physical paths immediately before Docker uses them, even if
 	// preparation or an earlier command in this operation took a long time.
 	if network == "bridge" {
-		env, proxies, err := dockerGoProxy(extraEnv, op.operatorRoot, op.grantRoot,
-			filepath.Dir(filepath.Dir(op.dir)), op.moduleCacheDir, op.buildCacheDir)
+		env, proxies, err := dockerGoProxy(extraEnv, op.proxyExclusions...)
 		if err == nil && len(proxies) > 0 {
 			err = checkProxyTargets(mounts)
 		}
 		if err != nil {
+			err = fmt.Errorf("%w. Correct the directory or restart the project server with a different GOPROXY, then retry", err)
+			fmt.Fprintln(op.out, err)
 			endCheckSpan(span, err)
-			return moduleOutcome{}, false, err
+			return moduleOutcome{}, false, genhighbay.MakeUnavailable(err)
 		}
 		mounts = append(mounts, proxies...)
 		extraEnv = env
