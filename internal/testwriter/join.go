@@ -463,7 +463,7 @@ func (w WorkingCopy) readUncommitted(ctx context.Context) ([]string, int, error)
 
 // uncommittedPaths returns every changed path with its original spelling.
 func (w WorkingCopy) uncommittedPaths(ctx context.Context) ([]string, error) {
-	out, err := w.git(ctx, w.dir, nil, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+	out, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("read the working copy's status: %w", err)
 	}

@@ -430,6 +430,7 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	adoptionTestGit(t, root, "add", "README.md")
 	staged := adoptionTestGit(t, root, "ls-files", "--stage")
 	cp := newControlPlane(t, opts)
+	cp.changesWait, cp.changesPoll = 400*time.Millisecond, 20*time.Millisecond
 	user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -445,8 +446,20 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
 	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 
+	// Unstaging changes readiness without changing a single working file.
+	unstage := func(name, version string) {
+		t.Helper()
+		adoptionTestGit(t, root, "rm", "--cached", "--", name)
+		changed, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: version})
+		require.NoError(t, err)
+		assert.NotEqual(t, version, changed.Version)
+		ready, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.Equal(t, changed.Version, ready.Version)
+		assert.Equal(t, genhighbay.WorkspaceNextAction("write_request"), ready.Adoption.NextAction)
+	}
+	unstage("README.md", view.Version)
 	// A working .gitmodules can hide the only staged entry from Git diffs.
-	adoptionTestGit(t, root, "rm", "--cached", "README.md")
 	writeTree(t, root, map[string]string{".gitmodules": "[submodule \"lib\"]\n path = lib\n ignore = all\n"})
 	adoptionTestGit(t, root, "update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",lib")
 	view, err = cp.GetWorkspace(user)
@@ -455,6 +468,7 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)
 	_, err = initInPlaceForTest(cp)
 	assert.ErrorContains(t, err, finding.Detail)
+	unstage("lib", view.Version)
 }
 
 // TestUnbornRepositoryKeepsTheUsersFirstCommit checks recovery when someone

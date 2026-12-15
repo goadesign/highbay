@@ -41,7 +41,7 @@ func (w WorkingCopy) classifyTesterUncommitted(
 	if err != nil {
 		return nil, false, false, err
 	}
-	out, err := w.git(ctx, w.dir, nil, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+	out, err := w.git(ctx, w.dir, nil, copyStatusArgs...)
 	if err != nil {
 		return nil, false, false, fmt.Errorf("read the working copy's status: %w", err)
 	}

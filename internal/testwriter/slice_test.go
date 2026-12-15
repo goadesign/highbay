@@ -332,6 +332,27 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/clients/correlator/mocks/mock_gen.go",
 	}, escapeDisallowed)
 
+	// The submodule's checkout can move without changing the parent index.
+	// Both the decision to check a working tree and its path check must see it.
+	wc, err := MakeCopy(t.Context(), repo, BuilderSlotRole(1), SliceBranch(2, "intake"), escapeTip)
+	require.NoError(t, err)
+	const library = "services/intake/lib"
+	runGit(t, wc.Dir(), "clone", "--quiet", "--local", "--no-checkout", repo, library)
+	submodule := filepath.Join(wc.Dir(), library)
+	runGit(t, submodule, "switch", "--detach", base)
+	facts, err := wc.Facts(t.Context())
+	require.NoError(t, err)
+	assert.Zero(t, facts.UncommittedCount)
+	runGit(t, submodule, "switch", "--detach", validTip)
+	facts, err = wc.Facts(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{library}, facts.Uncommitted)
+	assert.Equal(t, 1, facts.UncommittedCount)
+	changed, disallowed, err := CheckSliceWorkingTreePaths(t.Context(), repo, wc.Dir(), ".", escapeTip, importguard.HighbayServiceLocation("intake"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{library}, changed)
+	assert.Equal(t, []string{library}, disallowed)
+
 	// Working-tree check must inspect beyond CopyFacts's 5-entry cap, reject
 	// symlinks, and reject internal-client decoys before commit.
 	runGit(t, repo, "switch", "-c", "highbay/build-1-intake-dirty", base)

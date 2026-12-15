@@ -105,11 +105,15 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 
 	// Check working-tree dirtiness across the repository and specifically for
 	// an uncommitted or modified go.mod at the inspected directory.
-	statusOut, statusOK, err := gitStdout(ctx, gitRoot, limits.GitTimeout, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+	statusOut, statusOK, err := gitStdout(ctx, gitRoot, limits.GitTimeout, "status", "--porcelain", "-z",
+		"--no-renames", "--untracked-files=all", "--ignore-submodules=none")
 	if err != nil {
 		return gitSnapshot{}, err
 	}
-	if statusOK && len(statusOut) > 0 {
+	if !statusOK {
+		return gitSnapshot{}, fmt.Errorf("git status failed in %s, cannot determine whether the working tree is clean", gitRoot)
+	}
+	if len(statusOut) > 0 {
 		snap.Baseline.Dirty = true
 		for rec := range strings.SplitSeq(statusOut, "\x00") {
 			if len(rec) < 4 {

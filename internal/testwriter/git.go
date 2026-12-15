@@ -58,6 +58,10 @@ const (
 	maxGitStderr = 4 << 10
 )
 
+// copyStatusArgs lists each working-copy change separately, including both
+// ends of a rename and submodule edits hidden by the project's Git settings.
+var copyStatusArgs = []string{"status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none"}
+
 // gitFlags prevent optional read-side index refreshes and turn off what git
 // would otherwise run on the repository's or the
 // working copy's say: hooks (a repository's core.hooksPath may name a folder

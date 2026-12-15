@@ -141,11 +141,8 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 	}
 	migration := *feature.Delivery.Migration
 	cleanup := *migration.Cleanup
-	if err := c.requireMigrationCheckout(ctx, migration, cleanup.Base); err != nil {
+	if err := c.requireCleanCleanupBase(ctx, migration); err != nil {
 		return err
-	}
-	if err := checkMergeWorktree(ctx, migration.Repo); err != nil {
-		return genhighbay.MakeUnprocessable(err)
 	}
 	tip, err := cleanup.checkout(c.cards.dir, migration).checkedCommit(ctx, string(cleanup.Base))
 	if err != nil {
@@ -247,7 +244,7 @@ func (c *ControlPlane) applyLegacyCleanup(
 		return err
 	}
 	if expected != commit {
-		if err := c.fastForwardLegacyCleanup(ctx, migration, *cleanup, commit); err != nil {
+		if err := c.fastForwardLegacyCleanup(ctx, migration); err != nil {
 			return err
 		}
 	}
@@ -269,9 +266,9 @@ func (c *ControlPlane) applyLegacyCleanup(
 
 // fastForwardLegacyCleanup checks configured Git write behavior before the
 // last exact branch comparison and then applies only the verified commit.
-func (c *ControlPlane) fastForwardLegacyCleanup(
-	ctx context.Context, migration repositoryMigration, cleanup legacyCleanupRecord, commit genhighbay.RepositoryCommit,
-) error {
+func (c *ControlPlane) fastForwardLegacyCleanup(ctx context.Context, migration repositoryMigration) error {
+	cleanup := migration.Cleanup
+	commit := cleanup.Candidate.Commit
 	if err := checkMergeGitSettings(ctx, migration.Repo, []string{string(cleanup.Base), string(commit)}); err != nil {
 		return err
 	}
@@ -279,12 +276,26 @@ func (c *ControlPlane) fastForwardLegacyCleanup(
 	if err != nil {
 		return err
 	}
-	if err := c.requireMigrationCheckout(ctx, migration, cleanup.Base); err != nil {
+	if err := c.requireCleanCleanupBase(ctx, migration); err != nil {
 		return err
 	}
 	_, err = runMergeGit(ctx, migration.Repo, hooks, strings.TrimPrefix(migration.Ref, "refs/heads/"),
 		"merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", "--", string(commit))
 	return err
+}
+
+// requireCleanCleanupBase checks the target at approval and again just before
+// a fast-forward. Recovery after Git has advanced only needs the landed tip.
+func (c *ControlPlane) requireCleanCleanupBase(
+	ctx context.Context, migration repositoryMigration,
+) error {
+	if err := c.requireMigrationCheckout(ctx, migration, migration.Cleanup.Base); err != nil {
+		return err
+	}
+	if err := checkMergeWorktree(ctx, migration.Repo); err != nil {
+		return genhighbay.MakeUnprocessable(err)
+	}
+	return nil
 }
 
 // settleLegacyMergeError restores review when Git confirms the candidate did

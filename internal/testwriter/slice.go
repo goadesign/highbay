@@ -218,7 +218,7 @@ func CheckSliceWorkingTreePaths(
 	if err != nil {
 		return nil, nil, err
 	}
-	out, err := readGit(ctx, copyRoot, "status", "--porcelain=v1", "-z", "-uall")
+	out, err := readGit(ctx, copyRoot, copyStatusArgs...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("inspect working tree status: %w", err)
 	}
@@ -230,24 +230,11 @@ func CheckSliceWorkingTreePaths(
 	if err != nil {
 		return nil, nil, err
 	}
-	entries := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	var rawPaths []string
-	for i := 0; i < len(entries); i++ {
-		entry := entries[i]
+	for entry := range strings.SplitSeq(out, "\x00") {
 		if len(entry) < 4 {
 			continue
 		}
-		xy := entry[:2]
-		rawPaths = append(rawPaths, entry[3:])
-		if (xy[0] == 'R' || xy[0] == 'C') && i+1 < len(entries) {
-			i++
-			rawPaths = append(rawPaths, entries[i])
-		}
-	}
-	for _, repoRel := range rawPaths {
-		if repoRel == "" {
-			continue
-		}
+		repoRel := entry[3:]
 		modRel, inPrefix := stripRepoPrefix(repoRel, cleanPrefix)
 		if !inPrefix {
 			changed = append(changed, repoRel)

@@ -297,8 +297,21 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "verifying_story", saved.Delivery.Migration.Cleanup.State)
 	saved.Delivery.Migration.Cleanup.Candidate = &checkedCandidate
+	saved.Delivery.Migration.Cleanup.State = "merging"
 	require.NoError(t, cp.cards.replaceBriefManifest(saved))
 	cp.mu.Unlock()
+
+	// A pending cleanup must not advance over an unrelated tracked edit.
+	edited := filepath.Join(repo, "tools", "old.go")
+	const draft = "package tools\n// Local edit\n"
+	require.NoError(t, os.WriteFile(edited, []byte(draft), 0o600))
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "tools/old.go")
+	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	data, err := os.ReadFile(edited)
+	require.NoError(t, err)
+	assert.Equal(t, draft, string(data))
+	require.NoError(t, os.WriteFile(edited, []byte("package tools\n"), 0o600))
 
 	merged, err := cp.ApproveLegacyCleanup(user, approval)
 	require.NoError(t, err)
@@ -307,6 +320,21 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(repo, "cmd/old/main.go"))
 	assert.FileExists(t, filepath.Join(repo, "services/api/cmd/api/main.go"))
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
+
+	// If Git already moved, later edits cannot prevent recording that fact.
+	cp.mu.Lock()
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
+	require.NoError(t, os.WriteFile(edited, []byte(draft), 0o600))
+	cp.reconcileLegacyCleanupWrite(saved)
+	cp.mu.RLock()
+	recovered, err := cp.loadMigrationFeature(feature.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	assert.Equal(t, "merged", recovered.Delivery.Migration.Cleanup.State)
+	data, err = os.ReadFile(edited)
+	require.NoError(t, err)
+	assert.Equal(t, draft, string(data))
 
 	adoptionTestGit(t, repo, "switch", "different-branch")
 	settled, err := cp.SkipLegacyCleanup(user, skip)

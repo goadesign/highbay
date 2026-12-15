@@ -74,6 +74,24 @@ func TestInspectNewAndEmptyWorkspaces(t *testing.T) {
 		assert.True(t, insp.HasFinding(FindingUncommittedGoMod))
 		assert.True(t, insp.HasFinding(FindingUncommittedChanges))
 	})
+
+	t.Run("unreadable submodule cannot hide working changes", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{
+			".gitmodules": "[submodule \"lib\"]\n path = lib\n ignore = all\n",
+		})
+		initGitCommit(t, dir)
+		cmd := exec.CommandContext(t.Context(), "git", "-C", dir, "update-index", "--add",
+			"--cacheinfo", "160000,"+strings.Repeat("1", 40)+",lib")
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "%s", out)
+		writeFiles(t, dir, map[string]string{
+			"lib/.git": "gitdir: ../missing\n",
+			"go.mod":   "module example.com/fresh\n",
+		})
+		_, err = Inspect(t.Context(), dir)
+		require.ErrorContains(t, err, "git status")
+	})
 }
 
 func TestInspectNotGoAndCandidateModules(t *testing.T) {

@@ -388,7 +388,7 @@ func (c *ControlPlane) requireRepairProjectTip(
 
 // requireCleanRepairWorktree refuses local files the repair did not review.
 func requireCleanRepairWorktree(ctx context.Context, path string) error {
-	status, err := runGitRead(ctx, path, "status", "--porcelain", "-z", "--untracked-files=all")
+	status, err := readWorktreeStatus(ctx, path)
 	if err != nil {
 		return err
 	}

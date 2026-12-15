@@ -160,7 +160,7 @@ func (w isolatedWorktree) checkedCommit(ctx context.Context, base string) (genhi
 		return "", err
 	}
 	worktree := w.Directory
-	dirty, err := runGitRead(ctx, worktree, "status", "--porcelain", "-z", "--untracked-files=all")
+	dirty, err := readWorktreeStatus(ctx, worktree)
 	if err != nil {
 		return "", err
 	}

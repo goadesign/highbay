@@ -337,7 +337,7 @@ func finishCommittedStarter(ctx context.Context, repo, head string, pending exis
 	if err := checkMergeWorktree(ctx, repo); err != nil {
 		return genhighbay.MakeConflict(err)
 	}
-	dirty, err := runGitRead(ctx, repo, "status", "--porcelain", "-z", "--untracked-files=all")
+	dirty, err := readWorktreeStatus(ctx, repo)
 	if err != nil {
 		return err
 	}
