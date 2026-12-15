@@ -67,16 +67,23 @@ func (c *ControlPlane) GetSkepticAssignment(
 	defer span.End()
 	snap, err := c.waitForSkepticWork(ctx, principal)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, err
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return nil, cancelErr
 		}
 		return nil, recordBuildError(span, err, "derive skeptic work")
 	}
 	span.SetAttributes(attribute.String("highbay.work_state", snap.state()))
 	c.mu.RLock()
+	if err := ctx.Err(); err != nil {
+		c.mu.RUnlock()
+		return nil, err
+	}
 	outcome, err := c.buildSkepticOutcome(principal, snap)
 	c.mu.RUnlock()
 	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	outcome.Answers = c.drainPersonAnswers(ctx, span, principal)

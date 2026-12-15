@@ -1,9 +1,9 @@
 // Command archcheck enforces Highbay's structural Go and Goa design invariants
 // across handwritten sources: domain-noun Goa type and OneOf union names,
 // gen-prefixed aliases for generated packages, generated clients instead of
-// handwritten HTTP requests in domain packages, single-owner role attention
-// and landed-change reads in internal/controlplane, and the 1,000-line ceiling on
-// handwritten Go files.
+// handwritten HTTP requests in domain packages, single-owner role attention,
+// assignment delivery and landed-change reads in internal/controlplane, and the
+// 1,000-line ceiling on handwritten Go files.
 package main
 
 import (
@@ -120,6 +120,9 @@ func checkDir(root string) error {
 				if rel != "internal/controlplane/role_attention.go" {
 					checkSingleOwnerRoleAttention(fset, file, &findings)
 				}
+				if rel != "internal/controlplane/assignment_delivery.go" {
+					checkAssignmentDeliveryOwner(fset, file, &findings)
+				}
 				checkLandedChangeReaders(fset, file, &findings)
 			}
 			if strings.HasPrefix(rel, "internal/project/") {
@@ -133,6 +136,49 @@ func checkDir(root string) error {
 		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
 	}
 	return errors.Join(err, errors.Join(findings...))
+}
+
+// checkAssignmentDeliveryOwner prevents preparation and action handlers
+// from acknowledging work. They may reset or copy an existing marker.
+func checkAssignmentDeliveryOwner(fset *token.FileSet, file *ast.File, findings *[]error) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.AssignStmt:
+			if len(node.Lhs) != len(node.Rhs) {
+				break
+			}
+			for i, lhs := range node.Lhs {
+				if field, ok := lhs.(*ast.SelectorExpr); ok {
+					checkAssignmentMarker(fset, field.Sel, node.Rhs[i], findings)
+				}
+			}
+		case *ast.KeyValueExpr:
+			if field, ok := node.Key.(*ast.Ident); ok {
+				checkAssignmentMarker(fset, field, node.Value, findings)
+			}
+		}
+		return true
+	})
+}
+
+// checkAssignmentMarker identifies delivery writes, including a handle being
+// added to a closed Builder's recipient list.
+func checkAssignmentMarker(fset *token.FileSet, field *ast.Ident, rhs ast.Expr, findings *[]error) {
+	switch field.Name {
+	case "Read", "OutcomeRead", "TestWriterRead", "TestWriterOutcomeRead", "TerminalRead":
+		if value, ok := rhs.(*ast.Ident); ok && value.Name == "true" {
+			break
+		}
+		if call, ok := rhs.(*ast.CallExpr); ok {
+			if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "append" {
+				break
+			}
+		}
+		return
+	default:
+		return
+	}
+	*findings = append(*findings, fmt.Errorf("%s: assignment delivery is recorded only by assignment_delivery.go", fset.Position(field.Pos())))
 }
 
 // checkManagedSessionWriters restricts the CLI lifecycle writes to commands

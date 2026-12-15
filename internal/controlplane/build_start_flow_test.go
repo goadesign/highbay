@@ -363,10 +363,10 @@ func TestBuildWorkerStartFailureKeepsTheSavedTarget(t *testing.T) {
 	assert.Equal(t, result.Progress.Target, restarted.Target)
 }
 
-// TestStartBuildOwnsItsAcceptedLifetime drives the marking read of a saved build
-// while the client disconnects or the server stops after saving. Close drains
-// accepted preparation before stores close; reopening proves the interrupted
-// verdict and role mode persisted.
+// TestStartBuildOwnsItsAcceptedLifetime drives the read of a saved build
+// while the client disconnects or the server stops. The read returns the
+// caller's context error, while Close drains accepted preparation and a
+// later live read receives the material or the saved failure.
 func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 	t.Parallel()
 	for _, stopServer := range []bool{false, true} {
@@ -389,7 +389,8 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 			}}
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 
-			request, disconnect := context.WithCancel(asCaller("alice@example.com", CallerTestWriter))
+			writer := asCaller("alice@example.com", CallerTestWriter)
+			request, disconnect := context.WithCancel(writer)
 			defer disconnect()
 			type outcome struct {
 				result *genhighbay.TestWriterAssignmentOutcome
@@ -415,21 +416,26 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 			}
 			select {
 			case got := <-finished:
-				require.NoError(t, got.err)
-				if stopServer {
-					failure, ok := got.result.Work.AsCouldNotRun()
-					require.True(t, ok)
-					reopened := newBuildControlPlane(t, Options{CardsDir: cards})
-					persisted := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
-					saved, ok := persisted.TestWriter.Tests.AsCouldNotRun()
-					require.True(t, ok)
-					assert.Equal(t, saved.Reason, failure.Reason)
-					assert.Equal(t, saved.CheckedAt, failure.CheckedAt)
-				} else {
-					assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, got.result.Work.Kind())
-				}
+				require.ErrorIs(t, got.err, context.Canceled)
+				assert.Nil(t, got.result)
 			case <-time.After(3 * time.Second):
 				t.Fatal("accepted read did not drain")
+			}
+			if stopServer {
+				cp = newBuildControlPlane(t, Options{CardsDir: cards})
+			}
+			unread := mustOpenBuildFile(t, cp)
+			assert.False(t, unread.TestWriter.Read)
+			assert.False(t, unread.TestWriter.OutcomeRead)
+			recovered, err := cp.GetTestWriterAssignment(writer)
+			require.NoError(t, err)
+			if stopServer {
+				failure, ok := recovered.Work.AsCouldNotRun()
+				require.True(t, ok)
+				assert.Equal(t, unread.TestWriter.Reason, failure.Reason)
+				assert.Equal(t, verdictTime(unread.TestWriter.CheckedAt), failure.CheckedAt)
+			} else {
+				assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, recovered.Work.Kind())
 			}
 		})
 	}

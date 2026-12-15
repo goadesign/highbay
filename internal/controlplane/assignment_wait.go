@@ -79,6 +79,9 @@ func waitForOutcome[T any](
 	// unfinished ends the wait with the newest outcome derived, or fails
 	// when no derivation has finished yet.
 	unfinished := func(why string) (T, bool, error) {
+		if err := ctx.Err(); err != nil {
+			return value, false, err
+		}
 		if !have {
 			var none T
 			return none, false, errors.New("the assignment outcome could not be read: " + why + "; call again")
@@ -88,6 +91,9 @@ func waitForOutcome[T any](
 	for {
 		select {
 		case got := <-pending:
+			if err := ctx.Err(); err != nil {
+				return value, false, err
+			}
 			if got.err != nil {
 				return value, false, got.err
 			}
@@ -100,6 +106,9 @@ func waitForOutcome[T any](
 			}
 			pending, tick = nil, ticker.C
 		case <-tick:
+			if err := ctx.Err(); err != nil {
+				return value, false, err
+			}
 			pending, tick = start(), nil
 		case <-ctx.Done():
 			// The worker's client ended the call; nobody reads a result.

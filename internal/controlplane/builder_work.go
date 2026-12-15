@@ -72,8 +72,8 @@ func (c *ControlPlane) GetBuilderAssignment(ctx context.Context) (*genhighbay.Bu
 		func(work builderWorkSnapshot) bool { return !work.waiting() || work.answersPending },
 	)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, err
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return nil, cancelErr
 		}
 		return nil, recordBuildError(span, err, "read Builder work")
 	}
@@ -107,6 +107,14 @@ func (c *ControlPlane) builderWorkOnDisk(principal Principal) (builderWorkSnapsh
 	if err != nil {
 		return builderWorkSnapshot{}, err
 	}
+	return c.builderWorkForOwner(state, principal)
+}
+
+// builderWorkForOwner selects the authorized work from the same project
+// record a serving read can commit. The caller holds the card lock.
+func (c *ControlPlane) builderWorkForOwner(
+	state projectBuilds, principal Principal,
+) (builderWorkSnapshot, error) {
 	closed, err := c.lastBuilderClosure(state, principal)
 	if err != nil {
 		return builderWorkSnapshot{}, err
@@ -283,10 +291,16 @@ func (c *ControlPlane) builderAfterCheck(
 func (c *ControlPlane) serveBuilderWork(
 	ctx context.Context, principal Principal, work builderWorkSnapshot,
 ) (*genhighbay.BuilderAssignmentOutcome, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	switch work.kind {
 	case genhighbay.BuilderWorkKindAssigned, genhighbay.BuilderWorkKindRepair, genhighbay.BuilderWorkKindVerifyNow:
 		read, err := c.readBuilderAssignment(ctx, work.held.file)
 		if err != nil {
+			if cancelErr := ctx.Err(); cancelErr != nil {
+				return nil, cancelErr
+			}
 			if errors.Is(err, testwriter.ErrSliceReplayInterrupted) {
 				message := "Git stopped while Highbay prepared your working folder."
 				if errors.Is(err, context.DeadlineExceeded) {
@@ -308,10 +322,8 @@ func (c *ControlPlane) serveBuilderWork(
 		}
 		return builderOutcome(work, read.assignment), nil
 	case genhighbay.BuilderWorkKindDropped, genhighbay.BuilderWorkKindReplaced:
-		if !work.closure.read {
-			if err := c.markBuilderClosureRead(ctx, principal.CallerID, work.closure); err != nil {
-				return nil, err
-			}
+		if err := c.markBuilderClosureRead(ctx, principal, work); err != nil {
+			return nil, err
 		}
 	}
 	return builderOutcome(work, nil), nil
@@ -425,40 +437,45 @@ func (build *finishedBuild) builderClosureFor(handle string) builderClosure {
 		startedAt: build.StartedAt, read: slices.Contains(workers.Read, handle)}
 }
 
-// markBuilderClosureRead records delivery against the exact build that ended.
-// A caller whose context has ended is refused under the lock, before any
-// write, so it never marks a closure it did not stay to receive.
-func (c *ControlPlane) markBuilderClosureRead(ctx context.Context, handle string, closed builderClosure) error {
+// markBuilderClosureRead records the closure still owed to this Builder.
+// A superseding build can change the closure or the replacement named in the
+// reply, so the serving read validates both before recording delivery.
+func (c *ControlPlane) markBuilderClosureRead(
+	ctx context.Context, principal Principal, served builderWorkSnapshot,
+) error {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return err
-	}
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return err
 	}
-	if current := state.Current; current != nil && current.ChangeID == closed.changeID &&
-		current.StartedAt.Equal(closed.startedAt) && slices.Contains(builderHandles(*current), handle) {
-		if !slices.Contains(current.Builder.TerminalRead, handle) {
-			current.Builder.TerminalRead = append(current.Builder.TerminalRead, handle)
-			return c.cards.saveProjectBuilds(state)
-		}
-		return nil
+	latest, err := c.builderWorkForOwner(state, principal)
+	if err != nil {
+		return err
 	}
-	for _, build := range slices.Backward(state.Finished) {
-		if build.ChangeID == closed.changeID && build.StartedAt.Equal(closed.startedAt) &&
-			build.Builders != nil && slices.Contains(build.Builders.Handles, handle) {
-			if !slices.Contains(build.Builders.Read, handle) {
-				build.Builders.Read = append(build.Builders.Read, handle)
-				return c.cards.saveProjectBuilds(state)
-			}
-			break
+	closed := latest.closure
+	if latest.kind != served.kind || closed.changeID != served.closure.changeID ||
+		closed.revision != served.closure.revision || !closed.startedAt.Equal(served.closure.startedAt) ||
+		(latest.kind == genhighbay.BuilderWorkKindReplaced && !sameBuilderTarget(latest.held.file, served.held.file)) {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
+		return builderAssignmentChanged()
 	}
-	return nil
+	if current := state.Current; current != nil && current.StartedAt.Equal(closed.startedAt) &&
+		current.ChangeID == closed.changeID {
+		_, err = c.commitAssignmentDelivery(ctx, state, builderClosureDelivery{
+			read: &current.Builder.TerminalRead, handle: principal.CallerID,
+		})
+		return err
+	}
+	build := lastClosedBuilderBuild(state)
+	_, err = c.commitAssignmentDelivery(ctx, state, builderClosureDelivery{
+		read: &build.Builders.Read, handle: principal.CallerID,
+	})
+	return err
 }
 
 // builderAssignmentChanged tells the Builder to obtain its current assignment

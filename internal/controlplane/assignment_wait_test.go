@@ -351,20 +351,20 @@ func TestAssignmentWaitRefusesCancelledCaller(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 
-	// A waiter without the entry check races the ready result against
-	// ctx.Done, so repeat the pre-cancelled call: every iteration must
-	// refuse before deriving.
-	for range 25 {
+	// Wait for every goroutine started by the call. Checking the counter
+	// before a detached derivation gets scheduled could miss the mutation.
+	synctest.Test(t, func(t *testing.T) {
 		cancelled, cancel := context.WithCancel(t.Context())
 		cancel()
 		var reads atomic.Int32
 		_, readyHit, err := waitForOutcome(cancelled, cp,
 			func(context.Context) (string, error) { reads.Add(1); return "ready", nil },
 			func(string) bool { return true })
+		synctest.Wait()
 		require.ErrorIs(t, err, context.Canceled)
 		assert.False(t, readyHit)
 		assert.Zero(t, reads.Load(), "a pre-cancelled caller must not derive work")
-	}
+	})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -441,7 +441,7 @@ func TestCancelledBuilderReadNeverMarksClosureRead(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(builder)
 	cancel()
-	_, err = cp.serveBuilderWork(cancelled, principal, work)
+	err = cp.markBuilderClosureRead(cancelled, principal, work)
 	require.ErrorIs(t, err, context.Canceled)
 	after, err := cp.deriveBuilderWork(builder, principal)
 	require.NoError(t, err)
@@ -476,44 +476,6 @@ func TestCancelledTestWriterMaterialReadNeverMarksRead(t *testing.T) {
 	after, err := cp.deriveTestWriterWork(principal)
 	require.NoError(t, err)
 	require.False(t, after.cycle.read, "a cancelled material read marked the assignment read")
-}
-
-// TestCancelledBuilderMaterialReadNeverMarksRead proves the Builder's
-// material read records no delivery for a caller cancelled after its
-// join finished: the serving read parks on the server lock, the caller
-// goes away, and releasing the lock must not let the marking write land
-// for the gone caller.
-func TestCancelledBuilderMaterialReadNeverMarksRead(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	agreed := confirmAgreedTerms(t, cp, "chg")
-	saveAssignedBuildFixture(t, cp, agreed)
-	makeBuildFixtureBuilderCopy(t, cp)
-	principal := Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}
-	builder := WithPrincipal(t.Context(), principal)
-	work, err := cp.deriveBuilderWork(builder, principal)
-	require.NoError(t, err)
-	require.Equal(t, genhighbay.BuilderWorkKindAssigned, work.kind)
-	require.False(t, work.held.file.Builder.Read)
-
-	// Hold a read lock: the serving read passes its join under it and
-	// parks on the marking write lock. The copy is already joined, so
-	// the join only re-verifies it and the settle below is generous.
-	cp.mu.RLock()
-	live, cancel := context.WithCancel(builder)
-	done := make(chan error, 1)
-	go func() {
-		_, err := cp.serveBuilderWork(live, principal, work)
-		done <- err
-	}()
-	time.Sleep(500 * time.Millisecond)
-	cancel()
-	cp.mu.RUnlock()
-
-	require.ErrorIs(t, <-done, context.Canceled)
-	after, err := cp.deriveBuilderWork(builder, principal)
-	require.NoError(t, err)
-	require.False(t, after.held.file.Builder.Read, "a cancelled material read marked the assignment read")
 }
 
 // TestCancelledBuilderReadIsNotASpanFailure proves a gone Builder caller

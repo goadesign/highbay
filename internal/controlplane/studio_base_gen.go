@@ -92,7 +92,6 @@ func applyCommittedBaseGeneration(
 			} else {
 				target := nextGen
 				sl.PendingBaseGen = &target
-				sl.Read = false
 			}
 		case "checked":
 			outcome, ok := transplanted[sl.ServiceKey]

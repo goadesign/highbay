@@ -3731,8 +3731,10 @@ Builder's `ask_person` questions ride in `answers` on every outcome,
 oldest first and empty when none await delivery; an arriving answer ends
 the wait with the outcome unchanged.
 
-An actionable response joins the working copy to the assigned branch and
-marks that assignment read. Use the returned `working_folder`, `branch` and
+Highbay joins the working copy to the assigned branch and marks the assignment
+read when the reply is ready and the Builder's call is still open. If the
+call ends before that point, the next read can still receive the assignment
+and any pending repair notice. Use the returned `working_folder`, `branch` and
 `base_commit`. Work only in that copy and run Go commands with `GOWORK=off`.
 The assignment includes the saved answers, examples, preserved behaviors,
 and the status of the written tests.
@@ -3827,14 +3829,16 @@ earlier `highbay/tests-<k>` branch onto that earlier branch). The Tester
 writes the tests in `eval/` of `working_folder`, checks them with
 `go build ./...` in `eval/`, which names any required method still missing,
 and then reports. It leaves the Story table, `eval/design/story_tests.go`,
-as it is: Highbay writes it from the agreed Story and generates `eval/gen/` when
-`get_test_writer_assignment` marks an assigned build's assignment read, and
-again at each report. After changing the test module's design, the Tester
+as it is: Highbay writes it from the agreed Story and generates `eval/gen/`
+while preparing the first assignment read and again at each report.
+After changing the test module's design, the Tester
 reports, and Highbay generates the module again; it can also run `highbay gen
 -dir eval` in `working_folder` first, which writes the same files (see [the
 system's test module](#system-test-module)).
-Reading an outcome that carries material, or a verdict, marks that cycle
-read. `get_test_writer_assignment` refuses only when the material steps
+Highbay marks the cycle read when its material or verdict is ready and the
+call is still open. If the Tester disconnects during preparation, Highbay
+can finish preparing the copy and save the verdict. The next read can still
+receive that result. `get_test_writer_assignment` refuses when the material steps
 fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
 `working_folder_missing` (`409`). No work, a dropped build and a replaced
 cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
