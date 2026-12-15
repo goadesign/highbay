@@ -1908,14 +1908,17 @@ async function runFirstBriefScenario(dt, input, facts) {
   // own settings decide the rest) and reads ...skipped while skipping is on.
   const permissionSummaryOf = `document.querySelector(".model-launch")?.textContent ?? ""`;
   const captureLaunchPermissions = async (name) => {
+    // Captures are local evidence only; in CI (no capture directory) this is
+    // a no-op so the scenario pays no viewport or theme switching for them.
+    if (!input.capture_directory) return;
+    const priorTheme = await evaluate(tab, "matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'");
     await captureBriefScreens(tab, input.capture_directory, name);
     await setViewport(tab, 390, 844, true);
     for (const theme of ["light", "dark"]) {
       await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
-      if (input.capture_directory) {
-        await captureScreenshot(tab, input.capture_directory + "/" + name + "-phone390-" + theme + ".png");
-      }
+      await captureScreenshot(tab, input.capture_directory + "/" + name + "-phone390-" + theme + ".png");
     }
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: priorTheme }] }, tab.sessionId);
     await setViewport(tab, 1440, 900);
   };
   if (await evaluate(tab, `${launchPermissions}.checked`)) {
