@@ -364,6 +364,12 @@ function findOperations(openApi, refs) {
       result = tsName(component);
       refs.add(component);
     }
+    // Older tabs validate a closed session body. The project identifier
+    // travels in a response header so those tabs can still detect updates.
+    const draftScope = response.headers?.["Highbay-Draft-Scope"]?.schema;
+    if (result === "BrowserSession" && (draftScope?.type !== "string" || !draftScope.pattern)) {
+      throw new Error(`${id} must return the draft scope header and its validation pattern`);
+    }
     const failures = [];
     const failureRefs = new Set();
     for (const [code, failure] of Object.entries(op.responses)) {
@@ -381,7 +387,7 @@ function findOperations(openApi, refs) {
       }
     }
     for (const component of failureRefs) refs.add(component);
-    return { id, name, route, method, params, body, success: Number(status), result, failures, failureRefs };
+    return { id, name, route, method, params, body, success: Number(status), result, draftScope, failures, failureRefs };
   });
 }
 
@@ -553,6 +559,12 @@ export function generateTypesModule(openApi) {
       }
     }
   }
+  // Both session operations return the same typed result to the workspace.
+  const scopePatterns = new Set(operations.filter((op) => op.result === "BrowserSession").map((op) => op.draftScope.pattern));
+  if (scopePatterns.size !== 1) throw new Error("Browser session operations disagree about the draft scope");
+  const [scopePattern] = scopePatterns;
+  defs.BrowserSession.properties.draft_scope = { type: "string" };
+  defs.BrowserSession.required = [...defs.BrowserSession.required, "draft_scope"];
   const defNames = Object.keys(defs).sort();
   const results = [
     ...new Set([
@@ -626,6 +638,8 @@ export interface Route<K extends OperationName> {
   success: number;
   // encode builds the operation's address and body from its request.
   encode: (request: Operations[K]["request"]) => EncodedRequest;
+  // readHeaders joins declared response headers to the body before validation.
+  readHeaders?: (headers: Headers, body: unknown) => unknown;
   // decode reports whether a parsed answer is the operation's result.
   decode: (value: unknown) => value is Operations[K]["result"];
   // decodeFailure validates a failure body against its declared HTTP status.
@@ -648,12 +662,20 @@ ${operations.map((op) => failureDecoderSource(op, "Operations")).join("\n\n")}
 
 ${wsOperations.map((op) => failureDecoderSource(op, "WebSocketOperations")).join("\n\n")}
 
+// readSessionHeaders accepts a draft scope only from the server's header.
+function readSessionHeaders(headers: Headers, body: unknown): unknown {
+  if (!isPlainObject(body) || "draft_scope" in body) return undefined;
+  const scope = headers.get("Highbay-Draft-Scope");
+  if (scope === null || !new RegExp(${JSON.stringify(scopePattern)}).test(scope)) return undefined;
+  return { ...body, draft_scope: scope };
+}
+
 // ROUTES addresses every operation the page sends.
 export const ROUTES: { [K in OperationName]: Route<K> } = {
 ${operations
   .map(
     (op) =>
-      `  ${op.name}: { method: ${JSON.stringify(op.method)}, success: ${op.success}, encode: encode${pascal(op.name)}, decode: ${op.result === null ? "isNoContent" : `is${op.result}`}, decodeFailure: decode${pascal(op.name)}Failure },`
+      `  ${op.name}: { method: ${JSON.stringify(op.method)}, success: ${op.success}, encode: encode${pascal(op.name)}, ${op.result === "BrowserSession" ? "readHeaders: readSessionHeaders, " : ""}decode: ${op.result === null ? "isNoContent" : `is${op.result}`}, decodeFailure: decode${pascal(op.name)}Failure },`
   )
   .join("\n")}
 };

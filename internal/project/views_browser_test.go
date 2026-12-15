@@ -182,13 +182,13 @@ type (
 		ViewportWidth       int `json:"viewport_width"`
 	}
 
-	// linkRecoveryFacts covers native reloads and deferred same-tab link recovery.
+	// linkRecoveryFacts covers native reloads and same-project credential changes.
 	linkRecoveryFacts struct {
 		CleanReload      bool              `json:"clean_reload"`
 		CleanRequests    []observedRequest `json:"clean_requests"`
-		Deferred         bool              `json:"deferred"`
+		Rotated          bool              `json:"rotated"`
 		DraftPreserved   bool              `json:"draft_preserved"`
-		NoEarlyExchange  bool              `json:"no_early_exchange"`
+		NoSubmission     bool              `json:"no_submission"`
 		ResolvedReload   bool              `json:"resolved_reload"`
 		ResolvedRequests []observedRequest `json:"resolved_requests"`
 		UsedLinkReported bool              `json:"used_link_reported"`
@@ -825,7 +825,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 // checkViewsSessionInBrowser verifies link exchange, Sec-Fetch-Site wire marks,
 // zero cookies, CSP enforcement, framing refusal, cross-origin refusal, a
 // change opened from Designing without horizontal scroll, responsive widths
-// down to 320px, live reload, restart sign-out, and deferred #link= reload.
+// down to 320px, live reload, restart sign-out, and draft recovery across fresh links.
 func checkViewsSessionInBrowser(t *testing.T) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
@@ -850,6 +850,29 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	changeIDs := []string{target.ChangeID, invoices.ChangeID, shipment.ChangeID, detail.ChangeID}
 	link, err := vp.link()
 	require.NoError(t, err)
+
+	// A different project can later claim the same address and directory name.
+	// Switching the handler keeps the browser origin and stored drafts intact.
+	replacement := &viewsProject{state: testState(t)}
+	replacement.state.Record.Port = vp.state.Record.Port
+	replacement.state.Record.Directory = filepath.Join(t.TempDir(), filepath.Base(vp.state.Record.Directory))
+	require.NoError(t, os.Mkdir(replacement.state.Record.Directory, 0o700))
+	require.NoError(t, replacement.restart())
+	t.Cleanup(func() { assert.NoError(t, replacement.cp.Load().Close()) })
+	first, err := replacement.link()
+	require.NoError(t, err)
+	second, err := replacement.link()
+	require.NoError(t, err)
+	original := vp.handler.Load()
+	var switcher http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/replace-project" {
+			vp.handler.Store(replacement.handler.Load())
+			assert.NoError(t, json.NewEncoder(w).Encode([]string{first, second}))
+			return
+		}
+		(*original).ServeHTTP(w, r)
+	})
+	vp.handler.Store(&switcher)
 
 	other := startOtherOrigin(t, origin+"/views")
 	browser := startBrowser(t, executable, t.TempDir())
@@ -976,12 +999,12 @@ func checkViewsSessionInBrowser(t *testing.T) {
 		assert.JSONEq(t, strconv.Itoa(http.StatusUnauthorized), string(facts.Reload.DataRequestStatus))
 	})
 
-	t.Run("deferred same-tab links preserve edits until resolved", func(t *testing.T) {
+	t.Run("same-project links rotate the session and keep unsent edits", func(t *testing.T) {
 		got := facts.LinkRecovery
 		assert.True(t, got.CleanReload)
-		assert.True(t, got.Deferred)
+		assert.True(t, got.Rotated)
 		assert.True(t, got.DraftPreserved)
-		assert.True(t, got.NoEarlyExchange)
+		assert.True(t, got.NoSubmission)
 		assert.True(t, got.ResolvedReload)
 		assert.True(t, got.UsedLinkReported)
 	})

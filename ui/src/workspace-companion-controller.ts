@@ -4,10 +4,11 @@ import type {
   LiveTargetStatus, ModelConnection, Operations, StudioSnapshot, TraceSpan,
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
-import { saveStoredValue, storedValue } from "./browser-storage";
+import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 
 export interface CompanionControllerHost {
+  draftScope: string;
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
   render: () => void;
@@ -85,11 +86,6 @@ export function createCompanionController(host: CompanionControllerHost) {
     host.render();
   }
 
-  function discardDesignNote() {
-    if (state.designNote !== null) saveStoredValue(state.designNote.key, null);
-    state.designNote = null;
-  }
-
   // refreshLiveTrial reads the observed live target and saved model config only
   // when the Validate "Try it live" tab is active; it never starts a server and
   // keeps prior action errors separate from read errors.
@@ -158,7 +154,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   function openDesignNote(changeID: string, subject: string, context: DesignNoteContext = { kind: "correction" }) {
-    const key = "highbay.design-note:" + (context.kind === "walk"
+    const key = draftKey(host.draftScope, "design-note:") + (context.kind === "walk"
       ? context.location
       : (context.kind === "inspection" ? context.location : changeID) + ":" + subject);
     state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context };
@@ -241,7 +237,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   function requestDesignAction(changeID: string, revision: string, action: "undo" | "restore", target: string) {
-    const retryKey = "highbay.design-action:" + JSON.stringify([changeID, revision, action, target]);
+    const retryKey = draftKey(host.draftScope, "design-action:") + JSON.stringify([changeID, revision, action, target]);
     const idempotencyKey = storedValue(retryKey) ?? crypto.randomUUID();
     saveStoredValue(retryKey, idempotencyKey);
     if (action === "undo") {
@@ -274,7 +270,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   function diagramLayoutKey(viewKey: string): string {
-    return "highbay.diagram-layout:" + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
+    return draftKey(host.draftScope, "diagram-layout:") + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
   }
 
   function diagramLayoutDraft(viewKey: string): string | null {
@@ -355,7 +351,6 @@ export function createCompanionController(host: CompanionControllerHost) {
   return {
     state,
     resetSession,
-    discardDesignNote,
     trialDraftFor,
     setTrialDraft,
     refreshLiveTrial,

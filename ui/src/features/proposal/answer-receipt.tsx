@@ -87,6 +87,7 @@ export function savedReceiptChoices(
 }
 
 interface AnswerReceiptProps {
+  draftScope: string;
   changeID: string;
   update?: DesignUpdate;
   choices: readonly ReceiptChoice[];
@@ -102,7 +103,7 @@ interface AnswerReceiptProps {
 
 // AnswerReceipt shows accepted words and results after the question is sent.
 export function AnswerReceipt({
-  changeID, update, choices, compact, disabled, editing, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
+  draftScope, changeID, update, choices, compact, disabled, editing, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
 }: AnswerReceiptProps) {
   const narrow = useNarrowViewport();
   const [draft, setDraft] = useState<{
@@ -165,7 +166,7 @@ export function AnswerReceipt({
       ) : null}
       <ul>
         {choices.map((choice) => {
-          const storage = proposalDecisionStorageKey(changeID, choice.seenRevision, choice.key, choice.updateID);
+          const storage = proposalDecisionStorageKey(draftScope, changeID, choice.seenRevision, choice.key, choice.updateID);
           const words = choice.updateID === undefined || choice.removal ? "" : readProposalAnswer(storage).words;
           const reserveAction = !compact && choice.updateID !== undefined &&
             (waiting || applied !== undefined) && words === "";

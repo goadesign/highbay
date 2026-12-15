@@ -19,3 +19,9 @@ export function saveStoredValue(key: string, value: string | null): void {
     // The tab can continue using its current value if persistence fails.
   }
 }
+
+// draftKey keeps browser drafts separate even when a new project reuses the
+// same address. Every owner captures the authenticated scope when it opens.
+export function draftKey(scope: string, name: string): string {
+  return `highbay.${scope}.${name}`;
+}

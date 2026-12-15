@@ -95,9 +95,17 @@ const inputFile = page.$('.workspace-channel input[type="file"]');
 Object.defineProperty(inputFile, "files", { value: [new page.win.File(["retry interval"], attachment, { type: "text/plain" })] });
 inputFile.dispatchEvent(new page.win.Event("change", { bubbles: true }));
 await until(() => page.text(".workspace-channel .brief-files").includes(attachment), "the draft did not attach the file");
+const reads = page.sent("GET", "/workspace/overview").length;
+page.win.location.hash = "link=" + input.link + "-message";
+await until(() => page.sent("POST", "/project/browser-session").filter(({ status }) => status === 201).length === 1 &&
+  page.sent("GET", "/workspace/overview").slice(reads).some(({ status }) => status === 200) && composer(page)?.readOnly === false,
+  "the new link did not open over the channel draft");
+expect(composer(page).value === "Retry the receipt after an hour." && page.text(recipient).trim() === "To: Tester" &&
+  page.text(".workspace-channel .brief-files").includes(attachment) && page.sent("POST", "/team/messages").length === 0,
+  "the new link sent or replaced the channel draft");
 const send = { key: "POST /team/messages" };
 await control(origin, "hold", send);
-restored.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+composer(page).dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 await control(origin, "wait-held", send);
 const request = page.sent("POST", "/team/messages")[0];
 expect(request.body.to === "test_writer" && request.body.reply_to === undefined

@@ -13,20 +13,26 @@ export interface SessionControllerHost {
   refresh: () => Promise<boolean>;
   follow: () => void;
   abortFollow: () => void;
-  hasExistingWorkspace: () => boolean;
-  setReconnecting: (value: boolean) => void;
+  pauseDocumentSaves: () => void;
   onSessionChanged: () => void;
   onInitialRefreshSucceeded: () => Promise<void>;
 }
 
-export function createSessionController(host: SessionControllerHost) {
+// A page owns one project for its whole lifetime. Only a successful session
+// read can create its draft readers, and a second project opens in a new tab.
+export function createSessionController(
+  renderSignedOut: () => void,
+  openWorkspace: (draftScope: string) => SessionControllerHost,
+) {
+  let host: SessionControllerHost | undefined;
   let linkRead = 0;
+  let exchanging = false;
   const state = {
     session: null as BrowserSession | null,
     status: "starting" as SessionStatus,
     signedOut: { reason: "no-link" as SignedOutReason, message: "" },
-    pendingLink: null as string | null,
-    openingPendingLink: false,
+    otherProject: null as { session: BrowserSession; previous: string | null } | null,
+    openFailed: false,
     replacementLinkRejected: false,
     updateStatus: null as UpdateStatusResult | null,
     updateProgress: null as UpdateProgress | null,
@@ -55,94 +61,155 @@ export function createSessionController(host: SessionControllerHost) {
     const outcome = await send(sentSession?.session ?? null, op, payload, signal);
     if (!outcome.ok && outcome.kind === "session" && state.session === sentSession) {
       if (storedValue(sessionKey) === sentSession?.session) saveStoredValue(sessionKey, null);
-      host.abortFollow();
+      host?.abortFollow();
       state.status = "ended";
-      host.render();
+      host?.pauseDocumentSaves();
+      host?.render();
+      void resumeFromStorage();
     }
     return outcome;
   }
 
   async function probe() {
+    if (state.status === "ended") return resumeFromStorage();
     if (state.session === null || state.status !== "active") return;
+    const session = state.session;
     const observed = await request("get_browser_session", {});
-    if (!observed.ok) return;
+    if (!observed.ok || state.session !== session) return;
     state.buildChanged = observed.result.ui_build !== state.session.ui_build;
     if (observed.result.version.replace(/^v/, "") === state.updateStatus?.latest_version.replace(/^v/, "")) {
       state.updateStatus = null;
     }
-    host.render();
+    host?.render();
   }
 
-  // signIn keeps the current session and drafts until a replacement link is accepted.
-  async function signIn(link: string | null, discardAfterExchange?: () => void) {
-    const confirmed = discardAfterExchange !== undefined;
-    if (confirmed && (state.openingPendingLink || state.pendingLink !== link)) return;
+  // Only the latest link may replace this tab's credential. Keep the old
+  // workspace live until the server tells us which project owns the new one.
+  async function signIn(link: string | null) {
     const read = ++linkRead;
-    state.openingPendingLink = confirmed;
-    state.replacementLinkRejected = false;
-    if (confirmed) host.render();
+    host?.pauseDocumentSaves();
+    dismissLink();
+    exchanging = link !== null;
     const stored = storedValue(sessionKey);
     if (link === null && stored === null) {
       state.status = "signed-out";
-      host.render();
+      renderSignedOut();
       return;
     }
     const result = link === null
       ? await send(stored, "get_browser_session", {})
       : await send(null, "exchange_browser_link", { link });
     if (read !== linkRead) return;
-    state.openingPendingLink = false;
-    if (confirmed) {
-      if (state.pendingLink !== link) {
-        host.render();
-        return;
-      }
-      state.pendingLink = null;
-    }
+    exchanging = false;
     if (!result.ok) {
-      if (link !== null && state.session !== null) {
+      if (host !== undefined) {
         state.replacementLinkRejected = true;
         host.render();
         return;
       }
-      if (result.kind === "session" && stored === storedValue(sessionKey)) saveStoredValue(sessionKey, null);
+      if (link === null && result.kind === "session" && stored === storedValue(sessionKey)) saveStoredValue(sessionKey, null);
       state.status = "signed-out";
       state.signedOut = {
         reason: result.kind === "session" ? "no-link" : result.status === 422 ? "link-used" : "link-failed",
         message: result.message,
       };
-      host.render();
+      renderSignedOut();
       return;
     }
-    discardAfterExchange?.();
-    if (state.session?.session !== result.result.session) {
-      host.onSessionChanged();
+
+    const session = result.result;
+    if (state.session !== null && session.draft_scope !== state.session.draft_scope) {
+      state.otherProject = { session, previous: stored };
+      host?.render();
+      return;
     }
-    state.session = result.result;
-    saveStoredValue(sessionKey, state.session.session);
+    const remembered = storedValue(sessionKey);
+    if (link !== null && (remembered === stored || remembered === null)) saveStoredValue(sessionKey, session.session);
+    await activate(session, link !== null);
+  }
+
+  // A fresh link may open in another tab while this one still holds Files.
+  // Revalidate its credential before letting this project resume editing.
+  async function resumeFromStorage() {
+    if (state.status !== "ended" || exchanging || state.otherProject !== null) return;
+    const stored = storedValue(sessionKey);
+    if (stored === null || stored === state.session?.session) return;
+    const read = ++linkRead;
+    const result = await send(stored, "get_browser_session", {});
+    if (read !== linkRead || stored !== storedValue(sessionKey) || !result.ok ||
+      result.result.draft_scope !== state.session?.draft_scope) return;
+    state.replacementLinkRejected = false;
+    await activate(result.result, true);
+  }
+
+  async function activate(session: BrowserSession, freshLink: boolean) {
+    state.session = session;
     state.status = "active";
-    host.setReconnecting(host.hasExistingWorkspace());
-    if (/^v?\d+\.\d+\.\d+$/.test(state.session.version)) {
+    state.updateProgress = null;
+    state.updateStatus = null;
+    if (host === undefined) {
+      host = openWorkspace(session.draft_scope);
+      if (freshLink) host.pauseDocumentSaves();
+    } else host.onSessionChanged();
+    if (/^v?\d+\.\d+\.\d+$/.test(session.version)) {
       void request("get_update_status", {}).then((out) => {
+        if (state.session !== session) return;
         if (out.ok && out.result.update_available) state.updateStatus = out.result;
-        host.render();
+        host?.render();
       });
     }
-    if (await host.refresh()) await host.onInitialRefreshSucceeded();
+    if (await host.refresh() && state.session === session) await host.onInitialRefreshSucceeded();
+    if (state.session !== session) return;
     host.render();
     host.follow();
   }
 
+  function dismissLink() {
+    state.otherProject = null;
+    state.openFailed = false;
+    state.replacementLinkRejected = false;
+    host?.render();
+  }
+
+  // Open a blank tab first so a blocked popup cannot replace the remembered
+  // session. Sever its opener before visiting the data-free workspace page.
+  function openOtherProject() {
+    const other = state.otherProject;
+    if (other === null) return;
+    const stored = storedValue(sessionKey);
+    let tab: Window | null = null;
+    try {
+      if (stored === other.previous || stored === null) tab = window.open("about:blank", "_blank");
+      if (tab !== null) {
+        tab.opener = null;
+        saveStoredValue(sessionKey, other.session.session);
+        if (storedValue(sessionKey) === other.session.session) {
+          tab.location.replace("/views");
+          dismissLink();
+          return;
+        }
+      }
+    } catch {
+      if (storedValue(sessionKey) === other.session.session) saveStoredValue(sessionKey, stored);
+    }
+    tab?.close();
+    state.openFailed = true;
+    host?.render();
+  }
+
   async function checkUpdate(target: string) {
+    if (host === undefined) return;
     state.updateProgress = { kind: "restarting", targetVersion: target };
     host.abortFollow();
     host.render();
+    const session = state.session;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), updateDeadlineMS);
     try {
       while (!controller.signal.aborted && state.status === "active") {
         const result = await request("get_browser_session", {}, controller.signal);
-        if (result.ok && result.result.version.replace(/^v/, "") === target.replace(/^v/, "")) {
+        if (state.session !== session) return;
+        if (result.ok && result.result.draft_scope === session?.draft_scope && result.result.version.replace(/^v/, "") === target.replace(/^v/, "")) {
           state.buildChanged = result.result.ui_build !== state.session?.ui_build;
           state.session = result.result;
           state.updateStatus = null;
@@ -167,11 +234,13 @@ export function createSessionController(host: SessionControllerHost) {
   }
 
   async function installUpdate() {
-    if (state.updateStatus === null) return;
+    if (state.updateStatus === null || host === undefined) return;
     const target = state.updateStatus.latest_version;
     state.updateProgress = { kind: "installing", targetVersion: target };
     host.render();
+    const session = state.session;
     const result = await request("apply_update", { version: target });
+    if (state.session !== session) return;
     if (result.ok) await checkUpdate(result.result.version);
     else {
       state.updateProgress = result.status === 409
@@ -194,6 +263,9 @@ export function createSessionController(host: SessionControllerHost) {
     request,
     probe,
     signIn,
+    resumeFromStorage,
+    dismissLink,
+    openOtherProject,
     checkUpdate,
     installUpdate,
     reloadPage,

@@ -1,6 +1,6 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
 import type { QuestionDraft } from "./ui";
-import { saveStoredValue, storedValue } from "./browser-storage";
+import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
@@ -11,9 +11,6 @@ import type {
 } from "./types";
 
 export const sessionKey = "highbay.session";
-export const channelDraftKey = "highbay.channel-draft";
-export const channelReplyKey = "highbay.channel-reply";
-export const channelRecipientKey = "highbay.channel-recipient";
 export const activityPreferenceKey = "highbay.activity-panel";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
@@ -199,6 +196,7 @@ export function* savedUpdateAnswers(update: DesignUpdate) {
 // proposalDecisionStorageKey ties unfinished answers to one exact change,
 // revision, decision, and the addressed update when changing a saved answer.
 export function proposalDecisionStorageKey(
+  draftScope: string,
   changeID: string,
   revision: string | undefined,
   decisionKey: string,
@@ -206,23 +204,24 @@ export function proposalDecisionStorageKey(
 ): string {
   const parts = [changeID, revision, decisionKey];
   if (updateID !== undefined) parts.push(updateID);
-  return "highbay.proposal-answer:" + JSON.stringify(parts);
+  return draftKey(draftScope, "proposal-answer:") + JSON.stringify(parts);
 }
 
 // proposalAnswerKey ties unfinished answers to the exact question the person saw.
-export function proposalAnswerKey(address: WorkspaceAddress): string | null {
+export function proposalAnswerKey(draftScope: string, address: WorkspaceAddress): string | null {
   if (address.kind !== "change" || address.proposal?.decision === undefined) return null;
-  return proposalDecisionStorageKey(address.id, address.proposal.revision, address.proposal.decision);
+  return proposalDecisionStorageKey(draftScope, address.id, address.proposal.revision, address.proposal.decision);
 }
 
 // readProposalRevisionDrafts scans stored unfinished answers for (changeID, revision)
 // so inline DecisionStepper drafts survive background revisions and reload recovery.
 export function readProposalRevisionDrafts(
+  draftScope: string,
   changeID: string,
   revision: string | undefined,
   updateID?: string,
 ): ProposalAnswerDraft[] {
-  return revision === undefined ? [] : readProposalDrafts(changeID, revision)
+  return revision === undefined ? [] : readProposalDrafts(draftScope, changeID, revision)
     .filter((draft) => draft.updateID === undefined || draft.updateID === updateID);
 }
 
@@ -237,14 +236,14 @@ export interface ProposalAnswerDraft extends QuestionDraft {
 
 // carryProposalDrafts opens earlier unsent answers on the latest proposal.
 // If the person has distinct drafts for one question, keep each in its own version.
-function carryProposalDrafts(changeID: string, revision: string): Set<string> {
-  const drafts = readProposalDrafts(changeID).filter((draft) => draft.updateID === undefined);
+function carryProposalDrafts(draftScope: string, changeID: string, revision: string): Set<string> {
+  const drafts = readProposalDrafts(draftScope, changeID).filter((draft) => draft.updateID === undefined);
   const moved = new Set<string>();
   const counts = new Map<string, number>();
   for (const { decisionKey } of drafts) counts.set(decisionKey, (counts.get(decisionKey) ?? 0) + 1);
   for (const draft of drafts) {
     if (draft.revision === revision || counts.get(draft.decisionKey) !== 1) continue;
-    const nextKey = proposalDecisionStorageKey(changeID, revision, draft.decisionKey);
+    const nextKey = proposalDecisionStorageKey(draftScope, changeID, revision, draft.decisionKey);
     const stored = storedValue(draft.key);
     if (stored === null || storedValue(nextKey) !== null) continue;
     saveStoredValue(nextKey, stored);
@@ -257,16 +256,17 @@ function carryProposalDrafts(changeID: string, revision: string): Set<string> {
 }
 
 // readProposalDrafts verifies cached question addresses before exposing their words.
-function readProposalDrafts(changeID: string, revision?: string): ProposalAnswerDraft[] {
+function readProposalDrafts(draftScope: string, changeID: string, revision?: string): ProposalAnswerDraft[] {
   const scope = revision === undefined ? [changeID] : [changeID, revision];
-  const prefix = "highbay.proposal-answer:" + JSON.stringify(scope).slice(0, -1) + ",";
+  const answers = draftKey(draftScope, "proposal-answer:");
+  const prefix = answers + JSON.stringify(scope).slice(0, -1) + ",";
   const found: ProposalAnswerDraft[] = [];
   try {
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (key === null || !key.startsWith(prefix)) continue;
-      const parts: unknown = JSON.parse(key.slice("highbay.proposal-answer:".length));
+      const parts: unknown = JSON.parse(key.slice(answers.length));
       if (!Array.isArray(parts) || (parts.length !== 3 && parts.length !== 4) ||
         typeof parts[1] !== "string" || typeof parts[2] !== "string" ||
         (parts.length === 4 && typeof parts[3] !== "string")) continue;
@@ -284,53 +284,38 @@ function readProposalDrafts(changeID: string, revision?: string): ProposalAnswer
   return found;
 }
 
-// clearProposalRevisionDrafts removes all stored staged answers for one revision.
-export function clearProposalRevisionDrafts(changeID: string, revision: string | undefined) {
-  if (revision === undefined) return;
-  const prefix = "highbay.proposal-answer:" + JSON.stringify([changeID, revision]).slice(0, -1) + ",";
-  try {
-    const storage = window.localStorage;
-    const keys: string[] = [];
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
-      if (key !== null && key.startsWith(prefix)) keys.push(key);
-    }
-    for (const key of keys) storage.removeItem(key);
-  } catch {
-    // Storage access is optional.
-  }
-}
-
 // hasUnsentProposalDraft reports whether the focused question or any inline
 // stepper question on the viewed proposal revision holds an unsaved draft.
 export function hasUnsentProposalDraft(
+  draftScope: string,
   address: WorkspaceAddress,
   inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
 ): boolean {
-  const key = proposalAnswerKey(address);
+  const key = proposalAnswerKey(draftScope, address);
   if (key !== null) {
     const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
     if (draft.choice !== "" || draft.words !== "") return true;
   }
   return address.kind === "change" && address.proposal !== undefined &&
-    readProposalRevisionDrafts(address.id, address.proposal.revision,
+    readProposalRevisionDrafts(draftScope, address.id, address.proposal.revision,
       address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
 }
 
 // unsentProposalDraftText returns the focused question's draft text or any
 // staged inline stepper answers for the current change revision.
 export function unsentProposalDraftText(
+  draftScope: string,
   address: WorkspaceAddress,
   inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
 ): string {
-  const key = proposalAnswerKey(address);
+  const key = proposalAnswerKey(draftScope, address);
   if (key !== null) {
     const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
     if (draft.choice.startsWith("option:")) return draft.choice.slice("option:".length);
     if (draft.words !== "") return draft.words;
   }
   if (address.kind !== "change" || address.proposal === undefined) return "";
-  return readProposalRevisionDrafts(address.id, address.proposal.revision,
+  return readProposalRevisionDrafts(draftScope, address.id, address.proposal.revision,
     address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined)
     .map((draft) => draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words)
     .filter(Boolean)
@@ -768,6 +753,7 @@ export async function readSelectedChange(
   signal: AbortSignal,
   request: WorkspaceRequest,
   options: {
+    draftScope: string;
     editingProposal: () => boolean;
     observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
   },
@@ -877,7 +863,7 @@ export async function readSelectedChange(
     : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== undefined } };
   const followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
   const carriedDrafts = requested === published.request_revision && !opened?.saved &&
-    existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(current.id, requested) : undefined;
+    existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(options.draftScope, current.id, requested) : undefined;
   return { kind: "ok", selected: nextSelected, subjectError: null, followAddress, carriedDrafts };
 }
 

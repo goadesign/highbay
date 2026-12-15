@@ -311,8 +311,20 @@ async function reload(tab) {
     (message) => message.sessionId === tab.sessionId && message.method === "Page.loadEventFired",
     "reloading the page"
   );
-  await tab.dt.send("Page.reload", {}, tab.sessionId);
-  await loaded;
+  // Unsaved text now survives link exchange, so Chrome can ask for
+  // confirmation before this intentional reload.
+  const stop = tab.dt.on((message) => {
+    if (message.sessionId === tab.sessionId && message.method === "Page.javascriptDialogOpening" &&
+      message.params.type === "beforeunload") {
+      void tab.dt.send("Page.handleJavaScriptDialog", { accept: true }, tab.sessionId);
+    }
+  });
+  try {
+    await tab.dt.send("Page.reload", {}, tab.sessionId);
+    await loaded;
+  } finally {
+    stop();
+  }
 }
 
 async function evaluate(tab, expression, sessionId = tab.sessionId, contextId) {
@@ -984,23 +996,20 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       return true;
     })()`
   );
-  const deferredLink = await mintLink();
-  const exchBeforeDefer = views.requests.filter(isExchange).length;
-  await evaluate(views, `location.hash = ${JSON.stringify("link=" + deferredLink)}, true`);
-  const pendingShown = await until(views, "document.getElementById('highbay-pending-link') !== null && location.hash === ''");
-  const exchAfterDefer = views.requests.filter((r) => r.method === "POST" && r.url.endsWith("/project/browser-session")).length;
-  const draftPreserved = await evaluate(
-    views,
-    `(() => {
-      const inputEl = document.querySelector("textarea[name=brief]");
-      return inputEl !== null && inputEl.value === "Unsaved browser draft" && document.activeElement === inputEl && inputEl.selectionStart === 2 && inputEl.selectionEnd === 9;
-    })()`
-  );
-
+  const freshLink = await mintLink();
   const resReqStart = views.requests.length;
-  await evaluate(views, "document.getElementById('highbay-open-pending-link').click(), true");
-  const resolvedReload = await settle(views, isExchange, exchBeforeDefer + 1);
-  await until(views, WORKSPACE_READY);
+  const beforeExchange = views.requests.filter(isExchange).length;
+  await evaluate(views, `window.previousSession = localStorage.getItem("highbay.session"),
+    location.hash = ${JSON.stringify("link=" + freshLink)}, true`);
+  const resolvedReload = await settle(views, isExchange, beforeExchange + 1);
+  const rotated = await until(views, `location.hash === "" && localStorage.getItem("highbay.session") !== null &&
+    localStorage.getItem("highbay.session") !== window.previousSession && !document.getElementById("highbay-pending-link")`);
+  const draftPreserved = await evaluate(views, `(() => {
+    delete window.previousSession;
+    const field = document.querySelector("textarea[name=brief]");
+    return field?.value === "Unsaved browser draft" && document.activeElement === field &&
+      field.selectionStart === 2 && field.selectionEnd === 9;
+  })()`);
   const resolvedRequests = views.requests.slice(resReqStart);
   // Reusing cleanLink in another tab is rejected as already used.
   const usedTab = await openTab(dt);
@@ -1011,9 +1020,9 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   facts.link_recovery = {
     clean_reload: cleanReload,
     clean_requests: cleanRequests,
-    deferred: !pendingShown.timed_out,
+    rotated: !rotated.timed_out,
     draft_preserved: draftPreserved,
-    no_early_exchange: exchAfterDefer === exchBeforeDefer,
+    no_submission: resolvedRequests.every((r) => r.method === "GET" || isExchange(r)),
     resolved_reload: resolvedReload,
     resolved_requests: resolvedRequests,
     used_link_reported: !usedReported.timed_out,
@@ -1022,7 +1031,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   // Live reload, sibling tab session sharing, other-port isolation, and post-restart 401 sign-out.
   const liveReqStart = views.requests.length;
   await reload(views);
-  const stayedSignedIn = await until(views, WORKSPACE_READY);
+  const stayedSignedIn = await until(views, "document.querySelector('textarea[name=brief]')?.value === 'Unsaved browser draft'");
   await settle(views, (r) => r.type === "Fetch", 2, isWait);
   const liveRequests = views.requests.slice(liveReqStart);
 
@@ -1042,19 +1051,78 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     field.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   })()`);
-  const restart = await fetch(input.origin + "/__test/restart", { method: "POST" });
-  if (restart.status !== 204) throw new Error("The test restart returned " + restart.status + " instead of 204");
+  const [stayLink, openLink] = await fetch(input.origin + "/__test/replace-project", { method: "POST" }).then((r) => r.json());
+  await evaluate(views, 'document.dispatchEvent(new Event("visibilitychange")), true');
   const ended = await until(views, "document.getElementById('highbay-session-ended-edits')?.textContent === 'Draft to recover after restart'");
-  if (ended.timed_out) throw new Error("An already open page did not preserve the draft after the project rejected its session");
-  const recoveryLink = await mintLink();
-  await evaluate(views, `location.hash = ${JSON.stringify("link=" + recoveryLink)}, true`);
+  if (ended.timed_out) throw new Error("The ended session lost its draft");
+  await captureBriefScreens(views, input.capture_directory, "ended");
+  await evaluate(views, `location.hash = ${JSON.stringify("link=" + stayLink)}, true`);
   const stay = "Array.from(document.querySelectorAll('#highbay-pending-link button')).find((button) => button.textContent.trim() === 'Stay on this page')";
-  if ((await until(views, stay + " != null")).timed_out) throw new Error("The replacement link did not offer to stay on the ended session");
+  if ((await until(views, stay + " != null")).timed_out) throw new Error("The other project did not offer to stay");
+  await captureBriefScreens(views, input.capture_directory, "different-project");
   await evaluate(views, `(${stay}).focus(), (${stay}).click(), true`);
   const copyFocused = await until(views, `document.activeElement?.textContent.trim() === "Copy unsent text" &&
-    !document.getElementById('highbay-pending-link')`);
+    !document.getElementById('highbay-pending-link') && localStorage.getItem('highbay.session') === null`);
   if (copyFocused.timed_out) throw new Error("Staying on the ended session did not focus Copy unsent text");
   await captureBriefScreens(views, input.capture_directory, "ended-session-stay");
+  await evaluate(views, `location.hash = ${JSON.stringify("link=" + openLink)}, true`);
+  if ((await until(views, "document.getElementById('highbay-open-pending-link') !== null")).timed_out) throw new Error("The new tab action did not appear");
+  const existingTargets = new Set((await dt.send("Target.getTargets", {})).targetInfos.map(({ targetId }) => targetId));
+  await dt.send("Runtime.evaluate", { userGesture: true, expression: "document.getElementById('highbay-open-pending-link').click()" }, views.sessionId);
+  const opened = (await dt.send("Target.getTargets", {})).targetInfos.find((item) => item.type === "page" && !existingTargets.has(item.targetId));
+  if (!opened) throw new Error("Opening a different project did not create a separate tab");
+  const otherProject = await observePage(dt, opened);
+  const separate = await until(otherProject, `opener === null && location.pathname === '/views' && !location.hash &&
+    document.querySelector('textarea[name=brief]')?.value === '' && !document.querySelector('.brief-files')`);
+  if (separate.timed_out) throw new Error("The other project did not open with a separate draft");
+  await closeTab(dt, views, otherProject);
+
+  const restartServer = async () => {
+    const restart = await fetch(input.origin + "/__test/restart", { method: "POST" });
+    if (restart.status !== 204) throw new Error("The test restart returned " + restart.status + " instead of 204");
+  };
+  await restartServer();
+  const recoveryLink = await mintLink();
+  await evaluate(views, `location.hash = ${JSON.stringify("link=" + recoveryLink)}, true`);
+  const restored = await until(views, `!document.getElementById("highbay-session-ended") &&
+    document.querySelector('textarea[name=brief]')?.value === 'Draft to recover after restart'`);
+  if (restored.timed_out) throw new Error("The original project did not recover its draft");
+  await captureBriefScreens(views, input.capture_directory, "recovered");
+  // A fresh link normally opens a sibling tab. Leave the original on a
+  // change URL, with a real file still selected in its Work draft.
+  await evaluate(views, `(() => {
+    const input = document.querySelector('[data-brief-form] input[type=file]');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["delivery details"], "delivery.txt", { type: "text/plain" }));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  if ((await until(views, "document.querySelector('.brief-files')?.textContent.includes('delivery.txt')")).timed_out) {
+    throw new Error("The file did not attach to the original tab");
+  }
+  await evaluate(views, `Array.from(document.querySelectorAll(".workspace-rows a")).find((link) =>
+    new URL(link.href).searchParams.get("change") === ${JSON.stringify(input.open_change_id)})?.click(), true`);
+  const onChange = "location.search.includes('change=') && document.querySelector('.proposal-split-body') !== null";
+  if ((await until(views, onChange)).timed_out) throw new Error("The saved change did not reopen");
+  await restartServer();
+  await evaluate(views, 'document.dispatchEvent(new Event("visibilitychange")), true');
+  if ((await until(views, "document.getElementById('highbay-session-ended')?.textContent.includes('delivery.txt')")).timed_out) {
+    throw new Error("The expired tab did not retain the attachment on a change page");
+  }
+  const recoveryTab = await openTab(dt);
+  await navigate(recoveryTab, input.origin + "/views#link=" + await mintLink());
+  const ready = await until(recoveryTab, "document.querySelector('textarea[name=brief]')?.value === 'Draft to recover after restart'");
+  if (ready.timed_out) throw new Error("Reloading the original project did not recover the stored draft");
+  await closeTab(dt, views, recoveryTab);
+  if ((await until(views, onChange + " && !document.getElementById('highbay-session-ended')")).timed_out) {
+    throw new Error("The original change did not resume after sign-in in another tab");
+  }
+  await evaluate(views, "document.querySelector('.workspace-where a').click(), true");
+  const intact = await until(views, `document.querySelector('[data-brief-form] .brief-files')?.textContent.includes('delivery.txt') &&
+    document.querySelector('textarea[name=brief]')?.value === 'Draft to recover after restart'`);
+  if (intact.timed_out) throw new Error("The renewed session lost the original text or selected file");
+  await restartServer();
   const restartReqStart = views.requests.length;
   await reload(views);
   const signedOut = await until(views, "document.getElementById('highbay-signed-out') !== null");

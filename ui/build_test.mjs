@@ -180,6 +180,7 @@ test("the Work brief shows and submits saved Models choices until the person ove
   const team = { roles: [], saved_choices: {} };
   const calls = [];
   const host = {
+    draftScope: "first",
     getTeam: () => team,
     getAdoption: () => undefined,
     agents: { state: { options } },
@@ -199,6 +200,8 @@ test("the Work brief shows and submits saved Models choices until the person ove
   };
 
   composer().onWords("Let staff look up an order by its number.");
+  const other = module.exports.createBriefController({ ...host, draftScope: "other" });
+  assert.equal(other.state.draft.words, "");
   assert.equal(picker().choices.guide, codex);
   picker().onPermissions(false);
   team.saved_choices = { guide: cursor, skeptic: codex };
@@ -265,6 +268,88 @@ test("browser storage keeps the tab usable when storage is blocked", () => {
   }
 });
 
+test("only the latest valid link can change the active project session or open a separate tab", async () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-session-controller.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  const replies = [];
+  let remembered = null;
+  let blocked = false;
+  const window = {
+    localStorage: {
+      getItem: () => remembered,
+      setItem: (_, value) => {
+        if (blocked) throw new Error("Storage is blocked");
+        remembered = value;
+      },
+    },
+    open: () => null,
+  };
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports, window, URL, URLSearchParams,
+    fetch: () => new Promise((resolve) => replies.push(resolve)),
+  });
+  const reply = (index, session, scope, extra = {}) => replies[index]({
+    status: 201,
+    headers: new Headers(scope === null ? {} : { "Highbay-Draft-Scope": scope }),
+    text: async () => JSON.stringify({ session, project_name: "orders", ui_build: "build", version: "(devel)", ...extra }),
+  });
+  const scopes = [];
+  const controller = module.exports.createSessionController(() => {}, (scope) => {
+    scopes.push(scope);
+    return {
+      render() {}, follow() {}, onSessionChanged() {}, pauseDocumentSaves() {},
+      refresh: async () => true, onInitialRefreshSucceeded: async () => {},
+    };
+  });
+  const original = "a".repeat(64);
+  const different = "b".repeat(64);
+  const slow = controller.signIn("older");
+  const newest = controller.signIn("newer");
+  reply(1, "current", original);
+  await newest;
+  reply(0, "stale", different);
+  await slow;
+  assert.equal(controller.state.otherProject, null);
+  assert.equal(remembered, "current");
+  for (const [scope, extra] of [[null, {}], ["invalid", {}], [original, { draft_scope: different }]]) {
+    const invalid = controller.signIn("malformed");
+    reply(replies.length - 1, "invalid", scope, extra);
+    await invalid;
+    assert.equal(controller.state.replacementLinkRejected, true);
+    assert.equal(controller.state.session.session, "current");
+    assert.equal(remembered, "current");
+  }
+  const pending = controller.signIn("another-project");
+  reply(replies.length - 1, "other", different);
+  await pending;
+  controller.openOtherProject();
+  assert.equal(controller.state.openFailed, true, "popup blocking must keep the current session");
+  assert.equal(remembered, "current");
+  let closed = 0;
+  window.open = () => ({ close: () => closed++, location: { replace: () => { throw new Error("Navigation failed"); } } });
+  blocked = true;
+  controller.openOtherProject();
+  blocked = false;
+  controller.openOtherProject();
+  assert.equal(closed, 2);
+  assert.equal(remembered, "current");
+  remembered = "sibling";
+  controller.openOtherProject();
+  assert.equal(remembered, "sibling");
+  assert.equal(closed, 2);
+  controller.dismissLink();
+  const same = controller.signIn("same-project");
+  remembered = "newer-sibling";
+  reply(replies.length - 1, "rotated", original);
+  await same;
+  assert.equal(remembered, "newer-sibling");
+  assert.deepEqual(scopes, [original]);
+  assert.equal(controller.state.session.session, "rotated");
+});
+
 test("document autosaves retry the same input and chain later words to the saved edit", async () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/features/inspect/document-drafts.ts")],
@@ -286,7 +371,8 @@ test("document autosaves retry the same input and chain later words to the saved
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, window, crypto: webcrypto, URLSearchParams });
   const sent = [];
   let answer;
-  const openEditor = () => module.exports.keepDocumentDrafts({
+  const openEditor = (draftScope = "original") => module.exports.keepDocumentDrafts({
+    draftScope,
     submit: (input) => { sent.push(input); return new Promise((resolve) => { answer = resolve; }); },
     available: () => true, changed: () => {}, refresh: () => {},
   });
@@ -348,22 +434,25 @@ test("document autosaves retry the same input and chain later words to the saved
   current.write("Send this update.");
   tick();
   const oldReply = answer;
-  current.write("Discard these unsent words.");
-  reopened.discard();
-  assert.equal(stored.size, 0);
-  assert.equal(scheduled.size, 0);
-
-  const fresh = reopened.read(change, file, { from: { kind: "revision", request_revision: "fresh" } }, "Read from the new link.");
-  fresh.write("Save this from the new link.");
-  tick();
-  assert.equal(sent.at(-1).base.from.request_revision, "fresh");
-  oldReply({ ok: true, result: { update_id: "accepted-before-discard" } });
+  current.write("Keep these words in the original project.");
+  reopened.pause();
+  current.finish();
+  reopened.resume();
+  const other = openEditor("other");
+  assert.equal(other.read(change, file, { from: { kind: "revision", request_revision: "fresh" } }, "Another project.").markdown, "Another project.");
+  other.resume();
+  oldReply({ ok: true, result: { update_id: "saved" } });
   await settled();
-  assert.equal(scheduled.size, 0, "the old reply must not reschedule a discarded draft");
-  assert.equal(reopened.status(change, file).sending, true);
-  answer({ ok: true, result: { update_id: "accepted-after-discard" } });
+  const original = openEditor();
+  original.resume();
+  assert.equal(scheduled.size, 0, "neither a late result nor reopening may send the paused edit");
+  assert.equal(original.status(change, file).paused, true);
+  original.status(change, file).retry();
+  assert.equal(sent.at(-1).base.from.update_id, "saved");
+  assert.equal(sent.at(-1).markdown, "Keep these words in the original project.");
+  answer({ ok: true, result: { update_id: "accepted" } });
   await settled();
-  reopened.observe(change, [{ update_id: "accepted-after-discard" }]);
+  original.observe(change, [{ update_id: "accepted" }]);
   assert.equal(stored.size, 0);
 });
 
@@ -5195,6 +5284,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     let transcript = [parent, ...recent];
     let reads = 0;
     const controller = createAgentsController({
+      draftScope: "original",
       request: async (op, payload) => {
         if (op === "get_team_conversation") {
           reads++;
@@ -5218,6 +5308,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     controller.setChannelWords("Unsent channel note");
     controller.openAgentMessage(team, role, parent);
     controller.setAgentMessageWords(role.handle, "Does this apply to refunds?");
+    controller.resetSession();
+    assert.equal(controller.state.agentMessageDrafts.get(role.handle).words, "Does this apply to refunds?");
+    assert.equal(sends.length, 0);
 
     transcript = [...recent, latest];
     const updated = { ...team, recent_messages: [...recent.slice(1), latest], conversation_version: "8" };

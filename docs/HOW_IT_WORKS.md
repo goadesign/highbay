@@ -496,6 +496,11 @@ When the workspace offers **Reload**, your draft text returns after the
 page opens. If you selected files, choose **Keep editing** to keep them
 attached, or reload and attach the listed files again.
 
+If you stopped and restarted Highbay, leave the original tab open. Run
+`highbay` in the project folder to open a new tab in the same browser.
+Return to the original tab to continue with your unsent words and selected
+files. In a document, choose **Save edits** or keep typing to resume saving.
+
 ## Going back
 
 Reopen a saved request from **Designing** or its address in the browser. You can

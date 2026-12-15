@@ -20,11 +20,11 @@ import type {
 } from "./types";
 import type { Outcome } from "./transport";
 import {
-  activityPreferenceKey, channelDraftKey, channelRecipientKey, channelReplyKey,
+  activityPreferenceKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
 import { isNarrowEditableFocused } from "./ui";
-import { saveStoredValue, storedValue } from "./browser-storage";
+import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 
 // ChannelDraft keeps the text and routing of one unsent channel message together.
 interface ChannelDraft {
@@ -47,6 +47,7 @@ export interface ChannelReadingPosition {
 }
 
 export interface AgentsControllerHost {
+  draftScope: string;
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
   render: () => void;
@@ -66,6 +67,9 @@ function postedFromSend(outcome: Outcome<TeamMessage>): TeamMessage | undefined 
 }
 
 export function createAgentsController(host: AgentsControllerHost) {
+  const channelDraftKey = draftKey(host.draftScope, "channel-draft");
+  const channelRecipientKey = draftKey(host.draftScope, "channel-recipient");
+  const channelReplyKey = draftKey(host.draftScope, "channel-reply");
   const channelReading: ChannelReadingPosition = {
     firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false,
   };
@@ -126,6 +130,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     restartErrorMessage: null as string | null,
     terminalRevisions: new Map<string, number>(),
   };
+
+  // restoreChannelDraft reopens the saved text with its recipient and channel parent.
+  function restoreChannelDraft(): ChannelDraft {
+    const seq = Number(storedValue(channelReplyKey));
+    return {
+      words: storedValue(channelDraftKey) ?? "",
+      recipient: decodeRecipient(storedValue(channelRecipientKey)) ?? emptyChannelDraft.recipient,
+      replyTo: Number.isSafeInteger(seq) && seq > 0 ? seq : undefined,
+    };
+  }
 
   function cancelQuickMessageRestore() {
     if (quickMessageRestoreFrame !== null && typeof window !== "undefined") {
@@ -194,8 +208,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false };
     state.readConversationVersion = undefined;
     state.channelReadError = null;
-    state.agentMessageDrafts.clear();
-    state.agentComposerHandle = null;
     state.restartingHandle = null;
     state.needsYouOpen = false;
     state.modelsOpener = null;
@@ -208,9 +220,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.dismissingQuestionIDs = new Set<string>();
     state.dismissQuestionError = null;
     state.personQuestionMessageKeys = new Set<string>();
-    state.quickMessageOpen = false;
-    state.quickMessageOpener = null;
-    cancelQuickMessageRestore();
     hasInitializedWaiting = false;
     knownMessageKeys.clear();
     clearRestartError();
@@ -218,14 +227,6 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function rememberChannelReading(position: ChannelReadingPosition) {
     state.channelReading = position;
-  }
-
-  function discardDrafts() {
-    updateChannelDraft(emptyChannelDraft);
-    state.channelFiles = [];
-    for (const draft of state.agentMessageDrafts.values()) saveStoredValue(draft.storageKey, null);
-    state.agentMessageDrafts.clear();
-    state.agentComposerHandle = null;
   }
 
   function hasUnsavedDraft(): boolean {
@@ -702,7 +703,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function openAgentMessage(team: TeamSnapshot, role: TeamRoleState, message?: TeamMessage) {
     const { handle } = role;
-    const storageKey = `highbay.agent-message.${JSON.stringify([team.team, handle])}`;
+    const storageKey = draftKey(host.draftScope, `agent-message.${JSON.stringify([team.team, handle])}`);
     const saved = state.agentMessageDrafts.get(handle) ?? restoreAgentMessage(storageKey, team.channel);
     const draft = saved !== undefined && saved.words !== "" ? saved : {
       storageKey, words: "", parent: message === undefined ? undefined : teamMessageToRef(message), sending: false,
@@ -925,7 +926,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     resetSession,
     reconcileRoles,
     rememberChannelReading,
-    discardDrafts,
     hasUnsavedDraft,
     agentDraftWords,
     mergedMessages,
@@ -981,13 +981,3 @@ export function createAgentsController(host: AgentsControllerHost) {
 }
 
 export type AgentsController = ReturnType<typeof createAgentsController>;
-
-// restoreChannelDraft reopens the saved text with its recipient and channel parent.
-function restoreChannelDraft(): ChannelDraft {
-  const seq = Number(storedValue(channelReplyKey));
-  return {
-    words: storedValue(channelDraftKey) ?? "",
-    recipient: decodeRecipient(storedValue(channelRecipientKey)) ?? emptyChannelDraft.recipient,
-    replyTo: Number.isSafeInteger(seq) && seq > 0 ? seq : undefined,
-  };
-}

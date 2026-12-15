@@ -177,6 +177,13 @@ await until(() => page.text(".ui-question-card h2") === "How are large refunds h
 const field = await until(() => page.$(".ui-question-card textarea"), "the custom answer did not open");
 page.type(field, "Ask the manager who approved the order.");
 const search = page.win.location.search;
+page.win.location.hash = "link=" + input.link + "-question";
+await until(() => page.sent("POST", "/project/browser-session")[1]?.status === 201 &&
+  page.sent("GET", "/workspace/overview").slice(1).some(({ status }) => status === 200),
+  "the new link did not open over the answer");
+expect(page.$(".ui-question-card textarea") === field && field.value === "Ask the manager who approved the order." &&
+  page.win.location.search === search && page.sent("POST", "/team/messages").length === 0,
+  "the new link changed or sent the answer");
 const reopened = await openPage(origin, { search, storage: page.win.localStorage });
 const reopenedField = await until(() => reopened.$(".ui-question-card textarea"), "reopening the exact question did not restore its answer");
 expect(reopenedField.value === "Ask the manager who approved the order.", "reopening the exact question lost the answer draft");
@@ -268,7 +275,7 @@ const review = await until(() => page.$$("main button").find((button) => button.
 const refusal = page.sent("POST", path)[0];
 expect(refusal?.status === 409 && JSON.parse(refusal.answer).name === "conflict", "the answer did not reach the version check");
 expect(field.value === words, "the conflict cleared the answer");
-const draftKey = (revision) => "highbay.proposal-answer:" + JSON.stringify([input.change, revision, "notify_delay"]);
+const draftKey = (revision) => "highbay." + input.draftScope + ".proposal-answer:" + JSON.stringify([input.change, revision, "notify_delay"]);
 const newerWords = "Send an update when the parcel leaves the depot.";
 if (input.hasNewDraft) {
   const latest = page.sent("GET", "/changes/" + input.change).filter((read) => read.status === 200).at(-1);
@@ -1026,7 +1033,7 @@ expect(options[0].textContent.includes("Dashboard inbox") && options[0].textCont
   "the implemented NoStructuralChange option was missing In this draft");
 expect(options[1].textContent.includes("Explore webhook export") && !options[1].textContent.includes("In this draft"),
   "an exploratory DraftOption was falsely labeled In this draft");
-const draftPrefix = "highbay.proposal-answer:";
+const draftPrefix = "highbay." + input.draftScope + ".proposal-answer:";
 const previousKey = draftPrefix + JSON.stringify([input.change, "0".repeat(64), "receipt_channel"]);
 const previousDraft = JSON.stringify({ choice: "custom", words: "Earlier notes." });
 page.win.localStorage.setItem(previousKey, previousDraft);
@@ -1213,6 +1220,15 @@ const inlineBox = await until(() => page.$(".overview-lane .row-request textarea
   "clicking the flow pen did not open an inline .row-request box");
 expect(!page.$("#workspace-design-note[open]"), "flow correction opened the old center modal instead of inline RowRequest");
 page.type(inlineBox, "Also log the responder ID on denial.");
+const refreshes = page.sent("GET", "/workspace/overview").length;
+page.win.location.hash = "link=" + input.link + "-note";
+await until(() => page.sent("GET", "/workspace/overview").slice(refreshes).some(({ status }) => status === 200) &&
+  page.sent("POST", "/project/browser-session")[1]?.status === 201 &&
+  page.$('.overview-lane .row-request button[type="submit"]')?.disabled === false,
+  "the new link did not reopen the correction");
+expect(page.$(".overview-lane .row-request textarea") === inlineBox &&
+  inlineBox.value === "Also log the responder ID on denial." && page.sent("POST", "/team/messages").length === 0,
+  "signing back in replaced or sent the correction");
 inlineBox.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const flowNote = await until(() => page.sent("POST", "/team/messages")[0], "Cmd+Enter did not submit the inline flow correction");
 expect(flowNote.body.to === "guide" && flowNote.body.text.includes("Also log the responder ID on denial."),

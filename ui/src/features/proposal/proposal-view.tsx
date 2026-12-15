@@ -33,6 +33,7 @@ interface OpenDesignAction {
 }
 
 interface ProposalViewProps {
+  draftScope: string;
   changeID: string;
   revision: ChangeCard | ProposedRevision;
   snapshot: StudioSnapshot;
@@ -184,7 +185,7 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
+  draftScope, changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenChannel, onOpenUpdate,
@@ -244,10 +245,10 @@ export function ProposalView({
   const earlier = questions.filter((item) => item.earlier !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
   const receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot);
-  const removedAnswers = readProposalRevisionDrafts(changeID, revision.request_revision)
+  const removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision)
     .filter((draft) => !questions.some((item) => item.key === draft.decisionKey));
   const stagedQuestion = questions.find((item) => {
-    const key = proposalDecisionStorageKey(changeID, revision.request_revision, item.key);
+    const key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key);
     const saved = inlineDrafts[key] ?? readProposalAnswer(key);
     return saved.choice !== "" || saved.words !== "";
   });
@@ -366,7 +367,7 @@ export function ProposalView({
     setAnswerEdit((current) => current?.scope === editScope ? undefined : current);
   }
   function draftChoice(key: string, nextDraft: QuestionDraft, updateID?: string) {
-    const storage = proposalDecisionStorageKey(changeID, revision.request_revision, key, updateID);
+    const storage = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, key, updateID);
     const question = questions.find((item) => item.key === key)?.text;
     saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question }));
     setInlineDrafts((previous) => ({ ...previous, [storage]: nextDraft }));
@@ -392,7 +393,7 @@ export function ProposalView({
   }
   const savedReceipt = receiptChoices.size === 0 ? null : (
     <>
-      <AnswerReceipt key={receiptUpdate?.update_id} changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]}
+      <AnswerReceipt draftScope={draftScope} key={receiptUpdate?.update_id} changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]}
         compact={nextQuestion !== undefined} disabled={disabled} editing={editingAnswer}
         draftActions={receiptDrafts}
         onChange={(key) => {
@@ -424,7 +425,7 @@ export function ProposalView({
   const editorQuestions = savedChoice === undefined ? questions : questions.map((question) => question.key === savedChoice.key
     ? { ...question, answer: savedChoice.answer, answerStatus: undefined } : question);
   const activeDraftKey = activeQuestionKey === undefined || (decisionKey === activeQuestionKey && editingAnswer === undefined)
-    ? undefined : proposalDecisionStorageKey(changeID, revision.request_revision, activeQuestionKey, editingUpdate);
+    ? undefined : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate);
   const activeDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
     : onDefer === undefined ? undefined : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>;

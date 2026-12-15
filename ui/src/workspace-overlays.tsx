@@ -35,10 +35,10 @@ export interface WorkspaceNoticesProps {
   unsavedLines: string[];
   fileNames: string[];
   showReconnecting: boolean;
-  hasPendingLink: boolean;
-  openingPendingLink: boolean;
+  otherProject?: string;
+  openFailed: boolean;
   replacementLinkRejected: boolean;
-  onOpenPendingLink: () => void;
+  onOpenOtherProject: () => void;
   onStayOnPage: () => void;
   updateStatus: UpdateStatusResult | null;
   updateProgress: UpdateProgress | null;
@@ -52,13 +52,12 @@ export interface WorkspaceNoticesProps {
 
 // WorkspaceNotices renders session, reconnect, pending-link, and update banners above the view.
 export function WorkspaceNotices({
-  sessionStatus, unsavedLines, fileNames, showReconnecting, hasPendingLink, openingPendingLink,
-  replacementLinkRejected, onOpenPendingLink, onStayOnPage,
+  sessionStatus, unsavedLines, fileNames, showReconnecting, otherProject, openFailed,
+  replacementLinkRejected, onOpenOtherProject, onStayOnPage,
   updateStatus, updateProgress, uiBuildChanged, selectedFileNames, disabled,
   onInstallUpdate, onCheckUpdateRestart, onReloadPage,
 }: WorkspaceNoticesProps) {
   const copyUnsent = useRef<HTMLButtonElement>(null);
-  const unsent = fileNames.length === 0 ? "Unsent text" : unsavedLines.length === 0 ? "Unsent files" : "Unsent text and files";
   return (
     <>
       {sessionStatus === "ended" ? (
@@ -70,17 +69,18 @@ export function WorkspaceNotices({
           <p>Actions are paused until the page catches up.</p>
         </div>
       ) : null}
-      {hasPendingLink ? (
-        <section id="highbay-pending-link" className="recovery-notice recovery-stack">
-          <p>{unsent} will be discarded once the new session opens.</p>
+      {otherProject !== undefined ? (
+        <section id="highbay-pending-link" className="recovery-notice recovery-stack" role="status">
+          <p>This link opens a different project, <strong>{otherProject}</strong>. Your work stays in this tab.</p>
+          {openFailed ? <p>Highbay couldn’t open a separate tab. Open a fresh link in a new tab to keep your work here.</p> : null}
           <div className="workspace-actions">
-            <Button id="highbay-open-pending-link" variant="secondary" onClick={onOpenPendingLink} disabled={openingPendingLink}>
-              {openingPendingLink ? "Opening link…" : "Open link and discard draft"}
+            <Button id="highbay-open-pending-link" variant="secondary" onClick={onOpenOtherProject}>
+              Open in new tab
             </Button>
             <Button variant="ghost" onClick={() => {
               onStayOnPage();
               copyUnsent.current?.focus();
-            }} disabled={openingPendingLink}>Stay on this page</Button>
+            }}>Stay on this page</Button>
           </div>
         </section>
       ) : null}

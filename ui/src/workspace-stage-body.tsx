@@ -54,6 +54,7 @@ import {
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
+  draftScope: string;
   reviewOpen: boolean;
   onToggleReview: () => void;
   mergeNotice?: ProjectMergeNotice;
@@ -169,7 +170,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
-    documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice, onChangeBuildLaunchPermissions,
+    draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice, onChangeBuildLaunchPermissions,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
@@ -660,6 +661,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         return (
           <div className="document-update-feedback">
             {path?.error === undefined ? null : <p role="alert">{path.error}</p>}
+            {draft.paused && draft.error === null ? (
+              <div className="workspace-actions document-save-prompt">
+                <p role="status">Autosave paused. Keep editing to resume it.</p>
+                <Button variant="secondary" disabled={proposalDisabled} onClick={draft.retry}>Save edits</Button>
+              </div>
+            ) : null}
             {draft.error === null ? null : (
               <div role="alert">
                 <p>{draft.error}</p>
@@ -834,6 +841,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }
     return (
       <ProposalView
+        draftScope={draftScope}
         key={changeID}
         changeID={changeID}
         revision={design.revision}
@@ -905,7 +913,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             answer.type === "resolve_example" || answer.type === "resolve_preserved") {
             return onUpdateProposal("answer_decisions", {
               change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
-            }, afterAnswer, proposalDecisionStorageKey(changeID, requestRevision, question.key, draftUpdateID));
+            }, afterAnswer, proposalDecisionStorageKey(draftScope, changeID, requestRevision, question.key, draftUpdateID));
           }
           if (answer.type !== "resolve_removal") {
             return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
@@ -974,7 +982,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   return (
     <ProposalReadFallback error={subjectError} answer={receiptUpdate === undefined ? unsentAnswer : ""} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
-        <AnswerReceipt key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
+        <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
           compact={false} disabled onChange={() => {}}
           onOpenChannel={askAboutPendingAnswer}

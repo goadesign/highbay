@@ -1,5 +1,6 @@
 // Brief draft persistence, recovery, submission, and composer rendering for /views.
 import React from "react";
+import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
@@ -16,6 +17,7 @@ import type { AgentsController } from "./workspace-agents-controller";
 import type { WorkspaceRequest } from "./workspace-route";
 
 export interface BriefControllerHost {
+  draftScope: string;
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
   render: () => void;
@@ -29,8 +31,9 @@ export interface BriefControllerHost {
 }
 
 export function createBriefController(host: BriefControllerHost) {
+  const storageKey = draftKey(host.draftScope, "request");
   const state = {
-    draft: restoreBriefDraft(),
+    draft: restoreBriefDraft(storageKey),
     files: [] as File[],
     saving: false,
     draftMessage: null as string | null,
@@ -44,12 +47,6 @@ export function createBriefController(host: BriefControllerHost) {
 
   function hasUnsavedDraft(): boolean {
     return state.draft.words.length > 0 || state.draft.fileNames.length > 0;
-  }
-
-  function discardDraft() {
-    clearBriefDraft(state.draft);
-    state.draft = restoreBriefDraft();
-    state.files = [];
   }
 
   function clearWakeMessage() {
@@ -69,13 +66,13 @@ export function createBriefController(host: BriefControllerHost) {
 
   function saveDraft(next: BriefDraft) {
     state.draft = next;
-    storeBriefDraft(state.draft);
+    storeBriefDraft(storageKey, state.draft);
     host.render();
   }
 
   function acceptBrief(brief: SubmittedBrief) {
-    clearBriefDraft(state.draft);
-    state.draft = restoreBriefDraft();
+    clearBriefDraft(storageKey, state.draft);
+    state.draft = restoreBriefDraft(storageKey);
     state.files = [];
     state.draftMessage = null;
     const adoption = host.getAdoption();
@@ -312,7 +309,6 @@ export function createBriefController(host: BriefControllerHost) {
   return {
     state,
     hasUnsavedDraft,
-    discardDraft,
     clearWakeMessage,
     setSavedServiceChoice,
     setSavedStrategyChoice,
