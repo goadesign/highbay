@@ -137,8 +137,6 @@ export function BriefView({
                 ? "Fix failing baseline tests before starting"
                 : waitingOnAdoption && adoption?.next_action === "prepare_dependency_update"
                   ? "Update design dependencies before starting"
-                : waitingOnAdoption && adoption?.next_action === "prepare_generation_update"
-                  ? "Update this project before starting"
                 : waitingOnAdoption && adoption?.next_action === "run_baseline"
                   ? "Run baseline tests before starting"
                   : waitingOnAdoption && adoption?.next_action === "resolve_findings"

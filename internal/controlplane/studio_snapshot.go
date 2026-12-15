@@ -311,7 +311,6 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		refreshState = storyRefreshStateNone
 		extraDiags   []*genhighbay.StudioDesignDiagnostic
 		floorBlock   *genhighbay.DependencyFloorBlock
-		generation   *genhighbay.GenerationUpdateCause
 	)
 	if hasGo {
 		goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
@@ -323,22 +322,13 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 			return nil, err
 		}
 		if hasMod && hasSum {
-			generation, err = committedGenerationUpdate(ctx, repo, prefix, commit)
-			if generation != nil {
-				refreshState = storyRefreshStateFailed
-				floorBlock, err = c.committedModuleFloors(ctx, repo, prefix, commit)
-				if floorBlock != nil || err != nil {
-					generation = nil
-				}
-			} else if err == nil {
-				manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
-				sysEval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
-				if err == nil {
-					refreshState = sysEval.Outcome
-				} else {
-					sysEval = nil
-					floorBlock = dependencyFloorBlock(designeval.ModuleFloorBlocks(err))
-				}
+			manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
+			sysEval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
+			if err == nil {
+				refreshState = sysEval.Outcome
+			} else {
+				sysEval = nil
+				floorBlock = dependencyFloorBlock(designeval.ModuleFloorBlocks(err))
 			}
 			if err != nil {
 				refreshState = storyRefreshStateFailed
@@ -366,7 +356,6 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	res.HeadVerified = headVerified
 	res.RepositoryDocuments = repositoryDocs
 	res.DependencyFloorBlock = floorBlock
-	res.GenerationUpdate = generation
 	// The committed design compared with itself has no affected services:
 	// documentation requirements for untouched services stay out of this view.
 	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))
@@ -608,11 +597,7 @@ func (c *ControlPlane) storyOpStateAt(
 	if op.state != storyRefreshStateFailed || op.diagnostic == "" {
 		return op.state, nil
 	}
-	code := "compile_error"
-	if op.generationOutdated {
-		code = "generation_outdated"
-	}
-	return op.state, &genhighbay.StudioDesignDiagnostic{Code: code, Message: op.diagnostic}
+	return op.state, &genhighbay.StudioDesignDiagnostic{Code: "compile_error", Message: op.diagnostic}
 }
 
 // ownedStudioCard reads a Change Card for both the snapshot and source index.

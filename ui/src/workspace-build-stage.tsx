@@ -248,7 +248,6 @@ export function WorkspaceBuildStage({
       testerBlocker={testerBlocker}
       verification={verification}
       serviceStartup={targetProgress.service_startup}
-      runtimeUpdate={targetProgress.runtime_update}
       focusStartupReview={focusStartupReview}
       autoVerifyFailure={autoVerifyFailure}
       proposals={proposals}

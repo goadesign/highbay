@@ -32,7 +32,7 @@ func (c *ControlPlane) verifyTestRepair(ctx context.Context, repair testRepairRe
 	candidate := *repair.Candidate
 	var verifyDesign func(context.Context, string) error
 	var designOutput *string
-	if repair.DependencyFloor != nil || repair.GenerationUpdate != nil {
+	if repair.DependencyFloor != nil {
 		verifyDesign = func(ctx context.Context, root string) error {
 			candidate.DesignCheck, designOutput = c.checkRepairDesign(ctx, repair, root)
 			if candidate.DesignCheck.State == "failed" {
@@ -144,15 +144,7 @@ func (c *ControlPlane) checkRepairDesign(
 		}
 		return result, &output
 	}
-	if repair.GenerationUpdate != nil && *repair.GenerationUpdate == "manifest" {
-		previous, found, err := readGitBlob(ctx, repair.Repo, string(repair.Target.Commit), prefix+genpublish.ManifestPath)
-		archive, archiveErr := root.ReadFile(genpublish.LegacyManifestArchivePath)
-		if err != nil || !found || archiveErr != nil || !bytes.Equal(archive, previous) {
-			result.Message = "The project update must keep the original generation record."
-			return result, nil
-		}
-	}
-	generated, _, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
+	generated, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),
 	})
 	if err != nil {

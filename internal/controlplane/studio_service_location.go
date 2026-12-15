@@ -111,16 +111,3 @@ func readStudioImportInventory(
 	}
 	return invBytes, inventory, nil
 }
-
-// buildNeedsServiceLocations reports the previous inventory format, whose
-// published commit can only be repaired by preparing a new base.
-func buildNeedsServiceLocations(
-	ctx context.Context, repo, prefix string, saved buildFile,
-) bool {
-	if !saved.StudioBuild || saved.CurrentBaseCommit() == "" ||
-		len(saved.PendingTargets) != 0 || saved.PendingBaseGen != nil {
-		return false
-	}
-	_, _, err := readStudioImportInventory(ctx, repo, prefix, saved.CurrentBaseCommit())
-	return errors.Is(err, importguard.ErrServiceLocationsMissing)
-}

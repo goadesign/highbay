@@ -212,7 +212,6 @@ var ServiceStartupAssignment = Type("ServiceStartupAssignment", func() {
 	Attribute("commands", MapOf(String, String), "Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.", func() {
 		MinLength(1)
 	})
-	Attribute("runtime_update", SuiteRuntimeUpdate, "The version change the Tester must make to eval/go.mod after submitting the startup proposal.")
 	Required("target_id", "repository", "source_commit", "module_directory", "commands")
 })
 

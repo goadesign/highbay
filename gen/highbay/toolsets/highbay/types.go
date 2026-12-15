@@ -890,9 +890,6 @@ type (
 		// Selected module versions that prevent Current design from being evaluated at
 		// head_commit.
 		DependencyFloorBlock *DependencyFloorBlock
-		// Older generation record at head_commit that prevents Highbay from evaluating
-		// the design.
-		GenerationUpdate *GenerationUpdateCause
 		// Latest system design evaluation state.
 		RefreshState string
 		// True when the latest draft evaluation failed and the canvas retains the last
@@ -2187,9 +2184,6 @@ type (
 		AutoVerifyFailure *AutoVerifyFailure
 		// Saved verification attempts when this target has been checked.
 		Verification *BuildVerificationProgress
-		// Recovery for a test suite that must update its runtime before this target
-		// can verify.
-		RuntimeUpdate *SuiteRuntimeUpdate
 		// Startup for project-owned commands after Highbay publishes their locations.
 		// A target with only Highbay-generated commands has no review.
 		ServiceStartup *ServiceStartupStatus
@@ -2984,8 +2978,6 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir string
 	}
-	// GenerationUpdateCause is a nested type used by the generated JSON contract.
-	GenerationUpdateCause = string
 	// InitializeProject is a nested type used by the generated JSON contract.
 	InitializeProject = struct {
 	}
@@ -3565,9 +3557,6 @@ type (
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlock
-		// Older generation record that blocks design evaluation after dependency
-		// requirements are met.
-		GenerationUpdate *GenerationUpdateCause
 	}
 	// RepositoryScope is a nested type used by the generated JSON contract.
 	RepositoryScope = struct {
@@ -3755,9 +3744,6 @@ type (
 		// Command package locations relative to the Go module, keyed by service key. A
 		// reserved package can be part of the task before the Builder creates it.
 		Commands map[string]string
-		// The version change the Tester must make to eval/go.mod after submitting the
-		// startup proposal.
-		RuntimeUpdate *SuiteRuntimeUpdate
 	}
 	// ServiceStartupFirstReview is a nested type used by the generated JSON contract.
 	ServiceStartupFirstReview = struct {
@@ -4685,16 +4671,6 @@ type (
 		// Response body or message shape.
 		Body *StudioContractValue
 	}
-	// SuiteRuntimeUpdate is a nested type used by the generated JSON contract.
-	SuiteRuntimeUpdate = struct {
-		// The version the suite uses, when it reported an exact module version.
-		Current *string
-		// The running Highbay module version, when it is a published build.
-		Required *string
-		// Whether the Tester updates the assignment or the owner rebuilds a target
-		// with no Tester.
-		Recovery string
-	}
 	// TeamMessageRef is a nested type used by the generated JSON contract.
 	TeamMessageRef = struct {
 		// Chorus target (#channel or @handle) carrying the message.
@@ -4816,8 +4792,6 @@ type (
 		// findings or a check that could not run; empty before any report or when none
 		// were stated.
 		CoverageStatements []*TestCoverageStatement
-		// The version change to apply in eval/go.mod before reporting the tests.
-		RuntimeUpdate *SuiteRuntimeUpdate
 	}
 	// TestWriterCouldNotRun is a nested type used by the generated JSON contract.
 	TestWriterCouldNotRun = struct {
@@ -5077,8 +5051,6 @@ type (
 		// The approved service or local dependency the person needs to address before
 		// retrying startup.
 		StartupFailure *VerificationStartupFailure
-		// The Tester must update the Highbay runtime and report the same suite again.
-		RuntimeUpdate *SuiteRuntimeUpdate
 		// Verification run identifier; get_verification takes it.
 		RunID string
 		// running while the run builds or evaluates the candidate; passed or failed
@@ -5150,9 +5122,6 @@ type (
 		Summary string
 		// The approved resource that could not start, returned when stage is startup.
 		StartupFailure *VerificationStartupFailure
-		// The generated test program needs an updated Highbay runtime, returned when
-		// stage is describe.
-		RuntimeUpdate *SuiteRuntimeUpdate
 	}
 	// VerificationPreparation is a nested type used by the generated JSON contract.
 	VerificationPreparation = struct {

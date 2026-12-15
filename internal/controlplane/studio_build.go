@@ -553,13 +553,6 @@ func (c *ControlPlane) studioBuildRoles(
 	case changesFlows:
 		return buildRolesBuilderAndTestWriter, false, nil
 	}
-	update, err := c.suiteRuntimeUpdateAt(ctx, repo, prefix, base)
-	if err != nil {
-		return "", false, err
-	}
-	if update != nil {
-		return buildRolesBuilderAndTestWriter, false, nil
-	}
 	if err := requireLayoutTree(ctx, repo, base, path.Join(suiteDir, layout.GeneratedSuiteCommand()), testWriterActs); err != nil {
 		if isLayoutRefusal(err) {
 			return buildRolesBuilderAndTestWriter, false, nil

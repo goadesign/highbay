@@ -159,46 +159,6 @@ func TestWakeArchitect(t *testing.T) {
 	}
 }
 
-// TestWakeAfterGenerationUpdate routes the applied commit to the attached Architect.
-func TestWakeAfterGenerationUpdate(t *testing.T) {
-	server, fakes := teamServer(t)
-	record, _ := server.currentTeam()
-	handle := teamName("guide", record.ID)
-	fakes.chorus.set(func(view *genchorus.SwarmView) {
-		view.Agents = []*genchorus.Agent{{Handle: handle, WatchingOnThisServer: true}}
-	})
-	observeChorus(t, server, fakes)
-	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
-	draft := genhighbay.ChangeRevision{ChangeID: "change-tracking", RequestRevision: "revision-7"}
-	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit, draft))
-	assert.Empty(t, fakes.core.runs)
-	posts := fakes.chorus.posted()
-	require.Len(t, posts, 1)
-	assert.Equal(t, "service", posts[0].Kind)
-	assert.Contains(t, posts[0].Text, "@"+handle+" Highbay applied the checked project update at commit `"+string(commit)+"`.")
-	assert.Contains(t, posts[0].Text, "Draft `change-tracking` at revision `revision-7` was waiting on this update.")
-	assert.Contains(t, posts[0].Text, "Call `update_draft`, then `refresh_story`")
-}
-
-// TestLaunchArchitectAfterGenerationUpdate delivers the landed commit on launch
-// when there is no saved brief or design update ahead of it.
-func TestLaunchArchitectAfterGenerationUpdate(t *testing.T) {
-	server, fakes := teamServer(t)
-	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) {
-		return controlplane.ArchitectTask{}, nil
-	})
-	commit := genhighbay.RepositoryCommit(strings.Repeat("a", 40))
-	draft := genhighbay.ChangeRevision{ChangeID: "change-tracking", RequestRevision: "revision-7"}
-	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit, draft))
-	require.Len(t, fakes.core.runs, 1)
-	argv := fakes.core.runs[0].Argv
-	assert.Contains(t, argv[len(argv)-1], "Highbay applied the checked project update at commit `"+string(commit)+"`.")
-	assert.Contains(t, argv[len(argv)-1], "Draft `change-tracking` at revision `revision-7` was waiting on this update.")
-	require.NoError(t, server.WakeAfterGenerationUpdate(userContext(server.state), commit, draft))
-	require.Len(t, fakes.core.runs, 1)
-	assert.Empty(t, fakes.chorus.posted(), "the first task already carries the notice")
-}
-
 // TestReplaceArchitectRecoversUnopenedBrief proves the replacement receives
 // the previously launched request only while it remains unopened.
 func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {

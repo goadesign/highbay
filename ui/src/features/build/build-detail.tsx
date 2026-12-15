@@ -67,7 +67,6 @@ export interface BuildDetailPaneProps {
   verification?: BuildVerificationProgress;
   serviceStartup?: BuildTargetProgress["service_startup"];
   startupChanges?: StartupChanges;
-  runtimeUpdate?: BuildTargetProgress["runtime_update"];
   autoVerifyFailure?: AutoVerifyFailure;
   hasRecovery: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -79,7 +78,6 @@ export interface BuildDetailPaneProps {
   onNavigate: (address: WorkspaceAddress) => void;
   onFocusAgent?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
-  onRebuild?: () => void;
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
 }
@@ -186,7 +184,7 @@ export function BuildDetailPane({
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onVerifyNow, onRebuild, onApproveStartup, onMessageTester, serviceStartup, startupChanges, runtimeUpdate,
+  onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, serviceStartup, startupChanges,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
@@ -377,14 +375,13 @@ export function BuildDetailPane({
   const startupReview = attention?.kind === "review" ? attention.review : undefined;
   const blocked = attention?.kind === "blocked" ? attention : undefined;
   const startupNeedsYou = startupReview !== undefined || blocked?.canRetry === true;
-  const needsRebuild = runtimeUpdate?.recovery === "rebuild";
   return <>
     <div className="build-detail-head section-heading">
       <div className="build-detail-title">
         <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
         <h2 tabIndex={-1}>Verify</h2>
       </div>
-      {phase !== "review_ready" && blocked === undefined && runtimeUpdate === undefined && verdict !== undefined &&
+      {phase !== "review_ready" && blocked === undefined && verdict !== undefined &&
           (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       ) : null}
@@ -399,21 +396,6 @@ export function BuildDetailPane({
     {startup?.state === "preparing" ? (
       <p className="build-detail-note">The Tester is preparing how to start your services.</p>
     ) : null}
-    {runtimeUpdate === undefined || startupReview !== undefined ? null : (
-      <Alert variant="warning" role="alert">
-        <strong>Test suite needs an update</strong>
-        <p>{needsRebuild
-          ? "This Build reuses tests written for an earlier Highbay. Rebuild it so the Tester updates them."
-          : runtimeUpdate.required === undefined
-          ? "The Tester needs to rebuild the same test suite with this version of Highbay."
-          : `The Tester needs to update the test suite to Highbay ${runtimeUpdate.required} and report it again.`}</p>
-        {needsRebuild ? (onRebuild === undefined ? null : (
-          <Button variant="primary" disabled={busy || offline} onClick={onRebuild}>Rebuild from scratch</Button>
-        )) : onMessageTester === undefined || paused ? null : (
-          <Button variant="secondary" disabled={busy || offline} onClick={onMessageTester}>Message the Tester</Button>
-        )}
-      </Alert>
-    )}
     {blocked === undefined ? null : (
       <StartupRecovery failure={blocked.failure} approved={serviceStartup?.progress.state === "approved"
         ? serviceStartup.progress : undefined} serviceTitles={serviceTitles}
@@ -444,7 +426,7 @@ export function BuildDetailPane({
         </div>
       </section>
     ) : null}
-    {runtimeUpdate === undefined && latest?.state === "running" ? (
+    {latest?.state === "running" ? (
       <VerificationAttemptSummary
         attempt={latest}
         label={latest.progress?.value.stage === "startup"
@@ -470,7 +452,7 @@ export function BuildDetailPane({
         serviceTitles={serviceTitles}
         flowLabels={flowLabels}
       />
-    ) : blocked === undefined && runtimeUpdate === undefined && latest !== undefined &&
+    ) : blocked === undefined && latest !== undefined &&
         (latest.state === "failed" || latest.state === "not_completed") ? (
       <VerificationAttemptSummary
         attempt={latest}
@@ -489,7 +471,7 @@ export function BuildDetailPane({
     {!paused && phase === "repairing" ? (
       <p className="build-detail-note">Builders are repairing the failure above. Highbay will run verification again once the updated services are checked.</p>
     ) : null}
-    {autoVerifyFailure !== undefined && runtimeUpdate === undefined && !hasRecovery && phase !== "review_ready" ? (
+    {autoVerifyFailure !== undefined && !hasRecovery && phase !== "review_ready" ? (
       <Alert variant="warning" role="alert">
         <p>Automatic verification could not start: {autoVerifyFailure.reason}</p>
         {onVerifyNow === undefined ? null : (
@@ -497,7 +479,7 @@ export function BuildDetailPane({
         )}
       </Alert>
     ) : null}
-    {!paused && startupReview === undefined && runtimeUpdate === undefined && startup?.state !== "preparing" &&
+    {!paused && startupReview === undefined && startup?.state !== "preparing" &&
       phase !== "review_ready" && phase !== "verification_unreadable" &&
       latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
       <p className="build-detail-note">

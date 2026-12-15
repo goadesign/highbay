@@ -230,7 +230,7 @@ results to the candidate commit. [Repair API](REFERENCE.md#start_test_repair).
 
 | Concern | Source |
 | --- | --- |
-| First-use repository adoption, baseline tests, isolated baseline repair and checked design updates, migrate-first holding, isolated legacy cleanup, and per-request brief delivery | [`adoption.go`](../internal/controlplane/adoption.go), [`baseline_check.go`](../internal/controlplane/baseline_check.go), [`isolated_worktree.go`](../internal/controlplane/isolated_worktree.go), [`test_repair.go`](../internal/controlplane/test_repair.go), [`test_repair_checks.go`](../internal/controlplane/test_repair_checks.go), [`generation_repair.go`](../internal/controlplane/generation_repair.go), [`test_repair_approval.go`](../internal/controlplane/test_repair_approval.go), [`test_repair_diff.go`](../internal/controlplane/test_repair_diff.go), [`repository_migration.go`](../internal/controlplane/repository_migration.go), [`repository_migration_finish.go`](../internal/controlplane/repository_migration_finish.go), [`legacy_cleanup.go`](../internal/controlplane/legacy_cleanup.go), [`legacy_cleanup_check.go`](../internal/controlplane/legacy_cleanup_check.go), [`legacy_cleanup_approval.go`](../internal/controlplane/legacy_cleanup_approval.go), [`repository_briefs.go`](../internal/controlplane/repository_briefs.go), [`existing_starter.go`](../internal/controlplane/existing_starter.go) |
+| First-use repository adoption, baseline tests, isolated baseline repair and checked dependency updates, migrate-first holding, isolated legacy cleanup, and per-request brief delivery | [`adoption.go`](../internal/controlplane/adoption.go), [`baseline_check.go`](../internal/controlplane/baseline_check.go), [`isolated_worktree.go`](../internal/controlplane/isolated_worktree.go), [`test_repair.go`](../internal/controlplane/test_repair.go), [`test_repair_checks.go`](../internal/controlplane/test_repair_checks.go), [`test_repair_approval.go`](../internal/controlplane/test_repair_approval.go), [`test_repair_diff.go`](../internal/controlplane/test_repair_diff.go), [`repository_migration.go`](../internal/controlplane/repository_migration.go), [`repository_migration_finish.go`](../internal/controlplane/repository_migration_finish.go), [`legacy_cleanup.go`](../internal/controlplane/legacy_cleanup.go), [`legacy_cleanup_check.go`](../internal/controlplane/legacy_cleanup_check.go), [`legacy_cleanup_approval.go`](../internal/controlplane/legacy_cleanup_approval.go), [`repository_briefs.go`](../internal/controlplane/repository_briefs.go), [`existing_starter.go`](../internal/controlplane/existing_starter.go) |
 | Evaluating a system: its four parts, outcome and diagnostics | [`designeval/system_contract.go`](../internal/designeval/system_contract.go) (`EvaluateSystem`, `AffectedServices`), [`designeval/studio_compile.go`](../internal/designeval/studio_compile.go), [`designeval/designdoc/doc.go`](../internal/designeval/designdoc/doc.go) |
 | The Agreement gate and evaluated design reads | [`studio_agreement.go`](../internal/controlplane/studio_agreement.go), [`studio_snapshot.go`](../internal/controlplane/studio_snapshot.go) |
 | The Skeptic: start, review notes carried across revisions, model family | [`studio_skeptic.go`](../internal/controlplane/studio_skeptic.go) |
@@ -932,11 +932,6 @@ paths for the review. Verify and Try it live pin the approved version and
 check its cited files against the assembled commit. The suite starts services and dependencies,
 waits for readiness, and receives selected development values separately from
 model settings. Highbay-generated commands use their generated listeners.
-
-The generated suite declares the Highbay module version it runs with before
-launch. When it predates the running Highbay, the Tester updates the module and
-reports the same scenarios again. A previously saved build that reused its
-suite uses Rebuild from scratch to select roles again from the saved inputs.
 
 When authored Goa code imports a repository package outside the draft, the
 evaluator streams its Go and embedded files from the pinned project commit.

@@ -297,7 +297,6 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Attribute("code", String, "Diagnostic category.", func() {
 		Enum(
 			"compile_error",
-			"generation_outdated",
 			"unresolved_key",
 			"missing_c4_edge",
 			"incomplete_c4_notation",
@@ -630,7 +629,6 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("repository_documents", RepositoryDocumentCatalog, "Read-only repository Markdown paths at head_commit for the user in Current design.")
 	Attribute("head_verified", Boolean, "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.")
 	Attribute("dependency_floor_block", DependencyFloorBlock, "Selected module versions that prevent Current design from being evaluated at head_commit.")
-	Attribute("generation_update", GenerationUpdateCause, "Older generation record at head_commit that prevents Highbay from evaluating the design.")
 	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
 		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
 	})

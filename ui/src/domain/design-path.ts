@@ -51,17 +51,6 @@ export function designChecked(snapshot: StudioSnapshot): boolean {
     snapshot.refresh_state === "succeeded_with_diagnostics";
 }
 
-// designUpdateNeeded lets the project update card explain the design check.
-export function designUpdateNeeded(snapshot: Pick<StudioSnapshot, "dependency_floor_block" | "generation_update">): boolean {
-  return snapshot.dependency_floor_block !== undefined || snapshot.generation_update !== undefined;
-}
-
-// generationUpgradeDiagnostic identifies the one-time project update that
-// takes priority over generic evaluation failures on both design surfaces.
-export function generationUpgradeDiagnostic(snapshot: StudioSnapshot): StudioDesignDiagnostic | undefined {
-  return snapshot.diagnostics.find((diagnostic) => diagnostic.code === "generation_outdated");
-}
-
 // serviceTitle names one service in a snapshot by its key, or undefined
 // when the snapshot declares no such service.
 function serviceTitle(snapshot: StudioSnapshot, key: string): string | undefined {
@@ -124,8 +113,6 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapsh
     }
     case "compile_error":
       return "The design's Goa source doesn't compile.";
-    case "generation_outdated":
-      return "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.";
     default:
       return unknownCheckSentence;
   }
@@ -233,9 +220,7 @@ export function designCheckLines(blockers: readonly StudioAgreementBlocker[], sn
   const evaluation = blockers.find((blocker) =>
     blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
   if (evaluation !== undefined) {
-    const upgrade = evaluation.kind === "evaluation_failed" ? generationUpgradeDiagnostic(snapshot) : undefined;
-    return { lead: null, lines: [upgrade === undefined
-      ? agreementBlockerPersonText(evaluation) : designCheckPersonText(upgrade, snapshot)] };
+    return { lead: null, lines: [agreementBlockerPersonText(evaluation)] };
   }
   const used = new Set<number>();
   const match = (blocker: StudioAgreementBlocker, inFamily: (diagnostic: StudioDesignDiagnostic) => boolean) => {

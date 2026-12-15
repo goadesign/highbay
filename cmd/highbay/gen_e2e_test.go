@@ -72,18 +72,19 @@ func TestGenMatchesGoaGenByteForByte(t *testing.T) {
 // TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged runs the default
 // start a user follows from a terminal: highbay init without -example creates
 // the blank project, the commands it prints commit every file the project
-// has, and highbay gen on each module then changes no byte. It needs the
-// network, and costs one real project and two generations; no cheaper layer
-// runs the printed commands against what the real generator wrote.
+// has, and highbay gen on each module leaves the previous release's generation
+// records and the rest of the project intact. It needs the network and costs
+// one real project and two generations; no cheaper layer runs the printed
+// commands and regenerates the released records through the CLI.
 func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	isolateLocalWork(t)
 	workspace := t.TempDir()
-	dir := filepath.Join(workspace, "index")
+	dir := filepath.Join(workspace, "continuity")
 	var printed strings.Builder
 	require.NoError(t, runInit([]string{
-		"-dir", dir, "-module", "example.com/index", "-highbay-version", testmodule.StudioHighbayVersion,
+		"-dir", dir, "-module", "example.com/continuity", "-highbay-version", testmodule.StudioHighbayVersion,
 	}, &printed))
-	assert.Contains(t, printed.String(), "Created the index service as a blank project")
+	assert.Contains(t, printed.String(), "Created the continuity service as a blank project")
 	commands := printedFirstCommit(t, printed.String())
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
@@ -95,70 +96,28 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
 		"the printed commands commit every file the blank project has")
 
-	require.FileExists(t, filepath.Join(dir, "services", "index", "cmd", "index", "main.go"))
+	require.FileExists(t, filepath.Join(dir, "services", "continuity", "cmd", "continuity", "main.go"))
 	require.FileExists(t, filepath.Join(dir, "eval", "gen", "topology", "cluster_gen.go"))
 	created := files(t, dir, ".")
 	assert.NotContains(t, created, quickstartGuide, "the blank design declares no agent, so goa-ai writes no guide")
 	assert.NotContains(t, created, "internal/service/service.go", "nothing of the worked example is written by default")
-	assert.Contains(t, created["eval/gen/evals/index_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
+	assert.Contains(t, created["eval/gen/evals/continuity_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
 		"the blank project's suite has the one test that the program starts")
-	for _, module := range []string{dir, filepath.Join(dir, "eval")} {
-		var out bytes.Buffer
-		require.NoError(t, runGen([]string{"-dir", module}, &out, io.Discard))
-		assert.Contains(t, out.String(), "added: 0\nchanged: 0\nremoved: 0\n", module)
+
+	// The v0.4.1 baseline e6748c06 generated these records for this same blank project.
+	for _, record := range []string{genpublish.ManifestPath, importguard.InventoryPath} {
+		data, err := os.ReadFile(filepath.Join("testdata", "v0.4.1", filepath.Base(record)))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, record), data, 0o644))
+		created[record] = string(data)
 	}
-	assert.Equal(t, created, files(t, dir, "."), "regenerating an untouched blank project changes no byte")
-
-	t.Run("one generation upgrades the manifest and inventory", func(t *testing.T) {
-		const (
-			manifest = "gen/highbay_manifest.json"
-			main     = "services/index/cmd/index/main.go"
-			deps     = "services/index/dependencies_gen.go"
-		)
-		manifestPath := filepath.Join(dir, manifest)
-		// These files come from the released v0.4.0 binary running
-		// `highbay init -dir index -module example.com/index`.
-		legacyDir := filepath.Join("testdata", "v0.4.0")
-		legacy, err := os.ReadFile(filepath.Join(legacyDir, filepath.Base(manifest)))
-		require.NoError(t, err)
-		legacyInventory, err := os.ReadFile(filepath.Join(legacyDir, filepath.Base(importguard.InventoryPath)))
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(manifestPath, legacy, 0o644))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, importguard.InventoryPath), legacyInventory, 0o644))
-		archive := filepath.Join(dir, genpublish.LegacyManifestArchivePath)
-		require.NoError(t, os.WriteFile(archive, []byte("another file"), 0o600))
-		before := files(t, dir, ".")
-		require.Contains(t, before, main)
-		require.Contains(t, before, deps)
-
-		err = runGen([]string{"-dir", dir}, io.Discard, io.Discard)
-		require.ErrorContains(t, err, "manifest archive "+genpublish.LegacyManifestArchivePath+" has different contents")
-		assert.Equal(t, before, files(t, dir, "."), "the refusal leaves the entire project intact")
-		require.NoError(t, os.Remove(archive))
-
-		var report bytes.Buffer
-		require.NoError(t, runGen([]string{"-dir", dir}, &report, io.Discard))
-		assert.Contains(t, report.String(), "Your service commands are now your project's code.")
-		assert.Contains(t, report.String(), "Review and commit the generated changes.")
-		after := files(t, dir, ".")
-		assert.Equal(t, before[main], after[main])
-		assert.Equal(t, before[deps], after[deps])
-		archived, err := os.ReadFile(archive)
-		require.NoError(t, err)
-		assert.Equal(t, legacy, archived)
-		outputs, err := genpublish.ReadManifest(strings.NewReader(after[manifest]))
-		require.NoError(t, err)
-		assert.NotContains(t, outputs, main)
-		assert.NotContains(t, outputs, deps)
-		inventory, err := importguard.ParseInventory([]byte(after[importguard.InventoryPath]))
-		require.NoError(t, err)
-		assert.Equal(t, importguard.ProjectComposition, inventory["index"].Composition)
-		assert.Equal(t, "services/index/cmd/index", inventory["index"].Command)
-		report.Reset()
-		require.NoError(t, runGen([]string{"-dir", dir}, &report, io.Discard))
-		assert.NotContains(t, report.String(), "Your service commands are now your project's code.")
-		assert.Equal(t, after, files(t, dir, "."), "ordinary regeneration carries the archive forward")
-	})
+	for _, module := range []string{dir, filepath.Join(dir, "eval")} {
+		var out, warnings bytes.Buffer
+		require.NoError(t, runGen([]string{"-dir", module}, &out, &warnings))
+		assert.Contains(t, out.String(), "added: 0\nchanged: 0\nremoved: 0\n", module)
+		assert.Empty(t, warnings.String(), module)
+	}
+	assert.Equal(t, created, files(t, dir, "."), "regenerating with the released records changes no byte")
 }
 
 // TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart creates a

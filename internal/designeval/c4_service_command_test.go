@@ -113,13 +113,8 @@ func main() { var _ alerts.Service = api.Service(nil) }
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	// Generation replaces an older inventory from live package evidence.
-	require.NoError(t, root.MkdirAll("gen", 0o700))
-	require.NoError(t, root.WriteFile(importguard.InventoryPath, []byte(
-		`{"alerts":{"service_package":"gen/alerts","generated":[],"clients":[]}}`,
-	), 0o600))
 	snapshot := ModuleSnapshot{Files: files, Source: SourceFromRoot(root)}
-	output, _, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	output, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)
@@ -144,7 +139,7 @@ func main() { var _ alerts.Service = api.Service(nil) }
 	published, err := root.ReadFile(importguard.InventoryPath)
 	require.NoError(t, err)
 	assert.Equal(t, output[importguard.InventoryPath], published)
-	regenerated, _, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	regenerated, err := testEvaluator.GenerateRepository(t.Context(), root, snapshot)
 	require.NoError(t, err)
 	assert.Equal(t, output[importguard.InventoryPath], regenerated[importguard.InventoryPath])
 	assert.NotContains(t, regenerated, "services/intake-api/cmd/run/main.go")
@@ -154,7 +149,7 @@ func main() { var _ alerts.Service = api.Service(nil) }
 	const localFile = "services/intake-api/cmd/run/notes.txt"
 	require.NoError(t, root.MkdirAll(filepath.Dir(localFile), 0o700))
 	require.NoError(t, root.WriteFile(localFile, []byte("local notes"), 0o600))
-	_, _, err = testEvaluator.GenerateRepository(t.Context(), root, snapshot)
+	_, err = testEvaluator.GenerateRepository(t.Context(), root, snapshot)
 	assert.ErrorContains(t, err, "would take over "+localFile)
 	contents, err := root.ReadFile(localFile)
 	require.NoError(t, err)
@@ -183,7 +178,7 @@ var Alerts = Service("alerts", func() {
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, root.Close()) })
-	output, _, err := testEvaluator.GenerateRepository(t.Context(), root, ModuleSnapshot{Files: files})
+	output, err := testEvaluator.GenerateRepository(t.Context(), root, ModuleSnapshot{Files: files})
 	require.NoError(t, err)
 	inventory, err := importguard.ParseInventory(output[importguard.InventoryPath])
 	require.NoError(t, err)

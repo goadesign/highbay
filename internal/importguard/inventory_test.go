@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// An older inventory has a recoverable outcome and provides no ownership data.
-func TestParseInventoryReportsOlderFormat(t *testing.T) {
+// An incomplete inventory provides no ownership data.
+func TestParseInventoryRejectsMissingServiceLocation(t *testing.T) {
 	inventory, err := ParseInventory([]byte(`{"intake":{"service_package":"gen/intake","generated":[],"clients":[]}}`))
-	assert.ErrorIs(t, err, ErrServiceLocationsMissing)
+	assert.ErrorContains(t, err, `invalid implementation directory "" for service "intake"`)
 	assert.Nil(t, inventory)
 }
 

@@ -126,11 +126,6 @@ func (c *ControlPlane) admitTestRepair(
 		if action == "none" {
 			return current, nil
 		}
-		if current.GenerationUpdate != nil {
-			if err := requireProjectGenerationVersion(c.highbayVersion, "prepare the project update again"); err != nil {
-				return testRepairRecord{}, err
-			}
-		}
 		// A repeat Start when the worker stopped resumes the same credential,
 		// branch and working copy, preserving any candidate already checked.
 		current.State, current.Message = "preparing", ""
@@ -148,13 +143,9 @@ func (c *ControlPlane) admitTestRepair(
 	c.mu.Unlock()
 	insp, target, err := c.inspectAdoption(ctx)
 	var floor *genhighbay.DependencyFloorBlock
-	var generation *genhighbay.GenerationUpdateCause
 	var floorErr error
 	if err == nil && insp.Class.IsGoa() && insp.ScanComplete && target.Commit == commit && commit != "" {
 		floor, floorErr = c.committedModuleFloors(ctx, insp.GitRoot, insp.ModulePrefix, string(commit))
-		if floorErr == nil {
-			generation, floorErr = committedGenerationUpdate(ctx, insp.GitRoot, insp.ModulePrefix, string(commit))
-		}
 	}
 	c.mu.Lock()
 	if err != nil {
@@ -163,15 +154,8 @@ func (c *ControlPlane) admitTestRepair(
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return testRepairRecord{}, err
 	}
-	if floor != nil && floorErr != nil {
-		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not read the committed generation records"))
-	}
 	var baseline *genhighbay.BaselineCheck
-	if generation != nil {
-		if err := requireProjectGenerationVersion(c.highbayVersion, "prepare the project update again"); err != nil {
-			return testRepairRecord{}, err
-		}
-	} else if floor == nil {
+	if floor == nil {
 		if err := c.requirePendingAdoption(); err != nil {
 			return testRepairRecord{}, err
 		}
@@ -197,7 +181,7 @@ func (c *ControlPlane) admitTestRepair(
 	repair := testRepairRecord{
 		ID: genhighbay.TestRepairID(newOperationID()), Repo: insp.GitRoot, Prefix: insp.ModulePrefix,
 		Target: target, TargetRef: ref, Baseline: baseline, DependencyFloor: floor,
-		GenerationUpdate: generation, State: "preparing",
+		State: "preparing",
 	}
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return testRepairRecord{}, err
@@ -260,19 +244,9 @@ func (c *ControlPlane) repositoryWorkerAction(
 // prepareTestRepair sets up this job's exact copy and registers its dedicated
 // worker. A partially started or failed launch is recoverable on Repeat Start.
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
-	if repair.automatedGeneration() {
-		c.prepareGenerationRepair(ctx, repair)
-		return
-	}
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
-	var err error
-	if repair.GenerationUpdate != nil {
-		err = requireProjectGenerationVersion(c.highbayVersion, "prepare the project update again")
-	}
-	if err == nil {
-		err = repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
-	}
+	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
 	if err == nil {
 		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
 		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder, repair.reason().Kind())
@@ -401,9 +375,6 @@ func (c *ControlPlane) repairWorkerAction(
 	ctx context.Context, repair testRepairRecord,
 ) (genhighbay.RepairWorkerAction, error) {
 	action := c.repositoryWorkerAction(CallerTestRepair, repair.workerHandle(), string(repair.State))
-	if repair.automatedGeneration() && repair.State == "working" && c.repositoryWork == nil && c.serverCtx.Err() == nil {
-		action = "retry"
-	}
 	if action == "none" {
 		return "none", nil
 	}

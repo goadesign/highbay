@@ -2731,9 +2731,6 @@ type AddToBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2768,9 +2765,6 @@ type PauseBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2805,9 +2799,6 @@ type ResumeBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2842,9 +2833,6 @@ type FinishBuildSetupResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2879,9 +2867,6 @@ type StartBuildWorkersResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2916,9 +2901,6 @@ type CheckBuildWorkingCopyResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -3081,9 +3063,6 @@ type RebuildFromScratchResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -3181,9 +3160,6 @@ type RunChecksAgainResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -3294,9 +3270,6 @@ type GetStudioSnapshotResponseBody struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
-	// Older generation record at head_commit that prevents Highbay from evaluating
-	// the design.
-	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState string `form:"refresh_state" json:"refresh_state" xml:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -13070,9 +13043,6 @@ type VerificationNotCompletedResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// The approved resource that could not start, returned when stage is startup.
 	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
-	// The generated test program needs an updated Highbay runtime, returned when
-	// stage is describe.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 }
 
 // VerificationStartupFailureResponseBody is used to define fields on response
@@ -13086,18 +13056,6 @@ type VerificationStartupFailureResponseBody struct {
 	Cause string `form:"cause" json:"cause" xml:"cause"`
 	// Number of scenarios declared by this run's suite before startup stopped.
 	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
-}
-
-// SuiteRuntimeUpdateResponseBody is used to define fields on response body
-// types.
-type SuiteRuntimeUpdateResponseBody struct {
-	// The version the suite uses, when it reported an exact module version.
-	Current *string `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
-	// The running Highbay module version, when it is a published build.
-	Required *string `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
-	// Whether the Tester updates the assignment or the owner rebuilds a target
-	// with no Tester.
-	Recovery string `form:"recovery" json:"recovery" xml:"recovery"`
 }
 
 // VerificationRunResponseBody is used to define fields on response body types.
@@ -13989,9 +13947,6 @@ type BuildTargetProgressResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -14128,8 +14083,6 @@ type VerificationAttemptResponseBody struct {
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
 	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
-	// The Tester must update the Highbay runtime and report the same suite again.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -14348,9 +14301,6 @@ type RepositoryInspectionResponseBody struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
-	// Older generation record that blocks design evaluation after dependency
-	// requirements are met.
-	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 }
 
 // RepositoryFindingResponseBody is used to define fields on response body
@@ -15280,9 +15230,6 @@ type ServiceStartupAssignmentResponseBody struct {
 	// Command package locations relative to the Go module, keyed by service key. A
 	// reserved package can be part of the task before the Builder creates it.
 	Commands map[string]string `form:"commands" json:"commands" xml:"commands"`
-	// The version change the Tester must make to eval/go.mod after submitting the
-	// startup proposal.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 }
 
 // TestWriterAssignedResponseBody is used to define fields on response body
@@ -15344,8 +15291,6 @@ type TestWriterAssignmentResponseBody struct {
 	// findings or a check that could not run; empty before any report or when none
 	// were stated.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
-	// The version change to apply in eval/go.mod before reporting the tests.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 }
 
 // TestWriterReportedResponseBody is used to define fields on response body
@@ -25312,10 +25257,9 @@ func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
 
 // RepairReasonResponseBody holds exactly one of its branch values.
 type RepairReasonResponseBody struct {
-	kind               RepairReasonResponseBodyKind
-	failedBaseline     *BaselineCheckResponseBody
-	dependencyFloor    *DependencyFloorBlockResponseBody
-	generationOutdated string
+	kind            RepairReasonResponseBodyKind
+	failedBaseline  *BaselineCheckResponseBody
+	dependencyFloor *DependencyFloorBlockResponseBody
 }
 
 // RepairReasonResponseBodyKind records which RepairReasonResponseBody branch is selected.
@@ -25326,8 +25270,6 @@ const (
 	RepairReasonResponseBodyKindFailedBaseline RepairReasonResponseBodyKind = "failed_baseline"
 	// RepairReasonResponseBodyKindDependencyFloor identifies the dependency_floor branch.
 	RepairReasonResponseBodyKindDependencyFloor RepairReasonResponseBodyKind = "dependency_floor"
-	// RepairReasonResponseBodyKindGenerationOutdated identifies the generation_outdated branch.
-	RepairReasonResponseBodyKindGenerationOutdated RepairReasonResponseBodyKind = "generation_outdated"
 )
 
 // Kind returns the selected branch.
@@ -25383,30 +25325,6 @@ func (u *RepairReasonResponseBody) SetDependencyFloor(v *DependencyFloorBlockRes
 	}
 }
 
-// NewRepairReasonResponseBodyGenerationOutdated constructs RepairReasonResponseBody with the generation_outdated branch set.
-func NewRepairReasonResponseBodyGenerationOutdated(v string) RepairReasonResponseBody {
-	return RepairReasonResponseBody{
-		kind:               RepairReasonResponseBodyKindGenerationOutdated,
-		generationOutdated: v,
-	}
-}
-
-// AsGenerationOutdated returns the value when the generation_outdated branch is selected.
-func (u RepairReasonResponseBody) AsGenerationOutdated() (_ string, ok bool) {
-	if u.kind != RepairReasonResponseBodyKindGenerationOutdated {
-		return
-	}
-	return u.generationOutdated, true
-}
-
-// SetGenerationOutdated selects the generation_outdated branch and stores v.
-func (u *RepairReasonResponseBody) SetGenerationOutdated(v string) {
-	*u = RepairReasonResponseBody{
-		kind:               RepairReasonResponseBodyKindGenerationOutdated,
-		generationOutdated: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u RepairReasonResponseBody) Validate() error {
 	_, err := u.Value()
@@ -25421,7 +25339,6 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
-			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	case RepairReasonResponseBodyKindFailedBaseline:
 		if u.failedBaseline == nil {
@@ -25433,13 +25350,10 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
 		}
 		return u.dependencyFloor, nil
-	case RepairReasonResponseBodyKindGenerationOutdated:
-		return u.generationOutdated, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
-			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 }
@@ -25487,12 +25401,6 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetDependencyFloor(v)
-	case string(RepairReasonResponseBodyKindGenerationOutdated):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetGenerationOutdated(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "RepairReasonResponseBody")
@@ -25500,7 +25408,6 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
-			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 	return nil
@@ -34224,13 +34131,6 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
 			body.Reason = u
-		case "generation_outdated":
-			actual, _ := res.Reason.AsGenerationOutdated()
-			obj := string(actual)
-
-			u := body.Reason
-			u.SetGenerationOutdated((string)(obj))
-			body.Reason = u
 		}
 	}
 	return body
@@ -34291,13 +34191,6 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 			}
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
-			body.Reason = u
-		case "generation_outdated":
-			actual, _ := res.Reason.AsGenerationOutdated()
-			obj := string(actual)
-
-			u := body.Reason
-			u.SetGenerationOutdated((string)(obj))
 			body.Reason = u
 		}
 	}
@@ -34360,13 +34253,6 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
 			body.Reason = u
-		case "generation_outdated":
-			actual, _ := res.Reason.AsGenerationOutdated()
-			obj := string(actual)
-
-			u := body.Reason
-			u.SetGenerationOutdated((string)(obj))
-			body.Reason = u
 		}
 	}
 	return body
@@ -34414,13 +34300,6 @@ func NewGetTestRepairAssignmentResponseBody(res *highbay.TestRepairAssignment) *
 			}
 			u := body.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
-			body.Reason = u
-		case "generation_outdated":
-			actual, _ := res.Reason.AsGenerationOutdated()
-			obj := string(actual)
-
-			u := body.Reason
-			u.SetGenerationOutdated((string)(obj))
 			body.Reason = u
 		}
 	}
@@ -35105,9 +34984,6 @@ func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResp
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
-	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
 	}
@@ -35160,9 +35036,6 @@ func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResp
 	}
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
-	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
 	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
@@ -35217,9 +35090,6 @@ func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildRe
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
-	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
 	}
@@ -35272,9 +35142,6 @@ func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBu
 	}
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
-	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
 	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
@@ -35329,9 +35196,6 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
-	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
 	}
@@ -35384,9 +35248,6 @@ func NewCheckBuildWorkingCopyResponseBody(res *highbay.BuildTargetProgress) *Che
 	}
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
-	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
 	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
@@ -35785,9 +35646,6 @@ func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *Rebuil
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
-	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
 	}
@@ -35967,9 +35825,6 @@ func NewRunChecksAgainResponseBody(res *highbay.BuildTargetProgress) *RunChecksA
 	if res.Verification != nil {
 		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
-	if res.RuntimeUpdate != nil {
-		body.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(res.RuntimeUpdate)
-	}
 	if res.ServiceStartup != nil {
 		body.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(res.ServiceStartup)
 	}
@@ -36143,10 +35998,6 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		SkepticStatus:       res.SkepticStatus,
 		ComparedWith:        res.ComparedWith,
 		BaseCommit:          res.BaseCommit,
-	}
-	if res.GenerationUpdate != nil {
-		generationUpdate := string(*res.GenerationUpdate)
-		body.GenerationUpdate = &generationUpdate
 	}
 	if res.BasedOn != nil {
 		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))

@@ -7103,8 +7103,6 @@ test("Verify and Needs you offer the same current service startup action", () =>
   assert.equal(buildVerifySummary("verifying", { latest_attempt: { state: "running", progress: starting } },
     undefined, false, false, { progress: approved }).summary, "Starting services");
   assert.equal(verificationChecklist(starting).currentLabel, "Start the services");
-  assert.equal(buildVerifySummary("verification_blocked", undefined, undefined, false, false,
-    { progress: approved }, { recovery: "rebuild", current: "v0.4.0", required: "v0.4.1" }).summary, "Rebuild required");
   const reviewAddress = { kind: "build", focus: "service-startup" };
   const url = new URL(workspaceURL(reviewAddress), "http://example.com");
   assert.deepEqual(structuredClone(addressFromURL(url.search)), reviewAddress);
@@ -13894,14 +13892,6 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   const failed = designCheckLines([{ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }], snapshot);
   assert.equal(failed.lead, null);
   assert.deepEqual([...failed.lines], ["Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it."]);
-  const outdated = designCheckLines([{ kind: "evaluation_failed", message: "ARCHITECT INSTRUCTIONS" }], {
-    ...snapshot,
-    diagnostics: [{ code: "generation_outdated", message: "ARCHITECT INSTRUCTIONS" }],
-  });
-  assert.equal(outdated.lead, null);
-  assert.deepEqual([...outdated.lines], [
-    "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.",
-  ]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);
   assert.deepEqual([...notRun.lines], ["Highbay hasn't checked the design yet."]);

@@ -17,20 +17,17 @@ import (
 // testRepairRecord keeps the branch, starting evidence, and exact candidate
 // together. The current checkout's ability to merge is derived on each read.
 type testRepairRecord struct {
-	ID               genhighbay.TestRepairID           `json:"id"`
-	Target           adoptionTarget                    `json:"target"`
-	Baseline         *genhighbay.BaselineCheck         `json:"baseline,omitempty"`
-	DependencyFloor  *genhighbay.DependencyFloorBlock  `json:"dependency_floor,omitempty"`
-	GenerationUpdate *genhighbay.GenerationUpdateCause `json:"generation_update,omitempty"`
-	// WakeDraft records the blocked revision when the owner approves the update.
-	WakeDraft    *changeRevision             `json:"wake_draft,omitempty"`
-	Repo         string                      `json:"repo"`
-	Prefix       string                      `json:"prefix"`
-	TargetRef    string                      `json:"target_ref"`
-	State        genhighbay.TestRepairState  `json:"state"`
-	Message      string                      `json:"message,omitempty"`
-	Candidate    *genhighbay.RepairCandidate `json:"candidate,omitempty"`
-	DesignOutput *string                     `json:"design_output,omitempty"`
+	ID              genhighbay.TestRepairID          `json:"id"`
+	Target          adoptionTarget                   `json:"target"`
+	Baseline        *genhighbay.BaselineCheck        `json:"baseline,omitempty"`
+	DependencyFloor *genhighbay.DependencyFloorBlock `json:"dependency_floor,omitempty"`
+	Repo            string                           `json:"repo"`
+	Prefix          string                           `json:"prefix"`
+	TargetRef       string                           `json:"target_ref"`
+	State           genhighbay.TestRepairState       `json:"state"`
+	Message         string                           `json:"message,omitempty"`
+	Candidate       *genhighbay.RepairCandidate      `json:"candidate,omitempty"`
+	DesignOutput    *string                          `json:"design_output,omitempty"`
 }
 
 const testRepairFile = "test-repair.json"
@@ -114,19 +111,9 @@ func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 	return syncDir(s.dir)
 }
 
-// validateStartingPoint accepts a failed baseline or a design update. A single
-// design update can require both newer dependencies and a generation update.
+// validateStartingPoint binds the repair to one starting failure.
 func (repair testRepairRecord) validateStartingPoint() error {
-	if repair.WakeDraft != nil {
-		if repair.GenerationUpdate == nil {
-			return errors.New("a saved draft wake requires a generation update")
-		}
-		revision := genhighbay.ChangeRevision(*repair.WakeDraft)
-		if err := genhighbay.ValidateChangeRevisionValue(&revision); err != nil {
-			return err
-		}
-	}
-	if (repair.Baseline != nil) == (repair.DependencyFloor != nil || repair.GenerationUpdate != nil) {
+	if (repair.Baseline != nil) == (repair.DependencyFloor != nil) {
 		return errors.New("saved repair must have a failed baseline or a design update")
 	}
 	if b := repair.Baseline; b != nil {
@@ -136,15 +123,7 @@ func (repair testRepairRecord) validateStartingPoint() error {
 		}
 		return nil
 	}
-	if repair.DependencyFloor != nil {
-		if err := genhighbay.ValidateDependencyFloorBlockValue(repair.DependencyFloor); err != nil {
-			return err
-		}
-	}
-	if repair.GenerationUpdate != nil {
-		return genhighbay.ValidateGenerationUpdateCauseValue(*repair.GenerationUpdate)
-	}
-	return nil
+	return genhighbay.ValidateDependencyFloorBlockValue(repair.DependencyFloor)
 }
 
 // reason projects the validated saved variant into the shared service result.
@@ -152,15 +131,7 @@ func (repair testRepairRecord) reason() genhighbay.RepairReason {
 	if repair.Baseline != nil {
 		return genhighbay.NewRepairReasonFailedBaseline(repair.Baseline)
 	}
-	if repair.DependencyFloor != nil {
-		return genhighbay.NewRepairReasonDependencyFloor(repair.DependencyFloor)
-	}
-	return genhighbay.NewRepairReasonGenerationOutdated(*repair.GenerationUpdate)
-}
-
-// automatedGeneration leaves dependency and baseline edits with their worker.
-func (repair testRepairRecord) automatedGeneration() bool {
-	return repair.GenerationUpdate != nil && repair.DependencyFloor == nil
+	return genhighbay.NewRepairReasonDependencyFloor(repair.DependencyFloor)
 }
 
 // withCandidateCheck binds both repair paths to the same checked commit and diff.

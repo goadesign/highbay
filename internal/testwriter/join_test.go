@@ -239,7 +239,7 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 		"eval/gen/evals/extra.go":                "package evals // untracked in gen\n",
 		"eval/AGENTS_QUICKSTART.md":              "prepared guide\n",
 		"eval/" + designeval.StoryTestsPath:      "package design // story table\n",
-		"eval/" + genpublish.PendingManifestPath: "[\"AGENTS_QUICKSTART.md\"]\n",
+		"eval/" + genpublish.PendingManifestPath: `{"AGENTS_QUICKSTART.md":""}` + "\n",
 		"eval/acceptance/acceptance.go":          "package acceptance // hand-written edit\n",
 	})
 	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(tw.Dir(), "eval/gen/evals/suite.go"))

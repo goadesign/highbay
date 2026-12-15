@@ -1200,7 +1200,7 @@ async function main() {
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
-    else if (input.dependency_update || input.generation_update) await runDesignUpdateScenario(dt, input);
+    else if (input.dependency_update) await runDesignUpdateScenario(dt, input);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else if (input.obligations) await runObligationsScenario(dt, input, facts);
@@ -1217,29 +1217,16 @@ async function runDesignUpdateScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views#link=" + input.link);
-  const label = input.generation_update ? "Project update" : "Dependency update";
-  const button = input.generation_update ? "Prepare project update" : "Prepare dependency update";
-  const reason = input.generation_update ? "earlier Highbay" : "goa.design/goa/v3";
-  const capture = input.generation_update ? "generation-update" : "dependency-update";
+  const label = "Dependency update";
+  const button = "Prepare dependency update";
+  const reason = "goa.design/goa/v3";
+  const capture = "dependency-update";
   const getButton = `Array.from(document.querySelectorAll("main button"))
     .filter((button) => button.textContent.trim() === ${JSON.stringify(button)})`;
   const showsBlock = `document.querySelector('[aria-label="${label}"]')?.innerText.includes(${JSON.stringify(reason)})
     && ${getButton}.length === 1`;
   const genericFailure = `document.querySelector("main")?.innerText.includes("This design could not be evaluated.")`;
   if ((await until(tab, showsBlock)).timed_out) throw new Error("Discover did not show one dependency update action");
-  if (input.generation_update === "development") {
-    const refusal = `Array.from(document.querySelectorAll("main [role=alert]")).some((alert) =>
-      alert.textContent.includes("no exact github.com/goadesign/highbay module version"))`;
-    for (const view of ["Discover", "Current design"]) {
-      if (view === "Current design") await navigate(tab, input.origin + "/views?view=current");
-      if ((await until(tab, showsBlock)).timed_out) throw new Error(`${view} did not show the project update`);
-      await evaluate(tab, `${getButton}[0].click(), true`);
-      if ((await until(tab, refusal)).timed_out || await evaluate(tab, `Boolean(document.querySelector(".repair-card"))`)) {
-        throw new Error(`${view} did not refuse generation before starting a repair`);
-      }
-    }
-    return;
-  }
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Add an order lookup.");
@@ -1278,43 +1265,7 @@ async function runDesignUpdateScenario(dt, input) {
   if (await evaluate(tab, genericFailure)) throw new Error("Reopening the active update repeated the design failure");
   await assertDesignNoticeInset(tab, ".repair-card");
   await captureBriefScreens(tab, input.capture_directory, `${capture}-active`);
-  if (!input.generation_update || input.generation_update === "development") return;
-  // Automated generation prepares and checks its candidate in-server. Once
-  // the checked candidate is presented here on Current design, its test
-  // output pane must dock beside the update card, never over it.
-  await setViewport(tab, 1440, 900);
-  const candidateButton = `Array.from(document.querySelectorAll('.repair-card button')).some((b) => b.textContent.trim() === 'View candidate test output')`;
-  const deadline = Date.now() + 240000;
-  let offered = false;
-  while (Date.now() < deadline) {
-    offered = await evaluate(tab, candidateButton);
-    if (offered) break;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-  if (!offered) {
-    throw new Error("Automated generation did not reach a checked candidate: " +
-      await evaluate(tab, "document.querySelector('.repair-card')?.innerText"));
-  }
-  await evaluate(tab,
-    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View candidate test output')?.click(), true`);
-  const candOutput = await until(tab,
-    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('Candidate test output'))`);
-  if (candOutput.timed_out) {
-    throw new Error("Candidate test output pane did not open on Current design: " +
-      await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
-  }
-  await captureBriefScreens(tab, input.capture_directory, `${capture}-candidate-output`);
-  await setViewport(tab, 1440, 900);
-  const geometry = await evaluate(tab, `(() => {
-    const pane = document.querySelector('[data-baseline-output] .dp')?.getBoundingClientRect();
-    const card = document.querySelector('.repair-card')?.getBoundingClientRect();
-    return pane && card ? { paneLeft: pane.left, cardRight: card.right } : null;
-  })()`);
-  if (!geometry || geometry.cardRight > geometry.paneLeft + 1) {
-    throw new Error("Candidate test output pane covers the update card on Current design: " + JSON.stringify(geometry));
-  }
-  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
+
 }
 
 // assertDesignNoticeInset compares the card to the first design content below
@@ -1334,7 +1285,7 @@ async function assertDesignNoticeInset(tab, selector) {
 }
 
 // runServicePlacementScenario reads saved placements and opens Design checks
-// for unresolved paths and an older generation record.
+// for unresolved paths.
 async function runServicePlacementScenario(dt, input) {
   const tab = await openTab(dt);
   await setViewport(tab, 1440, 900);
@@ -1378,26 +1329,6 @@ async function runServicePlacementScenario(dt, input) {
   await captureBriefScreens(tab, input.capture_directory, "service-placement-reserved", async () => {
     await evaluate(tab, 'document.querySelector("[aria-label=\\\"New service code\\\"]")?.scrollIntoView({ block: "center" })');
   });
-  await setViewport(tab, 1440, 900);
-  await navigate(tab, input.origin + "/views" + input.outdated_url);
-  if ((await until(tab, `Array.from(document.querySelectorAll("button"))
-    .some((button) => button.textContent.trim() === "View design checks")`)).timed_out) {
-    throw new Error("The outdated project did not offer Design checks");
-  }
-  const upgrade = "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.";
-  await showChecks();
-  if ((await until(tab, `(${designChecksPane})?.querySelector(".dp-entry p")?.textContent === ${JSON.stringify(upgrade)}`)).timed_out) {
-    throw new Error("The Design checks pane did not explain the one-time generation upgrade");
-  }
-  await captureBriefScreens(tab, input.capture_directory, "generation-outdated-agreement");
-  await evaluate(tab, `(${designChecksPane})?.querySelector(".dp-back")?.click()`);
-  await evaluate(tab, `Array.from(document.querySelectorAll("nav.overview-tabs a"))
-    .find((link) => link.textContent.trim() === "Goa source")?.click()`);
-  if ((await until(tab, `Array.from(document.querySelectorAll(".inspect-status p"))
-    .some((row) => row.textContent === ${JSON.stringify(upgrade)})`)).timed_out) {
-    throw new Error("The Design checks card did not explain the one-time generation upgrade");
-  }
-  await captureBriefScreens(tab, input.capture_directory, "generation-outdated-design");
 }
 
 // runGoaSourceScenario follows a real Markdown link into the committed Go files.

@@ -59,10 +59,6 @@ const (
 	ProjectServiceWithoutCommand Composition = "project_without_command"
 )
 
-// ErrServiceLocationsMissing marks an older base that must be regenerated
-// from its saved inputs before a Builder can use it.
-var ErrServiceLocationsMissing = errors.New("the build base predates recorded service locations")
-
 // HighbayServiceLocation selects the implementation and command paths produced
 // by Highbay's scaffold and service command generator.
 func HighbayServiceLocation(key string) ServiceLocation {
@@ -83,9 +79,8 @@ func (inventory Inventory) Locations() map[string]ServiceLocation {
 	return locations
 }
 
-// ParseInventory decodes the generated package ownership. An inventory that
-// predates placements returns ErrServiceLocationsMissing so its caller can
-// direct the owner to replace it. Invalid and older inventories return no data.
+// ParseInventory decodes and validates generated package ownership and service
+// locations. An invalid inventory returns no ownership data.
 func ParseInventory(data []byte) (Inventory, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
@@ -142,16 +137,8 @@ func ParseInventory(data []byte) (Inventory, error) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
 	issues := ServiceLocationIssues(inventory.Locations())
-	missingLocations := false
 	for _, key := range slices.Sorted(maps.Keys(issues)) {
-		if errors.Is(issues[key], ErrServiceLocationsMissing) {
-			missingLocations = true
-			continue
-		}
 		return nil, fmt.Errorf("%s: %w", InventoryPath, issues[key])
-	}
-	if missingLocations {
-		return nil, fmt.Errorf("%s: %w", InventoryPath, ErrServiceLocationsMissing)
 	}
 	return inventory, nil
 }
@@ -212,9 +199,6 @@ func ServiceLocationIssues(locations map[string]ServiceLocation) map[string]erro
 // validateServiceLocation checks that each recorded path can be assigned
 // without also assigning the module root or editing Highbay's command.
 func validateServiceLocation(key string, location ServiceLocation) error {
-	if location == (ServiceLocation{}) {
-		return ErrServiceLocationsMissing
-	}
 	if location.Implementation == "." {
 		return fmt.Errorf("service %q is implemented at the module root and has no dedicated implementation package", key)
 	}

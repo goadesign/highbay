@@ -990,7 +990,7 @@ func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
 		if _, _, vErr := c.acceptVerificationRunWithDedupe(ctx, principal, current, current.AssembledCommit, span, true); vErr == nil {
 			return
 		} else {
-			if errors.Is(vErr, errStartupReviewNeeded) || errors.Is(vErr, errSuiteRebuildRequired) {
+			if errors.Is(vErr, errStartupReviewNeeded) {
 				return
 			}
 			lastErr = vErr
