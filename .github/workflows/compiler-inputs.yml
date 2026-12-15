@@ -60,8 +60,10 @@ jobs:
         id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          # The compile step below primes and compiles on a miss itself.
+          prime-on-miss: 'false'
       - name: Prepare the complete native compiler closure on a cold producer
-        if: steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true'
+        if: steps.compiler-cache.outputs.build-exact-hit != 'true' || steps.compiler-cache.outputs.modules-exact-hit != 'true'
         run: |
           go run ./.github/scripts/modprime </dev/null
           bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -count=1 -run '^$' -- ./... </dev/null
@@ -78,13 +80,13 @@ jobs:
           # The scheduled acceptance owner adds files under its e2e tag.
           go -C examples/incidents/eval test -race -count=1 -run '^$' -tags=e2e ./acceptance </dev/null
       - name: Save the prepared module archive
-        if: steps.compiler-cache.outputs.modules-hit != 'true'
+        if: steps.compiler-cache.outputs.modules-exact-hit != 'true'
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ steps.compiler-cache.outputs.modules-dir }}
-          key: ${{ steps.compiler-cache.outputs.modules-key }}
+          key: ${{ steps.compiler-cache.outputs.modules-exact-key }}
       - name: Save the prepared compiler archive
-        if: steps.compiler-cache.outputs.build-hit != 'true'
+        if: steps.compiler-cache.outputs.build-exact-hit != 'true'
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ steps.compiler-cache.outputs.build-dir }}

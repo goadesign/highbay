@@ -431,13 +431,29 @@ func handoffFlow(first, second, third, title string) string {
 		first+"_"+second+"_area", first+"_"+third+"_area")
 }
 
-// command runs fixture-only Git or Go commands with stdin disconnected.
+// command runs fixture-only Git or Go commands with stdin disconnected. Go
+// commands resolve modules only from the primed module cache (a file proxy
+// over its download directory from testmodule.DownloadCacheProxy,
+// GONOSUMDB=*, GOPRIVATE/GONOPROXY cleared, GOVCS=*:off refusing
+// version-control fetches as a backstop; modprime fills the cache, CI
+// restores the archive), never from the network; a failed Go command's
+// error names the recovery step (prime the cache with modprime, then retry).
 func command(ctx context.Context, dir, executable string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, executable, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	if executable == "go" {
+		proxy, err := testmodule.DownloadCacheProxy()
+		if err != nil {
+			return "", err
+		}
+		cmd.Env = append(cmd.Env, "GOPROXY="+proxy, "GONOSUMDB=*", "GOVCS=*:off", "GOPRIVATE=", "GONOPROXY=")
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
+		if executable == "go" {
+			return "", fmt.Errorf("%s %s: %w: %s\na required module may be missing from the primed module cache; run `go run ./.github/scripts/modprime` to prime it, then retry", executable, strings.Join(args, " "), err, out)
+		}
 		return "", fmt.Errorf("%s %s: %w: %s", executable, strings.Join(args, " "), err, out)
 	}
 	return strings.TrimSpace(string(out)), nil

@@ -1,5 +1,5 @@
 name: Highbay Go compiler inputs
-description: Restore compiler inputs with one native producer per platform.
+description: Restore compiler inputs. Fixture partitions restore the module archive the run's single prime job saved under a run-scoped key (then the exact producer archive, then the prefix); on a miss they prime it themselves so fixture tests never need the network.
 inputs:
   go-version:
     description: Exact toolchain selected by setup-go.
@@ -7,25 +7,43 @@ inputs:
   cold:
     description: Give this job empty Go caches and skip both archive restores.
     default: 'false'
+  prime-on-miss:
+    description: Prime the module cache when neither the run-scoped nor the exact module archive was restored. The run's prime job and fixture partitions pass 'true'; generation-only jobs pass nothing and rely on restored archives plus ordinary downloads for their own commands.
+    default: 'false'
+  save-run-scoped:
+    description: After priming, save the module archive under this run's scoped key so sibling partitions in the same run restore it instead of priming again. Only the run's single prime job passes 'true'.
+    default: 'false'
   reuse-compatible:
-    description: Restore an earlier archive for the same Go toolchain and platform when the exact archive is missing.
+    description: Restore an earlier build archive for the same Go toolchain and platform when the exact archive is missing. The module archive prefix restore is unconditional (the priming step tops it up); this input now gates only the build archive.
     default: 'false'
 outputs:
   modules-hit:
-    description: Whether the exact module archive was restored.
+    description: Whether the run-scoped module archive was restored.
     value: ${{ steps.module-reader.outputs.cache-hit }}
+  modules-exact-hit:
+    description: Whether the exact (producer-saved) module archive was restored, as the primary key or through the exact restore key.
+    value: ${{ steps.module-reader.outputs.cache-hit == 'true' || steps.module-reader.outputs.cache-matched-key == steps.paths.outputs.modules-exact-key && 'true' || '' }}
   build-hit:
     description: Whether the complete compiler archive was restored.
     value: ${{ steps.build-reader.outputs.cache-hit }}
+  build-exact-hit:
+    description: Whether the exact compiler archive was restored, as the primary key or through the exact restore key.
+    value: ${{ steps.build-reader.outputs.cache-hit == 'true' || steps.build-reader.outputs.cache-matched-key == steps.paths.outputs.build-exact-key && 'true' || '' }}
   modules-dir:
     description: Module input directory selected for restoration and publication.
     value: ${{ steps.paths.outputs.modules }}
   modules-key:
-    description: Resolved primary key used to restore the module archive.
+    description: Resolved primary (run-scoped) key used to restore the module archive.
     value: ${{ steps.module-reader.outputs.cache-primary-key }}
+  modules-exact-key:
+    description: Exact producer key for the module archive, saved by the compiler-inputs producer on main.
+    value: ${{ steps.paths.outputs.modules-exact-key }}
   build-key:
     description: Resolved primary key used to restore the compiler archive.
     value: ${{ steps.build-reader.outputs.cache-primary-key }}
+  build-exact-key:
+    description: Exact key for the compiler archive (the restore primary key).
+    value: ${{ steps.paths.outputs.build-exact-key }}
   build-dir:
     description: Explicit local compiler cache for outer Go commands and test compositions.
     value: ${{ steps.paths.outputs.build }}
@@ -42,6 +60,9 @@ runs:
       env:
         COLD: ${{ inputs.cold }}
         CACHE_GO_VERSION: ${{ inputs.go-version }}
+        MODULES_HASH: ${{ hashFiles('**/go.mod', '**/go.sum') }}
+        BUILD_HASH: ${{ hashFiles('**/go.mod', '**/go.sum', '.github/race-packages.txt') }}
+        RUN_SCOPE: run-${{ github.run_id }}-${{ github.run_attempt }}
       run: |
         exec </dev/null
         build="$RUNNER_TEMP/highbay-go-build"
@@ -60,31 +81,43 @@ runs:
         # race runtime. ImageOS bounds the system ABI; Go keys compiler changes.
         # Weekly image builds coexist and must be able to restore this family.
         : "${ImageOS:?hosted runner image family is required}"
-        echo "modules-prefix=highbay-go-v4-modules-$RUNNER_OS-$RUNNER_ARCH-$CACHE_GO_VERSION-" >> "$GITHUB_OUTPUT"
+        modules_prefix="highbay-go-v4-modules-$RUNNER_OS-$RUNNER_ARCH-$CACHE_GO_VERSION-"
+        echo "modules-prefix=$modules_prefix" >> "$GITHUB_OUTPUT"
         echo "build-prefix=highbay-go-v4-native-race-plain-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$CACHE_GO_VERSION-" >> "$GITHUB_OUTPUT"
         # Hash the shared fixture version declarations and primer profiles.
         versions=$(shasum -a 256 internal/testmodule/testmodule.go internal/testmodule/prime.go \
           | shasum -a 256 | cut -d ' ' -f 1)
         echo "versions=$versions" >> "$GITHUB_OUTPUT"
+        # The exact key names the producer-saved archive for these inputs.
+        # The run-scoped key names the archive this run's prime job saves, so
+        # a key-changing PR pays one prime per run instead of one per
+        # partition; partitions restore run-scoped first, then exact.
+        modules_exact="$modules_prefix$MODULES_HASH-$versions"
+        echo "modules-exact-key=$modules_exact" >> "$GITHUB_OUTPUT"
+        echo "modules-run-key=$modules_exact-$RUN_SCOPE" >> "$GITHUB_OUTPUT"
+        build_exact="highbay-go-v4-native-race-plain-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$CACHE_GO_VERSION-$BUILD_HASH-$versions"
+        echo "build-exact-key=$build_exact" >> "$GITHUB_OUTPUT"
         echo "GOCACHE=$build" >> "$GITHUB_ENV"
         echo "HIGHBAY_TEST_BUILD_CACHE=$build" >> "$GITHUB_ENV"
-    # modprime downloads committed and synthetic test modules. Real starter
-    # initialization resolves its own inputs in the starter and generation jobs.
+    # Restore order: this run's prime job archive, then the exact producer
+    # archive, then any same-toolchain prefix archive (topped up by priming).
     - name: Restore modules
       id: module-reader
       if: inputs.cold != 'true'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.modules }}
-        key: ${{ steps.paths.outputs.modules-prefix }}${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ steps.paths.outputs.versions }}
-        restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.modules-prefix || '' }}
+        key: ${{ steps.paths.outputs.modules-run-key }}
+        restore-keys: |
+          ${{ steps.paths.outputs.modules-exact-key }}
+          ${{ steps.paths.outputs.modules-prefix }}
     - name: Restore compiled packages
       id: build-reader
       if: inputs.cold != 'true'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.build }}
-        key: ${{ steps.paths.outputs.build-prefix }}${{ hashFiles('**/go.mod', '**/go.sum', '.github/race-packages.txt') }}-${{ steps.paths.outputs.versions }}
+        key: ${{ steps.paths.outputs.build-exact-key }}
         restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.build-prefix || '' }}
     - name: Report compiler cache state
       shell: bash
@@ -101,4 +134,29 @@ runs:
         else
           echo "At least one Go compiler archive was missing. Timing includes cold preparation." >> "$GITHUB_STEP_SUMMARY"
         fi
-        echo "Exact build archive hit: $BUILD_HIT. Exact module archive hit: $MODULES_HIT." >> "$GITHUB_STEP_SUMMARY"
+        echo "Run-scoped module archive hit: $MODULES_HIT. Exact build archive hit: $BUILD_HIT." >> "$GITHUB_STEP_SUMMARY"
+    # Fixture tidies resolve from the primed cache only and never use the
+    # network, so a job that restored neither this run's archive nor the
+    # exact producer archive primes here, where the network is allowed,
+    # instead of failing the tests cold. The run's prime job is the normal
+    # primer (partitions wait on it through needs:); this step is the
+    # fallback for a run-scoped save that never landed, and cold jobs skip
+    # every restore, so they prime the same way. Saving the exact archive
+    # stays with the compiler-inputs producer on main.
+    - name: Prime the module cache when no run or exact archive was restored
+      if: inputs.prime-on-miss == 'true' && steps.module-reader.outputs.cache-hit != 'true' && steps.module-reader.outputs.cache-matched-key != steps.paths.outputs.modules-exact-key
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: go run ./.github/scripts/modprime </dev/null
+    # The prime job publishes its primed cache under the run-scoped key;
+    # partitions in this run restore it above. An exact-key hit skips both
+    # priming and saving, so warm runs pay nothing here.
+    - name: Save the run-scoped module archive for this run's partitions
+      if: inputs.save-run-scoped == 'true' && steps.module-reader.outputs.cache-hit != 'true' && steps.module-reader.outputs.cache-matched-key != steps.paths.outputs.modules-exact-key
+      # A combined run can execute two prime jobs under one run id; the
+      # first save wins and the duplicate must not fail its job.
+      continue-on-error: true
+      uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: ${{ steps.paths.outputs.modules }}
+        key: ${{ steps.paths.outputs.modules-run-key }}

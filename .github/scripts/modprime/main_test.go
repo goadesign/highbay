@@ -47,6 +47,7 @@ func TestPrimeProfilesCoverAllFixtureVersionsWithoutInitialGoSum(t *testing.T) {
 	for _, want := range []string{
 		"github.com/goadesign/highbay " + testmodule.PublishedHighbayVersion,
 		"github.com/goadesign/highbay " + testmodule.StudioHighbayVersion,
+		"github.com/goadesign/highbay " + testmodule.UXPreviewHighbayVersion,
 		"github.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story"),
 		"goa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3"),
 		"goa.design/goa/v3 " + testmodule.CompleteSourcesGoaVersion,
