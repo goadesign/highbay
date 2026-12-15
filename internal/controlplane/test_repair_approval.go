@@ -257,6 +257,9 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 			Message: new("The selected Go module passed the candidate tests during repair."),
 		},
 	})
+	if err == nil && repair.GenerationUpdate != nil {
+		err = c.advanceGenerationBriefs(repair)
+	}
 	c.mu.Unlock()
 	if err != nil {
 		return testRepairRecord{}, err

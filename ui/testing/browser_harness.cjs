@@ -1225,6 +1225,19 @@ async function runDesignUpdateScenario(dt, input) {
     && ${getButton}.length === 1`;
   const genericFailure = `document.querySelector("main")?.innerText.includes("This design could not be evaluated.")`;
   if ((await until(tab, showsBlock)).timed_out) throw new Error("Discover did not show one dependency update action");
+  if (input.generation_update === "development") {
+    const refusal = `Array.from(document.querySelectorAll("main [role=alert]")).some((alert) =>
+      alert.textContent.includes("no exact github.com/goadesign/highbay module version"))`;
+    for (const view of ["Discover", "Current design"]) {
+      if (view === "Current design") await navigate(tab, input.origin + "/views?view=current");
+      if ((await until(tab, showsBlock)).timed_out) throw new Error(`${view} did not show the project update`);
+      await evaluate(tab, `${getButton}[0].click(), true`);
+      if ((await until(tab, refusal)).timed_out || await evaluate(tab, `Boolean(document.querySelector(".repair-card"))`)) {
+        throw new Error(`${view} did not refuse generation before starting a repair`);
+      }
+    }
+    return;
+  }
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Add an order lookup.");

@@ -50,6 +50,48 @@ func committedGenerationUpdate(
 	return nil, err
 }
 
+// advanceGenerationBriefs keeps first-use requests scoped to the same project
+// after Highbay itself applies a generation-only commit. The caller holds c.mu.
+func (c *ControlPlane) advanceGenerationBriefs(repair testRepairRecord) error {
+	if _, initialized, err := c.readWorkspaceRecord(); err != nil || initialized {
+		return err
+	}
+	cards, unreadable, err := c.cards.scan()
+	if err != nil || hasSavedWorkspaceDesign(cards) {
+		return err
+	}
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, cards, unreadable)
+	if err != nil {
+		return err
+	}
+	for _, card := range cards {
+		if card.owner != c.team.Owner {
+			continue
+		}
+		brief, found, err := c.cards.loadBrief(card.card.ChangeID)
+		if err != nil {
+			return err
+		}
+		if found {
+			briefs.pending = append(briefs.pending, brief)
+		}
+	}
+	for _, brief := range briefs.pending {
+		if brief.Owner != c.team.Owner || brief.Delivery == nil || brief.Delivery.Commit != repair.Target.Commit ||
+			brief.Delivery.Migration != nil || briefNeedsMigration(brief) {
+			continue
+		}
+		if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
+			brief.OriginalSubmission = &briefSubmissionScope{Scope: new(brief.Delivery.briefRepositoryScope)}
+		}
+		brief.Delivery.Commit = repair.Candidate.Commit
+		if err := c.cards.replaceBriefManifest(brief); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // prepareGenerationRepair runs generation and checking in the same server-owned
 // operation. No coding agent receives credentials for this checkout.
 func (c *ControlPlane) prepareGenerationRepair(ctx context.Context, repair testRepairRecord) {

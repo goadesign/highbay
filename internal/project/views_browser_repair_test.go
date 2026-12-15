@@ -29,11 +29,11 @@ import (
 // checkDependencyUpdateInBrowser opens the same outdated commit in Discover
 // and Current design, then starts its isolated update from Current design.
 func checkDependencyUpdateInBrowser(t *testing.T) {
-	checkDesignUpdateInBrowser(t, false)
+	checkDesignUpdateInBrowser(t, "")
 }
 
 // checkDesignUpdateInBrowser verifies the shared entry points and active repair.
-func checkDesignUpdateInBrowser(t *testing.T, generation bool) {
+func checkDesignUpdateInBrowser(t *testing.T, generationVersion string) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -45,10 +45,12 @@ func checkDesignUpdateInBrowser(t *testing.T, generation bool) {
 	repo, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	goaVersion := testmodule.MinimumGoaAIGoaVersion
-	highbayVersion := ""
-	if generation {
+	highbayVersion := generationVersion
+	if generationVersion != "" {
 		goaVersion = ""
-		highbayVersion = "v0.4.0"
+		if generationVersion == "development" {
+			highbayVersion = ""
+		}
 	}
 	files := testmodule.Module(t, "example.com/orders", goaVersion, map[string]string{
 		"design/design.go": `package design
@@ -63,7 +65,7 @@ import . "goa.design/goa/v3/dsl"
 var _ = Service("Orders", func() { Method("Get", func() {}) })
 `,
 	})
-	if generation {
+	if generationVersion != "" {
 		files[genpublish.ManifestPath] = "[\"services/orders/cmd/orders/main.go\"]\n"
 	}
 	for name, source := range files {
@@ -75,7 +77,7 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
 	paths := []string{"add", "go.mod", "go.sum", "design/design.go", "services/orders/design/service.go"}
-	if generation {
+	if generationVersion != "" {
 		paths = append(paths, genpublish.ManifestPath)
 	}
 	runBrowserGit(t, repo, paths...)
@@ -92,7 +94,7 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 	browser := startBrowser(t, executable, t.TempDir())
 	driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,
-		DependencyUpdate: !generation, GenerationUpdate: generation, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		DependencyUpdate: generationVersion == "", GenerationUpdate: generationVersion, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	browser.stopAndCheck(t)
 }

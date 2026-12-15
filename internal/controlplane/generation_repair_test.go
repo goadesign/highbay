@@ -61,6 +61,15 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 		WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
 		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
 	})
+	brief := briefRecord{
+		ChangeID: "change-existing-scope", Owner: team.Owner, SubmissionKey: "existing-scope",
+		Brief: "Add order lookup", Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
+		Delivery: &briefDelivery{briefRepositoryScope: briefRepositoryScope{Commit: base}, State: "sent"},
+	}
+	cp.mu.Lock()
+	err := cp.cards.saveBrief(brief, nil)
+	cp.mu.Unlock()
+	require.NoError(t, err)
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
@@ -120,4 +129,11 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 	require.NoError(t, err)
 	assert.Nil(t, studio.GenerationUpdate)
 	assert.Equal(t, string(approval.CandidateCommit), *studio.HeadCommit)
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide})
+	savedRequest, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, savedRequest.RepositoryScope)
+	assert.Equal(t, approval.CandidateCommit, savedRequest.RepositoryScope.Commit)
+	assert.Equal(t, brief.Brief, savedRequest.Brief)
+	assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, savedRequest.NextAction.Action.Kind())
 }

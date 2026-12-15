@@ -227,6 +227,11 @@ func (f *workflowTeamFixture) WakeArchitect(context.Context, string, *genhighbay
 	return errors.New("the test host runs no agents")
 }
 
+// WakeAfterGenerationUpdate refuses because this fixture has no Architect.
+func (f *workflowTeamFixture) WakeAfterGenerationUpdate(context.Context, genhighbay.RepositoryCommit) error {
+	return errors.New("the test host runs no agents")
+}
+
 // WakeRepositoryMigration refuses because this fixture has no agent to notify.
 func (f *workflowTeamFixture) WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error {
 	return errors.New("the test host runs no agents")

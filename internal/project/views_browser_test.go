@@ -57,7 +57,7 @@ type (
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`
 		DependencyUpdate bool     `json:"dependency_update,omitempty"`
-		GenerationUpdate bool     `json:"generation_update,omitempty"`
+		GenerationUpdate string   `json:"generation_update,omitempty"`
 		Migration        bool     `json:"migration,omitempty"`
 		Obligations      bool     `json:"obligations,omitempty"`
 		// ObligationsTargets names the seeded proposals whose agreed-obligation
@@ -328,7 +328,8 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
 	t.Run("baseline test repair", checkTestRepairInBrowser)
 	t.Run("dependency update", checkDependencyUpdateInBrowser)
-	t.Run("generation update", func(t *testing.T) { checkDesignUpdateInBrowser(t, true) })
+	t.Run("generation update", func(t *testing.T) { checkDesignUpdateInBrowser(t, "v0.4.0") })
+	t.Run("generation update requires a version", func(t *testing.T) { checkDesignUpdateInBrowser(t, "development") })
 	t.Run("migrate first adoption", checkRepositoryMigrationInBrowser)
 	t.Run("agreed obligations", checkAgreedObligationsInBrowser)
 }
