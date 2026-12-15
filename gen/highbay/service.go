@@ -5515,13 +5515,11 @@ type StoryFlow struct {
 	Title string
 	// Optional longer explanation of the flow.
 	Description *string
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete bool
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*StoryStep
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*StoryQuestion
 }
 
 // Selected Story and flow referenced by the user's message to the guide.
@@ -5532,18 +5530,6 @@ type StoryFlowRef struct {
 	Story string
 	// Optional flow key within the Story.
 	FlowKey *string
-}
-
-// Unresolved decision attached to a Story flow or step in declaration order.
-type StoryQuestion struct {
-	// Flow-scoped question key.
-	Key string
-	// Human-facing question text.
-	Prompt string
-	// Optional longer context for the question.
-	Description *string
-	// Suggested choices in declaration order.
-	Options []string
 }
 
 // StoryRefresh is the result type of the highbay service refresh_story method.
@@ -5597,7 +5583,8 @@ type StoryRefresh struct {
 type StoryStep struct {
 	// Flow-scoped step key.
 	Key string
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey string
 	// Timeline sticky-note sentence for the step.
 	Summary string
@@ -5605,8 +5592,6 @@ type StoryStep struct {
 	Description *string
 	// Step position in the flow: start, step, or outcome.
 	Kind string
-	// Unresolved step-level decisions in declaration order.
-	Questions []*StoryQuestion
 }
 
 // Evaluated domain Story extracted from the bound workspace design in
@@ -21377,13 +21362,11 @@ type jsonStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*jsonStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*jsonStoryQuestionTransport `json:"questions"`
 }
 
 // validatejsonStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -21403,51 +21386,12 @@ func validatejsonStoryFlowTransport(value *jsonStoryFlowTransport) (err error) {
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := validatejsonStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := validatejsonStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// jsonStoryQuestionTransport stores JSON fields until they have been validated.
-type jsonStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// validatejsonStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func validatejsonStoryQuestionTransport(value *jsonStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -21579,7 +21523,8 @@ func validatejsonStoryRefreshTransport(value *jsonStoryRefreshTransport) (err er
 type jsonStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -21587,8 +21532,6 @@ type jsonStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*jsonStoryQuestionTransport `json:"questions"`
 }
 
 // validatejsonStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -21608,19 +21551,9 @@ func validatejsonStoryStepTransport(value *jsonStoryStepTransport) (err error) {
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := validatejsonStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -32760,19 +32693,9 @@ func validateStoryFlowOriginal(value *StoryFlow) (err error) {
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "value"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "value"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := validateStoryStepOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := validateStoryQuestionOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -32782,26 +32705,8 @@ func validateStoryFlowOriginal(value *StoryFlow) (err error) {
 
 // validateStoryStepOriginal checks the original typed value before JSON conversion.
 func validateStoryStepOriginal(value *StoryStep) (err error) {
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "value"))
-	}
 	if !(value.Kind == "start" || value.Kind == "step" || value.Kind == "outcome") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"start", "step", "outcome"}))
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := validateStoryQuestionOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// validateStoryQuestionOriginal checks the original typed value before JSON conversion.
-func validateStoryQuestionOriginal(value *StoryQuestion) (err error) {
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "value"))
 	}
 	return err
 }
@@ -81759,14 +81664,6 @@ func EncodeStoryFlow(in *StoryFlow) ([]byte, error) {
 			}
 			body.Steps[i] = encodeStoryStepToStoryStepTransport(val)
 		}
-		body.Questions = make([]*jsonStoryQuestionTransport, len(in.Questions))
-		for i, val := range in.Questions {
-			if val == nil {
-				body.Questions[i] = nil
-				continue
-			}
-			body.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
-		}
 	}
 	if err := validatejsonStoryFlowTransport(body); err != nil {
 		return nil, fmt.Errorf("validate StoryFlow JSON: %w", err)
@@ -81808,14 +81705,6 @@ func ValidateStoryFlowValue(in *StoryFlow) error {
 				continue
 			}
 			body.Steps[i] = encodeStoryStepToStoryStepTransport(val)
-		}
-		body.Questions = make([]*jsonStoryQuestionTransport, len(in.Questions))
-		for i, val := range in.Questions {
-			if val == nil {
-				body.Questions[i] = nil
-				continue
-			}
-			body.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
 		}
 	}
 	if err := validatejsonStoryFlowTransport(body); err != nil {
@@ -81862,14 +81751,6 @@ func DecodeStoryFlow(data []byte) (out *StoryFlow, err error) {
 				continue
 			}
 			out.Steps[i] = decodeStoryStepTransportToStoryStep(val)
-		}
-		out.Questions = make([]*StoryQuestion, len(body.Questions))
-		for i, val := range body.Questions {
-			if val == nil {
-				out.Questions[i] = nil
-				continue
-			}
-			out.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
 		}
 	}
 	return out, nil
@@ -81959,107 +81840,6 @@ func DecodeStoryFlowRef(data []byte) (out *StoryFlowRef, err error) {
 			ChangeID: body.ChangeID,
 			Story:    *body.Story,
 			FlowKey:  body.FlowKey,
-		}
-	}
-	return out, nil
-}
-
-// EncodeStoryQuestion turns a service value into JSON using the field names in the Goa design.
-func EncodeStoryQuestion(in *StoryQuestion) ([]byte, error) {
-	if err := checkStoryQuestionValue(in); err != nil {
-		return nil, fmt.Errorf("encode StoryQuestion JSON: %w", err)
-	}
-	if err := validateStoryQuestionOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate StoryQuestion value: %w", err)
-	}
-	var body *jsonStoryQuestionTransport
-	{
-		body = &jsonStoryQuestionTransport{
-			Key:         &in.Key,
-			Prompt:      &in.Prompt,
-			Description: in.Description,
-		}
-		body.Options = make([]string, len(in.Options))
-		for i, val := range in.Options {
-			body.Options[i] = val
-		}
-	}
-	if err := validatejsonStoryQuestionTransport(body); err != nil {
-		return nil, fmt.Errorf("validate StoryQuestion JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode StoryQuestion JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateStoryQuestionValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateStoryQuestionValue(in *StoryQuestion) error {
-	if err := checkStoryQuestionValue(in); err != nil {
-		return fmt.Errorf("validate StoryQuestion value: %w", err)
-	}
-	if err := validateStoryQuestionOriginal(in); err != nil {
-		return fmt.Errorf("validate StoryQuestion value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "StoryQuestion")
-	}
-
-	var body *jsonStoryQuestionTransport
-	{
-		body = &jsonStoryQuestionTransport{
-			Key:         &in.Key,
-			Prompt:      &in.Prompt,
-			Description: in.Description,
-		}
-		body.Options = make([]string, len(in.Options))
-		for i, val := range in.Options {
-			body.Options[i] = val
-		}
-	}
-	if err := validatejsonStoryQuestionTransport(body); err != nil {
-		return fmt.Errorf("validate StoryQuestion value: %w", err)
-	}
-	return nil
-}
-
-// DecodeStoryQuestion checks JSON field names from the Goa design and returns a service value.
-func DecodeStoryQuestion(data []byte) (out *StoryQuestion, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode StoryQuestion JSON: %w", err)
-	}
-	if err := validateChangeCardJSONValue83("", root, ""); err != nil {
-		return out, fmt.Errorf("decode StoryQuestion JSON: %w", err)
-	}
-	var body *jsonStoryQuestionTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode StoryQuestion JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode StoryQuestion JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode StoryQuestion JSON after first value: %w", err)
-	}
-	if err := validatejsonStoryQuestionTransport(body); err != nil {
-		return out, fmt.Errorf("validate StoryQuestion JSON: %w", err)
-	}
-	{
-		out = &StoryQuestion{
-			Key:         *body.Key,
-			Prompt:      *body.Prompt,
-			Description: body.Description,
-		}
-		out.Options = make([]string, len(body.Options))
-		for i, val := range body.Options {
-			out.Options[i] = val
 		}
 	}
 	return out, nil
@@ -82303,14 +82083,6 @@ func EncodeStoryStep(in *StoryStep) ([]byte, error) {
 			Description: in.Description,
 			Kind:        &in.Kind,
 		}
-		body.Questions = make([]*jsonStoryQuestionTransport, len(in.Questions))
-		for i, val := range in.Questions {
-			if val == nil {
-				body.Questions[i] = nil
-				continue
-			}
-			body.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
-		}
 	}
 	if err := validatejsonStoryStepTransport(body); err != nil {
 		return nil, fmt.Errorf("validate StoryStep JSON: %w", err)
@@ -82346,14 +82118,6 @@ func ValidateStoryStepValue(in *StoryStep) error {
 			Description: in.Description,
 			Kind:        &in.Kind,
 		}
-		body.Questions = make([]*jsonStoryQuestionTransport, len(in.Questions))
-		for i, val := range in.Questions {
-			if val == nil {
-				body.Questions[i] = nil
-				continue
-			}
-			body.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
-		}
 	}
 	if err := validatejsonStoryStepTransport(body); err != nil {
 		return fmt.Errorf("validate StoryStep value: %w", err)
@@ -82367,7 +82131,7 @@ func DecodeStoryStep(data []byte) (out *StoryStep, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryStep JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue86("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue83("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryStep JSON: %w", err)
 	}
 	var body *jsonStoryStepTransport
@@ -82392,14 +82156,6 @@ func DecodeStoryStep(data []byte) (out *StoryStep, err error) {
 			Summary:     *body.Summary,
 			Description: body.Description,
 			Kind:        *body.Kind,
-		}
-		out.Questions = make([]*StoryQuestion, len(body.Questions))
-		for i, val := range body.Questions {
-			if val == nil {
-				out.Questions[i] = nil
-				continue
-			}
-			out.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
 		}
 	}
 	return out, nil
@@ -95306,7 +95062,7 @@ func DecodeUnverifiedApproval(data []byte) (out *UnverifiedApproval, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode UnverifiedApproval JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue92("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue87("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnverifiedApproval JSON: %w", err)
 	}
 	var body *jsonUnverifiedApprovalTransport
@@ -104960,28 +104716,6 @@ func decodeStoryFlowTransportToStoryFlow(v *jsonStoryFlowTransport) *StoryFlow {
 		}
 		res.Steps[i] = decodeStoryStepTransportToStoryStep(val)
 	}
-	res.Questions = make([]*StoryQuestion, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
-	}
-
-	return res
-}
-
-func decodeStoryQuestionTransportToStoryQuestion(v *jsonStoryQuestionTransport) *StoryQuestion {
-	res := &StoryQuestion{
-		Key:         *v.Key,
-		Prompt:      *v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
 
 	return res
 }
@@ -104993,14 +104727,6 @@ func decodeStoryStepTransportToStoryStep(v *jsonStoryStepTransport) *StoryStep {
 		Summary:     *v.Summary,
 		Description: v.Description,
 		Kind:        *v.Kind,
-	}
-	res.Questions = make([]*StoryQuestion, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
 	}
 
 	return res
@@ -112783,28 +112509,6 @@ func encodeStoryFlowToStoryFlowTransport(v *StoryFlow) *jsonStoryFlowTransport {
 		}
 		res.Steps[i] = encodeStoryStepToStoryStepTransport(val)
 	}
-	res.Questions = make([]*jsonStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToStoryQuestionTransport(v *StoryQuestion) *jsonStoryQuestionTransport {
-	res := &jsonStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
 
 	return res
 }
@@ -112816,14 +112520,6 @@ func encodeStoryStepToStoryStepTransport(v *StoryStep) *jsonStoryStepTransport {
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*jsonStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
 	}
 
 	return res
@@ -127652,7 +127348,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "question_carries":
-			if err := validateChangeCardJSONValue88(
+			if err := validateChangeCardJSONValue84(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
 			); err != nil {
@@ -127673,7 +127369,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateChangeCardJSONValue89(
+			if err := validateChangeCardJSONValue85(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 			); err != nil {
@@ -127694,7 +127390,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "stories":
-			if err := validateChangeCardJSONValue91(
+			if err := validateChangeCardJSONValue86(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.",
 			); err != nil {
@@ -127708,7 +127404,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "unverified_approval":
-			if err := validateChangeCardJSONValue92(
+			if err := validateChangeCardJSONValue87(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.",
 			); err != nil {
@@ -128085,7 +127781,7 @@ func validateChangeCardJSONValue79(path string, value any, description string) e
 				return err
 			}
 		case "items":
-			if err := validateChangeCardJSONValue90(
+			if err := validateChangeCardJSONValue88(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved edits and their current outcomes.",
 			); err != nil {
@@ -128109,8 +127805,8 @@ func validateChangeCardJSONValue79(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue90 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue90(path string, value any, description string) error {
+// validateChangeCardJSONValue88 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue88(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -130993,7 +130689,7 @@ func validateChangeCardJSONValue81(path string, value any, description string) e
 		case "complete":
 			if err := validateAgentBuildReportSubjectJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+				typed[key], "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 			); err != nil {
 				return err
 			}
@@ -131011,15 +130707,8 @@ func validateChangeCardJSONValue81(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
-		case "questions":
-			if err := validateChangeCardJSONValue82(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Unresolved flow-level decisions in declaration order.",
-			); err != nil {
-				return err
-			}
 		case "steps":
-			if err := validateChangeCardJSONValue85(
+			if err := validateChangeCardJSONValue82(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Starting, intermediate, and outcome steps in declaration order.",
 			); err != nil {
@@ -131037,7 +130726,6 @@ func validateChangeCardJSONValue81(path string, value any, description string) e
 				"complete",
 				"description",
 				"key",
-				"questions",
 				"steps",
 				"title",
 			})
@@ -131093,40 +130781,48 @@ func validateChangeCardJSONValue83(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "actor_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
+			); err != nil {
+				return err
+			}
 		case "description":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional longer context for the question.",
+				typed[key], "Optional longer explanation of the step.",
 			); err != nil {
 				return err
 			}
 		case "key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow-scoped question key.",
+				typed[key], "Flow-scoped step key.",
 			); err != nil {
 				return err
 			}
-		case "options":
-			if err := validateChangeCardJSONValue84(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Suggested choices in declaration order.",
-			); err != nil {
-				return err
-			}
-		case "prompt":
+		case "kind":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Human-facing question text.",
+				typed[key], "Step position in the flow: start, step, or outcome.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Timeline sticky-note sentence for the step.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"actor_key",
 				"description",
 				"key",
-				"options",
-				"prompt",
+				"kind",
+				"summary",
 			})
 		}
 	}
@@ -131147,7 +130843,10 @@ func validateChangeCardJSONValue84(path string, value any, description string) e
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateChangeCardJSONValue73(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -131174,7 +130873,7 @@ func validateChangeCardJSONValue85(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue86(
+		if err := validateChangeBuildJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -131186,163 +130885,6 @@ func validateChangeCardJSONValue85(path string, value any, description string) e
 
 // validateChangeCardJSONValue86 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeCardJSONValue86(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "actor_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Story-scoped key of the actor performing or observing the step.",
-			); err != nil {
-				return err
-			}
-		case "description":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional longer explanation of the step.",
-			); err != nil {
-				return err
-			}
-		case "key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow-scoped step key.",
-			); err != nil {
-				return err
-			}
-		case "kind":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Step position in the flow: start, step, or outcome.",
-			); err != nil {
-				return err
-			}
-		case "questions":
-			if err := validateChangeCardJSONValue87(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Unresolved step-level decisions in declaration order.",
-			); err != nil {
-				return err
-			}
-		case "summary":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Timeline sticky-note sentence for the step.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"actor_key",
-				"description",
-				"key",
-				"kind",
-				"questions",
-				"summary",
-			})
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue87 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue87(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue83(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue88 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue88(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue73(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue89 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue89(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeBuildJSONValue3(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue91 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue91(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -131368,8 +130910,8 @@ func validateChangeCardJSONValue91(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue92 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue92(path string, value any, description string) error {
+// validateChangeCardJSONValue87 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue87(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -149909,7 +149451,7 @@ func validateVerificationReviewJSONValue2(path string, value any, description st
 	case "recorded":
 		return validateChangeCardJSONValue24(path, branch, "")
 	case "unverified":
-		return validateChangeCardJSONValue92(path, branch, "")
+		return validateChangeCardJSONValue87(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -158002,13 +157544,6 @@ func checkChangeCardStoryFlowValue(in *StoryFlow, field string, active map[any]b
 				return err
 			}
 		}
-		for index1, item1 := range in.Questions {
-			_ = index1
-			_ = item1
-			if err := checkChangeCardStoryQuestionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "questions", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
 }
@@ -158040,46 +157575,6 @@ func checkChangeCardStoryStepValue(in *StoryStep, field string, active map[any]b
 		}
 		if !utf8.ValidString(string(in.Kind)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
-		}
-		for index1, item1 := range in.Questions {
-			_ = index1
-			_ = item1
-			if err := checkChangeCardStoryQuestionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "questions", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// checkChangeCardStoryQuestionValue checks one generated value on the active path.
-func checkChangeCardStoryQuestionValue(in *StoryQuestion, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Key)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "key", false))
-		}
-		if !utf8.ValidString(string(in.Prompt)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "prompt", false))
-		}
-		if in.Description != nil {
-			if !utf8.ValidString(string(*in.Description)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
-			}
-		}
-		for index1, item1 := range in.Options {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "options", false), strconv.Itoa(index1), true))
-			}
 		}
 	}
 	return nil
@@ -165774,18 +165269,6 @@ func checkStoryFlowRefValue(in *StoryFlowRef) error {
 	}
 	active := make(map[any]bool)
 	if err := checkSendTeamMessagePayloadStoryFlowRefValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkStoryQuestionValue checks text and cycles before conversion.
-func checkStoryQuestionValue(in *StoryQuestion) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkChangeCardStoryQuestionValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil

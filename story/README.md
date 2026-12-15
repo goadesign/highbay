@@ -79,7 +79,7 @@ var _ = Story("Incident Response", func() {
   `Processes`, `ByAgent`, `InContainer`) use stable string keys so a Story-only
   draft compiles and evaluates standalone before Goa services or C4 containers
   exist.
-- **Structural completion vs. Decision answers:** `flow.Complete()` reports
+- **Flow completion and Decision answers.** `flow.Complete()` reports
   whether a flow has one trunk `Trigger`, at least one reachable trunk outcome,
   at least one reachable outcome in every declared `Branch`, and every step
   connected to the trunk `Trigger` via `After`/`When`. Disconnected draft steps
@@ -87,16 +87,13 @@ var _ = Story("Incident Response", func() {
   func() { ... })` declarations stay on finished flows (`flow.DeclaredDecisions()`)
   with their `Option` deltas and `AddressesFinding(id)` links intact while
   Highbay's Change Card Agreement gate checks that every declared `Decision` has
-  a verified answer. *(Legacy `StartsWith`/`Step`/`Outcome`/`Question` helpers
-  are retained temporarily while in-repo fixtures migrate and will be removed at
-  cutover.)*
+  a verified answer.
 
 ### Assumptions and commitments
 
 Use `Assumption` on the step where a behavior default applies, including a step
 inside a branch. Story records the text in declaration order and rejects blank
-text or an exact duplicate on that step. Flow completeness depends on the
-causal structure and open questions.
+text or an exact duplicate on that step.
 
 Use `Commitment` inside a finalized decision option to state what a person would
 authorize. Each option can declare one nonblank commitment, and commitments in

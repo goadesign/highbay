@@ -551,7 +551,7 @@ func decodeRevision(
 	if err := validateDesignPredecessors(saved.ChangeID, saved.BasedOn); err != nil {
 		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
 	}
-	rev, err := computeCanonicalRevisionWithDeps(card, owner, designCommit, designDeps)
+	rev, err := computeCanonicalRevisionWithStories(card, owner, designCommit, designDeps, stories)
 	if err != nil {
 		return nil, nil, err
 	}

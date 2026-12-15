@@ -599,14 +599,18 @@ func (c *ControlPlane) confirm(
 			confirmed.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}
 	}
-	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designCommit, base.designDeps)
+	rev, err := computeCanonicalRevisionWithStories(
+		confirmed, record.owner, base.designCommit, base.designDeps, base.stories,
+	)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
 	if baseline.recoversDroppedAgreement && base.designCommit != record.designCommit {
 		// The fresh evaluation supplies recovery provenance. An otherwise
 		// identical agreement keeps the snapshot already pinned by its ID.
-		prior, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, record.designCommit, base.designDeps)
+		prior, err := computeCanonicalRevisionWithStories(
+			confirmed, record.owner, record.designCommit, base.designDeps, base.stories,
+		)
 		if err != nil {
 			return storedChangeCard{}, false, err
 		}

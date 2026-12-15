@@ -30,22 +30,27 @@ func TestStorySummariesReadTheRequiredStoryModule(t *testing.T) {
 		storydsl.Actor("customer", "Customer")
 		storydsl.Actor("manager", "Support manager", func() { storydsl.Description("Approves large refunds.") })
 		storydsl.Flow("refund-over-limit", "Refund above the limit", func() {
-			storydsl.StartsWith("request-refund", "customer", "Requests a refund")
-			storydsl.Step("approve-refund", "manager", "Approves the refund")
-			storydsl.Outcome("refund-paid", "customer", "Receives the refund")
+			storydsl.Trigger("request-refund", "customer", "Requests a refund")
+			storydsl.Happens("approve-refund", "The support manager approves the refund", func() {
+				storydsl.After("request-refund")
+			})
+			storydsl.Happens("refund-paid", "The customer receives the refund", func() {
+				storydsl.After("approve-refund")
+				storydsl.AsOutcome()
+			})
 		})
 		storydsl.Flow("refund-without-receipt", "Refund without a receipt", func() {
-			storydsl.StartsWith("request-refund", "customer", "Requests a refund", func() {
-				storydsl.Question("proof-of-purchase", "Which proof of purchase is acceptable?", func() {
-					storydsl.Option("Order number")
-					storydsl.Option("Payment record")
+			storydsl.Trigger("request-refund", "customer", "Requests a refund", func() {
+				storydsl.Decision("proof-of-purchase", "Which proof of purchase is acceptable?", func() {
+					storydsl.DraftOption("Order number")
+					storydsl.DraftOption("Payment record")
 				})
 			})
 		})
 	})
 	require.NoError(t, eval.RunDSL())
 
-	stories := storySummaries(timelineStepKind)
+	stories := storySummaries()
 	assert.Equal(t, []storySummary{{
 		Name:        "Refunds",
 		Description: "Customers get their money back.",
@@ -56,15 +61,11 @@ func TestStorySummariesReadTheRequiredStoryModule(t *testing.T) {
 		Flows: []storyFlow{
 			{Key: "refund-over-limit", Title: "Refund above the limit", Complete: true, Steps: []storyStep{
 				{Key: "request-refund", ActorKey: "customer", Summary: "Requests a refund", Kind: "start"},
-				{Key: "approve-refund", ActorKey: "manager", Summary: "Approves the refund", Kind: "step"},
-				{Key: "refund-paid", ActorKey: "customer", Summary: "Receives the refund", Kind: "outcome"},
+				{Key: "approve-refund", Summary: "The support manager approves the refund", Kind: "step"},
+				{Key: "refund-paid", Summary: "The customer receives the refund", Kind: "outcome"},
 			}},
 			{Key: "refund-without-receipt", Title: "Refund without a receipt", Steps: []storyStep{{
 				Key: "request-refund", ActorKey: "customer", Summary: "Requests a refund", Kind: "start",
-				Questions: []storyQuestion{{
-					Key: "proof-of-purchase", Prompt: "Which proof of purchase is acceptable?",
-					Options: []string{"Order number", "Payment record"},
-				}},
 			}}},
 		},
 	}}, stories)

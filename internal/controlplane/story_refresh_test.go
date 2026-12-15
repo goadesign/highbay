@@ -694,9 +694,6 @@ func TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStory
 	assert.Equal(t, "high-value-refund", story.Flows[1].Key)
 	assert.False(t, story.Flows[1].Complete)
 	require.Len(t, story.Flows[1].Steps, 2)
-	require.Len(t, story.Flows[1].Steps[0].Questions, 1)
-	assert.Equal(t, "limit-boundary", story.Flows[1].Steps[0].Questions[0].Key)
-	assert.Equal(t, []string{"Instant at $50.00", "Manager review at $50.00"}, story.Flows[1].Steps[0].Questions[0].Options)
 
 	// Refreshing the unchanged succeeded snapshot returns the same operation immediately.
 	reused := callMCP("refresh_story")

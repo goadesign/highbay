@@ -17298,14 +17298,6 @@ func unmarshalStoryFlowResponseBodyToHighbayStoryFlow(v *StoryFlowResponseBody) 
 		}
 		res.Steps[i] = unmarshalStoryStepResponseBodyToHighbayStoryStep(val)
 	}
-	res.Questions = make([]*highbay.StoryQuestion, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion(val)
-	}
 
 	return res
 }
@@ -17319,30 +17311,6 @@ func unmarshalStoryStepResponseBodyToHighbayStoryStep(v *StoryStepResponseBody) 
 		Summary:     *v.Summary,
 		Description: v.Description,
 		Kind:        *v.Kind,
-	}
-	res.Questions = make([]*highbay.StoryQuestion, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion(val)
-	}
-
-	return res
-}
-
-// unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion builds a value of
-// type *highbay.StoryQuestion from a value of type *StoryQuestionResponseBody.
-func unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion(v *StoryQuestionResponseBody) *highbay.StoryQuestion {
-	res := &highbay.StoryQuestion{
-		Key:         *v.Key,
-		Prompt:      *v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
 	}
 
 	return res

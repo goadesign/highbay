@@ -14,28 +14,17 @@ var DraftDecision = Type("DraftDecision", func() {
 	Required("key", "assessment")
 })
 
-// StoryQuestion describes an unresolved decision attached to a Story flow or step.
-var StoryQuestion = Type("StoryQuestion", func() {
-	Description("Unresolved decision attached to a Story flow or step in declaration order.")
-	Attribute("key", String, "Flow-scoped question key.")
-	Attribute("prompt", String, "Human-facing question text.")
-	Attribute("description", String, "Optional longer context for the question.")
-	Attribute("options", ArrayOf(String), "Suggested choices in declaration order.")
-	Required("key", "prompt", "options")
-})
-
 // StoryStep describes one starting event, intermediate action, or outcome in a Story flow.
 var StoryStep = Type("StoryStep", func() {
 	Description("Starting event, intermediate action, or outcome in a Story flow in declaration order.")
 	Attribute("key", String, "Flow-scoped step key.")
-	Attribute("actor_key", String, "Story-scoped key of the actor performing or observing the step.")
+	Attribute("actor_key", String, "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.")
 	Attribute("summary", String, "Timeline sticky-note sentence for the step.")
 	Attribute("description", String, "Optional longer explanation of the step.")
 	Attribute("kind", String, "Step position in the flow: start, step, or outcome.", func() {
 		Enum("start", "step", "outcome")
 	})
-	Attribute("questions", ArrayOf(StoryQuestion), "Unresolved step-level decisions in declaration order.")
-	Required("key", "actor_key", "summary", "kind", "questions")
+	Required("key", "actor_key", "summary", "kind")
 })
 
 // StoryFlow describes one ordered timeline path through a domain Story.
@@ -44,10 +33,9 @@ var StoryFlow = Type("StoryFlow", func() {
 	Attribute("key", String, "Story-scoped flow key.")
 	Attribute("title", String, "Human-facing flow title.")
 	Attribute("description", String, "Optional longer explanation of the flow.")
-	Attribute("complete", Boolean, "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.")
+	Attribute("complete", Boolean, "True when the flow's trigger reaches every step and the main path and each branch have an outcome.")
 	Attribute("steps", ArrayOf(StoryStep), "Starting, intermediate, and outcome steps in declaration order.")
-	Attribute("questions", ArrayOf(StoryQuestion), "Unresolved flow-level decisions in declaration order.")
-	Required("key", "title", "complete", "steps", "questions")
+	Required("key", "title", "complete", "steps")
 })
 
 // StoryActor describes one domain role declared in a Story.

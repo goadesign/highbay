@@ -2618,7 +2618,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -2638,7 +2638,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -2654,76 +2654,6 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
@@ -3789,7 +3719,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -3809,7 +3739,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -3825,76 +3755,6 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
@@ -7143,7 +7003,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -7163,7 +7023,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -7179,76 +7039,6 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
@@ -8314,7 +8104,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -8334,7 +8124,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -8350,76 +8140,6 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
@@ -10515,7 +10235,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -10535,7 +10255,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -10551,76 +10271,6 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
@@ -11686,7 +11336,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -11706,7 +11356,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -11722,76 +11372,6 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
@@ -25645,7 +25225,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -25665,7 +25245,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -25681,76 +25261,6 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
@@ -26816,7 +26326,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -26836,7 +26346,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -26852,76 +26362,6 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
@@ -29786,7 +29226,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -29806,7 +29246,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -29822,76 +29262,6 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
@@ -36967,7 +36337,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37011,7 +36381,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37045,160 +36415,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38174,7 +37390,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38218,7 +37434,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38252,160 +37468,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41797,7 +40859,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -41817,7 +40879,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -41833,76 +40895,6 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
@@ -42968,7 +41960,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -42988,7 +41980,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -43004,76 +41996,6 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
@@ -45808,7 +44730,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -45828,7 +44750,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -45844,76 +44766,6 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
@@ -47666,7 +46518,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -47710,7 +46562,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -47744,160 +46596,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48873,7 +47571,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48917,7 +47615,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -48951,160 +47649,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50069,7 +48613,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -50113,7 +48657,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -50147,160 +48691,6 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
-				Value:         "recorded",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -53031,7 +51421,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -53051,7 +51441,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -53067,76 +51457,6 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
@@ -54202,7 +52522,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
 		JSONType:    "boolean",
-		Description: "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
@@ -54222,7 +52542,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
 		JSONType:    "string",
-		Description: "Story-scoped key of the actor performing or observing the step.",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
@@ -54238,76 +52558,6 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
 		Description: "Step position in the flow: start, step, or outcome.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved step-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions")},
-		JSONType:    "array",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Unresolved flow-level decisions in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("key")},
-		JSONType:    "string",
-		Description: "Flow-scoped question key.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("prompt")},
-		JSONType:    "string",
-		Description: "Human-facing question text.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("description")},
-		JSONType:    "string",
-		Description: "Optional longer context for the question.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options")},
-		JSONType:    "array",
-		Description: "Suggested choices in declaration order.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("questions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Suggested choices in declaration order.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("based_on")},
@@ -75031,7 +73281,7 @@ func validateProposeChangeResultStoryFlowTransportJSONValue(path string, value a
 		case "complete":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.",
+				typed[key], "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
 			); err != nil {
 				return err
 			}
@@ -75046,13 +73296,6 @@ func validateProposeChangeResultStoryFlowTransportJSONValue(path string, value a
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Story-scoped flow key.",
-			); err != nil {
-				return err
-			}
-		case "questions":
-			if err := validateProposeChangeResultStoryFlowTransportQuestionsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Unresolved flow-level decisions in declaration order.",
 			); err != nil {
 				return err
 			}
@@ -75075,93 +73318,8 @@ func validateProposeChangeResultStoryFlowTransportJSONValue(path string, value a
 				"complete",
 				"description",
 				"key",
-				"questions",
 				"steps",
 				"title",
-			})
-		}
-	}
-	return nil
-}
-
-// validateProposeChangeResultStoryFlowTransportQuestionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryFlowTransportQuestionsJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateProposeChangeResultStoryQuestionTransportJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateProposeChangeResultStoryQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultStoryQuestionTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "description":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional longer context for the question.",
-			); err != nil {
-				return err
-			}
-		case "key":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow-scoped question key.",
-			); err != nil {
-				return err
-			}
-		case "options":
-			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Suggested choices in declaration order.",
-			); err != nil {
-				return err
-			}
-		case "prompt":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Human-facing question text.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"description",
-				"key",
-				"options",
-				"prompt",
 			})
 		}
 	}
@@ -75215,7 +73373,7 @@ func validateProposeChangeResultStoryStepTransportJSONValue(path string, value a
 		case "actor_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Story-scoped key of the actor performing or observing the step.",
+				typed[key], "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
 			); err != nil {
 				return err
 			}
@@ -75240,13 +73398,6 @@ func validateProposeChangeResultStoryStepTransportJSONValue(path string, value a
 			); err != nil {
 				return err
 			}
-		case "questions":
-			if err := validateProposeChangeResultStoryFlowTransportQuestionsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Unresolved step-level decisions in declaration order.",
-			); err != nil {
-				return err
-			}
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -75260,7 +73411,6 @@ func validateProposeChangeResultStoryStepTransportJSONValue(path string, value a
 				"description",
 				"key",
 				"kind",
-				"questions",
 				"summary",
 			})
 		}
@@ -94944,14 +93094,6 @@ func decodeStoryFlowTransportToStoryFlow(v *toolhttp.StoryFlowTransport) *StoryF
 		}
 		res.Steps[i] = decodeStoryStepTransportToStoryStep(val)
 	}
-	res.Questions = make([]*StoryQuestion, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
-	}
 
 	return res
 }
@@ -94962,27 +93104,6 @@ func decodeStoryStepTransportToStoryStep(v *toolhttp.StoryStepTransport) *StoryS
 		Summary:     *v.Summary,
 		Description: v.Description,
 		Kind:        *v.Kind,
-	}
-	res.Questions = make([]*StoryQuestion, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = decodeStoryQuestionTransportToStoryQuestion(val)
-	}
-
-	return res
-}
-func decodeStoryQuestionTransportToStoryQuestion(v *toolhttp.StoryQuestionTransport) *StoryQuestion {
-	res := &StoryQuestion{
-		Key:         *v.Key,
-		Prompt:      *v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
 	}
 
 	return res
@@ -95909,14 +94030,6 @@ func encodeStoryFlowToStoryFlowTransport(v *StoryFlow) *toolhttp.StoryFlowTransp
 		}
 		res.Steps[i] = encodeStoryStepToStoryStepTransport(val)
 	}
-	res.Questions = make([]*toolhttp.StoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
-	}
 
 	return res
 }
@@ -95927,27 +94040,6 @@ func encodeStoryStepToStoryStepTransport(v *StoryStep) *toolhttp.StoryStepTransp
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*toolhttp.StoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToStoryQuestionTransport(val)
-	}
-
-	return res
-}
-func encodeStoryQuestionToStoryQuestionTransport(v *StoryQuestion) *toolhttp.StoryQuestionTransport {
-	res := &toolhttp.StoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
 	}
 
 	return res

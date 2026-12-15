@@ -35,7 +35,7 @@ func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
 	require.Len(t, withStory, 2)
 	assert.Contains(t, withStory["main.go"], "Stories       []storySummary")
 	assert.Contains(t, withStory["main.go"], "hadGoaAPI := goaexpr.Root.API != nil || len(goaexpr.Root.Services) > 0")
-	assert.Contains(t, withStory["main.go"], "out.Stories = storySummaries(timelineStepKind)")
+	assert.Contains(t, withStory["main.go"], "out.Stories = storySummaries()")
 	assert.Contains(t, withStory["main.go"], "if (hadGoaAPI || len(out.Stories) == 0) && api != nil")
 	assert.Contains(t, withStory["story.go"], `storyexpr "github.com/goadesign/highbay/story/expr"`)
 	assert.True(t, strings.HasPrefix(withStory["story.go"], "package main\n"), "story_reader.go becomes the program's story.go")
@@ -92,37 +92,54 @@ var _ = Story("Warehouse Returns", func() {
 
 	Flow("damaged-claim-approved", "Damaged parcel claim is approved", func() {
 		Description("Complete path from damaged parcel intake to payout")
-		StartsWith("parcel-received", storyhelpers.WarehouseWorker, "Logs a damaged return parcel", func() {
+		Trigger("parcel-received", storyhelpers.WarehouseWorker, "Logs a damaged return parcel", func() {
 			Description("Photos and barcode attached")
 		})
-		Step("claim-submitted", storyhelpers.InsuranceAgent, "Approves the damaged parcel claim")
-		Outcome("refund-authorized", storyhelpers.WarehouseWorker, "Marks the return ready for payout")
+		Happens("claim-submitted", "The insurance agent approves the damaged parcel claim", func() {
+			After("parcel-received")
+		})
+		Happens("refund-authorized", "The warehouse marks the return ready for payout", func() {
+			After("claim-submitted")
+			AsOutcome()
+		})
 	})
 
 	Flow("missing-start-draft", "Draft flow without a starting step", func() {
-		Step("audit-logged", storyhelpers.ComplianceOfficer, "Records an audit note")
-		Outcome("audit-filed", storyhelpers.ComplianceOfficer, "Archives the audit record")
+		Happens("audit-logged", "The compliance officer records an audit note")
+		Happens("audit-filed", "The compliance officer archives the audit record", func() {
+			After("audit-logged")
+			AsOutcome()
+		})
 	})
 
 	Flow("missing-outcome-draft", "Draft flow without an outcome", func() {
-		StartsWith("claim-opened", storyhelpers.InsuranceAgent, "Opens a manual review")
+		Trigger("claim-opened", storyhelpers.InsuranceAgent, "Opens a manual review")
 	})
 
-	Flow("flow-question-draft", "Draft flow with a flow-level question", func() {
-		StartsWith("high-value-return", storyhelpers.WarehouseWorker, "Flags a return over the write-off limit")
-		Outcome("write-off-recorded", storyhelpers.ComplianceOfficer, "Records the write-off decision")
-		Question("write-off-threshold", "Which threshold requires compliance sign-off?", func() {
+	Flow("write-off-review", "Write-off with a flow-level decision", func() {
+		Trigger("high-value-return", storyhelpers.WarehouseWorker, "Flags a return over the write-off limit")
+		Happens("write-off-recorded", "The compliance officer records the write-off decision", func() {
+			After("high-value-return")
+			AsOutcome()
+		})
+		Decision("write-off-threshold", "Which threshold requires compliance sign-off?", func() {
 			Description("Applies to damaged warehouse stock")
-			Option("$500")
-			Option("$1,000")
+			DraftOption("$500")
+			DraftOption("$1,000")
 		})
 	})
 
-	Flow("step-question-draft", "Draft flow with a step-level question", func() {
-		StartsWith("carrier-dispute", storyhelpers.WarehouseWorker, "Opens a carrier damage dispute", func() {
-			Question("carrier-evidence", "Is a signed carrier manifest required?")
+	Flow("carrier-dispute-review", "Carrier dispute with a step-level decision", func() {
+		Trigger("carrier-dispute", storyhelpers.WarehouseWorker, "Opens a carrier damage dispute", func() {
+			Decision("carrier-evidence", "Is a signed carrier manifest required?", func() {
+				DraftOption("Signed manifest")
+				DraftOption("Carrier tracking record")
+			})
 		})
-		Outcome("dispute-sent", storyhelpers.InsuranceAgent, "Sends the dispute packet to the carrier")
+		Happens("dispute-sent", "The insurance agent sends the dispute packet to the carrier", func() {
+			After("carrier-dispute")
+			AsOutcome()
+		})
 	})
 })
 
@@ -131,8 +148,11 @@ var _ = Story("Carrier Settlements", func() {
 	Actor(storyhelpers.InsuranceAgent, "Insurance Agent")
 
 	Flow("monthly-close", "Monthly settlement closes cleanly", func() {
-		StartsWith("statement-imported", storyhelpers.InsuranceAgent, "Imports the monthly carrier statement")
-		Outcome("ledger-balanced", storyhelpers.InsuranceAgent, "Confirms the carrier ledger balances")
+		Trigger("statement-imported", storyhelpers.InsuranceAgent, "Imports the monthly carrier statement")
+		Happens("ledger-balanced", "The insurance agent confirms the carrier ledger balances", func() {
+			After("statement-imported")
+			AsOutcome()
+		})
 	})
 })
 `,
@@ -181,16 +201,14 @@ var _ = Story("Carrier Settlements", func() {
 								Kind:        "start",
 							},
 							{
-								Key:      "claim-submitted",
-								ActorKey: "insurance-agent",
-								Summary:  "Approves the damaged parcel claim",
-								Kind:     "step",
+								Key:     "claim-submitted",
+								Summary: "The insurance agent approves the damaged parcel claim",
+								Kind:    "step",
 							},
 							{
-								Key:      "refund-authorized",
-								ActorKey: "warehouse-worker",
-								Summary:  "Marks the return ready for payout",
-								Kind:     "outcome",
+								Key:     "refund-authorized",
+								Summary: "The warehouse marks the return ready for payout",
+								Kind:    "outcome",
 							},
 						},
 					},
@@ -200,16 +218,14 @@ var _ = Story("Carrier Settlements", func() {
 						Complete: false,
 						Steps: []StoryStep{
 							{
-								Key:      "audit-logged",
-								ActorKey: "compliance-officer",
-								Summary:  "Records an audit note",
-								Kind:     "step",
+								Key:     "audit-logged",
+								Summary: "The compliance officer records an audit note",
+								Kind:    "step",
 							},
 							{
-								Key:      "audit-filed",
-								ActorKey: "compliance-officer",
-								Summary:  "Archives the audit record",
-								Kind:     "outcome",
+								Key:     "audit-filed",
+								Summary: "The compliance officer archives the audit record",
+								Kind:    "outcome",
 							},
 						},
 					},
@@ -227,9 +243,9 @@ var _ = Story("Carrier Settlements", func() {
 						},
 					},
 					{
-						Key:      "flow-question-draft",
-						Title:    "Draft flow with a flow-level question",
-						Complete: false,
+						Key:      "write-off-review",
+						Title:    "Write-off with a flow-level decision",
+						Complete: true,
 						Steps: []StoryStep{
 							{
 								Key:      "high-value-return",
@@ -238,43 +254,27 @@ var _ = Story("Carrier Settlements", func() {
 								Kind:     "start",
 							},
 							{
-								Key:      "write-off-recorded",
-								ActorKey: "compliance-officer",
-								Summary:  "Records the write-off decision",
-								Kind:     "outcome",
-							},
-						},
-						Questions: []StoryQuestion{
-							{
-								Key:         "write-off-threshold",
-								Prompt:      "Which threshold requires compliance sign-off?",
-								Description: "Applies to damaged warehouse stock",
-								Options:     []string{"$500", "$1,000"},
+								Key:     "write-off-recorded",
+								Summary: "The compliance officer records the write-off decision",
+								Kind:    "outcome",
 							},
 						},
 					},
 					{
-						Key:      "step-question-draft",
-						Title:    "Draft flow with a step-level question",
-						Complete: false,
+						Key:      "carrier-dispute-review",
+						Title:    "Carrier dispute with a step-level decision",
+						Complete: true,
 						Steps: []StoryStep{
 							{
 								Key:      "carrier-dispute",
 								ActorKey: "warehouse-worker",
 								Summary:  "Opens a carrier damage dispute",
 								Kind:     "start",
-								Questions: []StoryQuestion{
-									{
-										Key:    "carrier-evidence",
-										Prompt: "Is a signed carrier manifest required?",
-									},
-								},
 							},
 							{
-								Key:      "dispute-sent",
-								ActorKey: "insurance-agent",
-								Summary:  "Sends the dispute packet to the carrier",
-								Kind:     "outcome",
+								Key:     "dispute-sent",
+								Summary: "The insurance agent sends the dispute packet to the carrier",
+								Kind:    "outcome",
 							},
 						},
 					},
@@ -302,10 +302,9 @@ var _ = Story("Carrier Settlements", func() {
 								Kind:     "start",
 							},
 							{
-								Key:      "ledger-balanced",
-								ActorKey: "insurance-agent",
-								Summary:  "Confirms the carrier ledger balances",
-								Kind:     "outcome",
+								Key:     "ledger-balanced",
+								Summary: "The insurance agent confirms the carrier ledger balances",
+								Kind:    "outcome",
 							},
 						},
 					},
@@ -329,8 +328,11 @@ import . "github.com/goadesign/highbay/story/dsl"
 var _ = Story("Order Lookup", func() {
 	Actor("customer-support", "Customer Support")
 	Flow("lookup-order", "Support looks up an order", func() {
-		StartsWith("request-order", "customer-support", "Enters the order identifier")
-		Outcome("order-shown", "customer-support", "Sees the matching order details")
+		Trigger("request-order", "customer-support", "Enters the order identifier")
+		Happens("order-shown", "Support sees the matching order details", func() {
+			After("request-order")
+			AsOutcome()
+		})
 	})
 })
 `,
@@ -428,7 +430,7 @@ import . "github.com/goadesign/highbay/story/dsl"
 var _ = Story("Returns", func() {
 	Actor("warehouse-worker", "Warehouse Worker")
 	Flow("return-parcel", "Return a parcel", func() {
-		StartsWith("logged", "ghost-actor", "Logs a parcel")
+		Trigger("logged", "ghost-actor", "Logs a parcel")
 	})
 })
 `,
@@ -443,8 +445,11 @@ import . "github.com/goadesign/highbay/story/dsl"
 var _ = Story("Returns", func() {
 	Actor("warehouse-worker", "Warehouse Worker")
 	Flow("return-parcel", "Return a parcel", func() {
-		StartsWith("logged", "warehouse-worker", "Logs a parcel")
-		Outcome("logged", "warehouse-worker", "Finishes logging")
+		Trigger("logged", "warehouse-worker", "Logs a parcel")
+		Happens("logged", "Finishes logging", func() {
+			After("logged")
+			AsOutcome()
+		})
 	})
 })
 `,
@@ -459,8 +464,8 @@ import . "github.com/goadesign/highbay/story/dsl"
 var _ = Story("Returns", func() {
 	Actor("warehouse-worker", "Warehouse Worker")
 	Flow("return-parcel", "Return a parcel", func() {
-		StartsWith("first-start", "warehouse-worker", "Logs a parcel")
-		StartsWith("second-start", "warehouse-worker", "Logs another parcel")
+		Trigger("first-start", "warehouse-worker", "Logs a parcel")
+		Trigger("second-start", "warehouse-worker", "Logs another parcel")
 	})
 })
 `,

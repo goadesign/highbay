@@ -107764,8 +107764,7 @@ required: [
 "key",
 "title",
 "complete",
-"steps",
-"questions"
+"steps"
 ],
 properties: {
 complete: {
@@ -107776,12 +107775,6 @@ type: "string"
 },
 key: {
 type: "string"
-},
-questions: {
-type: "array",
-items: {
-$ref: "#/$defs/StoryQuestion"
-}
 },
 steps: {
 type: "array",
@@ -107813,40 +107806,13 @@ type: "string"
 },
 additionalProperties: !1
 },
-StoryQuestion: {
-type: "object",
-required: [
-"key",
-"prompt",
-"options"
-],
-properties: {
-description: {
-type: "string"
-},
-key: {
-type: "string"
-},
-options: {
-type: "array",
-items: {
-type: "string"
-}
-},
-prompt: {
-type: "string"
-}
-},
-additionalProperties: !1
-},
 StoryStep: {
 type: "object",
 required: [
 "key",
 "actor_key",
 "summary",
-"kind",
-"questions"
+"kind"
 ],
 properties: {
 actor_key: {
@@ -107865,12 +107831,6 @@ enum: [
 "step",
 "outcome"
 ]
-},
-questions: {
-type: "array",
-items: {
-$ref: "#/$defs/StoryQuestion"
-}
 },
 summary: {
 type: "string"

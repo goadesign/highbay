@@ -895,7 +895,7 @@ func sampleAdoptedStories() []designeval.StorySummary {
 				Complete:    true,
 				Steps: []designeval.StoryStep{
 					{Key: "request-refund", ActorKey: "customer", Summary: "Customer requests a $25 refund", Kind: "start"},
-					{Key: "refund-paid", ActorKey: "customer", Summary: "Store credit is issued immediately", Kind: "outcome"},
+					{Key: "refund-paid", Summary: "Store credit is issued immediately", Kind: "outcome"},
 				},
 			},
 			{
@@ -908,14 +908,8 @@ func sampleAdoptedStories() []designeval.StorySummary {
 						ActorKey: "customer",
 						Summary:  "Customer requests a $120 refund",
 						Kind:     "start",
-						Questions: []designeval.StoryQuestion{{
-							Key:         "limit-boundary",
-							Prompt:      "Is $50.00 itself instant or manager-reviewed?",
-							Description: "Boundary rule at $50.00.",
-							Options:     []string{"Instant at $50.00", "Manager review at $50.00"},
-						}},
 					},
-					{Key: "review-refund", ActorKey: "manager", Summary: "Manager reviews the refund request", Kind: "step"},
+					{Key: "review-refund", Summary: "Manager reviews the refund request", Kind: "step"},
 				},
 			},
 		},

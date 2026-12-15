@@ -394,7 +394,7 @@ func TestCausalValidationFailures(t *testing.T) {
 					Happens("h", "Fact", func() { Sees("Receipt screen") })
 				})
 			},
-			want: "Sees(...) is only valid on a Trigger or StartsWith step",
+			want: "Sees(...) is only valid on a Trigger",
 		},
 		{
 			name: "Example StepValue unknown step",
@@ -433,16 +433,6 @@ func TestCausalValidationFailures(t *testing.T) {
 				})
 			},
 			want: "cannot combine NoStructuralChange() with structural deltas",
-		},
-		{
-			name: "Question and Decision key collision in same Flow",
-			dsl: func() {
-				Flow("f", "F", func() {
-					Question("same-key", "First?")
-					Decision("same-key", "Second?")
-				})
-			},
-			want: `duplicate key "same-key"`,
 		},
 		{
 			name: "AddsContainer invalid container kind",

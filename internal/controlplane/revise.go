@@ -432,7 +432,9 @@ func (c *ControlPlane) saveRevision(
 			}
 		}
 	}
-	rev, err := computeCanonicalRevisionWithDeps(next.card, principal.ID, next.designCommit, next.designDeps)
+	rev, err := computeCanonicalRevisionWithStories(
+		next.card, principal.ID, next.designCommit, next.designDeps, next.stories,
+	)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultRevision)))
 		span.RecordError(err)

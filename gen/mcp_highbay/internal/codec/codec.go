@@ -2185,13 +2185,11 @@ type ApproveMergeResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*ApproveMergeResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*ApproveMergeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateApproveMergeResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -2211,51 +2209,12 @@ func ValidateApproveMergeResultStoryFlowTransport(value *ApproveMergeResultStory
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateApproveMergeResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateApproveMergeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// ApproveMergeResultStoryQuestionTransport stores JSON fields until they have been validated.
-type ApproveMergeResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateApproveMergeResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateApproveMergeResultStoryQuestionTransport(value *ApproveMergeResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -2264,7 +2223,8 @@ func ValidateApproveMergeResultStoryQuestionTransport(value *ApproveMergeResultS
 type ApproveMergeResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -2272,8 +2232,6 @@ type ApproveMergeResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*ApproveMergeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateApproveMergeResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -2293,19 +2251,9 @@ func ValidateApproveMergeResultStoryStepTransport(value *ApproveMergeResultStory
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateApproveMergeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -6734,13 +6682,11 @@ type ConfirmIntentResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*ConfirmIntentResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*ConfirmIntentResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateConfirmIntentResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -6760,51 +6706,12 @@ func ValidateConfirmIntentResultStoryFlowTransport(value *ConfirmIntentResultSto
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateConfirmIntentResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateConfirmIntentResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// ConfirmIntentResultStoryQuestionTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateConfirmIntentResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateConfirmIntentResultStoryQuestionTransport(value *ConfirmIntentResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -6813,7 +6720,8 @@ func ValidateConfirmIntentResultStoryQuestionTransport(value *ConfirmIntentResul
 type ConfirmIntentResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -6821,8 +6729,6 @@ type ConfirmIntentResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*ConfirmIntentResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateConfirmIntentResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -6842,19 +6748,9 @@ func ValidateConfirmIntentResultStoryStepTransport(value *ConfirmIntentResultSto
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateConfirmIntentResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -9410,13 +9306,11 @@ type DeclineRevisionResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*DeclineRevisionResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*DeclineRevisionResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateDeclineRevisionResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -9436,51 +9330,12 @@ func ValidateDeclineRevisionResultStoryFlowTransport(value *DeclineRevisionResul
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateDeclineRevisionResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateDeclineRevisionResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// DeclineRevisionResultStoryQuestionTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateDeclineRevisionResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateDeclineRevisionResultStoryQuestionTransport(value *DeclineRevisionResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -9489,7 +9344,8 @@ func ValidateDeclineRevisionResultStoryQuestionTransport(value *DeclineRevisionR
 type DeclineRevisionResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -9497,8 +9353,6 @@ type DeclineRevisionResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*DeclineRevisionResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateDeclineRevisionResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -9518,19 +9372,9 @@ func ValidateDeclineRevisionResultStoryStepTransport(value *DeclineRevisionResul
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateDeclineRevisionResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -16935,13 +16779,11 @@ type GetChangeResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*GetChangeResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*GetChangeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateGetChangeResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -16961,51 +16803,12 @@ func ValidateGetChangeResultStoryFlowTransport(value *GetChangeResultStoryFlowTr
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateGetChangeResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateGetChangeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// GetChangeResultStoryQuestionTransport stores JSON fields until they have been validated.
-type GetChangeResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateGetChangeResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateGetChangeResultStoryQuestionTransport(value *GetChangeResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -17014,7 +16817,8 @@ func ValidateGetChangeResultStoryQuestionTransport(value *GetChangeResultStoryQu
 type GetChangeResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -17022,8 +16826,6 @@ type GetChangeResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*GetChangeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateGetChangeResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -17043,19 +16845,9 @@ func ValidateGetChangeResultStoryStepTransport(value *GetChangeResultStoryStepTr
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateGetChangeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -18868,13 +18660,11 @@ type GetStoryRefreshResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*GetStoryRefreshResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*GetStoryRefreshResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateGetStoryRefreshResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -18894,51 +18684,12 @@ func ValidateGetStoryRefreshResultStoryFlowTransport(value *GetStoryRefreshResul
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateGetStoryRefreshResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateGetStoryRefreshResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// GetStoryRefreshResultStoryQuestionTransport stores JSON fields until they have been validated.
-type GetStoryRefreshResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateGetStoryRefreshResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateGetStoryRefreshResultStoryQuestionTransport(value *GetStoryRefreshResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -18947,7 +18698,8 @@ func ValidateGetStoryRefreshResultStoryQuestionTransport(value *GetStoryRefreshR
 type GetStoryRefreshResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -18955,8 +18707,6 @@ type GetStoryRefreshResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*GetStoryRefreshResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateGetStoryRefreshResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -18976,19 +18726,9 @@ func ValidateGetStoryRefreshResultStoryStepTransport(value *GetStoryRefreshResul
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateGetStoryRefreshResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -23412,13 +23152,11 @@ type GetTestWriterAssignmentResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*GetTestWriterAssignmentResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*GetTestWriterAssignmentResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateGetTestWriterAssignmentResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -23438,51 +23176,12 @@ func ValidateGetTestWriterAssignmentResultStoryFlowTransport(value *GetTestWrite
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateGetTestWriterAssignmentResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateGetTestWriterAssignmentResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// GetTestWriterAssignmentResultStoryQuestionTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateGetTestWriterAssignmentResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateGetTestWriterAssignmentResultStoryQuestionTransport(value *GetTestWriterAssignmentResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -23491,7 +23190,8 @@ func ValidateGetTestWriterAssignmentResultStoryQuestionTransport(value *GetTestW
 type GetTestWriterAssignmentResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -23499,8 +23199,6 @@ type GetTestWriterAssignmentResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*GetTestWriterAssignmentResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateGetTestWriterAssignmentResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -23520,19 +23218,9 @@ func ValidateGetTestWriterAssignmentResultStoryStepTransport(value *GetTestWrite
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateGetTestWriterAssignmentResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -29364,13 +29052,11 @@ type ProposeChangeResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*ProposeChangeResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*ProposeChangeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateProposeChangeResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -29390,51 +29076,12 @@ func ValidateProposeChangeResultStoryFlowTransport(value *ProposeChangeResultSto
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateProposeChangeResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// ProposeChangeResultStoryQuestionTransport stores JSON fields until they have been validated.
-type ProposeChangeResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateProposeChangeResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateProposeChangeResultStoryQuestionTransport(value *ProposeChangeResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -29443,7 +29090,8 @@ func ValidateProposeChangeResultStoryQuestionTransport(value *ProposeChangeResul
 type ProposeChangeResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -29451,8 +29099,6 @@ type ProposeChangeResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*ProposeChangeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateProposeChangeResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -29472,19 +29118,9 @@ func ValidateProposeChangeResultStoryStepTransport(value *ProposeChangeResultSto
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -31448,13 +31084,11 @@ type RefreshStoryResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*RefreshStoryResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*RefreshStoryResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateRefreshStoryResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -31474,51 +31108,12 @@ func ValidateRefreshStoryResultStoryFlowTransport(value *RefreshStoryResultStory
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateRefreshStoryResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateRefreshStoryResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// RefreshStoryResultStoryQuestionTransport stores JSON fields until they have been validated.
-type RefreshStoryResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateRefreshStoryResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateRefreshStoryResultStoryQuestionTransport(value *RefreshStoryResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -31527,7 +31122,8 @@ func ValidateRefreshStoryResultStoryQuestionTransport(value *RefreshStoryResultS
 type RefreshStoryResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -31535,8 +31131,6 @@ type RefreshStoryResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*RefreshStoryResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateRefreshStoryResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -31556,19 +31150,9 @@ func ValidateRefreshStoryResultStoryStepTransport(value *RefreshStoryResultStory
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateRefreshStoryResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -32666,13 +32250,11 @@ type ReportTestsFinishedResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*ReportTestsFinishedResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*ReportTestsFinishedResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateReportTestsFinishedResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -32692,51 +32274,12 @@ func ValidateReportTestsFinishedResultStoryFlowTransport(value *ReportTestsFinis
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateReportTestsFinishedResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateReportTestsFinishedResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// ReportTestsFinishedResultStoryQuestionTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateReportTestsFinishedResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateReportTestsFinishedResultStoryQuestionTransport(value *ReportTestsFinishedResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -32745,7 +32288,8 @@ func ValidateReportTestsFinishedResultStoryQuestionTransport(value *ReportTestsF
 type ReportTestsFinishedResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -32753,8 +32297,6 @@ type ReportTestsFinishedResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*ReportTestsFinishedResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateReportTestsFinishedResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -32774,19 +32316,9 @@ func ValidateReportTestsFinishedResultStoryStepTransport(value *ReportTestsFinis
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateReportTestsFinishedResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -34463,13 +33995,11 @@ type ReviewVerificationResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*ReviewVerificationResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*ReviewVerificationResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateReviewVerificationResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -34489,51 +34019,12 @@ func ValidateReviewVerificationResultStoryFlowTransport(value *ReviewVerificatio
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateReviewVerificationResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateReviewVerificationResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// ReviewVerificationResultStoryQuestionTransport stores JSON fields until they have been validated.
-type ReviewVerificationResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateReviewVerificationResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateReviewVerificationResultStoryQuestionTransport(value *ReviewVerificationResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -34542,7 +34033,8 @@ func ValidateReviewVerificationResultStoryQuestionTransport(value *ReviewVerific
 type ReviewVerificationResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -34550,8 +34042,6 @@ type ReviewVerificationResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*ReviewVerificationResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateReviewVerificationResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -34571,19 +34061,9 @@ func ValidateReviewVerificationResultStoryStepTransport(value *ReviewVerificatio
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateReviewVerificationResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -37894,13 +37374,11 @@ type ReviseChangeResultStoryFlowTransport struct {
 	Title *string `json:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `json:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `json:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*ReviseChangeResultStoryStepTransport `json:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*ReviseChangeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateReviseChangeResultStoryFlowTransport checks decoded JSON before it becomes a service value.
@@ -37920,51 +37398,12 @@ func ValidateReviseChangeResultStoryFlowTransport(value *ReviseChangeResultStory
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateReviseChangeResultStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// ReviseChangeResultStoryQuestionTransport stores JSON fields until they have been validated.
-type ReviseChangeResultStoryQuestionTransport struct {
-	// Flow-scoped question key.
-	Key *string `json:"key"`
-	// Human-facing question text.
-	Prompt *string `json:"prompt"`
-	// Optional longer context for the question.
-	Description *string `json:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `json:"options"`
-}
-
-// ValidateReviseChangeResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
-func ValidateReviseChangeResultStoryQuestionTransport(value *ReviseChangeResultStoryQuestionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return err
 }
@@ -37973,7 +37412,8 @@ func ValidateReviseChangeResultStoryQuestionTransport(value *ReviseChangeResultS
 type ReviseChangeResultStoryStepTransport struct {
 	// Flow-scoped step key.
 	Key *string `json:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `json:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `json:"summary"`
@@ -37981,8 +37421,6 @@ type ReviseChangeResultStoryStepTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `json:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*ReviseChangeResultStoryQuestionTransport `json:"questions"`
 }
 
 // ValidateReviseChangeResultStoryStepTransport checks decoded JSON before it becomes a service value.
@@ -38002,19 +37440,9 @@ func ValidateReviseChangeResultStoryStepTransport(value *ReviseChangeResultStory
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if value.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if value.Kind != nil {
 		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range value.Questions {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return err
@@ -77474,14 +76902,6 @@ func encodeStoryFlowToApproveMergeResultStoryFlowTransport(v *highbay.StoryFlow)
 		}
 		res.Steps[i] = encodeStoryStepToApproveMergeResultStoryStepTransport(val)
 	}
-	res.Questions = make([]*ApproveMergeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToApproveMergeResultStoryQuestionTransport2(val)
-	}
 
 	return res
 }
@@ -77500,14 +76920,6 @@ func encodeStoryFlowToApproveMergeResultStoryFlowTransport2(v *highbay.StoryFlow
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToApproveMergeResultStoryStepTransport2(val)
-	}
-	res.Questions = make([]*ApproveMergeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToApproveMergeResultStoryQuestionTransport4(val)
 	}
 
 	return res
@@ -77528,14 +76940,6 @@ func encodeStoryFlowToConfirmIntentResultStoryFlowTransport(v *highbay.StoryFlow
 		}
 		res.Steps[i] = encodeStoryStepToConfirmIntentResultStoryStepTransport(val)
 	}
-	res.Questions = make([]*ConfirmIntentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport2(val)
-	}
 
 	return res
 }
@@ -77554,14 +76958,6 @@ func encodeStoryFlowToConfirmIntentResultStoryFlowTransport2(v *highbay.StoryFlo
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToConfirmIntentResultStoryStepTransport2(val)
-	}
-	res.Questions = make([]*ConfirmIntentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport4(val)
 	}
 
 	return res
@@ -77582,14 +76978,6 @@ func encodeStoryFlowToDeclineRevisionResultStoryFlowTransport(v *highbay.StoryFl
 		}
 		res.Steps[i] = encodeStoryStepToDeclineRevisionResultStoryStepTransport(val)
 	}
-	res.Questions = make([]*DeclineRevisionResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport2(val)
-	}
 
 	return res
 }
@@ -77608,14 +76996,6 @@ func encodeStoryFlowToDeclineRevisionResultStoryFlowTransport2(v *highbay.StoryF
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToDeclineRevisionResultStoryStepTransport2(val)
-	}
-	res.Questions = make([]*DeclineRevisionResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport4(val)
 	}
 
 	return res
@@ -77636,14 +77016,6 @@ func encodeStoryFlowToGetChangeResultStoryFlowTransport(v *highbay.StoryFlow) *G
 		}
 		res.Steps[i] = encodeStoryStepToGetChangeResultStoryStepTransport(val)
 	}
-	res.Questions = make([]*GetChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetChangeResultStoryQuestionTransport2(val)
-	}
 
 	return res
 }
@@ -77662,14 +77034,6 @@ func encodeStoryFlowToGetChangeResultStoryFlowTransport2(v *highbay.StoryFlow) *
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToGetChangeResultStoryStepTransport2(val)
-	}
-	res.Questions = make([]*GetChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetChangeResultStoryQuestionTransport4(val)
 	}
 
 	return res
@@ -77690,14 +77054,6 @@ func encodeStoryFlowToGetStoryRefreshResultStoryFlowTransport(v *highbay.StoryFl
 		}
 		res.Steps[i] = encodeStoryStepToGetStoryRefreshResultStoryStepTransport(val)
 	}
-	res.Questions = make([]*GetStoryRefreshResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetStoryRefreshResultStoryQuestionTransport2(val)
-	}
 
 	return res
 }
@@ -77716,14 +77072,6 @@ func encodeStoryFlowToGetTestWriterAssignmentResultStoryFlowTransport(v *highbay
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToGetTestWriterAssignmentResultStoryStepTransport(val)
-	}
-	res.Questions = make([]*GetTestWriterAssignmentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport2(val)
 	}
 
 	return res
@@ -77744,14 +77092,6 @@ func encodeStoryFlowToGetTestWriterAssignmentResultStoryFlowTransport2(v *highba
 		}
 		res.Steps[i] = encodeStoryStepToGetTestWriterAssignmentResultStoryStepTransport2(val)
 	}
-	res.Questions = make([]*GetTestWriterAssignmentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport4(val)
-	}
 
 	return res
 }
@@ -77770,14 +77110,6 @@ func encodeStoryFlowToProposeChangeResultStoryFlowTransport(v *highbay.StoryFlow
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToProposeChangeResultStoryStepTransport(val)
-	}
-	res.Questions = make([]*ProposeChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToProposeChangeResultStoryQuestionTransport2(val)
 	}
 
 	return res
@@ -77798,14 +77130,6 @@ func encodeStoryFlowToProposeChangeResultStoryFlowTransport2(v *highbay.StoryFlo
 		}
 		res.Steps[i] = encodeStoryStepToProposeChangeResultStoryStepTransport2(val)
 	}
-	res.Questions = make([]*ProposeChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToProposeChangeResultStoryQuestionTransport4(val)
-	}
 
 	return res
 }
@@ -77824,14 +77148,6 @@ func encodeStoryFlowToRefreshStoryResultStoryFlowTransport(v *highbay.StoryFlow)
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToRefreshStoryResultStoryStepTransport(val)
-	}
-	res.Questions = make([]*RefreshStoryResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport2(val)
 	}
 
 	return res
@@ -77852,14 +77168,6 @@ func encodeStoryFlowToReportTestsFinishedResultStoryFlowTransport(v *highbay.Sto
 		}
 		res.Steps[i] = encodeStoryStepToReportTestsFinishedResultStoryStepTransport(val)
 	}
-	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport2(val)
-	}
 
 	return res
 }
@@ -77878,14 +77186,6 @@ func encodeStoryFlowToReportTestsFinishedResultStoryFlowTransport2(v *highbay.St
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToReportTestsFinishedResultStoryStepTransport2(val)
-	}
-	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport4(val)
 	}
 
 	return res
@@ -77906,14 +77206,6 @@ func encodeStoryFlowToReviewVerificationResultStoryFlowTransport(v *highbay.Stor
 		}
 		res.Steps[i] = encodeStoryStepToReviewVerificationResultStoryStepTransport(val)
 	}
-	res.Questions = make([]*ReviewVerificationResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReviewVerificationResultStoryQuestionTransport2(val)
-	}
 
 	return res
 }
@@ -77932,14 +77224,6 @@ func encodeStoryFlowToReviseChangeResultStoryFlowTransport(v *highbay.StoryFlow)
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToReviseChangeResultStoryStepTransport(val)
-	}
-	res.Questions = make([]*ReviseChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReviseChangeResultStoryQuestionTransport2(val)
 	}
 
 	return res
@@ -77960,546 +77244,6 @@ func encodeStoryFlowToReviseChangeResultStoryFlowTransport2(v *highbay.StoryFlow
 		}
 		res.Steps[i] = encodeStoryStepToReviseChangeResultStoryStepTransport2(val)
 	}
-	res.Questions = make([]*ReviseChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReviseChangeResultStoryQuestionTransport4(val)
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToApproveMergeResultStoryQuestionTransport(v *highbay.StoryQuestion) *ApproveMergeResultStoryQuestionTransport {
-	res := &ApproveMergeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToApproveMergeResultStoryQuestionTransport2(v *highbay.StoryQuestion) *ApproveMergeResultStoryQuestionTransport {
-	res := &ApproveMergeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToApproveMergeResultStoryQuestionTransport3(v *highbay.StoryQuestion) *ApproveMergeResultStoryQuestionTransport {
-	res := &ApproveMergeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToApproveMergeResultStoryQuestionTransport4(v *highbay.StoryQuestion) *ApproveMergeResultStoryQuestionTransport {
-	res := &ApproveMergeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport(v *highbay.StoryQuestion) *ConfirmIntentResultStoryQuestionTransport {
-	res := &ConfirmIntentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport2(v *highbay.StoryQuestion) *ConfirmIntentResultStoryQuestionTransport {
-	res := &ConfirmIntentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport3(v *highbay.StoryQuestion) *ConfirmIntentResultStoryQuestionTransport {
-	res := &ConfirmIntentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport4(v *highbay.StoryQuestion) *ConfirmIntentResultStoryQuestionTransport {
-	res := &ConfirmIntentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport(v *highbay.StoryQuestion) *DeclineRevisionResultStoryQuestionTransport {
-	res := &DeclineRevisionResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport2(v *highbay.StoryQuestion) *DeclineRevisionResultStoryQuestionTransport {
-	res := &DeclineRevisionResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport3(v *highbay.StoryQuestion) *DeclineRevisionResultStoryQuestionTransport {
-	res := &DeclineRevisionResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport4(v *highbay.StoryQuestion) *DeclineRevisionResultStoryQuestionTransport {
-	res := &DeclineRevisionResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetChangeResultStoryQuestionTransport(v *highbay.StoryQuestion) *GetChangeResultStoryQuestionTransport {
-	res := &GetChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetChangeResultStoryQuestionTransport2(v *highbay.StoryQuestion) *GetChangeResultStoryQuestionTransport {
-	res := &GetChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetChangeResultStoryQuestionTransport3(v *highbay.StoryQuestion) *GetChangeResultStoryQuestionTransport {
-	res := &GetChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetChangeResultStoryQuestionTransport4(v *highbay.StoryQuestion) *GetChangeResultStoryQuestionTransport {
-	res := &GetChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetStoryRefreshResultStoryQuestionTransport(v *highbay.StoryQuestion) *GetStoryRefreshResultStoryQuestionTransport {
-	res := &GetStoryRefreshResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetStoryRefreshResultStoryQuestionTransport2(v *highbay.StoryQuestion) *GetStoryRefreshResultStoryQuestionTransport {
-	res := &GetStoryRefreshResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport(v *highbay.StoryQuestion) *GetTestWriterAssignmentResultStoryQuestionTransport {
-	res := &GetTestWriterAssignmentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport2(v *highbay.StoryQuestion) *GetTestWriterAssignmentResultStoryQuestionTransport {
-	res := &GetTestWriterAssignmentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport3(v *highbay.StoryQuestion) *GetTestWriterAssignmentResultStoryQuestionTransport {
-	res := &GetTestWriterAssignmentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport4(v *highbay.StoryQuestion) *GetTestWriterAssignmentResultStoryQuestionTransport {
-	res := &GetTestWriterAssignmentResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToProposeChangeResultStoryQuestionTransport(v *highbay.StoryQuestion) *ProposeChangeResultStoryQuestionTransport {
-	res := &ProposeChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToProposeChangeResultStoryQuestionTransport2(v *highbay.StoryQuestion) *ProposeChangeResultStoryQuestionTransport {
-	res := &ProposeChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToProposeChangeResultStoryQuestionTransport3(v *highbay.StoryQuestion) *ProposeChangeResultStoryQuestionTransport {
-	res := &ProposeChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToProposeChangeResultStoryQuestionTransport4(v *highbay.StoryQuestion) *ProposeChangeResultStoryQuestionTransport {
-	res := &ProposeChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport(v *highbay.StoryQuestion) *RefreshStoryResultStoryQuestionTransport {
-	res := &RefreshStoryResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport2(v *highbay.StoryQuestion) *RefreshStoryResultStoryQuestionTransport {
-	res := &RefreshStoryResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
-	res := &ReportTestsFinishedResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport2(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
-	res := &ReportTestsFinishedResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport3(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
-	res := &ReportTestsFinishedResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport4(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
-	res := &ReportTestsFinishedResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReviewVerificationResultStoryQuestionTransport(v *highbay.StoryQuestion) *ReviewVerificationResultStoryQuestionTransport {
-	res := &ReviewVerificationResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReviewVerificationResultStoryQuestionTransport2(v *highbay.StoryQuestion) *ReviewVerificationResultStoryQuestionTransport {
-	res := &ReviewVerificationResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReviseChangeResultStoryQuestionTransport(v *highbay.StoryQuestion) *ReviseChangeResultStoryQuestionTransport {
-	res := &ReviseChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReviseChangeResultStoryQuestionTransport2(v *highbay.StoryQuestion) *ReviseChangeResultStoryQuestionTransport {
-	res := &ReviseChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReviseChangeResultStoryQuestionTransport3(v *highbay.StoryQuestion) *ReviseChangeResultStoryQuestionTransport {
-	res := &ReviseChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
-
-	return res
-}
-
-func encodeStoryQuestionToReviseChangeResultStoryQuestionTransport4(v *highbay.StoryQuestion) *ReviseChangeResultStoryQuestionTransport {
-	res := &ReviseChangeResultStoryQuestionTransport{
-		Key:         &v.Key,
-		Prompt:      &v.Prompt,
-		Description: v.Description,
-	}
-	res.Options = make([]string, len(v.Options))
-	for i, val := range v.Options {
-		res.Options[i] = val
-	}
 
 	return res
 }
@@ -78511,14 +77255,6 @@ func encodeStoryStepToApproveMergeResultStoryStepTransport(v *highbay.StoryStep)
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*ApproveMergeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToApproveMergeResultStoryQuestionTransport(val)
 	}
 
 	return res
@@ -78532,14 +77268,6 @@ func encodeStoryStepToApproveMergeResultStoryStepTransport2(v *highbay.StoryStep
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*ApproveMergeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToApproveMergeResultStoryQuestionTransport3(val)
-	}
 
 	return res
 }
@@ -78551,14 +77279,6 @@ func encodeStoryStepToConfirmIntentResultStoryStepTransport(v *highbay.StoryStep
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*ConfirmIntentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport(val)
 	}
 
 	return res
@@ -78572,14 +77292,6 @@ func encodeStoryStepToConfirmIntentResultStoryStepTransport2(v *highbay.StorySte
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*ConfirmIntentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToConfirmIntentResultStoryQuestionTransport3(val)
-	}
 
 	return res
 }
@@ -78591,14 +77303,6 @@ func encodeStoryStepToDeclineRevisionResultStoryStepTransport(v *highbay.StorySt
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*DeclineRevisionResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport(val)
 	}
 
 	return res
@@ -78612,14 +77316,6 @@ func encodeStoryStepToDeclineRevisionResultStoryStepTransport2(v *highbay.StoryS
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*DeclineRevisionResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToDeclineRevisionResultStoryQuestionTransport3(val)
-	}
 
 	return res
 }
@@ -78631,14 +77327,6 @@ func encodeStoryStepToGetChangeResultStoryStepTransport(v *highbay.StoryStep) *G
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*GetChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetChangeResultStoryQuestionTransport(val)
 	}
 
 	return res
@@ -78652,14 +77340,6 @@ func encodeStoryStepToGetChangeResultStoryStepTransport2(v *highbay.StoryStep) *
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*GetChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetChangeResultStoryQuestionTransport3(val)
-	}
 
 	return res
 }
@@ -78671,14 +77351,6 @@ func encodeStoryStepToGetStoryRefreshResultStoryStepTransport(v *highbay.StorySt
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*GetStoryRefreshResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetStoryRefreshResultStoryQuestionTransport(val)
 	}
 
 	return res
@@ -78692,14 +77364,6 @@ func encodeStoryStepToGetTestWriterAssignmentResultStoryStepTransport(v *highbay
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*GetTestWriterAssignmentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport(val)
-	}
 
 	return res
 }
@@ -78711,14 +77375,6 @@ func encodeStoryStepToGetTestWriterAssignmentResultStoryStepTransport2(v *highba
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*GetTestWriterAssignmentResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport3(val)
 	}
 
 	return res
@@ -78732,14 +77388,6 @@ func encodeStoryStepToProposeChangeResultStoryStepTransport(v *highbay.StoryStep
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*ProposeChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToProposeChangeResultStoryQuestionTransport(val)
-	}
 
 	return res
 }
@@ -78751,14 +77399,6 @@ func encodeStoryStepToProposeChangeResultStoryStepTransport2(v *highbay.StorySte
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*ProposeChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToProposeChangeResultStoryQuestionTransport3(val)
 	}
 
 	return res
@@ -78772,14 +77412,6 @@ func encodeStoryStepToRefreshStoryResultStoryStepTransport(v *highbay.StoryStep)
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*RefreshStoryResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport(val)
-	}
 
 	return res
 }
@@ -78791,14 +77423,6 @@ func encodeStoryStepToReportTestsFinishedResultStoryStepTransport(v *highbay.Sto
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport(val)
 	}
 
 	return res
@@ -78812,14 +77436,6 @@ func encodeStoryStepToReportTestsFinishedResultStoryStepTransport2(v *highbay.St
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport3(val)
-	}
 
 	return res
 }
@@ -78831,14 +77447,6 @@ func encodeStoryStepToReviewVerificationResultStoryStepTransport(v *highbay.Stor
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*ReviewVerificationResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReviewVerificationResultStoryQuestionTransport(val)
 	}
 
 	return res
@@ -78852,14 +77460,6 @@ func encodeStoryStepToReviseChangeResultStoryStepTransport(v *highbay.StoryStep)
 		Description: v.Description,
 		Kind:        &v.Kind,
 	}
-	res.Questions = make([]*ReviseChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReviseChangeResultStoryQuestionTransport(val)
-	}
 
 	return res
 }
@@ -78871,14 +77471,6 @@ func encodeStoryStepToReviseChangeResultStoryStepTransport2(v *highbay.StoryStep
 		Summary:     &v.Summary,
 		Description: v.Description,
 		Kind:        &v.Kind,
-	}
-	res.Questions = make([]*ReviseChangeResultStoryQuestionTransport, len(v.Questions))
-	for i, val := range v.Questions {
-		if val == nil {
-			res.Questions[i] = nil
-			continue
-		}
-		res.Questions[i] = encodeStoryQuestionToReviseChangeResultStoryQuestionTransport3(val)
 	}
 
 	return res

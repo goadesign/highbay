@@ -18,17 +18,28 @@ func ExampleStory() {
 	}
 	Story("Refunds", func() {
 		Actor("customer", "Customer")
-		Actor("manager", "Support manager")
+		// A complete flow connects the trigger to its observable outcome.
 		Flow("refund-over-limit", "Refund above the limit", func() {
-			StartsWith("request-refund", "customer", "Requests a refund")
-			Step("approve-refund", "manager", "Approves the refund")
-			Outcome("refund-paid", "customer", "Receives the refund")
+			Trigger("request-refund", "customer", "Requests a refund")
+			Happens("approve-refund", "The support manager approves the refund", func() {
+				After("request-refund")
+			})
+			Happens("refund-paid", "The customer receives the refund", func() {
+				After("approve-refund")
+				AsOutcome()
+			})
 		})
+		// The draft records the decision before the author describes an outcome.
 		Flow("refund-without-receipt", "Refund without a receipt", func() {
-			StartsWith("request-refund", "customer", "Requests a refund", func() {
-				Question("proof-of-purchase", "Which proof of purchase is acceptable?", func() {
-					Option("Order number")
-					Option("Payment record")
+			Trigger("request-refund", "customer", "Requests a refund")
+			Decision("proof-of-purchase", "Which proof of purchase is acceptable?", func() {
+				Option("Order number", func() {
+					Commitment("Accept the order number as proof of purchase.")
+					NoStructuralChange()
+				})
+				Option("Payment record", func() {
+					Commitment("Accept the payment record as proof of purchase.")
+					NoStructuralChange()
 				})
 			})
 		})

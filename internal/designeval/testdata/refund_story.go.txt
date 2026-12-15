@@ -11,18 +11,23 @@ var _ = Story("Order Refunds", func() {
 
 	Flow("instant-refund", "Instant refund under the limit", func() {
 		Description("Refunds under $50 complete automatically.")
-		StartsWith("request-refund", "customer", "Customer requests a $25 refund")
-		Outcome("refund-paid", "customer", "Store credit is issued immediately")
+		Trigger("request-refund", "customer", "Customer requests a $25 refund")
+		Happens("refund-paid", "Store credit is issued immediately", func() {
+			After("request-refund")
+			AsOutcome()
+		})
 	})
 
 	Flow("high-value-refund", "Refund over the limit", func() {
-		StartsWith("request-high-refund", "customer", "Customer requests a $120 refund", func() {
-			Question("limit-boundary", "Is $50.00 itself instant or manager-reviewed?", func() {
+		Trigger("request-high-refund", "customer", "Customer requests a $120 refund", func() {
+			Decision("limit-boundary", "Is $50.00 itself instant or manager-reviewed?", func() {
 				Description("Boundary rule at $50.00.")
-				Option("Instant at $50.00")
-				Option("Manager review at $50.00")
+				DraftOption("Instant at $50.00")
+				DraftOption("Manager review at $50.00")
 			})
 		})
-		Step("review-refund", "manager", "Manager reviews the refund request")
+		Happens("review-refund", "Manager reviews the refund request", func() {
+			After("request-high-refund")
+		})
 	})
 })

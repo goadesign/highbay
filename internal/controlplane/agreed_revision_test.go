@@ -850,7 +850,7 @@ func proposeWithStory(t *testing.T, cp *ControlPlane, guide context.Context, cha
 }
 
 // pageStories is sampleAdoptedStories with a third draft flow that has no
-// start, no outcome, a flow-level question, and enough long steps to scroll.
+// start or outcome, and enough long steps to scroll.
 func pageStories() []designeval.StorySummary {
 	stories := sampleAdoptedStories()
 	steps := make([]designeval.StoryStep, 0, 9)
@@ -866,9 +866,6 @@ func pageStories() []designeval.StorySummary {
 		Key:   "partial-refund",
 		Title: "Partial refund",
 		Steps: steps,
-		Questions: []designeval.StoryQuestion{{
-			Key: "approver", Prompt: "Who approves a partial refund?", Options: []string{"Support Manager", "Finance"},
-		}},
 	})
 	return stories
 }

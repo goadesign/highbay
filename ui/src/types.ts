@@ -1092,7 +1092,6 @@ export interface StoryFlow {
   complete: boolean;
   description?: string;
   key: string;
-  questions: StoryQuestion[];
   steps: StoryStep[];
   title: string;
 }
@@ -1103,19 +1102,11 @@ export interface StoryFlowRef {
   story: string;
 }
 
-export interface StoryQuestion {
-  description?: string;
-  key: string;
-  options: string[];
-  prompt: string;
-}
-
 export interface StoryStep {
   actor_key: string;
   description?: string;
   key: string;
   kind: "start" | "step" | "outcome";
-  questions: StoryQuestion[];
   summary: string;
 }
 
@@ -9758,8 +9749,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "key",
       "title",
       "complete",
-      "steps",
-      "questions"
+      "steps"
     ],
     "properties": {
       "complete": {
@@ -9770,12 +9760,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "key": {
         "type": "string"
-      },
-      "questions": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StoryQuestion"
-        }
       },
       "steps": {
         "type": "array",
@@ -9807,40 +9791,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StoryQuestion": {
-    "type": "object",
-    "required": [
-      "key",
-      "prompt",
-      "options"
-    ],
-    "properties": {
-      "description": {
-        "type": "string"
-      },
-      "key": {
-        "type": "string"
-      },
-      "options": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "prompt": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
   "StoryStep": {
     "type": "object",
     "required": [
       "key",
       "actor_key",
       "summary",
-      "kind",
-      "questions"
+      "kind"
     ],
     "properties": {
       "actor_key": {
@@ -9859,12 +9816,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "step",
           "outcome"
         ]
-      },
-      "questions": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StoryQuestion"
-        }
       },
       "summary": {
         "type": "string"

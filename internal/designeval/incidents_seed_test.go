@@ -46,8 +46,10 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	for k, v := range authored {
 		files[k] = v
 	}
+	// Keep this design's Story pin independent of the root and evaluator floor
+	// so raising the floor would expose an unwanted requirement after update.
 	files["go.mod"] = "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
-		"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
+		"\tgithub.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d\n" +
 		"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
 		"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
 		"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
@@ -488,7 +490,7 @@ var _ = Service("logs", func() {
 		assert.Equal(t, baseCollisionEval.Declarations["ServiceGenerated:logs"], mcpLogsEval.Declarations["ServiceGenerated:logs"], "HTTP service mcp logs must not contaminate MCP service logs")
 	})
 
-	t.Run("legacy sequence, unused area and repeated decision", func(t *testing.T) {
+	t.Run("explicit connections, unused area and repeated decision", func(t *testing.T) {
 		draft := map[string]string{
 			"design/design.go": `package design
 import . "github.com/goadesign/highbay/story/dsl"
@@ -497,9 +499,12 @@ var _ = Story("A handoff in progress", func() {
 	Actor("responder", "Responder")
 	Area("unused", "Unused responsibility", func() { InContainer("missing") })
 	Flow("handoff", "Escalate report", func() {
-		StartsWith("open", "responder", "Open the report")
-		Step("send", "responder", "Send the report")
-		Outcome("accepted", "responder", "The report reaches the next owner")
+		Trigger("open", "responder", "Open the report")
+		Happens("send", "The responder sends the report", func() { After("open") })
+		Happens("accepted", "The report reaches the next owner", func() {
+			After("send")
+			AsOutcome()
+		})
 		Decision("mode", "How to send it?", func() { DraftOption("Page") })
 	})
 	Flow("followup", "Follow up", func() {
@@ -525,6 +530,23 @@ var _ = Story("A handoff in progress", func() {
 				return item.Code == "unresolved_key" && studioValue(item.TargetKey) == key
 			}), "diagnostic for %s", key)
 		}
+	})
+	t.Run("retired step kind cannot enter the Studio graph", func(t *testing.T) {
+		draft := map[string]string{
+			"design/design.go": `package design
+import . "github.com/goadesign/highbay/story/dsl"
+
+var _ = Story("Handoff", func() {
+	Actor("responder", "Responder")
+	Flow("handoff", "Escalate report", func() {
+		StartsWith("open", "responder", "Open the report")
+		Outcome("accepted", "responder", "The report reaches the next owner")
+	})
+})
+`,
+		}
+		_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
+		require.ErrorContains(t, err, `flow "handoff" uses retired Story step kind "start" at "open"`)
 	})
 }
 

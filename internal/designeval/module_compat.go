@@ -30,7 +30,7 @@ type (
 		Module string
 		// ResolvedVersion is the effective version, including any versioned replacement.
 		ResolvedVersion string
-		// Floor is the minimum version from the running Highbay's embedded manifest.
+		// Floor is the oldest version this evaluator supports.
 		Floor string
 	}
 
@@ -55,6 +55,10 @@ type (
 		GoFiles []string
 	}
 )
+
+// minimumStoryVersion is the oldest Story version that exposes the causal
+// expressions read by the evaluator. The starter can require a newer version.
+const minimumStoryVersion = "v0.0.0-20261206235228-f92b7124876d"
 
 // ModuleFloorBlocks returns the version failures from an evaluation error.
 // Other failures, such as a local replacement missing generator exports, have
@@ -216,6 +220,9 @@ func systemModuleFloorBlocks(evalMod, mod *modfile.File, resolved map[string]lis
 		_, belongs := requiredVersion(mod, module)
 		if !required || !belongs || !present || got.Main {
 			continue
+		}
+		if module == harnessStoryModule {
+			floor = minimumStoryVersion
 		}
 		version, local := effectiveModuleVersion(got)
 		if !local && semver.Compare(version, floor) < 0 {

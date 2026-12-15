@@ -107,13 +107,18 @@ var _ = Story("Order Refunds", func() {
 	Actor("manager", "Support Manager")
 
 	Flow("instant-refund", "Instant refund under the limit", func() {
-		StartsWith("request-refund", "customer", "Customer requests a $25 refund")
-		Outcome("refund-paid", "customer", "Store credit is issued immediately")
+		Trigger("request-refund", "customer", "Customer requests a $25 refund")
+		Happens("refund-paid", "Store credit is issued immediately", func() {
+			After("request-refund")
+			AsOutcome()
+		})
 	})
 
 	Flow("high-value-refund", "Refund over the limit", func() {
-		StartsWith("request-high-refund", "customer", "Customer requests a $120 refund")
-		Step("review-refund", "manager", "Manager reviews the refund request")
+		Trigger("request-high-refund", "customer", "Customer requests a $120 refund")
+		Happens("review-refund", "Manager reviews the refund request", func() {
+			After("request-high-refund")
+		})
 	})
 })
 `,

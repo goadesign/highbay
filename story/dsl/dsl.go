@@ -36,9 +36,9 @@ func Actor(key, title string, fn ...func()) *expr.ActorExpr {
 }
 
 // Flow declares a directed causal business path in a Story. Its function
-// accepts Trigger, Happens, Reaction, Branch, Example, Decision, StartsWith,
-// Step, Outcome, Question, and Description. Unfinished flows are valid drafts
-// and remain visible alongside finished flows.
+// accepts Trigger, Happens, Reaction, Branch, Example, Decision, and
+// Description. Unfinished flows are valid drafts and remain visible alongside
+// finished flows.
 func Flow(key, title string, fn func()) *expr.FlowExpr {
 	story, ok := eval.Current().(*expr.StoryExpr)
 	if !ok {
@@ -48,27 +48,6 @@ func Flow(key, title string, fn func()) *expr.FlowExpr {
 	flow := &expr.FlowExpr{Key: key, Title: title, Story: story, DSLFunc: fn}
 	story.Flows = append(story.Flows, flow)
 	return flow
-}
-
-// StartsWith declares a flow's single starting step. ActorKey names an Actor
-// in the same Story. The optional function accepts Description, Assumption,
-// Question, and Decision.
-func StartsWith(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
-	return appendFlowStep(expr.Start, key, actorKey, summary, fn)
-}
-
-// Step declares an intermediate business action in a Flow. Its stable key
-// survives summary and order edits. The optional function accepts Description,
-// Assumption, Question, and Decision. ActorKey names an Actor in the same Story.
-func Step(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
-	return appendFlowStep(expr.Action, key, actorKey, summary, fn)
-}
-
-// Outcome declares an observable result in a Flow. A finished flow requires
-// at least one outcome. The optional function accepts Description, Assumption,
-// Question, and Decision. ActorKey names an Actor in the same Story.
-func Outcome(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
-	return appendFlowStep(expr.Outcome, key, actorKey, summary, fn)
 }
 
 // Assumption records a behavior default on its owning step. Each declaration
@@ -90,48 +69,22 @@ func Assumption(text string) {
 	step.Assumptions = append(step.Assumptions, text)
 }
 
-// Question declares an unresolved legacy question in a Flow or any of its steps.
-// Keys are unique across all questions and decisions in that flow. The optional
-// function accepts suggested Options and Description.
-func Question(key, prompt string, fn ...func()) *expr.QuestionExpr {
-	question := &expr.QuestionExpr{Key: key, Prompt: prompt}
-	switch current := eval.Current().(type) {
-	case *expr.FlowExpr:
-		current.Questions = append(current.Questions, question)
-	case *expr.StepExpr:
-		current.Questions = append(current.Questions, question)
-	default:
-		eval.ReportError("invalid use of Question: must appear in Flow or a step")
-		return nil
-	}
-	question.DSLFunc = optionalDSL(fn)
-	return question
-}
-
-// Option adds a distinct, nonempty suggested choice inside Question or Decision.
-// Inside Decision, the nested function can state what the person authorizes
-// with Commitment and declare structural deltas or NoStructuralChange.
+// Option adds a distinct, nonempty choice inside a Decision. The nested
+// function can state what the person authorizes with Commitment and declare
+// structural deltas or NoStructuralChange.
 func Option(label string, fn ...func()) *expr.OptionExpr {
-	switch current := eval.Current().(type) {
-	case *expr.QuestionExpr:
-		if len(fn) > 0 {
-			eval.ReportError("too many arguments: Option in Question does not accept a nested DSL function; use Decision for structural option deltas")
-			return nil
-		}
-		current.Options = append(current.Options, label)
-		return nil
-	case *expr.DecisionExpr:
-		opt := &expr.OptionExpr{
-			Decision: current,
-			Label:    label,
-			DSLFunc:  optionalDSL(fn),
-		}
-		current.Options = append(current.Options, opt)
-		return opt
-	default:
-		eval.ReportError("invalid use of Option: must appear in Question or Decision")
+	decision, ok := eval.Current().(*expr.DecisionExpr)
+	if !ok {
+		eval.ReportError("invalid use of Option: must appear in Decision")
 		return nil
 	}
+	opt := &expr.OptionExpr{
+		Decision: decision,
+		Label:    label,
+		DSLFunc:  optionalDSL(fn),
+	}
+	decision.Options = append(decision.Options, opt)
+	return opt
 }
 
 // Commitment states what a person authorizes by choosing this Decision Option.
@@ -155,7 +108,7 @@ func Commitment(text string) {
 }
 
 // Description adds explanatory text inside Story, Actor, Area, Flow, Branch,
-// Example, any step, Question, Decision, or Decision Option.
+// Example, any step, Decision, or Decision Option.
 func Description(text string) {
 	switch current := eval.Current().(type) {
 	case *expr.StoryExpr:
@@ -171,8 +124,6 @@ func Description(text string) {
 	case *expr.ExampleExpr:
 		current.Description = text
 	case *expr.StepExpr:
-		current.Description = text
-	case *expr.QuestionExpr:
 		current.Description = text
 	case *expr.DecisionExpr:
 		current.Description = text
