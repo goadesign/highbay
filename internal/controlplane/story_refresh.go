@@ -806,7 +806,9 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
 	}
 	if needsGenerationUpgrade(err) {
-		return "The committed project uses an older Highbay generation record. Highbay prepares a checked update for the person to review in Current design. After the update is applied, call update_draft and refresh_story before continuing the draft."
+		return "The committed project uses an older Highbay generation record. " +
+			"Highbay prepares a checked update for the person to review in Current design. " +
+			"Highbay wakes you once the person applies the update and tells you which draft to resume. End your turn until then."
 	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest
