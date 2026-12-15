@@ -981,36 +981,20 @@ func TestStdioGuideBindErrorsRetryTheTool(t *testing.T) {
 	assert.Nil(t, guide.currentRelay())
 }
 
-// TestParseProcessTable checks the one ps table reader on the etime shapes
-// macOS and Linux print: [[dd-]hh:]mm:ss, never a bare number.
+// TestParseProcessTable checks the PID, parent, and command fields used
+// by the stdio attachment check.
 func TestParseProcessTable(t *testing.T) {
 	t.Parallel()
-	for _, test := range []struct {
-		token string
-		want  int
-	}{
-		{token: "05", want: 5},
-		{token: "01:05", want: 65},
-		{token: "02:01:05", want: 7265},
-		{token: "3-02:01:05", want: 3*86400 + 7265},
-	} {
-		age, err := parseElapsedSeconds(test.token)
-		require.NoError(t, err, test.token)
-		assert.Equal(t, test.want, age, test.token)
-	}
-	_, err := parseElapsedSeconds("soon")
-	assert.Error(t, err)
-
 	table, err := parseProcessTable([]byte(
-		"  100     1 01:00:00 claude --dangerously-skip-permissions\n" +
-			"  101   100    59:59 /Users/x/bin/highbay stdio\n"))
+		"  100     1 claude --dangerously-skip-permissions\n" +
+			"  101   100 /Users/x/bin/highbay stdio\n"))
 	require.NoError(t, err)
-	assert.Equal(t, project.ProcessInfo{PPID: 1, AgeSeconds: 3600, Args: "claude --dangerously-skip-permissions"}, table[100])
-	assert.Equal(t, 3599, table[101].AgeSeconds)
+	assert.Equal(t, processInfo{PPID: 1, Args: "claude --dangerously-skip-permissions"}, table[100])
+	assert.Equal(t, processInfo{PPID: 100, Args: "/Users/x/bin/highbay stdio"}, table[101])
 
 	// One unparseable process line fails the whole table: the caller treats
 	// the tree as unknown instead of judging from a partial snapshot.
-	_, err = parseProcessTable([]byte("  100     1 soon claude\n"))
+	_, err = parseProcessTable([]byte("  100     no-parent claude\n"))
 	assert.Error(t, err)
 }
 
@@ -1027,10 +1011,10 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		inspector := stdioLineageInspector{
 			selfPID:  func() int { return 900 },
 			selfPPID: func() int { return 800 },
-			processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
-				table := make(map[int]project.ProcessInfo, len(tree))
+			processTable: func(context.Context) (map[int]processInfo, error) {
+				table := make(map[int]processInfo, len(tree))
 				for pid, entry := range tree {
-					table[pid] = project.ProcessInfo{PPID: entry.ppid, Args: entry.args}
+					table[pid] = processInfo{PPID: entry.ppid, Args: entry.args}
 				}
 				return table, nil
 			},
@@ -1056,10 +1040,10 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		inspector := stdioLineageInspector{
 			selfPID:  func() int { return 73900 },
 			selfPPID: func() int { return 73230 },
-			processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
-				table := make(map[int]project.ProcessInfo, len(tree))
+			processTable: func(context.Context) (map[int]processInfo, error) {
+				table := make(map[int]processInfo, len(tree))
 				for pid, entry := range tree {
-					table[pid] = project.ProcessInfo{PPID: entry.ppid, Args: entry.args}
+					table[pid] = processInfo{PPID: entry.ppid, Args: entry.args}
 				}
 				return table, nil
 			},
@@ -1118,9 +1102,9 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 	directLineage := stdioLineageInspector{
 		selfPID:  func() int { return 900 },
 		selfPPID: func() int { return 800 },
-		processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+		processTable: func(context.Context) (map[int]processInfo, error) {
 			tableReads.Add(1)
-			return map[int]project.ProcessInfo{
+			return map[int]processInfo{
 				900: {PPID: 800, Args: "/opt/highbay/bin/highbay stdio"},
 				800: {PPID: 700, Args: "codex"},
 				700: {PPID: 1, Args: "-zsh"},
@@ -1130,8 +1114,8 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 	daemonLineage := stdioLineageInspector{
 		selfPID:  func() int { return 900 },
 		selfPPID: func() int { return 800 },
-		processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
-			return map[int]project.ProcessInfo{
+		processTable: func(context.Context) (map[int]processInfo, error) {
+			return map[int]processInfo{
 				900: {PPID: 800, Args: "/opt/highbay/bin/highbay stdio"},
 				800: {PPID: 1, Args: "/usr/local/bin/codex app-server --managed-daemon"},
 			}, nil

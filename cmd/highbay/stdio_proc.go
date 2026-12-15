@@ -14,10 +14,15 @@ import (
 	"time"
 
 	genproject "github.com/goadesign/highbay/gen/project"
-	"github.com/goadesign/highbay/internal/project"
 )
 
 type (
+	// processInfo holds the parent PID and command used to identify an
+	// attached stdio session's ancestors.
+	processInfo struct {
+		PPID int
+		Args string
+	}
 	// stdioLineageInspector reads OS process parents for `highbay stdio`
 	// attachment. Tests supply deterministic readers.
 	stdioLineageInspector struct {
@@ -26,7 +31,7 @@ type (
 		// selfPPID returns the immediate parent process ID.
 		selfPPID func() int
 		// processTable returns the local OS process table by process ID.
-		processTable func(ctx context.Context) (map[int]project.ProcessInfo, error)
+		processTable func(ctx context.Context) (map[int]processInfo, error)
 	}
 )
 
@@ -105,7 +110,7 @@ func (i stdioLineageInspector) inspectLineage(ctx context.Context) ([]int, bool)
 	// A table that could not be read leaves every lookup missing, which
 	// takes the same fallback below as one unreadable process did; the
 	// error is not hidden there because the fallback is the handling.
-	var table map[int]project.ProcessInfo
+	var table map[int]processInfo
 	if i.processTable != nil {
 		read, err := i.processTable(inspectCtx)
 		if err == nil {
@@ -171,20 +176,9 @@ func isCodexManagedDaemon(args string) bool {
 	return false
 }
 
-// psProcessReader is the project server's ProcessReader: it snapshots the
-// local OS process table with the same one `ps` reading the stdio lineage
-// walk uses, so the machine has exactly one process-table reader.
-type psProcessReader struct{}
-
-// Snapshot returns the local OS process table by process ID.
-func (psProcessReader) Snapshot(ctx context.Context) (map[int]project.ProcessInfo, error) {
-	return readProcessTable(ctx)
-}
-
-// readProcessTable queries `ps` once for every process's ID, parent ID,
-// elapsed seconds and command line.
-func readProcessTable(ctx context.Context) (map[int]project.ProcessInfo, error) {
-	cmd := exec.CommandContext(ctx, "ps", "-axo", "pid=,ppid=,etime=,args=")
+// readProcessTable queries `ps` once for every process's ID, parent ID and command line.
+func readProcessTable(ctx context.Context) (map[int]processInfo, error) {
+	cmd := exec.CommandContext(ctx, "ps", "-axo", "pid=,ppid=,args=")
 	cmd.Stdin = nil
 	out, err := cmd.Output()
 	if err != nil {
@@ -193,18 +187,17 @@ func readProcessTable(ctx context.Context) (map[int]project.ProcessInfo, error) 
 	return parseProcessTable(out)
 }
 
-// parseProcessTable reads `ps -axo pid=,ppid=,etime=,args=` output on macOS
-// and Linux, where etime is [[dd-]hh:]mm:ss on both. A process line that
-// does not parse fails the whole table: the caller then treats the tree as
-// unknown rather than judging waiting from a partial table.
-func parseProcessTable(out []byte) (map[int]project.ProcessInfo, error) {
-	processes := make(map[int]project.ProcessInfo)
+// parseProcessTable reads `ps -axo pid=,ppid=,args=` output on macOS
+// and Linux. A malformed row makes the process table unavailable to the
+// attachment check.
+func parseProcessTable(out []byte) (map[int]processInfo, error) {
+	processes := make(map[int]processInfo)
 	for line := range strings.Lines(string(out)) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
 		rest := line
-		var fields [3]string
+		var fields [2]string
 		for i := range fields {
 			rest = strings.TrimLeft(rest, " \t")
 			end := strings.IndexAny(rest, " \t")
@@ -219,38 +212,13 @@ func parseProcessTable(out []byte) (map[int]project.ProcessInfo, error) {
 		}
 		pid, pidErr := strconv.Atoi(fields[0])
 		ppid, ppidErr := strconv.Atoi(fields[1])
-		age, ageErr := parseElapsedSeconds(fields[2])
-		if pidErr != nil || ppidErr != nil || ageErr != nil {
-			return nil, fmt.Errorf("process line %q: %w", line, errors.Join(pidErr, ppidErr, ageErr))
+		if pidErr != nil || ppidErr != nil {
+			return nil, fmt.Errorf("process line %q: %w", line, errors.Join(pidErr, ppidErr))
 		}
-		processes[pid] = project.ProcessInfo{PPID: ppid, AgeSeconds: age, Args: args}
+		processes[pid] = processInfo{PPID: ppid, Args: args}
 	}
 	if len(processes) == 0 {
 		return nil, fmt.Errorf("process table is empty")
 	}
 	return processes, nil
-}
-
-// parseElapsedSeconds reads a ps etime value ([[days-]hours:]minutes:seconds)
-// as whole seconds.
-func parseElapsedSeconds(token string) (int, error) {
-	days := 0
-	rest := token
-	if dayPart, after, found := strings.Cut(rest, "-"); found {
-		dayCount, err := strconv.Atoi(dayPart)
-		if err != nil {
-			return 0, err
-		}
-		days = dayCount * 86400
-		rest = after
-	}
-	total := 0
-	for _, part := range strings.Split(rest, ":") {
-		value, err := strconv.Atoi(part)
-		if err != nil {
-			return 0, err
-		}
-		total = total*60 + value
-	}
-	return days + total, nil
 }

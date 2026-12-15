@@ -145,20 +145,31 @@ func (s *Server) wakeArchitect(
 	if existing != nil {
 		delivered = s.team.observed.prepareManagedTask(guide.Handle, *existing)
 	}
-	seq, err := s.postAssignmentNotice(ctx, record, guide.Handle, message)
+	chorus, err := s.assignmentNoticeChorus(ctx)
+	if err != nil {
+		return 0, err
+	}
+	seq, err := s.postAssignmentNotice(ctx, chorus, record, guide.Handle, message)
 	if err == nil && delivered != nil {
 		delivered()
 	}
 	return seq, err
 }
 
-// postAssignmentNotice publishes the saved work reference and returns the
-// exact sequence the recipient can read through.
-func (s *Server) postAssignmentNotice(ctx context.Context, record Record, handle, message string) (int, error) {
+// assignmentNoticeChorus resolves the service before a caller commits to posting a notice.
+func (s *Server) assignmentNoticeChorus(ctx context.Context) (TeamChorus, error) {
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
-		return 0, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
+		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
 	}
+	return chorus, nil
+}
+
+// postAssignmentNotice publishes the saved work reference and returns the
+// exact sequence the recipient can read through.
+func (s *Server) postAssignmentNotice(
+	ctx context.Context, chorus TeamChorus, record Record, handle, message string,
+) (int, error) {
 	title := "Highbay"
 	text := "@" + handle + " " + message
 	reply, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
