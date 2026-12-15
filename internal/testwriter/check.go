@@ -938,6 +938,9 @@ func (c *Checker) generate(
 		err = errors.New("it has no go.mod")
 	}
 	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, fmt.Errorf("%w: %w", ErrGeneration, err)
+		}
 		return nil, author(err, fmt.Sprintf("The suite module could not be read: %v", err))
 	}
 	files[designeval.StoryTestsPath] = string(table)

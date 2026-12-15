@@ -688,10 +688,12 @@ summary line to standard error, such as
 `highbay: "incidents": 14 container(s), 15 boundary edge(s), 1 agent policy(s), 2 tool contract(s)`
 for the [Incidents example](../examples/incidents/README.md).
 
-Run `go mod tidy` first if `go.sum` is missing. Highbay leaves relative links
-like `tools/format` pointing to `tools/format.sh` in the repository and reads
-only regular files for design inputs, including assets selected by `//go:embed`.
-A link that escapes the module or exposes Go inputs prevents evaluation.
+Run `go mod tidy` first if `go.sum` is missing. Highbay leaves relative script
+aliases outside the authored design in the repository, such as `tools/format`
+pointing to `tools/format.sh`. It reads only regular files for design inputs,
+including assets selected by `//go:embed`. A link that escapes the module or
+exposes Go inputs prevents evaluation. Highbay also refuses symbolic links
+when it reads authored design files from a draft or a commit.
 
 Preview needs no server, Change Card, or model key. Interrupt and termination
 signals cancel the command. It removes its temporary folders before exiting
