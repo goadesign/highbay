@@ -3496,6 +3496,7 @@ test("repository writes stay pending until the workspace read settles", async ()
   const { createAdoptionController } = module.exports;
   const accepted = { ok: true, result: { reason: { type: "dependency_floor" } } };
   const stale = { ok: false, kind: "server", status: 409, message: "The checked commit changed." };
+  const lost = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
   const actions = [
     ["runBaseline", "commit"],
     ["startTestRepair", "commit"],
@@ -3507,21 +3508,22 @@ test("repository writes stay pending until the workspace read settles", async ()
     ["discardLegacyCleanup", "cleanup"],
   ];
   for (const [action, ...args] of actions) {
-    for (const result of [accepted, stale]) {
+    for (const result of [accepted, stale, lost]) {
       let writes = 0;
       const read = Promise.withResolvers();
       const reading = Promise.withResolvers();
       const controller = createAdoptionController({
         request: async () => { writes++; return result; },
-        refresh: () => { reading.resolve(); return read.promise; },
+        refresh: () => { reading.resolve("reading"); return read.promise; },
         canAct: () => true,
         render() {},
         announceStatus() {},
       });
       const done = controller[action](...args);
-      await reading.promise;
+      const first = await Promise.race([reading.promise, done.then(() => "finished")]);
+      assert.equal(first, "reading", `${action} must refresh after ${result.kind ?? "acceptance"}`);
       const duplicate = controller[action](...args);
-      assert.equal(writes, 1, `${action} is still disabled while reading after ${result.ok ? "acceptance" : "a conflict"}`);
+      assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
       await Promise.all([done, duplicate]);
       await controller[action](...args);

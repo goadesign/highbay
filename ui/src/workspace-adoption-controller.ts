@@ -107,14 +107,14 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     host.render();
   }
 
-  // Keep the clicked action pending until the fresh workspace can replace it.
+  // A write may have succeeded even when its reply was lost. Read the saved
+  // workspace before allowing another action, without repeating the write.
   // Replacing action state on sign-in makes old requests stop at either await.
   async function runAction<Result, Group extends "baseline" | "repair" | "cleanup">(
     group: Group,
     step: NonNullable<(typeof state)[Group]["pending"]>,
     request: () => Promise<Outcome<Result>>,
     accept: (result: Result) => string,
-    refreshOn = [409],
   ) {
     const action: ActionState<typeof step> = state[group];
     if (action.pending !== null || !host.canAct()) return;
@@ -124,7 +124,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const result = await request();
     if (state[group] !== action) return;
     if (result.ok) host.announceStatus(accept(result.result));
-    if (result.ok || refreshOn.includes(result.status)) await host.refresh();
+    await host.refresh();
     if (state[group] !== action) return;
     action.pending = null;
     if (!result.ok) action.error = result.message;
@@ -193,7 +193,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }), (repair) => {
       clearCandidateReview("repair", repairID);
       return repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied.";
-    }, [409, 422, 503]);
+    });
   }
 
   function discardTestRepair(repairID: string) {
@@ -224,7 +224,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }), () => {
       clearCandidateReview("cleanup", cleanupID);
       return "Legacy cleanup applied.";
-    }, [409, 422]);
+    });
   }
 
   function discardLegacyCleanup(cleanupID: string) {
