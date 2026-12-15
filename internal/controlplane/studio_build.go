@@ -678,10 +678,8 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			if err != nil {
 				return "", nil, err
 			}
-			project.Added = addedServices(combined.ServicePackages, authored, previousEval, previous)
 			project.Selections = combined.ServiceSelections
-			project.Agreed = locations
-			resolved, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
+			resolved, _, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
 			for _, key := range slices.Sorted(maps.Keys(issues)) {
 				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
 					"Ask the Architect to refresh and revise the Agreement before building. %w", issues[key],

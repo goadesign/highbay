@@ -194,7 +194,7 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		revisionDecisionAssessment{},
 		studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
-		"", "", false,
+		"", nil, false,
 	)
 	require.Error(t, err)
 	assert.Equal(t, naming.Message, err.Error(),
@@ -240,7 +240,7 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		revisionDecisionAssessment{},
 		studioBaseline{state: baselineEvaluated, evaluation: noFlowBaseline},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
-		"", "", false,
+		"", nil, false,
 	)
 	require.Error(t, err)
 	assert.Equal(t, `Service "intake" is missing docs/design/intake.md.`, err.Error(),

@@ -1334,7 +1334,7 @@ func confirmStudioChange(
 		}
 	}
 	var snapMadeFrom *madeFromSnapshot
-	var order draftDesignOrder
+	var order []draftDesignRevision
 	if provErr == nil {
 		snapMadeFrom = cloneMadeFromSnapshot(&madeFromSnapshot{
 			Start:   prov.Start,
@@ -1382,8 +1382,7 @@ func confirmStudioChange(
 		files:          files,
 		designDeps:     maps.Clone(designDeps),
 		madeFrom:       snapMadeFrom,
-		revisions:      order.revisions,
-		agreed:         order.agreed,
+		revisions:      order,
 	}
 	cp.storyRefreshMu.Lock()
 	if cp.storyRefreshes == nil {

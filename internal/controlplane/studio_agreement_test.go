@@ -736,12 +736,12 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 		},
 	}
 	assessment := (decisionBasis{}).assess("", draft.systemEval, nil)
-	_, err := validateStudioAgreementGate(draft, assessment, studioBaseline{}, nil, "", "", false)
+	_, err := validateStudioAgreementGate(draft, assessment, studioBaseline{}, nil, "", nil, false)
 	assert.ErrorContains(t, err, message)
 
 	draft.systemEval.Outcome = designeval.OutcomeSucceeded
 	draft.systemEval.Diagnostics = nil
-	status, err := validateStudioAgreementGate(draft, assessment, studioBaseline{}, nil, "", "", false)
+	status, err := validateStudioAgreementGate(draft, assessment, studioBaseline{}, nil, "", nil, false)
 	assert.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, status)
 }

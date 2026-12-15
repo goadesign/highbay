@@ -103,8 +103,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 		key := storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
 		cp.storyRefreshMu.Lock()
-		cp.storyRefreshes[key].revisions = order.revisions
-		cp.storyRefreshes[key].agreed = order.agreed
+		cp.storyRefreshes[key].revisions = order
 		cp.storyRefreshMu.Unlock()
 		return op
 	}

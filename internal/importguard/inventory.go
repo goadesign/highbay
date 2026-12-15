@@ -11,7 +11,6 @@ import (
 	"io"
 	"io/fs"
 	"maps"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -75,31 +74,18 @@ func HighbayServiceLocation(key string) ServiceLocation {
 	}
 }
 
-// ReadInventoryKeys returns published service names, including from older
-// inventories without locations. A nil result means no inventory was written.
-// A name alone does not establish implementation or command ownership.
-func ReadInventoryKeys(root *os.Root) (map[string]bool, error) {
-	raw, err := root.ReadFile(InventoryPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+// Locations projects published placements from a validated inventory.
+func (inventory Inventory) Locations() map[string]ServiceLocation {
+	locations := make(map[string]ServiceLocation, len(inventory))
+	for key, service := range inventory {
+		locations[key] = service.ServiceLocation
 	}
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", InventoryPath, err)
-	}
-	var recorded map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &recorded); err != nil {
-		return nil, fmt.Errorf("read %s: %w", InventoryPath, err)
-	}
-	keys := make(map[string]bool, len(recorded))
-	for key := range recorded {
-		keys[key] = true
-	}
-	return keys, nil
+	return locations
 }
 
-// ParseInventory decodes and validates the generated build-base inventory.
-// It returns an error for missing or invalid ownership data so the caller
-// cannot accept a service check using an incomplete contract.
+// ParseInventory decodes the generated package ownership. An inventory that
+// predates placements returns ErrServiceLocationsMissing so its caller can
+// direct the owner to replace it. Invalid and older inventories return no data.
 func ParseInventory(data []byte) (Inventory, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
@@ -111,7 +97,6 @@ func ParseInventory(data []byte) (Inventory, error) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
 	inventory := make(Inventory)
-	locations := make(map[string]ServiceLocation)
 	for decoder.More() {
 		member, err := decoder.Token()
 		if err != nil {
@@ -148,7 +133,6 @@ func ParseInventory(data []byte) (Inventory, error) {
 				return nil, fmt.Errorf("%s names undeclared external client package %q", InventoryPath, client)
 			}
 		}
-		locations[name] = svc.ServiceLocation
 		inventory[name] = svc
 	}
 	if _, err := decoder.Token(); err != nil {
@@ -157,9 +141,17 @@ func ParseInventory(data []byte) (Inventory, error) {
 	if !errors.Is(decoder.Decode(new(json.RawMessage)), io.EOF) {
 		return nil, fmt.Errorf("%s must contain one package inventory object", InventoryPath)
 	}
-	issues := ServiceLocationIssues(locations)
+	issues := ServiceLocationIssues(inventory.Locations())
+	missingLocations := false
 	for _, key := range slices.Sorted(maps.Keys(issues)) {
+		if errors.Is(issues[key], ErrServiceLocationsMissing) {
+			missingLocations = true
+			continue
+		}
 		return nil, fmt.Errorf("%s: %w", InventoryPath, issues[key])
+	}
+	if missingLocations {
+		return nil, fmt.Errorf("%s: %w", InventoryPath, ErrServiceLocationsMissing)
 	}
 	return inventory, nil
 }

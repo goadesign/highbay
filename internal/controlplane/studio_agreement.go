@@ -80,14 +80,15 @@ func validateStudioAgreementGate(
 	decisions revisionDecisionAssessment,
 	baseline studioBaseline,
 	serviceChanges []designeval.ServiceChange,
-	opState, opDiag string,
+	opState string,
+	opDiag *genhighbay.StudioDesignDiagnostic,
 	waiveSkeptic bool,
 ) (string, error) {
 	if base.systemEval == nil {
 		if opState == storyRefreshStateFailed {
 			msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
-			if opDiag != "" {
-				msg = fmt.Sprintf("system design evaluation failed: %s", opDiag)
+			if opDiag != nil {
+				msg = fmt.Sprintf("system design evaluation failed: %s", opDiag.Message)
 			}
 			return "", errors.New(msg)
 		}
@@ -154,7 +155,8 @@ func validateStudioAgreementGate(
 func effectiveProposalRefreshState(
 	eval *designeval.SystemEvaluation,
 	hasEvaluatedDesign bool,
-	opState, opDiag string,
+	opState string,
+	opDiag *genhighbay.StudioDesignDiagnostic,
 ) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnostic) {
 	refreshState = storyRefreshStateNone
 	if eval != nil {
@@ -168,11 +170,8 @@ func effectiveProposalRefreshState(
 		refreshState = storyRefreshStateRunning
 	case storyRefreshStateFailed:
 		refreshState = storyRefreshStateFailed
-		if opDiag != "" {
-			allDiagnostics = append(allDiagnostics, &genhighbay.StudioDesignDiagnostic{
-				Code:    "compile_error",
-				Message: opDiag,
-			})
+		if opDiag != nil {
+			allDiagnostics = slices.Insert(allDiagnostics, 0, opDiag)
 		}
 	}
 	return refreshState, allDiagnostics
@@ -271,7 +270,7 @@ func computeStudioAgreementReadiness(
 	case evalFailed:
 		msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
 		for _, d := range allDiagnostics {
-			if d != nil && d.Code == "compile_error" && d.Message != "" {
+			if d != nil && (d.Code == "compile_error" || d.Code == "generation_outdated") && d.Message != "" {
 				msg = fmt.Sprintf("system design evaluation failed: %s", d.Message)
 				break
 			}
@@ -748,12 +747,12 @@ func (c *ControlPlane) nextDraftSeqLocked() uint64 {
 func (c *ControlPlane) activeProposalOpState(
 	owner, changeID, wsDir string,
 	wsDev, wsIno uint64,
-) (state, diagnostic string) {
+) (string, *genhighbay.StudioDesignDiagnostic) {
 	c.mu.RLock()
 	records, err := c.cards.all()
 	c.mu.RUnlock()
 	if err == nil && !isActiveWorkspaceProposal(records, owner, changeID) {
-		return "", ""
+		return "", nil
 	}
 	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
 }
@@ -762,10 +761,10 @@ func (c *ControlPlane) activeProposalOpState(
 func (c *ControlPlane) activeProposalOpStateLocked(
 	owner, changeID, wsDir string,
 	wsDev, wsIno uint64,
-) (state, diagnostic string) {
+) (string, *genhighbay.StudioDesignDiagnostic) {
 	records, err := c.cards.all()
 	if err == nil && !isActiveWorkspaceProposal(records, owner, changeID) {
-		return "", ""
+		return "", nil
 	}
 	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
 }

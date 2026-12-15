@@ -55,24 +55,34 @@ eval/                                  separate evaluation module (the Tester's)
 ```
 
 `highbay gen` and the base commits Highbay makes for a build produce the same generated files.
+
+<a id="service-placement"></a>
+
 For an adopted service, generation places clients under the existing
 implementation directory. Design evaluation reads the project's pinned Go
 package imports to locate the implementation and command before Agreement.
 For a starter that only serves health checks, the command imports the
 implementation and Highbay's listener package.
-When a project module has only design source and no earlier service inventory,
-Highbay can generate its service commands even if the design is already committed.
-When package imports leave a service unresolved, the Architect selects its
-implementation or command in the service's Model container and evaluates
-again. For example, `Prop("implementationPackage", "services/orders")`
+The Architect can name an existing implementation or command in the service's
+Model container. For example, `Prop("implementationPackage", "services/orders")`
 can name a package that a main imports together with the exact Goa service
-contract. `Prop("commandPackage", "cmd/order-api")` selects an existing
-command when several match. The build uses those locations for Builders and
-verification and checks them again if the project moves to another commit.
-After the user drops a build, a service that was agreed for Highbay
-generation can still receive a generated command if the pinned project's
-inventory omits it and there is no existing package link.
-They generate HTTP, JSON-RPC, MCP and gRPC transports; gRPC generation uses the
+contract. `Prop("commandPackage", "cmd/order-api")` selects a command when
+several match.
+
+When any existing command belongs to the project, the Architect names both
+directories for a service that has no code yet. The same rule applies to a
+populated Go module with no linked commands. The proposal shows the reserved
+locations, and the Builder writes the service and its command there. Highbay
+generates commands at its standard paths for a design-only project or one
+whose linked commands all match Highbay's published output digests.
+
+Build uses the agreed paths for Builder assignments and verification. When
+the project moves to another commit, Build checks the paths against that
+commit and asks the Architect for a revised agreement if the placement has
+changed.
+
+Build and `highbay gen` generate HTTP, JSON-RPC, MCP and gRPC transports.
+gRPC generation uses the
 pinned protobuf compiler and Go plugins that `highbay up -protobuf` installs.
 Files under `gen/` and files listed in Highbay's generation record are
 read-only for Builders. The

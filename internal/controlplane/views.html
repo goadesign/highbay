@@ -90970,6 +90970,9 @@ return snapshot.stale || snapshot.refresh_state === "succeeded" || snapshot.refr
 function dependencyUpdateNeeded(snapshot) {
 return !1;
 }
+function generationUpgradeDiagnostic(snapshot) {
+return snapshot.diagnostics.find((diagnostic) => diagnostic.code === "generation_outdated");
+}
 function serviceTitle(snapshot, key) {
 return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
 }
@@ -91002,6 +91005,8 @@ return name !== void 0 ? "A design document links to a section of ".concat(name,
 }
 case "compile_error":
 return "The design's Goa source doesn't compile.";
+case "generation_outdated":
+return "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.";
 default:
 return unknownCheckSentence;
 }
@@ -91047,7 +91052,10 @@ return diagnostic === void 0 ? null : { fact: designCheckPersonText(diagnostic, 
 }
 function designCheckLines(blockers, snapshot) {
 let evaluation = blockers.find((blocker) => blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
-if (evaluation !== void 0) return { lead: null, lines: [agreementBlockerPersonText(evaluation)] };
+if (evaluation !== void 0) {
+let upgrade = evaluation.kind === "evaluation_failed" ? generationUpgradeDiagnostic(snapshot) : void 0;
+return { lead: null, lines: [upgrade === void 0 ? agreementBlockerPersonText(evaluation) : designCheckPersonText(upgrade, snapshot)] };
+}
 let used = /* @__PURE__ */ new Set(), match = (blocker, inFamily) => {
 let index2 = snapshot.diagnostics.findIndex((diagnostic, at4) => !used.has(at4) && inFamily(diagnostic) && diagnostic.target_key === blocker.target_key);
 if (!(index2 < 0))
@@ -106215,6 +106223,33 @@ type: "boolean"
 },
 additionalProperties: !1
 },
+ServicePlacement: {
+type: "object",
+required: [
+"service_key",
+"implementation_dir",
+"code"
+],
+properties: {
+code: {
+type: "string",
+enum: [
+"existing",
+"new"
+]
+},
+command_dir: {
+type: "string"
+},
+implementation_dir: {
+type: "string"
+},
+service_key: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 SetAsideChangeRequestBody: {
 type: "object",
 required: [
@@ -107302,6 +107337,7 @@ code: {
 type: "string",
 enum: [
 "compile_error",
+"generation_outdated",
 "unresolved_key",
 "missing_c4_edge",
 "incomplete_c4_notation",
@@ -108146,6 +108182,7 @@ required: [
 "defects_to_recheck",
 "trace_ticks",
 "service_contracts",
+"new_service_code",
 "pulse_streams",
 "pulse_pools",
 "design_docs",
@@ -108250,6 +108287,12 @@ type: "string"
 },
 model_json: {
 type: "string"
+},
+new_service_code: {
+type: "array",
+items: {
+$ref: "#/$defs/ServicePlacement"
+}
 },
 proposal_flow_keys: {
 type: "array",
@@ -119502,6 +119545,7 @@ launchUnavailable,
 launchChoices,
 updating,
 includes,
+newServiceCode,
 waitingForProposals,
 holdFirst,
 onNavigate,
@@ -119534,7 +119578,7 @@ onClick: () => onAgree(!1),
 children: pending ? updating ? "Updating build\u2026" : "Starting build\u2026" : updating ? "Agree and update build" : "Agree and build"
 }
 ) : reviewing ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "secondary", disabled, onClick: () => setEarlyAgreement(!0), children: "Agree before the review finishes" }) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
-return agree === null && walkAction === void 0 && moreActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "proposal-agreement", children: [
+return agree === null && walkAction === void 0 && moreActions === void 0 && newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "proposal-agreement", children: [
 agreementAction === null && walkAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("div", { className: "workspace-actions", children: [
 walkFirst ? walkAction : agreementAction,
 walkFirst ? agreementAction : walkAction,
@@ -119550,6 +119594,18 @@ alternateAgreement === null && moreActions === void 0 ? null : /* @__PURE__ */ (
 alternateAgreement,
 moreActions
 ] }),
+newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Ledger, { label: "New service code", children: newServiceCode.map((placement) => /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(LedgerRow, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { children: [
+placement.title,
+": new code in ",
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { className: "change-file-text", children: placement.implementation_dir })
+] }),
+placement.command_dir === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { children: [
+placement.title,
+": command in ",
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { className: "change-file-text", children: placement.command_dir })
+] })
+] }, placement.service_key)) }),
 /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(
 ModalDialog,
 {
@@ -125811,7 +125867,7 @@ proposal: { revision: subject.latestRevision, design: resolved }
 { label: "Design doc", view: { kind: "document" } }
 ];
 hasDesignComparison(snapshot) && navigation.push({ label: "Before and after", view: { kind: "changes" } });
-let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, explainedByUpdate = dependencyUpdateNeeded(snapshot), compileRow = compileFailureRow(snapshot.diagnostics, snapshot), evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document");
+let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, explainedByUpdate = dependencyUpdateNeeded(snapshot), upgrade = generationUpgradeDiagnostic(snapshot), upgradeText = upgrade === void 0 ? null : designCheckPersonText(upgrade, snapshot), designDiagnostics = snapshot.diagnostics.filter((diagnostic) => diagnostic !== upgrade), compileRow = compileFailureRow(snapshot.diagnostics, snapshot), evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document");
 return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(WorkspaceStage, { layout: "inspect", view: "inspect", section: resolved.kind, motionKey: resolved.kind, children: [
 subject === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("header", { className: "inspect-header", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("nav", { className: "overview-tabs", "aria-label": "Evaluated design", children: navigation.map(({ label, view }) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(WorkspaceLink, { address: address(view), onNavigate, current: view.kind === resolved.kind, children: label }, view.kind)) }) }) : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 DesignStudioHeader,
@@ -125841,18 +125897,21 @@ snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className:
 snapshot.refresh_state === "running" && !snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "inspect-status", role: "status", children: "Evaluating the design\u2026" }) : null,
 evalFailed && evaluatedTab ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("section", { className: "inspect-status surface-card", role: "status", "aria-label": "Design checks", children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { children: "Design checks" }),
-explainedByUpdate ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: "This design could not be evaluated." }),
-compileRow === null ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: checkRow(compileRow) }) }),
+upgradeText !== null ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: upgradeText }) : explainedByUpdate ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: "This design could not be evaluated." }),
+compileRow === null || upgradeText !== null ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: checkRow(compileRow) }) }),
 hasSourceFiles || hasDesignDocs ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "workspace-actions", children: [
 hasSourceFiles ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(WorkspaceLink, { variant: "accent", address: address({ kind: "source" }), onNavigate, children: "Browse Goa source" }) : null,
 hasDesignDocs ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(WorkspaceLink, { variant: "accent", address: address({ kind: "document" }), onNavigate, children: "Read Design doc" }) : null
 ] }) : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
-evalFailed && !explainedByUpdate ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "inspect-status", role: "status", children: "This design could not be evaluated." }) : null,
-!evalFailed && snapshot.diagnostics.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "inspect-status surface-card", children: [
+evalFailed && !explainedByUpdate && upgradeText === null ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "inspect-status", role: "status", children: "This design could not be evaluated." }) : null,
+upgradeText !== null || !evalFailed && designDiagnostics.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "inspect-status surface-card", children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { children: "Design checks" }),
+upgradeText === null ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: upgradeText }),
+!evalFailed && designDiagnostics.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: designCheckLeadLine("current_design") }),
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: designCheckFactRows(snapshot.diagnostics, snapshot).map((row, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: checkRow(row) }, index2)) })
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { children: designCheckFactRows(designDiagnostics, snapshot).map((row, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: checkRow(row) }, index2)) })
+] }) : null
 ] }) : null,
 resolved.kind === "contracts" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 ContractsView,
@@ -126587,6 +126646,10 @@ title: proposal.summary,
 address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } }
 }];
 }), includes = [...readyPredecessors.map(agreementRow), ...includedProposals], waitingForProposals = includedProposals.length !== pendingPredecessors.length, addTo = target === void 0 ? { kind: "no_open_build", choices: choicesForLaunch(buildRoles, buildChoices, availableAgents, launchDraft.skipPermissions) } : { kind: "current_target", target_id: target.id }, agreement = {
+newServiceCode: design.snapshot.new_service_code.map((placement) => ({
+...placement,
+title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
+})),
 state: currentDesign ? design.snapshot.agreement?.state : void 0,
 prominent: target !== void 0 || walk?.kind === "scope" || walk === void 0 && (walkFlows.length === 0 || design.snapshot.compared_with !== "none"),
 disabled: proposalDisabled || waitingForProposals,

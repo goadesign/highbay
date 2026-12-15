@@ -92,6 +92,10 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
 	}
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
+	for _, diagnostic := range refresh.Diagnostics {
+		t.Logf("Design check %s: %s", diagnostic.Code, diagnostic.Message)
+	}
+	require.Empty(t, refresh.Diagnostics, "the initial three-service design must be ready for Skeptic review")
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID:         j.changeID,
 		StoryRefreshOpID: refresh.OpID,
