@@ -167,26 +167,31 @@ export interface MessageDeliveryTracker {
   readonly blockedReason?: ServerRoleAttentionKind;
 }
 
-// resolveAddressedRole selects the primary project role addressed by a user's
-// channel message from its server-resolved mentions, defaulting to the
-// Architect only when the message has no explicit role mention.
+// resolveAddressedRole finds the live role a user's message is for, as the
+// project server addressed it: the first agent the message mentions, else the
+// agent who wrote the message it replies to. A handle no live role holds any
+// more names a retired agent, so the message has no live recipient. A message
+// with neither went to the Architect. A reply to a message outside the loaded
+// page went to an author the page cannot see, so it has no known recipient.
 function resolveAddressedRole(
   message: TeamMessage,
+  channelMessages: readonly TeamMessage[],
   roles: readonly TeamRoleState[],
 ): TeamRoleState | undefined {
-  const roleMentions = message.mentions.filter((mention) => mention.role !== "you" && mention.role !== "service");
-  if (roleMentions.length > 0) {
-    for (const mention of roleMentions) {
-      const byHandle = roles.find((role) => role.handle === mention.handle);
-      if (byHandle !== undefined) return byHandle;
-      const byRole = roles.find((role) =>
-        role.role === mention.role &&
-        (mention.service_key === undefined || role.service_key === mention.service_key));
-      if (byRole !== undefined) return byRole;
-    }
-    return undefined;
+  let handle = message.mentions.find((mention) => mention.role !== "you" && mention.role !== "service")?.handle;
+  if (handle === undefined && message.reply_to !== undefined) {
+    handle = channelMessages.find((item) => item.seq === message.reply_to)?.sender;
+    if (handle === undefined) return undefined;
   }
-  return roles.find((role) => role.role === "guide");
+  if (handle === undefined) return roles.find((role) => role.role === "guide");
+  const addressed = handle;
+  return roles.find((role) => sameHandle(role.handle, addressed));
+}
+
+// sameHandle compares Chorus handles the way the project server matches a
+// mention to a registered agent: without regard to letter case.
+function sameHandle(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 // messageDeliveryStatus computes the truthful delivery state of the user's
@@ -216,7 +221,7 @@ export function messageDeliveryStatus(
   }
   if (latestUserIndex < 0) return undefined;
   const sent = channelMessages[latestUserIndex];
-  const agent = resolveAddressedRole(sent, roles);
+  const agent = resolveAddressedRole(sent, channelMessages, roles);
   if (agent === undefined) return undefined;
 
   const readSeq = agent.channel_read_seq;
@@ -229,7 +234,7 @@ export function messageDeliveryStatus(
     const prev = channelMessages[i];
     if (prev.sender_role === "service") continue;
     if (prev.sender_role === "you") {
-      const sameTarget = resolveAddressedRole(prev, roles)?.handle === agent.handle;
+      const sameTarget = resolveAddressedRole(prev, channelMessages, roles)?.handle === agent.handle;
       const stillUnread = readByAgent || readSeq === undefined || prev.seq > readSeq;
       if (sameTarget && stillUnread) {
         queuedCount++;
@@ -239,13 +244,11 @@ export function messageDeliveryStatus(
     break;
   }
 
-  // If the addressed agent already replied after sent.seq, tracking is complete.
+  // If the addressed agent already replied after sent.seq, tracking is
+  // complete. Another agent in the same role is not that agent.
   for (let i = latestUserIndex + 1; i < channelMessages.length; i++) {
     const follow = channelMessages[i];
-    if (follow.sender_role === "service" || follow.sender_role === "you") continue;
-    const sameAgent = follow.sender === agent.handle ||
-      (follow.sender_role === agent.role && agent.service_key === undefined);
-    if (sameAgent && follow.reply_to === sent.seq) {
+    if (follow.reply_to === sent.seq && sameHandle(follow.sender, agent.handle)) {
       return undefined;
     }
   }

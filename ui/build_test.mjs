@@ -4585,6 +4585,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2, directReply], [baseRole], "#team"), undefined);
 
+  // 5a. A receipt belongs to the exact agent the message was for. A new
+  // Architect neither reads nor answers its predecessor's message, and
+  // another Architect's reply does not answer guide-1's.
+  const replacement = { ...baseRole, handle: "guide-2", state: "waiting", channel_read_seq: 9, progress: undefined };
+  assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2], [replacement], "#team"), undefined,
+    "the replacement's read position says nothing about the retired Architect");
+  const otherReply = { ...directReply, sender: "guide-0" };
+  assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2, otherReply], [baseRole], "#team")?.phase, "unread",
+    "another Architect's reply does not answer guide-1's message");
+  // A live handle matches as the server matches a mention, ignoring case.
+  const capitalized = { ...userMsg1, mentions: [{ handle: "Guide-1", role: "guide" }] };
+  assert.equal(conv.messageDeliveryStatus([capitalized], [replacement, baseRole], "#team")?.agent.handle, "guide-1");
+  // A reply without a mention went to the author of the message it answers.
+  // When that message is outside the loaded page, the recipient is unknown.
+  const builderNote = {
+    id: "#team:3", seq: 3, target: "#team", sender: "builder-1", sender_role: "builder",
+    text: "The orders handler is ready.", sent_at_ms: Date.now() - 9000, mentions: [],
+  };
+  const builderRole = {
+    role: "builder", handle: "builder-1", service_key: "orders", state: "working", assignment: "active",
+    has_terminal: true, terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
+  };
+  const replyToBuilder = { ...userMsg1, text: "Thanks, go ahead.", mentions: [], reply_to: 3 };
+  const toBuilder = conv.messageDeliveryStatus([builderNote, replyToBuilder], [baseRole, builderRole], "#team");
+  assert.equal(toBuilder?.agent.handle, "builder-1");
+  assert.equal(toBuilder?.phase, "unread");
+  assert.equal(conv.messageDeliveryStatus([replyToBuilder], [baseRole, builderRole], "#team"), undefined,
+    "a reply to a message outside the page has no known recipient, not the Architect");
+
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
     state: "needs_you", attention: "permission", assignment: "active",
@@ -4819,7 +4848,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
   const blockedTracker = conv.messageDeliveryStatus(
-    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", text: "@builder-1 status?", mentions: [{ handle: "builder-1", role: "builder" }], sent_at_ms: Date.now() }],
+    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", text: "@builder-2 status?", mentions: [{ handle: "builder-2", role: "builder", service_key: "billing" }], sent_at_ms: Date.now() }],
     [blockedBuilder],
     "#team",
     blockedBuilderAttention,

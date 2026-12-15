@@ -44663,18 +44663,16 @@ return message.target === ref.channel && message.seq === ref.seq && message.sent
 function teamMessageToRef(message) {
 return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
 }
-function resolveAddressedRole(message, roles) {
-let roleMentions = message.mentions.filter((mention) => mention.role !== "you" && mention.role !== "service");
-if (roleMentions.length > 0) {
-for (let mention of roleMentions) {
-let byHandle = roles.find((role) => role.handle === mention.handle);
-if (byHandle !== void 0) return byHandle;
-let byRole = roles.find((role) => role.role === mention.role && (mention.service_key === void 0 || role.service_key === mention.service_key));
-if (byRole !== void 0) return byRole;
-}
+function resolveAddressedRole(message, channelMessages, roles) {
+let handle = message.mentions.find((mention) => mention.role !== "you" && mention.role !== "service")?.handle;
+if (handle === void 0 && message.reply_to !== void 0 && (handle = channelMessages.find((item) => item.seq === message.reply_to)?.sender, handle === void 0))
 return;
+if (handle === void 0) return roles.find((role) => role.role === "guide");
+let addressed = handle;
+return roles.find((role) => sameHandle(role.handle, addressed));
 }
-return roles.find((role) => role.role === "guide");
+function sameHandle(a2, b3) {
+return a2.toLowerCase() === b3.toLowerCase();
 }
 function messageDeliveryStatus(messages, roles, channel, roleAttention = /* @__PURE__ */ new Map()) {
 if (roles.length === 0 || messages.length === 0) return;
@@ -44687,14 +44685,14 @@ latestUserIndex = i2;
 break;
 }
 if (latestUserIndex < 0) return;
-let sent = channelMessages[latestUserIndex], agent = resolveAddressedRole(sent, roles);
+let sent = channelMessages[latestUserIndex], agent = resolveAddressedRole(sent, channelMessages, roles);
 if (agent === void 0) return;
 let readSeq = agent.channel_read_seq, readByAgent = readSeq !== void 0 && readSeq >= sent.seq, queuedCount = 1;
 for (let i2 = latestUserIndex - 1; i2 >= 0; i2--) {
 let prev = channelMessages[i2];
 if (prev.sender_role !== "service") {
 if (prev.sender_role === "you") {
-let sameTarget = resolveAddressedRole(prev, roles)?.handle === agent.handle, stillUnread = readByAgent || readSeq === void 0 || prev.seq > readSeq;
+let sameTarget = resolveAddressedRole(prev, channelMessages, roles)?.handle === agent.handle, stillUnread = readByAgent || readSeq === void 0 || prev.seq > readSeq;
 sameTarget && stillUnread && queuedCount++;
 continue;
 }
@@ -44703,8 +44701,7 @@ break;
 }
 for (let i2 = latestUserIndex + 1; i2 < channelMessages.length; i2++) {
 let follow = channelMessages[i2];
-if (follow.sender_role === "service" || follow.sender_role === "you") continue;
-if ((follow.sender === agent.handle || follow.sender_role === agent.role && agent.service_key === void 0) && follow.reply_to === sent.seq)
+if (follow.reply_to === sent.seq && sameHandle(follow.sender, agent.handle))
 return;
 }
 let blockedReason = roleAttentionKind(agent, roleAttention);
