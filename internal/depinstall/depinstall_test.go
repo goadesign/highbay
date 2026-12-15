@@ -142,8 +142,8 @@ func TestCommandOutput(t *testing.T) {
 	assert.Equal(t, "signature mismatch", commandDiagnostics(out, err))
 }
 
-// TestEnsureInstallsVerifiedCompanions exercises the manifest and checksum
-// formats over HTTPS, the Darwin signature gate, and verified publication.
+// TestEnsureInstallsVerifiedCompanions verifies installs when Herdr Core is
+// missing and the Chorus executable on PATH is older than Highbay requires.
 func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	hc := makeArchive(t, "herdr-core", "Herdr executable")
 	chorus := makeArchive(t, "chorus", "Chorus executable")
@@ -178,8 +178,18 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	i.goos, i.goarch = "darwin", "arm64"
 	dir := t.TempDir()
 	var signer []string
+	find := i.find
+	i.find = func(name string) (string, error) {
+		if name == "chorus" {
+			return "/tools/chorus", nil
+		}
+		return find(name)
+	}
 	probe := i.run
 	i.run = func(ctx context.Context, path string, args ...string) ([]byte, error) {
+		if path == "/tools/chorus" {
+			return []byte("chorus v1.11.2"), nil
+		}
 		if path == "/usr/bin/codesign" {
 			signer = args
 			return nil, nil
@@ -200,7 +210,7 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Contains(t, prompt.String(), "[Y/n]")
-	assert.Equal(t, Tools{HC: filepath.Join(dir, "hc"), Chorus: filepath.Join(dir, "chorus")}, got)
+	require.Equal(t, Tools{HC: filepath.Join(dir, "hc"), Chorus: filepath.Join(dir, "chorus")}, got)
 	require.Len(t, signer, 5)
 	assert.Equal(t, []string{"--verify", "--strict", "-R", herdrSigner}, signer[:4])
 	hcPath := got.HC

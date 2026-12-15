@@ -57,7 +57,7 @@ func TestChorusManagedAddressRefusals(t *testing.T) {
 // restart a server that other local projects may be using.
 func TestChorusRejectsAnOldRunningServer(t *testing.T) {
 	for _, status := range []string{
-		`{"base_url":"http://localhost:9550","version":"1.10.0"}`,
+		`{"base_url":"http://localhost:9550","version":"1.11.2"}`,
 		`{"base_url":"http://localhost:9550","version":""}`,
 	} {
 		var calls [][]string
@@ -66,7 +66,8 @@ func TestChorusRejectsAnOldRunningServer(t *testing.T) {
 			return []byte(status), nil
 		}}
 		client, err := commands.connectChorus(t.Context())
-		require.ErrorContains(t, err, "Run highbay up, then try again")
+		require.EqualError(t, err,
+			"Highbay needs Chorus "+depinstall.ChorusMinimum+" or later. Run highbay up, then try again")
 		assert.Nil(t, client)
 		assert.Equal(t, [][]string{{"status", "-json"}}, calls)
 	}
