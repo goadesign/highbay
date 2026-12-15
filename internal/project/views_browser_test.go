@@ -1157,7 +1157,10 @@ func driveBrowser(t *testing.T, node, harness string, input browserInput) browse
 	require.NoError(t, err)
 	inputPath := filepath.Join(t.TempDir(), "input.json")
 	require.NoError(t, os.WriteFile(inputPath, raw, 0o600))
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	// The design-update scenario waits for automated generation and its
+	// candidate check to present; that preparation legitimately outlasts
+	// the ordinary drive budget.
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, harness, inputPath)
 	cmd.Env = append(os.Environ(), "CI=true")

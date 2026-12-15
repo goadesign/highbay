@@ -83,11 +83,20 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 	runBrowserGit(t, repo, paths...)
 	runBrowserGit(t, repo, "commit", "-m", "Set up an earlier Goa design")
 
+	// Automated generation checks its candidate in-server, so the v0.4.0
+	// variant needs the real check helper to reach a checked candidate;
+	// the dependency variant's worker owns its edits and the development
+	// variant refuses before any check runs.
+	checkHelper := func() *exec.Cmd { return exec.Command("false") }
+	if generationVersion == "v0.4.0" {
+		helperScript := writeRepairCheckHelper(t)
+		checkHelper = func() *exec.Cmd { return exec.Command(node, helperScript) }
+	}
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir: repo, ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 		HighbayVersion: highbayVersion,
 		Checker:        candidate.NewContainerRunner(), CheckTimeout: time.Minute,
-		CheckHelper: func() *exec.Cmd { return exec.Command("false") },
+		CheckHelper: checkHelper,
 	})
 	link, err := vp.link()
 	require.NoError(t, err)
@@ -127,8 +136,74 @@ func checkTestRepairInBrowser(t *testing.T) {
 	runBrowserGit(t, repo, "add", "go.mod", "cmd/orders/main.go", "internal/calc/calc.go", "internal/calc/calc_test.go", "internal/calc/testdata/case.json")
 	runBrowserGit(t, repo, "commit", "-m", "Initial Go module with failing test")
 
-	helperDir := t.TempDir()
-	helperScript := filepath.Join(helperDir, "repair_helper.cjs")
+	helperScript := writeRepairCheckHelper(t)
+
+	vp := startViewsProject(t, controlplane.Options{
+		WorkspaceDir:     repo,
+		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
+		Checker:          candidate.NewContainerRunner(),
+		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript) },
+		CheckTimeout:     time.Minute,
+	})
+	installWorkerSubmitRepairRoute(t, vp, func(folder string) error {
+		// Edit production code, test, fixture, and manifest inside the isolated worktree.
+		edits := map[string]string{
+			"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n",
+			"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
+			"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
+			"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",
+		}
+		for rel, content := range edits {
+			if err := os.WriteFile(filepath.Join(folder, rel), []byte(content), 0o600); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+
+	link, err := vp.link()
+	require.NoError(t, err)
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveBrowser(t, node, harness, browserInput{
+		DevTools:         browser.devtools,
+		Origin:           vp.state.Origin(),
+		Link:             link,
+		TestRepair:       true,
+		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NotNil(t, facts.TestRepair)
+	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Have Highbay fix tests first after baseline failure")
+	assert.True(t, facts.TestRepair.WorkingShown, "starting repair did not show the active Fixing tests state")
+	assert.True(t, facts.TestRepair.ReviewShown, "checked candidate did not show separate Candidate tests, Original tests, Changed tests and fixtures, and Module dependencies changed sections")
+	assert.True(t, facts.TestRepair.CandidateOutputOpened, "View candidate test output did not open the candidate test output sheet")
+	assert.True(t, facts.TestRepair.OriginalOutputOpened, "View original test output did not open the original test output sheet")
+	assert.True(t, facts.TestRepair.DiffOpened, "View diff did not open the candidate repair diff sheet")
+	assert.True(t, facts.TestRepair.ApproveGated, "Approve and merge fix was not gated behind the deliberate confirmation checkbox")
+	assert.True(t, facts.TestRepair.ApprovedAndPassed, "approving the fix did not settle the repair and report Passed baseline tests")
+	assert.Empty(t, facts.TestRepair.Violations, "baseline test repair flow triggered CSP violations")
+	for _, r := range facts.TestRepair.Responsive {
+		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
+	}
+	require.NotEmpty(t, facts.TestRepair.CandidateCommit)
+	headCmd := exec.CommandContext(t.Context(), "git", "-C", repo, "rev-parse", "HEAD")
+	headOut, err := headCmd.CombinedOutput()
+	require.NoError(t, err, string(headOut))
+	assert.Equal(t, facts.TestRepair.CandidateCommit, strings.TrimSpace(string(headOut)),
+		"approving the repair must fast-forward the real local branch to the exact checked candidate commit")
+	statusCmd := exec.CommandContext(t.Context(), "git", "-C", repo, "status", "--porcelain")
+	statusOut, err := statusCmd.CombinedOutput()
+	require.NoError(t, err, string(statusOut))
+	assert.Empty(t, strings.TrimSpace(string(statusOut)), "project worktree must stay clean after repair merge")
+	browser.stopAndCheck(t)
+}
+
+// writeRepairCheckHelper writes the node check helper shared by the repair
+// browser checks: it answers run_baseline_check, check_test_repair and
+// check_original_repair_tests with fixed results and writes the captured
+// output files beside the operation, exactly as a real check run leaves them.
+func writeRepairCheckHelper(t *testing.T) string {
+	t.Helper()
+	helperScript := filepath.Join(t.TempDir(), "repair_helper.cjs")
 	require.NoError(t, os.WriteFile(helperScript, []byte(`"use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -165,14 +240,16 @@ rl.once("line", (line) => {
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
 });
 `), 0o600))
+	return helperScript
+}
 
-	vp := startViewsProject(t, controlplane.Options{
-		WorkspaceDir:     repo,
-		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		Checker:          candidate.NewContainerRunner(),
-		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript) },
-		CheckTimeout:     time.Minute,
-	})
+// installWorkerSubmitRepairRoute routes POST /__test/worker-submit-repair to
+// the real repair worker credential: it reads the worker assignment, applies
+// the check's edits inside the isolated worktree, commits them, asks the
+// server to check the candidate, and answers with the candidate commit. The
+// route exists only in browser checks; production handlers never see it.
+func installWorkerSubmitRepairRoute(t *testing.T, vp *viewsProject, applyEdits func(folder string) error) {
+	t.Helper()
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/worker-submit-repair" {
@@ -222,25 +299,16 @@ rl.once("line", (line) => {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			// Edit production code, test, fixture, and manifest inside the isolated worktree.
-			edits := map[string]string{
-				"internal/calc/calc.go":            "package calc\nfunc Total(a, b int) int { return a + b }\n",
-				"internal/calc/calc_test.go":       "package calc\nimport \"testing\"\nfunc TestTotal(t *testing.T) { if Total(2, 3) != 5 { t.Fatal(\"sum mismatch\") } }\n",
-				"internal/calc/testdata/case.json": "{\"expected\":5,\"checked\":true}\n",
-				"go.mod":                           "module example.com/orders\n\n// repaired\ngo 1.27\n",
+			if err := applyEdits(assignment.Folder); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
 			}
-			for rel, content := range edits {
-				if err := os.WriteFile(filepath.Join(assignment.Folder, rel), []byte(content), 0o600); err != nil {
-					http.Error(w, err.Error(), http.StatusInternalServerError)
-					return
-				}
-			}
-			gitAdd := exec.CommandContext(r.Context(), "git", "-C", assignment.Folder, "add", "go.mod", "internal/calc/calc.go", "internal/calc/calc_test.go", "internal/calc/testdata/case.json")
+			gitAdd := exec.CommandContext(r.Context(), "git", "-C", assignment.Folder, "add", "-A")
 			if out, err := gitAdd.CombinedOutput(); err != nil {
 				http.Error(w, string(out), http.StatusInternalServerError)
 				return
 			}
-			gitCommit := exec.CommandContext(r.Context(), "git", "-C", assignment.Folder, "commit", "-m", "Fix baseline calculation and update test fixture")
+			gitCommit := exec.CommandContext(r.Context(), "git", "-C", assignment.Folder, "commit", "-m", "Submit worker repair")
 			if out, err := gitCommit.CombinedOutput(); err != nil {
 				http.Error(w, string(out), http.StatusInternalServerError)
 				return
@@ -280,39 +348,4 @@ rl.once("line", (line) => {
 		upstream.ServeHTTP(w, r)
 	})
 	vp.handler.Store(&routed)
-
-	link, err := vp.link()
-	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
-	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools:         browser.devtools,
-		Origin:           vp.state.Origin(),
-		Link:             link,
-		TestRepair:       true,
-		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
-	})
-	require.NotNil(t, facts.TestRepair)
-	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Have Highbay fix tests first after baseline failure")
-	assert.True(t, facts.TestRepair.WorkingShown, "starting repair did not show the active Fixing tests state")
-	assert.True(t, facts.TestRepair.ReviewShown, "checked candidate did not show separate Candidate tests, Original tests, Changed tests and fixtures, and Module dependencies changed sections")
-	assert.True(t, facts.TestRepair.CandidateOutputOpened, "View candidate test output did not open the candidate test output sheet")
-	assert.True(t, facts.TestRepair.OriginalOutputOpened, "View original test output did not open the original test output sheet")
-	assert.True(t, facts.TestRepair.DiffOpened, "View diff did not open the candidate repair diff sheet")
-	assert.True(t, facts.TestRepair.ApproveGated, "Approve and merge fix was not gated behind the deliberate confirmation checkbox")
-	assert.True(t, facts.TestRepair.ApprovedAndPassed, "approving the fix did not settle the repair and report Passed baseline tests")
-	assert.Empty(t, facts.TestRepair.Violations, "baseline test repair flow triggered CSP violations")
-	for _, r := range facts.TestRepair.Responsive {
-		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
-	}
-	require.NotEmpty(t, facts.TestRepair.CandidateCommit)
-	headCmd := exec.CommandContext(t.Context(), "git", "-C", repo, "rev-parse", "HEAD")
-	headOut, err := headCmd.CombinedOutput()
-	require.NoError(t, err, string(headOut))
-	assert.Equal(t, facts.TestRepair.CandidateCommit, strings.TrimSpace(string(headOut)),
-		"approving the repair must fast-forward the real local branch to the exact checked candidate commit")
-	statusCmd := exec.CommandContext(t.Context(), "git", "-C", repo, "status", "--porcelain")
-	statusOut, err := statusCmd.CombinedOutput()
-	require.NoError(t, err, string(statusOut))
-	assert.Empty(t, strings.TrimSpace(string(statusOut)), "project worktree must stay clean after repair merge")
-	browser.stopAndCheck(t)
 }

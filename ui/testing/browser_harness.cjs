@@ -1272,6 +1272,43 @@ async function runDesignUpdateScenario(dt, input) {
   if ((await until(tab, active)).timed_out) throw new Error("Reopening Current design did not show the active update");
   if (await evaluate(tab, genericFailure)) throw new Error("Reopening the active update repeated the design failure");
   await captureBriefScreens(tab, input.capture_directory, `${capture}-active`);
+  if (!input.generation_update || input.generation_update === "development") return;
+  // Automated generation prepares and checks its candidate in-server. Once
+  // the checked candidate is presented here on Current design, its test
+  // output pane must dock beside the update card, never over it.
+  await setViewport(tab, 1440, 900);
+  const candidateButton = `Array.from(document.querySelectorAll('.repair-card button')).some((b) => b.textContent.trim() === 'View candidate test output')`;
+  const deadline = Date.now() + 240000;
+  let offered = false;
+  while (Date.now() < deadline) {
+    offered = await evaluate(tab, candidateButton);
+    if (offered) break;
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  if (!offered) {
+    throw new Error("Automated generation did not reach a checked candidate: " +
+      await evaluate(tab, "document.querySelector('.repair-card')?.innerText"));
+  }
+  await evaluate(tab,
+    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View candidate test output')?.click(), true`);
+  const candOutput = await until(tab,
+    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('Candidate test output'))`);
+  if (candOutput.timed_out) {
+    throw new Error("Candidate test output pane did not open on Current design: " +
+      await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
+  }
+  await captureBriefScreens(tab, input.capture_directory, `${capture}-candidate-output`);
+  await setViewport(tab, 1440, 900);
+  const geometry = await evaluate(tab, `(() => {
+    const pane = document.querySelector('[data-baseline-output] .dp')?.getBoundingClientRect();
+    const card = document.querySelector('.repair-card')?.getBoundingClientRect();
+    return pane && card ? { paneLeft: pane.left, cardRight: card.right } : null;
+  })()`);
+  if (!geometry || geometry.cardRight > geometry.paneLeft + 1) {
+    throw new Error("Candidate test output pane covers the update card on Current design: " + JSON.stringify(geometry));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 }
 
 // runServicePlacementScenario reads saved placements and opens Design checks
