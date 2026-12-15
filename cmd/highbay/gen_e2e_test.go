@@ -116,18 +116,22 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 			deps     = "services/index/dependencies_gen.go"
 		)
 		manifestPath := filepath.Join(dir, manifest)
-		legacy := []byte("[\"diagram/design.json\"]\n")
+		// These files come from the released v0.4.0 binary running
+		// `highbay init -dir index -module example.com/index`.
+		legacyDir := filepath.Join("testdata", "v0.4.0")
+		legacy, err := os.ReadFile(filepath.Join(legacyDir, filepath.Base(manifest)))
+		require.NoError(t, err)
+		legacyInventory, err := os.ReadFile(filepath.Join(legacyDir, filepath.Base(importguard.InventoryPath)))
+		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(manifestPath, legacy, 0o644))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, importguard.InventoryPath), []byte(
-			`{"index":{"service_package":"gen/index","generated":[],"clients":[]}}`,
-		), 0o644))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, importguard.InventoryPath), legacyInventory, 0o644))
 		archive := filepath.Join(dir, genpublish.LegacyManifestArchivePath)
 		require.NoError(t, os.WriteFile(archive, []byte("another file"), 0o600))
 		before := files(t, dir, ".")
 		require.Contains(t, before, main)
 		require.Contains(t, before, deps)
 
-		err := runGen([]string{"-dir", dir}, io.Discard, io.Discard)
+		err = runGen([]string{"-dir", dir}, io.Discard, io.Discard)
 		require.ErrorContains(t, err, "manifest archive "+genpublish.LegacyManifestArchivePath+" has different contents")
 		assert.Equal(t, before, files(t, dir, "."), "the refusal leaves the entire project intact")
 		require.NoError(t, os.Remove(archive))

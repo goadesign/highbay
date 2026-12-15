@@ -118,9 +118,9 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 	t.Parallel()
 	_, project, cp := reviewProject(t, Options{})
-	// Reads of the dropped build's later outcomes wait out the bound;
-	// keep it short, above any plausible first-derivation time.
-	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
+	// Reads of the dropped build's later outcomes wait out the bound.
+	// Allow the initial Tester read to check committed startup inputs in Git.
+	cp.assignmentWait = 3 * time.Second
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	writer := asCaller("alice@example.com", CallerTestWriter)
@@ -894,7 +894,9 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 				writer := asCaller("alice@example.com", CallerTestWriter)
 				c1 := freshBuildableAfterDrop(t, cp, "c1")
 				saveStudioWorkerBuildFixture(t, cp, c1)
-				cp.assignmentWait = 50 * time.Millisecond
+				// The second could-not-run read waits out the bound. The first
+				// read checks the exact build's startup inputs in Git.
+				cp.assignmentWait = 3 * time.Second
 				var prepCalls int
 				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 					return &buildCopyFixture{
