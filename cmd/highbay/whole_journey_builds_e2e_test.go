@@ -398,6 +398,13 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 // neither leftover file nor the dropped change's flow, and the leftover
 // commit is not in its history.
 func (j *wholeJourney) buildThirdChange(t *testing.T) {
+	// The only changes under eval/gen are the files preparation wrote for
+	// Build 2. Capture their complete Git patch, including file modes and IDs.
+	testsBase := j.testsBranch(t, 2)
+	prepared := runTestGit(t, j.testsFolder, "diff", "--binary", "--full-index", testsBase, "--", "eval/gen")
+	require.Contains(t, prepared, "PricesMuffin")
+	require.Empty(t, runTestGit(t, j.testsFolder, "ls-files", "--others", "--exclude-standard", "--", "eval/gen"))
+
 	j.bagelID, _, j.bagel = j.agreeChange(t, journeyBagelProposal)
 	_, err := j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.bagelID, j.bagel))
 	require.NoError(t, err)
@@ -419,14 +426,24 @@ func (j *wholeJourney) buildThirdChange(t *testing.T) {
 	assert.ErrorIs(t, err, fs.ErrNotExist, "the untracked file stays on build 2's branch, not in the copy")
 	assert.NotContains(t, journeyFile(t, filepath.Join(j.builderFolder, journeyServicePath)),
 		"muffin", "the uncommitted edit stays on build 2's branch, not in the copy")
-	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(2, 0)), j.testsBranch(t, 2),
-		"the test writer left nothing of its own for build 2")
+	// Join cannot discard a working file based on a writable output record.
+	// Only the prepared files belong in the dropped tests branch's new commit.
+	savedTests := j.testsBranch(t, 2)
+	require.Equal(t, testsBase+"\n", runTestGit(t, j.dir, "show", "-s", "--format=%P", savedTests))
+	assert.Equal(t, "Left uncommitted when change "+j.bagelID+" started\n",
+		runTestGit(t, j.dir, "show", "-s", "--format=%s", savedTests))
+	assert.Equal(t, prepared, runTestGit(t, j.dir, "diff", "--binary", "--full-index", testsBase, savedTests))
+
+	suite := journeyFile(t, filepath.Join(j.testsFolder, "eval/gen/evals/shop_acceptance/suite.go"))
+	assert.Contains(t, suite, "PricesBagel")
+	assert.NotContains(t, suite, "PricesMuffin")
 
 	commit := journeyBranchTip(t, j.dir, testwriter.BaseBranch(3, 0))
 	assert.Equal(t, j.merged, strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", commit+"^")),
 		"the third Studio base follows the merged project commit")
 	assert.Equal(t, commit, journeyBranchTip(t, j.dir, testwriter.SliceBranch(3, "shop")))
 	history := runTestGit(t, j.dir, "rev-list", commit)
+	assert.NotContains(t, history, savedTests, "the dropped tests stay on their earlier branch")
 	assert.NotContains(t, history, leftover, "the leftover commit is not in the third candidate's history")
 	assert.NotContains(t, history, j.leftBehind, "nor is the dropped change's commit")
 	assert.NotContains(t, runTestGit(t, j.dir, "ls-tree", "-r", "--name-only", commit), journeyLeftoverFile)
