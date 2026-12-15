@@ -690,16 +690,16 @@ func flowTouchesService(
 func isActiveWorkspaceProposal(records []storedChangeCard, owner, changeID string) bool {
 	active, sequence := activeWorkspaceProposal(records, owner)
 	if sequence == 0 {
-		return active == "" || active == changeID
+		return active.ChangeID == "" || active.ChangeID == changeID
 	}
-	return active == changeID || !slices.ContainsFunc(records, func(rec storedChangeCard) bool {
+	return active.ChangeID == changeID || !slices.ContainsFunc(records, func(rec storedChangeCard) bool {
 		return rec.owner == owner && rec.card.ChangeID == changeID
 	})
 }
 
 // activeWorkspaceProposal selects the saved open proposal using the latest
 // drafting sequence, or the most recently saved proposal if it predates sequences.
-func activeWorkspaceProposal(records []storedChangeCard, owner string) (string, uint64) {
+func activeWorkspaceProposal(records []storedChangeCard, owner string) (changeRevision, uint64) {
 	var active *storedChangeCard
 	var activeSequence, maxSequence uint64
 	for i := range records {
@@ -720,9 +720,9 @@ func activeWorkspaceProposal(records []storedChangeCard, owner string) (string, 
 		}
 	}
 	if active == nil || activeSequence != maxSequence {
-		return "", maxSequence
+		return changeRevision{}, maxSequence
 	}
-	return active.card.ChangeID, maxSequence
+	return changeRevision{ChangeID: active.card.ChangeID, RequestRevision: active.latest().card.RequestRevision}, maxSequence
 }
 
 // nextDraftSeqLocked returns the next monotonic Architect draft sequence number

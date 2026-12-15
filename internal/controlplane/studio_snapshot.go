@@ -310,6 +310,8 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		sysEval      *designeval.SystemEvaluation
 		refreshState = storyRefreshStateNone
 		extraDiags   []*genhighbay.StudioDesignDiagnostic
+		floorBlock   *genhighbay.DependencyFloorBlock
+		generation   *genhighbay.GenerationUpdateCause
 	)
 	if hasGo {
 		goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
@@ -321,21 +323,31 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 			return nil, err
 		}
 		if hasMod && hasSum {
-			manifests := map[string]string{
-				"go.mod": string(goModBytes),
-				"go.sum": string(goSumBytes),
-			}
-			evalRes, evalErr := c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
-			if evalErr != nil {
-				msg := designeval.GenerationDiagnostic(evalErr)
+			generation, err = committedGenerationUpdate(ctx, repo, prefix, commit)
+			if generation != nil {
 				refreshState = storyRefreshStateFailed
-				extraDiags = []*genhighbay.StudioDesignDiagnostic{{
-					Code:    "compile_error",
-					Message: msg,
-				}}
-			} else {
-				sysEval = evalRes
-				refreshState = evalRes.Outcome
+				floorBlock, err = c.committedModuleFloors(ctx, repo, prefix, commit)
+				if floorBlock != nil || err != nil {
+					generation = nil
+				}
+			} else if err == nil {
+				manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
+				sysEval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
+				if err == nil {
+					refreshState = sysEval.Outcome
+				} else {
+					sysEval = nil
+					floorBlock = dependencyFloorBlock(designeval.ModuleFloorBlocks(err))
+				}
+			}
+			if err != nil {
+				refreshState = storyRefreshStateFailed
+				if floorBlock == nil {
+					extraDiags = []*genhighbay.StudioDesignDiagnostic{{
+						Code:    "compile_error",
+						Message: designeval.GenerationDiagnostic(err),
+					}}
+				}
 			}
 		}
 	}
@@ -353,6 +365,8 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	res.HeadCommit = &commit
 	res.HeadVerified = headVerified
 	res.RepositoryDocuments = repositoryDocs
+	res.DependencyFloorBlock = floorBlock
+	res.GenerationUpdate = generation
 	// The committed design compared with itself has no affected services:
 	// documentation requirements for untouched services stay out of this view.
 	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))

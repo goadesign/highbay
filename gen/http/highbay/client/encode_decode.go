@@ -21569,6 +21569,10 @@ func unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v *R
 		commit := highbay.RepositoryCommit(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := highbay.GenerationUpdateCause(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -21580,6 +21584,9 @@ func unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v *R
 			continue
 		}
 		res.Findings[i] = unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding(val)
+	}
+	if v.DependencyFloorBlock != nil {
+		res.DependencyFloorBlock = unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(v.DependencyFloorBlock)
 	}
 
 	return res
@@ -21594,6 +21601,36 @@ func unmarshalRepositoryFindingResponseBodyToHighbayRepositoryFinding(v *Reposit
 		Severity: *v.Severity,
 		Title:    *v.Title,
 		Detail:   *v.Detail,
+	}
+
+	return res
+}
+
+// unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock
+// builds a value of type *highbay.DependencyFloorBlock from a value of type
+// *DependencyFloorBlockResponseBody.
+func unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(v *DependencyFloorBlockResponseBody) *highbay.DependencyFloorBlock {
+	res := &highbay.DependencyFloorBlock{}
+	res.Modules = make([]*highbay.ModuleFloorBlock, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = unmarshalModuleFloorBlockResponseBodyToHighbayModuleFloorBlock(val)
+	}
+
+	return res
+}
+
+// unmarshalModuleFloorBlockResponseBodyToHighbayModuleFloorBlock builds a
+// value of type *highbay.ModuleFloorBlock from a value of type
+// *ModuleFloorBlockResponseBody.
+func unmarshalModuleFloorBlockResponseBodyToHighbayModuleFloorBlock(v *ModuleFloorBlockResponseBody) *highbay.ModuleFloorBlock {
+	res := &highbay.ModuleFloorBlock{
+		Module:          *v.Module,
+		ResolvedVersion: *v.ResolvedVersion,
+		Floor:           *v.Floor,
 	}
 
 	return res
@@ -21647,6 +21684,33 @@ func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBod
 		u.SetUnavailable((*highbay.RepairApprovalUnavailable)(obj))
 		res.Approval = u
 	}
+	switch string(v.Reason.Kind()) {
+	case "failed_baseline":
+		actual, _ := v.Reason.AsFailedBaseline()
+		var obj *highbay.BaselineCheck
+		if actual != nil {
+			obj = unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(actual)
+		}
+		u := res.Reason
+		u.SetFailedBaseline((*highbay.BaselineCheck)(obj))
+		res.Reason = u
+	case "dependency_floor":
+		actual, _ := v.Reason.AsDependencyFloor()
+		var obj *highbay.DependencyFloorBlock
+		if actual != nil {
+			obj = unmarshalDependencyFloorBlockResponseBodyToHighbayDependencyFloorBlock(actual)
+		}
+		u := res.Reason
+		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
+		res.Reason = u
+	case "generation_outdated":
+		actual, _ := v.Reason.AsGenerationOutdated()
+		obj := highbay.GenerationUpdateCause(actual)
+
+		u := res.Reason
+		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
+		res.Reason = u
+	}
 
 	return res
 }
@@ -21669,6 +21733,9 @@ func unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(v *RepairCandi
 	res.CandidateCheck = unmarshalRepairCheckResponseBodyToHighbayRepairCheck(v.CandidateCheck)
 	if v.OriginalTestProof != nil {
 		res.OriginalTestProof = unmarshalRepairCheckResponseBodyToHighbayRepairCheck(v.OriginalTestProof)
+	}
+	if v.DesignCheck != nil {
+		res.DesignCheck = unmarshalRepairDesignCheckResponseBodyToHighbayRepairDesignCheck(v.DesignCheck)
 	}
 
 	return res
@@ -21721,6 +21788,40 @@ func unmarshalTestPackageFailureResponseBodyToHighbayTestPackageFailure(v *TestP
 	res.FailedTests = make([]string, len(v.FailedTests))
 	for i, val := range v.FailedTests {
 		res.FailedTests[i] = val
+	}
+
+	return res
+}
+
+// unmarshalRepairDesignCheckResponseBodyToHighbayRepairDesignCheck builds a
+// value of type *highbay.RepairDesignCheck from a value of type
+// *RepairDesignCheckResponseBody.
+func unmarshalRepairDesignCheckResponseBodyToHighbayRepairDesignCheck(v *RepairDesignCheckResponseBody) *highbay.RepairDesignCheck {
+	res := &highbay.RepairDesignCheck{
+		State:   *v.State,
+		Message: *v.Message,
+	}
+	res.ExampleLocations = make([]*highbay.RepairExampleLocation, len(v.ExampleLocations))
+	for i, val := range v.ExampleLocations {
+		if val == nil {
+			res.ExampleLocations[i] = nil
+			continue
+		}
+		res.ExampleLocations[i] = unmarshalRepairExampleLocationResponseBodyToHighbayRepairExampleLocation(val)
+	}
+
+	return res
+}
+
+// unmarshalRepairExampleLocationResponseBodyToHighbayRepairExampleLocation
+// builds a value of type *highbay.RepairExampleLocation from a value of type
+// *RepairExampleLocationResponseBody.
+func unmarshalRepairExampleLocationResponseBodyToHighbayRepairExampleLocation(v *RepairExampleLocationResponseBody) *highbay.RepairExampleLocation {
+	res := &highbay.RepairExampleLocation{
+		Declaration: *v.Declaration,
+		File:        *v.File,
+		Line:        *v.Line,
+		ErrorCount:  *v.ErrorCount,
 	}
 
 	return res

@@ -163,7 +163,10 @@ func (c *ControlPlane) repositoryBriefAdoption(
 	if err != nil {
 		return nil, err
 	}
-	adoption := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
+	if err != nil {
+		return nil, err
+	}
 	if adoption.NextAction == "run_baseline" {
 		if c.checker == nil || c.checkWorkDir == "" {
 			return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
@@ -429,8 +432,13 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	}
 	c.mu.RLock()
 	saved, err := c.cards.loadAdoption()
-	adoption := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
+	if err != nil {
+		otel.Handle(err)
+		return false
+	}
+	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, active)
 	if err != nil {
 		otel.Handle(err)
 		return false

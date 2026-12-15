@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, compileFailureRow, dependencyUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, generationUpgradeDiagnostic, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, compileFailureRow, designUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, generationUpgradeDiagnostic, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -33,9 +33,9 @@ interface InspectViewProps {
   documentHistory?: React.ReactNode;
   notice?: React.ReactNode;
   // designNotices is the design-level notice area above the tabs: typed
-  // whole-design cards the host supplies (for example B88's dependency
+  // whole-design cards the host supplies (for example, a project
   // update card). It renders on every tab, Goa source and Design doc
-  // included. When dependencyUpdateNeeded(snapshot) holds, the host has
+  // included. When designUpdateNeeded(snapshot) holds, the host has
   // supplied the card that explains the failed check, and InspectView
   // suppresses its generic could-not-be-evaluated texts.
   designNotices?: React.ReactNode;
@@ -111,7 +111,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   // explainedByUpdate is true when a typed design notice already explains
   // why the design could not be evaluated; the generic failure texts stay
   // hidden so the same cause is never explained twice.
-  const explainedByUpdate = dependencyUpdateNeeded(snapshot);
+  const explainedByUpdate = designUpdateNeeded(snapshot);
   const upgrade = generationUpgradeDiagnostic(snapshot);
   const upgradeText = upgrade === undefined ? null : designCheckPersonText(upgrade, snapshot);
   const designDiagnostics = snapshot.diagnostics.filter((diagnostic) => diagnostic !== upgrade);

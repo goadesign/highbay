@@ -18,6 +18,8 @@ type (
 		ChangeID       string
 		UpdateID       string
 		StartingCommit genhighbay.RepositoryCommit
+		// RequestRevision identifies the blocked draft in a generation update notice.
+		RequestRevision string
 	}
 	// ArchitectTaskKind names the owner operation the Architect can start.
 	ArchitectTaskKind string
@@ -30,6 +32,8 @@ const (
 	ArchitectDesignUpdate ArchitectTaskKind = "design-update"
 	// ArchitectMigration opens the separate migration for an authorized feature.
 	ArchitectMigration ArchitectTaskKind = "migration"
+	// ArchitectGenerationUpdate resumes work after the checked project update lands.
+	ArchitectGenerationUpdate ArchitectTaskKind = "generation-update"
 )
 
 // NextArchitectTask chooses the oldest unopened brief, then the oldest
@@ -145,5 +149,5 @@ func (c *ControlPlane) architectTaskAdoption(
 	if err != nil {
 		return nil, err
 	}
-	return workspaceAdoption(inspection, target, saved, c.activeAdoptionBaseline), nil
+	return c.adoptionForDesign(ctx, inspection, target, saved, c.activeAdoptionBaseline)
 }

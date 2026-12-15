@@ -24,6 +24,8 @@ func (key launchTaskKey) String() string {
 		return base + ":" + key.UpdateID
 	case controlplane.ArchitectMigration:
 		return base + ":" + string(key.StartingCommit)
+	case controlplane.ArchitectGenerationUpdate:
+		return base + ":" + key.RequestRevision + ":" + string(key.StartingCommit)
 	default:
 		return ""
 	}
@@ -35,6 +37,17 @@ func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *g
 	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
 		Kind: controlplane.ArchitectBrief, ChangeID: changeID,
 	}, adoption)
+	return err
+}
+
+// WakeAfterGenerationUpdate resumes the draft that was waiting for the applied commit.
+func (s *Server) WakeAfterGenerationUpdate(
+	ctx context.Context, commit genhighbay.RepositoryCommit, draft genhighbay.ChangeRevision,
+) error {
+	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
+		Kind: controlplane.ArchitectGenerationUpdate, StartingCommit: commit,
+		ChangeID: draft.ChangeID, RequestRevision: draft.RequestRevision,
+	}, nil)
 	return err
 }
 
@@ -88,6 +101,10 @@ func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.W
 	case controlplane.ArchitectMigration:
 		notice := "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it."
 		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
+	case controlplane.ArchitectGenerationUpdate:
+		notice := fmt.Sprintf("Highbay applied the checked project update at commit `%s`. Draft `%s` at revision `%s` was waiting on this update. Call `update_draft`, then `refresh_story` to continue it.",
+			work.StartingCommit, work.ChangeID, work.RequestRevision)
+		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	default:
 		return roleTask{}, ""
 	}
@@ -102,6 +119,16 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 	key := launchTaskKey{Kind: controlplane.ArchitectTaskKind(kind)}
 	if key.Kind == controlplane.ArchitectBrief {
 		key.ChangeID = identity
+		return key
+	}
+	if key.Kind == controlplane.ArchitectGenerationUpdate {
+		changeID, revisionAndCommit, hasChange := strings.Cut(identity, ":")
+		revision, commit, hasRevision := strings.Cut(revisionAndCommit, ":")
+		if !hasChange || !hasRevision || changeID == "" || revision == "" || commit == "" {
+			return launchTaskKey{}
+		}
+		key.ChangeID, key.RequestRevision = changeID, revision
+		key.StartingCommit = genhighbay.RepositoryCommit(commit)
 		return key
 	}
 	separator := strings.LastIndexByte(identity, ':')

@@ -1200,6 +1200,7 @@ async function main() {
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
+    else if (input.dependency_update || input.generation_update) await runDesignUpdateScenario(dt, input);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else if (input.obligations) await runObligationsScenario(dt, input, facts);
@@ -1208,6 +1209,69 @@ async function main() {
   } finally {
     dt.close();
   }
+}
+
+// runDesignUpdateScenario checks the blocking fact and the same main
+// action on both project views, before and after starting the update.
+async function runDesignUpdateScenario(dt, input) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+  const label = input.generation_update ? "Project update" : "Dependency update";
+  const button = input.generation_update ? "Prepare project update" : "Prepare dependency update";
+  const reason = input.generation_update ? "earlier Highbay" : "goa.design/goa/v3";
+  const capture = input.generation_update ? "generation-update" : "dependency-update";
+  const getButton = `Array.from(document.querySelectorAll("main button"))
+    .filter((button) => button.textContent.trim() === ${JSON.stringify(button)})`;
+  const showsBlock = `document.querySelector('[aria-label="${label}"]')?.innerText.includes(${JSON.stringify(reason)})
+    && ${getButton}.length === 1`;
+  const genericFailure = `document.querySelector("main")?.innerText.includes("This design could not be evaluated.")`;
+  if ((await until(tab, showsBlock)).timed_out) throw new Error("Discover did not show one dependency update action");
+  if (input.generation_update === "development") {
+    const refusal = `Array.from(document.querySelectorAll("main [role=alert]")).some((alert) =>
+      alert.textContent.includes("no exact github.com/goadesign/highbay module version"))`;
+    for (const view of ["Discover", "Current design"]) {
+      if (view === "Current design") await navigate(tab, input.origin + "/views?view=current");
+      if ((await until(tab, showsBlock)).timed_out) throw new Error(`${view} did not show the project update`);
+      await evaluate(tab, `${getButton}[0].click(), true`);
+      if ((await until(tab, refusal)).timed_out || await evaluate(tab, `Boolean(document.querySelector(".repair-card"))`)) {
+        throw new Error(`${view} did not refuse generation before starting a repair`);
+      }
+    }
+    return;
+  }
+  await evaluate(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Add an order lookup.");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
+  if (!await evaluate(tab, `document.querySelector('[data-brief-form] button[type=submit]')?.disabled`)) {
+    throw new Error("Discover allowed design to start before updating its dependencies");
+  }
+  await captureBriefScreens(tab, input.capture_directory, `${capture}-discover`);
+  await navigate(tab, input.origin + "/views?view=current");
+  if ((await until(tab, showsBlock)).timed_out) {
+    throw new Error(`Current design did not show one ${button} action: ` +
+      await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 800)"));
+  }
+  if (await evaluate(tab, genericFailure)) throw new Error("Current design repeated the failure the dependency card explains");
+  await captureBriefScreens(tab, input.capture_directory, `${capture}-current`);
+  await navigate(tab, input.origin + "/views?view=source&file=design%2Fdesign.go");
+  const visibleSource = `Boolean(document.querySelector('.goa-source-code')?.textContent.includes('API')) && ${showsBlock}`;
+  if ((await until(tab, visibleSource)).timed_out) {
+    throw new Error("Goa source was unavailable while the dependency update was needed: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 1000)"));
+  }
+  if (await evaluate(tab, genericFailure)) throw new Error("Goa source repeated the failure the dependency card explains");
+  await captureBriefScreens(tab, input.capture_directory, `${capture}-source`);
+  await evaluate(tab, `${getButton}[0].click(), true`);
+  const active = `document.querySelector('.repair-card h2')?.textContent === ${JSON.stringify(label)} && ${getButton}.length === 0`;
+  if ((await until(tab, active)).timed_out) throw new Error("Starting the update did not show its isolated repair");
+  await navigate(tab, input.origin + "/views?view=overview");
+  if ((await until(tab, active)).timed_out) throw new Error("Reopening Current design did not show the active update");
+  if (await evaluate(tab, genericFailure)) throw new Error("Reopening the active update repeated the design failure");
+  await captureBriefScreens(tab, input.capture_directory, `${capture}-active`);
 }
 
 // runServicePlacementScenario reads saved placements and opens Design checks
@@ -1261,7 +1325,7 @@ async function runServicePlacementScenario(dt, input) {
     .some((button) => button.textContent.trim() === "View design checks")`)).timed_out) {
     throw new Error("The outdated project did not offer Design checks");
   }
-  const upgrade = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.";
+  const upgrade = "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.";
   await showChecks();
   if ((await until(tab, `(${designChecksPane})?.querySelector(".dp-entry p")?.textContent === ${JSON.stringify(upgrade)}`)).timed_out) {
     throw new Error("The Design checks pane did not explain the one-time generation upgrade");

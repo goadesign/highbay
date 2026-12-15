@@ -139,7 +139,7 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 		var report bytes.Buffer
 		require.NoError(t, runGen([]string{"-dir", dir}, &report, io.Discard))
 		assert.Contains(t, report.String(), "Your service commands are now your project's code.")
-		assert.Contains(t, report.String(), "Commit these files, then tell the Architect the project is updated.")
+		assert.Contains(t, report.String(), "Review and commit the generated changes.")
 		after := files(t, dir, ".")
 		assert.Equal(t, before[main], after[main])
 		assert.Equal(t, before[deps], after[deps])

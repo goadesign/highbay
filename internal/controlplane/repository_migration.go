@@ -145,7 +145,10 @@ func (c *ControlPlane) migrationStartingPoint(
 	if err != nil {
 		return nil, err
 	}
-	adoption := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
+	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
+	if err != nil {
+		return nil, err
+	}
 	if adoption.NextAction != "send_request" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("the migration needs a passing baseline on its starting commit"))
 	}
@@ -200,8 +203,14 @@ func (c *ControlPlane) migrationRestartPoint(
 	}
 	if observed != target || insp.GitRoot != migration.Repo || insp.ModulePrefix != migration.Prefix ||
 		target.Module != migration.Target.Module ||
-		(target.Class != repoclass.ClassGo && target.Class != repoclass.ClassGoaOffPath) ||
-		workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline).NextAction != "send_request" {
+		(target.Class != repoclass.ClassGo && target.Class != repoclass.ClassGoaOffPath) {
+		return repoclass.Inspection{}, migrationHoldsFeature()
+	}
+	adoption, err := c.adoptionForDesign(ctx, insp, target, saved, c.activeAdoptionBaseline)
+	if err != nil {
+		return repoclass.Inspection{}, err
+	}
+	if adoption.NextAction != "send_request" {
 		return repoclass.Inspection{}, migrationHoldsFeature()
 	}
 	if err := c.requireMigrationCheckout(ctx, migration, target.Commit); err != nil {

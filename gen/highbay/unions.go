@@ -7731,6 +7731,202 @@ func (u *RepairApproval) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// RepairReason holds exactly one of its branch values.
+type RepairReason struct {
+	kind               RepairReasonKind
+	failedBaseline     *BaselineCheck
+	dependencyFloor    *DependencyFloorBlock
+	generationOutdated GenerationUpdateCause
+}
+
+// RepairReasonKind records which RepairReason branch is selected.
+type RepairReasonKind string
+
+const (
+	// RepairReasonKindFailedBaseline identifies the failed_baseline branch.
+	RepairReasonKindFailedBaseline RepairReasonKind = "failed_baseline"
+	// RepairReasonKindDependencyFloor identifies the dependency_floor branch.
+	RepairReasonKindDependencyFloor RepairReasonKind = "dependency_floor"
+	// RepairReasonKindGenerationOutdated identifies the generation_outdated branch.
+	RepairReasonKindGenerationOutdated RepairReasonKind = "generation_outdated"
+)
+
+// Kind returns the selected branch.
+func (u RepairReason) Kind() RepairReasonKind {
+	return u.kind
+}
+
+// NewRepairReasonFailedBaseline constructs RepairReason with the failed_baseline branch set.
+func NewRepairReasonFailedBaseline(v *BaselineCheck) RepairReason {
+	return RepairReason{
+		kind:           RepairReasonKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// AsFailedBaseline returns the value when the failed_baseline branch is selected.
+func (u RepairReason) AsFailedBaseline() (_ *BaselineCheck, ok bool) {
+	if u.kind != RepairReasonKindFailedBaseline {
+		return
+	}
+	return u.failedBaseline, true
+}
+
+// SetFailedBaseline selects the failed_baseline branch and stores v.
+func (u *RepairReason) SetFailedBaseline(v *BaselineCheck) {
+	*u = RepairReason{
+		kind:           RepairReasonKindFailedBaseline,
+		failedBaseline: v,
+	}
+}
+
+// NewRepairReasonDependencyFloor constructs RepairReason with the dependency_floor branch set.
+func NewRepairReasonDependencyFloor(v *DependencyFloorBlock) RepairReason {
+	return RepairReason{
+		kind:            RepairReasonKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// AsDependencyFloor returns the value when the dependency_floor branch is selected.
+func (u RepairReason) AsDependencyFloor() (_ *DependencyFloorBlock, ok bool) {
+	if u.kind != RepairReasonKindDependencyFloor {
+		return
+	}
+	return u.dependencyFloor, true
+}
+
+// SetDependencyFloor selects the dependency_floor branch and stores v.
+func (u *RepairReason) SetDependencyFloor(v *DependencyFloorBlock) {
+	*u = RepairReason{
+		kind:            RepairReasonKindDependencyFloor,
+		dependencyFloor: v,
+	}
+}
+
+// NewRepairReasonGenerationOutdated constructs RepairReason with the generation_outdated branch set.
+func NewRepairReasonGenerationOutdated(v GenerationUpdateCause) RepairReason {
+	return RepairReason{
+		kind:               RepairReasonKindGenerationOutdated,
+		generationOutdated: v,
+	}
+}
+
+// AsGenerationOutdated returns the value when the generation_outdated branch is selected.
+func (u RepairReason) AsGenerationOutdated() (_ GenerationUpdateCause, ok bool) {
+	if u.kind != RepairReasonKindGenerationOutdated {
+		return
+	}
+	return u.generationOutdated, true
+}
+
+// SetGenerationOutdated selects the generation_outdated branch and stores v.
+func (u *RepairReason) SetGenerationOutdated(v GenerationUpdateCause) {
+	*u = RepairReason{
+		kind:               RepairReasonKindGenerationOutdated,
+		generationOutdated: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RepairReason) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RepairReason) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RepairReasonKindFailedBaseline),
+			string(RepairReasonKindDependencyFloor),
+			string(RepairReasonKindGenerationOutdated),
+		})
+	case RepairReasonKindFailedBaseline:
+		if u.failedBaseline == nil {
+			return nil, goa.MissingFieldError("value", "RepairReason")
+		}
+		return u.failedBaseline, nil
+	case RepairReasonKindDependencyFloor:
+		if u.dependencyFloor == nil {
+			return nil, goa.MissingFieldError("value", "RepairReason")
+		}
+		return u.dependencyFloor, nil
+	case RepairReasonKindGenerationOutdated:
+		return u.generationOutdated, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RepairReasonKindFailedBaseline),
+			string(RepairReasonKindDependencyFloor),
+			string(RepairReasonKindGenerationOutdated),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RepairReason) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RepairReason) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RepairReason")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RepairReasonKindFailedBaseline):
+		var v *BaselineCheck
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFailedBaseline(v)
+	case string(RepairReasonKindDependencyFloor):
+		var v *DependencyFloorBlock
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDependencyFloor(v)
+	case string(RepairReasonKindGenerationOutdated):
+		var v GenerationUpdateCause
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetGenerationOutdated(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RepairReason")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RepairReasonKindFailedBaseline),
+			string(RepairReasonKindDependencyFloor),
+			string(RepairReasonKindGenerationOutdated),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacle holds exactly one of its branch values.
 type ReportedDesignUpdateObstacle struct {
 	kind           ReportedDesignUpdateObstacleKind

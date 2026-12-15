@@ -3171,8 +3171,8 @@ func ValidateBeginChangeResultBriefWorkspaceActionTransport(value *BeginChangeRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "prepare_generation_update" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return err
@@ -3218,6 +3218,44 @@ func ValidateBeginChangeResultContinueDesignTransport(value *BeginChangeResultCo
 	return err
 }
 
+// BeginChangeResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
+type BeginChangeResultDependencyFloorBlockTransport struct {
+	// Dependencies below the floor, in the compiler's check order.
+	Modules []*BeginChangeResultModuleFloorBlockTransport `json:"modules"`
+}
+
+// ValidateBeginChangeResultDependencyFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultDependencyFloorBlockTransport(value *BeginChangeResultDependencyFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Modules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("modules", "body"))
+	}
+	if len(value.Modules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.modules", value.Modules, len(value.Modules), 1, true))
+	}
+	for _, e := range value.Modules {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultModuleFloorBlockTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// BeginChangeResultGenerationUpdateCauseTransport stores JSON fields until they have been validated.
+type BeginChangeResultGenerationUpdateCauseTransport string
+
+// ValidateBeginChangeResultGenerationUpdateCauseTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultGenerationUpdateCauseTransport(value BeginChangeResultGenerationUpdateCauseTransport) (err error) {
+	if !(string(value) == "manifest" || string(value) == "inventory") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"manifest", "inventory"}))
+	}
+	return err
+}
+
 // BeginChangeResultInitializeProjectTransport stores JSON fields until they have been validated.
 type BeginChangeResultInitializeProjectTransport struct {
 }
@@ -3228,6 +3266,48 @@ func ValidateBeginChangeResultInitializeProjectTransport(value *BeginChangeResul
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginChangeResultModuleFloorBlockTransport stores JSON fields until they have been validated.
+type BeginChangeResultModuleFloorBlockTransport struct {
+	// Dependency path the project uses.
+	Module *string `json:"module"`
+	// Effective Go version after applying any versioned replacement.
+	ResolvedVersion *string `json:"resolved_version"`
+	// Minimum version required by the running Highbay evaluator.
+	Floor *string `json:"floor"`
+}
+
+// ValidateBeginChangeResultModuleFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultModuleFloorBlockTransport(value *BeginChangeResultModuleFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Module == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module", "body"))
+	}
+	if value.ResolvedVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_version", "body"))
+	}
+	if value.Floor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("floor", "body"))
+	}
+	if value.Module != nil {
+		if utf8.RuneCountInString(*value.Module) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module", *value.Module, utf8.RuneCountInString(*value.Module), 1, true))
+		}
+	}
+	if value.ResolvedVersion != nil {
+		if utf8.RuneCountInString(*value.ResolvedVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_version", *value.ResolvedVersion, utf8.RuneCountInString(*value.ResolvedVersion), 1, true))
+		}
+	}
+	if value.Floor != nil {
+		if utf8.RuneCountInString(*value.Floor) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *value.Floor, utf8.RuneCountInString(*value.Floor), 1, true))
+		}
+	}
 	return err
 }
 
@@ -3270,8 +3350,8 @@ func ValidateBeginChangeResultRepositoryFindingTransport(value *BeginChangeResul
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if value.Severity != nil {
@@ -3299,6 +3379,12 @@ type BeginChangeResultRepositoryInspectionTransport struct {
 	MainPackages []string `json:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*BeginChangeResultRepositoryFindingTransport `json:"findings"`
+	// Selected versions that block design evaluation, when a committed Go module
+	// has them.
+	DependencyFloorBlock *BeginChangeResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+	// Older generation record that blocks design evaluation after dependency
+	// requirements are met.
+	GenerationUpdate *BeginChangeResultGenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 }
 
 // ValidateBeginChangeResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
@@ -3339,6 +3425,16 @@ func ValidateBeginChangeResultRepositoryInspectionTransport(value *BeginChangeRe
 			if err2 := ValidateBeginChangeResultRepositoryFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.DependencyFloorBlock != nil {
+		if err2 := ValidateBeginChangeResultDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.GenerationUpdate != nil {
+		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
 		}
 	}
 	return err
@@ -3437,8 +3533,8 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "prepare_generation_update" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return err
@@ -3449,8 +3545,8 @@ type BeginChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultWorkspaceNextActionTransport(value BeginChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "prepare_generation_update" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 	}
 	return err
 }
@@ -3599,8 +3695,8 @@ func ValidateBeginMigrationChangeResultBriefWorkspaceActionTransport(value *Begi
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "prepare_generation_update" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return err
@@ -3646,6 +3742,44 @@ func ValidateBeginMigrationChangeResultContinueDesignTransport(value *BeginMigra
 	return err
 }
 
+// BeginMigrationChangeResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultDependencyFloorBlockTransport struct {
+	// Dependencies below the floor, in the compiler's check order.
+	Modules []*BeginMigrationChangeResultModuleFloorBlockTransport `json:"modules"`
+}
+
+// ValidateBeginMigrationChangeResultDependencyFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultDependencyFloorBlockTransport(value *BeginMigrationChangeResultDependencyFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Modules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("modules", "body"))
+	}
+	if len(value.Modules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.modules", value.Modules, len(value.Modules), 1, true))
+	}
+	for _, e := range value.Modules {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultModuleFloorBlockTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultGenerationUpdateCauseTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultGenerationUpdateCauseTransport string
+
+// ValidateBeginMigrationChangeResultGenerationUpdateCauseTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultGenerationUpdateCauseTransport(value BeginMigrationChangeResultGenerationUpdateCauseTransport) (err error) {
+	if !(string(value) == "manifest" || string(value) == "inventory") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"manifest", "inventory"}))
+	}
+	return err
+}
+
 // BeginMigrationChangeResultInitializeProjectTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultInitializeProjectTransport struct {
 }
@@ -3656,6 +3790,48 @@ func ValidateBeginMigrationChangeResultInitializeProjectTransport(value *BeginMi
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginMigrationChangeResultModuleFloorBlockTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultModuleFloorBlockTransport struct {
+	// Dependency path the project uses.
+	Module *string `json:"module"`
+	// Effective Go version after applying any versioned replacement.
+	ResolvedVersion *string `json:"resolved_version"`
+	// Minimum version required by the running Highbay evaluator.
+	Floor *string `json:"floor"`
+}
+
+// ValidateBeginMigrationChangeResultModuleFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultModuleFloorBlockTransport(value *BeginMigrationChangeResultModuleFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Module == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module", "body"))
+	}
+	if value.ResolvedVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_version", "body"))
+	}
+	if value.Floor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("floor", "body"))
+	}
+	if value.Module != nil {
+		if utf8.RuneCountInString(*value.Module) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module", *value.Module, utf8.RuneCountInString(*value.Module), 1, true))
+		}
+	}
+	if value.ResolvedVersion != nil {
+		if utf8.RuneCountInString(*value.ResolvedVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_version", *value.ResolvedVersion, utf8.RuneCountInString(*value.ResolvedVersion), 1, true))
+		}
+	}
+	if value.Floor != nil {
+		if utf8.RuneCountInString(*value.Floor) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *value.Floor, utf8.RuneCountInString(*value.Floor), 1, true))
+		}
+	}
 	return err
 }
 
@@ -3698,8 +3874,8 @@ func ValidateBeginMigrationChangeResultRepositoryFindingTransport(value *BeginMi
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if value.Severity != nil {
@@ -3727,6 +3903,12 @@ type BeginMigrationChangeResultRepositoryInspectionTransport struct {
 	MainPackages []string `json:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*BeginMigrationChangeResultRepositoryFindingTransport `json:"findings"`
+	// Selected versions that block design evaluation, when a committed Go module
+	// has them.
+	DependencyFloorBlock *BeginMigrationChangeResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+	// Older generation record that blocks design evaluation after dependency
+	// requirements are met.
+	GenerationUpdate *BeginMigrationChangeResultGenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 }
 
 // ValidateBeginMigrationChangeResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
@@ -3767,6 +3949,16 @@ func ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value *Begi
 			if err2 := ValidateBeginMigrationChangeResultRepositoryFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.DependencyFloorBlock != nil {
+		if err2 := ValidateBeginMigrationChangeResultDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.GenerationUpdate != nil {
+		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
 		}
 	}
 	return err
@@ -3865,8 +4057,8 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "prepare_generation_update" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return err
@@ -3877,8 +4069,8 @@ type BeginMigrationChangeResultWorkspaceNextActionTransport string
 
 // ValidateBeginMigrationChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultWorkspaceNextActionTransport(value BeginMigrationChangeResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "prepare_generation_update" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 	}
 	return err
 }
@@ -10290,8 +10482,8 @@ func ValidateGetBriefResultBriefWorkspaceActionTransport(value *GetBriefResultBr
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if value.Action != nil {
-		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "prepare_dependency_update" || string(*value.Action) == "prepare_generation_update" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return err
@@ -10337,6 +10529,33 @@ func ValidateGetBriefResultContinueDesignTransport(value *GetBriefResultContinue
 	return err
 }
 
+// GetBriefResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
+type GetBriefResultDependencyFloorBlockTransport struct {
+	// Dependencies below the floor, in the compiler's check order.
+	Modules []*GetBriefResultModuleFloorBlockTransport `json:"modules"`
+}
+
+// ValidateGetBriefResultDependencyFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultDependencyFloorBlockTransport(value *GetBriefResultDependencyFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Modules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("modules", "body"))
+	}
+	if len(value.Modules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.modules", value.Modules, len(value.Modules), 1, true))
+	}
+	for _, e := range value.Modules {
+		if e != nil {
+			if err2 := ValidateGetBriefResultModuleFloorBlockTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetBriefResultExistingServiceTransport stores JSON fields until they have been validated.
 type GetBriefResultExistingServiceTransport struct {
 	// Module-relative directory of the main package from the repository inspection.
@@ -10362,6 +10581,17 @@ func ValidateGetBriefResultExistingServiceTransport(value *GetBriefResultExistin
 	return err
 }
 
+// GetBriefResultGenerationUpdateCauseTransport stores JSON fields until they have been validated.
+type GetBriefResultGenerationUpdateCauseTransport string
+
+// ValidateGetBriefResultGenerationUpdateCauseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultGenerationUpdateCauseTransport(value GetBriefResultGenerationUpdateCauseTransport) (err error) {
+	if !(string(value) == "manifest" || string(value) == "inventory") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"manifest", "inventory"}))
+	}
+	return err
+}
+
 // GetBriefResultInitializeProjectTransport stores JSON fields until they have been validated.
 type GetBriefResultInitializeProjectTransport struct {
 }
@@ -10372,6 +10602,48 @@ func ValidateGetBriefResultInitializeProjectTransport(value *GetBriefResultIniti
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBriefResultModuleFloorBlockTransport stores JSON fields until they have been validated.
+type GetBriefResultModuleFloorBlockTransport struct {
+	// Dependency path the project uses.
+	Module *string `json:"module"`
+	// Effective Go version after applying any versioned replacement.
+	ResolvedVersion *string `json:"resolved_version"`
+	// Minimum version required by the running Highbay evaluator.
+	Floor *string `json:"floor"`
+}
+
+// ValidateGetBriefResultModuleFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultModuleFloorBlockTransport(value *GetBriefResultModuleFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Module == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module", "body"))
+	}
+	if value.ResolvedVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_version", "body"))
+	}
+	if value.Floor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("floor", "body"))
+	}
+	if value.Module != nil {
+		if utf8.RuneCountInString(*value.Module) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module", *value.Module, utf8.RuneCountInString(*value.Module), 1, true))
+		}
+	}
+	if value.ResolvedVersion != nil {
+		if utf8.RuneCountInString(*value.ResolvedVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_version", *value.ResolvedVersion, utf8.RuneCountInString(*value.ResolvedVersion), 1, true))
+		}
+	}
+	if value.Floor != nil {
+		if utf8.RuneCountInString(*value.Floor) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *value.Floor, utf8.RuneCountInString(*value.Floor), 1, true))
+		}
+	}
 	return err
 }
 
@@ -10542,8 +10814,8 @@ func ValidateGetBriefResultRepositoryFindingTransport(value *GetBriefResultRepos
 		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if value.Severity != nil {
@@ -10571,6 +10843,12 @@ type GetBriefResultRepositoryInspectionTransport struct {
 	MainPackages []string `json:"main_packages"`
 	// Observed findings that affect the next step, in inspection order.
 	Findings []*GetBriefResultRepositoryFindingTransport `json:"findings"`
+	// Selected versions that block design evaluation, when a committed Go module
+	// has them.
+	DependencyFloorBlock *GetBriefResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+	// Older generation record that blocks design evaluation after dependency
+	// requirements are met.
+	GenerationUpdate *GetBriefResultGenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 }
 
 // ValidateGetBriefResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
@@ -10611,6 +10889,16 @@ func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRe
 			if err2 := ValidateGetBriefResultRepositoryFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.DependencyFloorBlock != nil {
+		if err2 := ValidateGetBriefResultDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.GenerationUpdate != nil {
+		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
 		}
 	}
 	return err
@@ -10809,8 +11097,8 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 		}
 	}
 	if value.NextAction != nil {
-		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "prepare_dependency_update" || string(*value.NextAction) == "prepare_generation_update" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 		}
 	}
 	return err
@@ -10821,8 +11109,8 @@ type GetBriefResultWorkspaceNextActionTransport string
 
 // ValidateGetBriefResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultWorkspaceNextActionTransport(value GetBriefResultWorkspaceNextActionTransport) (err error) {
-	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "send_request") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "prepare_dependency_update" || string(value) == "prepare_generation_update" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
 	}
 	return err
 }
@@ -19432,6 +19720,33 @@ func ValidateGetStudioSnapshotResultDecisionSourceTransport(value *GetStudioSnap
 	return err
 }
 
+// GetStudioSnapshotResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultDependencyFloorBlockTransport struct {
+	// Dependencies below the floor, in the compiler's check order.
+	Modules []*GetStudioSnapshotResultModuleFloorBlockTransport `json:"modules"`
+}
+
+// ValidateGetStudioSnapshotResultDependencyFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultDependencyFloorBlockTransport(value *GetStudioSnapshotResultDependencyFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Modules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("modules", "body"))
+	}
+	if len(value.Modules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.modules", value.Modules, len(value.Modules), 1, true))
+	}
+	for _, e := range value.Modules {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultModuleFloorBlockTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultEmbeddedDesignChangeTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultEmbeddedDesignChangeTransport struct {
 	// Path relative to the project's Go module.
@@ -19509,6 +19824,59 @@ func ValidateGetStudioSnapshotResultEmbeddedDesignChangesTransport(value *GetStu
 	if value.Remaining != nil {
 		if *value.Remaining < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *value.Remaining, 0, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultGenerationUpdateCauseTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultGenerationUpdateCauseTransport string
+
+// ValidateGetStudioSnapshotResultGenerationUpdateCauseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultGenerationUpdateCauseTransport(value GetStudioSnapshotResultGenerationUpdateCauseTransport) (err error) {
+	if !(string(value) == "manifest" || string(value) == "inventory") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"manifest", "inventory"}))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultModuleFloorBlockTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultModuleFloorBlockTransport struct {
+	// Dependency path the project uses.
+	Module *string `json:"module"`
+	// Effective Go version after applying any versioned replacement.
+	ResolvedVersion *string `json:"resolved_version"`
+	// Minimum version required by the running Highbay evaluator.
+	Floor *string `json:"floor"`
+}
+
+// ValidateGetStudioSnapshotResultModuleFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultModuleFloorBlockTransport(value *GetStudioSnapshotResultModuleFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Module == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module", "body"))
+	}
+	if value.ResolvedVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_version", "body"))
+	}
+	if value.Floor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("floor", "body"))
+	}
+	if value.Module != nil {
+		if utf8.RuneCountInString(*value.Module) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module", *value.Module, utf8.RuneCountInString(*value.Module), 1, true))
+		}
+	}
+	if value.ResolvedVersion != nil {
+		if utf8.RuneCountInString(*value.ResolvedVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_version", *value.ResolvedVersion, utf8.RuneCountInString(*value.ResolvedVersion), 1, true))
+		}
+	}
+	if value.Floor != nil {
+		if utf8.RuneCountInString(*value.Floor) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *value.Floor, utf8.RuneCountInString(*value.Floor), 1, true))
 		}
 	}
 	return err
@@ -22285,6 +22653,12 @@ type GetStudioSnapshotResultTransport struct {
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `json:"head_verified"`
+	// Selected module versions that prevent Current design from being evaluated at
+	// head_commit.
+	DependencyFloorBlock *GetStudioSnapshotResultDependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
+	// Older generation record at head_commit that prevents Highbay from evaluating
+	// the design.
+	GenerationUpdate *GetStudioSnapshotResultGenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState *string `json:"refresh_state"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -22477,6 +22851,16 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DependencyFloorBlock != nil {
+		if err2 := ValidateGetStudioSnapshotResultDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.GenerationUpdate != nil {
+		if !(string(*value.GenerationUpdate) == "manifest" || string(*value.GenerationUpdate) == "inventory") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", string(*value.GenerationUpdate), []any{"manifest", "inventory"}))
+		}
+	}
 	if value.RefreshState != nil {
 		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
@@ -22665,6 +23049,86 @@ func ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value *GetTestR
 	return err
 }
 
+// GetTestRepairAssignmentResultDependencyFloorBlockTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultDependencyFloorBlockTransport struct {
+	// Dependencies below the floor, in the compiler's check order.
+	Modules []*GetTestRepairAssignmentResultModuleFloorBlockTransport `json:"modules"`
+}
+
+// ValidateGetTestRepairAssignmentResultDependencyFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultDependencyFloorBlockTransport(value *GetTestRepairAssignmentResultDependencyFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Modules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("modules", "body"))
+	}
+	if len(value.Modules) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.modules", value.Modules, len(value.Modules), 1, true))
+	}
+	for _, e := range value.Modules {
+		if e != nil {
+			if err2 := ValidateGetTestRepairAssignmentResultModuleFloorBlockTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultGenerationUpdateCauseTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultGenerationUpdateCauseTransport string
+
+// ValidateGetTestRepairAssignmentResultGenerationUpdateCauseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultGenerationUpdateCauseTransport(value GetTestRepairAssignmentResultGenerationUpdateCauseTransport) (err error) {
+	if !(string(value) == "manifest" || string(value) == "inventory") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"manifest", "inventory"}))
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultModuleFloorBlockTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultModuleFloorBlockTransport struct {
+	// Dependency path the project uses.
+	Module *string `json:"module"`
+	// Effective Go version after applying any versioned replacement.
+	ResolvedVersion *string `json:"resolved_version"`
+	// Minimum version required by the running Highbay evaluator.
+	Floor *string `json:"floor"`
+}
+
+// ValidateGetTestRepairAssignmentResultModuleFloorBlockTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultModuleFloorBlockTransport(value *GetTestRepairAssignmentResultModuleFloorBlockTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Module == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module", "body"))
+	}
+	if value.ResolvedVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_version", "body"))
+	}
+	if value.Floor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("floor", "body"))
+	}
+	if value.Module != nil {
+		if utf8.RuneCountInString(*value.Module) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.module", *value.Module, utf8.RuneCountInString(*value.Module), 1, true))
+		}
+	}
+	if value.ResolvedVersion != nil {
+		if utf8.RuneCountInString(*value.ResolvedVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_version", *value.ResolvedVersion, utf8.RuneCountInString(*value.ResolvedVersion), 1, true))
+		}
+	}
+	if value.Floor != nil {
+		if utf8.RuneCountInString(*value.Floor) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *value.Floor, utf8.RuneCountInString(*value.Floor), 1, true))
+		}
+	}
+	return err
+}
+
 // GetTestRepairAssignmentResultRepairCheckStatusTransport stores JSON fields until they have been validated.
 type GetTestRepairAssignmentResultRepairCheckStatusTransport struct {
 	// Identifier to pass to read_check_output.
@@ -22769,11 +23233,12 @@ type GetTestRepairAssignmentResultTransport struct {
 	Folder *string `json:"folder"`
 	// Local repair branch where the worker commits its changes.
 	Branch *string `json:"branch"`
-	// Failed starting-commit baseline. Its operation ID opens the captured Go
-	// output.
-	Baseline *GetTestRepairAssignmentResultBaselineCheckTransport `json:"baseline"`
 	// The latest check status for this worker.
 	Progress *GetTestRepairAssignmentResultTestRepairProgressTransport `json:"progress"`
+	// The compiler's output for the latest candidate when the design check failed.
+	DesignOutput *string `json:"design_output,omitempty"`
+	// The starting evidence the server observed for the repair.
+	Reason *GetTestRepairAssignmentResultRepairReasonTransport `json:"reason"`
 }
 
 // ValidateGetTestRepairAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -22787,21 +23252,45 @@ func ValidateGetTestRepairAssignmentResultTransport(value *GetTestRepairAssignme
 	if value.Branch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
 	}
-	if value.Baseline == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("baseline", "body"))
-	}
 	if value.Progress == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
 	}
-	if value.Baseline != nil {
-		if err2 := ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value.Baseline); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if value.Progress != nil {
 		if err2 := ValidateGetTestRepairAssignmentResultTestRepairProgressTransport(value.Progress); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.Reason != nil {
+
+		if err2 := value.Reason.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Reason.Kind()) {
+			case "failed_baseline":
+				actual, _ := value.Reason.AsFailedBaseline()
+				if actual != nil {
+					if err2 := ValidateGetTestRepairAssignmentResultBaselineCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dependency_floor":
+				actual, _ := value.Reason.AsDependencyFloor()
+				if actual != nil {
+					if err2 := ValidateGetTestRepairAssignmentResultDependencyFloorBlockTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "generation_outdated":
+				actual, _ := value.Reason.AsGenerationOutdated()
+				if !(string(actual) == "manifest" || string(actual) == "inventory") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", string(actual), []any{"manifest", "inventory"}))
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -49255,6 +49744,129 @@ func (u GetStudioSnapshotResultDecisionStandingTransport) MarshalJSON() ([]byte,
 	return json.Marshal(fields)
 }
 
+// GetTestRepairAssignmentResultRepairReasonTransport stores exactly one selected Goa OneOf branch.
+type GetTestRepairAssignmentResultRepairReasonTransport struct {
+	kind               GetTestRepairAssignmentResultRepairReasonTransportKind
+	FailedBaseline     *GetTestRepairAssignmentResultBaselineCheckTransport
+	DependencyFloor    *GetTestRepairAssignmentResultDependencyFloorBlockTransport
+	GenerationOutdated GetTestRepairAssignmentResultGenerationUpdateCauseTransport
+}
+
+// GetTestRepairAssignmentResultRepairReasonTransportKind identifies the selected branch of GetTestRepairAssignmentResultRepairReasonTransport.
+type GetTestRepairAssignmentResultRepairReasonTransportKind string
+
+const (
+	GetTestRepairAssignmentResultRepairReasonTransportKindFailedBaseline     GetTestRepairAssignmentResultRepairReasonTransportKind = "failed_baseline"
+	GetTestRepairAssignmentResultRepairReasonTransportKindDependencyFloor    GetTestRepairAssignmentResultRepairReasonTransportKind = "dependency_floor"
+	GetTestRepairAssignmentResultRepairReasonTransportKindGenerationOutdated GetTestRepairAssignmentResultRepairReasonTransportKind = "generation_outdated"
+)
+
+// Kind returns the selected branch.
+func (u GetTestRepairAssignmentResultRepairReasonTransport) Kind() GetTestRepairAssignmentResultRepairReasonTransportKind {
+	return u.kind
+}
+
+// NewGetTestRepairAssignmentResultRepairReasonTransportFailedBaseline creates GetTestRepairAssignmentResultRepairReasonTransport with its failed_baseline branch selected.
+func NewGetTestRepairAssignmentResultRepairReasonTransportFailedBaseline(value *GetTestRepairAssignmentResultBaselineCheckTransport) GetTestRepairAssignmentResultRepairReasonTransport {
+	return GetTestRepairAssignmentResultRepairReasonTransport{kind: GetTestRepairAssignmentResultRepairReasonTransportKindFailedBaseline, FailedBaseline: value}
+}
+
+// AsFailedBaseline returns the failed_baseline branch when it is selected.
+func (u GetTestRepairAssignmentResultRepairReasonTransport) AsFailedBaseline() (_ *GetTestRepairAssignmentResultBaselineCheckTransport, ok bool) {
+	if u.kind != GetTestRepairAssignmentResultRepairReasonTransportKindFailedBaseline {
+		return
+	}
+	return u.FailedBaseline, true
+}
+
+// SetFailedBaseline selects the failed_baseline branch.
+func (u *GetTestRepairAssignmentResultRepairReasonTransport) SetFailedBaseline(value *GetTestRepairAssignmentResultBaselineCheckTransport) {
+	u.kind = GetTestRepairAssignmentResultRepairReasonTransportKindFailedBaseline
+	u.FailedBaseline = value
+}
+
+// NewGetTestRepairAssignmentResultRepairReasonTransportDependencyFloor creates GetTestRepairAssignmentResultRepairReasonTransport with its dependency_floor branch selected.
+func NewGetTestRepairAssignmentResultRepairReasonTransportDependencyFloor(value *GetTestRepairAssignmentResultDependencyFloorBlockTransport) GetTestRepairAssignmentResultRepairReasonTransport {
+	return GetTestRepairAssignmentResultRepairReasonTransport{kind: GetTestRepairAssignmentResultRepairReasonTransportKindDependencyFloor, DependencyFloor: value}
+}
+
+// AsDependencyFloor returns the dependency_floor branch when it is selected.
+func (u GetTestRepairAssignmentResultRepairReasonTransport) AsDependencyFloor() (_ *GetTestRepairAssignmentResultDependencyFloorBlockTransport, ok bool) {
+	if u.kind != GetTestRepairAssignmentResultRepairReasonTransportKindDependencyFloor {
+		return
+	}
+	return u.DependencyFloor, true
+}
+
+// SetDependencyFloor selects the dependency_floor branch.
+func (u *GetTestRepairAssignmentResultRepairReasonTransport) SetDependencyFloor(value *GetTestRepairAssignmentResultDependencyFloorBlockTransport) {
+	u.kind = GetTestRepairAssignmentResultRepairReasonTransportKindDependencyFloor
+	u.DependencyFloor = value
+}
+
+// NewGetTestRepairAssignmentResultRepairReasonTransportGenerationOutdated creates GetTestRepairAssignmentResultRepairReasonTransport with its generation_outdated branch selected.
+func NewGetTestRepairAssignmentResultRepairReasonTransportGenerationOutdated(value GetTestRepairAssignmentResultGenerationUpdateCauseTransport) GetTestRepairAssignmentResultRepairReasonTransport {
+	return GetTestRepairAssignmentResultRepairReasonTransport{kind: GetTestRepairAssignmentResultRepairReasonTransportKindGenerationOutdated, GenerationOutdated: value}
+}
+
+// AsGenerationOutdated returns the generation_outdated branch when it is selected.
+func (u GetTestRepairAssignmentResultRepairReasonTransport) AsGenerationOutdated() (_ GetTestRepairAssignmentResultGenerationUpdateCauseTransport, ok bool) {
+	if u.kind != GetTestRepairAssignmentResultRepairReasonTransportKindGenerationOutdated {
+		return
+	}
+	return u.GenerationOutdated, true
+}
+
+// SetGenerationOutdated selects the generation_outdated branch.
+func (u *GetTestRepairAssignmentResultRepairReasonTransport) SetGenerationOutdated(value GetTestRepairAssignmentResultGenerationUpdateCauseTransport) {
+	u.kind = GetTestRepairAssignmentResultRepairReasonTransportKindGenerationOutdated
+	u.GenerationOutdated = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetTestRepairAssignmentResultRepairReasonTransport) Validate() error {
+	switch u.kind {
+	case GetTestRepairAssignmentResultRepairReasonTransportKindFailedBaseline:
+		if u.FailedBaseline == nil {
+			return goa.MissingFieldError("value", "GetTestRepairAssignmentResultRepairReasonTransport")
+		}
+		return nil
+	case GetTestRepairAssignmentResultRepairReasonTransportKindDependencyFloor:
+		if u.DependencyFloor == nil {
+			return goa.MissingFieldError("value", "GetTestRepairAssignmentResultRepairReasonTransport")
+		}
+		return nil
+	case GetTestRepairAssignmentResultRepairReasonTransportKindGenerationOutdated:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetTestRepairAssignmentResultRepairReasonTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetTestRepairAssignmentResultRepairReasonTransportKindFailedBaseline), string(GetTestRepairAssignmentResultRepairReasonTransportKindDependencyFloor), string(GetTestRepairAssignmentResultRepairReasonTransportKindGenerationOutdated)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetTestRepairAssignmentResultRepairReasonTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetTestRepairAssignmentResultRepairReasonTransportKindFailedBaseline:
+		value = u.FailedBaseline
+	case GetTestRepairAssignmentResultRepairReasonTransportKindDependencyFloor:
+		value = u.DependencyFloor
+	case GetTestRepairAssignmentResultRepairReasonTransportKindGenerationOutdated:
+		value = u.GenerationOutdated
+	default:
+		return nil, fmt.Errorf("unexpected GetTestRepairAssignmentResultRepairReasonTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetTestWriterAssignmentResultTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
 type GetTestWriterAssignmentResultTestWriterWorkTransport struct {
 	kind        GetTestWriterAssignmentResultTestWriterWorkTransportKind
@@ -57952,6 +58564,10 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 			ComparedWith:        &in.ComparedWith,
 			BaseCommit:          in.BaseCommit,
 		}
+		if in.GenerationUpdate != nil {
+			generationUpdate := GetStudioSnapshotResultGenerationUpdateCauseTransport(*in.GenerationUpdate)
+			body.GenerationUpdate = &generationUpdate
+		}
 		body.BasedOn = make([]*GetStudioSnapshotResultChangeRevisionTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
@@ -57970,6 +58586,9 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 		}
 		if in.RepositoryDocuments != nil {
 			body.RepositoryDocuments = encodeRepositoryDocumentCatalogToGetStudioSnapshotResultRepositoryDocumentCatalogTransport(in.RepositoryDocuments)
+		}
+		if in.DependencyFloorBlock != nil {
+			body.DependencyFloorBlock = encodeDependencyFloorBlockToGetStudioSnapshotResultDependencyFloorBlockTransport(in.DependencyFloorBlock)
 		}
 		body.Diagnostics = make([]*GetStudioSnapshotResultStudioDesignDiagnosticTransport, len(in.Diagnostics))
 		for i, val := range in.Diagnostics {
@@ -58122,11 +58741,40 @@ func EncodeGetTestRepairAssignmentResult(in *highbay.TestRepairAssignment) ([]by
 	var body *GetTestRepairAssignmentResultTransport
 	{
 		body = &GetTestRepairAssignmentResultTransport{
-			Folder: &in.Folder,
-			Branch: &in.Branch,
+			Folder:       &in.Folder,
+			Branch:       &in.Branch,
+			DesignOutput: in.DesignOutput,
 		}
-		body.Baseline = encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(in.Baseline)
 		body.Progress = encodeTestRepairProgressToGetTestRepairAssignmentResultTestRepairProgressTransport(in.Progress)
+		var reasonValue GetTestRepairAssignmentResultRepairReasonTransport
+		switch string(in.Reason.Kind()) {
+		case "failed_baseline":
+			actual, _ := in.Reason.AsFailedBaseline()
+			var obj *GetTestRepairAssignmentResultBaselineCheckTransport
+			if actual != nil {
+				obj = encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(actual)
+			}
+			u := reasonValue
+			u.SetFailedBaseline((*GetTestRepairAssignmentResultBaselineCheckTransport)(obj))
+			reasonValue = u
+		case "dependency_floor":
+			actual, _ := in.Reason.AsDependencyFloor()
+			var obj *GetTestRepairAssignmentResultDependencyFloorBlockTransport
+			if actual != nil {
+				obj = encodeDependencyFloorBlockToGetTestRepairAssignmentResultDependencyFloorBlockTransport(actual)
+			}
+			u := reasonValue
+			u.SetDependencyFloor((*GetTestRepairAssignmentResultDependencyFloorBlockTransport)(obj))
+			reasonValue = u
+		case "generation_outdated":
+			actual, _ := in.Reason.AsGenerationOutdated()
+			obj := GetTestRepairAssignmentResultGenerationUpdateCauseTransport(actual)
+
+			u := reasonValue
+			u.SetGenerationOutdated((GetTestRepairAssignmentResultGenerationUpdateCauseTransport)(obj))
+			reasonValue = u
+		}
+		body.Reason = &reasonValue
 	}
 	if err := ValidateGetTestRepairAssignmentResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GetTestRepairAssignmentResult JSON: %w", err)
@@ -65374,6 +66022,76 @@ func encodeDecisionSourceToRefreshStoryResultDecisionSourceTransport2(v *highbay
 	return res
 }
 
+func encodeDependencyFloorBlockToBeginChangeResultDependencyFloorBlockTransport(v *highbay.DependencyFloorBlock) *BeginChangeResultDependencyFloorBlockTransport {
+	res := &BeginChangeResultDependencyFloorBlockTransport{}
+	res.Modules = make([]*BeginChangeResultModuleFloorBlockTransport, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = encodeModuleFloorBlockToBeginChangeResultModuleFloorBlockTransport(val)
+	}
+
+	return res
+}
+
+func encodeDependencyFloorBlockToBeginMigrationChangeResultDependencyFloorBlockTransport(v *highbay.DependencyFloorBlock) *BeginMigrationChangeResultDependencyFloorBlockTransport {
+	res := &BeginMigrationChangeResultDependencyFloorBlockTransport{}
+	res.Modules = make([]*BeginMigrationChangeResultModuleFloorBlockTransport, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = encodeModuleFloorBlockToBeginMigrationChangeResultModuleFloorBlockTransport(val)
+	}
+
+	return res
+}
+
+func encodeDependencyFloorBlockToGetBriefResultDependencyFloorBlockTransport(v *highbay.DependencyFloorBlock) *GetBriefResultDependencyFloorBlockTransport {
+	res := &GetBriefResultDependencyFloorBlockTransport{}
+	res.Modules = make([]*GetBriefResultModuleFloorBlockTransport, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = encodeModuleFloorBlockToGetBriefResultModuleFloorBlockTransport(val)
+	}
+
+	return res
+}
+
+func encodeDependencyFloorBlockToGetStudioSnapshotResultDependencyFloorBlockTransport(v *highbay.DependencyFloorBlock) *GetStudioSnapshotResultDependencyFloorBlockTransport {
+	res := &GetStudioSnapshotResultDependencyFloorBlockTransport{}
+	res.Modules = make([]*GetStudioSnapshotResultModuleFloorBlockTransport, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = encodeModuleFloorBlockToGetStudioSnapshotResultModuleFloorBlockTransport(val)
+	}
+
+	return res
+}
+
+func encodeDependencyFloorBlockToGetTestRepairAssignmentResultDependencyFloorBlockTransport(v *highbay.DependencyFloorBlock) *GetTestRepairAssignmentResultDependencyFloorBlockTransport {
+	res := &GetTestRepairAssignmentResultDependencyFloorBlockTransport{}
+	res.Modules = make([]*GetTestRepairAssignmentResultModuleFloorBlockTransport, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = encodeModuleFloorBlockToGetTestRepairAssignmentResultModuleFloorBlockTransport(val)
+	}
+
+	return res
+}
+
 func encodeDesignAnswerToApproveMergeResultDesignAnswerTransport(v *highbay.DesignAnswer) *ApproveMergeResultDesignAnswerTransport {
 	res := &ApproveMergeResultDesignAnswerTransport{
 		DecisionKey:  &v.DecisionKey,
@@ -69390,6 +70108,56 @@ func encodeModelNoneToGetLiveTargetResultModelNoneTransport(v *highbay.ModelNone
 	return res
 }
 
+func encodeModuleFloorBlockToBeginChangeResultModuleFloorBlockTransport(v *highbay.ModuleFloorBlock) *BeginChangeResultModuleFloorBlockTransport {
+	res := &BeginChangeResultModuleFloorBlockTransport{
+		Module:          &v.Module,
+		ResolvedVersion: &v.ResolvedVersion,
+		Floor:           &v.Floor,
+	}
+
+	return res
+}
+
+func encodeModuleFloorBlockToBeginMigrationChangeResultModuleFloorBlockTransport(v *highbay.ModuleFloorBlock) *BeginMigrationChangeResultModuleFloorBlockTransport {
+	res := &BeginMigrationChangeResultModuleFloorBlockTransport{
+		Module:          &v.Module,
+		ResolvedVersion: &v.ResolvedVersion,
+		Floor:           &v.Floor,
+	}
+
+	return res
+}
+
+func encodeModuleFloorBlockToGetBriefResultModuleFloorBlockTransport(v *highbay.ModuleFloorBlock) *GetBriefResultModuleFloorBlockTransport {
+	res := &GetBriefResultModuleFloorBlockTransport{
+		Module:          &v.Module,
+		ResolvedVersion: &v.ResolvedVersion,
+		Floor:           &v.Floor,
+	}
+
+	return res
+}
+
+func encodeModuleFloorBlockToGetStudioSnapshotResultModuleFloorBlockTransport(v *highbay.ModuleFloorBlock) *GetStudioSnapshotResultModuleFloorBlockTransport {
+	res := &GetStudioSnapshotResultModuleFloorBlockTransport{
+		Module:          &v.Module,
+		ResolvedVersion: &v.ResolvedVersion,
+		Floor:           &v.Floor,
+	}
+
+	return res
+}
+
+func encodeModuleFloorBlockToGetTestRepairAssignmentResultModuleFloorBlockTransport(v *highbay.ModuleFloorBlock) *GetTestRepairAssignmentResultModuleFloorBlockTransport {
+	res := &GetTestRepairAssignmentResultModuleFloorBlockTransport{
+		Module:          &v.Module,
+		ResolvedVersion: &v.ResolvedVersion,
+		Floor:           &v.Floor,
+	}
+
+	return res
+}
+
 func encodeNewServiceToGetBriefResultNewServiceTransport(v *highbay.NewService) *GetBriefResultNewServiceTransport {
 	res := &GetBriefResultNewServiceTransport{}
 
@@ -73321,6 +74089,10 @@ func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(
 		commit := BeginChangeResultRepositoryCommitTransport(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := BeginChangeResultGenerationUpdateCauseTransport(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -73332,6 +74104,9 @@ func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(
 			continue
 		}
 		res.Findings[i] = encodeRepositoryFindingToBeginChangeResultRepositoryFindingTransport(val)
+	}
+	if v.DependencyFloorBlock != nil {
+		res.DependencyFloorBlock = encodeDependencyFloorBlockToBeginChangeResultDependencyFloorBlockTransport(v.DependencyFloorBlock)
 	}
 
 	return res
@@ -73348,6 +74123,10 @@ func encodeRepositoryInspectionToBeginMigrationChangeResultRepositoryInspectionT
 		commit := BeginMigrationChangeResultRepositoryCommitTransport(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := BeginMigrationChangeResultGenerationUpdateCauseTransport(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -73359,6 +74138,9 @@ func encodeRepositoryInspectionToBeginMigrationChangeResultRepositoryInspectionT
 			continue
 		}
 		res.Findings[i] = encodeRepositoryFindingToBeginMigrationChangeResultRepositoryFindingTransport(val)
+	}
+	if v.DependencyFloorBlock != nil {
+		res.DependencyFloorBlock = encodeDependencyFloorBlockToBeginMigrationChangeResultDependencyFloorBlockTransport(v.DependencyFloorBlock)
 	}
 
 	return res
@@ -73375,6 +74157,10 @@ func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *
 		commit := GetBriefResultRepositoryCommitTransport(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := GetBriefResultGenerationUpdateCauseTransport(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -73386,6 +74172,9 @@ func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *
 			continue
 		}
 		res.Findings[i] = encodeRepositoryFindingToGetBriefResultRepositoryFindingTransport(val)
+	}
+	if v.DependencyFloorBlock != nil {
+		res.DependencyFloorBlock = encodeDependencyFloorBlockToGetBriefResultDependencyFloorBlockTransport(v.DependencyFloorBlock)
 	}
 
 	return res

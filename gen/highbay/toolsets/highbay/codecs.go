@@ -5769,6 +5769,41 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Observed evidence and what the owner can do.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block")},
+		JSONType:    "object",
+		Description: "Selected versions that block design evaluation, when a committed Go module has them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
+		JSONType:    "array",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
+		JSONType:    "string",
+		Description: "Dependency path the project uses.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("resolved_version")},
+		JSONType:    "string",
+		Description: "Effective Go version after applying any versioned replacement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
+		JSONType:    "string",
+		Description: "Minimum version required by the running Highbay evaluator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -6034,6 +6069,41 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("detail")},
 		JSONType:    "string",
 		Description: "Observed evidence and what the owner can do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block")},
+		JSONType:    "object",
+		Description: "Selected versions that block design evaluation, when a committed Go module has them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
+		JSONType:    "array",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
+		JSONType:    "string",
+		Description: "Dependency path the project uses.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("resolved_version")},
+		JSONType:    "string",
+		Description: "Effective Go version after applying any versioned replacement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
+		JSONType:    "string",
+		Description: "Minimum version required by the running Highbay evaluator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -13633,6 +13703,41 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("detail")},
 		JSONType:    "string",
 		Description: "Observed evidence and what the owner can do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block")},
+		JSONType:    "object",
+		Description: "Selected versions that block design evaluation, when a committed Go module has them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
+		JSONType:    "array",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
+		JSONType:    "string",
+		Description: "Dependency path the project uses.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("resolved_version")},
+		JSONType:    "string",
+		Description: "Effective Go version after applying any versioned replacement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
+		JSONType:    "string",
+		Description: "Minimum version required by the running Highbay evaluator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -31488,6 +31593,41 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block")},
+		JSONType:    "object",
+		Description: "Selected module versions that prevent Current design from being evaluated at head_commit.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules")},
+		JSONType:    "array",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
+		JSONType:    "string",
+		Description: "Dependency path the project uses.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("resolved_version")},
+		JSONType:    "string",
+		Description: "Effective Go version after applying any versioned replacement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
+		JSONType:    "string",
+		Description: "Minimum version required by the running Highbay evaluator.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("generation_update")},
+		JSONType:    "string",
+		Description: "Older generation record at head_commit that prevents Highbay from evaluating the design.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
 		JSONType:    "string",
 		Description: "Latest system design evaluation state.",
@@ -36726,7 +36866,7 @@ var getTestRepairAssignmentPayloadFields = []tools.FieldMetadata{
 var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The isolated working copy, failed baseline, and check progress of the repair assigned to this worker.",
+		Description: "The isolated working copy, starting evidence, and check progress of the repair assigned to this worker.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("folder")},
@@ -36737,36 +36877,6 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
 		JSONType:    "string",
 		Description: "Local repair branch where the worker commits its changes.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("baseline")},
-		JSONType:    "object",
-		Description: "Failed starting-commit baseline. Its operation ID opens the captured Go output.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("op_id")},
-		JSONType:    "string",
-		Description: "Server-issued operation ID. Use it to open the check's recorded output.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Exact commit of the files used by the test runner.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("module_path")},
-		JSONType:    "string",
-		Description: "Import path of the selected Go module at that commit.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("state")},
-		JSONType:    "string",
-		Description: "Progress or outcome of the selected module's check.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("baseline"), tools.FixedField("message")},
-		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("progress")},
@@ -36822,6 +36932,168 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("progress"), tools.FixedField("original_test_proof"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Brief outcome or recovery instruction, when the check has stopped.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_output")},
+		JSONType:    "string",
+		Description: "The compiler's output for the latest candidate when the design check failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason")},
+		JSONType:    "object",
+		Description: "The starting evidence the server observed for the repair.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"failed_baseline",
+			"dependency_floor",
+			"generation_outdated",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Failed baseline whose original tests the repair must check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "failed_baseline",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Server-issued operation ID. Use it to open the check's recorded output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "failed_baseline",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Exact commit of the files used by the test runner.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "failed_baseline",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("module_path")},
+		JSONType:    "string",
+		Description: "Import path of the selected Go module at that commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "failed_baseline",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Progress or outcome of the selected module's check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "failed_baseline",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Result or recovery instructions after the operation ends.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "failed_baseline",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Resolved dependencies that the repair must raise before Highbay can evaluate the design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "dependency_floor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules")},
+		JSONType:    "array",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "dependency_floor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Dependencies below the floor, in the compiler's check order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "dependency_floor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("module")},
+		JSONType:    "string",
+		Description: "Dependency path the project uses.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "dependency_floor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("resolved_version")},
+		JSONType:    "string",
+		Description: "Effective Go version after applying any versioned replacement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "dependency_floor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
+		JSONType:    "string",
+		Description: "Minimum version required by the running Highbay evaluator.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "dependency_floor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Older published generation record that Highbay will replace when it prepares the checked update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "generation_outdated",
+			},
+		},
 	},
 }
 var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
@@ -66545,6 +66817,10 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		ComparedWith:        &in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
 	}
+	if in.GenerationUpdate != nil {
+		generationUpdate := toolhttp.GenerationUpdateCauseTransport(*in.GenerationUpdate)
+		out.GenerationUpdate = &generationUpdate
+	}
 	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
 	for i, val := range in.BasedOn {
 		if val == nil {
@@ -66563,6 +66839,9 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 	}
 	if in.RepositoryDocuments != nil {
 		out.RepositoryDocuments = encodeRepositoryDocumentCatalogToRepositoryDocumentCatalogTransport(in.RepositoryDocuments)
+	}
+	if in.DependencyFloorBlock != nil {
+		out.DependencyFloorBlock = encodeDependencyFloorBlockToDependencyFloorBlockTransport(in.DependencyFloorBlock)
 	}
 	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticTransport, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
@@ -66738,6 +67017,10 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		ComparedWith:        *in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
 	}
+	if in.GenerationUpdate != nil {
+		generationUpdate := GenerationUpdateCause(*in.GenerationUpdate)
+		out.GenerationUpdate = &generationUpdate
+	}
 	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
 	for i, val := range in.BasedOn {
 		if val == nil {
@@ -66756,6 +67039,9 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 	}
 	if in.RepositoryDocuments != nil {
 		out.RepositoryDocuments = decodeRepositoryDocumentCatalogTransportToRepositoryDocumentCatalog(in.RepositoryDocuments)
+	}
+	if in.DependencyFloorBlock != nil {
+		out.DependencyFloorBlock = decodeDependencyFloorBlockTransportToDependencyFloorBlock(in.DependencyFloorBlock)
 	}
 	out.Diagnostics = make([]*StudioDesignDiagnostic, len(in.Diagnostics))
 	for i, val := range in.Diagnostics {
@@ -66936,11 +67222,40 @@ func MarshalGetTestRepairAssignmentResult(v *GetTestRepairAssignmentResult) ([]b
 	_ = in
 	var out *toolhttp.GetTestRepairAssignmentResultTransport
 	out = &toolhttp.GetTestRepairAssignmentResultTransport{
-		Folder: &in.Folder,
-		Branch: &in.Branch,
+		Folder:       &in.Folder,
+		Branch:       &in.Branch,
+		DesignOutput: in.DesignOutput,
 	}
-	out.Baseline = encodeBaselineCheckToBaselineCheckTransport(in.Baseline)
 	out.Progress = encodeTestRepairProgressToTestRepairProgressTransport(in.Progress)
+	var reasonValue toolhttp.RepairReason
+	switch string(in.Reason.Kind()) {
+	case "failed_baseline":
+		actual, _ := in.Reason.AsFailedBaseline()
+		var obj *toolhttp.BaselineCheckTransport
+		if actual != nil {
+			obj = encodeBaselineCheckToBaselineCheckTransport(actual)
+		}
+		u := reasonValue
+		u.SetFailedBaseline((*toolhttp.BaselineCheckTransport)(obj))
+		reasonValue = u
+	case "dependency_floor":
+		actual, _ := in.Reason.AsDependencyFloor()
+		var obj *toolhttp.DependencyFloorBlockTransport
+		if actual != nil {
+			obj = encodeDependencyFloorBlockToDependencyFloorBlockTransport(actual)
+		}
+		u := reasonValue
+		u.SetDependencyFloor((*toolhttp.DependencyFloorBlockTransport)(obj))
+		reasonValue = u
+	case "generation_outdated":
+		actual, _ := in.Reason.AsGenerationOutdated()
+		obj := toolhttp.GenerationUpdateCauseTransport(actual)
+
+		u := reasonValue
+		u.SetGenerationOutdated((toolhttp.GenerationUpdateCauseTransport)(obj))
+		reasonValue = u
+	}
+	out.Reason = &reasonValue
 	return json.Marshal(out)
 }
 
@@ -66965,11 +67280,38 @@ func UnmarshalGetTestRepairAssignmentResult(data []byte) (*GetTestRepairAssignme
 	_ = in
 	var out *GetTestRepairAssignmentResult
 	out = &GetTestRepairAssignmentResult{
-		Folder: *in.Folder,
-		Branch: *in.Branch,
+		Folder:       *in.Folder,
+		Branch:       *in.Branch,
+		DesignOutput: in.DesignOutput,
 	}
-	out.Baseline = decodeBaselineCheckTransportToBaselineCheck(in.Baseline)
 	out.Progress = decodeTestRepairProgressTransportToTestRepairProgress(in.Progress)
+	switch string(in.Reason.Kind()) {
+	case "failed_baseline":
+		actual, _ := in.Reason.AsFailedBaseline()
+		var obj *BaselineCheck
+		if actual != nil {
+			obj = decodeBaselineCheckTransportToBaselineCheck(actual)
+		}
+		u := out.Reason
+		u.SetFailedBaseline((*BaselineCheck)(obj))
+		out.Reason = u
+	case "dependency_floor":
+		actual, _ := in.Reason.AsDependencyFloor()
+		var obj *DependencyFloorBlock
+		if actual != nil {
+			obj = decodeDependencyFloorBlockTransportToDependencyFloorBlock(actual)
+		}
+		u := out.Reason
+		u.SetDependencyFloor((*DependencyFloorBlock)(obj))
+		out.Reason = u
+	case "generation_outdated":
+		actual, _ := in.Reason.AsGenerationOutdated()
+		obj := GenerationUpdateCause(actual)
+
+		u := out.Reason
+		u.SetGenerationOutdated((GenerationUpdateCause)(obj))
+		out.Reason = u
+	}
 	return out, nil
 }
 
@@ -82980,6 +83322,13 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
+		case "dependency_floor_block":
+			if err := validateBeginChangeResultDependencyFloorBlockTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected versions that block design evaluation, when a committed Go module has them.",
+			); err != nil {
+				return err
+			}
 		case "dirty":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -82991,6 +83340,13 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			if err := validateBeginChangeResultRepositoryInspectionTransportFindingsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Observed findings that affect the next step, in inspection order.",
+			); err != nil {
+				return err
+			}
+		case "generation_update":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Older generation record that blocks design evaluation after dependency requirements are met.",
 			); err != nil {
 				return err
 			}
@@ -83019,11 +83375,125 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			return unknownJSONFieldError(path, key, []string{
 				"class",
 				"commit",
+				"dependency_floor_block",
 				"dirty",
 				"findings",
+				"generation_update",
 				"main_packages",
 				"module_path",
 				"source",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultDependencyFloorBlockTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultDependencyFloorBlockTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "modules":
+			if err := validateBeginChangeResultDependencyFloorBlockTransportModulesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Dependencies below the floor, in the compiler's check order.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"modules",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultDependencyFloorBlockTransportModulesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultDependencyFloorBlockTransportModulesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBeginChangeResultModuleFloorBlockTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultModuleFloorBlockTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultModuleFloorBlockTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "floor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Minimum version required by the running Highbay evaluator.",
+			); err != nil {
+				return err
+			}
+		case "module":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Dependency path the project uses.",
+			); err != nil {
+				return err
+			}
+		case "resolved_version":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Effective Go version after applying any versioned replacement.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"floor",
+				"module",
+				"resolved_version",
 			})
 		}
 	}
@@ -84349,17 +84819,17 @@ func validateGetTestRepairAssignmentResultJSONValue(path string, value any, desc
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "baseline":
-			if err := validateBeginChangeResultBaselineCheckTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Failed starting-commit baseline. Its operation ID opens the captured Go output.",
-			); err != nil {
-				return err
-			}
 		case "branch":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Local repair branch where the worker commits its changes.",
+			); err != nil {
+				return err
+			}
+		case "design_output":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The compiler's output for the latest candidate when the design check failed.",
 			); err != nil {
 				return err
 			}
@@ -84377,12 +84847,20 @@ func validateGetTestRepairAssignmentResultJSONValue(path string, value any, desc
 			); err != nil {
 				return err
 			}
+		case "reason":
+			if err := validateGetTestRepairAssignmentResultRootReasonJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The starting evidence the server observed for the repair.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"baseline",
 				"branch",
+				"design_output",
 				"folder",
 				"progress",
+				"reason",
 			})
 		}
 	}
@@ -84499,6 +84977,45 @@ func validateGetTestRepairAssignmentResultRepairCheckStatusTransportJSONValue(pa
 		}
 	}
 	return nil
+}
+
+// validateGetTestRepairAssignmentResultRootReasonJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetTestRepairAssignmentResultRootReasonJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"failed_baseline", "dependency_floor", "generation_outdated"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "failed_baseline":
+		return validateBeginChangeResultBaselineCheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Failed baseline whose original tests the repair must check.")
+	case "dependency_floor":
+		return validateBeginChangeResultDependencyFloorBlockTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
+	case "generation_outdated":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Older published generation record that Highbay will replace when it prepares the checked update.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"failed_baseline", "dependency_floor", "generation_outdated"})
+	}
 }
 
 // validateGetBuildResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -90056,6 +90573,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "dependency_floor_block":
+			if err := validateBeginChangeResultDependencyFloorBlockTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected module versions that prevent Current design from being evaluated at head_commit.",
+			); err != nil {
+				return err
+			}
 		case "design_docs":
 			if err := validateGetStudioSnapshotResultStudioDesignDocsTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -90081,6 +90605,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			if err := validateGetStudioSnapshotResultRootFlowsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared causal Flows.",
+			); err != nil {
+				return err
+			}
+		case "generation_update":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Older generation record at head_commit that prevents Highbay from evaluating the design.",
 			); err != nil {
 				return err
 			}
@@ -90239,10 +90770,12 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"decision_removals",
 				"decisions",
 				"defects_to_recheck",
+				"dependency_floor_block",
 				"design_docs",
 				"diagnostics",
 				"embedded_design_changes",
 				"flows",
+				"generation_update",
 				"head_commit",
 				"head_verified",
 				"layout_json",
@@ -97720,6 +98253,10 @@ func decodeRepositoryInspectionTransportToRepositoryInspection(v *toolhttp.Repos
 		commit := RepositoryCommit(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := GenerationUpdateCause(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -97732,6 +98269,9 @@ func decodeRepositoryInspectionTransportToRepositoryInspection(v *toolhttp.Repos
 		}
 		res.Findings[i] = decodeRepositoryFindingTransportToRepositoryFinding(val)
 	}
+	if v.DependencyFloorBlock != nil {
+		res.DependencyFloorBlock = decodeDependencyFloorBlockTransportToDependencyFloorBlock(v.DependencyFloorBlock)
+	}
 
 	return res
 }
@@ -97741,6 +98281,28 @@ func decodeRepositoryFindingTransportToRepositoryFinding(v *toolhttp.RepositoryF
 		Severity: *v.Severity,
 		Title:    *v.Title,
 		Detail:   *v.Detail,
+	}
+
+	return res
+}
+func decodeDependencyFloorBlockTransportToDependencyFloorBlock(v *toolhttp.DependencyFloorBlockTransport) *DependencyFloorBlock {
+	res := &DependencyFloorBlock{}
+	res.Modules = make([]*ModuleFloorBlock, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = decodeModuleFloorBlockTransportToModuleFloorBlock(val)
+	}
+
+	return res
+}
+func decodeModuleFloorBlockTransportToModuleFloorBlock(v *toolhttp.ModuleFloorBlockTransport) *ModuleFloorBlock {
+	res := &ModuleFloorBlock{
+		Module:          *v.Module,
+		ResolvedVersion: *v.ResolvedVersion,
+		Floor:           *v.Floor,
 	}
 
 	return res
@@ -97866,6 +98428,10 @@ func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInsp
 		commit := toolhttp.RepositoryCommitTransport(*v.Commit)
 		res.Commit = &commit
 	}
+	if v.GenerationUpdate != nil {
+		generationUpdate := toolhttp.GenerationUpdateCauseTransport(*v.GenerationUpdate)
+		res.GenerationUpdate = &generationUpdate
+	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -97878,6 +98444,9 @@ func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInsp
 		}
 		res.Findings[i] = encodeRepositoryFindingToRepositoryFindingTransport(val)
 	}
+	if v.DependencyFloorBlock != nil {
+		res.DependencyFloorBlock = encodeDependencyFloorBlockToDependencyFloorBlockTransport(v.DependencyFloorBlock)
+	}
 
 	return res
 }
@@ -97887,6 +98456,28 @@ func encodeRepositoryFindingToRepositoryFindingTransport(v *RepositoryFinding) *
 		Severity: &v.Severity,
 		Title:    &v.Title,
 		Detail:   &v.Detail,
+	}
+
+	return res
+}
+func encodeDependencyFloorBlockToDependencyFloorBlockTransport(v *DependencyFloorBlock) *toolhttp.DependencyFloorBlockTransport {
+	res := &toolhttp.DependencyFloorBlockTransport{}
+	res.Modules = make([]*toolhttp.ModuleFloorBlockTransport, len(v.Modules))
+	for i, val := range v.Modules {
+		if val == nil {
+			res.Modules[i] = nil
+			continue
+		}
+		res.Modules[i] = encodeModuleFloorBlockToModuleFloorBlockTransport(val)
+	}
+
+	return res
+}
+func encodeModuleFloorBlockToModuleFloorBlockTransport(v *ModuleFloorBlock) *toolhttp.ModuleFloorBlockTransport {
+	res := &toolhttp.ModuleFloorBlockTransport{
+		Module:          &v.Module,
+		ResolvedVersion: &v.ResolvedVersion,
+		Floor:           &v.Floor,
 	}
 
 	return res

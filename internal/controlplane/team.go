@@ -13,8 +13,7 @@ import (
 )
 
 type (
-	// Team is the project server's sole in-memory team owner. Authorization belongs
-	// to the control plane's generated endpoint policy, never these internal calls.
+	// Team owns the project's in-memory team. Generated endpoint policy owns authorization.
 	// BindAssignments installs the owner's read-only assignment reader before the
 	// server listens. Supervise returns nil when either of its owning lifetimes
 	// ends; a non-nil error means unexpected failure and permits a bounded retry.
@@ -85,10 +84,12 @@ type (
 		DismissPersonQuestion(context.Context, string) error
 		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
 		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
+		// WakeAfterGenerationUpdate delivers the exact landed project update to the Architect.
+		WakeAfterGenerationUpdate(context.Context, genhighbay.RepositoryCommit, genhighbay.ChangeRevision) error
 		// WakeRepositoryMigration asks the Architect to frame a separate migration.
 		WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
-		StartTestRepairWorker(ctx context.Context, handle, folder string) error
+		StartTestRepairWorker(ctx context.Context, handle, folder string, reason genhighbay.RepairReasonKind) error
 		// RepositoryWorkerNeedsResume observes whether an exact repair or cleanup worker stopped.
 		RepositoryWorkerNeedsResume(kind CallerKind, handle string) bool
 		// StopTestRepairWorker removes only the terminal and credential for this repair.

@@ -91421,8 +91421,8 @@ return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !==
 function designChecked(snapshot) {
 return snapshot.stale || snapshot.refresh_state === "succeeded" || snapshot.refresh_state === "succeeded_with_diagnostics";
 }
-function dependencyUpdateNeeded(snapshot) {
-return !1;
+function designUpdateNeeded(snapshot) {
+return snapshot.dependency_floor_block !== void 0 || snapshot.generation_update !== void 0;
 }
 function generationUpgradeDiagnostic(snapshot) {
 return snapshot.diagnostics.find((diagnostic) => diagnostic.code === "generation_outdated");
@@ -91460,7 +91460,7 @@ return name !== void 0 ? "A design document links to a section of ".concat(name,
 case "compile_error":
 return "The design's Goa source doesn't compile.";
 case "generation_outdated":
-return "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.";
+return "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.";
 default:
 return unknownCheckSentence;
 }
@@ -103686,6 +103686,21 @@ type: "string"
 },
 additionalProperties: !1
 },
+DependencyFloorBlock: {
+type: "object",
+required: [
+"modules"
+],
+properties: {
+modules: {
+type: "array",
+items: {
+$ref: "#/$defs/ModuleFloorBlock"
+}
+}
+},
+additionalProperties: !1
+},
 DesignAnswer: {
 type: "object",
 required: [
@@ -105483,6 +105498,26 @@ additionalProperties: !1
 },
 additionalProperties: !1
 },
+ModuleFloorBlock: {
+type: "object",
+required: [
+"module",
+"resolved_version",
+"floor"
+],
+properties: {
+floor: {
+type: "string"
+},
+module: {
+type: "string"
+},
+resolved_version: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 NewService: {
 type: "object",
 additionalProperties: !1
@@ -106087,6 +106122,9 @@ $ref: "#/$defs/RepairFileChange"
 commit: {
 type: "string"
 },
+design_check: {
+$ref: "#/$defs/RepairDesignCheck"
+},
 original_test_proof: {
 $ref: "#/$defs/RepairCheck"
 }
@@ -106134,6 +106172,33 @@ enum: [
 },
 additionalProperties: !1
 },
+RepairDesignCheck: {
+type: "object",
+required: [
+"state",
+"message",
+"example_locations"
+],
+properties: {
+example_locations: {
+type: "array",
+items: {
+$ref: "#/$defs/RepairExampleLocation"
+}
+},
+message: {
+type: "string"
+},
+state: {
+type: "string",
+enum: [
+"passed",
+"failed"
+]
+}
+},
+additionalProperties: !1
+},
 RepairDiffPage: {
 type: "object",
 required: [
@@ -106149,6 +106214,32 @@ type: "string"
 },
 text: {
 type: "string"
+}
+},
+additionalProperties: !1
+},
+RepairExampleLocation: {
+type: "object",
+required: [
+"declaration",
+"file",
+"line",
+"error_count"
+],
+properties: {
+declaration: {
+type: "string"
+},
+error_count: {
+type: "integer",
+minimum: 1
+},
+file: {
+type: "string"
+},
+line: {
+type: "integer",
+minimum: 1
 }
 },
 additionalProperties: !1
@@ -106238,7 +106329,8 @@ enum: [
 "unreadable_go_mod",
 "missing_go_mod",
 "unreadable_go_file",
-"scan_incomplete"
+"scan_incomplete",
+"dependency_resolution"
 ]
 },
 detail: {
@@ -106282,6 +106374,9 @@ enum: [
 commit: {
 type: "string"
 },
+dependency_floor_block: {
+$ref: "#/$defs/DependencyFloorBlock"
+},
 dirty: {
 type: "boolean"
 },
@@ -106290,6 +106385,13 @@ type: "array",
 items: {
 $ref: "#/$defs/RepositoryFinding"
 }
+},
+generation_update: {
+type: "string",
+enum: [
+"manifest",
+"inventory"
+]
 },
 main_packages: {
 type: "array",
@@ -109257,6 +109359,9 @@ items: {
 type: "string"
 }
 },
+dependency_floor_block: {
+$ref: "#/$defs/DependencyFloorBlock"
+},
 design_docs: {
 $ref: "#/$defs/StudioDesignDocs"
 },
@@ -109274,6 +109379,13 @@ type: "array",
 items: {
 $ref: "#/$defs/StudioFlow"
 }
+},
+generation_update: {
+type: "string",
+enum: [
+"manifest",
+"inventory"
+]
 },
 head_commit: {
 type: "string"
@@ -110442,7 +110554,8 @@ required: [
 "target_branch",
 "state",
 "worker_action",
-"approval"
+"approval",
+"reason"
 ],
 properties: {
 approval: {
@@ -110496,6 +110609,72 @@ $ref: "#/$defs/RepairCandidate"
 },
 message: {
 type: "string"
+},
+reason: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"failed_baseline"
+]
+},
+value: {
+$ref: "#/$defs/BaselineCheck"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"dependency_floor"
+]
+},
+value: {
+$ref: "#/$defs/DependencyFloorBlock"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"generation_outdated"
+]
+},
+value: {
+type: "string",
+enum: [
+"manifest",
+"inventory"
+]
+}
+},
+additionalProperties: !1
+}
+]
 },
 repair_id: {
 type: "string"
@@ -112323,6 +112502,8 @@ enum: [
 "run_baseline",
 "wait_for_baseline",
 "fix_tests",
+"prepare_dependency_update",
+"prepare_generation_update",
 "send_request"
 ]
 },
@@ -114091,7 +114272,7 @@ function isActiveTestRepair(repair) {
 return repair !== void 0 && repair.state !== "merged" && repair.state !== "discarded";
 }
 function canStartTestRepair(adoption, repair) {
-return adoption === void 0 || adoption.repository.commit === void 0 || adoption.next_action !== "fix_tests" ? !1 : !isActiveTestRepair(repair);
+return adoption === void 0 || adoption.repository.commit === void 0 || adoption.next_action !== "fix_tests" && adoption.next_action !== "prepare_dependency_update" && adoption.next_action !== "prepare_generation_update" ? !1 : !isActiveTestRepair(repair);
 }
 function canDiscardTestRepair(repair) {
 return repair.state !== "merging" && repair.state !== "merged" && repair.state !== "discarding" && repair.state !== "discarded";
@@ -114126,7 +114307,7 @@ let hasTestChanges = candidate.changed_files.some((file2) => file2.category === 
 return hasTestChanges && diverged ? "I reviewed the diff, the changed tests and fixtures, and why the original tests did not pass." : hasTestChanges ? "I reviewed the diff and the changed tests and fixtures." : "I reviewed the diff and why the original tests did not pass.";
 }
 function repairStatusSummary(repair) {
-let baseShort = shortCommit(repair.base_commit) ?? repair.base_commit, candidateShort = shortCommit(repair.candidate?.commit);
+let dependencyUpdate = repair.reason.type !== "failed_baseline", baseShort = shortCommit(repair.base_commit) ?? repair.base_commit, candidateShort = shortCommit(repair.candidate?.commit);
 switch (repair.state) {
 case "preparing":
 return {
@@ -114135,33 +114316,33 @@ badgeLabel: "Preparing",
 detail: "Creating an isolated worktree and branch from commit ".concat(baseShort, " on ").concat(repair.target_branch, " without changing your working tree.")
 };
 case "working":
-return repair.worker_action !== "none" ? {
+return repair.worker_action !== "none" ? repair.reason.type === "generation_outdated" ? { badgeVariant: "warning", badgeLabel: "Check failed", detail: "Review the check results. Retry the update or discard it." } : {
 badgeVariant: "warning",
 badgeLabel: "Worker stopped",
 detail: repair.message ?? "The repair worker stopped before finishing. Resume repair to continue from the isolated worktree, or discard it to clean up."
 } : {
 badgeVariant: "accent",
-badgeLabel: "Fixing tests",
-detail: repair.message ?? "The repair worker is fixing the failing tests on an isolated branch from commit ".concat(baseShort, " on ").concat(repair.target_branch, ".")
+badgeLabel: dependencyUpdate ? "Preparing update" : "Fixing tests",
+detail: repair.message ?? (dependencyUpdate ? "The Architect is preparing the dependency update on an isolated branch." : "The repair worker is fixing the failing tests on an isolated branch from commit ".concat(baseShort, " on ").concat(repair.target_branch, "."))
 };
 case "checking":
 return {
 badgeVariant: "accent",
 badgeLabel: "Checking fix",
-detail: repair.candidate?.original_test_proof?.state === "running" ? "Candidate tests passed on commit ".concat(candidateShort ?? "latest", ". Now running the starting commit\u2019s unmodified tests and fixtures against the fix.") : "Running candidate tests on isolated commit ".concat(candidateShort ?? "latest", " and capturing the full diff.")
+detail: repair.candidate?.original_test_proof?.state === "running" ? "Candidate tests passed on commit ".concat(candidateShort ?? "latest", ". Now running the starting commit\u2019s unmodified tests and fixtures against the fix.") : dependencyUpdate ? "Checking the design, generated files, and candidate tests on commit ".concat(candidateShort ?? "latest", ".") : "Running candidate tests on isolated commit ".concat(candidateShort ?? "latest", " and capturing the full diff.")
 };
 case "ready_for_approval":
 return repair.approval.type === "available" ? {
 badgeVariant: "success",
 badgeLabel: "Ready to review",
-detail: "Review the candidate diff and both test results before merging commit ".concat(candidateShort ?? "", " onto ").concat(repair.target_branch, ".")
+detail: "Review the candidate diff and ".concat(dependencyUpdate ? "its design and test results" : "both test results", " before merging commit ").concat(candidateShort ?? "", " onto ").concat(repair.target_branch, ".")
 } : {
 badgeVariant: "warning",
 badgeLabel: "Cannot approve",
 detail: "Candidate commit ".concat(candidateShort ?? "", " was checked, but it cannot be merged onto ").concat(repair.target_branch, " right now.")
 };
 case "merging":
-return {
+return repair.approval.type === "available" && repair.message !== void 0 ? { badgeVariant: "warning", badgeLabel: "Update applied", detail: repair.message } : {
 badgeVariant: "accent",
 badgeLabel: "Merging fix",
 detail: "Fast-forwarding ".concat(repair.target_branch, " to commit ").concat(candidateShort ?? "", " and recording its passing baseline.")
@@ -114176,7 +114357,7 @@ case "interrupted":
 return {
 badgeVariant: "warning",
 badgeLabel: "Interrupted",
-detail: repair.message ?? "The server stopped while this baseline repair was running. Resume or discard the repair."
+detail: repair.message ?? "The server stopped while this repair was running. Resume or discard the repair."
 };
 case "setup_failed":
 return {
@@ -114240,42 +114421,46 @@ detail: check2.message ?? "".concat(subject, " stopped before completing a verdi
 }
 }
 function repairHeadingForBrief(repair) {
+if (repair.reason.type === "generation_outdated") return "Review the project update before starting";
+let update = repair.reason.type === "dependency_floor";
 switch (repair.state) {
 case "ready_for_approval":
-return repair.approval.type === "available" ? "Review the baseline test fix before starting" : "Baseline test fix cannot be approved yet";
+return repair.approval.type === "available" ? update ? "Review the dependency update before starting" : "Review the baseline test fix before starting" : update ? "Dependency update cannot be approved yet" : "Baseline test fix cannot be approved yet";
 case "merging":
-return "Applying the baseline test fix";
+return update ? "Applying the dependency update" : "Applying the baseline test fix";
 case "discarding":
-return "Discarding the baseline test repair";
+return update ? "Discarding the dependency update" : "Discarding the baseline test repair";
 case "setup_failed":
 case "interrupted":
-return "Baseline test repair needs attention";
+return update ? "Dependency update needs attention" : "Baseline test repair needs attention";
 case "working":
-return repair.worker_action !== "none" ? "Baseline test repair needs attention" : "Fixing failing baseline tests before starting";
+return repair.worker_action !== "none" ? update ? "Dependency update needs attention" : "Baseline test repair needs attention" : update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
 case "preparing":
 case "checking":
 case "merged":
 case "discarded":
-return "Fixing failing baseline tests before starting";
+return update ? "Preparing dependency update before starting" : "Fixing failing baseline tests before starting";
 }
 }
 function repairRowLabel(repair) {
-if (isActiveTestRepair(repair))
+if (!isActiveTestRepair(repair)) return;
+if (repair.reason.type === "generation_outdated") return "Project update";
+let update = repair.reason.type === "dependency_floor";
 switch (repair.state) {
 case "ready_for_approval":
-return repair.approval.type === "available" ? "Review test fix" : "Test fix blocked";
+return repair.approval.type === "available" ? update ? "Review dependency update" : "Review test fix" : update ? "Dependency update blocked" : "Test fix blocked";
 case "setup_failed":
 case "interrupted":
-return "Test fix needs attention";
+return update ? "Dependency update needs attention" : "Test fix needs attention";
 case "merging":
-return "Merging test fix";
+return update ? "Merging dependency update" : "Merging test fix";
 case "discarding":
-return "Discarding test fix";
+return update ? "Discarding dependency update" : "Discarding test fix";
 case "working":
-return repair.worker_action !== "none" ? "Test fix needs attention" : "Fixing baseline tests";
+return repair.worker_action !== "none" ? update ? "Dependency update needs attention" : "Test fix needs attention" : update ? "Preparing dependency update" : "Fixing baseline tests";
 case "preparing":
 case "checking":
-return "Fixing baseline tests";
+return update ? "Preparing dependency update" : "Fixing baseline tests";
 }
 }
 
@@ -114540,7 +114725,7 @@ function isUnsupportedRepository(adoption) {
 return adoption === void 0 ? !1 : adoption.repository.class === "not_go" || adoption.repository.class === "scan_incomplete";
 }
 function adoptionBlocksStart(adoption) {
-return adoption !== void 0 && adoption.next_action === "resolve_findings";
+return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update" || adoption?.next_action === "prepare_generation_update";
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
@@ -114583,6 +114768,10 @@ function adoptionReadinessBadge(adoption) {
 switch (adoption.next_action) {
 case "resolve_findings":
 return { variant: "destructive", label: "Action needed" };
+case "prepare_dependency_update":
+return { variant: "warning", label: "Dependency update needed" };
+case "prepare_generation_update":
+return { variant: "warning", label: "Project update needed" };
 case "fix_tests":
 return { variant: "destructive", label: "Baseline failed" };
 case "wait_for_baseline":
@@ -114685,7 +114874,7 @@ if (change.action === "retry") return "Needs retry";
 switch (change.delivery.state) {
 case "queued": {
 let repairLabel = repairRowLabel(testRepair);
-return repairLabel !== void 0 ? repairLabel : adoption?.next_action === "fix_tests" ? "Fix baseline tests" : adoption?.next_action === "resolve_findings" ? "Action needed" : "Waiting for baseline";
+return repairLabel !== void 0 ? repairLabel : adoption?.next_action === "fix_tests" ? "Fix baseline tests" : adoption?.next_action === "prepare_dependency_update" ? "Update design dependencies" : adoption?.next_action === "prepare_generation_update" ? "Update this project" : adoption?.next_action === "resolve_findings" ? "Action needed" : "Waiting for baseline";
 }
 case "sending":
 return "Sending to Architect";
@@ -115153,7 +115342,7 @@ if (state.repairPending !== null || !host.canAct()) return;
 state.repairPending = "start", state.repairError = null, host.render();
 let result = await host.request("start_test_repair", { commit });
 if (state.repairPending = null, result.ok) {
-host.announceStatus("Baseline test repair started."), host.render(), host.refresh();
+host.announceStatus(result.result.reason.type === "failed_baseline" ? "Baseline test repair started." : "Preparing an update."), host.render(), host.refresh();
 return;
 }
 state.repairError = result.message, host.render(), result.status === 409 && host.refresh();
@@ -115166,10 +115355,10 @@ repair_id: repairID,
 candidate_commit: candidateCommit
 });
 if (state.repairPending = null, result.ok) {
-state.confirmedRepairKey = null, state.diff.kind === "repair" && state.diff.subjectID === repairID && (diffSeq += 1, state.diff = emptyDiff()), host.announceStatus("Baseline test repair merged."), host.render(), host.refresh();
+state.confirmedRepairKey = null, state.diff.kind === "repair" && state.diff.subjectID === repairID && (diffSeq += 1, state.diff = emptyDiff()), host.announceStatus(result.result.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied."), host.render(), host.refresh();
 return;
 }
-state.repairError = result.message, host.render(), (result.status === 409 || result.status === 422) && host.refresh();
+state.repairError = result.message, host.render(), (result.status === 409 || result.status === 422 || result.status === 503) && host.refresh();
 }
 async function discardTestRepair(repairID) {
 if (state.repairPending !== null || !host.canAct()) return;
@@ -116569,6 +116758,28 @@ return missing;
 
 var import_react29 = __toESM(require_react());
 var import_jsx_runtime50 = __toESM(require_jsx_runtime());
+function ProjectDesignUpdate({
+block,
+disabled,
+starting,
+error: error62,
+onPrepare
+}) {
+return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("section", { className: "adoption-card", "aria-label": block === void 0 ? "Project update" : "Dependency update", children: [
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("h2", { children: block === void 0 ? "This project was set up with an earlier Highbay" : "The design needs newer dependencies" }),
+block === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("ul", { className: "adoption-findings", children: block.modules.map((module) => /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("code", { children: module.module }),
+" uses ",
+module.resolved_version,
+". Highbay requires ",
+module.floor,
+" or later."
+] }, module.module)) }),
+/* @__PURE__ */ (0, import_jsx_runtime50.jsx)("p", { className: "adoption-finding-detail", children: "Highbay prepares and checks the update for you to review." }),
+error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("p", { role: "alert", className: "workspace-error", children: error62 }),
+onPrepare === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Button, { variant: "primary", disabled: disabled || starting, onClick: onPrepare, children: starting ? "Preparing update\u2026" : block === void 0 ? "Prepare project update" : "Prepare dependency update" }) })
+] });
+}
 function AdoptionPanel({
 adoption,
 disabled,
@@ -116587,7 +116798,21 @@ onStartRepair,
 onOpenOutput,
 onRefresh
 }) {
-let { repository, baseline, next_action: next } = adoption, headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, findings = hideServiceNotice ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint") : repository.findings, summary = showBaseline ? baselineSummary(adoption, requestSaved) : null, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
+let { repository, baseline, next_action: next } = adoption;
+if (designUpdateNeeded(repository)) {
+let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
+return /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(
+ProjectDesignUpdate,
+{
+block: repository.dependency_floor_block,
+disabled,
+starting: startingRepair,
+error: repairError,
+onPrepare: prepare
+}
+);
+}
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, findings = hideServiceNotice ? repository.findings.filter((finding) => finding.code !== "no_serving_entrypoint") : repository.findings, summary = showBaseline ? baselineSummary(adoption, requestSaved) : null, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
 return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(
 "section",
 {
@@ -116906,7 +117131,7 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled) {
-let guide = host.getTeam()?.roles.find((role) => role.role === "guide"), architect = guide?.availability === "connected" ? "Architect is in your attached session" : void 0, launch = launchPlan(), missingArchitect = launch.roles.includes("guide") && installedClient(launch.agents, launch.choices.guide) === void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), submitHint = blocked ? "Resolve the repository blocker above, then select Check again to start." : canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : adoption?.next_action === "run_baseline" ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0;
+let guide = host.getTeam()?.roles.find((role) => role.role === "guide"), architect = guide?.availability === "connected" ? "Architect is in your attached session" : void 0, launch = launchPlan(), missingArchitect = launch.roles.includes("guide") && installedClient(launch.agents, launch.choices.guide) === void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), showStrategyChoice = !blocked && canStartRepositoryBrief(adoption) && needsAdoptionStrategy(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), selectedStrategy = showStrategyChoice ? resolveStrategySelection(state.draft.strategy) : void 0, repoCommitShort = shortCommit(adoption?.repository.commit), submitHint = blocked ? adoption?.next_action === "resolve_findings" ? "Resolve the repository blocker above, then select Check again to start." : void 0 : canStartRepositoryBrief(adoption) && repoCommitShort !== void 0 ? selectedStrategy === "migrate_first" ? adoption?.next_action === "fix_tests" ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it." : "Saves your request, checks commit ".concat(repoCommitShort, ", and migrates existing behavior to the Golden Path first.") : adoption?.next_action === "run_baseline" ? "Highbay runs your existing tests first." : adoption?.next_action === "fix_tests" ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit." : void 0 : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 BriefComposer,
 {
@@ -118475,7 +118700,7 @@ onOpenDiff,
 onOpenOutput,
 onRefresh
 }) {
-let headingID2 = (0, import_react32.useId)(), confirmID = (0, import_react32.useId)(), status = repairStatusSummary(repair), baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, canApproveNow = repair.state === "ready_for_approval" && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, canOpenDiff = candidate !== void 0 && candidate.candidate_check.state !== "running", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0;
+let headingID2 = (0, import_react32.useId)(), confirmID = (0, import_react32.useId)(), status = repairStatusSummary(repair), dependencyUpdate = repair.reason.type === "dependency_floor", generationUpdate = repair.reason.type === "generation_outdated", baseShort = shortCommit(repair.base_commit), candidate = repair.candidate, candidateShort = shortCommit(candidate?.commit), partitioned = candidate === void 0 ? null : partitionRepairFiles(candidate.changed_files), hasModifiedOrDeletedTests = partitioned !== null && partitioned.tests.some((file2) => file2.change !== "added"), confirmKey = repairConfirmationKey(repair), needsConfirmation = candidate !== void 0 && requiresDeliberateRepairConfirmation(candidate), confirmed = confirmKey !== null && confirmedKey === confirmKey, retryWake = repair.state === "merging" && repair.approval.type === "available", canApproveNow = (repair.state === "ready_for_approval" || retryWake) && repair.approval.type === "available" && candidate !== void 0, showUnavailableReason = repair.state === "ready_for_approval" && repair.approval.type === "unavailable", showResume = repair.worker_action !== "none", showDiscard = canDiscardTestRepair(repair), busy = disabled || pending !== null, canOpenDiff = candidate !== void 0 && candidate.candidate_check.state !== "running" && candidate.design_check?.state !== "failed", showTopResume = !canApproveNow && showResume, showTopDiscard = !canApproveNow && showDiscard, showTopActions = showTopResume || canOpenDiff || showTopDiscard, totalChangedFiles = candidate?.changed_files.length ?? 0;
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(
 "section",
 {
@@ -118486,7 +118711,7 @@ className: "repair-card",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("header", { className: "adoption-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("h2", { id: headingID2, children: "Baseline test repair" }),
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("h2", { id: headingID2, children: dependencyUpdate ? "Dependency update" : generationUpdate ? "Project update" : "Baseline test repair" }),
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-meta", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("span", { children: [
 "Branch ",
@@ -118512,7 +118737,7 @@ showUnavailableReason && repair.approval.type === "unavailable" ? /* @__PURE__ *
 ] }) }) : null,
 attentionTerminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Alert, { variant: "warning", children: /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "repair-alert-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("span", { children: attentionTerminal.detail }),
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "secondary", disabled, onClick: attentionTerminal.onOpen, children: "Open Test repair terminal" })
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "secondary", disabled, onClick: attentionTerminal.onOpen, children: dependencyUpdate ? "Open Architect terminal" : "Open Test repair terminal" })
 ] }) }),
 showTopActions ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "adoption-actions", children: [
 showTopResume ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
@@ -118546,7 +118771,22 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard repair"
 !canApproveNow && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
 candidate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "repair-evidence", children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "repair-checks", children: [
-/* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
+candidate.design_check === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("section", { className: "repair-check", children: [
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("h3", { children: "Design check" }),
+/* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { children: candidate.design_check.message }),
+candidate.design_check.example_locations.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("ul", { children: candidate.design_check.example_locations.map((item) => /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("li", { children: [
+item.error_count === 1 ? "1 example error" : "".concat(item.error_count, " example errors"),
+" in ",
+item.declaration,
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("code", { children: [
+item.file,
+":",
+item.line
+] })
+] }, JSON.stringify([item.file, item.line, item.declaration]))) })
+] }),
+candidate.design_check?.state === "failed" ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 RepairCheckCard,
 {
 heading: "Candidate tests",
@@ -118595,7 +118835,7 @@ partitioned !== null && partitioned.production.length > 0 ? /* @__PURE__ */ (0, 
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(RepairFileList, { files: partitioned.production })
 ] }) : null
 ] }) : null,
-canApproveNow && needsConfirmation && confirmKey !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("label", { className: "repair-confirm", htmlFor: confirmID, children: [
+canApproveNow && !retryWake && needsConfirmation && confirmKey !== null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("label", { className: "repair-confirm", htmlFor: confirmID, children: [
 /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
 Checkbox,
 {
@@ -118613,9 +118853,9 @@ canApproveNow ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { classNam
 Button,
 {
 variant: "primary",
-disabled: busy || needsConfirmation && !confirmed,
+disabled: busy || !retryWake && needsConfirmation && !confirmed,
 onClick: () => onApprove(repair.repair_id, candidate.commit),
-children: pending === "approve" ? "Merging fix\u2026" : "Approve and merge fix"
+children: retryWake ? "Retry waking the Architect" : generationUpdate ? pending === "approve" ? "Applying update\u2026" : "Approve and apply update" : pending === "approve" ? "Merging fix\u2026" : "Approve and merge fix"
 }
 ),
 showDiscard ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(
@@ -123272,7 +123512,7 @@ onDraftNote,
 onCancelNote,
 onSendNote
 }) {
-let direction = brief.outcomes?.direction, read = brief.architect_read_at !== void 0 || direction !== void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && onStartSaved !== void 0, waitingOnAdoption = (adoptionPending || heldByMigration) && (canStartSaved || heldByMigration || !read && (isActiveTestRepair(testRepair) || delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, hasDesign = designAddress !== void 0, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), requestLeads = direction === void 0 && !hasDesign, requestStatus = architectWork ?? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." }), heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests") : canStartSaved ? read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : waitingOnAdoption && isActiveTestRepair(testRepair) ? repairHeadingForBrief(testRepair) : waitingOnAdoption && adoption?.next_action === "wait_for_baseline" ? "Checking baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "fix_tests" ? "Fix failing baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "run_baseline" ? "Run baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "resolve_findings" ? "Resolve repository blockers before starting" : architectStopped || showManualRetry ? "Your request is saved" : "Designing your request";
+let direction = brief.outcomes?.direction, read = brief.architect_read_at !== void 0 || direction !== void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && onStartSaved !== void 0, waitingOnAdoption = (adoptionPending || heldByMigration) && (canStartSaved || heldByMigration || !read && (isActiveTestRepair(testRepair) || delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, hasDesign = designAddress !== void 0, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), requestLeads = direction === void 0 && !hasDesign, requestStatus = architectWork ?? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." }), heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests") : canStartSaved ? read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : waitingOnAdoption && isActiveTestRepair(testRepair) ? repairHeadingForBrief(testRepair) : waitingOnAdoption && adoption?.next_action === "wait_for_baseline" ? "Checking baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "fix_tests" ? "Fix failing baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "prepare_dependency_update" ? "Update design dependencies before starting" : waitingOnAdoption && adoption?.next_action === "prepare_generation_update" ? "Update this project before starting" : waitingOnAdoption && adoption?.next_action === "run_baseline" ? "Run baseline tests before starting" : waitingOnAdoption && adoption?.next_action === "resolve_findings" ? "Resolve repository blockers before starting" : architectStopped || showManualRetry ? "Your request is saved" : "Designing your request";
 function rowNoteFor(subject) {
 return activeNote !== null && activeNote.context.kind === "correction" && activeNote.changeID === brief.change_id && activeNote.subject === subject ? activeNote : null;
 }
@@ -123757,7 +123997,7 @@ onOpenTerminal,
 onNavigate,
 onRefresh
 }) {
-let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, showAdoptionPanel = workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption), showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && migration.state === "restart");
+let activeRepair = isActiveTestRepair(testRepair) ? testRepair : void 0, showAdoptionPanel = workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption) && !(activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && (workspaceAdoption.next_action === "prepare_dependency_update" || workspaceAdoption.next_action === "prepare_generation_update")), showMigrationPanel = migration !== void 0 && !(options?.inFeatureBrief && migration.state === "restart");
 if (!showAdoptionPanel && activeRepair === void 0 && !showMigrationPanel) return null;
 let repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal), cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
 return /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(import_jsx_runtime75.Fragment, { children: [
@@ -127298,7 +127538,7 @@ proposal: { revision: subject.latestRevision, design: resolved }
 { label: "Design doc", view: { kind: "document" } }
 ];
 hasDesignComparison(snapshot) && navigation.push({ label: "Before and after", view: { kind: "changes" } });
-let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, explainedByUpdate = dependencyUpdateNeeded(snapshot), upgrade = generationUpgradeDiagnostic(snapshot), upgradeText = upgrade === void 0 ? null : designCheckPersonText(upgrade, snapshot), designDiagnostics = snapshot.diagnostics.filter((diagnostic) => diagnostic !== upgrade), compileRow = compileFailureRow(snapshot.diagnostics, snapshot), evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document");
+let overviewAddress = subject === void 0 ? { kind: "project-design", design: { kind: "overview" } } : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } }, overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key, evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale, explainedByUpdate = designUpdateNeeded(snapshot), upgrade = generationUpgradeDiagnostic(snapshot), upgradeText = upgrade === void 0 ? null : designCheckPersonText(upgrade, snapshot), designDiagnostics = snapshot.diagnostics.filter((diagnostic) => diagnostic !== upgrade), compileRow = compileFailureRow(snapshot.diagnostics, snapshot), evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts", hasSourceFiles = tabHasContent(snapshot, "source"), hasDesignDocs = tabHasContent(snapshot, "document");
 return /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)(WorkspaceStage, { layout: "inspect", view: "inspect", section: resolved.kind, motionKey: resolved.kind, children: [
 subject === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("header", { className: "inspect-header", children: /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("nav", { className: "overview-tabs", "aria-label": "Evaluated design", children: navigation.map(({ label, view }) => /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(WorkspaceLink, { address: address(view), onNavigate, current: view.kind === resolved.kind, children: label }, view.kind)) }) }) : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
 DesignStudioHeader,
@@ -127669,7 +127909,7 @@ onReplaceNavigate,
 onRefresh,
 onRender,
 onUpdateBuild
-} = props, { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, showAdoptionPanel = workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption), adoptionLeadsHome = activeRepair !== void 0 || workspaceMigration !== void 0 || workspaceAdoption !== void 0 && (workspaceAdoption.next_action === "resolve_findings" || workspaceAdoption.next_action === "fix_tests"), renderAdoptionPanel = (primaryBaselineAction, options, showMigration = !0) => {
+} = props, { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, showAdoptionPanel = workspaceAdoption !== void 0 && !isUnblockedNewWorkspace(workspaceAdoption), adoptionLeadsHome = activeRepair !== void 0 || workspaceMigration !== void 0 || workspaceAdoption !== void 0 && (workspaceAdoption.next_action === "resolve_findings" || workspaceAdoption.next_action === "fix_tests" || workspaceAdoption.next_action === "prepare_dependency_update" || workspaceAdoption.next_action === "prepare_generation_update"), renderAdoptionPanel = (primaryBaselineAction, options, showMigration = !0) => {
 let migrationForCard = showMigration ? workspaceMigration : void 0;
 if (!(!showAdoptionPanel && activeRepair === void 0 && migrationForCard === void 0))
 return /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(
@@ -127803,7 +128043,17 @@ onRefresh,
 onUpdateBuild
 }
 );
-if (address.kind === "project-design")
+if (address.kind === "project-design") {
+let head = mergedDesign?.head_commit, designNotice = activeRepair !== void 0 && activeRepair.reason.type !== "failed_baseline" && (head === activeRepair.base_commit || head === activeRepair.candidate?.commit) ? renderAdoptionPanel(!1, void 0, !1) : mergedDesign === null || !designUpdateNeeded(mergedDesign) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(
+ProjectDesignUpdate,
+{
+block: mergedDesign.dependency_floor_block,
+disabled: disabled || mergedDesign.stale,
+starting: adoption.state.repairPending === "start",
+error: adoption.state.repairError,
+onPrepare: head === void 0 || activeRepair !== void 0 ? void 0 : () => void adoption.startTestRepair(head)
+}
+);
 return mergedDesign !== null && subjectError === null ? /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(
 InspectView,
 {
@@ -127813,6 +128063,7 @@ snapshot: mergedDesign,
 position: address.design,
 subject: void 0,
 onNavigate,
+designNotices: designNotice,
 onResolveLanding: onReplaceNavigate,
 layout: disabled || mergedDesign.stale ? void 0 : {
 draft: companion.diagramLayoutDraft,
@@ -127827,6 +128078,7 @@ error: companionState.layoutError
 /* @__PURE__ */ (0, import_jsx_runtime87.jsx)("p", { role: "alert", children: subjectError }),
 /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(Button, { variant: "primary", onClick: onRefresh, disabled, children: "Retry" })
 ] }) });
+}
 if (address.kind === "verdict") {
 let at4 = address;
 if (verdictError !== null || verdict === null)

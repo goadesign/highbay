@@ -82,7 +82,9 @@ export function WorkspaceAdoptionCards({
   onRefresh,
 }: WorkspaceAdoptionCardsProps): React.ReactElement | null {
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
-  const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
+  const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption) &&
+    !(activeRepair !== undefined && activeRepair.reason.type !== "failed_baseline" &&
+      (workspaceAdoption.next_action === "prepare_dependency_update" || workspaceAdoption.next_action === "prepare_generation_update"));
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && migration.state === "restart");
   if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel) return null;
