@@ -40,6 +40,9 @@ const (
 	// buildRolesTestWriterOnly records a Studio build where |S| == 0 and only
 	// finished Flows or Concrete Examples changed, admitting only the Tester copy.
 	buildRolesTestWriterOnly = "test_writer_only"
+	// buildRevisionAction updates the draft's project commit before a refresh
+	// can inspect the packages and files that stopped Build.
+	buildRevisionAction = "Ask the Architect to update the draft, refresh the design and propose a revision before building."
 )
 
 // isStudioBuildCard reports whether record carries an evaluated 4-layer System
@@ -705,7 +708,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			}
 			if locations != nil && !maps.Equal(locations, resolved) {
 				return "", nil, genhighbay.MakeDesignChangedOutside(errors.New(
-					"The project's service locations changed after Agreement. Ask the Architect to refresh the design and propose a revision before building.",
+					"The project's service locations changed after Agreement. " + buildRevisionAction,
 				))
 			}
 			locations = resolved
@@ -718,8 +721,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		}
 		if changedPackage != "" {
 			return "", nil, genhighbay.MakeDesignChangedOutside(fmt.Errorf(
-				"Project package %s changed outside this agreement. Ask the Architect to update the draft, refresh the design and propose a revision before building.",
-				changedPackage,
+				"Project package %s changed outside this agreement. %s", changedPackage, buildRevisionAction,
 			))
 		}
 	}
@@ -734,13 +736,13 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 // setup reason. Otherwise name the services and direct the Architect to the
 // per-service diagnostics that a design refresh returns.
 func buildLocationError(issues map[string]error) error {
-	const action = "Ask the Architect to refresh the design for details and revise the Agreement before building."
-	detail := fmt.Errorf("%s %w", action, importguard.JoinLocationIssues(issues))
+	detail := fmt.Errorf("%s %w", buildRevisionAction, importguard.JoinLocationIssues(issues))
 	if boundedText(detail.Error(), maxCheckReason) {
 		return genhighbay.MakeUnprocessable(detail)
 	}
 	keys := slices.Sorted(maps.Keys(issues))
-	summary := fmt.Sprintf("%s Unresolved service locations (%d) — %s.", action, len(keys), strings.Join(keys, ", "))
+	summary := fmt.Sprintf("%s The refresh shows details for these unresolved service locations (%d) — %s.",
+		buildRevisionAction, len(keys), strings.Join(keys, ", "))
 	return genhighbay.MakeUnprocessable(errors.New(boundReason(summary)))
 }
 

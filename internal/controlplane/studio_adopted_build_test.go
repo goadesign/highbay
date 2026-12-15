@@ -339,7 +339,7 @@ func TestBuildLocationError(t *testing.T) {
 	}
 	reason := boundedBuildReason(buildLocationError(issues).Error())
 	assert.Contains(t, reason, "alpha, beta, gamma, zeta")
-	assert.Contains(t, reason, "refresh the design")
+	assert.Contains(t, reason, "update the draft, refresh the design and propose a revision")
 }
 
 // TestBuildAdoptedServiceKeepsExistingMain runs real contract generation and
@@ -458,6 +458,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 			repo, "", moved, 1, 0, buildFile{})
 		assert.Empty(t, commit)
 		assert.ErrorContains(t, err, "service locations changed")
+		assert.ErrorContains(t, err, "update the draft, refresh the design and propose a revision")
 	})
 
 	user := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
