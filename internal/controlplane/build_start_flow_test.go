@@ -55,11 +55,11 @@ func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 }
 
 // TestStartBuildKeepsPostSaveOutcomes distinguishes author findings, operational
-// failures, reports and user drops while required tests are being generated on the
-// marking read.
+// failures, premature reports and user drops while the first read prepares
+// required tests.
 func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 	t.Parallel()
-	for _, scenario := range []string{"author", "operational", "reported during generation", "dropped during generation"} {
+	for _, scenario := range []string{"author", "operational", "report before delivery", "dropped during generation"} {
 		t.Run(scenario, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
@@ -69,9 +69,10 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				if scenario == "operational" {
 					return errors.New("private setup failure")
 				}
-				if scenario == "reported during generation" {
+				if scenario == "report before delivery" {
 					_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
-					require.NoError(t, err)
+					assertRefused(t, err, "assignment_unread")
+					return nil
 				}
 				if scenario == "dropped during generation" {
 					open := mustOpenBuildFile(t, cp)
@@ -114,13 +115,10 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				assert.NotContains(t, failure.Reason, "private setup failure")
 				assert.NotContains(t, failure.Reason, "Code generation failed", "no generator failed")
 				assert.Equal(t, "Build this change again on the views page.", failure.Step)
-			case "reported during generation":
-				assert.Empty(t, outcome.NextActions)
-				work, ok := outcome.Work.AsReported()
-				require.True(t, ok, "first read returned %s", outcome.Work.Kind())
-				assert.Equal(t, genhighbay.WrittenTestProgressKindReported, saved.TestWriter.Tests.Kind())
-				assert.Equal(t, 1, saved.TestWriter.Report)
-				assert.Equal(t, saved.TestWriter.Report, work.Report)
+			case "report before delivery":
+				assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, outcome.Work.Kind())
+				assert.True(t, saved.TestWriter.Read)
+				assert.Zero(t, saved.TestWriter.Report)
 			case "dropped during generation":
 				assert.Empty(t, outcome.NextActions)
 				saved := mustOpenBuildFile(t, cp)
@@ -133,6 +131,33 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestStartBuildPreparationFailureKeepsALaterTesterReport proves a report from a
+// Tester who already has its assignment takes precedence over an older
+// preparation result for the same cycle.
+func TestStartBuildPreparationFailureKeepsALaterTesterReport(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
+	writer := asCaller("alice@example.com", CallerTestWriter)
+	_, err := getTestWriterMaterial(cp, writer)
+	require.NoError(t, err)
+	preparing := mustOpenBuildFile(t, cp)
+	require.True(t, preparing.TestWriter.Read)
+	require.Zero(t, preparing.ReportNumber)
+
+	report, err := cp.ReportTestsFinished(writer, &genhighbay.ReportTestsFinishedPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		CoverageStatements: []*genhighbay.TestCoverageStatement{},
+	})
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.TestWriterWorkKindReported, report.Work.Kind())
+	_, current, err := cp.saveBuildPreparation(t.Context(), preparing, errors.New("generation stopped"))
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestWriterWorkKindReported, current.kind)
+	assert.Equal(t, 1, current.cycle.report)
+	assert.Equal(t, testsReported, mustOpenBuildFile(t, cp).TestWriter.State)
 }
 
 // TestAPreparationThatCouldNotRunSaysWhatFailed makes the preparation of a
