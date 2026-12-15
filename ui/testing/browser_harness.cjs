@@ -1903,6 +1903,60 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, `${launchPermissions}?.checked === ${!initialPermissions}`)).timed_out) {
     throw new Error("Opening Models discarded the unsent launch settings");
   }
+  // The permission summary states only what Highbay itself will do. With the
+  // launch options checked, it is absent while skipping is off (each agent's
+  // own settings decide the rest) and reads ...skipped while skipping is on.
+  const permissionSummaryOf = `document.querySelector(".model-launch")?.textContent ?? ""`;
+  const captureLaunchPermissions = async (name) => {
+    // Captures are local evidence only; in CI (no capture directory) this is
+    // a no-op so the scenario pays no viewport or theme switching for them.
+    if (!input.capture_directory) return;
+    const priorTheme = await evaluate(tab, "matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'");
+    await captureBriefScreens(tab, input.capture_directory, name);
+    await setViewport(tab, 390, 844, true);
+    for (const theme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+      await captureScreenshot(tab, input.capture_directory + "/" + name + "-phone390-" + theme + ".png");
+    }
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: priorTheme }] }, tab.sessionId);
+    await setViewport(tab, 1440, 900);
+  };
+  if (await evaluate(tab, `${launchPermissions}.checked`)) {
+    await evaluate(tab, `${launchPermissions}.click(), true`);
+    await until(tab, `!(${launchPermissions}.checked)`);
+  }
+  await captureLaunchPermissions("launch-permissions-skip-off");
+  await evaluate(tab, `${launchPermissions}.click(), true`);
+  if ((await until(tab, `${launchPermissions}.checked`)).timed_out) {
+    throw new Error("The permission choice did not turn skipping on");
+  }
+  await captureLaunchPermissions("launch-permissions-skip-on");
+  await evaluate(tab, `${launchPermissions}.click(), true`);
+  if ((await until(tab, `!(${launchPermissions}.checked)`)).timed_out) {
+    throw new Error("The permission choice did not turn skipping off");
+  }
+  const summaryWhenNotSkipping = await evaluate(tab, permissionSummaryOf);
+  if (summaryWhenNotSkipping.includes("Permission prompts") || summaryWhenNotSkipping.includes("Permission settings")) {
+    throw new Error("With skipping off and options checked, no permission summary may show; saw: " + summaryWhenNotSkipping);
+  }
+  // Only one of the two design agents in this fixture supports skipping, so
+  // the skipping summary is the "Some..." variant.
+  await evaluate(tab, `${launchPermissions}.click(), true`);
+  if ((await until(tab, `${launchPermissions}.checked`)).timed_out) {
+    throw new Error("The permission choice did not turn skipping back on");
+  }
+  const summaryWhenSkipping = await evaluate(tab, permissionSummaryOf);
+  if (!summaryWhenSkipping.includes("Some permission prompts skipped")) {
+    throw new Error("With skipping on and options checked, the summary must read Some permission prompts skipped; saw: " + summaryWhenSkipping);
+  }
+  await evaluate(tab, `${launchPermissions}.click(), true`);
+  if ((await until(tab, `!(${launchPermissions}.checked)`)).timed_out) {
+    throw new Error("The permission choice did not turn skipping off again");
+  }
+  if ((await evaluate(tab, `${launchPermissions}.checked`)) !== !initialPermissions) {
+    await evaluate(tab, `${launchPermissions}.click(), true`);
+    await until(tab, `${launchPermissions}.checked === ${!initialPermissions}`);
+  }
   await evaluate(tab, `${launchPermissions}.click(), (${designAgentsButton}).click(), true`);
   await evaluate(tab, `(() => {
     const agents = document.getElementById("highbay-agents-toggle");
