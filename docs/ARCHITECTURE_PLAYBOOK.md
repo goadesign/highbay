@@ -933,11 +933,6 @@ check its cited files against the assembled commit. The suite starts services an
 waits for readiness, and receives selected development values separately from
 model settings. Highbay-generated commands use their generated listeners.
 
-The generated suite declares the Highbay module version it runs with before
-launch. When it predates the running Highbay, the Tester updates the module and
-reports the same scenarios again. A previously saved build that reused its
-suite uses Rebuild from scratch to select roles again from the saved inputs.
-
 When authored Goa code imports a repository package outside the draft, the
 evaluator streams its Go and embedded files from the pinned project commit.
 It records a package digest in `design_deps` under its module-relative
