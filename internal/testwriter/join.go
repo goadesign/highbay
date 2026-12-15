@@ -529,11 +529,11 @@ func (w WorkingCopy) isStoppedSwitch(ctx context.Context, headTree, baseTree, tr
 	if tree == baseTree {
 		return true, nil
 	}
-	baseOut, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-renames", headTree, baseTree)
+	baseOut, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", headTree, baseTree)
 	if err != nil {
 		return false, err
 	}
-	workOut, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-renames", headTree, tree)
+	workOut, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", headTree, tree)
 	if err != nil {
 		return false, err
 	}

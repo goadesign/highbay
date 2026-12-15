@@ -231,7 +231,7 @@ func unbornIndexHasChanges(ctx context.Context, gitRoot string, timeout time.Dur
 	gitCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	out, err := gitread.Command(gitCtx, gitRoot,
-		"diff", "--cached", "--quiet", "--no-ext-diff", "--no-textconv", "--").CombinedOutput()
+		"diff", "--cached", "--quiet", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", "--").CombinedOutput()
 	if err == nil {
 		return false, nil
 	}

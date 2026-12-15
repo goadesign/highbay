@@ -247,6 +247,7 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 	t.Parallel()
 
 	repo, _ := newProject(t, map[string]string{
+		".gitmodules":                                      "[submodule \"lib\"]\n path = services/intake/lib\n ignore = all\n",
 		"gen/highbay_manifest.json":                        `{"services/intake/clients/correlator/client_gen.go":""}`,
 		"go.mod":                                           "module example.com/incidents\n\ngo 1.24\n",
 		"services/intake/design/design.go":                 "package design\n",
@@ -318,13 +319,15 @@ func TestCheckSliceOwnedPaths(t *testing.T) {
 		"services/intake/clients/correlator/mocks/mock_gen.go": "package mocks\n// tampered\n",
 	})
 	runGit(t, repo, "add", ".")
-	runGit(t, repo, "commit", "-m", "Attempt symlink and internal client decoy")
+	runGit(t, repo, "update-index", "--add", "--cacheinfo", "160000,"+base+",services/intake/lib")
+	runGit(t, repo, "commit", "-m", "Attempt symlink, submodule and internal client decoy")
 	escapeTip := runGit(t, repo, "rev-parse", "HEAD")
 
 	_, escapeDisallowed, _, err := CheckSliceOwnedPaths(t.Context(), repo, ".", base, escapeTip, importguard.HighbayServiceLocation("intake"))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{
 		"services/intake/escape_link.go",
+		"services/intake/lib",
 		"services/intake/clients/correlator/client.go",
 		"services/intake/clients/correlator/mocks/mock_gen.go",
 	}, escapeDisallowed)

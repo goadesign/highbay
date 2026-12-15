@@ -139,7 +139,8 @@ func changedSince(ctx context.Context, wc WorkingCopy, index, base string) ([]ch
 	if err != nil {
 		return nil, fmt.Errorf("record the working copy's files: %w", err)
 	}
-	out, err := wc.git(ctx, wc.dir, nil, "diff-tree", "-r", "-z", "--name-status", "--no-renames", base, tree)
+	out, err := wc.git(ctx, wc.dir, nil, "diff-tree", "-r", "-z", "--name-status", "--no-renames",
+		"--ignore-submodules=none", base, tree)
 	if err != nil {
 		return nil, fmt.Errorf("compare the working copy with its base: %w", err)
 	}

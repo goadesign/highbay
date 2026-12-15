@@ -219,7 +219,7 @@ func prepareExistingStarter(
 		return nil, err
 	}
 	before, err := runGitRead(ctx, repo, "diff-tree", "-r", "--no-renames", "--name-only", "--diff-filter=DMRTUXB",
-		prior.Base, commit)
+		"--ignore-submodules=none", prior.Base, commit)
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +418,8 @@ func (c *ControlPlane) finishUnbornStarter(
 			return err
 		}
 	}
-	changes, err := runGitRead(ctx, repo, "diff-index", "--cached", "--name-only", "-z", pending.Commit)
+	changes, err := runGitRead(ctx, repo, "diff-index", "--cached", "--name-only", "-z",
+		"--ignore-submodules=none", pending.Commit)
 	if err != nil {
 		return err
 	}

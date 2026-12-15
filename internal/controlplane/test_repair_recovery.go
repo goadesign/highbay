@@ -71,7 +71,7 @@ func (c *ControlPlane) reconcileRepairWrite(expected testRepairRecord) {
 	ctx, cancel := context.WithTimeout(c.serverCtx, mergeWriteTimeout)
 	defer cancel()
 	if current.State == "merging" {
-		_, err = c.applyTestRepair(ctx, current)
+		_, err = c.applyTestRepair(ctx, current, true)
 		if err != nil {
 			c.settleRepairMergeError(ctx, current, err)
 			otel.Handle(err)

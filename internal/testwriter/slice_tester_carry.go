@@ -88,7 +88,8 @@ func (w WorkingCopy) classifyTesterUncommitted(
 // changedPathsBetween returns the sorted repository-relative paths whose tree
 // entries differ between oldHead and newTip.
 func (w WorkingCopy) changedPathsBetween(ctx context.Context, oldHead, newTip string) ([]string, error) {
-	out, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--name-only", "--no-renames", oldHead, newTip)
+	out, err := w.git(ctx, w.dir, nil, "diff-tree", "-r", "-z", "--name-only", "--no-renames",
+		"--ignore-submodules=none", oldHead, newTip)
 	if err != nil {
 		return nil, fmt.Errorf("list base paths changed from %s to %s: %w", oldHead, newTip, err)
 	}

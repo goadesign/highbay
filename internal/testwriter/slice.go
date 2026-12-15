@@ -156,7 +156,7 @@ func CheckSliceOwnedPaths(
 	if err != nil {
 		return nil, nil, "", err
 	}
-	out, err := readGit(ctx, project, "diff-tree", "-r", "-z", "--raw", "--no-renames", b, c)
+	out, err := readGit(ctx, project, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--ignore-submodules=none", b, c)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("diff slice commit %s against base %s: %w", c, b, err)
 	}
@@ -879,7 +879,8 @@ func (w WorkingCopy) recoverSliceAdvance(
 	if branch != sliceBranch || ref != oldHead || facts.Operation != "none" || facts.IndexLock != "" {
 		return false, facts, errors.Join(failure, inspect)
 	}
-	if _, err := w.git(ctx, w.dir, nil, "diff", "--quiet", "--cached", "--no-ext-diff", newTip, "--"); err != nil {
+	if _, err := w.git(ctx, w.dir, nil, "diff", "--quiet", "--cached", "--no-ext-diff",
+		"--ignore-submodules=none", newTip, "--"); err != nil {
 		return false, facts, errors.Join(failure, inspect, err)
 	}
 	if _, err := w.git(ctx, w.dir, nil, "read-tree", "-m", "-u", newTip, oldHead); err != nil {

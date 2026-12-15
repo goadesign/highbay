@@ -242,7 +242,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.ErrorContains(t, err, "check out the migration branch")
 	adoptionTestGit(t, repo, "switch", "main")
 
-	// A cleanup checked by an earlier build can list a separate module's file.
+	// A saved review can list a separate module's file the commit never deleted.
 	// The approval control and the action refuse it the same way, and the
 	// candidate and its diff stay until the owner discards the cleanup.
 	branchBefore := adoptionTestGit(t, repo, "rev-parse", "refs/heads/main")
@@ -255,15 +255,15 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	saved.Delivery.Migration.Cleanup.Candidate = &widened
 	require.NoError(t, cp.cards.replaceBriefManifest(saved))
 	cp.mu.Unlock()
-	const separateModule = `deletes "tools/old.go" in the separate Go module at "tools"`
+	const mismatch = "the saved cleanup file list does not match the checked commit"
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	unavailable, ok := workspace.Migration.Cleanup.Approval.AsUnavailable()
 	require.True(t, ok)
-	assert.Contains(t, unavailable.Reason, separateModule)
+	assert.Contains(t, unavailable.Reason, mismatch)
 	assert.Contains(t, unavailable.Reason, "discard it and start again")
 	_, err = cp.ApproveLegacyCleanup(user, approval)
-	require.ErrorContains(t, err, separateModule)
+	require.ErrorContains(t, err, mismatch)
 	_, err = cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
 	require.NoError(t, err)
 	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
@@ -281,7 +281,21 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	assert.Contains(t, unavailable.Reason, "lists no changed files; discard it and start again")
 	_, err = cp.ApproveLegacyCleanup(user, approval)
 	require.ErrorContains(t, err, "lists no changed files")
+	// A repeat approval after interruption must still match the saved deletions.
 	cp.mu.Lock()
+	incomplete := checkedCandidate
+	incomplete.RetiredFiles = []string{"other.go"}
+	saved.Delivery.Migration.Cleanup.Candidate = &incomplete
+	saved.Delivery.Migration.Cleanup.State = "merging"
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "does not match the checked commit")
+	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	cp.mu.Lock()
+	saved, err = cp.loadMigrationFeature(feature.ChangeID)
+	require.NoError(t, err)
+	assert.Equal(t, "verifying_story", saved.Delivery.Migration.Cleanup.State)
 	saved.Delivery.Migration.Cleanup.Candidate = &checkedCandidate
 	require.NoError(t, cp.cards.replaceBriefManifest(saved))
 	cp.mu.Unlock()

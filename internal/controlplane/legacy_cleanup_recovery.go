@@ -81,7 +81,7 @@ func (c *ControlPlane) reconcileLegacyCleanupWrite(expected briefRecord) {
 	ctx, cancel := context.WithTimeout(c.serverCtx, mergeWriteTimeout)
 	defer cancel()
 	if cleanup.State == "merging" {
-		if err := c.applyLegacyCleanup(ctx, &current); err != nil {
+		if err := c.applyLegacyCleanup(ctx, &current, true); err != nil {
 			c.settleLegacyMergeError(ctx, current, err)
 			otel.Handle(err)
 		}

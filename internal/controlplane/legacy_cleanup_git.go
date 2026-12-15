@@ -44,14 +44,23 @@ func (c *ControlPlane) checkedLegacyCleanup(
 	if err != nil {
 		return "", nil, err
 	}
-	changes, err := isolatedCommitChanges(ctx, worktree.Repo, migration.Prefix, cleanup.Base, commit)
+	retired, err := migration.retiredFiles(ctx, cleanup.Base, commit)
+	return commit, retired, err
+}
+
+// retiredFiles derives eligible deletions from the exact commits, even if
+// a saved cleanup no longer has its private working tree.
+func (migration repositoryMigration) retiredFiles(
+	ctx context.Context, base, commit genhighbay.RepositoryCommit,
+) ([]string, error) {
+	changes, err := isolatedCommitChanges(ctx, migration.Repo, migration.Prefix, base, commit)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-	migrated, err := runGitRead(ctx, worktree.Repo, "diff", "--name-only", "-z", "--no-renames",
-		string(migration.Target.Commit), string(cleanup.Base), "--")
+	migrated, err := runGitRead(ctx, migration.Repo, "diff", "--name-only", "-z", "--no-renames",
+		"--ignore-submodules=none", string(migration.Target.Commit), string(base), "--")
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	migrationPaths := make(map[string]struct{})
 	for name := range strings.SplitSeq(string(migrated), "\x00") {
@@ -61,13 +70,13 @@ func (c *ControlPlane) checkedLegacyCleanup(
 	for _, change := range changes {
 		_, ownedByMigration := migrationPaths[path.Join(migration.Prefix, change.Path)]
 		if change.Change != "deleted" || ownedByMigration || protectedCleanupPath(change.Path) {
-			return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
 				"cleanup can only delete retired files left unchanged by the migration; %q is protected", change.Path,
 			))
 		}
 		retired = append(retired, change.Path)
 	}
-	return commit, retired, nil
+	return retired, nil
 }
 
 // protectedCleanupPath keeps the accepted design, generated system, tests,

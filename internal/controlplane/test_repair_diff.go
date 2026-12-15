@@ -27,7 +27,7 @@ func captureRepositoryDiff(ctx context.Context, repo, base, commit, evidenceDir 
 		return fmt.Errorf("create repair diff evidence: %w", err)
 	}
 	cmd := gitread.Command(ctx, repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-		"--no-renames", base, commit, "--")
+		"--no-renames", "--ignore-submodules=none", base, commit, "--")
 	capture := &capWriter{f: file, limit: maxCheckLogBytes}
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	cmd.Stdout, cmd.Stderr = capture, stderr

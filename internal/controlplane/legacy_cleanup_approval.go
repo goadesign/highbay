@@ -4,9 +4,9 @@ package controlplane
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -24,7 +24,7 @@ func (c *ControlPlane) ApproveLegacyCleanup(
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.Lock()
-	feature, err := c.admitLegacyCleanupApproval(ctx, p)
+	feature, resuming, err := c.admitLegacyCleanupApproval(ctx, p)
 	c.mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -32,7 +32,7 @@ func (c *ControlPlane) ApproveLegacyCleanup(
 	if feature.Delivery.Migration.Cleanup.State != "merged" {
 		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 		defer cancel()
-		if err := c.applyLegacyCleanup(work, &feature); err != nil {
+		if err := c.applyLegacyCleanup(work, &feature, resuming); err != nil {
 			c.settleLegacyMergeError(work, feature, err)
 			return nil, err
 		}
@@ -169,46 +169,61 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 		!reflect.DeepEqual(original.StoryContext, replay.StoryContext) {
 		return genhighbay.MakeConflict(errors.New("the cleanup did not run the accepted migration Story and test suite"))
 	}
-	file, module, err := separateModulePath(ctx, migration.Repo, migration.Prefix, cleanup.Base, candidate.RetiredFiles)
-	if err != nil {
-		return err
+	return migration.requireReviewedDeletions(ctx)
+}
+
+// requireReviewedDeletions refuses a saved cleanup that omitted or changed
+// any deletion. A different Git display order does not change the review.
+func (migration repositoryMigration) requireReviewedDeletions(ctx context.Context) error {
+	cleanup := migration.Cleanup
+	candidate := cleanup.Candidate
+	if len(candidate.RetiredFiles) == 0 {
+		return genhighbay.MakeUnprocessable(errors.New("the candidate lists no changed files; discard it and start again"))
 	}
-	if file != "" {
-		return genhighbay.MakeUnprocessable(fmt.Errorf("this cleanup deletes %q in the separate Go module at %q; "+
-			"cleanup may change only the selected module, so discard it and start again", file, module))
+	retired, err := migration.retiredFiles(ctx, cleanup.Base, candidate.Commit)
+	if err != nil {
+		return reviewedCommitError(err)
+	}
+	slices.Sort(retired)
+	if !slices.Equal(retired, slices.Sorted(slices.Values(candidate.RetiredFiles))) {
+		return genhighbay.MakeUnprocessable(errors.New(
+			"the saved cleanup file list does not match the checked commit; discard it and start again"))
 	}
 	return nil
 }
 
-// admitLegacyCleanupApproval stores the exact owner's decision under the card lock.
+// admitLegacyCleanupApproval stores the owner's decision under the card lock.
+// It reports whether the decision was already pending when this request arrived.
 func (c *ControlPlane) admitLegacyCleanupApproval(
 	ctx context.Context, p *genhighbay.ApproveLegacyCleanupPayload,
-) (briefRecord, error) {
+) (briefRecord, bool, error) {
 	feature, err := c.legacyCleanupByID(p.CleanupID)
 	if err != nil {
-		return briefRecord{}, err
+		return briefRecord{}, false, err
 	}
 	cleanup := feature.Delivery.Migration.Cleanup
 	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit {
-		return briefRecord{}, genhighbay.MakeConflict(errors.New("the checked cleanup candidate changed; open the current diff"))
+		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup candidate changed; open the current diff"))
 	}
 	if cleanup.State == "merged" || cleanup.State == "merging" {
-		return feature, nil
+		return feature, cleanup.State == "merging", nil
 	}
 	state, candidate := c.legacyCleanupProof(feature)
 	if err := c.requireLegacyCleanupApproval(ctx, feature, state, candidate); err != nil {
-		return briefRecord{}, err
+		return briefRecord{}, false, err
 	}
 	cleanup.State, cleanup.Message = "merging", ""
 	if err := c.cards.replaceBriefManifest(feature); err != nil {
-		return briefRecord{}, err
+		return briefRecord{}, false, err
 	}
-	return feature, nil
+	return feature, false, nil
 }
 
 // applyLegacyCleanup completes the recorded merge or resumes after Git has
 // already advanced. It never rewrites another branch or rolls back its work.
-func (c *ControlPlane) applyLegacyCleanup(ctx context.Context, feature *briefRecord) error {
+func (c *ControlPlane) applyLegacyCleanup(
+	ctx context.Context, feature *briefRecord, resuming bool,
+) error {
 	migration := *feature.Delivery.Migration
 	cleanup := migration.Cleanup
 	commit := cleanup.Candidate.Commit
@@ -222,6 +237,11 @@ func (c *ControlPlane) applyLegacyCleanup(ctx context.Context, feature *briefRec
 	}
 	if err := c.requireMigrationCheckout(ctx, migration, expected); err != nil {
 		return err
+	}
+	if resuming && expected != commit {
+		if err := migration.requireReviewedDeletions(ctx); err != nil {
+			return err
+		}
 	}
 	if err := c.team.Service.StopLegacyCleanupWorker(ctx, cleanup.workerHandle()); err != nil {
 		return err

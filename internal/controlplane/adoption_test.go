@@ -444,6 +444,17 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
 	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
 	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+
+	// A working .gitmodules can hide the only staged entry from Git diffs.
+	adoptionTestGit(t, root, "rm", "--cached", "README.md")
+	writeTree(t, root, map[string]string{".gitmodules": "[submodule \"lib\"]\n path = lib\n ignore = all\n"})
+	adoptionTestGit(t, root, "update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",lib")
+	view, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)
+	_, err = initInPlaceForTest(cp)
+	assert.ErrorContains(t, err, finding.Detail)
 }
 
 // TestUnbornRepositoryKeepsTheUsersFirstCommit checks recovery when someone
