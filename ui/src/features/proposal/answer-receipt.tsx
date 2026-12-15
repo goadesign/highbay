@@ -7,7 +7,7 @@ import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, Stu
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers } from "../../workspace-route";
+import { decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, type SubmittedAnswerDraft } from "../../workspace-route";
 
 export interface ReceiptChoice {
   key: string;
@@ -22,7 +22,7 @@ export interface ReceiptChoice {
 // and submit a draft against the exact revision the person reviewed.
 export interface ReceiptDraftActions {
   readCurrent: () => Promise<Outcome<StudioSnapshot>>;
-  send: (revision: string, answer: DecisionSubmission, storage: string) => Promise<Outcome<AnswerDecisionsResponseBody> | undefined>;
+  send: (revision: string, answer: DecisionSubmission, draft: SubmittedAnswerDraft) => Promise<Outcome<AnswerDecisionsResponseBody> | undefined>;
 }
 
 // savedReceiptChoices reads accepted words and labels without substituting a
@@ -143,7 +143,7 @@ export function AnswerReceipt({
     const result = await draftActions.send(draft.revision, {
       decision_key: draft.choice.key,
       answer: { type: "custom_answer", value: draft.words },
-    }, draft.storage);
+    }, { key: draft.storage, words: draft.words });
     if (result?.ok) {
       setDraft((value) => value === sending ? undefined : value);
     } else {

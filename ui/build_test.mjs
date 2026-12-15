@@ -203,7 +203,9 @@ test("the Work brief shows and submits saved Models choices until the person ove
   const other = module.exports.createBriefController({ ...host, draftScope: "other" });
   assert.equal(other.state.draft.words, "");
   assert.equal(picker().choices.guide, codex);
+  const sibling = module.exports.createBriefController(host);
   picker().onPermissions(false);
+  assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a permission edit forked from another tab must have its own submission");
   team.saved_choices = { guide: cursor, skeptic: codex };
   assert.equal(picker().choices.guide, cursor, "saving Models changes the existing draft's Architect");
   assert.equal(picker().choices.skeptic, codex, "the existing draft follows the saved Skeptic too");
@@ -221,12 +223,16 @@ test("the Work brief shows and submits saved Models choices until the person ove
   assert.deepEqual({ ...calls[1].payload.architect_choice }, { ...claude, yolo: false });
   assert.deepEqual({ ...calls[1].payload.skeptic_choice }, { ...cursor, yolo: false });
 
+  assert.notEqual(calls[0].payload.submission_key, calls[1].payload.submission_key, "a changed agent choice starts a new submission");
+  await submit();
+  assert.equal(calls[2].payload.submission_key, calls[1].payload.submission_key, "an unchanged retry keeps its submission key");
+
   options.agents = installed.filter(({ client }) => client !== "cursor");
   assert.equal(picker().choices.skeptic.client, "cursor");
   assert.match(composer().submitHint, /Choose an installed client for the Skeptic/);
   assert.equal(composer().disabled, true);
   await submit();
-  assert.equal(calls.length, 2, "a missing explicit choice cannot silently disappear from the request");
+  assert.equal(calls.length, 3, "a missing explicit choice cannot silently disappear from the request");
   stored.clear();
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide, codex, "a missing inherited choice uses the server suggestion");
@@ -454,6 +460,35 @@ test("document autosaves retry the same input and chain later words to the saved
   await settled();
   original.observe(change, [{ update_id: "accepted" }]);
   assert.equal(stored.size, 0);
+
+  const active = original.read(change, file, { from: { kind: "update", update_id: "accepted" } }, "Saved.");
+  const expired = { ok: false, kind: "session", status: 401, message: "Session ended" };
+  active.write("Discard this refused edit.");
+  tick();
+  original.pause();
+  answer(expired);
+  await settled();
+  original.resume();
+  assert.equal(scheduled.size, 0);
+  active.write("Save the replacement.");
+  tick();
+  assert.equal(sent.at(-1).markdown, "Save the replacement.", "a first-send refusal must not replay replaced words");
+  assert.notEqual(sent.at(-1).idempotency_key, sent.at(-2).idempotency_key);
+  const uncertain = sent.at(-1);
+  answer({ ok: false, kind: "network", status: 0, message: "Connection lost" });
+  await settled();
+  original.status(change, file).retry();
+  original.pause();
+  answer(expired);
+  await settled();
+  active.write("Continue after recovery.");
+  tick();
+  assert.deepEqual(sent.at(-1), uncertain, "a refused retry leaves the first delivery unknown");
+  answer({ ok: true, result: { update_id: "recovered" } });
+  await settled();
+  tick();
+  assert.equal(sent.at(-1).markdown, "Continue after recovery.");
+  assert.equal(sent.at(-1).base.from.update_id, "recovered");
 });
 
 test("declared typed failures preserve the change identity and submission time", () => {
@@ -3315,6 +3350,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 });
 
 function bundleChannelModule(entry) {
+  const stored = new Map();
+  const window = { localStorage: {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+    removeItem: (key) => stored.delete(key),
+  } };
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const built = buildSync({
     entryPoints: [path.join(dirname, entry)],
@@ -3329,6 +3370,7 @@ function bundleChannelModule(entry) {
     module,
     exports: module.exports,
     URLSearchParams,
+    window,
     document: { activeElement: null },
     HTMLElement: class {},
     require: (id) => {
@@ -4026,6 +4068,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     story_sources: [],
   };
   const proposalBaseProps = {
+    draftScope: "orders",
     changeID: "chg-1",
     revision: { change_id: "chg-1", summary: "Proposal summary", status: "needs_confirmation", request_revision: "rev-1", earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
     snapshot: proposalSnapshot,
@@ -4277,6 +4320,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   capturedQuestionCards.length = 0;
   const q1Html = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
+    draft: { choice: "custom", words: "Notify the requester." },
     decisionKey: "q1",
     onAnswer: (...args) => recordedAnswers.push(args),
   }));
@@ -4285,6 +4329,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "Yes" });
   assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0].slice(1))), [
     { type: "selected_option", value: "Yes" }, "q2",
+    { key: 'highbay.orders.proposal-answer:["chg-1","rev-1","q1"]', words: "Notify the requester." },
   ]);
   assert.equal(recordedAnswers[0][0].key, "q1");
 
@@ -4298,6 +4343,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
   assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1].slice(1))), [
     { type: "selected_option", value: "No" }, "q1",
+    { key: 'highbay.orders.proposal-answer:["chg-1","rev-1","q2"]', words: "" },
   ]);
   assert.equal(recordedAnswers[1][0].key, "q2");
 
@@ -4458,8 +4504,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   });
   const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
   const secondChoice = { decision_key: "q2", answer: { type: "selected_option", value: "No" } };
-  stageEl.props.onAnswer({ key: "q1", fromFlow: true }, firstChoice.answer, "q2");
-  stageEl.props.onAnswer({ key: "q2", fromFlow: true }, secondChoice.answer);
+  stageEl.props.onAnswer({ key: "q1", fromFlow: true }, firstChoice.answer, "q2", recordedAnswers[0][3]);
+  stageEl.props.onAnswer({ key: "q2", fromFlow: true }, secondChoice.answer, undefined, recordedAnswers[1][3]);
   assert.equal(proposalUpdates[0].op, "answer_decisions");
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].body)), {
     change_id: "chg-1", request_revision: "rev-1", answers: [firstChoice],
@@ -5360,14 +5406,16 @@ test("a posted person reply clears the send draft when saving the answer fails",
   assert.equal(generated.ROUTES.send_team_message.decodeFailure(500, { ...body, posted_message: undefined }), false);
 
   const sends = [];
-  const controller = createAgentsController({
+  const host = {
+    draftScope: "original",
     request: async (op, payload) => {
       assert.equal(op, "send_team_message");
       sends.push(payload);
       return { ok: false, kind: "server", status: 500, body, message: body.message };
     },
     refresh: async () => true, render: () => {}, canAct: () => true, isSessionActive: () => true,
-  });
+  };
+  const controller = createAgentsController(host);
   controller.setChannelReply(parent.seq);
   controller.setChannelWords(posted.text);
   await controller.sendChannelMessage();
@@ -5381,7 +5429,14 @@ test("a posted person reply clears the send draft when saving the answer fails",
   controller.setChannelWords("My unsent channel note");
   controller.openAgentMessage(team, role, parent);
   controller.setAgentMessageWords(role.handle, posted.text);
-  await controller.sendAgentMessage(role);
+  const pending = controller.sendAgentMessage(role);
+  const sibling = createAgentsController(host);
+  sibling.openAgentMessage(team, role);
+  sibling.setAgentMessageWords(role.handle, "Keep this follow-up.");
+  await pending;
+  const reopened = createAgentsController(host);
+  reopened.openAgentMessage(team, role);
+  assert.equal(reopened.state.agentMessageDrafts.get(role.handle).words, "Keep this follow-up.");
   assert.equal(controller.state.agentMessageDrafts.has(role.handle), false);
   assert.equal(controller.state.channelDraft.words, "My unsent channel note");
   assert.equal(controller.state.channelError, body.message);
@@ -5389,6 +5444,25 @@ test("a posted person reply clears the send draft when saving the answer fails",
   assert.equal(controller.state.focusMessageID, posted.id);
   await controller.sendAgentMessage(role);
   assert.equal(sends.length, 2, "the Activity composer has no draft to resend");
+});
+
+test("a posted design correction keeps a sibling tab's newer correction", async () => {
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts");
+  const open = () => {
+    const controller = createCompanionController({
+      draftScope: "original", request: async () => ({ ok: true }), canAct: () => true,
+      render() {}, announceStatus() {}, openChannel() {},
+    });
+    controller.openDesignNote("orders", "Notify customers");
+    return controller;
+  };
+  const first = open();
+  first.draftDesignNote("Notify by email.");
+  const pending = first.sendDesignNote();
+  open().draftDesignNote("Notify the sender too.");
+  await pending;
+  assert.equal(first.state.designNote, null);
+  assert.equal(open().state.designNote.words, "Notify the sender too.");
 });
 
 test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {

@@ -1114,7 +1114,15 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   await navigate(recoveryTab, input.origin + "/views#link=" + await mintLink());
   const ready = await until(recoveryTab, "document.querySelector('textarea[name=brief]')?.value === 'Draft to recover after restart'");
   if (ready.timed_out) throw new Error("Reloading the original project did not recover the stored draft");
-  await closeTab(dt, views, recoveryTab);
+  // A second tab can edit the shared text without owning the original File.
+  await evaluate(recoveryTab, `(() => {
+    const field = document.querySelector("textarea[name=brief]");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "A separate delivery request");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector(".brief-file-message button").click();
+    return true;
+  })()`);
+  await dt.send("Page.bringToFront", {}, views.sessionId);
   if ((await until(views, onChange + " && !document.getElementById('highbay-session-ended')")).timed_out) {
     throw new Error("The original change did not resume after sign-in in another tab");
   }
@@ -1122,6 +1130,17 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   const intact = await until(views, `document.querySelector('[data-brief-form] .brief-files')?.textContent.includes('delivery.txt') &&
     document.querySelector('textarea[name=brief]')?.value === 'Draft to recover after restart'`);
   if (intact.timed_out) throw new Error("The renewed session lost the original text or selected file");
+  const submitBrief = "document.querySelector('[data-brief-form] button[type=submit]')";
+  if ((await until(views, submitBrief + "?.disabled === false")).timed_out) throw new Error("The recovered request could not be submitted");
+  await evaluate(views, submitBrief + ".click(), true");
+  const saved = await until(views, "location.search.startsWith('?change=') && document.querySelector('.brief-original')?.textContent.includes('delivery.txt')");
+  if (saved.timed_out) throw new Error("The original tab did not save its own attachment");
+  await dt.send("Page.bringToFront", {}, recoveryTab.sessionId);
+  await reload(recoveryTab);
+  const reopened = await until(recoveryTab, "document.querySelector('textarea[name=brief]') !== null");
+  if (reopened.timed_out || !await evaluate(recoveryTab, `document.querySelector('textarea[name=brief]').value === 'A separate delivery request' &&
+    !document.querySelector('.brief-file-message')`)) throw new Error("Saving the original request erased the sibling tab's draft on reload");
+  await closeTab(dt, views, recoveryTab);
   await restartServer();
   const restartReqStart = views.requests.length;
   await reload(views);

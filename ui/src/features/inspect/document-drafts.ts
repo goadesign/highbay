@@ -45,6 +45,7 @@ export function keepDocumentDrafts({
   async function flush(key: string) {
     const draft = drafts.get(key);
     if (draft === undefined || draft.paused || sending.has(draft) || draft.accepted !== undefined || !available()) return;
+    const retry = draft.attempt !== undefined;
     const attempt = draft.attempt ?? { key: crypto.randomUUID(), markdown: draft.markdown };
     draft.attempt = attempt;
     sending.add(draft);
@@ -58,7 +59,11 @@ export function keepDocumentDrafts({
     if (drafts.get(key) !== draft) return;
     if (!result.ok) {
       errors.set(key, result.message);
-      if (result.status === 409 || result.status === 422) draft.attempt = undefined;
+      // Authentication failed before the edit reached the handler. On a
+      // retry that still leaves the original delivery unaccounted for.
+      if (result.status === 409 || result.status === 422 || (!retry && result.kind === "session")) {
+        draft.attempt = undefined;
+      }
     } else {
       draft.attempt = undefined;
       draft.base = { from: { kind: "update", update_id: result.result.update_id } };

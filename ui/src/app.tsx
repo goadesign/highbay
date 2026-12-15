@@ -3,7 +3,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { saveStoredValue, storedValue } from "./browser-storage";
+import { saveStoredValue } from "./browser-storage";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
@@ -40,7 +40,7 @@ import {
   unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
-  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { createWorkspaceNavigation } from "./workspace-navigation";
@@ -494,7 +494,7 @@ function openWorkspace(
   }
 
   async function updateProposal<K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
-    operation: K, payload: Operations[K]["request"], next: WorkspaceAddress, submittedDraft?: string,
+    operation: K, payload: Operations[K]["request"], next: WorkspaceAddress, submittedDraft?: SubmittedAnswerDraft,
   ) {
     if (proposalPending || !canAct()) return;
     const before = address;
@@ -502,20 +502,16 @@ function openWorkspace(
     const previousProposal = selected?.design;
     const source = operation === "defer_proposal" || operation === "decline_revision"
       ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined;
-    const draftBeforeSend = submittedDraft === undefined ? null : storedValue(submittedDraft);
+    const submittedAnswer = answerDraft;
     proposalPending = true;
     proposalError = null;
     render();
     const result = await request(operation, payload);
     proposalPending = false;
-    const answer = proposalAnswerKey(draftScope, before);
-    if (result.ok && operation === "send_team_message" && answer !== null) {
-      saveStoredValue(answer, null);
-      if (answerDraft?.key === answer) answerDraft = null;
-    }
-    if (result.ok && submittedDraft !== undefined && storedValue(submittedDraft) === draftBeforeSend) {
-      saveStoredValue(submittedDraft, null);
-      if (answerDraft?.key === submittedDraft) answerDraft = null;
+    if (result.ok && submittedDraft !== undefined) {
+      const { key, words } = submittedDraft;
+      if (readProposalAnswer(key).words === words) saveStoredValue(key, null);
+      if (answerDraft === submittedAnswer && answerDraft?.key === key) answerDraft = null;
     }
     if (address !== before) {
       render();
@@ -988,7 +984,7 @@ function openWorkspace(
       agents.resetSession();
       render();
     },
-    onInitialRefreshSucceeded: async () => { await brief.recoverDraft(true); },
+    onInitialRefreshSucceeded: brief.recoverDraft,
   };
 }
 

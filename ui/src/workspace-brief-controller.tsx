@@ -1,7 +1,7 @@
 // Brief draft persistence, recovery, submission, and composer rendering for /views.
 import React from "react";
 import { draftKey } from "./browser-storage";
-import { type BriefDraft, briefSubmission, clearBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
+import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { Button, LaunchChoicesBox } from "./ui";
@@ -64,15 +64,25 @@ export function createBriefController(host: BriefControllerHost) {
     host.render();
   }
 
-  function saveDraft(next: BriefDraft) {
-    state.draft = next;
+  // Tabs can reopen the same draft. An edit, including a file replacement
+  // with the same name, starts a distinct submission. An exact retry does not.
+  function editDraft(next: BriefDraft) {
+    state.draft = { ...next, key: crypto.randomUUID() };
     storeBriefDraft(storageKey, state.draft);
     host.render();
   }
 
+  // A send or recovery can outlive a sibling tab's next edit.
+  function markAttempted(attempted: boolean): BriefDraft {
+    state.draft = { ...state.draft, attempted };
+    if (restoreBriefDraft(storageKey).key === state.draft.key) storeBriefDraft(storageKey, state.draft);
+    host.render();
+    return state.draft;
+  }
+
   function acceptBrief(brief: SubmittedBrief) {
     clearBriefDraft(storageKey, state.draft);
-    state.draft = restoreBriefDraft(storageKey);
+    state.draft = newBriefDraft();
     state.files = [];
     state.draftMessage = null;
     const adoption = host.getAdoption();
@@ -106,20 +116,21 @@ export function createBriefController(host: BriefControllerHost) {
     return { guide, roles, choices, agents, unavailableRole };
   }
 
-  async function recoverDraft(openAccepted: boolean): Promise<boolean> {
-    if (!state.draft.attempted) return true;
-    const result = await host.request("recover_brief_submission", { submission_key: state.draft.key });
-    if (!result.ok) {
-      state.draftMessage = result.message;
-      return false;
+  // Signing in and Check saved request can overlap. Only the newest read of
+  // this attempt may open the saved request or make it editable again.
+  let recovery = 0;
+  async function recoverDraft() {
+    const draft = state.draft;
+    if (!draft.attempted) return;
+    const read = ++recovery;
+    const result = await host.request("recover_brief_submission", { submission_key: draft.key });
+    if (read !== recovery || state.draft !== draft) return;
+    if (!result.ok) state.draftMessage = result.message;
+    else if (result.result.submission.type === "saved") acceptBrief(result.result.submission.value);
+    else {
+      state.draftMessage = null;
+      markAttempted(false);
     }
-    if (result.result.submission.type === "saved") {
-      if (openAccepted) acceptBrief(result.result.submission.value);
-      return false;
-    }
-    saveDraft({ ...state.draft, attempted: false });
-    state.draftMessage = null;
-    return true;
   }
 
   async function submitDraft() {
@@ -131,7 +142,7 @@ export function createBriefController(host: BriefControllerHost) {
     host.render();
     try {
       if (state.draft.attempted) {
-        await recoverDraft(true);
+        await recoverDraft();
         return;
       }
       if (state.draft.words.trim() === "") return;
@@ -142,11 +153,13 @@ export function createBriefController(host: BriefControllerHost) {
       const launch = launchPlan();
       if (launch.unavailableRole !== undefined) return;
       const choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, state.draft.skipPermissions);
+      const draft = state.draft;
       const payload = {
-        ...await briefSubmission(state.draft, state.files),
+        ...await briefSubmission(draft, state.files),
         architect_choice: choices.guide,
         skeptic_choice: choices.skeptic,
       };
+      if (state.draft !== draft) return;
       const repoCommit = adoption?.repository.commit;
       const useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== undefined;
       const service = useAdoptionStart && adoption !== undefined && needsServiceChoice(adoption)
@@ -155,15 +168,16 @@ export function createBriefController(host: BriefControllerHost) {
       const strategy = useAdoptionStart && needsAdoptionStrategy(adoption)
         ? resolveStrategySelection(state.draft.strategy)
         : undefined;
-      saveDraft({ ...state.draft, attempted: true });
+      const attempt = markAttempted(true);
       const result = useAdoptionStart
         ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy })
         : await host.request("submit_brief", payload);
+      if (state.draft !== attempt) return;
       if (result.ok) acceptBrief(result.result);
       else {
         state.draftMessage = result.message;
         if (result.status === 400 || result.status === 409 || result.status === 422) {
-          saveDraft({ ...state.draft, attempted: false });
+          markAttempted(false);
         }
         if (result.status === 409) void host.refresh();
       }
@@ -258,7 +272,7 @@ export function createBriefController(host: BriefControllerHost) {
           <StrategyChoiceSection
             value={state.draft.strategy}
             disabled={disabled || state.saving || state.draft.attempted}
-            onChange={(strategy) => saveDraft({ ...state.draft, strategy })}
+            onChange={(strategy) => editDraft({ ...state.draft, strategy })}
           />
         ) : undefined}
         serviceSelector={showServiceChoice && adoption !== undefined ? (
@@ -266,7 +280,7 @@ export function createBriefController(host: BriefControllerHost) {
             mainPackages={adoption.repository.main_packages}
             value={state.draft.service}
             disabled={disabled || state.saving || state.draft.attempted}
-            onChange={(service) => saveDraft({ ...state.draft, service })}
+            onChange={(service) => editDraft({ ...state.draft, service })}
           />
         ) : undefined}
         launchOptions={agentsState.options !== null && launch.agents.length > 0 ? (
@@ -276,9 +290,9 @@ export function createBriefController(host: BriefControllerHost) {
             choices={launch.choices}
             agents={launch.agents}
             skipPermissions={state.draft.skipPermissions}
-            onChoice={(role, choice) => saveDraft(role === "guide"
+            onChoice={(role, choice) => editDraft(role === "guide"
               ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice })}
-            onPermissions={(skipPermissions) => saveDraft({ ...state.draft, skipPermissions })}
+            onPermissions={(skipPermissions) => editDraft({ ...state.draft, skipPermissions })}
             onRefresh={() => void host.agents.refreshOptions()}
             onModels={host.agents.openModels}
             refreshing={agentsState.refreshingOptions}
@@ -296,10 +310,10 @@ export function createBriefController(host: BriefControllerHost) {
           </div>
         ) : null}
         message={state.draftMessage}
-        onWords={(words) => saveDraft({ ...state.draft, words })}
+        onWords={(words) => editDraft({ ...state.draft, words })}
         onFiles={(next, missingNames) => {
           state.files = next;
-          saveDraft({ ...state.draft, fileNames: [...next.map((file) => file.name), ...missingNames] });
+          editDraft({ ...state.draft, fileNames: [...next.map((file) => file.name), ...missingNames] });
         }}
         onSubmit={() => void submitDraft()}
       />

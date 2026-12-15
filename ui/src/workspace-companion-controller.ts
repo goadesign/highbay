@@ -163,7 +163,7 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   function draftDesignNote(words: string) {
     if (state.designNote === null) return;
-    state.designNote.words = words;
+    state.designNote = { ...state.designNote, words };
     saveStoredValue(state.designNote.key, words === "" ? null : words);
     host.render();
   }
@@ -195,7 +195,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     });
     state.sendingDesignNote = false;
     if (result.ok) {
-      saveStoredValue(note.key, null);
+      if (storedValue(note.key) === note.words) saveStoredValue(note.key, null);
       if (state.designNote === note) state.designNote = null;
       host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect.");
       if (context.kind === "walk") state.sentWalkNote = { location: context.location, words: note.words };

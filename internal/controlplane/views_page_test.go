@@ -120,8 +120,18 @@ expect(page.doc.activeElement === note && page.win.history.length === historyLen
   "following a live proposal moved focus, reset scroll or added a browser history entry");
 expect(new URLSearchParams(page.win.location.search).get("revision") !== input.revision &&
   !page.$("main [role=alert]"), "the older proposal remained as an error");
+await control(origin, "answer-later", { key: "POST /team/messages" });
 send().click();
+await control(origin, "wait-held", { key: "POST /team/messages" });
+const siblingDraft = "Explain the limit in the next design.";
+const keyPrefix = "highbay." + input.draftScope + ".channel-";
+page.win.localStorage.setItem(keyPrefix + "draft", siblingDraft);
+page.win.localStorage.setItem(keyPrefix + "recipient", "guide");
+await control(origin, "release", { key: "POST /team/messages" });
 await until(() => note.value === "", "the send did not clear the draft");
+expect(page.win.localStorage.getItem(keyPrefix + "draft") === siblingDraft &&
+  page.win.localStorage.getItem(keyPrefix + "recipient") === "guide",
+  "a delayed send cleared the sibling tab's next message or recipient");
 page.close();
 `)
 	team.mu.Lock()
@@ -790,10 +800,22 @@ const second = await openPage(origin, { storage: {
   key: (index) => keys[index],
   getItem: (key) => savedStorage[key],
 } });
+// A fresh link can finish recovering this request while the first read is
+// still travelling back to the browser. Hold only that first real response.
+const recovery = "/changes/brief-submissions/" + writes[0].body.submission_key;
+const send = second.win.fetch;
+let release;
+second.win.fetch = async (path, init) => {
+  const response = await send(path, init);
+  if (path === recovery && !release) await new Promise((resolve) => { release = resolve; });
+  return response;
+};
+await until(() => release, "the browser did not check the interrupted request");
+second.win.location.hash = "link=" + input.link + "-replacement";
 await until(() => second.text("main h1") === "Your request is saved", "the browser did not reopen the accepted brief");
 expect(second.text("#highbay-workspace-status") === "Request saved.", "recovering the saved request claimed Architect delivery");
 expect(second.sent("POST", "/changes/briefs").length === 0, "reloading submitted another brief");
-expect(second.sent("GET", "/changes/brief-submissions/" + writes[0].body.submission_key).length === 1, "recovery did not use the original key");
+expect(second.sent("GET", recovery).length === 2, "both recoveries must use the interrupted submission key");
 expect(second.text(".brief-original").includes("notes.txt"), "recovery lost the submitted file");
 expect(second.win.location.search.startsWith("?change="), "the saved brief has no stable address");
 expect(!second.beforeUnload(), "a saved brief still triggers the unsaved warning");
@@ -808,9 +830,33 @@ second.$(".workspace-where a").click();
 await until(() => second.text(".workspace-rows").includes("Being drafted"), "the project did not show the same brief as Designing");
 const next = await until(() => second.$("textarea[name=brief]"), "the project did not offer another change");
 second.type(next, "Notify the warehouse when a parcel arrives.");
+const nextPicker = second.$("[data-brief-form] input[type=file]");
+const instructions = new second.win.File(["Confirm delivery."], "arrival.txt", { type: "text/plain" });
+Object.defineProperty(nextPicker, "files", { value: [instructions] });
+nextPicker.dispatchEvent(new second.win.Event("change", { bubbles: true }));
+await until(() => second.text(".brief-files").includes("arrival.txt"), "the new file was not selected");
+release();
+await until(() => second.sent("GET", recovery)[0].status === 200, "the original saved reply did not arrive");
+await new Promise((resolve) => second.win.requestAnimationFrame(() => second.win.requestAnimationFrame(resolve)));
+expect(second.$("textarea[name=brief]")?.value === "Notify the warehouse when a parcel arrives." &&
+  second.text(".brief-files").includes("arrival.txt") && second.beforeUnload(),
+  "the earlier saved reply replaced the new request and its selected file");
+// Two tabs start from the same words and file name. Replacing the bytes
+// in one must not turn the other tab's save into a conflicting replay.
+const sibling = await openPage(origin, { storage: second.win.localStorage });
+const siblingPicker = await until(() => sibling.$("[data-brief-form] input[type=file]"), "the sibling did not restore the brief");
+Object.defineProperty(siblingPicker, "files", { value: [new sibling.win.File(["Confirm pickup."], "arrival.txt", { type: "text/plain" })] });
+siblingPicker.dispatchEvent(new sibling.win.Event("change", { bubbles: true }));
+await until(() => !sibling.$("[data-brief-form] button[type=submit]").disabled, "the sibling was not ready to save");
+sibling.$("[data-brief-form] button[type=submit]").click();
+await until(() => sibling.text("main h1") === "Your request is saved", "the replacement file was not saved");
+const siblingID = sibling.win.location.search;
+sibling.close();
 await until(() => !second.$("[data-brief-form] button[type=submit]").disabled, "the later brief did not become ready to send");
 second.$("[data-brief-form] button[type=submit]").click();
-await until(() => second.win.location.search !== "?change=" + id && second.text("main h1") === "Your request is saved", "the later request did not open a different brief");
+await until(() => second.sent("POST", "/changes/briefs")[0]?.status, "the original tab did not submit its file");
+expect(second.sent("POST", "/changes/briefs")[0].status !== 409, "different files reused a sibling's submission key");
+await until(() => second.win.location.search !== siblingID && second.win.location.search !== "?change=" + id && second.text("main h1") === "Your request is saved", "the later request did not open a different brief");
 second.close();
 `)
 }

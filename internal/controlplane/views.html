@@ -114088,7 +114088,7 @@ timers.delete(key), flush(key);
 async function flush(key) {
 let draft = drafts.get(key);
 if (draft === void 0 || draft.paused || sending.has(draft) || draft.accepted !== void 0 || !available()) return;
-let attempt = draft.attempt ?? { key: crypto.randomUUID(), markdown: draft.markdown };
+let retry = draft.attempt !== void 0, attempt = draft.attempt ?? { key: crypto.randomUUID(), markdown: draft.markdown };
 draft.attempt = attempt, sending.add(draft), errors.delete(key), persist(), changed();
 let result = await submit({
 change_id: draft.changeID,
@@ -114097,7 +114097,7 @@ base: draft.base,
 markdown: attempt.markdown,
 idempotency_key: attempt.key
 });
-sending.delete(draft), drafts.get(key) === draft && (result.ok ? (draft.attempt = void 0, draft.base = { from: { kind: "update", update_id: result.result.update_id } }, draft.advance?.(draft.base), draft.markdown === attempt.markdown ? draft.accepted = result.result.update_id : draft.paused || schedule(key), refresh()) : (errors.set(key, result.message), (result.status === 409 || result.status === 422) && (draft.attempt = void 0)), persist(), changed());
+sending.delete(draft), drafts.get(key) === draft && (result.ok ? (draft.attempt = void 0, draft.base = { from: { kind: "update", update_id: result.result.update_id } }, draft.advance?.(draft.base), draft.markdown === attempt.markdown ? draft.accepted = result.result.update_id : draft.paused || schedule(key), refresh()) : (errors.set(key, result.message), (result.status === 409 || result.status === 422 || !retry && result.kind === "session") && (draft.attempt = void 0)), persist(), changed());
 }
 function read(changeID, path, base, markdown) {
 let key = draftKey2(changeID, path), draft = drafts.get(key), nextBase = draft?.base ?? base, advance = (accepted) => {
@@ -116283,8 +116283,12 @@ reply_to: draft.replyTo
 }), posted = postedFromSend(result);
 if (posted !== void 0) {
 rememberAcceptedMessage(posted), resetChannelReadingToLatest(posted.id);
-let remainingFiles = state.channelFiles.filter((file2) => !files.includes(file2));
-state.channelDraft === draft ? updateChannelDraft(emptyChannelDraft) : state.channelDraft.words === draft.words && updateChannelDraft({ ...state.channelDraft, words: "" }), state.channelFiles = remainingFiles, host.refresh();
+let remainingFiles = state.channelFiles.filter((file2) => !files.includes(file2)), current = state.channelDraft;
+if (current.words === draft.words) {
+let next = current === draft ? emptyChannelDraft : { ...current, words: "" }, saved = restoreChannelDraft();
+saved.words === current.words && saved.replyTo === current.replyTo && encodeRecipient(saved.recipient) === encodeRecipient(current.recipient) ? updateChannelDraft(next) : state.channelDraft = next;
+}
+state.channelFiles = remainingFiles, host.refresh();
 }
 result.ok || (state.channelError = result.message);
 } catch {
@@ -116305,18 +116309,24 @@ state.agentMessageDrafts.set(handle, draft), state.agentComposerHandle = handle,
 }
 function closeAgentMessage() {
 let handle = state.agentComposerHandle, draft = handle === null ? void 0 : state.agentMessageDrafts.get(handle);
-handle !== null && draft !== void 0 && !draft.sending && (saveStoredValue(draft.storageKey, null), state.agentMessageDrafts.delete(handle)), state.agentComposerHandle = null, host.render();
+handle !== null && draft !== void 0 && !draft.sending && clearAgentMessage(handle, draft), state.agentComposerHandle = null, host.render();
+}
+function storedAgentReply({ words, parent }) {
+return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
+}
+function clearAgentMessage(handle, draft) {
+storedValue(draft.storageKey) === storedAgentReply(draft) && saveStoredValue(draft.storageKey, null), state.agentMessageDrafts.delete(handle);
 }
 function setAgentMessageWords(handle, words) {
 let draft = state.agentMessageDrafts.get(handle);
 if (draft === void 0 || draft.sending) return;
-let { storageKey, parent } = draft;
-state.agentMessageDrafts.set(handle, { ...draft, words, error: void 0 }), saveStoredValue(storageKey, words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms])), host.render();
+let next = { ...draft, words, error: void 0 };
+state.agentMessageDrafts.set(handle, next), saveStoredValue(next.storageKey, storedAgentReply(next)), host.render();
 }
 async function sendAgentMessage(role) {
 let { handle } = role, draft = state.agentMessageDrafts.get(handle);
 if (draft === void 0 || draft.sending || draft.words.trim() === "" || !host.canAct()) return;
-let { parent, words, storageKey } = draft, pending = { ...draft, sending: !0, error: void 0 };
+let { parent, words } = draft, pending = { ...draft, sending: !0, error: void 0 };
 state.agentMessageDrafts.set(handle, pending), host.render();
 let to = isConfigurableAgentRole(role.role) ? role.role : "team", result = await host.request("send_team_message", {
 to,
@@ -116327,7 +116337,7 @@ reply_to: parent?.seq
 if (state.agentMessageDrafts.get(handle) !== pending) return;
 let posted = postedFromSend(result);
 if (posted !== void 0) {
-if (rememberAcceptedMessage(posted), saveStoredValue(storageKey, null), state.agentMessageDrafts.delete(handle), state.agentComposerHandle === handle && (state.agentComposerHandle = null), !result.ok) {
+if (rememberAcceptedMessage(posted), clearAgentMessage(handle, draft), state.agentComposerHandle === handle && (state.agentComposerHandle = null), !result.ok) {
 state.channelError = result.message, focusChannelMessage(posted.id);
 return;
 }
@@ -116489,6 +116499,9 @@ strategy: parseStrategySelection(value.strategy)
 };
 } catch {
 }
+return newBriefDraft();
+}
+function newBriefDraft() {
 return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: !1, skipPermissions: !0 };
 }
 function storeBriefDraft(draftKey3, draft) {
@@ -116913,11 +116926,14 @@ state.savedServiceChoices = { ...state.savedServiceChoices, [changeID]: service 
 function setSavedStrategyChoice(changeID, strategy) {
 state.savedStrategyChoices = { ...state.savedStrategyChoices, [changeID]: strategy }, host.render();
 }
-function saveDraft(next) {
-state.draft = next, storeBriefDraft(storageKey, state.draft), host.render();
+function editDraft(next) {
+state.draft = { ...next, key: crypto.randomUUID() }, storeBriefDraft(storageKey, state.draft), host.render();
+}
+function markAttempted(attempted) {
+return state.draft = { ...state.draft, attempted }, restoreBriefDraft(storageKey).key === state.draft.key && storeBriefDraft(storageKey, state.draft), host.render(), state.draft;
 }
 function acceptBrief(brief) {
-clearBriefDraft(storageKey, state.draft), state.draft = restoreBriefDraft(storageKey), state.files = [], state.draftMessage = null;
+clearBriefDraft(storageKey, state.draft), state.draft = newBriefDraft(), state.files = [], state.draftMessage = null;
 let adoption = host.getAdoption();
 host.announceStatus(
 brief.delivery?.strategy === "migrate_first" ? "Request saved \u2014 Highbay will migrate existing behavior to the Golden Path first." : brief.delivery?.state === "queued" ? adoption?.next_action === "fix_tests" ? "Request saved \u2014 fix the failing baseline tests and commit before starting design." : "Request saved \u2014 running baseline checks before notifying the Architect." : "Request saved."
@@ -116932,10 +116948,12 @@ choices[role] = overrides[role] ?? installedSaved ?? options?.suggested_choices[
 let unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== void 0) && installedClient(agents, choices[role]) === void 0);
 return { guide, roles, choices, agents, unavailableRole };
 }
-async function recoverDraft(openAccepted) {
-if (!state.draft.attempted) return !0;
-let result = await host.request("recover_brief_submission", { submission_key: state.draft.key });
-return result.ok ? result.result.submission.type === "saved" ? (openAccepted && acceptBrief(result.result.submission.value), !1) : (saveDraft({ ...state.draft, attempted: !1 }), state.draftMessage = null, !0) : (state.draftMessage = result.message, !1);
+let recovery = 0;
+async function recoverDraft() {
+let draft = state.draft;
+if (!draft.attempted) return;
+let read = ++recovery, result = await host.request("recover_brief_submission", { submission_key: draft.key });
+read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = null, markAttempted(!1)) : state.draftMessage = result.message);
 }
 async function submitDraft() {
 if (state.saving || !host.canAct()) return;
@@ -116944,7 +116962,7 @@ if (!(!state.draft.attempted && adoptionBlocksStart(adoption))) {
 state.saving = !0, state.draftMessage = null, host.render();
 try {
 if (state.draft.attempted) {
-await recoverDraft(!0);
+await recoverDraft();
 return;
 }
 if (state.draft.words.trim() === "") return;
@@ -116954,14 +116972,15 @@ return;
 }
 let launch = launchPlan();
 if (launch.unavailableRole !== void 0) return;
-let choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, state.draft.skipPermissions), payload = {
-...await briefSubmission(state.draft, state.files),
+let choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, state.draft.skipPermissions), draft = state.draft, payload = {
+...await briefSubmission(draft, state.files),
 architect_choice: choices.guide,
 skeptic_choice: choices.skeptic
-}, repoCommit = adoption?.repository.commit, useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== void 0, service = useAdoptionStart && adoption !== void 0 && needsServiceChoice(adoption) ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service) : void 0, strategy = useAdoptionStart && needsAdoptionStrategy(adoption) ? resolveStrategySelection(state.draft.strategy) : void 0;
-saveDraft({ ...state.draft, attempted: !0 });
-let result = useAdoptionStart ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy }) : await host.request("submit_brief", payload);
-result.ok ? acceptBrief(result.result) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && saveDraft({ ...state.draft, attempted: !1 }), result.status === 409 && host.refresh());
+};
+if (state.draft !== draft) return;
+let repoCommit = adoption?.repository.commit, useAdoptionStart = canStartRepositoryBrief(adoption) && repoCommit !== void 0, service = useAdoptionStart && adoption !== void 0 && needsServiceChoice(adoption) ? resolveServiceSelection(adoption.repository.main_packages, state.draft.service) : void 0, strategy = useAdoptionStart && needsAdoptionStrategy(adoption) ? resolveStrategySelection(state.draft.strategy) : void 0, attempt = markAttempted(!0), result = useAdoptionStart ? await host.request("start_repository_brief", { ...payload, commit: repoCommit, service, strategy }) : await host.request("submit_brief", payload);
+if (state.draft !== attempt) return;
+result.ok ? acceptBrief(result.result) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && markAttempted(!1), result.status === 409 && host.refresh());
 } catch {
 state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
 } finally {
@@ -117008,7 +117027,7 @@ StrategyChoiceSection,
 {
 value: state.draft.strategy,
 disabled: disabled || state.saving || state.draft.attempted,
-onChange: (strategy) => saveDraft({ ...state.draft, strategy })
+onChange: (strategy) => editDraft({ ...state.draft, strategy })
 }
 ) : void 0,
 serviceSelector: showServiceChoice && adoption !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
@@ -117017,7 +117036,7 @@ ServiceChoiceSection,
 mainPackages: adoption.repository.main_packages,
 value: state.draft.service,
 disabled: disabled || state.saving || state.draft.attempted,
-onChange: (service) => saveDraft({ ...state.draft, service })
+onChange: (service) => editDraft({ ...state.draft, service })
 }
 ) : void 0,
 launchOptions: agentsState.options !== null && launch.agents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
@@ -117028,8 +117047,8 @@ runningArchitect: agentIsRunning(launch.guide),
 choices: launch.choices,
 agents: launch.agents,
 skipPermissions: state.draft.skipPermissions,
-onChoice: (role, choice) => saveDraft(role === "guide" ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice }),
-onPermissions: (skipPermissions) => saveDraft({ ...state.draft, skipPermissions }),
+onChoice: (role, choice) => editDraft(role === "guide" ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice }),
+onPermissions: (skipPermissions) => editDraft({ ...state.draft, skipPermissions }),
 onRefresh: () => void host.agents.refreshOptions(),
 onModels: host.agents.openModels,
 refreshing: agentsState.refreshingOptions,
@@ -117040,9 +117059,9 @@ refreshError: agentsState.optionsError
 !agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(Button, { variant: "ghost", onClick: () => void host.agents.refreshOptions(), children: agentsState.optionsError === null ? "Refresh installed" : "Retry" }) : null
 ] }) : null,
 message: state.draftMessage,
-onWords: (words) => saveDraft({ ...state.draft, words }),
+onWords: (words) => editDraft({ ...state.draft, words }),
 onFiles: (next, missingNames) => {
-state.files = next, saveDraft({ ...state.draft, fileNames: [...next.map((file2) => file2.name), ...missingNames] });
+state.files = next, editDraft({ ...state.draft, fileNames: [...next.map((file2) => file2.name), ...missingNames] });
 },
 onSubmit: () => void submitDraft()
 }
@@ -117122,7 +117141,7 @@ let key = draftKey(host.draftScope, "design-note:") + (context.kind === "walk" ?
 state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context }, host.render();
 }
 function draftDesignNote(words) {
-state.designNote !== null && (state.designNote.words = words, saveStoredValue(state.designNote.key, words === "" ? null : words), host.render());
+state.designNote !== null && (state.designNote = { ...state.designNote, words }, saveStoredValue(state.designNote.key, words === "" ? null : words), host.render());
 }
 function closeDesignNote() {
 state.designNote = null, host.render();
@@ -117140,7 +117159,7 @@ value: { change_id: note.changeID, flow_key: context.flowKey, story: note.subjec
 },
 attachments: []
 });
-state.sendingDesignNote = !1, result.ok ? (saveStoredValue(note.key, null), state.designNote === note && (state.designNote = null), host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect."), context.kind === "walk" ? state.sentWalkNote = { location: context.location, words: note.words } : host.openChannel()) : note.error = result.message, host.render();
+state.sendingDesignNote = !1, result.ok ? (storedValue(note.key) === note.words && saveStoredValue(note.key, null), state.designNote === note && (state.designNote = null), host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect."), context.kind === "walk" ? state.sentWalkNote = { location: context.location, words: note.words } : host.openChannel()) : note.error = result.message, host.render();
 }
 function showDesignUpdates(changeID, updateID) {
 state.openDesignUpdates = { changeID, updateID }, state.designUpdateError = null, host.render();
@@ -121456,7 +121475,7 @@ setDraft(sending);
 let result = await draftActions.send(draft.revision, {
 decision_key: draft.choice.key,
 answer: { type: "custom_answer", value: draft.words }
-}, draft.storage);
+}, { key: draft.storage, words: draft.words });
 result?.ok ? setDraft((value) => value === sending ? void 0 : value) : setDraft((value) => value === sending ? { ...value, sending: !1, error: result?.message } : value);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(
@@ -121778,16 +121797,29 @@ function draftChoice(key, nextDraft, updateID) {
 let storage = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, key, updateID), question = questions.find((item) => item.key === key)?.text;
 saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question })), setInlineDrafts((previous) => ({ ...previous, [storage]: nextDraft }));
 }
+function finishSubmittedEdit() {
+activeDraftKey !== void 0 && setInlineDrafts((current) => {
+if (current[activeDraftKey] !== inlineDrafts[activeDraftKey]) return current;
+let next = { ...current };
+return delete next[activeDraftKey], next;
+}), finishEdit();
+}
+function submittedDraft(question) {
+return {
+key: activeDraftKey ?? proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, question.key),
+words: activeDraft.words
+};
+}
 async function sendAnswer(question, answer) {
 let updateID = receiptChoices.get(question.key)?.updateID;
 if (editingAnswer === question.key && updateID !== void 0) {
 let submission = { decision_key: question.key, answer };
 setAnswerEdit({ scope: editScope, key: question.key });
-let result = await onChangeAnswer(updateID, submission);
-result?.ok ? (draftChoice(question.key, { choice: "", words: "" }, updateID), finishEdit()) : result !== void 0 && setAnswerEdit((current) => current?.scope !== editScope || current.key !== question.key ? current : result.body?.name === "answer_update_started" ? { ...current, later: submission } : { ...current, error: result.message });
+let result = await onChangeAnswer(updateID, submission, submittedDraft(question));
+result?.ok ? finishSubmittedEdit() : result !== void 0 && setAnswerEdit((current) => current?.scope !== editScope || current.key !== question.key ? current : result.body?.name === "answer_update_started" ? { ...current, later: submission } : { ...current, error: result.message });
 return;
 }
-finishEdit(), onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key));
+finishEdit(), onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key), submittedDraft(question));
 }
 let savedReceipt = receiptChoices.size === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime69.jsxs)(import_jsx_runtime69.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(
@@ -121820,8 +121852,8 @@ question !== void 0 && (await onAnswer(
 question,
 laterAnswer.answer,
 void 0,
-receiptChoices.get(question.key)?.updateID
-))?.ok && (draftChoice(question.key, { choice: "", words: "" }, receiptChoices.get(question.key)?.updateID), finishEdit());
+submittedDraft(question)
+))?.ok && finishSubmittedEdit();
 }, children: "Send it" }),
 /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(Button, { variant: "ghost", disabled, onClick: finishEdit, children: "Keep my answer" })
 ] })
@@ -128435,23 +128467,23 @@ proposal: { revision: savedCard.request_revision, saved: !0 }
 onDecision: (decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected),
 reviewOpen,
 onToggleReview,
-onAnswer: async (question, answer, nextDecision, draftUpdateID) => {
+onAnswer: async (question, answer, nextDecision, submittedDraft) => {
 let afterAnswer = nextDecision === void 0 ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
 if (question.fromFlow || question.earlierAnswerReview !== void 0 || question.agreedObligations !== void 0 || answer.type === "resolve_example" || answer.type === "resolve_preserved")
 return onUpdateProposal("answer_decisions", {
 change_id: changeID,
 request_revision: requestRevision,
 answers: [{ decision_key: question.key, answer }]
-}, afterAnswer, proposalDecisionStorageKey(draftScope, changeID, requestRevision, question.key, draftUpdateID));
+}, afterAnswer, submittedDraft);
 if (answer.type !== "resolve_removal")
-return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
+return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer, submittedDraft);
 },
-onChangeAnswer: (updateID, answer) => onUpdateProposal("change_design_answer", {
+onChangeAnswer: (updateID, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
 change_id: changeID,
 update_id: updateID,
 request_revision: requestRevision,
 answer
-}, address),
+}, address, submittedDraft),
 replacingBuild,
 onDefer: !currentDesign || design.deferred || !readyProposal && questionsToAnswer.size === 0 ? void 0 : () => onUpdateProposal("defer_proposal", {
 change_id: changeID,
@@ -128810,12 +128842,14 @@ proposalPending = !1, render();
 }
 async function updateProposal(operation, payload, next, submittedDraft) {
 if (proposalPending || !canAct()) return;
-let before = address, previousWorkspace = workspace, previousProposal = selected?.design, source = operation === "defer_proposal" || operation === "decline_revision" ? view.querySelector(".stage-lead")?.getBoundingClientRect() : void 0, draftBeforeSend = submittedDraft === void 0 ? null : storedValue(submittedDraft);
+let before = address, previousWorkspace = workspace, previousProposal = selected?.design, source = operation === "defer_proposal" || operation === "decline_revision" ? view.querySelector(".stage-lead")?.getBoundingClientRect() : void 0, submittedAnswer = answerDraft;
 proposalPending = !0, proposalError = null, render();
 let result = await request(operation, payload);
-proposalPending = !1;
-let answer = proposalAnswerKey(draftScope, before);
-if (result.ok && operation === "send_team_message" && answer !== null && (saveStoredValue(answer, null), answerDraft?.key === answer && (answerDraft = null)), result.ok && submittedDraft !== void 0 && storedValue(submittedDraft) === draftBeforeSend && (saveStoredValue(submittedDraft, null), answerDraft?.key === submittedDraft && (answerDraft = null)), address !== before)
+if (proposalPending = !1, result.ok && submittedDraft !== void 0) {
+let { key, words } = submittedDraft;
+readProposalAnswer(key).words === words && saveStoredValue(key, null), answerDraft === submittedAnswer && answerDraft?.key === key && (answerDraft = null);
+}
+if (address !== before)
 return render(), result;
 if (result.ok && "receipts" in result.result && before.kind === "change" && next.kind === "change" && next.proposal !== void 0) {
 let [accepted] = result.result.receipts;
@@ -129190,9 +129224,7 @@ pauseDocumentSaves: documentDrafts.pause,
 onSessionChanged: () => {
 reconnecting = workspace !== null, followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, buildStartFailure = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
 },
-onInitialRefreshSucceeded: async () => {
-await brief.recoverDraft(!0);
-}
+onInitialRefreshSucceeded: brief.recoverDraft
 };
 }
 bootstrapViewsPage();

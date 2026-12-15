@@ -685,9 +685,14 @@ export function createAgentsController(host: AgentsControllerHost) {
         resetChannelReadingToLatest(posted.id);
         // Sending clears the submitted content even if the person chose a new reply.
         const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
-        if (state.channelDraft === draft) updateChannelDraft(emptyChannelDraft);
-        else if (state.channelDraft.words === draft.words) {
-          updateChannelDraft({ ...state.channelDraft, words: "" });
+        const current = state.channelDraft;
+        if (current.words === draft.words) {
+          const next = current === draft ? emptyChannelDraft : { ...current, words: "" };
+          const saved = restoreChannelDraft();
+          if (saved.words === current.words && saved.replyTo === current.replyTo &&
+            encodeRecipient(saved.recipient) === encodeRecipient(current.recipient)) {
+            updateChannelDraft(next);
+          } else state.channelDraft = next;
         }
         state.channelFiles = remainingFiles;
         void host.refresh();
@@ -717,19 +722,29 @@ export function createAgentsController(host: AgentsControllerHost) {
     const handle = state.agentComposerHandle;
     const draft = handle === null ? undefined : state.agentMessageDrafts.get(handle);
     if (handle !== null && draft !== undefined && !draft.sending) {
-      saveStoredValue(draft.storageKey, null);
-      state.agentMessageDrafts.delete(handle);
+      clearAgentMessage(handle, draft);
     }
     state.agentComposerHandle = null;
     host.render();
   }
 
+  // Store and compare both the words and the exact message being answered.
+  function storedAgentReply({ words, parent }: AgentMessageDraft) {
+    return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
+  }
+
+  // Closing or sending this message cannot remove another tab's next reply.
+  function clearAgentMessage(handle: string, draft: AgentMessageDraft) {
+    if (storedValue(draft.storageKey) === storedAgentReply(draft)) saveStoredValue(draft.storageKey, null);
+    state.agentMessageDrafts.delete(handle);
+  }
+
   function setAgentMessageWords(handle: string, words: string) {
     const draft = state.agentMessageDrafts.get(handle);
     if (draft === undefined || draft.sending) return;
-    const { storageKey, parent } = draft;
-    state.agentMessageDrafts.set(handle, { ...draft, words, error: undefined });
-    saveStoredValue(storageKey, words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]));
+    const next = { ...draft, words, error: undefined };
+    state.agentMessageDrafts.set(handle, next);
+    saveStoredValue(next.storageKey, storedAgentReply(next));
     host.render();
   }
 
@@ -737,7 +752,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     const { handle } = role;
     const draft = state.agentMessageDrafts.get(handle);
     if (draft === undefined || draft.sending || draft.words.trim() === "" || !host.canAct()) return;
-    const { parent, words, storageKey } = draft;
+    const { parent, words } = draft;
     // The conversation read is a window. Chorus can still thread a reply to
     // the saved parent after that message leaves the window.
     const pending = { ...draft, sending: true, error: undefined };
@@ -754,8 +769,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     const posted = postedFromSend(result);
     if (posted !== undefined) {
       rememberAcceptedMessage(posted);
-      saveStoredValue(storageKey, null);
-      state.agentMessageDrafts.delete(handle);
+      clearAgentMessage(handle, draft);
       if (state.agentComposerHandle === handle) state.agentComposerHandle = null;
       if (!result.ok) {
         state.channelError = result.message;

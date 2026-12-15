@@ -234,6 +234,10 @@ export interface ProposalAnswerDraft extends QuestionDraft {
   question?: string;
 }
 
+// SubmittedAnswerDraft identifies the words this tab was editing when the
+// person answered. Another tab may already have changed the shared value.
+export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "words">;
+
 // carryProposalDrafts opens earlier unsent answers on the latest proposal.
 // If the person has distinct drafts for one question, keep each in its own version.
 function carryProposalDrafts(draftScope: string, changeID: string, revision: string): Set<string> {

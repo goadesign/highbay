@@ -54,6 +54,11 @@ export function restoreBriefDraft(draftKey: string): BriefDraft {
   } catch {
     // The workspace still works when draft storage is unavailable.
   }
+  return newBriefDraft();
+}
+
+// newBriefDraft starts a separate request without opening another tab's work.
+export function newBriefDraft(): BriefDraft {
   return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: false, skipPermissions: true };
 }
 

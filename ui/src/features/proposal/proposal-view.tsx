@@ -15,7 +15,7 @@ import type {
 import type { Outcome } from "../../transport";
 import {
   proposalDecisionStorageKey, readProposalAnswer, readProposalRevisionDrafts, savedUpdateAnswers,
-  type DesignNoteDraft,
+  type DesignNoteDraft, type SubmittedAnswerDraft,
 } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, EarlierDecision, appliedFinalizedPromise, proposalQuestions, type ProposalQuestionItem,
@@ -70,9 +70,9 @@ interface ProposalViewProps {
   onDecision: (key: string | undefined) => void;
   reviewOpen: boolean;
   onToggleReview: () => void;
-  onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision?: string, draftUpdateID?: string) =>
+  onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision: string | undefined, draft: SubmittedAnswerDraft) =>
     Promise<{ ok: boolean } | undefined>;
-  onChangeAnswer: (updateID: string, answer: DecisionSubmission) => Promise<Outcome<DesignUpdate> | undefined>;
+  onChangeAnswer: (updateID: string, answer: DecisionSubmission, draft: SubmittedAnswerDraft) => Promise<Outcome<DesignUpdate> | undefined>;
   onDefer?: () => void;
   replacingBuild: boolean;
   onDecline?: () => void;
@@ -372,15 +372,31 @@ export function ProposalView({
     saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question }));
     setInlineDrafts((previous) => ({ ...previous, [storage]: nextDraft }));
   }
+  // The workspace clears the submitted storage value. Forget only the
+  // matching local editor, so reopening can read another tab's newer answer.
+  function finishSubmittedEdit() {
+    if (activeDraftKey !== undefined) setInlineDrafts((current) => {
+      if (current[activeDraftKey] !== inlineDrafts[activeDraftKey]) return current;
+      const next = { ...current };
+      delete next[activeDraftKey];
+      return next;
+    });
+    finishEdit();
+  }
+  function submittedDraft(question: ProposalQuestionItem): SubmittedAnswerDraft {
+    return {
+      key: activeDraftKey ?? proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, question.key),
+      words: activeDraft.words,
+    };
+  }
   async function sendAnswer(question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) {
     const updateID = receiptChoices.get(question.key)?.updateID;
     if (editingAnswer === question.key && updateID !== undefined) {
       const submission = { decision_key: question.key, answer };
       setAnswerEdit({ scope: editScope, key: question.key });
-      const result = await onChangeAnswer(updateID, submission);
+      const result = await onChangeAnswer(updateID, submission, submittedDraft(question));
       if (result?.ok) {
-        draftChoice(question.key, { choice: "", words: "" }, updateID);
-        finishEdit();
+        finishSubmittedEdit();
       } else if (result !== undefined) {
         setAnswerEdit((current) => current?.scope !== editScope || current.key !== question.key ? current
           : result.body?.name === "answer_update_started" ? { ...current, later: submission }
@@ -389,7 +405,7 @@ export function ProposalView({
       return;
     }
     finishEdit();
-    onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key));
+    onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key), submittedDraft(question));
   }
   const savedReceipt = receiptChoices.size === 0 ? null : (
     <>
@@ -408,10 +424,9 @@ export function ProposalView({
             <Button variant="primary" disabled={disabled} onClick={async () => {
               const question = questions.find((item) => item.key === laterAnswer.decision_key);
               if (question !== undefined && (await onAnswer(
-                question, laterAnswer.answer, undefined, receiptChoices.get(question.key)?.updateID,
+                question, laterAnswer.answer, undefined, submittedDraft(question),
               ))?.ok) {
-                draftChoice(question.key, { choice: "", words: "" }, receiptChoices.get(question.key)?.updateID);
-                finishEdit();
+                finishSubmittedEdit();
               }
             }}>Send it</Button>
             <Button variant="ghost" disabled={disabled} onClick={finishEdit}>Keep my answer</Button>
