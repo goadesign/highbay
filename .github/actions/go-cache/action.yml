@@ -8,7 +8,10 @@ inputs:
     description: Give this job empty Go caches and skip both archive restores.
     default: 'false'
   reuse-compatible:
-    description: Restore an earlier archive for the same Go toolchain and platform when the exact archive is missing.
+    description: >-
+      Which archives to restore from the newest earlier archive for the same Go
+      toolchain and platform when the exact archive is missing: 'true' for both,
+      'build' for compiled packages only, 'false' for neither.
     default: 'false'
 outputs:
   modules-hit:
@@ -42,8 +45,13 @@ runs:
       env:
         COLD: ${{ inputs.cold }}
         CACHE_GO_VERSION: ${{ inputs.go-version }}
+        REUSE_COMPATIBLE: ${{ inputs.reuse-compatible }}
       run: |
         exec </dev/null
+        case "$REUSE_COMPATIBLE" in
+          true|build|false) ;;
+          *) echo "reuse-compatible is '$REUSE_COMPATIBLE'; use true, build or false" >&2; exit 1 ;;
+        esac
         build="$RUNNER_TEMP/highbay-go-build"
         mkdir -p "$build"
         chmod 700 "$build"
@@ -85,7 +93,7 @@ runs:
       with:
         path: ${{ steps.paths.outputs.build }}
         key: ${{ steps.paths.outputs.build-prefix }}${{ hashFiles('**/go.mod', '**/go.sum', '.github/race-packages.txt') }}-${{ steps.paths.outputs.versions }}
-        restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.build-prefix || '' }}
+        restore-keys: ${{ inputs.reuse-compatible != 'false' && steps.paths.outputs.build-prefix || '' }}
     - name: Report compiler cache state
       shell: bash
       working-directory: ${{ github.workspace }}
