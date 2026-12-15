@@ -720,9 +720,37 @@ summary. It gives no compatibility verdict.
 
 Regenerates a design module from its Go design (`design/`, and in a system
 also `services/<svc>/design/` and `diagram/`) and replaces `gen/` in one
-atomic rename. Generated subfolders the design no longer produces disappear.
-Top-level files in `gen/` that Highbay did not generate are kept. Highbay
-also updates the generated files it owns elsewhere in the module. If a
+atomic rename. Highbay replaces each file it generates and keeps other
+regular files at any depth, even in the same package as generated code.
+For example, if another tool writes `gen/orders/assets/labels`, removing
+the orders service keeps that file. Highbay preserves the permissions on
+the files it keeps and their directories, including `gen/` itself. For
+example, a private `gen/orders/assets/` stays private even if the file
+inside it is readable by everyone.
+
+Generation needs writable directories so it can remove the old tree after
+the rename. If Highbay cannot preserve access, for example because a file
+has an extended access control list or the new owner would differ, it
+stops before replacing `gen/`. Run generation as the project owner in a
+writable checkout with ordinary Unix permissions.
+
+Commit `gen/highbay_outputs.json` with the generated code. It records the
+paths and SHA-256 digests of the files Highbay generated under `gen/`.
+When a path disappears from the design, Highbay removes the file only if
+it still matches the recorded digest. It keeps edited files. On the first
+run without this record, Highbay recognizes obsolete files only by its own
+generation header or a Goa header that names `highbay gen` as the command.
+Highbay leaves obsolete files inside a nested Go module to that module.
+If the design would write a file inside another module, generation stops
+before replacing `gen/`. For example, if `gen/tools/go.mod` exists and a
+new service needs `gen/tools/service.go`, move the nested module or change
+the service name, then generate again.
+Review any unmarked files left by older versions. If the record is invalid,
+a path is blocked, or `gen/` contains a symbolic link or another special
+file, generation stops before replacing the directory. Restore the record
+from version control or move the conflicting file and rerun generation.
+
+Highbay also updates the generated files it owns elsewhere in the module. If a
 handwritten file occupies one of those paths, it reports the conflict before
 changing `gen/`. If publication is interrupted after the exchange, rerun
 generation to finish updating the other generated files.
@@ -3187,7 +3215,18 @@ provider's settings.
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
 | `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing (in a system, also a service's `./services/<svc>/cmd/<svc>`): the Builder fixes its commit, or the Tester reports again for the tests commit. Also an accepted tests commit the repository does not hold (the Tester reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
-| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes hand-written files of the test module since the last commit it shares with the accepted tests commit (`eval/gen/...` and `eval/AGENTS_QUICKSTART.md` excluded; the message names up to 20 files, notes on `eval/go.mod` changes that renaming the service module is the user's to do on their own branch between changes, and gives the `git restore` or `git rm -f` command to restore or remove them and commit again) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
+| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes the Tester's files in `eval/` (see below) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
+
+When Highbay uses the project's tests, verification and live targets compare
+the candidate's `eval/` files with the last commit it shares with the accepted
+tests. The Builder can replace or remove files that [Highbay generated](#hbay-gen)
+under `eval/gen/` at that commit. New generated files must match the accepted
+tests exactly. The generated guide `eval/AGENTS_QUICKSTART.md` and publication
+records can also change. A candidate's own record cannot authorize changes to
+other files, such as `eval/gen/orders/assets/labels`. The refusal names up to
+20 files. Restore the files from the shared commit, remove any unauthorized
+additions, and commit the correction. Only the user can rename the service
+module between changes.
 
 `not_found` (`404`) means no card has this `change_id`. On a system's build,
 `forbidden` (`403`) means the caller is not a Builder registered for the open
@@ -3513,9 +3552,14 @@ clean. Starting a build creates any missing working copy and leaves existing
 copies where they are; when each worker first reads its assignment for a new
 numbered build, Highbay switches its copy to its branch (first committing any
 uncommitted files left on an earlier build branch of that role onto that
-earlier branch with `Left uncommitted when change <id> started`). Accepted
-tests are commits on `highbay/tests-<n>`, so deleting a working copy loses
-only uncommitted work: the next build recreates the folder.
+earlier branch with `Left uncommitted when change <id> started`). Highbay
+includes project files in `eval/gen/` in that commit. It leaves ignored files
+out of Git. If switching branches would overwrite one, or the index holds
+unresolved or staged changes in `eval/gen/`, Highbay stops and names a path.
+Save the staged work, resolve the conflict or move the ignored file before
+reading the assignment again. Highbay commits accepted tests on
+`highbay/tests-<n>`. Deleting a working copy loses only uncommitted work.
+The next build recreates the folder.
 
 A project has one open numbered build. The owner can add one or more ready
 agreements to it by sending the latest accepted target ID. A new target stays
@@ -3917,10 +3961,15 @@ writes the tests in `eval/` of `working_folder`, checks them with
 and then reports. It leaves the Story table, `eval/design/story_tests.go`,
 as it is: Highbay writes it from the agreed Story and generates `eval/gen/`
 while preparing the first assignment read and again at each report.
+Both steps refresh the selected outputs and keep other files under
+`eval/gen/`. Highbay removes an obsolete file only when its bytes still
+match a generated file in the build's base commit. If a file from an
+intermediate generation causes a compiler error, inspect the named file,
+move it out of the package if it is obsolete, and report again.
 After changing the test module's design, the Tester
-reports, and Highbay generates the module again; it can also run `highbay gen
--dir eval` in `working_folder` first, which writes the same files (see [the
-system's test module](#system-test-module)).
+reports, and Highbay generates the module again. The Tester can also run
+[`highbay gen -dir eval`](#hbay-gen) in `working_folder` first. That command
+uses the local output record to identify obsolete files.
 Highbay marks the cycle read when its material or verdict is ready and the
 call is still open. If the Tester disconnects during preparation, Highbay
 can finish preparing the copy and save the verdict. The next read can still

@@ -373,6 +373,13 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	assert.Contains(t, builderCherryPick.Message, "Uncommitted (5, first 2): a.go, b.go.")
 	assert.Contains(t, builderCherryPick.Message, "When Git releases it, call verify_change again.")
 	assert.NotContains(t, builderCherryPick.Message, "remove")
+	blocked := copyOffBranchRefusal(testwriter.TestsRole, "c2", "highbay/tests-2", false, testwriter.CopyFacts{
+		Branch: "highbay/tests-1", Operation: "none", ConflictPaths: []string{"eval/gen/orders/assets/labels"},
+	}, "get_test_writer_assignment")
+	assert.Contains(t, blocked.Message, "'eval/gen/orders/assets/labels'")
+	assert.Contains(t, blocked.Message, "staged")
+	assert.Contains(t, blocked.Message, "ignored")
+	assert.Contains(t, blocked.Message, "get_test_writer_assignment")
 	testsUnprintable := copyOffBranchRefusal(testwriter.TestsRole, "c2", "highbay/tests-2", false, testwriter.CopyFacts{
 		Branch: "a name that is not shown", Operation: "merge",
 	}, "get_test_writer_assignment")

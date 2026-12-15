@@ -26,3 +26,10 @@ func LocalReplacementDir(target string) (string, bool) {
 	}
 	return dir, true
 }
+
+// IsModuleManifest reports whether a directory entry marks a separate
+// Go module for source walks and generation. A directory named go.mod
+// does not start a module. A link at that path is never followed.
+func IsModuleManifest(name string, isDir bool) bool {
+	return name == "go.mod" && !isDir
+}

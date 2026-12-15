@@ -21,7 +21,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	dir, root := moduleRoot(t)
 	layout(t, dir, map[string]string{
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
-		"gen/stale/old.go": "old\n", "gen/orders/service.go": "old\n",
+		"gen/stale/old.go": goMarker + "old\n", "gen/orders/service.go": "old\n",
 		"gen/NOTES.md": "mine\n", "gen/goa.json": "{\"goa_version\": \"test\"}\n",
 		quickstartGuide: goaAgentTitle + "\n" + goaAgentGuide + "\n",
 	})
@@ -31,7 +31,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	result, err := Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	assert.Equal(t, []string{quickstartGuide, "gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	assert.Equal(t, []string{ManifestPath}, result.Added)
+	assert.Equal(t, []string{ManifestPath, OutputsPath}, result.Added)
 	assert.Equal(t, []string{"gen/orders/service.go"}, result.Changed)
 	assert.Equal(t, []string{"gen/stale/old.go"}, result.Removed)
 	assert.Empty(t, result.Warnings)
@@ -40,6 +40,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/orders/service.go": "package orders\n", "gen/NOTES.md": "mine\n",
 		"gen/goa.json": "{\"goa_version\": \"test\"}\n", quickstartGuide: markdownMarker + "new guide\n",
+		OutputsPath:  generatedRecord,
 		ManifestPath: `{"AGENTS_QUICKSTART.md":""}` + "\n",
 	}, files(t, dir, "."))
 }
@@ -77,6 +78,7 @@ func TestPublishRejectsInvalidManifestBeforeWriting(t *testing.T) {
 		name, record, content, message string
 	}{
 		{"array instead of file map", ManifestPath, `[]`, "cannot unmarshal array"},
+		{"generated file in side recovery", PendingManifestPath, `{"gen/shop/clients/orders/client_gen.go":""}`, "unmanaged file"},
 		{"published command without digest", ManifestPath, `{"services/orders/cmd/orders/main.go":""}`, "invalid command digest"},
 		{"pending command without digest", PendingManifestPath, `{"services/orders/dependencies_gen.go":""}`, "invalid command digest"},
 	} {
@@ -208,13 +210,24 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 	const partial = "services/orders/clients/partial/client_gen.go"
 	layout(t, dir, map[string]string{
 		"gen/orders/service.go":                 "interrupted\n",
+		"gen/orders/extra/data":                 "project\n",
+		"gen/goa.json":                          string(generatedFiles["gen/goa.json"]),
+		OutputsPath:                             generatedRecord,
 		PendingManifestPath:                     `{"` + old + `":"","` + partial + `":""}` + "\n",
 		old:                                     goMarker + "package old\n",
 		partial:                                 goMarker + "package partial\n",
 		"services/orders/clients/old/client.go": "package old\n",
 	})
-	_, err := Publish(t.Context(), root, generatedFiles)
+	require.NoError(t, root.Chmod("gen/orders/extra", 0o700))
+	next := maps.Clone(generatedFiles)
+	delete(next, "gen/goa.json")
+	_, err := Publish(t.Context(), root, next)
 	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, "gen/goa.json"))
+	assert.Equal(t, "project\n", files(t, dir, "gen")["gen/orders/extra/data"])
+	private, err := root.Stat("gen/orders/extra")
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), private.Mode().Perm())
 	assert.NoFileExists(t, filepath.Join(dir, old))
 	assert.NoFileExists(t, filepath.Join(dir, partial))
 	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
@@ -311,7 +324,8 @@ func TestPublishExternalMocks(t *testing.T) {
 	afterAll := files(t, dir, ".")
 	assert.Equal(t, goMarker+"package mocks\n\n// v2\n", afterAll[mock])
 	assert.Equal(t, beforeAll[ManifestPath], afterAll[ManifestPath])
-	assert.Equal(t, beforeAll["gen/service.go"], afterAll["gen/service.go"])
+	assert.Equal(t, beforeAll[OutputsPath], afterAll[OutputsPath])
+	assert.Equal(t, beforeAll["gen/orders/service.go"], afterAll["gen/orders/service.go"])
 
 	// 2. Non-mock paths are rejected before touching disk.
 	_, err = publishMocks(t.Context(), map[string][]byte{

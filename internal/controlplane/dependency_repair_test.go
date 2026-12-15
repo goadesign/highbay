@@ -62,13 +62,16 @@ var _ = Service("orders", func() {
 	const metadata = "*.css linguist-generated=false\n"
 	const script = "tools/format.sh"
 	const scriptLink = "tools/format"
+	const projectOutput = "gen/orders/assets/labels"
+	const labels = "project labels\n"
+	starting[projectOutput] = labels
 	starting[attributes] = metadata
 	starting[script] = "#!/bin/sh\nexit 0\n"
 	writeWorkspaceFiles(t, module, starting)
 	require.NoError(t, os.Symlink(filepath.Base(script), filepath.Join(module, scriptLink)))
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file,
-		"backend/"+attributes, "backend/"+script, "backend/"+scriptLink)
+		"backend/"+projectOutput, "backend/"+attributes, "backend/"+script, "backend/"+scriptLink)
 	adoptionTestGit(t, repo, "commit", "-m", "Commit starting design")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	fixture := &teamServiceFixture{}
@@ -206,6 +209,9 @@ var _ = Service("orders", func() {
 	published, err := genpublish.Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	require.NoError(t, root.Close())
+	data, err := os.ReadFile(filepath.Join(folder, projectOutput))
+	require.NoError(t, err)
+	assert.Equal(t, labels, string(data))
 	stage := []string{"add", "--", file, "gen"}
 	for _, name := range published.WrittenFiles {
 		if !strings.HasPrefix(name, "gen/") {
@@ -232,6 +238,9 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), merged.State)
 	assert.Equal(t, head, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
+	data, err = os.ReadFile(filepath.Join(module, projectOutput))
+	require.NoError(t, err)
+	assert.Equal(t, labels, string(data))
 	link, err := os.Readlink(filepath.Join(module, scriptLink))
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Base(script), link)

@@ -214,15 +214,14 @@ func TestJoinCommitsLeftoversAndReplacesIgnoredFile(t *testing.T) {
 	assert.Empty(t, ranHooks(t, markers))
 }
 
-// TestJoinRestoresAndCleansGeneratedPathsInTestsCopy (Q9 and after-merge
-// review note 4) verifies that joining the tests copy restores and cleans
-// eval/gen/, eval/AGENTS_QUICKSTART.md, and eval/design/story_tests.go
-// (including resolving an unmerged index entry on a generated path) before
-// committing uncommitted hand-written test changes on the earlier build branch.
+// TestJoinRestoresAndCleansGeneratedPathsInTestsCopy verifies that Join
+// refuses unresolved gen/ work, saves project files on the earlier branch,
+// and restores individual generated side files before saving leftovers.
 func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 	t.Parallel()
 	repo, _ := newProject(t, map[string]string{
 		"eval/gen/evals/suite.go":       "package evals // committed\n",
+		".gitignore":                    "/eval/gen/evals/ignored\n",
 		"eval/AGENTS_QUICKSTART.md":     "committed guide\n",
 		"eval/acceptance/acceptance.go": "package acceptance // v0\n",
 	})
@@ -236,6 +235,7 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 	writeFiles(t, tw.Dir(), map[string]string{
 		"eval/gen/evals/suite.go":                "package evals // prepared\n",
 		"eval/gen/evals/extra.go":                "package evals // untracked in gen\n",
+		"eval/gen/evals/ignored":                 "ignored project output\n",
 		"eval/AGENTS_QUICKSTART.md":              "prepared guide\n",
 		"eval/" + designeval.StoryTestsPath:      "package design // story table\n",
 		"eval/" + genpublish.PendingManifestPath: `{"AGENTS_QUICKSTART.md":""}` + "\n",
@@ -244,28 +244,44 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 	blob := runGit(t, repo, "hash-object", "-w", filepath.Join(tw.Dir(), "eval/gen/evals/suite.go"))
 	indexInfo := fmt.Sprintf("100644 %s 1\teval/gen/evals/suite.go\n100644 %s 2\teval/gen/evals/suite.go\n100644 %s 2\teval/%s\n",
 		blob, blob, blob, designeval.StoryTestsPath)
+	runGit(t, tw.Dir(), "update-index", "--force-remove", "--", "eval/gen/evals/suite.go")
 	runGitStdin(t, tw.Dir(), indexInfo, "update-index", "--index-info")
 
 	outcome, facts, err := tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
 	require.NoError(t, err)
-	assert.Equal(t, Joined, outcome)
+	require.Equal(t, Refused, outcome, "an unresolved project file must stay in the index")
+	assert.NotEmpty(t, runGit(t, tw.Dir(), "ls-files", "--unmerged", "--", "eval/gen/evals/suite.go"))
+	runGit(t, tw.Dir(), "add", "--", "eval/gen/evals/suite.go")
+	writeFiles(t, tw.Dir(), map[string]string{"eval/gen/evals/suite.go": "package evals // later edit\n"})
+	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{"eval/gen/evals/suite.go"}, facts.ConflictPaths)
+	assert.Equal(t, "package evals // prepared", runGit(t, tw.Dir(), "show", ":eval/gen/evals/suite.go"))
+	runGit(t, tw.Dir(), "restore", "--staged", "--", "eval/gen/evals/suite.go")
+	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b1, "refunds")
+	require.NoError(t, err)
+	require.Equal(t, Joined, outcome, "%+v", facts)
 	assert.Equal(t, "highbay/tests-2", facts.Branch)
 	assert.Zero(t, facts.UncommittedCount)
 
 	// The leftover commit on highbay/tests-1 holds the hand-written edit and
-	// none of the generated edits or untracked generated files.
+	// all tracked and untracked project work, without the generated side files.
 	assert.Equal(t, "Left uncommitted when change refunds started\nStart the project",
 		runGit(t, repo, "log", "--format=%s", "highbay/tests-1"))
 	assert.Equal(t, "package acceptance // hand-written edit",
 		runGit(t, repo, "show", "highbay/tests-1:eval/acceptance/acceptance.go"))
-	assert.Equal(t, "package evals // committed",
+	assert.Equal(t, "package evals // later edit",
 		runGit(t, repo, "show", "highbay/tests-1:eval/gen/evals/suite.go"))
+	ignored, err := os.ReadFile(filepath.Join(tw.Dir(), "eval/gen/evals/ignored"))
+	require.NoError(t, err)
+	assert.Equal(t, "ignored project output\n", string(ignored))
 	assert.Equal(t, "committed guide",
 		runGit(t, repo, "show", "highbay/tests-1:eval/AGENTS_QUICKSTART.md"))
 	assert.NotContains(t, runGit(t, repo, "ls-tree", "-r", "--name-only", "highbay/tests-1"),
 		designeval.StoryTestsPath)
-	assert.NotContains(t, runGit(t, repo, "ls-tree", "-r", "--name-only", "highbay/tests-1"),
-		"eval/gen/evals/extra.go")
+	assert.Equal(t, "package evals // untracked in gen",
+		runGit(t, repo, "show", "highbay/tests-1:eval/gen/evals/extra.go"))
 	assert.NotContains(t, runGit(t, repo, "ls-tree", "-r", "--name-only", "highbay/tests-1"),
 		genpublish.PendingManifestPath)
 
@@ -302,6 +318,34 @@ func TestJoinRestoresAndCleansGeneratedPathsInTestsCopy(t *testing.T) {
 		assert.FileExists(t, filepath.Join(outside, "precious.txt"),
 			"Join must not delete outside files through link %s", linkRel)
 	}
+}
+
+// TestJoinKeepsIgnoredTesterFiles stops before installing a tracked file
+// over an ignored project file. The earlier branch must remain untouched.
+func TestJoinKeepsIgnoredTesterFiles(t *testing.T) {
+	t.Parallel()
+	const name = "eval/gen/orders/private/labels"
+	repo, _ := newProject(t, map[string]string{".gitignore": "/eval/gen/orders/private/\n"})
+	base := runGit(t, repo, "rev-parse", "HEAD")
+	copy, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), base)
+	require.NoError(t, err)
+	writeFiles(t, copy.Dir(), map[string]string{name: "private\n", "eval/notes": "work\n"})
+	writeFiles(t, repo, map[string]string{name: "tracked\n"})
+	runGit(t, repo, "add", "-f", name)
+	runGit(t, repo, "commit", "-m", "Track project data")
+	next := runGit(t, repo, "rev-parse", "HEAD")
+	carried, _, blocked, err := copy.RebaseSliceOntoBase(t.Context(), TestsRole, TestsRole.Branch(1), base, next, "")
+	require.NoError(t, err)
+	require.Equal(t, SliceRebaseConflict, carried)
+	assert.Equal(t, []string{name}, blocked.ConflictPaths)
+	outcome, facts, err := copy.Join(t.Context(), TestsRole, 2, next, "orders")
+	require.NoError(t, err)
+	require.Equal(t, Refused, outcome)
+	assert.Equal(t, []string{name}, facts.ConflictPaths)
+	assert.Equal(t, base, runGit(t, copy.Dir(), "rev-parse", "HEAD"))
+	data, err := os.ReadFile(filepath.Join(copy.Dir(), name))
+	require.NoError(t, err)
+	assert.Equal(t, "private\n", string(data))
 }
 
 // TestJoinRecoversFromInterruptedSteps (J8 and review note 5) verifies that:

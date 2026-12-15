@@ -393,7 +393,7 @@ func stagedGoFile(filename string) (*build.Package, error) {
 // hasModuleManifest identifies a directory owned by a different Go module.
 func hasModuleManifest(entries []gomod.Entry) bool {
 	return slices.ContainsFunc(entries, func(entry gomod.Entry) bool {
-		return entry.Name == "go.mod" && !entry.Type.IsDir()
+		return gomod.IsModuleManifest(entry.Name, entry.Type.IsDir())
 	})
 }
 

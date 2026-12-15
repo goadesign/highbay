@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 // generatedReplay identifies the output owner from the role's module and
@@ -20,21 +23,32 @@ type generatedReplay struct {
 	tester     bool
 }
 
-// isTestOutput identifies the paths Highbay refreshes on assignment read.
+// isTestOutput identifies the fixed side files prepared on assignment read.
 func isTestOutput(filename string) bool {
-	return slices.ContainsFunc(testsGeneratedPaths, func(generated string) bool {
-		return filename == generated || generated == "eval/gen" && strings.HasPrefix(filename, generated+"/")
-	})
+	return slices.Contains(testsGeneratedPaths, filename)
 }
 
 // resolve takes the new base's output only when every conflict is in a
 // reproducible generated file. The private index keeps a failed carry from
 // changing the working tree, and restores no path outside the worker's outputs.
 func (g generatedReplay) resolve(
-	ctx context.Context, repo, base, tree string, conflicts []string,
+	ctx context.Context, repo, base, replay, tree string, conflicts []string,
 ) (_ string, _ []string, retErr error) {
 	var outputs map[string]string
-	if !g.tester {
+	var testOutputs []genpublish.Outputs
+	if g.tester {
+		// The conflicting commit and the new base must independently prove
+		// generation. A new output can collide with an authored Tester file.
+		for _, commit := range []string{base, replay} {
+			source := gitread.NewModuleSource(ctx, repo, path.Join(g.prefix, "eval"), commit)
+			defer func() { retErr = errors.Join(retErr, source.Close()) }()
+			record, err := genpublish.ReadOutputs(source)
+			if err != nil {
+				return tree, conflicts, err
+			}
+			testOutputs = append(testOutputs, record)
+		}
+	} else {
 		var err error
 		outputs, err = sliceBaseOutputs(ctx, repo, g.prefix, base)
 		if err != nil {
@@ -43,12 +57,26 @@ func (g generatedReplay) resolve(
 	}
 	for _, filename := range conflicts {
 		local, inProject := stripRepoPrefix(filename, g.prefix)
-		if !inProject {
+		if !inProject || filename != path.Join(g.prefix, local) {
 			return tree, conflicts, nil
 		}
 		if g.tester {
-			if !isTestOutput(local) {
+			if isTestOutput(local) {
+				continue
+			}
+			name, inModule := strings.CutPrefix(local, "eval/")
+			if !inModule {
 				return tree, conflicts, nil
+			}
+			if name == genpublish.OutputsPath {
+				// ReadOutputs has validated both records before this point.
+				continue
+			}
+			for _, record := range testOutputs {
+				owned, err := record.Owns(name)
+				if err != nil || !owned {
+					return tree, conflicts, err
+				}
 			}
 			continue
 		}
