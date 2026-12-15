@@ -819,7 +819,13 @@ type runIdentity struct {
 func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	var req Request
-	if err := dec.Decode(&req); err != nil {
+	// Require the stored context independently of its meaningful zero value.
+	type requestFields Request
+	file := struct {
+		*requestFields
+		StoryContext *StoryContext `json:"story_context"`
+	}{requestFields: (*requestFields)(&req)}
+	if err := dec.Decode(&file); err != nil {
 		var identity runIdentity
 		if idErr := json.Unmarshal(raw, &identity); idErr == nil {
 			req = Request{
@@ -837,6 +843,9 @@ func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 		}
 		return req, fmt.Errorf("decode run request: %w", err)
 	}
+	if file.StoryContext != nil {
+		req.StoryContext = *file.StoryContext
+	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return req, errors.New("decode run request: unexpected trailing data")
 	}
@@ -849,6 +858,9 @@ func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	}
 	if req.AcceptedAt.IsZero() {
 		return req, errors.New("decode run request: accepted_at is required")
+	}
+	if file.StoryContext == nil {
+		return req, errors.New("decode run request: story_context is required")
 	}
 	return req, nil
 }

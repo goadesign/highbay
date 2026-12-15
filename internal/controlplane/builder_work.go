@@ -168,10 +168,8 @@ func (c *ControlPlane) builderWorkFromSaved(
 	if saved.TestWriterOnly || !c.usableBuild(saved) {
 		return noWork
 	}
-	if saved.StudioBuild {
-		if _, assigned := resolveBuilderSlot(saved, handle); !assigned {
-			return noWork
-		}
+	if _, assigned := resolveBuilderSlot(saved, handle); !assigned {
+		return noWork
 	}
 	work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: *open}
 	if closed.changeID != "" && !closed.read {
@@ -191,34 +189,26 @@ func (c *ControlPlane) builderVerificationWork(
 ) (builderWorkSnapshot, error) {
 	held := work.held
 	saved := held.file
-	if saved.StudioBuild {
-		slot, _ := resolveBuilderSlot(saved, principal.CallerID)
-		if activeSliceIndexForSlot(saved, slot) >= 0 {
-			return work, nil
-		}
-		if !allSlicesCheckedAt(saved) || saved.AssembledCommit == "" {
-			return work.wait("sibling_slices"), nil
-		}
-		runs, damaged, err := c.readStudioVerificationRuns(ctx, principal.ID, saved.ChangeID)
-		if err != nil {
-			return builderWorkSnapshot{}, err
-		}
-		if targetLatestUnknown(runs, damaged, saved) {
-			return work.wait("verification"), nil
-		}
-		c.mu.RLock()
-		failed := c.builderRepairRun(held, runs)
-		c.mu.RUnlock()
-		if failed != nil && studioSlotNeedsRepair(saved, held.record, *failed, slot) {
-			work.kind = genhighbay.BuilderWorkKindRepair
-			return work, nil
-		}
-		return c.builderAfterCheck(work, runs, damaged), nil
+	slot, _ := resolveBuilderSlot(saved, principal.CallerID)
+	if activeSliceIndexForSlot(saved, slot) >= 0 {
+		return work, nil
 	}
-
-	runs, damaged, err := c.buildRunsWithDamage(ctx, principal.ID, saved)
+	if !allSlicesCheckedAt(saved) || saved.AssembledCommit == "" {
+		return work.wait("sibling_slices"), nil
+	}
+	runs, damaged, err := c.readStudioVerificationRuns(ctx, principal.ID, saved.ChangeID)
 	if err != nil {
 		return builderWorkSnapshot{}, err
+	}
+	if targetLatestUnknown(runs, damaged, saved) {
+		return work.wait("verification"), nil
+	}
+	c.mu.RLock()
+	failed := c.builderRepairRun(held, runs)
+	c.mu.RUnlock()
+	if failed != nil && studioSlotNeedsRepair(saved, held.record, *failed, slot) {
+		work.kind = genhighbay.BuilderWorkKindRepair
+		return work, nil
 	}
 	return c.builderAfterCheck(work, runs, damaged), nil
 }
@@ -228,7 +218,7 @@ func (c *ControlPlane) builderVerificationWork(
 // or has captured the same saved build and owner record under that lock.
 func (c *ControlPlane) builderRepairRun(held heldBuild, runs []verifyrun.Run) *verifyrun.Run {
 	saved := held.file
-	if !saved.StudioBuild || saved.TestWriterOnly || saved.AssembledCommit == "" ||
+	if saved.TestWriterOnly || saved.AssembledCommit == "" ||
 		!allSlicesCheckedAt(saved) || saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit {
 		return nil
 	}
@@ -248,19 +238,12 @@ func (c *ControlPlane) builderAfterCheck(
 	if targetLatestUnknown(runs, damaged, saved) {
 		return work.wait("verification")
 	}
-	if !saved.StudioBuild {
-		for _, pass := range eligibleBuildRuns(saved, runs) {
-			if c.verificationInputsCurrent(work.held.record, saved, true, pass.Request) {
-				return work.wait("review")
-			}
-		}
-	}
 	running, startupBlocked := false, false
 	for _, run := range runs {
 		if run.Request.AcceptedAt.Before(saved.StartedAt) || !c.verificationInputsCurrent(work.held.record, saved, true, run.Request) {
 			continue
 		}
-		if saved.StudioBuild && run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
+		if run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
 			return work.wait("review")
 		}
 		if run.State.Kind == verifyrun.StateRunning {
@@ -273,20 +256,13 @@ func (c *ControlPlane) builderAfterCheck(
 	if running {
 		return work.wait("verification")
 	}
-	if startupBlocked || (saved.StudioBuild && saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit) {
+	if startupBlocked || (saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit) {
 		return work.wait(workerWaitOwner)
-	}
-	if !saved.StudioBuild && (saved.Builder.LastCheckPassed == nil || !*saved.Builder.LastCheckPassed) {
-		return work
 	}
 	if _, waitingForTests := writtenTests(work.held).AsNotYetAccepted(); waitingForTests {
 		return work.wait("accepted_tests")
 	}
-	if saved.StudioBuild {
-		return work.wait("verification")
-	}
-	work.kind = genhighbay.BuilderWorkKindVerifyNow
-	return work
+	return work.wait("verification")
 }
 
 // serveBuilderWork records delivery of the captured outcome. If the checkout
@@ -298,7 +274,7 @@ func (c *ControlPlane) serveBuilderWork(
 		return nil, err
 	}
 	switch work.kind {
-	case genhighbay.BuilderWorkKindAssigned, genhighbay.BuilderWorkKindRepair, genhighbay.BuilderWorkKindVerifyNow:
+	case genhighbay.BuilderWorkKindAssigned, genhighbay.BuilderWorkKindRepair:
 		read, err := c.readBuilderAssignment(ctx, work.held.file)
 		if err != nil {
 			// An interrupted Git replay returns its recovery instructions
@@ -343,9 +319,6 @@ func builderOutcomeAssignment(out *genhighbay.BuilderAssignmentOutcome) *genhigh
 	if repair, ok := out.Work.AsRepair(); ok {
 		return repair.Assignment
 	}
-	if verify, ok := out.Work.AsVerifyNow(); ok {
-		return verify.Assignment
-	}
 	return nil
 }
 
@@ -360,9 +333,6 @@ func builderOutcome(work builderWorkSnapshot, material *genhighbay.BuilderAssign
 	case genhighbay.BuilderWorkKindRepair:
 		out.Work = genhighbay.NewBuilderWorkRepair(&genhighbay.BuilderRepair{Assignment: material})
 		out.NextActions = []genhighbay.BuilderNextAction{"report_progress", "check_project"}
-	case genhighbay.BuilderWorkKindVerifyNow:
-		out.Work = genhighbay.NewBuilderWorkVerifyNow(&genhighbay.BuilderVerifyNow{Assignment: material})
-		out.NextActions = []genhighbay.BuilderNextAction{"verify_change"}
 	case genhighbay.BuilderWorkKindWaiting:
 		out.Work = genhighbay.NewBuilderWorkWaiting(&genhighbay.BuilderWaiting{
 			ChangeID: work.held.file.ChangeID, RequestRevision: work.held.file.RequestRevision, Reason: work.reason,
@@ -385,9 +355,6 @@ func builderOutcome(work builderWorkSnapshot, material *genhighbay.BuilderAssign
 
 // builderHandles returns the identities actually recorded by this build.
 func builderHandles(saved buildFile) []string {
-	if !saved.StudioBuild && saved.Builder.LegacyHandle != "" {
-		return []string{saved.Builder.LegacyHandle}
-	}
 	handles := make([]string, 0, len(saved.WorkerSlots))
 	for _, slot := range saved.WorkerSlots {
 		if slot.Handle != "" {
@@ -398,7 +365,7 @@ func builderHandles(saved buildFile) []string {
 }
 
 // lastBuilderClosure selects the latest historical assignment for this exact
-// handle. Older records without saved handles cannot identify a Builder.
+// handle.
 func (c *ControlPlane) lastBuilderClosure(state projectBuilds, principal Principal) (builderClosure, error) {
 	build := lastClosedBuilderBuild(state)
 	if build == nil || !slices.Contains(build.Builders.Handles, principal.CallerID) {

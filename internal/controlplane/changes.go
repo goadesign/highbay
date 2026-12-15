@@ -741,7 +741,7 @@ func (c *ControlPlane) verificationInputsCurrent(
 ) bool {
 	plan := req.Plan
 	revision := record.agreedRevision()
-	if build.StudioBuild && build.ChangeID == req.ChangeID {
+	if build.ChangeID == req.ChangeID {
 		revision = build.RequestRevision
 	}
 	if revision == "" || plan.RequestRevision != revision {
@@ -754,7 +754,7 @@ func (c *ControlPlane) verificationInputsCurrent(
 			return false
 		}
 	}
-	if build.StudioBuild && build.ChangeID == req.ChangeID {
+	if build.ChangeID == req.ChangeID {
 		if !found || build.ChangeID != record.card.ChangeID || !c.usableBuild(build) {
 			return false
 		}

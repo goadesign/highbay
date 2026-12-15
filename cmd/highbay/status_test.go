@@ -83,6 +83,7 @@ func TestStatusVerifiesServerOwnership(t *testing.T) {
 					"directory":  state.Record.Directory,
 					"owner":      state.Record.Owner,
 					"build":      strings.Repeat("b", 64),
+					"version":    "(devel)",
 				}))
 			}))
 			require.NoError(t, api.Listener.Close())

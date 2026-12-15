@@ -3,7 +3,6 @@ package testwriter
 
 import (
 	"fmt"
-	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -18,36 +17,18 @@ type CoverageCandidates struct {
 	Examples []genhighbay.TestCoverageReference
 }
 
-// CandidatesFor derives each scenario's candidate coverage IDs from one
-// built agreement's basis. On a Studio build, a scenario's questions are the
-// confirmed answers whose Decision is anchored to its flow and its examples
-// are the flow's declared Examples. On a build without a system design there
-// is no structural link, so every answer and example is a candidate for
-// every scenario. The writer chooses from these lists; nothing derives a
-// claim the writer did not make.
+// CandidatesFor gives each scenario the confirmed answers and Examples
+// declared on its flow. The Tester chooses which of those the test covers.
 func CandidatesFor(
 	scenarios []designeval.StoryScenario,
 	answers []*genhighbay.ConfirmedAnswer,
-	examples []*genhighbay.AcceptanceExample,
-	studio bool,
 ) map[string]CoverageCandidates {
 	allQuestions := make([]genhighbay.TestCoverageReference, len(answers))
 	for i, answer := range answers {
 		allQuestions[i] = genhighbay.TestCoverageReference(answer.ID)
 	}
-	allExamples := make([]genhighbay.TestCoverageReference, len(examples))
-	for i, example := range examples {
-		allExamples[i] = genhighbay.TestCoverageReference(example.ID)
-	}
 	out := make(map[string]CoverageCandidates, len(scenarios))
 	for _, scenario := range scenarios {
-		if !studio {
-			out[scenario.Scenario] = CoverageCandidates{
-				Questions: slices.Clone(allQuestions),
-				Examples:  slices.Clone(allExamples),
-			}
-			continue
-		}
 		anchored := make(map[genhighbay.TestCoverageReference]bool, len(scenario.QuestionIDs))
 		for _, id := range scenario.QuestionIDs {
 			anchored[genhighbay.TestCoverageReference(id)] = true

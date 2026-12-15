@@ -436,7 +436,6 @@ func (c *ControlPlane) startStudioBuild(
 		Answers:            confirmedAnswers(rechecked.card),
 		Examples:           append([]*genhighbay.AcceptanceExample{}, rechecked.card.Examples...),
 		PreservedBehaviors: append([]string{}, rechecked.card.PreservedBehaviors...),
-		StudioBuild:        true,
 		AttemptID:          attemptID,
 		BaseGeneration:     0,
 		BaseCommits:        map[int]string{},

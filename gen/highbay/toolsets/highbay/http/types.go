@@ -40,10 +40,9 @@ type (
 		// The change's complete feature request as this revision states it.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, as revise_change recorded it. Absent on
-		// a card propose_change made and on revisions saved before notes were
-		// recorded. Confirming or adopting keeps it. It is saved with the revision but
-		// is not part of request_revision, which covers prompt and the rest of the
-		// card's content.
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
 		RevisionNote *string `json:"revision_note,omitempty"`
 		// Plain-English summary of the proposed change from propose_change or
 		// revise_change. confirm_intent does not rewrite this text; when status is
@@ -349,10 +348,9 @@ type (
 		// The change's complete feature request as this revision states it.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, as revise_change recorded it. Absent on
-		// a card propose_change made and on revisions saved before notes were
-		// recorded. Confirming or adopting keeps it. It is saved with the revision but
-		// is not part of request_revision, which covers prompt and the rest of the
-		// card's content.
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
 		RevisionNote *string `json:"revision_note,omitempty"`
 		// Plain-English summary of the proposed change from propose_change or
 		// revise_change. confirm_intent does not rewrite this text; when status is
@@ -476,10 +474,9 @@ type (
 		// The change's complete feature request as this revision states it.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, as revise_change recorded it. Absent on
-		// a card propose_change made and on revisions saved before notes were
-		// recorded. Confirming or adopting keeps it. It is saved with the revision but
-		// is not part of request_revision, which covers prompt and the rest of the
-		// card's content.
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
 		RevisionNote *string `json:"revision_note,omitempty"`
 		// Plain-English summary of the proposed change from propose_change or
 		// revise_change. confirm_intent does not rewrite this text; when status is
@@ -726,8 +723,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetBuilderAssignmentResultTransport struct {
-		// The Builder's current assignment, repair, verification readiness, or waiting
-		// outcome.
+		// The Builder's current assignment, repair, or waiting outcome.
 		Work *BuilderWork `json:"work"`
 		// Valid next operations for an actionable outcome. Empty while the Builder
 		// waits.
@@ -758,10 +754,9 @@ type (
 		// The change's complete feature request as this revision states it.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, as revise_change recorded it. Absent on
-		// a card propose_change made and on revisions saved before notes were
-		// recorded. Confirming or adopting keeps it. It is saved with the revision but
-		// is not part of request_revision, which covers prompt and the rest of the
-		// card's content.
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
 		RevisionNote *string `json:"revision_note,omitempty"`
 		// Plain-English summary of the proposed change from propose_change or
 		// revise_change. confirm_intent does not rewrite this text; when status is
@@ -1424,10 +1419,9 @@ type (
 		// The change's complete feature request as this revision states it.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, as revise_change recorded it. Absent on
-		// a card propose_change made and on revisions saved before notes were
-		// recorded. Confirming or adopting keeps it. It is saved with the revision but
-		// is not part of request_revision, which covers prompt and the rest of the
-		// card's content.
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
 		RevisionNote *string `json:"revision_note,omitempty"`
 		// Plain-English summary of the proposed change from propose_change or
 		// revise_change. confirm_intent does not rewrite this text; when status is
@@ -1890,10 +1884,9 @@ type (
 		// The change's complete feature request as this revision states it.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, as revise_change recorded it. Absent on
-		// a card propose_change made and on revisions saved before notes were
-		// recorded. Confirming or adopting keeps it. It is saved with the revision but
-		// is not part of request_revision, which covers prompt and the rest of the
-		// card's content.
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
 		RevisionNote *string `json:"revision_note,omitempty"`
 		// Plain-English summary of the proposed change from propose_change or
 		// revise_change. confirm_intent does not rewrite this text; when status is
@@ -2861,14 +2854,6 @@ type (
 		SuiteFailed *bool `json:"suite_failed"`
 		// Every declared scenario in declaration order.
 		Scenarios []*VerificationScenarioTransport `json:"scenarios"`
-	}
-	// BuilderVerifyNowTransport is the internal JSON transport type for BuilderVerifyNowTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	BuilderVerifyNowTransport struct {
-		// Checked working folder and exact legacy build inputs.
-		Assignment *BuilderAssignmentTransport `json:"assignment"`
 	}
 	// BuilderWaitingTransport is the internal JSON transport type for BuilderWaitingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3964,8 +3949,7 @@ type (
 		// The change's complete feature request as this revision states it.
 		Prompt *string `json:"prompt"`
 		// What this revision changes and why, as revise_change recorded it; absent on
-		// a revision saved before notes were recorded. It is not part of
-		// request_revision.
+		// the initial proposal. It is not part of request_revision.
 		RevisionNote *string `json:"revision_note,omitempty"`
 		// Plain-English summary of the proposed change.
 		Summary *string `json:"summary"`
@@ -4400,12 +4384,10 @@ type (
 		Hook *string `json:"hook"`
 		// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 		// declared on this finished flow in the agreed Story; omitted when the flow
-		// declares no flow-level examples. On a build without a system design, every
-		// examples[].id in the assignment is a candidate.
+		// declares no flow-level examples.
 		ExampleIds []*string `json:"example_ids,omitempty"`
 		// Candidate coverage question IDs for this scenario: confirmed answers whose
-		// Decision is anchored to this flow. On a build without a system design, every
-		// answers[].id in the assignment. A coverage statement may claim only these
+		// Decision is anchored to this flow. A coverage statement may claim only these
 		// IDs for this scenario; omitted when the scenario has no anchored answers.
 		QuestionIds []*string `json:"question_ids,omitempty"`
 		// Agreements that added or changed this flow, in build order.
@@ -5810,12 +5792,10 @@ type (
 		// Exact declared scenario identifier.
 		Scenario *TestCoverageReferenceTransport `json:"scenario"`
 		// Candidate question IDs for this scenario from the assignment's
-		// required_tests[].question_ids (on a build without a system design,
-		// answers[].id); empty when this statement names only examples.
+		// required_tests[].question_ids; empty when this statement names only examples.
 		QuestionIds []*TestCoverageReferenceTransport `json:"question_ids"`
 		// Candidate Example IDs for this scenario from the matching required test's
-		// example_ids (on a build without a system design, examples[].id); empty when
-		// this statement names only answers.
+		// example_ids; empty when this statement names only answers.
 		ExampleIds []*TestCoverageReferenceTransport `json:"example_ids"`
 		// Plain-language interaction or outcome the writer says exercises these
 		// requirements. The person reads it in Validate and the merged design.

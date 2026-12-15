@@ -177,7 +177,7 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	})
 	require.NoError(t, initCommittedFixtureGit(repo))
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	build := buildFile{StudioBuild: true, Base: base}
+	build := buildFile{Number: 1, Base: base}
 	launch := suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{
 		"shop": {
 			Args:      []suite.LaunchValue{{{ProjectFile: source}}},

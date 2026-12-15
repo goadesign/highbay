@@ -73,7 +73,7 @@ func TestUpdateReportsInstalledAndRunningVersions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var identity *genproject.ProjectIdentity
 			if tc.running != "" {
-				identity = &genproject.ProjectIdentity{Version: &tc.running}
+				identity = &genproject.ProjectIdentity{Version: tc.running}
 			}
 			rel := selfupdate.Release{Version: tc.release, URL: "https://example.test/release"}
 			var out bytes.Buffer
@@ -118,11 +118,11 @@ func TestUpdateServerAppliesPinnedReleaseAndWaitsThroughRestart(t *testing.T) {
 			identities++
 			identity := &genproject.ProjectIdentity{
 				ProjectID: state.Record.ID, Directory: state.Record.Directory, Owner: state.Record.Owner,
-				Version: &target,
+				Version: target,
 			}
 			switch identities {
 			case 1:
-				identity.Version = &old
+				identity.Version = old
 			case 2:
 				return nil, errors.New("management credential is rotating")
 			}
@@ -150,7 +150,7 @@ func TestUpdateServerAlreadyOnTargetRequiresLocalInstall(t *testing.T) {
 		IdentityEndpoint: func(context.Context, any) (any, error) {
 			return &genproject.ProjectIdentity{
 				ProjectID: state.Record.ID, Directory: state.Record.Directory, Owner: state.Record.Owner,
-				Version: &target,
+				Version: target,
 			}, nil
 		},
 	}

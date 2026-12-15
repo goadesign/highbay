@@ -115,7 +115,7 @@ func prepareServiceStartup(
 func (c *ControlPlane) runReadiness(
 	ctx context.Context, workspace string, build buildFile, candidate string,
 ) (verificationReadiness, error) {
-	if !build.StudioBuild || c.storedEvaluator() {
+	if build.Number == 0 || c.storedEvaluator() {
 		return verificationReadiness{}, nil
 	}
 	c.mu.RLock()
@@ -156,7 +156,7 @@ func (c *ControlPlane) verificationReadinessAt(
 	ctx context.Context, workspace string, build buildFile, candidate string, record serviceStartupRecord,
 ) (verificationReadiness, error) {
 	var ready verificationReadiness
-	if !build.StudioBuild || c.storedEvaluator() {
+	if build.Number == 0 || c.storedEvaluator() {
 		return ready, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)

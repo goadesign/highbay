@@ -139,8 +139,7 @@ func TestFactsReadsBranchOperationsAndUncommitted(t *testing.T) {
 //   - S4: joining again when already on highbay/build-<n> returns AlreadyJoined,
 //     and joining a next build with nothing uncommitted makes no leftover
 //     commit;
-//   - N1 & N2: build numbers skip missing builds cleanly and legacy highbay/tests
-//     (k == 0) is treated as an earlier build branch of TestsRole.
+//   - N1: build numbers skip missing builds and the Tester keeps its earlier edits.
 func TestJoinCommitsLeftoversAndReplacesIgnoredFile(t *testing.T) {
 	t.Parallel()
 	repo, markers := newProject(t, map[string]string{
@@ -202,16 +201,16 @@ func TestJoinCommitsLeftoversAndReplacesIgnoredFile(t *testing.T) {
 	assert.Equal(t, "highbay/build-4", facts.Branch)
 	assert.Equal(t, b2, runGit(t, repo, "rev-parse", "highbay/build-2"), "clean earlier branch gets no leftover commit")
 
-	// N2: legacy highbay/tests (k == 0) is an earlier build branch of TestsRole.
-	tw, err := MakeCopy(t.Context(), repo, TestsRole, Branch, b1)
+	// The Tester leaves uncommitted changes on the earlier numbered branch.
+	tw, err := MakeCopy(t.Context(), repo, TestsRole, TestsRole.Branch(1), b1)
 	require.NoError(t, err)
 	writeFiles(t, tw.Dir(), map[string]string{"eval/acceptance/wip_test.go": "package acceptance\n"})
-	outcome, facts, err = tw.Join(t.Context(), TestsRole, 1, b2, "exports")
+	outcome, facts, err = tw.Join(t.Context(), TestsRole, 2, b2, "exports")
 	require.NoError(t, err)
 	assert.Equal(t, Joined, outcome)
-	assert.Equal(t, "highbay/tests-1", facts.Branch)
+	assert.Equal(t, "highbay/tests-2", facts.Branch)
 	assert.Equal(t, "Left uncommitted when change exports started\nStart the project",
-		runGit(t, repo, "log", "--format=%s", "highbay/tests"))
+		runGit(t, repo, "log", "--format=%s", "highbay/tests-1"))
 	assert.Empty(t, ranHooks(t, markers))
 }
 

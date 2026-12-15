@@ -395,9 +395,7 @@ evidence stay in each operation's work directory; reports are published in
 the project's shared `reports/` folder. The cache survives Stop, server restart
 and pruning individual runs. Go maintains its entries on this machine's local
 filesystem. You can delete the shared cache while compiler operations for all
-projects are idle. The next operation recreates it and builds cold. After an
-upgrade, you can remove an older project-local cache once all operations
-using it have finished.
+projects are idle. The next operation recreates it and builds cold.
 
 The retained packages are trusted compiler inputs, like the Go module cache,
 toolchain, executable search path and Highbay's files. Go checks a cached file's
@@ -3109,9 +3107,9 @@ module replacements.
 `request_revision`, `candidate_commit`. **Output:**
 `VerificationRun`.
 
-The Builder uses this operation when a build without Studio slices is ready
-to verify its committed implementation. Highbay starts Studio verification
-automatically. An accepted call starts a run and answers at once with
+Highbay starts verification automatically when the candidate is assembled
+and its tests are ready. An explicit call with that candidate commit starts
+a run and answers at once with
 `state.type == "running"`. A separate supervised process carries the run out
 and outlives the call and server restarts; read it with
 [`get_verification`](#get_verification).
@@ -3123,7 +3121,7 @@ Which tests run depends on the project:
 | No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the test program `eval/gen/cmd/<system>-evals` from the tests commit, both read from Git, never from working files; `<system>` is the last element of the root module path. In a system, the build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated test program. |
 | Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
 
-For an explicit call on a Studio build, read `assembled_commit` in the
+For an explicit call, read `assembled_commit` in the
 build's target progress and pass it as `candidate_commit`. A build that
 changes only Flows or Examples uses the base commit `g0`. The candidate
 must pass these contract
@@ -3763,7 +3761,6 @@ to find its work.
 | --- | --- |
 | `assigned` | The current checkout and the work to implement and check. |
 | `repair` | The current checkout with the findings this service needs to fix. |
-| `verify_now` | A checked assignment on a build without Studio slices. Select the candidate commit from the assigned checkout and call `verify_change`. |
 | `waiting` | The build and what it is waiting for, such as sibling slices, accepted tests, verification, or the person's review. |
 | `dropped` | The withdrawn assignment. Stop editing and leave the existing work in place. |
 | `replaced` | The earlier assignment and the build that superseded it. Stop work on the old branch and read the new assignment. |

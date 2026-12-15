@@ -182,45 +182,6 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 
 // CheckProject implementation lives in check_project_async.go.
 
-// recordBuilderCheck saves a completed check's verdict and time on the open
-// build started at build, the build whose builder copy the check ran in, for
-// the user's view of the build. Its caller still holds that copy's turn, so
-// verdicts of one copy are saved in the order their checks completed. It
-// saves nothing when another build has replaced that one. A failed save does
-// not fail the builder's check: its own span records the failure, and the
-// build keeps the facts of the check before.
-func (c *ControlPlane) recordBuilderCheck(
-	ctx context.Context, build time.Time, check *genhighbay.ProjectCheckCompleted,
-) {
-	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.record_builder_check")
-	defer span.End()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	saved, found, err := c.cards.loadOpenBuild()
-	current := found && saved.StartedAt.Equal(build)
-	if err == nil && current {
-		current, err = c.activeBuildFound(saved, found)
-	}
-	if err == nil && current {
-		at, passed := time.Now().UTC(), check.Passed
-		saved.Builder.LastCheckPassed, saved.Builder.LastCheckAt = &passed, &at
-		err = c.cards.saveOpenBuild(saved)
-		if err == nil && passed {
-			held := heldBuild{file: saved, storedEvaluator: c.storedEvaluator()}
-			if _, waiting := writtenTests(held).AsNotYetAccepted(); waiting {
-				check.Message = strings.TrimSpace(check.Message) +
-					" Highbay will tell you in Project channel when the tests are accepted."
-			} else {
-				check.NextActions = []genhighbay.BuilderNextAction{"verify_change"}
-			}
-		}
-	}
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "save the check's verdict on the open build")
-	}
-}
-
 // admitCheckOperation registers a new operation as check work, or refuses it
 // once Close has started. The check and the registration happen under a
 // read lock of workspaceMu, which Close takes exclusively after canceling

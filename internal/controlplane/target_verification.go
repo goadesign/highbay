@@ -200,7 +200,7 @@ func (c *ControlPlane) acceptedVerificationStory(
 	story := verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: target.ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
-		StudioBuild: build.StudioBuild, TestCoverage: coverage, Agreements: agreements,
+		TestCoverage: coverage, Agreements: agreements,
 		CheckedServices:   build.checkedServiceKeys(),
 		UsesExistingSuite: build.existingSuiteCommit() != "",
 	}

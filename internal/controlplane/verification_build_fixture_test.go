@@ -83,10 +83,8 @@ func approveTargetFixture(t *testing.T, cp *ControlPlane, report verify.Report) 
 	}
 }
 
-// commitBuilderCandidateFixture requires an existing numbered build, makes its
-// real builder copy through the copy owner, reads the assignment through the
-// control plane and commits authored work on that build's branch. It neither
-// starts a build nor changes test acceptance or historical report records.
+// commitBuilderCandidateFixture commits authored work in the current Builder's
+// copy and records it as the checked candidate. Test acceptance is independent.
 func commitBuilderCandidateFixture(
 	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard,
 ) string {
@@ -96,19 +94,46 @@ func commitBuilderCandidateFixture(
 	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{
 		"builder_work.txt": "Implement the agreed change.\n",
 	})
-	return commitAllForLayoutTest(t, assignment.WorkingFolder)
+	candidate := commitAllForLayoutTest(t, assignment.WorkingFolder)
+	saveAssembledCandidateFixture(t, cp, candidate)
+	return candidate
 }
 
-// readBuilderCandidateFixture places a test's authored immutable candidate on
-// its numbered build branch after the real assignment read. Its caller starts
-// the build at the intended project base; no saved build facts are rewritten.
+// readBuilderCandidateFixture installs a test's candidate in the current
+// Builder copy and records the assembled commit that verification reads.
 func readBuilderCandidateFixture(
 	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, candidate string,
 ) string {
 	t.Helper()
 	assignment, _ := readBuilderFixture(t, cp, card)
 	gitForLayoutTest(t, assignment.WorkingFolder, "reset", "--hard", candidate)
+	saveAssembledCandidateFixture(t, cp, candidate)
 	return assignment.WorkingFolder
+}
+
+// saveAssembledCandidateFixture supplies the durable outcome of the slice
+// checker and assembler to tests of verification and report consumers.
+func saveAssembledCandidateFixture(t *testing.T, cp *ControlPlane, candidate string) {
+	t.Helper()
+	build := mustOpenBuildFile(t, cp)
+	workspace := cp.currentWorkspaceDir()
+	tree := productionBuildGit(t, workspace, "rev-parse", candidate+"^{tree}")
+	checkedAt := time.Now().UTC()
+	build.AssembledCommit = candidate
+	for i := range build.Slices {
+		slice := &build.Slices[i]
+		slice.State, slice.SliceCommit, slice.TreeDigest = "checked", candidate, tree
+		slice.ProofDigest = computeSliceProofDigest(build.AttemptID, build.BaseGeneration,
+			slice.ServiceKey, candidate, tree, "verification-fixture")
+		slice.LastCheckAt = &checkedAt
+	}
+	// Candidate preflight also reads the assembly reference in Git.
+	productionBuildGit(t, workspace, "update-ref",
+		"refs/heads/"+testwriter.BuilderRole.Branch(build.Number), candidate)
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(build)
+	cp.mu.Unlock()
+	require.NoError(t, err)
 }
 
 // writeBuilderDesignFixture authors the assignment's exact saved files in a
@@ -134,8 +159,8 @@ func readBuilderFixture(
 	require.Equal(t, card.ChangeID, build.ChangeID)
 	require.Equal(t, card.RequestRevision, build.RequestRevision)
 	workspace := cp.currentWorkspaceDir()
-	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderRole,
-		testwriter.BuilderRole.Branch(build.Number), build.Base)
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0),
+		testwriter.SliceBranch(build.Number, build.Slices[0].ServiceKey), build.CurrentBaseCommit())
 	require.NoError(t, err)
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	assignment, err := getBuilderMaterial(cp, asCaller(record.owner, CallerBuilder))

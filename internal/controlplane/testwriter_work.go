@@ -284,7 +284,7 @@ func (c *ControlPlane) testWriterWorkAt(
 ) (testWriterWorkSnapshot, error) {
 	testWork := c.testWriterWork(state, provenance, hasProvenance)
 	build := state.Current
-	if build == nil || !build.StudioBuild || build.newestAcceptedTarget() == nil ||
+	if build == nil || build.newestAcceptedTarget() == nil ||
 		build.workerWaitReason() != "" || hasProvenance && buildDropped(provenance, *build) {
 		return testWork, nil
 	}

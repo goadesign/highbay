@@ -2388,14 +2388,13 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 
 // BuilderWork holds exactly one of its branch values.
 type BuilderWork struct {
-	kind      BuilderWorkKind
-	assigned  *BuilderAssigned
-	repair    *BuilderRepair
-	verifyNow *BuilderVerifyNow
-	waiting   *BuilderWaiting
-	dropped   *BuilderDropped
-	replaced  *BuilderReplaced
-	noWork    *BuilderNoWork
+	kind     BuilderWorkKind
+	assigned *BuilderAssigned
+	repair   *BuilderRepair
+	waiting  *BuilderWaiting
+	dropped  *BuilderDropped
+	replaced *BuilderReplaced
+	noWork   *BuilderNoWork
 }
 
 // BuilderWorkKind records which BuilderWork branch is selected.
@@ -2406,8 +2405,6 @@ const (
 	BuilderWorkKindAssigned BuilderWorkKind = "assigned"
 	// BuilderWorkKindRepair identifies the repair branch.
 	BuilderWorkKindRepair BuilderWorkKind = "repair"
-	// BuilderWorkKindVerifyNow identifies the verify_now branch.
-	BuilderWorkKindVerifyNow BuilderWorkKind = "verify_now"
 	// BuilderWorkKindWaiting identifies the waiting branch.
 	BuilderWorkKindWaiting BuilderWorkKind = "waiting"
 	// BuilderWorkKindDropped identifies the dropped branch.
@@ -2468,30 +2465,6 @@ func (u *BuilderWork) SetRepair(v *BuilderRepair) {
 	*u = BuilderWork{
 		kind:   BuilderWorkKindRepair,
 		repair: v,
-	}
-}
-
-// NewBuilderWorkVerifyNow constructs BuilderWork with the verify_now branch set.
-func NewBuilderWorkVerifyNow(v *BuilderVerifyNow) BuilderWork {
-	return BuilderWork{
-		kind:      BuilderWorkKindVerifyNow,
-		verifyNow: v,
-	}
-}
-
-// AsVerifyNow returns the value when the verify_now branch is selected.
-func (u BuilderWork) AsVerifyNow() (_ *BuilderVerifyNow, ok bool) {
-	if u.kind != BuilderWorkKindVerifyNow {
-		return
-	}
-	return u.verifyNow, true
-}
-
-// SetVerifyNow selects the verify_now branch and stores v.
-func (u *BuilderWork) SetVerifyNow(v *BuilderVerifyNow) {
-	*u = BuilderWork{
-		kind:      BuilderWorkKindVerifyNow,
-		verifyNow: v,
 	}
 }
 
@@ -2605,7 +2578,6 @@ func (u BuilderWork) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(BuilderWorkKindAssigned),
 			string(BuilderWorkKindRepair),
-			string(BuilderWorkKindVerifyNow),
 			string(BuilderWorkKindWaiting),
 			string(BuilderWorkKindDropped),
 			string(BuilderWorkKindReplaced),
@@ -2621,11 +2593,6 @@ func (u BuilderWork) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuilderWork")
 		}
 		return u.repair, nil
-	case BuilderWorkKindVerifyNow:
-		if u.verifyNow == nil {
-			return nil, goa.MissingFieldError("value", "BuilderWork")
-		}
-		return u.verifyNow, nil
 	case BuilderWorkKindWaiting:
 		if u.waiting == nil {
 			return nil, goa.MissingFieldError("value", "BuilderWork")
@@ -2650,7 +2617,6 @@ func (u BuilderWork) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(BuilderWorkKindAssigned),
 			string(BuilderWorkKindRepair),
-			string(BuilderWorkKindVerifyNow),
 			string(BuilderWorkKindWaiting),
 			string(BuilderWorkKindDropped),
 			string(BuilderWorkKindReplaced),
@@ -2726,12 +2692,6 @@ func (u *BuilderWork) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRepair(v)
-	case string(BuilderWorkKindVerifyNow):
-		var v *BuilderVerifyNow
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetVerifyNow(v)
 	case string(BuilderWorkKindWaiting):
 		var v *BuilderWaiting
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -2763,7 +2723,6 @@ func (u *BuilderWork) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(BuilderWorkKindAssigned),
 			string(BuilderWorkKindRepair),
-			string(BuilderWorkKindVerifyNow),
 			string(BuilderWorkKindWaiting),
 			string(BuilderWorkKindDropped),
 			string(BuilderWorkKindReplaced),

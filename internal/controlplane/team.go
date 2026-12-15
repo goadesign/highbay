@@ -860,7 +860,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		var repairUnread []AssignmentGeneration
 		var builderWork bool
-		if saved.StudioBuild && !saved.TestWriterOnly {
+		if !saved.TestWriterOnly {
 			for _, ws := range saved.WorkerSlots {
 				if activeSliceIndexForSlot(saved, ws.Slot) >= 0 {
 					builderWork = true
@@ -875,11 +875,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				}
 				builderWork = builderWork || len(repairUnread) > 0
 			}
-		} else if !saved.TestWriterOnly {
-			work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: build}
-			builderWork = !c.builderAfterCheck(work, runs, damaged).waiting()
 		}
-		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
+		if !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
 			result.WorkerTasks = make(map[string]BuildWork, len(saved.WorkerSlots)+1)
 			result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
 			result.WorkerSlices = make(map[string]string, len(saved.WorkerSlots))
@@ -905,7 +902,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		if builderWork {
 			result.BuilderHasWork = true
-			if saved.StudioBuild && !saved.TestWriterOnly {
+			if !saved.TestWriterOnly {
 				if len(repairUnread) > 0 {
 					for _, repair := range repairUnread {
 						if !hasBuilderOutcome(builderOutcomes, repair.Handle) {
@@ -934,34 +931,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 						}
 					}
 				}
-			} else if hasBuilderOutcome(builderOutcomes, saved.Builder.LegacyHandle) {
-				// The replacement notice takes precedence over any checkout.
-			} else if review, held := saved.copyReview(0); held {
-				if review.Resumed {
-					result.Unread = append(result.Unread, review.assignmentNotice(saved.ChangeID))
-				}
-			} else {
-				generation, err := assignmentGeneration(struct {
-					Change, Revision string
-					Started          time.Time
-					Accepted         string
-				}{saved.ChangeID, saved.RequestRevision, saved.StartedAt, saved.TestWriter.Commit})
-				if err != nil {
-					return TeamAssignments{}, err
-				}
-				delivery := AssignmentUnreadWork
-				if saved.Builder.Read {
-					delivery = AssignmentOpenedWork
-				}
-				result.addGeneration(AssignmentGeneration{Role: "builder", Generation: generation, Delivery: delivery})
 			}
 		}
 		result.TestWriterHasWork = testWork.startup != nil || testWriterHasWork(build)
 		if result.WorkerTasks == nil {
 			result.WorkerTasks = make(map[string]BuildWork, 2)
-		}
-		if result.BuilderHasWork && !saved.StudioBuild {
-			result.WorkerTasks["builder"] = *saved.builderWork(0)
 		}
 		if result.TestWriterHasWork {
 			result.WorkerTasks["test_writer"] = saved.testWriterWork()

@@ -18344,18 +18344,6 @@ func marshalHighbayBuilderRepairToBuilderRepairResponseBody(v *highbay.BuilderRe
 	return res
 }
 
-// marshalHighbayBuilderVerifyNowToBuilderVerifyNowResponseBody builds a value
-// of type *BuilderVerifyNowResponseBody from a value of type
-// *highbay.BuilderVerifyNow.
-func marshalHighbayBuilderVerifyNowToBuilderVerifyNowResponseBody(v *highbay.BuilderVerifyNow) *BuilderVerifyNowResponseBody {
-	res := &BuilderVerifyNowResponseBody{}
-	if v.Assignment != nil {
-		res.Assignment = marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v.Assignment)
-	}
-
-	return res
-}
-
 // marshalHighbayBuilderWaitingToBuilderWaitingResponseBody builds a value of
 // type *BuilderWaitingResponseBody from a value of type
 // *highbay.BuilderWaiting.

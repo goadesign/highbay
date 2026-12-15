@@ -837,8 +837,7 @@ func TestStudioApprovalNamesAutomaticVerificationForStaleSuite(t *testing.T) {
 	t.Parallel()
 	const earlier, selected = "earlier-suite", "selected-suite"
 	build := buildFile{
-		StudioBuild: true,
-		TestWriter:  testWriterAssignment{State: testsAccepted, Commit: selected},
+		TestWriter: testWriterAssignment{State: testsAccepted, Commit: selected},
 	}
 	for _, tc := range []struct {
 		name     string

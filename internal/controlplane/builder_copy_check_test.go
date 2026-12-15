@@ -53,7 +53,7 @@ func TestBuilderCopyCheckPublishesOnlyInItsCopy(t *testing.T) {
 			daemon := newFakeDockerDaemon(t)
 			t.Setenv("DOCKER_HOST", daemon.hostURI)
 			working := assignment.WorkingFolder
-			_, _, grant, err := builderCopyFolder(t.Context(), project)
+			_, _, grant, err := builderSlotCopyFolder(t.Context(), project, 0)
 			require.NoError(t, err)
 			moduleRel, err := filepath.Rel(grant, working)
 			require.NoError(t, err)
@@ -474,44 +474,6 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 	require.NotNil(t, recorded.Builder.LastCheckPassed)
 	assert.True(t, *recorded.Builder.LastCheckPassed)
 	assert.Empty(t, cp.builderCopyTurn)
-}
-
-// TestBuilderCheckRecordBelongsToItsBuild keeps a completed check's verdict
-// on the build that was open when the check started: a check of another
-// start records nothing, and building the change again starts without one.
-func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
-	t.Parallel()
-	repo, _, cp := newStudioBuildHarness(t)
-	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
-	agreed := confirmStudioChange(t, cp, "chg", head, twoFiles, goMod, twoDeps, twoEval)
-	seeded := fixtureOpenBuild(t, cp, agreed, buildRolesBuilderAndTestWriter)
-	seeded.StudioBuild = true
-	seeded.AttemptID = "attempt-1"
-	seeded.BaseCommits = map[int]string{0: seeded.Base}
-	seeded.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
-	seeded.Slices = []sliceAssignment{{ServiceKey: "alpha", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
-	cp.mu.Lock()
-	saveErr := cp.cards.saveOpenBuild(seeded)
-	cp.mu.Unlock()
-	require.NoError(t, saveErr)
-	open, found, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	require.True(t, found)
-
-	cp.recordBuilderCheck(t.Context(), open.StartedAt.Add(-time.Second), &genhighbay.ProjectCheckCompleted{Passed: true})
-	cp.recordBuilderCheck(t.Context(), time.Time{}, &genhighbay.ProjectCheckCompleted{Passed: true})
-	unchanged, _, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	assert.Nil(t, unchanged.Builder.LastCheckPassed)
-	assert.Nil(t, unchanged.Builder.LastCheckAt)
-
-	cp.recordBuilderCheck(t.Context(), open.StartedAt, &genhighbay.ProjectCheckCompleted{})
-	recorded, _, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	require.NotNil(t, recorded.Builder.LastCheckPassed)
-	assert.False(t, *recorded.Builder.LastCheckPassed)
-	require.NotNil(t, recorded.Builder.LastCheckAt)
 }
 
 // TestCheckFailuresSaveTheirReasonOnBothSpans drives check_project and

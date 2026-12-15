@@ -107,23 +107,17 @@ func (c *ControlPlane) builderProgressMilestones(
 	}
 	build := facts.build
 	var rows []*genhighbay.ProgressMilestone
-	if build.StudioBuild {
-		slot := -1
-		for _, worker := range build.WorkerSlots {
-			if worker.Handle == handle {
-				slot = worker.Slot
-				break
-			}
+	slot := -1
+	for _, worker := range build.WorkerSlots {
+		if worker.Handle == handle {
+			slot = worker.Slot
+			break
 		}
-		if slot < 0 {
-			return nil
-		}
-		if sliceCheckPassed(build, slot) {
-			rows = append(rows, &genhighbay.ProgressMilestone{
-				Kind: milestoneKindSliceCheckPassed, Title: "Slice check passed", Status: "done",
-			})
-		}
-	} else if build.Builder.LastCheckPassed != nil && *build.Builder.LastCheckPassed {
+	}
+	if slot < 0 {
+		return nil
+	}
+	if sliceCheckPassed(build, slot) {
 		rows = append(rows, &genhighbay.ProgressMilestone{
 			Kind: milestoneKindSliceCheckPassed, Title: "Slice check passed", Status: "done",
 		})

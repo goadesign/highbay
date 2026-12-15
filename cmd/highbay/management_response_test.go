@@ -351,7 +351,7 @@ func TestBareStartOpensViewsWithoutTeamOperations(t *testing.T) {
 		switch r.URL.Path {
 		case "/project/identity":
 			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
-				"project_id": state.Record.ID, "directory": state.Record.Directory, "owner": state.Record.Owner, "build": build,
+				"project_id": state.Record.ID, "directory": state.Record.Directory, "owner": state.Record.Owner, "build": build, "version": "(devel)",
 			}))
 		case "/cp1/model/settings":
 			_, err := io.WriteString(w, noModelSettings)

@@ -4,7 +4,6 @@ package controlplane
 
 import (
 	"context"
-	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -78,54 +77,6 @@ func TestBuilderWorkReadWaitsForItsOwnDrop(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("the Builder did not receive the drop")
 	}
-}
-
-// TestBuilderVerificationIsOwedWhenLegacyTestsAreAccepted checks that the
-// report owner makes verification a new unread assignment after the check.
-func TestBuilderVerificationIsOwedWhenLegacyTestsAreAccepted(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: agreedOwner, Service: &teamServiceFixture{}}})
-	card := confirmAgreedTerms(t, cp, "chg")
-	saveAssignedBuildFixture(t, cp, card)
-	makeBuildFixtureBuilderCopy(t, cp)
-	_, err := getBuilderMaterial(cp, agreedBuilder)
-	require.NoError(t, err)
-
-	editBuildFile(t, cp, "chg", func(f map[string]any) map[string]any {
-		builder := f["builder"].(map[string]any)
-		builder["last_check_passed"], builder["last_check_at"] = true, time.Now().UTC().Format(time.RFC3339Nano)
-		writer := f["test_writer"].(map[string]any)
-		writer["state"], writer["read"] = testsReported, true
-		return reportedOnce(f)
-	})
-	before, err := cp.assignmentGenerations(t.Context())
-	require.NoError(t, err)
-	assert.False(t, before.BuilderHasWork)
-
-	report := newReportChecker(cp)
-	id := reportIdentityOf(mustOpenBuildFile(t, cp))
-	cp.reportMu.Lock()
-	_, saved, err := report.saveVerdict(id, testWriterAssignment{
-		State: testsAccepted, Commit: "cccccccccccccccccccccccccccccccccccccccc",
-	})
-	cp.reportMu.Unlock()
-	require.NoError(t, err)
-	require.True(t, saved)
-
-	after, err := cp.assignmentGenerations(t.Context())
-	require.NoError(t, err)
-	require.True(t, after.BuilderHasWork)
-	hasBuilderNotice := func(notice AssignmentGeneration) bool {
-		return notice.Role == "builder" && notice.Generation != ""
-	}
-	assert.True(t, slices.ContainsFunc(after.Unread, hasBuilderNotice))
-	outcome, err := cp.GetBuilderAssignment(agreedBuilder)
-	require.NoError(t, err)
-	assert.Equal(t, genhighbay.BuilderWorkKindVerifyNow, outcome.Work.Kind())
-	assert.Equal(t, []genhighbay.BuilderNextAction{"verify_change"}, outcome.NextActions)
-	seen, err := cp.assignmentGenerations(t.Context())
-	require.NoError(t, err)
-	assert.False(t, slices.ContainsFunc(seen.Unread, hasBuilderNotice))
 }
 
 // TestTestWriterWorkReadWaitsForWorkAndVerdicts follows the test writer's

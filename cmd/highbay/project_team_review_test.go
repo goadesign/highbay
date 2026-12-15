@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/stretchr/testify/assert"
@@ -81,27 +80,15 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 	var closeOnce sync.Once
 	closeStore := func() { closeOnce.Do(func() { assert.NoError(t, cp.Close()) }) }
 	t.Cleanup(closeStore)
-	status, err := genproject.EncodeProjectStatus(&genproject.ProjectStatus{
-		ProjectName: "Example", Directory: state.Record.Directory, Team: "team-example", Stage: "build",
-		ChangeID: "change", ChangeTitle: "Reject empty orders", Roles: []*genproject.RoleStatus{},
-	})
-	require.NoError(t, err)
 	api := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/project/identity":
-			identity := map[string]string{"project_id": state.Record.ID, "directory": state.Record.Directory, "owner": state.Record.Owner}
-			if build != "" {
-				identity["build"] = build
+			identity := map[string]string{
+				"project_id": state.Record.ID, "directory": state.Record.Directory, "owner": state.Record.Owner,
+				"build": build, "version": "(devel)",
 			}
 			assert.NoError(t, json.NewEncoder(w).Encode(identity))
-		case "/project/status":
-			if build == "" {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			_, err := w.Write(status)
-			assert.NoError(t, err)
 		case "/project/stop":
 			w.WriteHeader(http.StatusAccepted)
 			go closeStore()
@@ -126,7 +113,6 @@ func TestServerOfAnotherBuildNamesRestartStep(t *testing.T) {
 	for _, tc := range []struct{ name, build string }{
 		{"same build", ""},
 		{"another build", strings.Repeat("0", 64)},
-		{"build not reported", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isolateServeWorkspace(t)
@@ -152,23 +138,15 @@ func TestServerOfAnotherBuildNamesRestartStep(t *testing.T) {
 	}
 }
 
-// TestStopAcceptsServerOfAnyBuild keeps highbay stop working against a server that another
-// build started, including one built before servers reported their build.
+// TestStopAcceptsServerOfAnyBuild verifies that Stop can reach another build.
 func TestStopAcceptsServerOfAnyBuild(t *testing.T) {
-	for _, tc := range []struct{ name, build, output string }{
-		{"another build", strings.Repeat("0", 64), "Highbay stopped.\nCurrent change \"Reject empty orders\".\n"},
-		{"build not reported", "", "Highbay stopped.\n"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			isolateServeWorkspace(t)
-			state, err := fixtureProjectState("")
-			require.NoError(t, err)
-			serveFixtureIdentity(t, state, tc.build)
-			var output strings.Builder
-			require.NoError(t, testProjectRuntime().stop(nil, &output))
-			assert.Equal(t, tc.output, output.String())
-		})
-	}
+	isolateServeWorkspace(t)
+	state, err := fixtureProjectState("")
+	require.NoError(t, err)
+	serveFixtureIdentity(t, state, strings.Repeat("0", 64))
+	var output strings.Builder
+	require.NoError(t, testProjectRuntime().stop(nil, &output))
+	assert.Equal(t, "Highbay stopped.\n", output.String())
 }
 
 // TestStopProjectAgentsRefusesAReplacementServer checks the update window

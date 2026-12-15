@@ -13,16 +13,6 @@ type (
 		markDelivered() bool
 	}
 
-	// legacyBuilderDelivery records the caller that received the shared copy.
-	legacyBuilderDelivery struct {
-		// build is the reloaded build that will be saved.
-		build *buildFile
-		// before holds the resume notice the caller saw while joining.
-		before buildFile
-		// handle identifies the caller that now owns the shared copy.
-		handle string
-	}
-
 	// studioBuilderDelivery records delivery of one slice and its notices.
 	studioBuilderDelivery struct {
 		// build is the reloaded build that will be saved.
@@ -82,15 +72,6 @@ func (c *ControlPlane) commitAssignmentDelivery(
 		return false, err
 	}
 	return true, nil
-}
-
-// markDelivered records the Builder's read and retires the resume it saw.
-func (d legacyBuilderDelivery) markDelivered() bool {
-	changed := d.build.consumeBuilderCopyResume(d.before, 0) ||
-		!d.build.Builder.Read || d.build.Builder.LegacyHandle != d.handle
-	d.build.Builder.Read = true
-	d.build.Builder.LegacyHandle = d.handle
-	return changed
 }
 
 // markDelivered records the Studio Builder's read and retires its notices.

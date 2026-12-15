@@ -71,9 +71,9 @@ func (c *ControlPlane) approvalTarget(
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("A newer verification was accepted for this target. Review that run before approving."))
 	}
 	if target.ID == newest.ID && (build.TargetSetup.State != "ready" ||
-		(build.StudioBuild && (build.AssembledCommit != req.Plan.CandidateCommit || req.StoryContext.BaseGeneration == nil ||
+		(build.AssembledCommit != req.Plan.CandidateCommit || req.StoryContext.BaseGeneration == nil ||
 			*req.StoryContext.BaseGeneration != build.BaseGeneration ||
-			(!build.TestWriterOnly && !allSlicesCheckedAt(*build))))) {
+			(!build.TestWriterOnly && !allSlicesCheckedAt(*build)))) {
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("This run did not check the current assembled candidate. Verify the current candidate before approving."))
 	}
 	if err := c.checkApprovalTestBinding(*build, target, target.ID == newest.ID, req.Plan); err != nil {
@@ -101,7 +101,7 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 		selected := verifier.cfg.Plan
 		if plan.SuiteCommit != selected.SuiteCommit {
 			return refuseStaleApprovalSuite(
-				build.StudioBuild, verify.TestsEvaluator, plan.SuiteCommit, selected.SuiteCommit, plan.RequestRevision,
+				verify.TestsEvaluator, plan.SuiteCommit, selected.SuiteCommit, plan.RequestRevision,
 			)
 		}
 		if plan.Tests != verify.TestsEvaluator || plan.SuiteRepo != selected.SuiteRepo ||
@@ -124,10 +124,10 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 			}
 			if plan.SuiteCommit != build.TestWriter.Commit {
 				return refuseStaleApprovalSuite(
-					build.StudioBuild, verify.TestsWritten, plan.SuiteCommit, build.TestWriter.Commit, plan.RequestRevision,
+					verify.TestsWritten, plan.SuiteCommit, build.TestWriter.Commit, plan.RequestRevision,
 				)
 			}
-			if build.StudioBuild && plan.BaseCommit != build.testsBaseCommit() {
+			if plan.BaseCommit != build.testsBaseCommit() {
 				return genhighbay.MakeUnprocessable(errors.New("The tests were accepted for another generated base. Verify the current target again."))
 			}
 		}
@@ -140,7 +140,7 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 // refuseStaleApprovalSuite names the current tests and how verification starts
 // when the run selected for approval or its report names an older suite.
 func refuseStaleApprovalSuite(
-	studio bool, source verify.TestsSource, reportCommit, currentCommit, revision string,
+	source verify.TestsSource, reportCommit, currentCommit, revision string,
 ) error {
 	var current string
 	if source == verify.TestsEvaluator {
@@ -148,10 +148,7 @@ func refuseStaleApprovalSuite(
 	} else {
 		current = fmt.Sprintf("The tests accepted for revision %s are at %s.", revision, currentCommit)
 	}
-	step := "Ask the Builder to verify again. Approve that run once it passes."
-	if studio {
-		step = "Highbay starts verification when the current build is ready. Approve that run once it passes."
-	}
+	const step = "Highbay starts verification when the current build is ready. Approve that run once it passes."
 	return genhighbay.MakeUnprocessable(fmt.Errorf(
 		"The verification used tests at %s. %s %s", reportCommit, current, step,
 	))

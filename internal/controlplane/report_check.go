@@ -620,9 +620,7 @@ func (r *reportChecker) saveVerdict(id reportIdentity, verdict testWriterAssignm
 	verdict.CheckedAt = r.now().UTC()
 	verdict.CoverageStatements = cloneCoverageStatements(saved.TestWriter.CoverageStatements)
 	saved.TestWriter = verdict
-	if verdict.State == testsAccepted && !saved.StudioBuild {
-		saved.Builder.Read = false
-	}
+
 	if err := r.cp.cards.saveOpenBuild(saved); err != nil {
 		return buildFile{}, false, err
 	}

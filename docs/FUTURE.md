@@ -34,10 +34,6 @@ These needs complement the [product direction](PRODUCT_DIRECTION.md). The
 - **Choose a model the account can use.** The coding-agent picker draws on
   locally installed clients and their published model lists. The operator
   needs to see which of those models their signed-in account can use.
-- **Keep a project through upgrades.** [Highbay updates the running
-  server](REFERENCE.md#highbay-update), but before version 1 an incompatible
-  release can require starting a fresh project. Operators need upgrade paths
-  that preserve their project and its work.
 
 ## Reading and publishing the design
 

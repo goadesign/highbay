@@ -80,7 +80,7 @@ func TestDerivedMilestonesBindBuilderSlices(t *testing.T) {
 	cp := &ControlPlane{}
 	yes := true
 	studio := buildFile{
-		StudioBuild: true, ChangeID: "chg", BaseGeneration: 2,
+		ChangeID: "chg", BaseGeneration: 2,
 		WorkerSlots: []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder-1"}},
 		Slices: []sliceAssignment{{
 			ServiceKey: "shop", State: "checked", WorkerSlot: 0,
@@ -109,14 +109,6 @@ func TestDerivedMilestonesBindBuilderSlices(t *testing.T) {
 		milestoneContext{build: active, buildFound: true, records: map[string]storedChangeCard{}}),
 		"a working slice supersedes the earlier checked slice")
 
-	legacy := buildFile{ChangeID: "chg"}
-	legacy.Builder.LastCheckPassed = &yes
-	assert.Equal(t, []milestoneView{{Kind: "slice_check_passed", Title: "Slice check passed", Status: "done"}},
-		milestoneViews(cp.derivedProgressMilestones(string(CallerBuilder), "builder-1", "chg", nil,
-			milestoneContext{build: legacy, buildFound: true, records: map[string]storedChangeCard{}})))
-	legacy.Builder.LastCheckPassed = nil
-	assert.Empty(t, cp.derivedProgressMilestones(string(CallerBuilder), "builder-1", "chg", nil,
-		milestoneContext{build: legacy, buildFound: true, records: map[string]storedChangeCard{}}))
 }
 
 // TestDerivedMilestonesSkepticAndGuide proves review and design-update rows

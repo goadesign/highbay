@@ -157,7 +157,6 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 func assembleCheckedStudioFixture(t *testing.T, cp *ControlPlane, repo, content string) buildFile {
 	t.Helper()
 	saved := mustOpenBuildFile(t, cp)
-	require.True(t, saved.StudioBuild)
 	require.Len(t, saved.WorkerSlots, 1)
 	slot := saved.WorkerSlots[0]
 	folder := filepath.Join(repo, testwriter.BuilderSlotRole(slot.Slot).Folder)

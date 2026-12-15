@@ -413,7 +413,7 @@ func (c *ControlPlane) livePlan(
 	revision := record.card.RequestRevision
 	selection, err := c.testsChoice(principal, changeID, revision)
 	var studioBuild buildFile
-	hasStudioBuild := selection.build.StudioBuild
+	hasStudioBuild := selection.build.Number > 0
 	if hasStudioBuild {
 		studioBuild = selection.build
 	} else if err == nil {
@@ -422,7 +422,7 @@ func (c *ControlPlane) livePlan(
 			c.mu.RUnlock()
 			return VerificationConfig{}, livePlanKey{}, loadErr
 		}
-		if found && open.StudioBuild && open.ChangeID == changeID && open.RequestRevision == revision {
+		if found && open.ChangeID == changeID && open.RequestRevision == revision {
 			active, actErr := c.activeBuildFound(open, found)
 			if actErr != nil {
 				c.mu.RUnlock()

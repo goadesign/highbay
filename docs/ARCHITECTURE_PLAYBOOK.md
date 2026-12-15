@@ -1065,10 +1065,9 @@ neither cache confines other same-user host processes.
 ### Project state cleanup
 
 The project state owner records the first observed absence in a private
-`missing_since` file beside the project record. This keeps existing records
-readable during upgrade or rollback. The `up` and `down` commands sweep the
-operator's state. After seven days, the project owner rechecks the workspace
-while holding the start lock and checking the card store, verification
+`missing_since` file beside the project record. The `up` and `down` commands
+sweep the operator's state. After seven days, the project owner rechecks the
+workspace while holding the start lock and checking the card store, verification
 supervisors and check operations. An unavailable volume or a check or live
 target with unconfirmed cleanup defers removal. The owner moves eligible state out of the
 discoverable project path before deleting it, so a concurrent launch

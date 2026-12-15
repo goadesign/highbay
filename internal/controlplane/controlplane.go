@@ -261,7 +261,7 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the evaluated 4-layer SystemEvaluation outside the revision hash.
 		systemEval *designeval.SystemEvaluation
-		// madeFrom is this revision's immutable design provenance, absent on older cards.
+		// madeFrom is this revision's immutable design provenance, absent until the first evaluation.
 		madeFrom *madeFromSnapshot
 		// baselineCommit identifies the repository commit read when evaluating the card's baseline.
 		baselineCommit string
@@ -336,7 +336,7 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the proposal's evaluated 4-layer SystemEvaluation.
 		systemEval *designeval.SystemEvaluation
-		// madeFrom is this revision's immutable design provenance, absent on older cards.
+		// madeFrom is this revision's immutable design provenance, absent until the first evaluation.
 		madeFrom *madeFromSnapshot
 		// baselineCommit identifies the repository commit read for this revision's baseline.
 		baselineCommit string
@@ -1307,8 +1307,7 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 // reads no workspace and runs no evaluation, so a later draft or project edit
 // cannot change a saved revision's preview, and a digest that names neither
 // saved revision, such as a proposal another proposal replaced, is refused
-// with conflict. Older cards without architecture must adopt a succeeded
-// refresh first.
+// with conflict. An intent has no preview until it adopts an evaluated draft.
 func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.PreviewArchitecturePayload) (*genhighbay.ArchitecturePreviewResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {

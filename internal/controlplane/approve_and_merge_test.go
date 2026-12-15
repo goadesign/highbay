@@ -448,7 +448,6 @@ func newUnapprovedMergeFixture(t *testing.T) *mergeFixture {
 func newUnapprovedStudioMergeFixture(t *testing.T) *mergeFixture {
 	t.Helper()
 	f := newUnapprovedMergeFixture(t)
-	f.build.StudioBuild = true
 	f.build.Answers = nonNilSlice(f.build.Answers)
 	f.build.Examples = nonNilSlice(f.build.Examples)
 	f.build.PreservedBehaviors = nonNilSlice(f.build.PreservedBehaviors)

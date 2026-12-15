@@ -171,7 +171,7 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		Stories: cloneStorySummaries(revision.stories), Answers: confirmedAnswers(revision.card),
 		Examples: append([]*genhighbay.AcceptanceExample{}, revision.card.Examples...), PreservedBehaviors: append([]string{}, revision.card.PreservedBehaviors...),
 		Roles: buildRolesTestWriterOnly, TestWriter: testWriterAssignment{State: testsAssigned}, TestWriterOnly: true,
-		StudioBuild: true, AttemptID: id, BaseCommits: map[int]string{0: commit}, AssembledCommit: commit,
+		AttemptID: id, BaseCommits: map[int]string{0: commit}, AssembledCommit: commit,
 	}
 	if state.Current != nil {
 		state.finishCurrentBuild(observedBuildMerge(taking.Taking))

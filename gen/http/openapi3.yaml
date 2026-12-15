@@ -36,12 +36,16 @@ paths:
                                       question: Omnis delectus.
                                       question_id: z
                                 next_actions:
-                                    - get_builder_assignment
-                                    - get_builder_assignment
-                                    - get_builder_assignment
-                                    - get_builder_assignment
+                                    - report_progress
+                                    - report_progress
+                                    - report_progress
+                                    - report_progress
                                 work:
-                                    state: no_work
+                                    change_id: Perspiciatis deleniti.
+                                    replacement_change_id: Sapiente aut et nemo ut rem.
+                                    replacement_request_revision: Quia et laboriosam neque praesentium nobis dicta.
+                                    request_revision: Corrupti doloremque.
+                                    state: replaced
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -13135,7 +13139,7 @@ paths:
             tags:
                 - highbay
             summary: verify_change highbay
-            description: 'Start Checkpoint 4 verification of a candidate commit for the owner''s confirmed Change Card revision and return its run_id at once. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. On a System Studio slice build, every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
+            description: 'Start Checkpoint 4 verification of a candidate commit for the owner''s confirmed Change Card revision and return its run_id at once. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
             operationId: highbay#verify_change
             parameters:
                 - name: change_id
@@ -13227,7 +13231,7 @@ paths:
 
                         design_changed_outside: A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.
 
-                        conflict: The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or (on a Studio slice build) is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
+                        conflict: The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
 
                         no_build: No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.
 
@@ -44870,10 +44874,10 @@ paths:
                                 outcome:
                                     message: Et nemo ipsa alias.
                                     next_actions:
-                                        - get_builder_assignment
-                                        - get_builder_assignment
-                                        - get_builder_assignment
-                                        - get_builder_assignment
+                                        - report_progress
+                                        - report_progress
+                                        - report_progress
+                                        - report_progress
                                     passed: false
                                     state: completed
                 "403":
@@ -53115,25 +53119,28 @@ components:
                     items:
                         type: string
                         description: An operation the Builder can use to advance its current work.
-                        example: get_builder_assignment
+                        example: report_progress
                         enum:
                             - get_builder_assignment
                             - generate_code
                             - check_project
                             - read_check_output
-                            - verify_change
                             - report_progress
                     description: Valid next operations for an actionable outcome. Empty while the Builder waits.
                     example:
-                        - get_builder_assignment
-                        - get_builder_assignment
-                        - get_builder_assignment
-                        - get_builder_assignment
+                        - report_progress
+                        - report_progress
+                        - report_progress
+                        - report_progress
                 work:
                     type: object
-                    description: The Builder's current assignment, repair, verification readiness, or waiting outcome.
+                    description: The Builder's current assignment, repair, or waiting outcome.
                     example:
-                        state: no_work
+                        change_id: Perspiciatis deleniti.
+                        replacement_change_id: Sapiente aut et nemo ut rem.
+                        replacement_request_revision: Quia et laboriosam neque praesentium nobis dicta.
+                        request_revision: Corrupti doloremque.
+                        state: replaced
                     anyOf:
                         - type: object
                           properties:
@@ -53437,156 +53444,6 @@ components:
                             - state
                         - type: object
                           properties:
-                            assignment:
-                                $ref: '#/components/schemas/BuilderAssignment'
-                            state:
-                                type: string
-                                enum:
-                                    - verify_now
-                          description: The checked legacy assignment ready for Builder-started verification.
-                          example:
-                            assignment:
-                                agreements:
-                                    - change_id: Quasi facere quam deserunt aut et excepturi.
-                                      commitments:
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                      other_commitments: 5735484083516884263
-                                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
-                                    - change_id: Quasi facere quam deserunt aut et excepturi.
-                                      commitments:
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                      other_commitments: 5735484083516884263
-                                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
-                                    - change_id: Quasi facere quam deserunt aut et excepturi.
-                                      commitments:
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                      other_commitments: 5735484083516884263
-                                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
-                                    - change_id: Quasi facere quam deserunt aut et excepturi.
-                                      commitments:
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                        - commitment: Iste eaque quod nam.
-                                          decision_key: Sed voluptas ducimus.
-                                          flow_key: Placeat voluptatem.
-                                          option: Aut sed cumque ut fuga.
-                                      other_commitments: 5735484083516884263
-                                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
-                                answers:
-                                    - answer: Architecto suscipit et vero.
-                                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                                      question: Suscipit est et.
-                                    - answer: Architecto suscipit et vero.
-                                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                                      question: Suscipit est et.
-                                    - answer: Architecto suscipit et vero.
-                                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                                      question: Suscipit est et.
-                                base_commit: 53f577443dd85a3d6d169bc669ab777e1105e4ef
-                                base_generation: 1628134047506214004
-                                branch: Aut vel quo a.
-                                change_id: Ab consequatur.
-                                examples:
-                                    - expected_outcome: A maiores impedit odio et nisi.
-                                      id: Beatae est quisquam sed nisi quia.
-                                      input_summary: Quod eum iste autem unde.
-                                      scenario: Ut blanditiis tempora.
-                                      verification_kind: deterministic
-                                    - expected_outcome: A maiores impedit odio et nisi.
-                                      id: Beatae est quisquam sed nisi quia.
-                                      input_summary: Quod eum iste autem unde.
-                                      scenario: Ut blanditiis tempora.
-                                      verification_kind: deterministic
-                                    - expected_outcome: A maiores impedit odio et nisi.
-                                      id: Beatae est quisquam sed nisi quia.
-                                      input_summary: Quod eum iste autem unde.
-                                      scenario: Ut blanditiis tempora.
-                                      verification_kind: deterministic
-                                findings:
-                                    - Ut sint illum dolorem omnis.
-                                    - Dignissimos iste.
-                                    - Minus ex rem.
-                                highbay_generated_files:
-                                    - "99"
-                                    - jb
-                                implementation_dir: w8
-                                in_force: false
-                                preserved_behaviors:
-                                    - Eius harum aliquam delectus autem sunt odio.
-                                    - Omnis distinctio.
-                                read: true
-                                read_only_packages:
-                                    - a
-                                    - 7dh
-                                request_revision: Qui debitis libero suscipit.
-                                service_key: "5"
-                                working_folder: Alias labore velit eveniet a molestiae vel.
-                                writable_command_dir: o
-                                written_tests:
-                                    checked_at: "1975-03-03T12:52:35Z"
-                                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                                    state: accepted
-                          required:
-                            - assignment
-                            - state
-                        - type: object
-                          properties:
                             change_id:
                                 type: string
                                 description: Change Card of the open build.
@@ -53702,12 +53559,16 @@ components:
                       question: Omnis delectus.
                       question_id: z
                 next_actions:
-                    - get_builder_assignment
-                    - get_builder_assignment
-                    - get_builder_assignment
-                    - get_builder_assignment
+                    - report_progress
+                    - report_progress
+                    - report_progress
+                    - report_progress
                 work:
-                    state: no_work
+                    change_id: Perspiciatis deleniti.
+                    replacement_change_id: Sapiente aut et nemo ut rem.
+                    replacement_request_revision: Quia et laboriosam neque praesentium nobis dicta.
+                    request_revision: Corrupti doloremque.
+                    state: replaced
             required:
                 - work
                 - next_actions
@@ -56271,7 +56132,7 @@ components:
                     example: Enim minus magni.
                 revision_note:
                     type: string
-                    description: What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.
+                    description: What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.
                     example: Rem repellendus.
                 skeptic_findings:
                     type: array
@@ -61947,10 +61808,10 @@ components:
                     example:
                         message: Et nemo ipsa alias.
                         next_actions:
-                            - get_builder_assignment
-                            - get_builder_assignment
-                            - get_builder_assignment
-                            - get_builder_assignment
+                            - report_progress
+                            - report_progress
+                            - report_progress
+                            - report_progress
                         passed: false
                         state: completed
                     anyOf:
@@ -61965,20 +61826,19 @@ components:
                                 items:
                                     type: string
                                     description: An operation the Builder can use to advance its current work.
-                                    example: get_builder_assignment
+                                    example: report_progress
                                     enum:
                                         - get_builder_assignment
                                         - generate_code
                                         - check_project
                                         - read_check_output
-                                        - verify_change
                                         - report_progress
                                 description: Operations that can advance this check's result. Empty when Highbay owns what happens next.
                                 example:
-                                    - get_builder_assignment
-                                    - get_builder_assignment
-                                    - get_builder_assignment
-                                    - get_builder_assignment
+                                    - report_progress
+                                    - report_progress
+                                    - report_progress
+                                    - report_progress
                             passed:
                                 type: boolean
                                 description: True when go test ./... exited 0 in every checked module.
@@ -61991,10 +61851,10 @@ components:
                           example:
                             message: Alias nihil et.
                             next_actions:
-                                - get_builder_assignment
-                                - get_builder_assignment
-                                - get_builder_assignment
-                                - get_builder_assignment
+                                - report_progress
+                                - report_progress
+                                - report_progress
+                                - report_progress
                             passed: true
                           required:
                             - passed
@@ -62012,18 +61872,17 @@ components:
                                 items:
                                     type: string
                                     description: An operation the Builder can use to advance its current work.
-                                    example: get_builder_assignment
+                                    example: report_progress
                                     enum:
                                         - get_builder_assignment
                                         - generate_code
                                         - check_project
                                         - read_check_output
-                                        - verify_change
                                         - report_progress
                                 description: The operation that waits for this same check to finish.
                                 example:
-                                    - get_builder_assignment
-                                    - get_builder_assignment
+                                    - report_progress
+                                    - report_progress
                             state:
                                 type: string
                                 enum:
@@ -62032,8 +61891,8 @@ components:
                           example:
                             message: Ut ullam voluptatem.
                             next_actions:
-                                - get_builder_assignment
-                                - get_builder_assignment
+                                - report_progress
+                                - report_progress
                           required:
                             - message
                             - next_actions
@@ -62044,10 +61903,10 @@ components:
                 outcome:
                     message: Et nemo ipsa alias.
                     next_actions:
-                        - get_builder_assignment
-                        - get_builder_assignment
-                        - get_builder_assignment
-                        - get_builder_assignment
+                        - report_progress
+                        - report_progress
+                        - report_progress
+                        - report_progress
                     passed: false
                     state: completed
             required:
@@ -67489,7 +67348,7 @@ components:
             properties:
                 build:
                     type: string
-                    description: SHA-256 of the highbay executable the server started from, read when it started; it tells any two builds apart, including two local builds of one commit. The CLI attaches only to its own build. Servers built before this field omit it, and highbay stop must still reach them, so it is not required.
+                    description: SHA-256 of the highbay executable the server started from, read at startup. The CLI compares it to its own build before attaching.
                     example: 656272fcd99460e3146f49e2e2176f33219b5963ad2eec2fb3a69de7dfaabf78
                     pattern: ^[0-9a-f]{64}$
                 directory:
@@ -67506,7 +67365,7 @@ components:
                     example: Recusandae recusandae veritatis optio odit.
                 version:
                     type: string
-                    description: Version reported by the running highbay executable (for example v0.5.0 or (devel)). Servers built before this field omit it so highbay stop and highbay update can still reach them.
+                    description: Version reported by the running highbay executable, for example v0.5.0 or (devel).
                     example: hn4
                     minLength: 1
             description: Identity of the local project and highbay executable served by this running project server.
@@ -67520,6 +67379,8 @@ components:
                 - project_id
                 - directory
                 - owner
+                - build
+                - version
         ProjectStatus:
             type: object
             properties:
@@ -67547,7 +67408,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/RoleStatus'
-                    description: Observed role states readable from older project servers, without terminal addresses or credentials.
+                    description: Observed role states without terminal addresses or credentials.
                     example:
                         - active_change_id: Nemo quia rerum.
                           activity: Rerum ipsum voluptatum ut sed.
@@ -68859,7 +68720,7 @@ components:
                     example: Pariatur temporibus.
                 revision_note:
                     type: string
-                    description: What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.
+                    description: What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.
                     example: Praesentium sint quia vitae non.
                 skeptic_findings:
                     type: array
@@ -73388,7 +73249,7 @@ components:
                         type: string
                         example: k8o
                         minLength: 1
-                    description: 'Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.'
+                    description: 'Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.'
                     example:
                         - k8o
                         - up
@@ -73407,7 +73268,7 @@ components:
                         type: string
                         example: 2ls
                         minLength: 1
-                    description: 'Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.'
+                    description: 'Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.'
                     example:
                         - 2ls
                 scenario:
@@ -96070,7 +95931,7 @@ components:
                         type: string
                         example: s
                         minLength: 1
-                    description: Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.
+                    description: Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.
                     example:
                         - s
                         - s
@@ -96086,7 +95947,7 @@ components:
                         type: string
                         example: s
                         minLength: 1
-                    description: Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.
+                    description: Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.
                     example:
                         - s
                         - s

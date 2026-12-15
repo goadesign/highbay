@@ -470,8 +470,7 @@ The Tester's read joins `.highbay-tests` to `highbay/tests-<n>`:
 - When the branch does not exist yet, Highbay creates it at
   `highbay/base-<n>-g0` and switches the copy to it. A copy with nothing
   uncommitted joins from any branch. A copy with uncommitted work on an
-  earlier tests branch (`highbay/tests-<k>`, or the unnumbered
-  `highbay/tests`) first gets that work committed
+  earlier tests branch (`highbay/tests-<k>`) first gets that work committed
   there, with the message `Left uncommitted when change <change_id> started`.
   A copy with uncommitted work on any other branch, or with a Git operation in
   progress, is refused with `copy_off_branch`.
@@ -693,10 +692,8 @@ tests Highbay checked and recorded.
 ## How verification chooses its tests
 
 Once all slices pass and the tests are ready, Highbay starts verification
-from the saved build target and its assembled commit. For a build without
-Studio slices, the Builder sees `verify_now` when its check passed and the
-tests are ready. It selects the candidate commit from the assigned checkout
-and calls `verify_change`. Highbay selects the tests in both cases.
+from the saved build target and its assembled commit. The project's
+verification settings determine which tests run.
 
 Before any run, and for both test sources, the server checks the change, the
 build and the candidate, and refuses when one of these does not hold:
@@ -732,7 +729,7 @@ Without stored verification settings, the choice and the plan refuse too:
 
 | Refusal | Cause | Next step |
 | --- | --- | --- |
-| `tests_not_accepted` | The build's tests are `assigned`, `reported`, `needs_changes` or `could_not_run`. | The Tester reports or fixes its findings, Highbay continues checking a report, or the user takes the step named by the check. Studio verification starts automatically once the tests are accepted. For a build without Studio slices, the Builder reads its assignment after the notice that the tests were accepted. |
+| `tests_not_accepted` | The build's tests are `assigned`, `reported`, `needs_changes` or `could_not_run`. | The Tester reports or fixes its findings, Highbay continues checking a report, or the user takes the step named by the check. Studio verification starts automatically once the tests are accepted. |
 | `no_test_layout` | A commit lacks the test layout or a service's command, the tests commit is not in the repository, or the project folder is in no Git repository. | The message names who acts: the Builder commits the layout, the Tester reports again so Highbay records its tests anew, or the user builds again or makes the folder a repository. |
 | `conflict` | The candidate changes hand-written files of the test module or shares no history with the tests commit, or the project folder was replaced. | The Builder restores the test module's files and commits; for no shared history, the user builds the change again; for a replaced folder, the user stops and starts Highbay in the project folder. |
 
@@ -881,8 +878,7 @@ the role can act. Highbay posts a Project channel notice for new work.
 | Role | Has work on the open build |
 | --- | --- |
 | The Tester | The build uses a Tester and its tests need to be written, submitted, or repaired. |
-| A Studio Builder | Its slot has an active service slice or the current failed verification needs it to repair a slice. |
-| A Builder without Studio slices | It can implement the change, or its completed check and ready tests let it start verification. |
+| A Builder | Its slot has an active service slice or the current failed verification needs it to repair a slice. |
 
 ## Where the code lives
 

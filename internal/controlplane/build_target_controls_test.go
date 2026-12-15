@@ -364,7 +364,7 @@ func TestRunChecksAgain(t *testing.T) {
 func numberedTargetFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, number int) buildFile {
 	t.Helper()
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
-	saved.StudioBuild, saved.Number = true, number
+	saved.Number = number
 	saved.Answers, saved.Examples = nonNilSlice(saved.Answers), nonNilSlice(saved.Examples)
 	saved.PreservedBehaviors = nonNilSlice(saved.PreservedBehaviors)
 	saved.BaseCommits = map[int]string{0: saved.Base}

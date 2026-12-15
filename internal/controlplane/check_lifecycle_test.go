@@ -537,7 +537,7 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 			GoProxyEnv:   []string{"GOPROXY=https://proxy.example.test"},
 		})
 		project, projectGrant := workspace, grant
-		_, _, grant, err := builderCopyFolder(t.Context(), project)
+		_, _, grant, err := builderSlotCopyFolder(t.Context(), project, 0)
 		require.NoError(t, err)
 		workspace = clients.workingFolder
 		daemon.resetContainers()

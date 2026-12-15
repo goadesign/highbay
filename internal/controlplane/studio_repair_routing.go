@@ -164,7 +164,7 @@ func studioRepairGeneration(saved buildFile, runID, noticeKind string, slot int)
 func studioVerificationRepairUnread(
 	saved buildFile, record storedChangeCard, run verifyrun.Run,
 ) ([]AssignmentGeneration, error) {
-	if !saved.StudioBuild || saved.TestWriterOnly || len(saved.WorkerSlots) == 0 || saved.AssembledCommit == "" {
+	if saved.TestWriterOnly || len(saved.WorkerSlots) == 0 || saved.AssembledCommit == "" {
 		return nil, nil
 	}
 	noticeKind, _, targetSlots := studioFailedRepairTargets(saved, record, run)
@@ -531,7 +531,7 @@ func (c *ControlPlane) selectUnrepairedStudioFailedRun(
 func (c *ControlPlane) latestCurrentStudioFailedRun(
 	ctx context.Context, saved buildFile, record storedChangeCard, owner string,
 ) (*verifyrun.Run, error) {
-	if !saved.StudioBuild || saved.TestWriterOnly || saved.AssembledCommit == "" || !allSlicesCheckedAt(saved) || c.runsDir == "" {
+	if saved.TestWriterOnly || saved.AssembledCommit == "" || !allSlicesCheckedAt(saved) || c.runsDir == "" {
 		return nil, nil
 	}
 	runs, damaged, err := c.readStudioVerificationRuns(ctx, owner, saved.ChangeID)
@@ -582,7 +582,7 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 ) error {
 	changeID := owned.file.ChangeID
 	rec := owned.record
-	if !owned.file.StudioBuild || owned.file.TestWriterOnly || owned.file.AssembledCommit == "" || !allSlicesCheckedAt(owned.file) {
+	if owned.file.TestWriterOnly || owned.file.AssembledCommit == "" || !allSlicesCheckedAt(owned.file) {
 		return nil
 	}
 	// Query real Git worktrees and verification runs outside c.mu so disk I/O
@@ -619,7 +619,7 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 		return err
 	}
 	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil || !found || saved.ChangeID != changeID || !saved.StudioBuild || saved.TestWriterOnly {
+	if err != nil || !found || saved.ChangeID != changeID || saved.TestWriterOnly {
 		return err
 	}
 	// Never mutate build.json for an already-dropped or unusable build.

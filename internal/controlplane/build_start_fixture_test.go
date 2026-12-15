@@ -121,7 +121,7 @@ func makeBuildFixtureBuilderCopy(t *testing.T, cp *ControlPlane) {
 	require.NoError(t, err)
 	require.True(t, found, "the fixture must start its build before making its copy")
 	workspace, _, _ := cp.currentWorkspaceTarget()
-	_, err = testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderRole,
-		testwriter.BuilderRole.Branch(build.Number), build.Base)
+	_, err = testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0),
+		testwriter.SliceBranch(build.Number, build.Slices[0].ServiceKey), build.CurrentBaseCommit())
 	require.NoError(t, err)
 }

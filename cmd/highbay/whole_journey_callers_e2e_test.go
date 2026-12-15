@@ -343,9 +343,6 @@ func journeyBuilderMaterial(t *testing.T, out *genhighbay.BuilderAssignmentOutco
 	if repair, ok := out.Work.AsRepair(); ok {
 		return repair.Assignment
 	}
-	if verify, ok := out.Work.AsVerifyNow(); ok {
-		return verify.Assignment
-	}
 	t.Fatalf("Builder outcome %q has no assignment", out.Work.Kind())
 	return nil
 }

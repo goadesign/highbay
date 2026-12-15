@@ -192,8 +192,7 @@ func (w WorkingCopy) Head(ctx context.Context) (string, error) {
 //     otherwise it returns Refused with the copy's current facts.
 //   - When role.Branch(n) does not yet exist: if a Git operation is in
 //     progress, Join returns Refused. If the copy is on an earlier build
-//     branch of the same role (k < n, including legacy highbay/tests for
-//     TestsRole), Join first restores and cleans Highbay's generated paths in
+//     branch of the same role (k < n), Join first restores and cleans Highbay's generated paths in
 //     the tests copy, snapshots any remaining uncommitted or untracked work in
 //     a private index, commits that tree on the earlier build branch with the
 //     message "Left uncommitted when change <changeID> started" (updating the

@@ -20,7 +20,7 @@ func verifiedServiceLocations(
 	ctx context.Context, workspace string, build buildFile,
 ) (map[string]importguard.ServiceLocation, error) {
 	services := build.checkedServiceKeys()
-	if !build.StudioBuild || len(services) == 0 {
+	if len(services) == 0 {
 		return nil, nil
 	}
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
@@ -117,7 +117,7 @@ func readStudioImportInventory(
 func buildNeedsServiceLocations(
 	ctx context.Context, repo, prefix string, saved buildFile,
 ) bool {
-	if !saved.StudioBuild || saved.CurrentBaseCommit() == "" ||
+	if saved.CurrentBaseCommit() == "" ||
 		len(saved.PendingTargets) != 0 || saved.PendingBaseGen != nil {
 		return false
 	}
