@@ -610,11 +610,11 @@ absent, and it never replaces an existing entry.
 
 When you run Highbay from a modified checkout, you can choose a published
 Highbay version for the Go modules it creates. From the Highbay checkout,
-run the following command, substituting the tag or exact pseudo-version you
-want the generated project to use.
+run the following command, substituting the exact tag or pseudo-version you
+want the generated project to use for `<published-version>`.
 
 ```sh
-go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=v0.4.1' ./cmd/highbay
+go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=<published-version>' ./cmd/highbay
 ```
 
 You can also install a pushed commit with

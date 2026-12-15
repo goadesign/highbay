@@ -13,8 +13,8 @@ const Module = "github.com/goadesign/highbay"
 // GenerationVersionHelp shows how to build or install a Highbay binary that
 // can pin its dependency in a newly generated Go module.
 const GenerationVersionHelp = "From the Highbay checkout, run " +
-	"go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=v0.4.1' ./cmd/highbay " +
-	"(replace v0.4.1 with the exact published version to use), or install from a pushed commit with " +
+	"go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=<published-version>' ./cmd/highbay " +
+	"(substitute an exact tag or pseudo-version), or install from a pushed commit with " +
 	"go install github.com/goadesign/highbay/cmd/highbay@<commit>."
 
 // generationVersion is an optional linker stamp for local development builds.

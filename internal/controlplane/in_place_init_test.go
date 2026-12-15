@@ -623,7 +623,7 @@ func TestInitProjectWithoutAVersionNamesTheRestart(t *testing.T) {
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, "not_implemented", refusal.Name)
 	for _, step := range []string{
-		"go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=v0.4.1' ./cmd/highbay",
+		"go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=<published-version>' ./cmd/highbay",
 		"go install github.com/goadesign/highbay/cmd/highbay@<commit>",
 		"Stop this project's server with highbay stop in the project folder",
 		"restart your coding agent so its Highbay connection starts the new binary",
