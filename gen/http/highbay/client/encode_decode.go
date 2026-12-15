@@ -4486,6 +4486,7 @@ func EncodeSendTeamMessageRequest(encoder func(*http.Request) goahttp.Encoder) f
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "answer_not_recorded" (type *highbay.UnrecordedPersonAnswer): http.StatusInternalServerError
 //   - error: internal error
 func DecodeSendTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
@@ -4593,6 +4594,20 @@ func DecodeSendTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder,
 				return nil, goahttp.ErrValidationError("highbay", "send_team_message", err)
 			}
 			return nil, NewSendTeamMessageForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body SendTeamMessageAnswerNotRecordedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_team_message", err)
+			}
+			err = ValidateSendTeamMessageAnswerNotRecordedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_team_message", err)
+			}
+			return nil, NewSendTeamMessageAnswerNotRecorded(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {

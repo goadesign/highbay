@@ -4942,6 +4942,60 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   });
 });
 
+test("a posted person reply clears the send draft when saving the answer fails", async () => {
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
+  const role = { role: "builder", handle: "builder-1" };
+  const channel = "#demo";
+  const parent = {
+    id: "#demo:1", target: channel, seq: 1, sender: "builder-1", sender_role: "builder",
+    text: "Which amount is allowed?", mentions: [], sent_at_ms: 1000,
+  };
+  const posted = {
+    id: "#demo:2", target: channel, seq: 2, sender: "you", sender_role: "you",
+    text: "Use $50 maximum.", reply_to: 1, mentions: [], sent_at_ms: 2000,
+  };
+  const team = { team: "demo", channel, roles: [role], recent_messages: [parent] };
+  const body = {
+    name: "answer_not_recorded",
+    message: "Your message was posted to Project channel. Highbay could not save it as the answer.",
+    posted_message: posted,
+  };
+  const generated = generatedConsumer(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
+  assert.equal(generated.ROUTES.send_team_message.decodeFailure(500, body), true);
+  assert.equal(generated.ROUTES.send_team_message.decodeFailure(500, { ...body, posted_message: undefined }), false);
+
+  const sends = [];
+  const controller = createAgentsController({
+    request: async (op, payload) => {
+      assert.equal(op, "send_team_message");
+      sends.push(payload);
+      return { ok: false, kind: "server", status: 500, body, message: body.message };
+    },
+    refresh: async () => true, render: () => {}, canAct: () => true, isSessionActive: () => true,
+  });
+  controller.setChannelReply(parent.seq);
+  controller.setChannelWords(posted.text);
+  await controller.sendChannelMessage();
+  assert.equal(controller.state.channelDraft.words, "");
+  assert.equal(controller.state.channelDraft.replyTo, undefined);
+  assert.equal(controller.state.channelError, body.message);
+  assert.equal(controller.mergedMessages(team).at(-1).id, posted.id);
+  await controller.sendChannelMessage();
+  assert.equal(sends.length, 1, "the channel composer has no draft to resend");
+
+  controller.setChannelWords("My unsent channel note");
+  controller.openAgentMessage(team, role, parent);
+  controller.setAgentMessageWords(role.handle, posted.text);
+  await controller.sendAgentMessage(role);
+  assert.equal(controller.state.agentMessageDrafts.has(role.handle), false);
+  assert.equal(controller.state.channelDraft.words, "My unsent channel note");
+  assert.equal(controller.state.channelError, body.message);
+  assert.equal(controller.state.tab, "channel");
+  assert.equal(controller.state.focusMessageID, posted.id);
+  await controller.sendAgentMessage(role);
+  assert.equal(sends.length, 2, "the Activity composer has no draft to resend");
+});
+
 test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {
   const entry = `
     export { buildDecisionDiagramPreview, findContainingViewKey } from "./src/domain/decision-deltas.ts";

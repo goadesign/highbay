@@ -4026,8 +4026,9 @@ specify service_key to message one`.
 
 When Chorus or Herdr Core cannot accept the request, it returns `503`.
 When a reply to a person question posts to Chorus but Highbay cannot save
-the answer, the `503` message confirms that the reply already appears in
-Project channel.
+the answer, `answer_not_recorded` (`500`) returns the saved reply as
+`posted_message`. The browser clears the submitted draft and shows the
+reply with the explanation in Project channel.
 
 A `revise_answers` context carries `change_id`, the `request_revision` of the
 change's latest revision, and `answers`: a map of question `id` to the user's

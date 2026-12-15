@@ -13,7 +13,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	goa "goa.design/goa/v3/pkg"
 )
 
 type (
@@ -175,11 +174,15 @@ func TestPostedPersonReplyReportsAnswerSaveFailure(t *testing.T) {
 			Name: "limits.txt", MediaType: "text/plain", Data: []byte("Daily maximum is $50."),
 		}},
 	}, nil)
-	var failure *goa.ServiceError
+	var failure *genhighbay.UnrecordedPersonAnswer
 	require.ErrorAs(t, err, &failure)
-	assert.Equal(t, "team_unavailable", failure.Name)
+	assert.Equal(t, "answer_not_recorded", failure.Name)
 	assert.Contains(t, failure.Message, "Your message was posted to Project channel")
 	assert.Contains(t, failure.Message, "Highbay could not save it as the answer")
+	require.NotNil(t, failure.PostedMessage)
+	assert.Equal(t, question.Message.Channel, failure.PostedMessage.Target)
+	assert.Equal(t, 2, failure.PostedMessage.Seq)
+	assert.Equal(t, &question.Message.Seq, failure.PostedMessage.ReplyTo)
 	assert.Len(t, fakes.chorus.posted(), 2)
 	attachments := server.state.AttachmentsDir()
 	entries, err := os.ReadDir(attachments)

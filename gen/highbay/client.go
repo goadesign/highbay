@@ -764,8 +764,9 @@ func (c *Client) GetTeamConversation(ctx context.Context) (res *TeamConversation
 // service.
 // SendTeamMessage may return the following errors:
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, accept the message in Chorus, or start the addressed design agent.
+//   - "answer_not_recorded" (type *UnrecordedPersonAnswer): Chorus accepted the reply to a person question, but Highbay could not save it as the answer.
 //   - "not_found" (type *goa.ServiceError): A revise_answers context names a change_id with no Change Card.
-//   - "conflict" (type *goa.ServiceError): A revise_answers context names a request_revision that is not the change's latest revision (the waiting proposal's, when one waits), or another revision became the latest while the message was being posted, in which case the message was sent and no answer was recorded; read the change with get_change and choose again.
+//   - "conflict" (type *goa.ServiceError): The person question was already answered or was closed during this send. A revise_answers context may also name a request_revision that is not the change's latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.
 //   - "unprocessable" (type *goa.ServiceError): Neither non-blank text nor an attachment was supplied, the selected guide client is not installed, does not support the requested options, the target worker role is not registered yet, the message with its context and attachment manifest exceeds Chorus's 4,000-character limit, a Change Card authoring context (new_change, refine_change, or revise_answers) targets a recipient other than guide, or a revise_answers context carries no answer or answers a question the revision does not ask.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

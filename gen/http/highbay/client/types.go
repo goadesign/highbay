@@ -5918,6 +5918,19 @@ type SendTeamMessageForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// SendTeamMessageAnswerNotRecordedResponseBody is the type of the "highbay"
+// service "send_team_message" endpoint HTTP response body for the
+// "answer_not_recorded" error.
+type SendTeamMessageAnswerNotRecordedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Which part of sending the reply succeeded and which part failed.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The reply saved to Project channel, including its position in the
+	// conversation.
+	PostedMessage *TeamMessageResponseBody `form:"posted_message,omitempty" json:"posted_message,omitempty" xml:"posted_message,omitempty"`
+}
+
 // DismissPersonQuestionNotFoundResponseBody is the type of the "highbay"
 // service "dismiss_person_question" endpoint HTTP response body for the
 // "not_found" error.
@@ -33906,6 +33919,18 @@ func NewSendTeamMessageForbidden(body *SendTeamMessageForbiddenResponseBody) *go
 	return v
 }
 
+// NewSendTeamMessageAnswerNotRecorded builds a highbay service
+// send_team_message endpoint answer_not_recorded error.
+func NewSendTeamMessageAnswerNotRecorded(body *SendTeamMessageAnswerNotRecordedResponseBody) *highbay.UnrecordedPersonAnswer {
+	v := &highbay.UnrecordedPersonAnswer{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	v.PostedMessage = unmarshalTeamMessageResponseBodyToHighbayTeamMessage(body.PostedMessage)
+
+	return v
+}
+
 // NewDismissPersonQuestionNotFound builds a highbay service
 // dismiss_person_question endpoint not_found error.
 func NewDismissPersonQuestionNotFound(body *DismissPersonQuestionNotFoundResponseBody) *goa.ServiceError {
@@ -51974,6 +51999,26 @@ func ValidateSendTeamMessageForbiddenResponseBody(body *SendTeamMessageForbidden
 	}
 	if body.Fault == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSendTeamMessageAnswerNotRecordedResponseBody runs the validations
+// defined on SendTeamMessageAnswerNotRecordedResponseBody
+func ValidateSendTeamMessageAnswerNotRecordedResponseBody(body *SendTeamMessageAnswerNotRecordedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.PostedMessage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("posted_message", "body"))
+	}
+	if body.PostedMessage != nil {
+		if err2 := validateTeamMessageResponseBody(body.PostedMessage, "body.posted_message"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }

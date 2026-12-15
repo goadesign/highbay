@@ -1670,6 +1670,12 @@ export interface UnreadableWorkspaceChange {
   summary?: string;
 }
 
+export interface UnrecordedPersonAnswer {
+  message: string;
+  name: string;
+  posted_message: TeamMessage;
+}
+
 export type UnsubmittedBrief = Record<string, never>;
 
 export interface UnverifiedApproval {
@@ -2220,7 +2226,7 @@ export interface Operations {
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
   defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
-  send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError };
+  send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError | UnrecordedPersonAnswer };
   dismiss_person_question: { request: DismissPersonQuestionRequest; result: undefined; failure: ServerError };
   restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
   start_team_role: { request: StartTeamRoleRequest; result: undefined; failure: ServerError };
@@ -2925,8 +2931,9 @@ function decodeGetTeamConversationFailure(_status: number, value: unknown): valu
   return isServerError(value);
 }
 
-function decodeSendTeamMessageFailure(_status: number, value: unknown): value is Operations["send_team_message"]["failure"] {
-  return isServerError(value);
+function decodeSendTeamMessageFailure(status: number, value: unknown): value is Operations["send_team_message"]["failure"] {
+  return isServerError(value) ||
+    (status === 500 && matchesSchema(value, {"$ref":"#/$defs/UnrecordedPersonAnswer"}));
 }
 
 function decodeDismissPersonQuestionFailure(_status: number, value: unknown): value is Operations["dismiss_person_question"]["failure"] {
@@ -12277,6 +12284,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "UnrecordedPersonAnswer": {
+    "type": "object",
+    "required": [
+      "name",
+      "message",
+      "posted_message"
+    ],
+    "properties": {
+      "message": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "posted_message": {
+        "$ref": "#/$defs/TeamMessage"
+      }
+    },
+    "additionalProperties": false
+  },
   "UnsubmittedBrief": {
     "type": "object",
     "additionalProperties": false
@@ -14520,6 +14547,11 @@ export function isTestRepair(value: unknown): value is TestRepair {
 // isTraceList validates a parsed answer against the generated TraceList schema.
 export function isTraceList(value: unknown): value is TraceList {
   return matchesSchema(value, { $ref: "#/$defs/TraceList" });
+}
+
+// isUnrecordedPersonAnswer validates a parsed answer against the generated UnrecordedPersonAnswer schema.
+export function isUnrecordedPersonAnswer(value: unknown): value is UnrecordedPersonAnswer {
+  return matchesSchema(value, { $ref: "#/$defs/UnrecordedPersonAnswer" });
 }
 
 // isUpdateStatusResult validates a parsed answer against the generated UpdateStatusResult schema.

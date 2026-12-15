@@ -188,15 +188,22 @@ func (s *Server) SendMessage(
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
 	committed = true
+	var answerErr error
 	if question.ID != "" {
-		if err := s.savePersonAnswer(ctx, question.ID, strings.TrimSpace(p.Text)); err != nil {
-			failure := errors.New("Your message was posted to Project channel. Highbay could not save it as the answer.")
-			span.RecordError(failure)
-			span.SetStatus(codes.Error, "save person answer")
-			return nil, genhighbay.MakeTeamUnavailable(failure)
-		}
+		answerErr = s.savePersonAnswer(ctx, question.ID, strings.TrimSpace(p.Text))
 	}
-	return teamMessage(posted.Target, posted.Message, record, s.rolesWithLiveSlices(ctx, roles)), nil
+	message := teamMessage(posted.Target, posted.Message, record, s.rolesWithLiveSlices(ctx, roles))
+	if answerErr != nil {
+		failure := &genhighbay.UnrecordedPersonAnswer{
+			Name:          "answer_not_recorded",
+			Message:       "Your message was posted to Project channel. Highbay could not save it as the answer.",
+			PostedMessage: message,
+		}
+		span.RecordError(failure)
+		span.SetStatus(codes.Error, "save person answer")
+		return nil, failure
+	}
+	return message, nil
 }
 
 // userHandle is the Chorus handle the user posts under in this project.
