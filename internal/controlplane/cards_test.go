@@ -12,6 +12,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -29,7 +30,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 		Question: "Does the limit include tax?", Options: []string{"with_tax", "without_tax"},
 	})
 
-	opts := buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), CardsDir: dir, Verification: cfg})
+	opts := buildFixtureOptions(t, Options{BuildCacheDir: testmodule.CompilerCache(t), CardsDir: dir, Verification: cfg})
 	first, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	proposed := saveProposedCardFixture(t, first, "alice@example.com", "chg", "Refunds up to $50 are instant.", analysis)

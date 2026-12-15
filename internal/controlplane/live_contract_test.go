@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -104,7 +105,7 @@ func TestWrittenLiveStartNeedsAModelBeforeLaunching(t *testing.T) {
 	require.NoError(t, err)
 	root := realTempDir(t)
 	repo := newLayoutRepo(t, filepath.Join(root, "repo"))
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+	cp := newBuildControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 		WorkspaceDir: repo.workspace,
 		RunsDir:      filepath.Join(root, "runs"),
 		WrittenTestRuns: &WrittenTestRuns{
@@ -138,7 +139,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 	require.NoError(t, err)
 	root := realTempDir(t)
 	repo := newLayoutRepo(t, filepath.Join(root, "repo"))
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+	cp := newBuildControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 		WorkspaceDir: repo.workspace,
 		RunsDir:      filepath.Join(root, "runs"),
 		WrittenTestRuns: &WrittenTestRuns{

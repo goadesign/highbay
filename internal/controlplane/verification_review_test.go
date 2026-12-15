@@ -16,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
@@ -362,7 +363,7 @@ func newReviewFixture(t *testing.T) reviewFixture {
 	cfg := verificationConfig(t)
 	target := &promotionTargetStub{artifacts: map[string]string{"orders": "d1"}}
 	cp, card := verificationSetupWithOptions(t, Options{
-		BuildCacheDir: t.TempDir(), Verification: cfg, PromotionTarget: target,
+		BuildCacheDir: testmodule.CompilerCache(t), Verification: cfg, PromotionTarget: target,
 	})
 	commit := commitBuilderCandidateFixture(t, cp, card)
 	report := passingReport(t, card.RequestRevision, commit, reportSpec{
