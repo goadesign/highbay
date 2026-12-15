@@ -126,7 +126,6 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			saved.Answers = []*genhighbay.ConfirmedAnswer{}
 			saved.Examples = []*genhighbay.AcceptanceExample{}
 			saved.PreservedBehaviors = []string{}
-			saved.StudioBuild = true
 			saved.AttemptID = "replay"
 			saved.BaseCommits = map[int]string{0: base}
 			saved.Slices = []sliceAssignment{{

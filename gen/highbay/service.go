@@ -175,26 +175,26 @@ type Service interface {
 	// Start Checkpoint 4 verification of a candidate commit for the owner's
 	// confirmed Change Card revision and return its run_id at once. The change's
 	// build must be the project's open build, not dropped, and the builder's
-	// working copy must have joined it. On a System Studio slice build, every
-	// service slice must be checked at the current base_generation and
-	// candidate_commit must equal assembled_commit on highbay/build-<n>. Before
-	// any run Highbay checks, with git in the project's repository: the candidate
-	// is on highbay/build-<n>, descends from the build's base and is not that base
-	// (except Tester-only Flow/Example builds), and holds no commit of another
-	// build's branch that the base lacks; its authored design files across
-	// design/, services/*/design/, diagram/, and docs/design/ match the build's
-	// agreed design source version for version; and every design version at its
-	// merge base with the project's commit is one the revision was made from. With
-	// verification settings stored with highbay verification set, the run uses the
-	// operator's evaluator. Otherwise Highbay must have accepted the build's
-	// tests: the run builds the candidate's service binaries from the candidate
-	// commit and runs the generated entry point of the tests at the accepted
-	// commit. The server builds the commit and runs the tests in a separate
-	// process that keeps running when the caller disconnects or the server
-	// restarts; the builds, the tests and the programs they start run as ordinary
-	// processes with the user's file and network access. get_verification reads
-	// its state. Only the builder view of the report is ever returned, with where
-	// its tests came from. A candidate the user already merged still verifies.
+	// working copy must have joined it. Every service slice must be checked at the
+	// current base_generation and candidate_commit must equal assembled_commit on
+	// highbay/build-<n>. Before any run Highbay checks, with git in the project's
+	// repository: the candidate is on highbay/build-<n>, descends from the build's
+	// base and is not that base (except Tester-only Flow/Example builds), and
+	// holds no commit of another build's branch that the base lacks; its authored
+	// design files across design/, services/*/design/, diagram/, and docs/design/
+	// match the build's agreed design source version for version; and every design
+	// version at its merge base with the project's commit is one the revision was
+	// made from. With verification settings stored with highbay verification set,
+	// the run uses the operator's evaluator. Otherwise Highbay must have accepted
+	// the build's tests: the run builds the candidate's service binaries from the
+	// candidate commit and runs the generated entry point of the tests at the
+	// accepted commit. The server builds the commit and runs the tests in a
+	// separate process that keeps running when the caller disconnects or the
+	// server restarts; the builds, the tests and the programs they start run as
+	// ordinary processes with the user's file and network access. get_verification
+	// reads its state. Only the builder view of the report is ever returned, with
+	// where its tests came from. A candidate the user already merged still
+	// verifies.
 	VerifyChange(context.Context, *VerifyChangePayload) (res *VerificationRun, err error)
 	// Return the current state of a verification run to the owner who started it:
 	// running, completed with the builder view of its report, or not completed
@@ -1704,8 +1704,7 @@ type BuilderAssignment struct {
 // BuilderAssignmentOutcome is the result type of the highbay service
 // get_builder_assignment method.
 type BuilderAssignmentOutcome struct {
-	// The Builder's current assignment, repair, verification readiness, or waiting
-	// outcome.
+	// The Builder's current assignment, repair, or waiting outcome.
 	Work BuilderWork
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
@@ -1840,14 +1839,6 @@ type BuilderVerificationReport struct {
 	SuiteFailed bool
 	// Every declared scenario in declaration order.
 	Scenarios []*VerificationScenario
-}
-
-// A build without Studio slices has passed its check and its verification
-// inputs are ready. The Builder can select the candidate commit from its
-// assigned checkout and call verify_change.
-type BuilderVerifyNow struct {
-	// Checked working folder and exact legacy build inputs.
-	Assignment *BuilderAssignment
 }
 
 // The Builder has no action to take on this build while other work or
@@ -2058,10 +2049,9 @@ type ChangeCard struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -4035,8 +4025,7 @@ type ProposedRevision struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string
 	// Plain-English summary of the proposed change.
 	Summary string
@@ -4632,12 +4621,10 @@ type RequiredTest struct {
 	Hook string
 	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 	// declared on this finished flow in the agreed Story; omitted when the flow
-	// declares no flow-level examples. On a build without a system design, every
-	// examples[].id in the assignment is a candidate.
+	// declares no flow-level examples.
 	ExampleIds []string
 	// Candidate coverage question IDs for this scenario: confirmed answers whose
-	// Decision is anchored to this flow. On a build without a system design, every
-	// answers[].id in the assignment. A coverage statement may claim only these
+	// Decision is anchored to this flow. A coverage statement may claim only these
 	// IDs for this scenario; omitted when the scenario has no anchored answers.
 	QuestionIds []string
 	// Agreements that added or changed this flow, in build order.
@@ -6798,12 +6785,10 @@ type TestCoverageStatement struct {
 	// Exact declared scenario identifier.
 	Scenario TestCoverageReference
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []TestCoverageReference
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []TestCoverageReference
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -10808,8 +10793,7 @@ func validatejsonBuilderAssignedTransport(value *jsonBuilderAssignedTransport) (
 
 // jsonBuilderAssignmentOutcomeTransport stores JSON fields until they have been validated.
 type jsonBuilderAssignmentOutcomeTransport struct {
-	// The Builder's current assignment, repair, verification readiness, or waiting
-	// outcome.
+	// The Builder's current assignment, repair, or waiting outcome.
 	Work *jsonBuilderWorkTransport `json:"work"`
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
@@ -10855,13 +10839,6 @@ func validatejsonBuilderAssignmentOutcomeTransport(value *jsonBuilderAssignmentO
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "verify_now":
-				actual, _ := value.Work.AsVerifyNow()
-				if actual != nil {
-					if err2 := validatejsonBuilderVerifyNowTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
 			case "waiting":
 				actual, _ := value.Work.AsWaiting()
 				if actual != nil {
@@ -10892,8 +10869,8 @@ func validatejsonBuilderAssignmentOutcomeTransport(value *jsonBuilderAssignmentO
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -11177,8 +11154,8 @@ type jsonBuilderNextActionTransport string
 
 // validatejsonBuilderNextActionTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuilderNextActionTransport(value jsonBuilderNextActionTransport) (err error) {
-	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "verify_change" || string(value) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 	}
 	return err
 }
@@ -11423,28 +11400,6 @@ func validatejsonBuilderVerificationReportTransport(value *jsonBuilderVerificati
 			if err2 := validatejsonVerificationScenarioTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
-		}
-	}
-	return err
-}
-
-// jsonBuilderVerifyNowTransport stores JSON fields until they have been validated.
-type jsonBuilderVerifyNowTransport struct {
-	// Checked working folder and exact legacy build inputs.
-	Assignment *jsonBuilderAssignmentTransport `json:"assignment"`
-}
-
-// validatejsonBuilderVerifyNowTransport checks decoded JSON before it becomes a service value.
-func validatejsonBuilderVerifyNowTransport(value *jsonBuilderVerifyNowTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Assignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
-	}
-	if value.Assignment != nil {
-		if err2 := validatejsonBuilderAssignmentTransport(value.Assignment); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -11964,10 +11919,9 @@ type jsonChangeCardTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -17168,8 +17122,8 @@ func validatejsonProjectCheckCompletedTransport(value *jsonProjectCheckCompleted
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -17201,8 +17155,8 @@ func validatejsonProjectCheckRunningTransport(value *jsonProjectCheckRunningTran
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -17473,8 +17427,7 @@ type jsonProposedRevisionTransport struct {
 	// The change's complete feature request as this revision states it.
 	Prompt *string `json:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `json:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary *string `json:"summary"`
@@ -19108,12 +19061,10 @@ type jsonRequiredTestTransport struct {
 	Hook *string `json:"hook"`
 	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 	// declared on this finished flow in the agreed Story; omitted when the flow
-	// declares no flow-level examples. On a build without a system design, every
-	// examples[].id in the assignment is a candidate.
+	// declares no flow-level examples.
 	ExampleIds []*string `json:"example_ids,omitempty"`
 	// Candidate coverage question IDs for this scenario: confirmed answers whose
-	// Decision is anchored to this flow. On a build without a system design, every
-	// answers[].id in the assignment. A coverage statement may claim only these
+	// Decision is anchored to this flow. A coverage statement may claim only these
 	// IDs for this scenario; omitted when the scenario has no anchored answers.
 	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
@@ -25395,12 +25346,10 @@ type jsonTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *jsonTestCoverageReferenceTransport `json:"scenario"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []*jsonTestCoverageReferenceTransport `json:"question_ids"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []*jsonTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -31923,13 +31872,6 @@ func validateBuilderAssignmentOutcomeOriginal(value *BuilderAssignmentOutcome) (
 					err = goa.MergeErrors(err, err2)
 				}
 			}
-		case "verify_now":
-			actual, _ := value.Work.AsVerifyNow()
-			if actual != nil {
-				if err2 := validateBuilderVerifyNowOriginal(actual); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
 		case "waiting":
 			actual, _ := value.Work.AsWaiting()
 			if actual != nil {
@@ -31941,8 +31883,8 @@ func validateBuilderAssignmentOutcomeOriginal(value *BuilderAssignmentOutcome) (
 	}
 
 	for _, e := range value.NextActions {
-		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "verify_change" || string(e) == "report_progress") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "report_progress") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 		}
 	}
 	for _, e := range value.Answers {
@@ -31971,19 +31913,6 @@ func validateBuilderRepairOriginal(value *BuilderRepair) (err error) {
 	return err
 }
 
-// validateBuilderVerifyNowOriginal checks the original typed value before JSON conversion.
-func validateBuilderVerifyNowOriginal(value *BuilderVerifyNow) (err error) {
-	if value.Assignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "value"))
-	}
-	if value.Assignment != nil {
-		if err2 := validateBuilderAssignmentOriginal(value.Assignment); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
 // validateBuilderWaitingOriginal checks the original typed value before JSON conversion.
 func validateBuilderWaitingOriginal(value *BuilderWaiting) (err error) {
 	if !(value.Reason == "target_setup" || value.Reason == "owner" || value.Reason == "sibling_slices" || value.Reason == "accepted_tests" || value.Reason == "verification" || value.Reason == "review") {
@@ -31994,8 +31923,8 @@ func validateBuilderWaitingOriginal(value *BuilderWaiting) (err error) {
 
 // validateBuilderNextActionOriginal checks the original typed value before JSON conversion.
 func validateBuilderNextActionOriginal(value BuilderNextAction) (err error) {
-	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "verify_change" || string(value) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 	}
 	return err
 }
@@ -33576,8 +33505,8 @@ func validateProjectCheckCompletedOriginal(value *ProjectCheckCompleted) (err er
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
 	}
 	for _, e := range value.NextActions {
-		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "verify_change" || string(e) == "report_progress") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "report_progress") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 		}
 	}
 	return err
@@ -33589,8 +33518,8 @@ func validateProjectCheckRunningOriginal(value *ProjectCheckRunning) (err error)
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
 	}
 	for _, e := range value.NextActions {
-		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "verify_change" || string(e) == "report_progress") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "report_progress") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 		}
 	}
 	return err
@@ -40277,27 +40206,25 @@ func (u *jsonBuildWorkerBlockTransport) UnmarshalJSON(data []byte) error {
 
 // jsonBuilderWorkTransport stores exactly one selected Goa OneOf branch.
 type jsonBuilderWorkTransport struct {
-	kind      jsonBuilderWorkTransportKind
-	Assigned  *jsonBuilderAssignedTransport
-	Repair    *jsonBuilderRepairTransport
-	VerifyNow *jsonBuilderVerifyNowTransport
-	Waiting   *jsonBuilderWaitingTransport
-	Dropped   *jsonBuilderDroppedTransport
-	Replaced  *jsonBuilderReplacedTransport
-	NoWork    *jsonBuilderNoWorkTransport
+	kind     jsonBuilderWorkTransportKind
+	Assigned *jsonBuilderAssignedTransport
+	Repair   *jsonBuilderRepairTransport
+	Waiting  *jsonBuilderWaitingTransport
+	Dropped  *jsonBuilderDroppedTransport
+	Replaced *jsonBuilderReplacedTransport
+	NoWork   *jsonBuilderNoWorkTransport
 }
 
 // jsonBuilderWorkTransportKind identifies the selected branch of jsonBuilderWorkTransport.
 type jsonBuilderWorkTransportKind string
 
 const (
-	jsonBuilderWorkTransportKindAssigned  jsonBuilderWorkTransportKind = "assigned"
-	jsonBuilderWorkTransportKindRepair    jsonBuilderWorkTransportKind = "repair"
-	jsonBuilderWorkTransportKindVerifyNow jsonBuilderWorkTransportKind = "verify_now"
-	jsonBuilderWorkTransportKindWaiting   jsonBuilderWorkTransportKind = "waiting"
-	jsonBuilderWorkTransportKindDropped   jsonBuilderWorkTransportKind = "dropped"
-	jsonBuilderWorkTransportKindReplaced  jsonBuilderWorkTransportKind = "replaced"
-	jsonBuilderWorkTransportKindNoWork    jsonBuilderWorkTransportKind = "no_work"
+	jsonBuilderWorkTransportKindAssigned jsonBuilderWorkTransportKind = "assigned"
+	jsonBuilderWorkTransportKindRepair   jsonBuilderWorkTransportKind = "repair"
+	jsonBuilderWorkTransportKindWaiting  jsonBuilderWorkTransportKind = "waiting"
+	jsonBuilderWorkTransportKindDropped  jsonBuilderWorkTransportKind = "dropped"
+	jsonBuilderWorkTransportKindReplaced jsonBuilderWorkTransportKind = "replaced"
+	jsonBuilderWorkTransportKindNoWork   jsonBuilderWorkTransportKind = "no_work"
 )
 
 // Kind returns the selected branch.
@@ -40341,25 +40268,6 @@ func (u jsonBuilderWorkTransport) AsRepair() (_ *jsonBuilderRepairTransport, ok 
 func (u *jsonBuilderWorkTransport) SetRepair(value *jsonBuilderRepairTransport) {
 	u.kind = jsonBuilderWorkTransportKindRepair
 	u.Repair = value
-}
-
-// newjsonBuilderWorkTransportVerifyNow creates jsonBuilderWorkTransport with its verify_now branch selected.
-func newjsonBuilderWorkTransportVerifyNow(value *jsonBuilderVerifyNowTransport) jsonBuilderWorkTransport {
-	return jsonBuilderWorkTransport{kind: jsonBuilderWorkTransportKindVerifyNow, VerifyNow: value}
-}
-
-// AsVerifyNow returns the verify_now branch when it is selected.
-func (u jsonBuilderWorkTransport) AsVerifyNow() (_ *jsonBuilderVerifyNowTransport, ok bool) {
-	if u.kind != jsonBuilderWorkTransportKindVerifyNow {
-		return
-	}
-	return u.VerifyNow, true
-}
-
-// SetVerifyNow selects the verify_now branch.
-func (u *jsonBuilderWorkTransport) SetVerifyNow(value *jsonBuilderVerifyNowTransport) {
-	u.kind = jsonBuilderWorkTransportKindVerifyNow
-	u.VerifyNow = value
 }
 
 // newjsonBuilderWorkTransportWaiting creates jsonBuilderWorkTransport with its waiting branch selected.
@@ -40451,11 +40359,6 @@ func (u jsonBuilderWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonBuilderWorkTransport")
 		}
 		return nil
-	case jsonBuilderWorkTransportKindVerifyNow:
-		if u.VerifyNow == nil {
-			return goa.MissingFieldError("value", "jsonBuilderWorkTransport")
-		}
-		return nil
 	case jsonBuilderWorkTransportKindWaiting:
 		if u.Waiting == nil {
 			return goa.MissingFieldError("value", "jsonBuilderWorkTransport")
@@ -40479,7 +40382,7 @@ func (u jsonBuilderWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "jsonBuilderWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonBuilderWorkTransportKindAssigned), string(jsonBuilderWorkTransportKindRepair), string(jsonBuilderWorkTransportKindVerifyNow), string(jsonBuilderWorkTransportKindWaiting), string(jsonBuilderWorkTransportKindDropped), string(jsonBuilderWorkTransportKindReplaced), string(jsonBuilderWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonBuilderWorkTransportKindAssigned), string(jsonBuilderWorkTransportKindRepair), string(jsonBuilderWorkTransportKindWaiting), string(jsonBuilderWorkTransportKindDropped), string(jsonBuilderWorkTransportKindReplaced), string(jsonBuilderWorkTransportKindNoWork)})
 	}
 }
 
@@ -40494,8 +40397,6 @@ func (u jsonBuilderWorkTransport) MarshalJSON() ([]byte, error) {
 		value = u.Assigned
 	case jsonBuilderWorkTransportKindRepair:
 		value = u.Repair
-	case jsonBuilderWorkTransportKindVerifyNow:
-		value = u.VerifyNow
 	case jsonBuilderWorkTransportKindWaiting:
 		value = u.Waiting
 	case jsonBuilderWorkTransportKindDropped:
@@ -40574,15 +40475,6 @@ func (u *jsonBuilderWorkTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonBuilderWorkTransportKindRepair
 		u.Repair = value
-	case string(jsonBuilderWorkTransportKindVerifyNow):
-		var value *jsonBuilderVerifyNowTransport
-		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
-		u.kind = jsonBuilderWorkTransportKindVerifyNow
-		u.VerifyNow = value
 	case string(jsonBuilderWorkTransportKindWaiting):
 		var value *jsonBuilderWaitingTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -40620,7 +40512,7 @@ func (u *jsonBuilderWorkTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonBuilderWorkTransportKindNoWork
 		u.NoWork = value
 	default:
-		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonBuilderWorkTransportKindAssigned), string(jsonBuilderWorkTransportKindRepair), string(jsonBuilderWorkTransportKindVerifyNow), string(jsonBuilderWorkTransportKindWaiting), string(jsonBuilderWorkTransportKindDropped), string(jsonBuilderWorkTransportKindReplaced), string(jsonBuilderWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonBuilderWorkTransportKindAssigned), string(jsonBuilderWorkTransportKindRepair), string(jsonBuilderWorkTransportKindWaiting), string(jsonBuilderWorkTransportKindDropped), string(jsonBuilderWorkTransportKindReplaced), string(jsonBuilderWorkTransportKindNoWork)})
 	}
 	return u.Validate()
 }
@@ -56095,15 +55987,6 @@ func EncodeBuilderAssignmentOutcome(in *BuilderAssignmentOutcome) ([]byte, error
 			u := workValue
 			u.SetRepair((*jsonBuilderRepairTransport)(obj))
 			workValue = u
-		case "verify_now":
-			actual, _ := in.Work.AsVerifyNow()
-			var obj *jsonBuilderVerifyNowTransport
-			if actual != nil {
-				obj = encodeBuilderVerifyNowToBuilderVerifyNowTransport(actual)
-			}
-			u := workValue
-			u.SetVerifyNow((*jsonBuilderVerifyNowTransport)(obj))
-			workValue = u
 		case "waiting":
 			actual, _ := in.Work.AsWaiting()
 			var obj *jsonBuilderWaitingTransport
@@ -56204,15 +56087,6 @@ func ValidateBuilderAssignmentOutcomeValue(in *BuilderAssignmentOutcome) error {
 			}
 			u := workValue
 			u.SetRepair((*jsonBuilderRepairTransport)(obj))
-			workValue = u
-		case "verify_now":
-			actual, _ := in.Work.AsVerifyNow()
-			var obj *jsonBuilderVerifyNowTransport
-			if actual != nil {
-				obj = encodeBuilderVerifyNowToBuilderVerifyNowTransport(actual)
-			}
-			u := workValue
-			u.SetVerifyNow((*jsonBuilderVerifyNowTransport)(obj))
 			workValue = u
 		case "waiting":
 			actual, _ := in.Work.AsWaiting()
@@ -56317,15 +56191,6 @@ func DecodeBuilderAssignmentOutcome(data []byte) (out *BuilderAssignmentOutcome,
 			}
 			u := out.Work
 			u.SetRepair((*BuilderRepair)(obj))
-			out.Work = u
-		case "verify_now":
-			actual, _ := body.Work.AsVerifyNow()
-			var obj *BuilderVerifyNow
-			if actual != nil {
-				obj = decodeBuilderVerifyNowTransportToBuilderVerifyNow(actual)
-			}
-			u := out.Work
-			u.SetVerifyNow((*BuilderVerifyNow)(obj))
 			out.Work = u
 		case "waiting":
 			actual, _ := body.Work.AsWaiting()
@@ -56519,7 +56384,7 @@ func DecodeBuilderDropped(data []byte) (out *BuilderDropped, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderDropped JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue8("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue7("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderDropped JSON: %w", err)
 	}
 	var body *jsonBuilderDroppedTransport
@@ -56666,7 +56531,7 @@ func DecodeBuilderNoWork(data []byte) (out *BuilderNoWork, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderNoWork JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue10("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderNoWork JSON: %w", err)
 	}
 	var body *jsonBuilderNoWorkTransport
@@ -56922,7 +56787,7 @@ func DecodeBuilderReplaced(data []byte) (out *BuilderReplaced, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderReplaced JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue9("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderReplaced JSON: %w", err)
 	}
 	var body *jsonBuilderReplacedTransport
@@ -57205,86 +57070,6 @@ func DecodeBuilderVerificationReport(data []byte) (out *BuilderVerificationRepor
 	return out, nil
 }
 
-// EncodeBuilderVerifyNow turns a service value into JSON using the field names in the Goa design.
-func EncodeBuilderVerifyNow(in *BuilderVerifyNow) ([]byte, error) {
-	if err := checkBuilderVerifyNowValue(in); err != nil {
-		return nil, fmt.Errorf("encode BuilderVerifyNow JSON: %w", err)
-	}
-	if err := validateBuilderVerifyNowOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate BuilderVerifyNow value: %w", err)
-	}
-	var body *jsonBuilderVerifyNowTransport
-	{
-		body = &jsonBuilderVerifyNowTransport{}
-		body.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport3(in.Assignment)
-	}
-	if err := validatejsonBuilderVerifyNowTransport(body); err != nil {
-		return nil, fmt.Errorf("validate BuilderVerifyNow JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode BuilderVerifyNow JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateBuilderVerifyNowValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateBuilderVerifyNowValue(in *BuilderVerifyNow) error {
-	if err := checkBuilderVerifyNowValue(in); err != nil {
-		return fmt.Errorf("validate BuilderVerifyNow value: %w", err)
-	}
-	if err := validateBuilderVerifyNowOriginal(in); err != nil {
-		return fmt.Errorf("validate BuilderVerifyNow value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "BuilderVerifyNow")
-	}
-
-	var body *jsonBuilderVerifyNowTransport
-	{
-		body = &jsonBuilderVerifyNowTransport{}
-		body.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport3(in.Assignment)
-	}
-	if err := validatejsonBuilderVerifyNowTransport(body); err != nil {
-		return fmt.Errorf("validate BuilderVerifyNow value: %w", err)
-	}
-	return nil
-}
-
-// DecodeBuilderVerifyNow checks JSON field names from the Goa design and returns a service value.
-func DecodeBuilderVerifyNow(data []byte) (out *BuilderVerifyNow, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode BuilderVerifyNow JSON: %w", err)
-	}
-	if err := validateBuilderAssignmentOutcomeJSONValue6("", root, ""); err != nil {
-		return out, fmt.Errorf("decode BuilderVerifyNow JSON: %w", err)
-	}
-	var body *jsonBuilderVerifyNowTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode BuilderVerifyNow JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode BuilderVerifyNow JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode BuilderVerifyNow JSON after first value: %w", err)
-	}
-	if err := validatejsonBuilderVerifyNowTransport(body); err != nil {
-		return out, fmt.Errorf("validate BuilderVerifyNow JSON: %w", err)
-	}
-	{
-		out = &BuilderVerifyNow{}
-		out.Assignment = decodeBuilderAssignmentTransportToBuilderAssignment(body.Assignment)
-	}
-	return out, nil
-}
-
 // EncodeBuilderWaiting turns a service value into JSON using the field names in the Goa design.
 func EncodeBuilderWaiting(in *BuilderWaiting) ([]byte, error) {
 	if err := checkBuilderWaitingValue(in); err != nil {
@@ -57346,7 +57131,7 @@ func DecodeBuilderWaiting(data []byte) (out *BuilderWaiting, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderWaiting JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue7("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderWaiting JSON: %w", err)
 	}
 	var body *jsonBuilderWaitingTransport
@@ -102182,13 +101967,6 @@ func decodeBuilderVerificationReportTransportToBuilderVerificationReport(v *json
 	return res
 }
 
-func decodeBuilderVerifyNowTransportToBuilderVerifyNow(v *jsonBuilderVerifyNowTransport) *BuilderVerifyNow {
-	res := &BuilderVerifyNow{}
-	res.Assignment = decodeBuilderAssignmentTransportToBuilderAssignment(v.Assignment)
-
-	return res
-}
-
 func decodeBuilderWaitingTransportToBuilderWaiting(v *jsonBuilderWaitingTransport) *BuilderWaiting {
 	res := &BuilderWaiting{
 		ChangeID:        *v.ChangeID,
@@ -108839,106 +108617,6 @@ func encodeBuilderAssignmentToBuilderAssignmentTransport2(v *BuilderAssignment) 
 	return res
 }
 
-func encodeBuilderAssignmentToBuilderAssignmentTransport3(v *BuilderAssignment) *jsonBuilderAssignmentTransport {
-	res := &jsonBuilderAssignmentTransport{
-		ChangeID:           &v.ChangeID,
-		RequestRevision:    &v.RequestRevision,
-		InForce:            &v.InForce,
-		Read:               &v.Read,
-		WorkingFolder:      &v.WorkingFolder,
-		Branch:             &v.Branch,
-		BaseCommit:         &v.BaseCommit,
-		ServiceKey:         v.ServiceKey,
-		ImplementationDir:  v.ImplementationDir,
-		WritableCommandDir: v.WritableCommandDir,
-	}
-	if v.BaseGeneration != nil {
-		baseGeneration := builderAssignedIntTransport(*v.BaseGeneration)
-		res.BaseGeneration = &baseGeneration
-	}
-	var writtenTestsValue jsonAcceptedTestSnapshotTransport
-	switch string(v.WrittenTests.Kind()) {
-	case "not_used":
-		actual, _ := v.WrittenTests.AsNotUsed()
-		var obj *jsonTestsNotUsedTransport
-		if actual != nil {
-			obj = encodeTestsNotUsedToTestsNotUsedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotUsed((*jsonTestsNotUsedTransport)(obj))
-		writtenTestsValue = u
-	case "not_yet_accepted":
-		actual, _ := v.WrittenTests.AsNotYetAccepted()
-		var obj *jsonTestsNotYetAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsNotYetAcceptedToTestsNotYetAcceptedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotYetAccepted((*jsonTestsNotYetAcceptedTransport)(obj))
-		writtenTestsValue = u
-	case "accepted":
-		actual, _ := v.WrittenTests.AsAccepted()
-		var obj *jsonTestsAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsAcceptedToTestsAcceptedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetAccepted((*jsonTestsAcceptedTransport)(obj))
-		writtenTestsValue = u
-	}
-	res.WrittenTests = &writtenTestsValue
-	res.Agreements = make([]*jsonBuilderAgreementTransport, len(v.Agreements))
-	for i, val := range v.Agreements {
-		if val == nil {
-			res.Agreements[i] = nil
-			continue
-		}
-		res.Agreements[i] = encodeBuilderAgreementToBuilderAgreementTransport(val)
-	}
-	res.Answers = make([]*jsonConfirmedAnswerTransport, len(v.Answers))
-	for i, val := range v.Answers {
-		if val == nil {
-			res.Answers[i] = nil
-			continue
-		}
-		res.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
-	}
-	res.Examples = make([]*jsonAcceptanceExampleTransport, len(v.Examples))
-	for i, val := range v.Examples {
-		if val == nil {
-			res.Examples[i] = nil
-			continue
-		}
-		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
-	}
-	res.PreservedBehaviors = make([]*string, len(v.PreservedBehaviors))
-	for i, val := range v.PreservedBehaviors {
-		var transformed string
-		transformed = val
-		res.PreservedBehaviors[i] = &transformed
-	}
-	res.HighbayGeneratedFiles = make([]*string, len(v.HighbayGeneratedFiles))
-	for i, val := range v.HighbayGeneratedFiles {
-		var transformed string
-		transformed = val
-		res.HighbayGeneratedFiles[i] = &transformed
-	}
-	if v.Findings != nil {
-		res.Findings = make([]string, len(v.Findings))
-		for i, val := range v.Findings {
-			res.Findings[i] = val
-		}
-	}
-	res.ReadOnlyPackages = make([]*string, len(v.ReadOnlyPackages))
-	for i, val := range v.ReadOnlyPackages {
-		var transformed string
-		transformed = val
-		res.ReadOnlyPackages[i] = &transformed
-	}
-
-	return res
-}
-
 func encodeBuilderCommitmentToBuilderCommitmentTransport(v *BuilderCommitment) *jsonBuilderCommitmentTransport {
 	res := &jsonBuilderCommitmentTransport{
 		DecisionKey: &v.DecisionKey,
@@ -109037,13 +108715,6 @@ func encodeBuilderVerificationReportToBuilderVerificationReportTransport(v *Buil
 		}
 		res.Scenarios[i] = encodeVerificationScenarioToVerificationScenarioTransport(val)
 	}
-
-	return res
-}
-
-func encodeBuilderVerifyNowToBuilderVerifyNowTransport(v *BuilderVerifyNow) *jsonBuilderVerifyNowTransport {
-	res := &jsonBuilderVerifyNowTransport{}
-	res.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport3(v.Assignment)
 
 	return res
 }
@@ -125563,7 +125234,7 @@ func validateBuilderAssignmentOutcomeJSONValue(path string, value any, descripti
 		case "work":
 			if err := validateBuilderAssignmentOutcomeJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The Builder's current assignment, repair, verification readiness, or waiting outcome.",
+				typed[key], "The Builder's current assignment, repair, or waiting outcome.",
 			); err != nil {
 				return err
 			}
@@ -125654,16 +125325,14 @@ func validateBuilderAssignmentOutcomeJSONValue4(path string, value any, descript
 		return validateBuilderAssignedJSONValue(path, branch, "The current checkout and the work to implement.")
 	case "repair":
 		return validateBuilderAssignmentOutcomeJSONValue5(path, branch, "The assigned checkout and findings to repair.")
-	case "verify_now":
-		return validateBuilderAssignmentOutcomeJSONValue6(path, branch, "The checked legacy assignment ready for Builder-started verification.")
 	case "waiting":
-		return validateBuilderAssignmentOutcomeJSONValue7(path, branch, "The open build has no action for this Builder yet.")
+		return validateBuilderAssignmentOutcomeJSONValue6(path, branch, "The open build has no action for this Builder yet.")
 	case "dropped":
-		return validateBuilderAssignmentOutcomeJSONValue8(path, branch, "The user withdrew this Builder's earlier work.")
+		return validateBuilderAssignmentOutcomeJSONValue7(path, branch, "The user withdrew this Builder's earlier work.")
 	case "replaced":
-		return validateBuilderAssignmentOutcomeJSONValue9(path, branch, "A new build supersedes the earlier assignment.")
+		return validateBuilderAssignmentOutcomeJSONValue8(path, branch, "A new build supersedes the earlier assignment.")
 	case "no_work":
-		return validateBuilderAssignmentOutcomeJSONValue10(path, branch, "The open build has no assignment for this Builder.")
+		return validateBuilderAssignmentOutcomeJSONValue9(path, branch, "The open build has no assignment for this Builder.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -125725,42 +125394,6 @@ func validateBuilderAssignmentOutcomeJSONValue6(path string, value any, descript
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "assignment":
-			if err := validateBuilderAssignedJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Checked working folder and exact legacy build inputs.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"assignment",
-			})
-		}
-	}
-	return nil
-}
-
-// validateBuilderAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue7(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -125793,8 +125426,8 @@ func validateBuilderAssignmentOutcomeJSONValue7(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue8(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125837,8 +125470,8 @@ func validateBuilderAssignmentOutcomeJSONValue8(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue9(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125897,8 +125530,8 @@ func validateBuilderAssignmentOutcomeJSONValue9(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue10(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -126878,7 +126511,7 @@ func validateChangeBuildJSONValue25(path string, value any, description string) 
 		case "example_ids":
 			if err := validateChangeBuildJSONValue26(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
+				typed[key], "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 			); err != nil {
 				return err
 			}
@@ -126892,7 +126525,7 @@ func validateChangeBuildJSONValue25(path string, value any, description string) 
 		case "question_ids":
 			if err := validateChangeBuildJSONValue27(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
+				typed[key], "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 			); err != nil {
 				return err
 			}
@@ -127344,7 +126977,7 @@ func validateChangeBuildJSONValue9(path string, value any, description string) e
 		case "example_ids":
 			if err := validateChangeBuildJSONValue10(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
+				typed[key], "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 			); err != nil {
 				return err
 			}
@@ -127365,7 +126998,7 @@ func validateChangeBuildJSONValue9(path string, value any, description string) e
 		case "question_ids":
 			if err := validateChangeBuildJSONValue11(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
+				typed[key], "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 			); err != nil {
 				return err
 			}
@@ -128035,7 +127668,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 		case "revision_note":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
+				typed[key], "What this revision changes and why, as revise_change recorded it. Absent on the initial proposal. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.",
 			); err != nil {
 				return err
 			}
@@ -130712,7 +130345,7 @@ func validateChangeCardJSONValue60(path string, value any, description string) e
 		case "revision_note":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.",
+				typed[key], "What this revision changes and why, as revise_change recorded it; absent on the initial proposal. It is not part of request_revision.",
 			); err != nil {
 				return err
 			}
@@ -156743,14 +156376,6 @@ func checkBuilderAssignmentOutcomeBuilderAssignmentOutcomeValue(in *BuilderAssig
 				return err
 			}
 		}
-		if branch1, ok := in.Work.AsVerifyNow(); ok {
-			_ = branch1
-			if branch1 != nil {
-			}
-			if err := checkBuilderAssignmentOutcomeBuilderVerifyNowValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
-				return err
-			}
-		}
 		if branch1, ok := in.Work.AsWaiting(); ok {
 			_ = branch1
 			if branch1 != nil {
@@ -156803,24 +156428,6 @@ func checkBuilderAssignmentOutcomeBuilderAssignmentOutcomeValue(in *BuilderAssig
 
 // checkBuilderAssignmentOutcomeBuilderRepairValue checks one generated value on the active path.
 func checkBuilderAssignmentOutcomeBuilderRepairValue(in *BuilderRepair, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if err := checkBuilderAssignedBuilderAssignmentValue(in.Assignment, generatedJSONChildPath(field, "assignment", false), active); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// checkBuilderAssignmentOutcomeBuilderVerifyNowValue checks one generated value on the active path.
-func checkBuilderAssignmentOutcomeBuilderVerifyNowValue(in *BuilderVerifyNow, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}
@@ -157120,18 +156727,6 @@ func checkBuilderVerificationReportValue(in *BuilderVerificationReport) error {
 	}
 	active := make(map[any]bool)
 	if err := checkBuildVerificationListBuilderVerificationReportValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkBuilderVerifyNowValue checks text and cycles before conversion.
-func checkBuilderVerifyNowValue(in *BuilderVerifyNow) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkBuilderAssignmentOutcomeBuilderVerifyNowValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil

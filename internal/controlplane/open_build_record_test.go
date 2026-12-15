@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -20,13 +21,17 @@ func codecOpenBuild() buildFile {
 		Roles: buildRolesBuilderAndTestWriter, Number: 2, Base: strings.Repeat("a", 40),
 		DesignCommit: strings.Repeat("d", 40),
 		TestWriter:   testWriterAssignment{State: testsAssigned},
-		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
+		AttemptID:    strings.Repeat("c", 32), BaseCommits: map[int]string{0: strings.Repeat("a", 40)},
+		WorkerSlots: []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}},
+		Slices:      []sliceAssignment{{ServiceKey: "shop", WorkerSlot: 0, WorkerHandle: "builder", State: "active"}},
+		Answers:     []*genhighbay.ConfirmedAnswer{}, Examples: []*genhighbay.AcceptanceExample{},
+		PreservedBehaviors: []string{},
+		MadeFrom:           madeFromSnapshot{Start: madeFromStart{Write: 1}},
 	}
 }
 
 // TestOpenBuildRecordDecode preserves every state/report/time invariant
-// while excluding paths and filename rules of the superseded per-change
-// record; a removed field is ignored and trailing data refuses the read.
+// while ignoring unrecognized fields and rejecting trailing data.
 func TestOpenBuildRecordDecode(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -54,7 +59,9 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 		{name: "invalid base", edit: func(b *buildFile) { b.Base = "HEAD" }},
 		{name: "no design commit", edit: func(b *buildFile) { b.DesignCommit = "" }},
 		{name: "invalid design commit", edit: func(b *buildFile) { b.DesignCommit = "module (" }},
+		{name: "no agreed terms", edit: func(b *buildFile) { b.Answers, b.Examples, b.PreservedBehaviors = nil, nil, nil }},
 		{name: "no provenance", edit: func(b *buildFile) { b.MadeFrom = madeFromSnapshot{} }},
+		{name: "builder without a slice", edit: func(b *buildFile) { b.Slices, b.WorkerSlots = nil, nil }},
 		{name: "unknown role", edit: func(b *buildFile) { b.Roles = "automatic" }},
 		{name: "negative report", edit: func(b *buildFile) { b.ReportNumber = -1 }},
 		{name: "assigned report", edit: func(b *buildFile) { b.ReportNumber = 1 }},
@@ -103,7 +110,7 @@ func TestOpenBuildRecordDecode(t *testing.T) {
 	valid, err := json.Marshal(codecOpenBuild())
 	require.NoError(t, err)
 	for _, raw := range [][]byte{
-		[]byte(strings.TrimSuffix(string(valid), "}") + `,"unknown":true}`),
+		[]byte(strings.TrimSuffix(string(valid), "}") + `,"studio_build":true}`),
 		[]byte(strings.Replace(string(valid), `"test_writer":{`, `"test_writer":{"removed_field":true,`, 1)),
 	} {
 		_, err := decodeOpenBuild(raw)

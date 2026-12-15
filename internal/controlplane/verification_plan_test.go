@@ -211,9 +211,15 @@ func TestWrittenVerificationRefusesRetiredCommandLayout(t *testing.T) {
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute},
 	})
 	card := buildableChange(t, cp, "chg")
-	saveAssignedBuildFixture(t, cp, card)
+	saved := saveAssignedBuildFixture(t, cp, card)
+	saved.BaseCommits[0] = head
+	saved.Targets[0].BaseCommit = head
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, err)
 	acceptTests(t, cp, card.ChangeID, head)
-	_, _, err := cp.verificationPlan(t.Context(), Principal{ID: "alice@example.com"},
+	_, _, err = cp.verificationPlan(t.Context(), Principal{ID: "alice@example.com"},
 		card.ChangeID, card.RequestRevision, head)
 	assertRefused(t, err, "no_test_layout")
 	assert.ErrorContains(t, err, importguard.InventoryPath)

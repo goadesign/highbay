@@ -1,8 +1,8 @@
 // This file checks which tests verification runs and live copies use in a
 // project without stored verification settings: a run uses the tests Highbay
 // accepted for the change's build, at their commit, and a live copy uses the
-// same accepted tests against its candidate commit. Both read the layout
-// `highbay init` makes from a real git repository and refuse a commit lacking it.
+// same accepted tests against its candidate commit. Layout tests separately
+// exercise repository states the numbered build cannot assemble.
 package controlplane
 
 import (
@@ -20,11 +20,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
+	"golang.org/x/mod/modfile"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -36,6 +38,8 @@ type (
 	layoutRepo struct {
 		// workspace is the project folder the control plane is bound to.
 		workspace string
+		// designDeps are the agreed archive digests for the Story source.
+		designDeps map[string]string
 		// tests is a commit with the whole layout, whose tests are accepted.
 		tests string
 		// candidate is a later builder commit with the whole layout.
@@ -72,7 +76,6 @@ var (
 // shopLayout is the layout `highbay init` makes for example.com/shop, with a
 // hand-made generated entry point at the path the generator writes it to.
 var shopLayout = map[string]string{
-	"go.mod":                          "module example.com/shop\n\ngo 1.26\n",
 	"services/shop/cmd/shop/main.go":  "package main\n\nfunc main() {}\n",
 	importguard.InventoryPath:         `{"shop":{"service_package":"gen/shop","composition":"highbay","implementation_dir":"services/shop","command_dir":"services/shop/cmd/shop","generated":[],"clients":[]}}`,
 	"eval/go.mod":                     "module example.com/shop/eval\n\ngo 1.26\n",
@@ -82,28 +85,21 @@ var shopLayout = map[string]string{
 
 // TestVerificationAndLiveTargetsUseTheAcceptedTests verifies both consumers of
 // the committed layout use the accepted test writer's commit, including after
-// reopening the card store. Live starts share verification's build and accepted-
-// tests refusals; the candidate's own test module never replaces accepted tests.
-// The test binary acts as the live target and no Go build runs.
+// reopening the card store. Live starts share verification's refusals when
+// an open build or accepted tests are missing. A test binary acts as the
+// live target, and the run supervisor records inputs without compiling the
+// service or the suite.
 func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	root := realTempDir(t)
 	repo := newLayoutRepo(t, filepath.Join(root, "repo"))
-	// A builder regeneration changes its generated test entry point. The
-	// live plan must still select the earlier accepted test writer's commit.
-	gitForLayoutTest(t, filepath.Dir(filepath.Dir(repo.workspace)), "checkout", "-q", "--detach", repo.candidate)
-	writeTree(t, repo.workspace, map[string]string{
-		"eval/gen/cmd/shop-evals/main.go": "package main\n\n// This candidate-owned entry point must not run.\nfunc main() {}\n",
-	})
-	gitForLayoutTest(t, filepath.Dir(filepath.Dir(repo.workspace)), "add", "services/shop/eval/gen/cmd/shop-evals/main.go")
-	gitForLayoutTest(t, filepath.Dir(filepath.Dir(repo.workspace)), "commit", "-q", "-m", "Regenerate candidate test entry point")
-	repo.candidate = strings.TrimSpace(gitForLayoutTest(t, filepath.Dir(filepath.Dir(repo.workspace)), "rev-parse", "HEAD"))
+	repoRoot := filepath.Dir(filepath.Dir(repo.workspace))
 	gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
 	runsDir := filepath.Join(root, "ops", "runs")
 	options := func() Options {
-		return Options{BuildCacheDir: t.TempDir(),
+		return Options{BuildCacheDir: testmodule.CompilerCache(t),
 			Team:           &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
 			CardsDir:       filepath.Join(root, "ops", "cards"),
 			WorkspaceDir:   repo.workspace,
@@ -125,7 +121,6 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	}
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
-	writtenTests := genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{Commit: repo.tests, Notice: writtenTestsNotice})
 
 	// Its Close at the test's end is idempotent, so the explicit Close below
 	// can reopen the card store.
@@ -138,13 +133,22 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	assertRefusalSays(t, err, "no_build", "change \"chg\" has no build with a test writer")
 	_, err = first.StartLiveTarget(builder, livePayload)
 	assertRefusalSays(t, err, "no_build", "change \"chg\" has no build with a test writer")
-	saveAssignedBuildFixture(t, first, card)
+	build := saveAssignedBuildFixture(t, first, card)
 	readBuilderCandidateFixture(t, first, card, repo.candidate)
 	_, err = first.VerifyChange(builder, verifyPayload)
 	assertRefusalSays(t, err, "tests_not_accepted", "the tests of this build are not accepted; their state is assigned")
 	_, err = first.StartLiveTarget(builder, livePayload)
 	assertRefusalSays(t, err, "tests_not_accepted", "the tests of this build are not accepted; their state is assigned")
-	acceptTests(t, first, "chg", repo.tests)
+	// The Tester's entry point differs from the untouched copy in the
+	// assembled candidate. Both execution paths must pin the accepted tip.
+	acceptedTests := commitStudioMutation(t, repoRoot, build.testsBaseCommit(),
+		testwriter.TestsRole.Branch(build.Number), map[string]string{
+			"services/shop/eval/gen/cmd/shop-evals/main.go": "package main\n\n// Accepted by the Tester.\nfunc main() {}\n",
+		})
+	acceptTests(t, first, "chg", acceptedTests)
+	writtenTests := genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{
+		Commit: acceptedTests, Notice: writtenTestsNotice,
+	})
 	gateway := "127.0.0.1:9090"
 	_, err = first.ConfigureModel(user, &genhighbay.ConfigureModelPayload{GatewayAddr: &gateway})
 	require.NoError(t, err)
@@ -177,7 +181,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			liveCache, err := os.ReadFile(filepath.Join(liveDirs[0], "received-build-cache"))
 			require.NoError(t, err)
 			assert.Equal(t, cp.buildCacheDir, string(liveCache), "the control plane passes its own cache to the live child")
-			wantLive := layoutPlan(repo, repo.candidate, repo.tests)
+			wantLive := layoutPlan(repo, repo.candidate, acceptedTests)
 			wantLive.BaseCommit = repo.tests
 			assert.Empty(t, live.Plan.RequestRevision, "live requests do not persist a verification revision")
 			wantLive.WorkDir = filepath.Join(liveDirs[0], "work")
@@ -187,7 +191,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			run, err := cp.VerifyChange(builder, verifyPayload)
 			require.NoError(t, err)
 			assert.Equal(t, repo.candidate, run.CandidateCommit)
-			assert.Equal(t, repo.tests, run.SuiteCommit)
+			assert.Equal(t, acceptedTests, run.SuiteCommit)
 			assert.Equal(t, writtenTests, run.TestSource)
 			var req verifyrun.Request
 			readJSONFile(t, filepath.Join(runsDir, run.RunID, "request.json"), &req)
@@ -195,7 +199,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			runCache, err := os.ReadFile(filepath.Join(runsDir, run.RunID, "received-build-cache"))
 			require.NoError(t, err)
 			assert.Equal(t, cp.buildCacheDir, string(runCache), "the control plane passes its own cache to the supervisor")
-			want := layoutPlan(repo, repo.candidate, repo.tests)
+			want := layoutPlan(repo, repo.candidate, acceptedTests)
 			want.BaseCommit = repo.tests
 			want.RequestRevision = card.RequestRevision
 			want.WorkDir = filepath.Join(runsDir, run.RunID, "work")
@@ -226,15 +230,13 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 // verify_change in a project without stored verification settings, before
 // any run starts: called directly, over HTTP (409, the refusal's name, a
 // message that ends with its step) and through the MCP tool as the builder,
-// whose result is an error holding the reason and the step. The live-target
-// entry point retains layout refusals; verification rejects unrelated
-// candidate history through rule 13 before selecting the layout.
+// whose result carries the same refusal. Live starts share the test and
+// repository checks, but may inspect a commit before verification accepts
+// it as the assembled candidate.
 func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 	t.Parallel()
 	root := realTempDir(t)
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
-	plain := filepath.Join(root, "plain", "shop")
-	writeStarterAt(t, plain, "example.com/shop")
 	unknown := strings.Repeat("e", 40)
 	const (
 		// noBuild starts no build.
@@ -250,7 +252,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 	)
 	cases := []struct {
 		name      string
-		workspace string
+		loseGit   bool
 		build     int
 		tests     string
 		otherRev  bool
@@ -276,18 +278,12 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		{
 			name: "tests not accepted", build: assigned, candidate: repo.candidate,
 			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
-			step: "the test writer writes the required tests and reports them finished; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
+			step: "the test writer writes the required tests and reports them finished; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
 		},
 		{
 			name: "unknown candidate commit", build: accepted, tests: repo.tests, candidate: unknown,
 			refusal: "conflict", reason: "the candidate commit " + unknown + " is not in the project's repository",
 			step: "commit it and try again",
-		},
-		{
-			name: "candidate without its command package", build: accepted, tests: repo.tests, candidate: repo.noProgram,
-			refusal: "no_test_layout",
-			reason:  "commit " + repo.noProgram + " does not have the test layout highbay init makes (it has no folder services/shop/services/shop/cmd/shop)",
-			step:    "the builder commits the layout highbay init makes and verifies again",
 		},
 		{
 			name: "accepted tests without their entry point", build: accepted, tests: repo.noEntry, candidate: repo.candidate,
@@ -301,27 +297,9 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 			step: "the test writer reports again, so Highbay records the tests anew, or the user builds again",
 		},
 		{
-			name: "project folder outside any git repository", workspace: plain, build: accepted, tests: repo.tests, candidate: repo.candidate,
-			refusal: "no_test_layout", reason: "the project folder " + plain + " is not inside a git repository, so it has no commits to verify",
+			name: "project folder lost its Git metadata", loseGit: true, build: accepted, tests: repo.tests, candidate: repo.candidate,
+			refusal: "no_test_layout", reason: "is not inside a git repository, so it has no commits to verify",
 			step: "make the project folder a git repository and commit it",
-		},
-		{
-			name: "candidate modifies hand-written file in test module", build: accepted, tests: repo.tests, candidate: repo.modifiedTestFile,
-			refusal: "conflict",
-			reason:  "candidate commit " + repo.modifiedTestFile + " changes hand-written files in the test module services/shop/eval since base commit " + repo.tests + " (services/shop/eval/acceptance/hooks.go); tests in services/shop/eval belong to the test writer, not the builder",
-			step:    "restore these files to their versions or absence in commit " + repo.tests + ", commit, and call verify_change or start_live_target again",
-		},
-		{
-			name: "candidate adds hand-written file in test module", build: accepted, tests: repo.tests, candidate: repo.addedTestFile,
-			refusal: "conflict",
-			reason:  "candidate commit " + repo.addedTestFile + " changes hand-written files in the test module services/shop/eval since base commit " + repo.tests + " (services/shop/eval/acceptance/helper.go); tests in services/shop/eval belong to the test writer, not the builder",
-			step:    "restore these files to their versions or absence in commit " + repo.tests + ", commit, and call verify_change or start_live_target again",
-		},
-		{
-			name: "candidate shares no history with accepted tests", build: accepted, tests: repo.tests, candidate: repo.orphanCandidate,
-			refusal: "conflict",
-			reason:  "candidate commit " + repo.orphanCandidate + " shares no history with the accepted tests' commit " + repo.tests,
-			step:    "build the change again from the project's current commit, then read the new assignments and verify again",
 		},
 	}
 	for _, tc := range cases {
@@ -329,15 +307,11 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 			t.Parallel()
 			repo := cloneLayoutRepo(t, repo)
 			gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
-			workspace := repo.workspace
-			if tc.workspace != "" {
-				workspace = tc.workspace
-			}
 			runsDir := filepath.Join(realTempDir(t), "runs")
 			self, err := os.Executable()
 			require.NoError(t, err)
-			opts := Options{BuildCacheDir: t.TempDir(),
-				WorkspaceDir:    workspace,
+			opts := Options{BuildCacheDir: testmodule.CompilerCache(t),
+				WorkspaceDir:    repo.workspace,
 				RunsDir:         runsDir,
 				HighbayVersion:  testHighbayVersion,
 				WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
@@ -353,39 +327,28 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 			}
 			builder := asCaller("alice@example.com", CallerBuilder)
 			if tc.build == assigned || tc.build == accepted {
-				saveAssignedBuildFixture(t, cp, card)
+				saveLayoutBuildFixture(t, cp, card, repo)
 			}
 			if tc.build == accepted {
 				acceptTests(t, cp, "chg", tc.tests)
 			}
-			candidate := tc.candidate
 			if tc.build == assigned || tc.build == accepted {
-				switch {
-				case tc.workspace == plain:
-					candidate = commitBuilderCandidateFixture(t, cp, card)
-				case candidate == unknown:
-					readBuilderCandidateFixture(t, cp, card, repo.candidate)
-				default:
-					readBuilderCandidateFixture(t, cp, card, candidate)
-				}
+				readBuilderCandidateFixture(t, cp, card, repo.candidate)
 			}
 			if tc.otherRev {
 				card = saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits for a manager"))
 			}
-			if tc.workspace == plain {
-				// The accepted fixture had a real repository at build time. Its
-				// owner can subsequently lose the Git metadata before verifying.
-				require.NoError(t, os.Rename(filepath.Join(plain, ".git"), filepath.Join(root, "plain-git-metadata")))
+			if tc.loseGit {
+				repoRoot := filepath.Dir(filepath.Dir(repo.workspace))
+				require.NoError(t, os.Rename(filepath.Join(repoRoot, ".git"), filepath.Join(t.TempDir(), "git-metadata")))
 			}
 			srv := roleServer(t, cp)
+			candidate := tc.candidate
 			body := `{"request_revision":"` + card.RequestRevision + `","candidate_commit":"` + candidate + `"}`
 			refusal, reason, step := tc.refusal, tc.reason, tc.step
-			if candidate == repo.orphanCandidate {
-				// Verification owns rule 13 before layout selection. Live starts
-				// retain the layout owner's no-common-history refusal below.
-				refusal = "build_branch_mismatch"
-				reason = "candidate commit " + candidate + " does not descend from this build's base " + repo.tests
-				step = "Review uncertain changes with the person before preparing another candidate."
+			if candidate == unknown {
+				reason = "candidate_commit " + unknown + " does not match this Studio build's assembled candidate commit " + repo.candidate
+				step = "see the assembled commit in the build view"
 			}
 
 			_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate})
@@ -404,24 +367,40 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 				`{"change_id":"chg","request_revision":"`+card.RequestRevision+`","candidate_commit":"`+candidate+`"}`)
 			assert.Contains(t, failure, reason, "through the MCP tool")
 			assert.Contains(t, failure, step, "through the MCP tool")
-			if tc.candidate == repo.modifiedTestFile || tc.candidate == repo.addedTestFile {
-				assert.NotContains(t, refused.Message, "git restore")
-				assert.NotContains(t, refused.Message, "git rm")
-				assert.NotContains(t, failure, "git restore")
-				assert.NotContains(t, failure, "git rm")
-			}
 			runs, _, err := verifyrun.List(runsDir, "alice@example.com", "chg")
 			require.NoError(t, err)
 			assert.Empty(t, runs, "no run is accepted")
 
 			_, err = cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{ChangeID: "chg", CandidateCommit: candidate})
 			assertRefusalSays(t, err, tc.refusal, tc.reason)
-			if tc.candidate == repo.modifiedTestFile || tc.candidate == repo.addedTestFile {
-				assert.ErrorContains(t, err, tc.step)
-				assert.NotContains(t, err.Error(), "git restore")
-				assert.NotContains(t, err.Error(), "git rm")
-			}
 			assert.Nil(t, cp.owned, "no live copy is started")
+		})
+	}
+}
+
+// TestStarterPlanRejectsInvalidLayoutCandidates checks the layout reader at
+// the point that can inspect commits which a numbered build cannot assemble.
+func TestStarterPlanRejectsInvalidLayoutCandidates(t *testing.T) {
+	t.Parallel()
+	repo := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+	cp := planServer(t, repo.workspace)
+	for _, tc := range []struct {
+		name      string
+		candidate string
+		reason    refusalReason
+		want      string
+	}{
+		{"missing command package", repo.noProgram, refusedNoLayout, "it has no folder services/shop/services/shop/cmd/shop"},
+		{"changed acceptance file", repo.modifiedTestFile, refusedTestModuleChanged, "(services/shop/eval/acceptance/hooks.go)"},
+		{"added acceptance file", repo.addedTestFile, refusedTestModuleChanged, "(services/shop/eval/acceptance/helper.go)"},
+		{"unrelated history", repo.orphanCandidate, refusedNoCommonBase, "shares no history with the accepted tests' commit " + repo.tests},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := cp.starterPlanAt(t.Context(), tc.candidate, repo.tests, repo.tests, testWriterActs)
+			var refusal *layoutRefusal
+			require.ErrorAs(t, err, &refusal)
+			assert.Equal(t, tc.reason, refusal.reason)
+			assert.ErrorContains(t, err, tc.want)
 		})
 	}
 }
@@ -436,14 +415,14 @@ func TestANewAcceptanceChangesOnlyTheTestsCommit(t *testing.T) {
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
 	gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
 	runsDir := filepath.Join(root, "runs")
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+	cp := newBuildControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 		WorkspaceDir:    repo.workspace,
 		RunsDir:         runsDir,
 		HighbayVersion:  testHighbayVersion,
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-	saveAssignedBuildFixture(t, cp, card)
+	build := saveLayoutBuildFixture(t, cp, card, repo)
 	readBuilderCandidateFixture(t, cp, card, repo.candidate)
 	// verifyAfterAccepting accepts the tests at commit, verifies the
 	// candidate and returns the saved plan.
@@ -459,9 +438,13 @@ func TestANewAcceptanceChangesOnlyTheTestsCommit(t *testing.T) {
 	}
 
 	first := verifyAfterAccepting(repo.tests)
-	second := verifyAfterAccepting(repo.candidate)
+	revisedTests := commitStudioMutation(t, filepath.Dir(filepath.Dir(repo.workspace)), repo.tests,
+		testwriter.TestsRole.Branch(build.Number), map[string]string{
+			"services/shop/eval/acceptance/hooks.go": "package acceptance\n\n// Revised acceptance tests.\n",
+		})
+	second := verifyAfterAccepting(revisedTests)
 	assert.Equal(t, repo.tests, first.SuiteCommit)
-	assert.Equal(t, repo.candidate, second.SuiteCommit)
+	assert.Equal(t, revisedTests, second.SuiteCommit)
 	assert.NotEqual(t, first.WorkDir, second.WorkDir, "each run has its own work folder")
 	second.SuiteCommit, second.WorkDir = first.SuiteCommit, first.WorkDir
 	assert.Equal(t, first, second, "nothing else changes")
@@ -482,18 +465,18 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 	}{
 		{
 			name: "reported", tw: testWriterAssignment{State: testsReported, Findings: []string{}},
-			want: "reported: Highbay is checking the test writer's report; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
+			want: "reported: Highbay is checking the test writer's report; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
 		},
 		{
 			name: "needs changes", tw: testWriterAssignment{State: testsNeedChanges, Findings: []string{"refund_over_limit is missing"}, CheckedAt: time.Now()},
-			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
+			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
 		},
 		{
 			name: "could not run", tw: testWriterAssignment{
 				State: testsCouldNotRun, Findings: []string{}, Reason: "git could not write the tests branch",
 				Step: "Free disk space, then report again.", CheckedAt: time.Now(),
 			},
-			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
+			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
 		},
 	}
 	for _, tc := range cases {
@@ -502,14 +485,14 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 			repo := cloneLayoutRepo(t, repo)
 			gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
 			runsDir := filepath.Join(realTempDir(t), "runs")
-			cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+			cp := newBuildControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 				WorkspaceDir:    repo.workspace,
 				RunsDir:         runsDir,
 				HighbayVersion:  testHighbayVersion,
 				WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 			})
 			card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-			saveAssignedBuildFixture(t, cp, card)
+			saveLayoutBuildFixture(t, cp, card, repo)
 			saveTestWriter(t, cp, "chg", tc.tw)
 			readBuilderCandidateFixture(t, cp, card, repo.candidate)
 
@@ -531,14 +514,14 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 	t.Parallel()
 	repo := newLayoutStoryRepo(t, filepath.Join(realTempDir(t), "repo"), refundStory("Refund over the limit waits"))
 	gitForLayoutTest(t, repo.workspace, "checkout", "-q", "--detach", repo.tests)
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+	cp := newBuildControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 		WorkspaceDir:    repo.workspace,
 		RunsDir:         filepath.Join(realTempDir(t), "runs"),
 		HighbayVersion:  testHighbayVersion,
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-	saveAssignedBuildFixture(t, cp, card)
+	saveLayoutBuildFixture(t, cp, card, repo)
 	saveTestWriter(t, cp, "chg", testWriterAssignment{State: testsReported, Findings: []string{}})
 	readBuilderCandidateFixture(t, cp, card, repo.candidate)
 
@@ -555,7 +538,7 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 		err    error
 		want   string
 	}{
-		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target"},
+		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"},
 		{"user", approveErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict"},
 	} {
 		t.Run(tc.reader, func(t *testing.T) {
@@ -599,10 +582,10 @@ func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
 			if tc.stored {
 				plan := layoutPlan(repo, "", repo.tests)
 				plan.ReportDir = realTempDir(t)
-				opts.BuildCacheDir = t.TempDir()
+				opts.BuildCacheDir = testmodule.CompilerCache(t)
 				opts.Verification = &VerificationConfig{RunsDir: runsDir, Plan: plan, Command: exit, Timeout: time.Hour}
 			} else {
-				opts.BuildCacheDir = t.TempDir()
+				opts.BuildCacheDir = testmodule.CompilerCache(t)
 				opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: realTempDir(t), Command: exit, Timeout: time.Hour}
 			}
 			var cp *ControlPlane
@@ -615,7 +598,7 @@ func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
 			}
 			testWriter := asCaller("alice@example.com", CallerTestWriter)
 			if tc.build {
-				saveAssignedBuildFixture(t, cp, card)
+				saveLayoutBuildFixture(t, cp, card, repo)
 			}
 			if !tc.stored && tc.build {
 				acceptTests(t, cp, "chg", repo.tests)
@@ -641,355 +624,194 @@ func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
 	}
 }
 
-// TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange verifies
-// the test-module guard across the builder's full workflow:
-//   - stored verification does not apply this guard; written-test live starts
-//     share verification's guard, covered by the refusal table above;
-//   - regenerating <testModule>/gen/... and <testModule>/AGENTS_QUICKSTART.md
-//     is allowed, whereas a sibling path starting with "gen" outside gen/
-//     (<testModule>/genx/notgen.go) is refused;
-//   - merging the numbered tests branch into the builder branch (or committing on top of
-//     that merge) is allowed when hand-written files in <testModule> match
-//     the accepted tests, and refused when a merge commit tampers with <testModule>;
-//   - on the next change after the user takes the builder's merge, .highbay-tests
-//     joins the new numbered branch at M1. A builder commit that edits, adds,
-//     deletes, or replaces hand-written files with a symlink in <testModule>
-//     is refused against M1. Restoring the named files to their versions or
-//     absence in M1 from the nested project folder lets verify_change succeed;
-//   - squashing the builder branch history after tests were accepted is
-//     refused by rule 13 before selecting the verification layout.
-func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *testing.T) {
+// TestWrittenTestLayoutAcrossRegenerationMergeAndNextBuild exercises the
+// layout's acceptance-file baseline through regeneration, a person's merge
+// of accepted tests, and a subsequent numbered build. The plan checks raw
+// commits before repair, and verification starts only from the repaired,
+// assembled candidate.
+func TestWrittenTestLayoutAcrossRegenerationMergeAndNextBuild(t *testing.T) {
 	t.Parallel()
 	root := realTempDir(t)
 	repoDir := filepath.Join(root, "repo")
 	repo := newLayoutStoryRepo(t, repoDir, refundStory("Refund over the limit waits"))
-	runsDir := filepath.Join(root, "runs")
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+	cp := newBuildControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 		CardsDir:        filepath.Join(root, "cards"),
 		WorkspaceDir:    repo.workspace,
-		RunsDir:         runsDir,
+		RunsDir:         filepath.Join(root, "runs"),
 		HighbayVersion:  testHighbayVersion,
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 	})
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
-	var builderProject string
-	commitInBuilder := func(files map[string]string) string {
-		writeTree(t, builderProject, files)
-		gitForLayoutTest(t, builderProject, "add", "-A")
-		gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "builder")
-		return strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
-	}
 
-	// Stored verification still uses the operator's evaluator and permits
-	// candidate changes to the test module. The refusal table above covers
-	// written-test live targets, which share verification's accepted-test guard.
-	storedRunsDir := filepath.Join(root, "stored-runs")
-	storedRepo := cloneLayoutRepo(t, repo)
-	storedPlan := layoutPlan(storedRepo, "", storedRepo.tests)
-	storedPlan.ReportDir = realTempDir(t)
-	storedCP := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
-		WorkspaceDir:   storedRepo.workspace,
-		RunsDir:        storedRunsDir,
-		HighbayVersion: testHighbayVersion,
-		Verification:   &VerificationConfig{RunsDir: storedRunsDir, Plan: storedPlan, Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
-	})
-	storedCard := saveBuildStoryCard(t, storedCP, "chg-stored", StatusConfirmed, refundStory("Refund over the limit waits"))
-	saveStoredBuildFixture(t, storedCP, storedCard)
-	readBuilderCandidateFixture(t, storedCP, storedCard, storedRepo.modifiedTestFile)
-	storedRun, err := storedCP.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-stored", RequestRevision: storedCard.RequestRevision, CandidateCommit: storedRepo.modifiedTestFile,
-	})
-	require.NoError(t, err, "stored verification is not guarded by starterPlanAt")
-	assert.Equal(t, storedRepo.modifiedTestFile, storedRun.CandidateCommit)
-
-	// Change 1 starts from repo.candidate; both workers use this build's
-	// numbered branches in their owner-created linked copies.
-	card1 := saveBuildStoryCard(t, cp, "chg-1", StatusConfirmed, refundStory("Refund over the limit waits"))
-	saveAssignedBuildFixture(t, cp, card1)
-	builderProject = readBuilderCandidateFixture(t, cp, card1, repo.candidate)
-	// A marking test-writer read joins its numbered branch. The established
-	// buildCopyFixture owns preparation here, so no generator runs.
-	readTests := func(card *genhighbay.ChangeCard) string {
-		cp.mu.RLock()
-		build, found, err := cp.cards.loadOpenBuild()
-		cp.mu.RUnlock()
-		require.NoError(t, err)
-		require.True(t, found)
+	// The Tester reads the numbered assignment and writes tests in its copy.
+	writeAcceptedTests := func(card *genhighbay.ChangeCard, source string) string {
+		t.Helper()
+		build := mustOpenBuildFile(t, cp)
+		base := build.testsBaseCommit()
 		copy, err := testwriter.MakeCopy(t.Context(), repo.workspace, testwriter.TestsRole,
-			testwriter.TestsRole.Branch(build.Number), build.Base)
+			testwriter.TestsRole.Branch(build.Number), base)
 		require.NoError(t, err)
-		assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
-		require.NoError(t, err)
+		assignment := testWriterMaterial(t, cp, asCaller("alice@example.com", CallerTestWriter))
 		require.Equal(t, copy.Project(), assignment.WorkingFolder)
-		return assignment.WorkingFolder
+		assert.Equal(t, base, strings.TrimSpace(gitForLayoutTest(t, copy.Project(), "rev-parse", "HEAD")))
+		writeTree(t, copy.Project(), map[string]string{"eval/acceptance/story_test.go": source})
+		commit := commitAllForLayoutTest(t, copy.Project())
+		acceptTests(t, cp, card.ChangeID, commit)
+		return commit
 	}
-	testsWorktree := readTests(card1)
-	writeTree(t, testsWorktree, map[string]string{
-		"eval/acceptance/story_test.go": "package acceptance\n\n// Story 1 tests.\n",
-	})
-	gitForLayoutTest(t, testsWorktree, "add", "-A")
-	gitForLayoutTest(t, testsWorktree, "commit", "-q", "-m", "tests 1")
-	t1 := strings.TrimSpace(gitForLayoutTest(t, testsWorktree, "rev-parse", "HEAD"))
-	acceptTests(t, cp, "chg-1", t1)
 
-	// 1. Generated files and their publication records are allowed. A sibling
-	// path eval/genx/notgen.go is refused.
-	regenCommit := commitInBuilder(map[string]string{
+	card1 := saveBuildStoryCard(t, cp, "chg-1", StatusConfirmed, refundStory("Refund over the limit waits"))
+	build1 := saveLayoutBuildFixture(t, cp, card1, repo)
+	tests1 := writeAcceptedTests(card1, "package acceptance\n\n// Story 1 tests.\n")
+
+	// Regeneration may update generated files. Files in a sibling folder
+	// whose name also starts with gen remain the Tester's work.
+	assignment, _ := readBuilderFixture(t, cp, card1)
+	working := assignment.WorkingFolder
+	commitLayout := func(files map[string]string) string {
+		t.Helper()
+		writeTree(t, working, files)
+		return commitAllForLayoutTest(t, working)
+	}
+	regenerated := commitLayout(map[string]string{
 		"services/shop/cmd/shop/refund.go":       "package main\n\n// Refund v1.\n",
 		"eval/AGENTS_QUICKSTART.md":              "# Quickstart\n",
 		"eval/" + genpublish.PendingManifestPath: "[\"AGENTS_QUICKSTART.md\"]\n",
 		"eval/gen/cmd/shop-evals/main.go":        "package main\n\n// Regenerated.\nfunc main() {}\n",
 	})
-	run, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: regenCommit,
-	})
-	require.NoError(t, err, "generated files in eval/gen and eval/AGENTS_QUICKSTART.md must be allowed")
-	assert.Equal(t, regenCommit, run.CandidateCommit)
-	assert.Equal(t, t1, run.SuiteCommit)
+	plan, err := cp.starterPlanAt(t.Context(), regenerated, tests1, build1.testsBaseCommit(), testWriterActs)
+	require.NoError(t, err)
+	assert.Equal(t, regenerated, plan.CandidateCommit)
+	assert.Equal(t, tests1, plan.SuiteCommit)
 
-	genxCommit := commitInBuilder(map[string]string{
-		"eval/genx/notgen.go": "package genx\n",
-	})
-	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: genxCommit,
-	})
-	assertRefusalSays(t, err, "conflict",
-		"candidate commit "+genxCommit+" changes hand-written files in the test module services/shop/eval since base commit "+repo.candidate+
-			" (services/shop/eval/genx/notgen.go)")
-	gitForLayoutTest(t, builderProject, "reset", "-q", "--hard", regenCommit)
+	genx := commitLayout(map[string]string{"eval/genx/notgen.go": "package genx\n"})
+	_, err = cp.starterPlanAt(t.Context(), genx, tests1, build1.testsBaseCommit(), testWriterActs)
+	assert.ErrorContains(t, err, "since base commit "+build1.testsBaseCommit()+" (services/shop/eval/genx/notgen.go)")
+	gitForLayoutTest(t, working, "reset", "-q", "--hard", regenerated)
 
-	// 2. Merging this build's tests (T1) into its builder branch is allowed when eval/ matches T1,
-	// and refused when a merge commit tampers with eval/ relative to T1.
-	gitForLayoutTest(t, builderProject, "merge", "-q", "--no-ff", "--no-commit", t1)
-	writeTree(t, builderProject, map[string]string{
-		"eval/acceptance/hooks.go": "package acceptance\n\n// Tampered during merge.\n",
-	})
-	gitForLayoutTest(t, builderProject, "add", "-A")
-	gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "tampered merge")
-	tamperedMerge := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
-	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: tamperedMerge,
-	})
-	assertRefusalSays(t, err, "conflict",
-		"candidate commit "+tamperedMerge+" changes hand-written files in the test module services/shop/eval since base commit "+t1+
-			" (services/shop/eval/acceptance/hooks.go)")
-	gitForLayoutTest(t, builderProject, "reset", "-q", "--hard", regenCommit)
+	// A merge containing the accepted tests may match their files exactly.
+	// Editing those files during the merge changes what the layout will run.
+	gitForLayoutTest(t, working, "merge", "-q", "--no-ff", "--no-commit", tests1)
+	tampered := commitLayout(map[string]string{"eval/acceptance/hooks.go": "package acceptance\n\n// Tampered during merge.\n"})
+	_, err = cp.starterPlanAt(t.Context(), tampered, tests1, build1.testsBaseCommit(), testWriterActs)
+	assert.ErrorContains(t, err, "since base commit "+tests1+" (services/shop/eval/acceptance/hooks.go)")
+	gitForLayoutTest(t, working, "reset", "-q", "--hard", regenerated)
+	gitForLayoutTest(t, working, "merge", "-q", "--no-ff", "-m", "merge accepted tests", tests1)
+	merged := strings.TrimSpace(gitForLayoutTest(t, working, "rev-parse", "HEAD"))
+	_, err = cp.starterPlanAt(t.Context(), merged, tests1, build1.testsBaseCommit(), testWriterActs)
+	require.NoError(t, err)
 
-	gitForLayoutTest(t, builderProject, "merge", "-q", "--no-ff", "-m", "merge highbay/tests", t1)
-	m1 := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
-	run, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: m1,
-	})
-	require.NoError(t, err, "merge commit of highbay/tests must be allowed")
-	assert.Equal(t, m1, run.CandidateCommit)
-
-	afterMerge := commitInBuilder(map[string]string{
-		"services/shop/cmd/shop/refund.go": "package main\n\n// Post-merge service edit.\n",
-	})
-	run, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: afterMerge,
-	})
-	require.NoError(t, err, "service commit on top of merged highbay/tests must be allowed")
-	assert.Equal(t, afterMerge, run.CandidateCommit)
-
-	// The user takes M1 into the project before starting the next change.
-	// A candidate already merged by the user remains verifiable.
-	gitForLayoutTest(t, builderProject, "reset", "-q", "--hard", m1)
-	gitForLayoutTest(t, repo.workspace, "merge", "-q", "--ff-only", m1)
-	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: m1,
-	})
-	require.NoError(t, err, "the user taking the candidate must not invalidate its verification")
-
-	// 3. Change 2 starts from M1; marking reads join both copies to its
-	// numbered branches, and the test writer commits T2 there.
+	// The person takes the merge into the project. The next Build starts
+	// from that commit, with its new agreed design on the generated base.
+	gitForLayoutTest(t, repo.workspace, "merge", "-q", "--ff-only", merged)
+	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: card1.ChangeID, StartedAt: build1.StartedAt.Format(time.RFC3339Nano)})
+	require.NoError(t, err)
 	card2 := saveBuildStoryCard(t, cp, "chg-2", StatusConfirmed, refundStory("Refund over the limit waits for a director"))
-	// The first build has no passed run in this fixture. Drop it before the
-	// second change and refresh its revision from the new draft generation.
-	current, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg-1"})
-	require.NoError(t, err)
-	open, ok := current.Build.AsStarted()
-	require.True(t, ok)
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "chg-1", StartedAt: open.StartedAt})
-	require.NoError(t, err)
-	// Refresh and adopt the same change through its owners after Drop starts
-	// a new draft generation. The snapshot keeps the new folder's real base.
-	record := loadMetadataRecord(t, cp, card2.ChangeID)
-	readDraftForTest(t, cp)
-	writeBuilderDesignFixture(t, cp, filepath.Join(repo.workspace, draftFolderName), record.designCommit)
-	opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, record.stories, "")
-	require.Empty(t, card2.Ambiguities)
-	examples := make([]*genhighbay.CP1RevisionAnalysisExample, 0, len(card2.Examples))
-	for _, example := range card2.Examples {
-		examples = append(examples, &genhighbay.CP1RevisionAnalysisExample{
-			PriorID: &example.ID, Scenario: example.Scenario, InputSummary: example.InputSummary,
-			ExpectedOutcome: example.ExpectedOutcome, VerificationKind: example.VerificationKind,
-		})
+	build2 := saveLayoutBuildFixture(t, cp, card2, repo)
+	require.Equal(t, merged, build2.Base)
+	files := map[string]string{}
+	for file, content := range authoredDesignFixture(t, cp, build2.DesignCommit) {
+		files["services/shop/"+file] = content
 	}
-	revised, err := cp.ReviseChange(asCaller("alice@example.com", CallerGuide), &genhighbay.ReviseChangePayload{
-		ChangeID: card2.ChangeID, RequestRevision: card2.RequestRevision, Prompt: card2.Prompt,
-		RevisionNote:     "Revise the change.",
-		StoryRefreshOpID: &opID, Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary: card2.Summary, QuestionEdits: []*genhighbay.AmbiguityEdit{},
-			Examples: examples, RemovedExampleIds: []string{}, PreservedBehaviors: card2.PreservedBehaviors,
-		},
-	})
+	base2 := commitStudioMutation(t, repoDir, merged, testwriter.BaseBranch(build2.Number, 0), files)
+	build2.BaseCommits[0], build2.Targets[0].BaseCommit = base2, base2
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(build2)
+	cp.mu.Unlock()
 	require.NoError(t, err)
-	require.NotNil(t, revised.ProposedRevision)
-	card2, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: card2.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
-		Answers: map[string]string{}, Examples: revised.ProposedRevision.Examples,
-	})
-	require.NoError(t, err)
-	record = loadMetadataRecord(t, cp, card2.ChangeID)
-	saveAssignedBuildFixture(t, cp, card2)
-	builderProject = readBuilderCandidateFixture(t, cp, card2, m1)
-	writeBuilderDesignFixture(t, cp, builderProject, record.designCommit)
-	testsWorktree = readTests(card2)
-	assert.Equal(t, m1, strings.TrimSpace(gitForLayoutTest(t, testsWorktree, "rev-parse", "HEAD")),
-		"the new marking read joins the tests copy to the second build's base")
-	writeTree(t, testsWorktree, map[string]string{
-		"eval/acceptance/story_test.go": "package acceptance\n\n// Story 2 tests.\n",
-	})
-	gitForLayoutTest(t, testsWorktree, "add", "-A")
-	gitForLayoutTest(t, testsWorktree, "commit", "-q", "-m", "tests 2")
-	t2 := strings.TrimSpace(gitForLayoutTest(t, testsWorktree, "rev-parse", "HEAD"))
-	acceptTests(t, cp, "chg-2", t2)
+	tests2 := writeAcceptedTests(card2, "package acceptance\n\n// Story 2 tests.\n")
 
-	// Builder commits service code + accidental hand-written edits in eval/
-	// (modified story_test.go, added helper.go, and deleted/symlinked hooks.go).
-	hooksPath := filepath.Join(builderProject, "eval", "acceptance", "hooks.go")
-	require.NoError(t, os.Remove(hooksPath))
-	require.NoError(t, os.Symlink("../../go.mod", hooksPath))
-	badCommit := commitInBuilder(map[string]string{
+	// Refusals name the base versions and paths the Builder must restore.
+	assignment, _ = readBuilderFixture(t, cp, card2)
+	working = assignment.WorkingFolder
+	hooks := filepath.Join(working, "eval", "acceptance", "hooks.go")
+	require.NoError(t, os.Remove(hooks))
+	require.NoError(t, os.Symlink("../../go.mod", hooks))
+	modified := commitLayout(map[string]string{
 		"services/shop/cmd/shop/refund.go": "package main\n\n// Director approval.\n",
 		"eval/acceptance/story_test.go":    "package acceptance\n\n// Builder tampered with story_test.go.\n",
 		"eval/acceptance/helper.go":        "package acceptance\n\n// Builder added helper.go.\n",
 	})
-	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-2", RequestRevision: card2.RequestRevision, CandidateCommit: badCommit,
-	})
-	assertRefusalSays(t, err, "conflict",
-		"candidate commit "+badCommit+" changes hand-written files in the test module services/shop/eval since base commit "+m1+
-			" (services/shop/eval/acceptance/helper.go, services/shop/eval/acceptance/hooks.go, services/shop/eval/acceptance/story_test.go);"+
-			" tests in services/shop/eval belong to the test writer, not the builder:"+
-			" restore these files to their versions or absence in commit "+m1+", commit, and call verify_change or start_live_target again")
+	_, err = cp.starterPlanAt(t.Context(), modified, tests2, base2, testWriterActs)
+	require.ErrorContains(t, err, "since base commit "+base2+
+		" (services/shop/eval/acceptance/helper.go, services/shop/eval/acceptance/hooks.go, services/shop/eval/acceptance/story_test.go);"+
+		" tests in services/shop/eval belong to the test writer, not the builder:"+
+		" restore these files to their versions or absence in commit "+base2+", commit, and call verify_change or start_live_target again")
 	assert.NotContains(t, err.Error(), "git restore")
 	assert.NotContains(t, err.Error(), "git rm")
-
-	// Meet the refusal's goal for exactly the named files from the builder's
-	// nested project folder, without changing its other service work.
-	gitForLayoutTest(t, builderProject, "restore", "--source="+m1, "--staged", "--worktree", "--",
+	gitForLayoutTest(t, working, "restore", "--source="+base2, "--staged", "--worktree", "--",
 		":(top,literal)services/shop/eval/acceptance/helper.go",
 		":(top,literal)services/shop/eval/acceptance/hooks.go",
 		":(top,literal)services/shop/eval/acceptance/story_test.go")
-	gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "restore eval")
-	fixedCommit := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
+	fixed := commitAllForLayoutTest(t, working)
 
-	run, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-2", RequestRevision: card2.RequestRevision, CandidateCommit: fixedCommit,
+	require.NoError(t, os.Remove(hooks))
+	deleted := commitAllForLayoutTest(t, working)
+	_, err = cp.starterPlanAt(t.Context(), deleted, tests2, base2, testWriterActs)
+	assert.ErrorContains(t, err, "since base commit "+base2+" (services/shop/eval/acceptance/hooks.go)")
+	gitForLayoutTest(t, working, "restore", "--source="+base2, "--staged", "--worktree", "--",
+		":(top,literal)services/shop/eval/acceptance/hooks.go")
+	restored := commitAllForLayoutTest(t, working)
+	assert.Equal(t, strings.TrimSpace(gitForLayoutTest(t, working, "rev-parse", fixed+"^{tree}")),
+		strings.TrimSpace(gitForLayoutTest(t, working, "rev-parse", restored+"^{tree}")))
+
+	saveAssembledCandidateFixture(t, cp, restored)
+	run, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
+		ChangeID: card2.ChangeID, RequestRevision: card2.RequestRevision, CandidateCommit: restored,
 	})
-	require.NoError(t, err, "verify_change must succeed after meeting the refusal's recovery goal from the project folder")
-	assert.Equal(t, fixedCommit, run.CandidateCommit)
-	assert.Equal(t, t2, run.SuiteCommit)
-	serviceWork, err := os.ReadFile(filepath.Join(builderProject, "services", "shop", "cmd", "shop", "refund.go"))
+	require.NoError(t, err)
+	assert.Equal(t, restored, run.CandidateCommit)
+	assert.Equal(t, tests2, run.SuiteCommit)
+	serviceWork, err := os.ReadFile(filepath.Join(working, "services", "shop", "cmd", "shop", "refund.go"))
 	require.NoError(t, err)
 	assert.Contains(t, string(serviceWork), "Director approval.", "recovery preserves the builder's own service work")
-
-	// Deleting a hand-written file in eval/ is also refused. Restoring the
-	// named file's base version meets the same recovery goal.
-	require.NoError(t, os.Remove(hooksPath))
-	gitForLayoutTest(t, builderProject, "add", "-A")
-	gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "delete hooks.go")
-	deletedCommit := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
-	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-2", RequestRevision: card2.RequestRevision, CandidateCommit: deletedCommit,
-	})
-	assertRefusalSays(t, err, "conflict",
-		"restore these files to their versions or absence in commit "+m1+", commit, and call verify_change or start_live_target again")
-	gitForLayoutTest(t, builderProject, "restore", "--source="+m1, "--staged", "--worktree", "--",
-		":(top,literal)services/shop/eval/acceptance/hooks.go")
-	gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "restore deleted hooks.go")
-	restoredDeletedCommit := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
-	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-2", RequestRevision: card2.RequestRevision, CandidateCommit: restoredDeletedCommit,
-	})
-	require.NoError(t, err)
-
-	// 4. Squashing the builder branch into a new root after T2 was accepted
-	// leaves it outside this build's base; rule 13 refuses before layout reads.
-	squashedTree := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD^{tree}"))
-	squashedRoot := strings.TrimSpace(gitForLayoutTest(t, builderProject, "commit-tree", squashedTree, "-m", "squashed main"))
-	gitForLayoutTest(t, builderProject, "reset", "-q", "--hard", squashedRoot)
-	squashedCandidate := commitInBuilder(map[string]string{
-		"services/shop/cmd/shop/refund.go": "package main\n\n// Commit on squashed main.\n",
-	})
-	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: "chg-2", RequestRevision: card2.RequestRevision, CandidateCommit: squashedCandidate,
-	})
-	assertRefusalSays(t, err, "build_branch_mismatch",
-		"candidate commit "+squashedCandidate+" does not descend from this build's base "+m1)
 }
 
-// TestVerifyChangeTestModuleFileLimitBelowAtAndAbove verifies
+// TestWrittenTestLayoutReportsChangedFilesBelowAtAndAboveLimit verifies
 // maxChangedTestFiles (20) below (19), at (20), and above (21),
 // including two-round recovery when 21 hand-written files are changed in the
 // test module.
-func TestVerifyChangeTestModuleFileLimitBelowAtAndAbove(t *testing.T) {
+func TestWrittenTestLayoutReportsChangedFilesBelowAtAndAboveLimit(t *testing.T) {
 	t.Parallel()
 	for _, count := range []int{19, 20, 21} {
-		t.Run(strings.Join([]string{"files", string(rune('0'+count/10)) + string(rune('0'+count%10))}, "_"), func(t *testing.T) {
+		t.Run(fmt.Sprintf("files_%d", count), func(t *testing.T) {
 			t.Parallel()
-			root := realTempDir(t)
-			repoDir := filepath.Join(root, "repo")
-			repo := newLayoutStoryRepo(t, repoDir, refundStory("Refund over the limit waits"))
-			cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
-				WorkspaceDir:    repo.workspace,
-				RunsDir:         filepath.Join(root, "runs"),
-				HighbayVersion:  testHighbayVersion,
-				WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
-			})
-			builder := asCaller("alice@example.com", CallerBuilder)
-			card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-			saveAssignedBuildFixture(t, cp, card)
-			acceptTests(t, cp, "chg", repo.tests)
-			builderProject := readBuilderCandidateFixture(t, cp, card, repo.candidate)
+			repo := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+			cp := planServer(t, repo.workspace)
+			working := repo.workspace
 
 			files := map[string]string{
 				"eval/acceptance/hooks.go": "package acceptance\n\n// Modified existing file (sorts after added_XX.go).\n",
 			}
 			for i := 1; i < count; i++ {
-				name := filepath.Join("eval", "acceptance", "added_"+string(rune('0'+i/10))+string(rune('0'+i%10))+".go")
+				name := filepath.Join("eval", "acceptance", fmt.Sprintf("added_%02d.go", i))
 				files[filepath.ToSlash(name)] = "package acceptance\n"
 			}
-			writeTree(t, builderProject, files)
-			gitForLayoutTest(t, builderProject, "add", "-A")
-			gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "touch test files")
-			badCommit := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
+			writeTree(t, working, files)
+			gitForLayoutTest(t, working, "add", "-A")
+			gitForLayoutTest(t, working, "commit", "-q", "-m", "touch test files")
+			badCommit := strings.TrimSpace(gitForLayoutTest(t, working, "rev-parse", "HEAD"))
 
-			_, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-				ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: badCommit,
-			})
-			var refusal *goa.ServiceError
+			_, err := cp.starterPlanAt(t.Context(), badCommit, repo.tests, repo.tests, testWriterActs)
+			var refusal *layoutRefusal
 			require.ErrorAs(t, err, &refusal)
-			assert.Equal(t, "conflict", refusal.Name)
+			assert.Equal(t, refusedTestModuleChanged, refusal.reason)
 			assert.Equal(t, 20, maxChangedTestFiles)
 			if count <= 20 {
-				assert.NotContains(t, refusal.Message, " more)")
+				assert.NotContains(t, refusal.Error(), " more)")
 			} else {
-				assert.Contains(t, refusal.Message, " (and 1 more));")
+				assert.Contains(t, refusal.Error(), " (and 1 more));")
 			}
 
-			assert.Contains(t, refusal.Message, "restore these files to their versions or absence in commit "+repo.tests)
-			assert.NotContains(t, refusal.Message, "git restore")
-			assert.NotContains(t, refusal.Message, "git rm")
+			assert.Contains(t, refusal.Error(), "restore these files to their versions or absence in commit "+repo.tests)
+			assert.NotContains(t, refusal.Error(), "git restore")
+			assert.NotContains(t, refusal.Error(), "git rm")
 			// Recover only the named first twenty files. For 21, hooks.go
 			// sorts last and remains for the next refusal and recovery round.
 			var shown []string
 			for i := 1; i < count; i++ {
-				shown = append(shown, "services/shop/eval/acceptance/added_"+
-					string(rune('0'+i/10))+string(rune('0'+i%10))+".go")
+				shown = append(shown, fmt.Sprintf("services/shop/eval/acceptance/added_%02d.go", i))
 			}
 			if count <= maxChangedTestFiles {
 				shown = append(shown, "services/shop/eval/acceptance/hooks.go")
@@ -998,46 +820,53 @@ func TestVerifyChangeTestModuleFileLimitBelowAtAndAbove(t *testing.T) {
 			if count > maxChangedTestFiles {
 				wantNames += " (and 1 more)"
 			}
-			assert.Contains(t, refusal.Message, "("+wantNames+");")
+			assert.Contains(t, refusal.Error(), "("+wantNames+");")
 			args := []string{"restore", "--source=" + repo.tests, "--staged", "--worktree", "--"}
 			for _, file := range shown {
 				args = append(args, ":(top,literal)"+file)
 			}
-			gitForLayoutTest(t, builderProject, args...)
-			gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "round 1 restore")
-			afterRound1 := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
+			gitForLayoutTest(t, working, args...)
+			gitForLayoutTest(t, working, "commit", "-q", "-m", "round 1 restore")
+			afterRound1 := strings.TrimSpace(gitForLayoutTest(t, working, "rev-parse", "HEAD"))
 
 			if count <= 20 {
-				run, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-					ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: afterRound1,
-				})
+				plan, err := cp.starterPlanAt(t.Context(), afterRound1, repo.tests, repo.tests, testWriterActs)
 				require.NoError(t, err)
-				assert.Equal(t, afterRound1, run.CandidateCommit)
+				assert.Equal(t, afterRound1, plan.CandidateCommit)
 				return
 			}
 
 			// For 21 files, round 1 removed the first 20 (added_01..added_20)
 			// and round 2 names the 21st (hooks.go).
-			_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-				ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: afterRound1,
-			})
+			_, err = cp.starterPlanAt(t.Context(), afterRound1, repo.tests, repo.tests, testWriterActs)
 			require.ErrorAs(t, err, &refusal)
-			assert.Contains(t, refusal.Message, "(services/shop/eval/acceptance/hooks.go);")
-			assert.NotContains(t, refusal.Message, " more)")
+			assert.Contains(t, refusal.Error(), "(services/shop/eval/acceptance/hooks.go);")
+			assert.NotContains(t, refusal.Error(), " more)")
 
-			assert.Contains(t, refusal.Message, "restore these files to their versions or absence in commit "+repo.tests)
-			gitForLayoutTest(t, builderProject, "restore", "--source="+repo.tests, "--staged", "--worktree", "--",
+			assert.Contains(t, refusal.Error(), "restore these files to their versions or absence in commit "+repo.tests)
+			gitForLayoutTest(t, working, "restore", "--source="+repo.tests, "--staged", "--worktree", "--",
 				":(top,literal)services/shop/eval/acceptance/hooks.go")
-			gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "round 2 restore")
-			afterRound2 := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
+			gitForLayoutTest(t, working, "commit", "-q", "-m", "round 2 restore")
+			afterRound2 := strings.TrimSpace(gitForLayoutTest(t, working, "rev-parse", "HEAD"))
 
-			run, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-				ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: afterRound2,
-			})
+			plan, err := cp.starterPlanAt(t.Context(), afterRound2, repo.tests, repo.tests, testWriterActs)
 			require.NoError(t, err)
-			assert.Equal(t, afterRound2, run.CandidateCommit)
+			assert.Equal(t, afterRound2, plan.CandidateCommit)
 		})
 	}
+}
+
+// saveLayoutBuildFixture records the agreed archives from the committed
+// fixture profile before the candidate gate evaluates its dependencies.
+func saveLayoutBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, repo layoutRepo) buildFile {
+	t.Helper()
+	build := saveAssignedBuildFixture(t, cp, card)
+	build.DesignDeps = repo.designDeps
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(build)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	return build
 }
 
 // cloneLayoutRepo isolates a scenario's numbered build refs while retaining
@@ -1069,15 +898,32 @@ func newLayoutStoryRepo(
 	raw, _ := layoutStoryRepoTrees.LoadOrStore(storySrc, &cachedLayoutRepo{})
 	cached := raw.(*cachedLayoutRepo)
 	cached.once.Do(func() {
-		var tmp string
-		tmp, cached.err = os.MkdirTemp("", "highbay-layout-repo-*")
+		tmp := t.TempDir()
+		profile := filepath.Join("..", "project", "testdata", "story-fixture")
+		module, err := os.ReadFile(filepath.Join(profile, "go.mod"))
+		if err != nil {
+			cached.err = err
+			return
+		}
+		sum, err := os.ReadFile(filepath.Join(profile, "go.sum"))
+		if err != nil {
+			cached.err = err
+			return
+		}
+		authored := map[string]string{
+			"design/build_fixture.go": storySrc,
+			"go.mod":                  strings.Replace(string(module), "module example.com/story-design", "module example.com/shop", 1),
+			"go.sum":                  string(sum),
+		}
+		cached.repo, cached.err = buildLayoutStoryRepoInDir(tmp, authored)
 		if cached.err != nil {
 			return
 		}
-		defer os.RemoveAll(tmp)
-		cached.repo, cached.err = buildLayoutStoryRepoInDir(tmp, storySrc)
-		if cached.err != nil {
-			return
+		if len(stories) > 0 {
+			cached.repo.designDeps, cached.err = layoutDesignDependencies(module, string(sum))
+			if cached.err != nil {
+				return
+			}
 		}
 		cached.entries, cached.err = snapshotFixtureTree(tmp)
 	})
@@ -1088,9 +934,34 @@ func newLayoutStoryRepo(
 	return out
 }
 
+// layoutDesignDependencies reads the versions and archive sums of the two
+// requirements the Story fixture loads. Older version sums in the fixture
+// lockfile don't bind the agreed source.
+func layoutDesignDependencies(module []byte, sum string) (map[string]string, error) {
+	profile, err := modfile.Parse("go.mod", module, nil)
+	if err != nil {
+		return nil, err
+	}
+	digests := make(map[string]string, len(profile.Require))
+	for _, requirement := range profile.Require {
+		name, version := requirement.Mod.Path, requirement.Mod.Version
+		for line := range strings.Lines(sum) {
+			fields := strings.Fields(line)
+			if len(fields) == 3 && fields[0] == name && fields[1] == version {
+				digests[name] = version + "#" + fields[2]
+				break
+			}
+		}
+		if digests[name] == "" {
+			return nil, fmt.Errorf("layout fixture has no archive checksum for %s %s", name, version)
+		}
+	}
+	return digests, nil
+}
+
 // buildLayoutStoryRepoInDir constructs the 7-commit layout fixture repository
 // once inside dir so tests can materialize isolated copies without spawning git.
-func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
+func buildLayoutStoryRepoInDir(dir string, authored map[string]string) (layoutRepo, error) {
 	workspace := filepath.Join(dir, "services", "shop")
 	if err := os.MkdirAll(workspace, 0o755); err != nil {
 		return layoutRepo{}, err
@@ -1147,18 +1018,20 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 	var repo layoutRepo
 	var err error
 	repo.workspace = workspace
-	if repo.noEntry, err = commit(func() error {
+	if repo.tests, err = commit(func() error {
 		if err := writeMap(shopLayout); err != nil {
 			return err
 		}
-		if err := writeMap(map[string]string{"design/build_fixture.go": storySrc}); err != nil {
-			return err
-		}
+		return writeMap(authored)
+	}); err != nil {
+		return layoutRepo{}, err
+	}
+	if repo.noEntry, err = commit(func() error {
 		return os.RemoveAll(filepath.Join(workspace, "eval", "gen"))
 	}); err != nil {
 		return layoutRepo{}, err
 	}
-	if repo.tests, err = commit(func() error { return writeMap(shopLayout) }); err != nil {
+	if _, err := runGit("checkout", "-q", repo.tests); err != nil {
 		return layoutRepo{}, err
 	}
 	if repo.candidate, err = commit(func() error {
@@ -1197,7 +1070,7 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 		if err := writeMap(shopLayout); err != nil {
 			return err
 		}
-		if err := writeMap(map[string]string{"design/build_fixture.go": storySrc}); err != nil {
+		if err := writeMap(authored); err != nil {
 			return err
 		}
 		return writeMap(map[string]string{"services/shop/cmd/shop/refund.go": "package main\n"})

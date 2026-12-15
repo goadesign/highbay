@@ -32,81 +32,54 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
-// TestBuilderCopyCheckPublishesOnlyInItsCopy exercises both public service
-// entries through the real helper, with root and nested module copies.
-func TestBuilderCopyCheckPublishesOnlyInItsCopy(t *testing.T) {
+// TestBuilderCheckUsesOnlyItsSliceCopy checks a dirty slice at the module
+// root and in a nested module. The verdict belongs to the slice, and the
+// object's candidate is published only after a clean check of a commit.
+func TestBuilderCheckUsesOnlyItsSliceCopy(t *testing.T) {
 	installFakeDocker(t)
 	for _, prefix := range []string{".", "apps/shop"} {
 		t.Run(prefix, func(t *testing.T) {
 			project, cp, card, assignment := builderCheckCopyFixture(t, prefix)
 			configureBuilderCopyCheck(t, cp)
-			// An agreed revision may advance while the builder repairs files
-			// in its existing assignment; these tools do not generate design.
-			if prefix != "." {
-				record := loadMetadataRecord(t, cp, card.ChangeID)
-				record.card.Prompt += " More agreed work."
-				var err error
-				record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
-				require.NoError(t, err)
-				saveMetadataRecord(t, cp, record)
-			}
 			daemon := newFakeDockerDaemon(t)
 			t.Setenv("DOCKER_HOST", daemon.hostURI)
 			working := assignment.WorkingFolder
-			_, _, grant, err := builderCopyFolder(t.Context(), project)
+			_, _, grant, err := builderSlotCopyFolder(t.Context(), project, 0)
 			require.NoError(t, err)
 			moduleRel, err := filepath.Rel(grant, working)
 			require.NoError(t, err)
-			writeBuildDesignFixture(t, project, "builder-marker", "user project\n")
+			const marker = "services/shop/builder-marker"
 			writeBuildDesignFixture(t, project, "go.sum", "user sum\n")
 			writeBuildDesignFixture(t, project, "go.work", "user workspace\n")
-			writeBuildDesignFixture(t, working, "builder-marker", "builder copy\n")
-			writeBuildDesignFixture(t, working, "go.sum", "builder sum\n")
-			var starts atomic.Int64
+			writeWorkspaceFiles(t, working, map[string]string{marker: "builder copy\n"})
 			daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-				starts.Add(1)
 				mount := findMount(t, c, grant)
 				assert.Equal(t, working, c.WorkDir)
-				assertFileContent(t, filepath.Join(mount.Source, moduleRel, "builder-marker"), "builder copy\n")
+				assertFileContent(t, filepath.Join(mount.Source, moduleRel, marker), "builder copy\n")
 				assert.NoFileExists(t, filepath.Join(mount.Source, moduleRel, "go.work"))
-				if slices.Equal(c.Args, []string{"mod", "tidy"}) {
-					assert.NoError(t, os.WriteFile(filepath.Join(mount.Source, moduleRel, "go.sum"), []byte("repaired builder sum\n"), 0o644))
-				}
 				return "checked builder copy\n", "", 0
 			})
-			ctx := asCaller("alice@example.com", CallerBuilder)
-			checked, err := cp.CheckProject(ctx)
+			checked, err := cp.CheckProject(asCaller("alice@example.com", CallerBuilder))
 			require.NoError(t, err)
-			assert.True(t, requireCheckCompleted(t, checked).Passed)
-			repaired, err := cp.UpdateDependencies(ctx)
-			require.NoError(t, err)
-			assert.Equal(t, []string{"go.sum"}, repaired.FilesWritten)
-			assert.Equal(t, int64(3), starts.Load())
-			assertFileContent(t, filepath.Join(working, "go.sum"), "repaired builder sum\n")
+			result := requireCheckCompleted(t, checked)
+			assert.True(t, result.Passed, "%s", result.Message)
 			assertFileContent(t, filepath.Join(project, "go.sum"), "user sum\n")
 			assertFileContent(t, filepath.Join(project, "go.work"), "user workspace\n")
+			assert.NoFileExists(t, filepath.Join(project, marker))
 			assert.Empty(t, cp.builderCopyTurn)
 
-			// The user's read of the build shows the check as a recorded fact
-			// of its own, and the branch's commit only once the builder made one.
-			user := asCaller("alice@example.com", CallerUser)
-			build := mustStartedBuild(t, cp, user, card.ChangeID)
-			require.NotNil(t, build.Builder.Branch)
-			assert.Regexp(t, `^highbay/build-\d+$`, *build.Builder.Branch)
-			require.NotNil(t, build.Builder.LastCheckPassed)
-			assert.True(t, *build.Builder.LastCheckPassed)
-			require.NotNil(t, build.Builder.LastCheckAt)
-			checkedAt, err := time.Parse(time.RFC3339Nano, *build.Builder.LastCheckAt)
+			build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), card.ChangeID)
+			require.Len(t, build.Slices, 1)
+			slice := build.Slices[0]
+			assert.Equal(t, "shop", slice.ServiceKey)
+			assert.Equal(t, "active", slice.State)
+			require.NotNil(t, slice.LastCheckPassed)
+			assert.True(t, *slice.LastCheckPassed)
+			require.NotNil(t, slice.LastCheckAt)
+			checkedAt, err := time.Parse(time.RFC3339Nano, *slice.LastCheckAt)
 			require.NoError(t, err)
 			assert.WithinDuration(t, time.Now(), checkedAt, time.Minute)
-			assert.Nil(t, build.Builder.HeadCommit, "the branch is still at the build's base")
-			runGitForTest(t, working, "-c", "user.name=builder", "-c", "user.email=builder@example.com", "commit", "--quiet", "--allow-empty", "-m", "Build the change")
-			tip, err := exec.Command("git", "-C", working, "rev-parse", "HEAD").Output()
-			require.NoError(t, err)
-			build = mustStartedBuild(t, cp, user, card.ChangeID)
-			require.NotNil(t, build.Builder.HeadCommit)
-			assert.Equal(t, strings.TrimSpace(string(tip)), *build.Builder.HeadCommit)
-			assert.True(t, *build.Builder.LastCheckPassed, "a commit changes nothing about the recorded check")
+			assert.Nil(t, slice.SliceCommit, "a dirty copy has no checked commit")
 		})
 	}
 }
@@ -132,7 +105,7 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 				build, found, err := cp.cards.loadOpenBuild()
 				require.NoError(t, err)
 				require.True(t, found)
-				build.Builder.Read = false
+				build.Slices[0].Read = false
 				require.NoError(t, cp.cards.saveOpenBuild(build))
 				want = "assignment_unread"
 			case "dropped":
@@ -380,7 +353,7 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 				build, found, err := cp.cards.loadOpenBuild()
 				var saveErr error
 				if err == nil && found {
-					build.Builder.Read = false
+					build.Slices[0].Read = false
 					saveErr = cp.cards.saveOpenBuild(build)
 				}
 				cp.mu.Unlock()
@@ -438,7 +411,7 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 	configureBuilderCopyCheck(t, cp)
 	daemon := newFakeDockerDaemon(t)
 	t.Setenv("DOCKER_HOST", daemon.hostURI)
-	writeBuildDesignFixture(t, assignment.WorkingFolder, "go.sum", "builder sum\n")
+	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{"services/shop/work.txt": "builder work\n"})
 	first, found, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
 	require.True(t, found)
@@ -452,6 +425,7 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 			saved, _, err := cp.cards.loadOpenBuild()
 			if assert.NoError(t, err) {
 				saved.StartedAt = later
+				saved.AttemptID = "replacement-build"
 				assert.NoError(t, cp.cards.saveOpenBuild(saved))
 			}
 		})
@@ -464,54 +438,16 @@ func TestBuilderCheckVerdictStaysWithTheCheckedBuild(t *testing.T) {
 	replaced, _, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
 	require.True(t, replaced.StartedAt.Equal(later))
-	assert.Nil(t, replaced.Builder.LastCheckPassed, "the earlier start's verdict is not the later start's")
+	assert.Nil(t, replaced.Slices[0].LastCheckPassed, "the earlier start's verdict is not the later start's")
 
 	checked, err = cp.CheckProject(builder)
 	require.NoError(t, err)
 	require.True(t, requireCheckCompleted(t, checked).Passed)
 	recorded, _, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
-	require.NotNil(t, recorded.Builder.LastCheckPassed)
-	assert.True(t, *recorded.Builder.LastCheckPassed)
+	require.NotNil(t, recorded.Slices[0].LastCheckPassed)
+	assert.True(t, *recorded.Slices[0].LastCheckPassed)
 	assert.Empty(t, cp.builderCopyTurn)
-}
-
-// TestBuilderCheckRecordBelongsToItsBuild keeps a completed check's verdict
-// on the build that was open when the check started: a check of another
-// start records nothing, and building the change again starts without one.
-func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
-	t.Parallel()
-	repo, _, cp := newStudioBuildHarness(t)
-	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
-	agreed := confirmStudioChange(t, cp, "chg", head, twoFiles, goMod, twoDeps, twoEval)
-	seeded := fixtureOpenBuild(t, cp, agreed, buildRolesBuilderAndTestWriter)
-	seeded.StudioBuild = true
-	seeded.AttemptID = "attempt-1"
-	seeded.BaseCommits = map[int]string{0: seeded.Base}
-	seeded.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
-	seeded.Slices = []sliceAssignment{{ServiceKey: "alpha", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
-	cp.mu.Lock()
-	saveErr := cp.cards.saveOpenBuild(seeded)
-	cp.mu.Unlock()
-	require.NoError(t, saveErr)
-	open, found, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	require.True(t, found)
-
-	cp.recordBuilderCheck(t.Context(), open.StartedAt.Add(-time.Second), &genhighbay.ProjectCheckCompleted{Passed: true})
-	cp.recordBuilderCheck(t.Context(), time.Time{}, &genhighbay.ProjectCheckCompleted{Passed: true})
-	unchanged, _, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	assert.Nil(t, unchanged.Builder.LastCheckPassed)
-	assert.Nil(t, unchanged.Builder.LastCheckAt)
-
-	cp.recordBuilderCheck(t.Context(), open.StartedAt, &genhighbay.ProjectCheckCompleted{})
-	recorded, _, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	require.NotNil(t, recorded.Builder.LastCheckPassed)
-	assert.False(t, *recorded.Builder.LastCheckPassed)
-	require.NotNil(t, recorded.Builder.LastCheckAt)
 }
 
 // TestCheckFailuresSaveTheirReasonOnBothSpans drives check_project and

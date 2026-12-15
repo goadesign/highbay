@@ -55,15 +55,12 @@ type IdentityResponseBody struct {
 	Directory string `form:"directory" json:"directory" xml:"directory"`
 	// Immutable operating-system account identity.
 	Owner string `form:"owner" json:"owner" xml:"owner"`
-	// SHA-256 of the highbay executable the server started from, read when it
-	// started; it tells any two builds apart, including two local builds of one
-	// commit. The CLI attaches only to its own build. Servers built before this
-	// field omit it, and highbay stop must still reach them, so it is not required.
-	Build *string `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
-	// Version reported by the running highbay executable (for example v0.5.0 or
-	// (devel)). Servers built before this field omit it so highbay stop and
-	// highbay update can still reach them.
-	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// SHA-256 of the highbay executable the server started from, read at startup.
+	// The CLI compares it to its own build before attaching.
+	Build string `form:"build" json:"build" xml:"build"`
+	// Version reported by the running highbay executable, for example v0.5.0 or
+	// (devel).
+	Version string `form:"version" json:"version" xml:"version"`
 }
 
 // EnsureTeamResponseBody is the type of the "project" service "ensure_team"
@@ -105,8 +102,7 @@ type StatusResponseBody struct {
 	ChangeTitle string `form:"change_title" json:"change_title" xml:"change_title"`
 	// Action currently needed, empty when none.
 	Attention string `form:"attention" json:"attention" xml:"attention"`
-	// Observed role states readable from older project servers, without terminal
-	// addresses or credentials.
+	// Observed role states without terminal addresses or credentials.
 	Roles []*RoleStatusResponseBody `form:"roles" json:"roles" xml:"roles"`
 }
 

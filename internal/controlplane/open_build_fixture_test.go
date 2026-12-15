@@ -21,6 +21,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/require"
 )
@@ -153,21 +154,34 @@ func fixtureOpenBuild(
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	require.NotNil(t, record.madeFrom)
 	workspace, _, _ := cp.currentWorkspaceTarget()
+	repo, prefix, err := resolveStarterRepo(t.Context(), workspace)
+	require.NoError(t, err)
 	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	generatedBase := base
+	_, hasInventory, err := readGitBlob(t.Context(), repo, base,
+		filepath.ToSlash(filepath.Join(prefix, importguard.InventoryPath)))
+	require.NoError(t, err)
+	if !hasInventory {
+		generatedBase = writeAssignmentInventoryFixture(t, cp, base, shopInventoryFixture)
+	}
 	targetID, err := newStudioAttemptID()
 	require.NoError(t, err)
 	return buildFile{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, StartedAt: time.Now().UTC(),
 		Number: 1, Base: base, AttemptID: targetID,
+		BaseCommits: map[int]string{0: generatedBase},
+		WorkerSlots: []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}},
+		Slices:      []sliceAssignment{{ServiceKey: "shop", WorkerSlot: 0, WorkerHandle: "builder", State: "active"}},
 		Targets: []publishedBuildTarget{{buildTarget: buildTarget{
 			ID: targetID, ProjectCommit: base, DesignCommit: record.designCommit, Cause: buildTargetAgreement,
 			Agreements: []buildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
-		}, BaseCommit: base}},
+		}, BaseCommit: generatedBase}},
 		TargetSetup: buildTargetSetup{State: "ready"},
 		MadeFrom:    *record.madeFrom, Roles: roles,
-		Stories: cloneStorySummaries(record.stories), DesignCommit: record.designCommit,
-		Answers: confirmedAnswers(card), Examples: card.Examples, PreservedBehaviors: card.PreservedBehaviors,
-		TestWriter: testWriterAssignment{State: testsAssigned},
+		Stories: cloneStorySummaries(record.stories), DesignCommit: record.designCommit, DesignDeps: record.designDeps,
+		Answers: nonNilSlice(confirmedAnswers(card)), Examples: nonNilSlice(card.Examples),
+		PreservedBehaviors: nonNilSlice(card.PreservedBehaviors),
+		TestWriter:         testWriterAssignment{State: testsAssigned},
 	}
 }
 
@@ -200,12 +214,7 @@ func saveAssignedBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.C
 func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard) buildFile {
 	t.Helper()
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
-	generatedBase := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
-	saved.StudioBuild = true
-	saved.BaseCommits = map[int]string{0: generatedBase}
-	saved.Targets[0].BaseCommit = generatedBase
-	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
-	saved.Slices = []sliceAssignment{{ServiceKey: "shop", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
+	generatedBase := saved.CurrentBaseCommit()
 	cp.mu.Lock()
 	previous, found, err := cp.cards.loadOpenBuild()
 	if err == nil {
@@ -238,13 +247,7 @@ func saveMarkingReadBuild(
 ) *genhighbay.ChangeCard {
 	t.Helper()
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
-	generatedBase := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
-	saved.StudioBuild = true
 	saved.AttemptID = "test-writer-marking-read"
-	saved.BaseCommits = map[int]string{0: generatedBase}
-	saved.Targets[0].BaseCommit = generatedBase
-	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
-	saved.Slices = []sliceAssignment{{ServiceKey: "shop", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
 	cp.mu.Lock()
 	err := cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
@@ -262,12 +265,15 @@ func saveStoredCardBuildFixture(
 	card := attachBuildSnapshot(t, cp, "chg")
 	build := saveStoredBuildFixture(t, cp, card)
 	if approval != nil {
-		report := passingReport(t, card.RequestRevision, approval.CandidateCommit, reportSpec{
+		saveAssembledCandidateFixture(t, cp, build.CurrentBaseCommit())
+		build = mustOpenBuildFile(t, cp)
+		report := passingReport(t, card.RequestRevision, build.AssembledCommit, reportSpec{
 			SuiteID: approval.SuiteID, SuiteCommit: approval.SuiteCommit,
 			Environment: approval.Environment, Artifacts: approval.Artifacts,
 		})
 		run := writeTargetVerificationFixture(t, cp, build, report)
 		recorded := *approval
+		recorded.CandidateCommit = build.AssembledCommit
 		recorded.RunID, recorded.TargetID = run.RunID, genhighbay.BuildTargetID(run.StoryContext.TargetID)
 		recorded.ReportDigest, recorded.ScenarioCount = report.Digest, report.Counts.Required
 		recorded.Agreements = []*genhighbay.AgreedChangeSummary{{

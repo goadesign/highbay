@@ -309,7 +309,7 @@ func (sl sliceAssignment) openFindingCount() int {
 
 // studioSliceProgressItems renders saved.Slices for StartedBuild.Slices.
 func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgress {
-	if !saved.StudioBuild || len(saved.Slices) == 0 {
+	if len(saved.Slices) == 0 {
 		return nil
 	}
 	items := make([]*genhighbay.BuilderSliceProgress, len(saved.Slices))
@@ -428,8 +428,8 @@ type builderCheckIdentity struct {
 	serviceKey string
 }
 
-// resolveBuilderCallerSlot resolves the calling Builder's slot (0 on pre-Studio
-// and 1-worker Studio builds, 1..4 on parallel Studio builds) and open build
+// resolveBuilderCallerSlot resolves the calling Builder's slot (0 on single-worker
+// builds, 1..4 on parallel builds) and open build
 // identity without taking a copy turn.
 func (c *ControlPlane) resolveBuilderCallerSlot(principal Principal) (builderCheckIdentity, error) {
 	id := builderCheckIdentity{}
@@ -447,7 +447,7 @@ func (c *ControlPlane) resolveBuilderCallerSlot(principal Principal) (builderChe
 	}
 	id.buildStart = saved.StartedAt
 	id.baseGen = saved.BaseGeneration
-	if saved.StudioBuild && !saved.TestWriterOnly {
+	if !saved.TestWriterOnly {
 		resolved, ok := resolveBuilderSlot(saved, principal.CallerID)
 		if !ok {
 			return builderCheckIdentity{}, genhighbay.MakeForbidden(errors.New(
@@ -464,8 +464,8 @@ func (c *ControlPlane) resolveBuilderCallerSlot(principal Principal) (builderChe
 	return id, nil
 }
 
-// acquireBuilderCallerTurn resolves the calling Builder's slot (0 on pre-Studio
-// and 1-worker Studio builds, 1..4 on parallel Studio builds) and takes only
+// acquireBuilderCallerTurn resolves the calling Builder's slot (0 on single-worker
+// builds, 1..4 on parallel builds) and takes only
 // that slot's non-blocking copy turn.
 func (c *ControlPlane) acquireBuilderCallerTurn(principal Principal, busyMsg string) (int, func(), error) {
 	id, err := c.resolveBuilderCallerSlot(principal)
@@ -614,6 +614,9 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 				shquote.Quote(folder),
 			)), "check builder slot folder")
 		}
+		if err := validateBuilderFolder(folder, copyRoot); err != nil {
+			return builderAssignmentRead{}, recordBuildError(span, err, "check builder slot folder")
+		}
 	}
 
 	if rebasedGen > sl.BaseGeneration {
@@ -677,20 +680,29 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	c.mu.Unlock()
 	c.clearUnconsumedCheck(slot)
 
-	assignment := builderAssignmentResult(held, folder)
-	assignment.ServiceKey = &sl.ServiceKey
-	assignment.ImplementationDir = &location.Implementation
+	assignment := &genhighbay.BuilderAssignment{
+		ChangeID:              held.file.ChangeID,
+		RequestRevision:       held.file.RequestRevision,
+		InForce:               held.inForce,
+		Read:                  curSlice.Read && curSlice.PendingBaseGen == nil,
+		WrittenTests:          writtenTests(held),
+		WorkingFolder:         folder,
+		Branch:                testwriter.SliceBranch(held.file.Number, sl.ServiceKey),
+		BaseCommit:            baseCommit,
+		Answers:               nonNilSlice(held.file.Answers),
+		Examples:              nonNilSlice(held.file.Examples),
+		PreservedBehaviors:    nonNilSlice(held.file.PreservedBehaviors),
+		HighbayGeneratedFiles: generatedFiles,
+		ReadOnlyPackages:      designeval.ReadOnlyDesignPackages(held.file.DesignDeps, location.Implementation),
+		Agreements:            agreements,
+		ServiceKey:            &sl.ServiceKey,
+		ImplementationDir:     &location.Implementation,
+		BaseGeneration:        &curSlice.BaseGeneration,
+		Findings:              slices.Clone(curSlice.Findings),
+	}
 	if location.Composition == importguard.ProjectComposition {
 		assignment.WritableCommandDir = &location.Command
 	}
-	assignment.HighbayGeneratedFiles = generatedFiles
-	assignment.ReadOnlyPackages = designeval.ReadOnlyDesignPackages(held.file.DesignDeps, location.Implementation)
-	assignment.Branch = testwriter.SliceBranch(held.file.Number, sl.ServiceKey)
-	assignment.BaseGeneration = &curSlice.BaseGeneration
-	assignment.BaseCommit = baseCommit
-	assignment.Read = curSlice.Read && curSlice.PendingBaseGen == nil
-	assignment.Agreements = agreements
-	assignment.Findings = slices.Clone(curSlice.Findings)
 	for _, finding := range repair.findings {
 		assignment.Findings = append(assignment.Findings, finding.Reason)
 	}
@@ -703,8 +715,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}, nil
 }
 
-// builderCopyReadyForSlot validates that the caller's Studio slice copy (or
-// pre-Studio .highbay-build when !saved.StudioBuild) is ready on its branch,
+// builderCopyReadyForSlot validates that the calling Builder's copy is ready on its slice branch,
 // performing a clean-tree rebase onto the latest base_generation when needed.
 func (c *ControlPlane) builderCopyReadyForSlot(
 	ctx context.Context, workspace, operation string, slot int,
@@ -719,10 +730,6 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err == nil && found && !saved.StudioBuild {
-		c.mu.RUnlock()
-		return c.builderCopyReady(ctx, workspace, operation)
-	}
 	if err != nil {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, err
@@ -816,6 +823,9 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 				"The builder's folder %s is missing: ask the user to build this change again on the views page.",
 				shquote.Quote(folder),
 			))
+		}
+		if err := validateBuilderFolder(folder, copyRoot); err != nil {
+			return builderReadyCopy{}, genhighbay.MakeUnprocessable(err)
 		}
 		facts, factsErr := wc.Facts(work)
 		if factsErr != nil {

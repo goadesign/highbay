@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -133,25 +132,20 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	targetID, err := newStudioAttemptID()
 	require.NoError(t, err)
 	const followup = "chg-followup"
-	build := buildFile{
-		ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64), StartedAt: time.Now().UTC(),
-		Number: 1, Base: strings.Repeat("3", 40), Roles: buildRolesBuilderAndTestWriter,
-		DesignCommit: strings.Repeat("d", 40),
-		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
-		TestWriter:   testWriterAssignment{State: testsAssigned},
-		TargetSetup:  buildTargetSetup{State: "ready"},
-		Targets: []publishedBuildTarget{{
-			buildTarget: buildTarget{
-				ID: targetID, ProjectCommit: strings.Repeat("3", 40), DesignCommit: strings.Repeat("d", 40),
-				Cause: buildTargetAgreement,
-				Agreements: []buildAgreement{
-					{ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64)},
-					{ChangeID: followup, RequestRevision: strings.Repeat("b", 64)},
-				},
+	build := codecOpenBuild()
+	build.ChangeID, build.RequestRevision = "chg-new", strings.Repeat("a", 64)
+	build.TargetSetup = buildTargetSetup{State: "ready"}
+	build.Targets = []publishedBuildTarget{{
+		buildTarget: buildTarget{
+			ID: targetID, ProjectCommit: build.Base, DesignCommit: build.DesignCommit,
+			Cause: buildTargetAgreement,
+			Agreements: []buildAgreement{
+				{ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64)},
+				{ChangeID: followup, RequestRevision: strings.Repeat("b", 64)},
 			},
-			BaseCommit: strings.Repeat("3", 40),
-		}},
-	}
+		},
+		BaseCommit: build.Base,
+	}}
 	require.NoError(t, cards.saveOpenBuild(build))
 	recorder := sdktrace.NewTracerProvider().Tracer("test")
 	check := authorizeOperation("check_project", func(ctx context.Context, _ any) (any, error) {

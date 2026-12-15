@@ -25,6 +25,7 @@ func writeTargetVerificationFixture(
 	switch verifier := cp.verifier.(type) {
 	case storedVerification:
 		plan = verifier.cfg.Plan
+		plan.Tests = verify.TestsEvaluator
 	case writtenTestVerification:
 		plan = verifier.runs.Plan
 		plan.Tests = verify.TestsWritten
@@ -66,7 +67,7 @@ func addVerificationTargetFixture(t *testing.T, build *buildFile) string {
 			Agreements: []buildAgreement{{ChangeID: build.ChangeID, RequestRevision: build.RequestRevision}},
 			Cause:      buildTargetAgreement,
 		},
-		BaseCommit: build.Base,
+		BaseCommit: build.CurrentBaseCommit(),
 	}}
 	build.TargetSetup = buildTargetSetup{State: "ready"}
 	return id
@@ -83,32 +84,85 @@ func approveTargetFixture(t *testing.T, cp *ControlPlane, report verify.Report) 
 	}
 }
 
-// commitBuilderCandidateFixture requires an existing numbered build, makes its
-// real builder copy through the copy owner, reads the assignment through the
-// control plane and commits authored work on that build's branch. It neither
-// starts a build nor changes test acceptance or historical report records.
+// commitBuilderCandidateFixture commits authored work in the current Builder's
+// copy and records it as the checked candidate. Test acceptance is independent.
 func commitBuilderCandidateFixture(
 	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard,
 ) string {
 	t.Helper()
-	assignment, build := readBuilderFixture(t, cp, card)
-	writeBuilderDesignFixture(t, cp, assignment.WorkingFolder, build.DesignCommit)
+	build := mustOpenBuildFile(t, cp)
+	workspace := cp.currentWorkspaceDir()
+	repo, prefix, err := resolveStarterRepo(t.Context(), workspace)
+	require.NoError(t, err)
+	files := make(map[string]string)
+	authored := authoredDesignFixture(t, cp, build.DesignCommit)
+	require.NotEmpty(t, authored)
+	for name, source := range authored {
+		files[filepath.ToSlash(filepath.Join(prefix, name))] = source
+	}
+	sumPath := filepath.ToSlash(filepath.Join(prefix, "go.sum"))
+	_, hasSum, err := readGitBlob(t.Context(), repo, build.CurrentBaseCommit(), sumPath)
+	require.NoError(t, err)
+	if !hasSum {
+		// Most consumer fixtures use a minimal module with no design imports.
+		// The candidate gate reads a regular sum file even in that case.
+		files[sumPath] = ""
+	}
+	base := commitStudioMutation(t, repo, build.CurrentBaseCommit(),
+		testwriter.BaseBranch(build.Number, build.BaseGeneration), files)
+	build.BaseCommits[build.BaseGeneration] = base
+	build.Targets[len(build.Targets)-1].BaseCommit = base
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(build)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+
+	assignment, _ := readBuilderFixture(t, cp, card)
+	require.NotNil(t, assignment.ImplementationDir)
 	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{
-		"builder_work.txt": "Implement the agreed change.\n",
+		filepath.Join(*assignment.ImplementationDir, "builder_work.txt"): "Implement the agreed change.\n",
 	})
-	return commitAllForLayoutTest(t, assignment.WorkingFolder)
+	candidate := commitAllForLayoutTest(t, assignment.WorkingFolder)
+	saveAssembledCandidateFixture(t, cp, candidate)
+	return candidate
 }
 
-// readBuilderCandidateFixture places a test's authored immutable candidate on
-// its numbered build branch after the real assignment read. Its caller starts
-// the build at the intended project base; no saved build facts are rewritten.
+// readBuilderCandidateFixture installs a test's candidate in the current
+// Builder copy and records the assembled commit that verification reads.
 func readBuilderCandidateFixture(
 	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, candidate string,
 ) string {
 	t.Helper()
 	assignment, _ := readBuilderFixture(t, cp, card)
 	gitForLayoutTest(t, assignment.WorkingFolder, "reset", "--hard", candidate)
+	saveAssembledCandidateFixture(t, cp, candidate)
 	return assignment.WorkingFolder
+}
+
+// saveAssembledCandidateFixture supplies the durable outcome of the slice
+// checker and assembler to tests of verification and report consumers.
+func saveAssembledCandidateFixture(t *testing.T, cp *ControlPlane, candidate string) {
+	t.Helper()
+	build := mustOpenBuildFile(t, cp)
+	workspace := cp.currentWorkspaceDir()
+	tree := productionBuildGit(t, workspace, "rev-parse", candidate+"^{tree}")
+	checkedAt := time.Now().UTC()
+	build.AssembledCommit = candidate
+	for i := range build.Slices {
+		slice := &build.Slices[i]
+		slice.State, slice.SliceCommit, slice.TreeDigest = "checked", candidate, tree
+		slice.BaseGeneration, slice.PendingBaseGen = build.BaseGeneration, nil
+		slice.ProofDigest = computeSliceProofDigest(build.AttemptID, build.BaseGeneration,
+			slice.ServiceKey, candidate, tree, "verification-fixture")
+		slice.LastCheckAt = &checkedAt
+	}
+	// Candidate preflight also reads the assembly reference in Git.
+	productionBuildGit(t, workspace, "update-ref",
+		"refs/heads/"+testwriter.BuilderRole.Branch(build.Number), candidate)
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(build)
+	cp.mu.Unlock()
+	require.NoError(t, err)
 }
 
 // writeBuilderDesignFixture authors the assignment's exact saved files in a
@@ -134,8 +188,8 @@ func readBuilderFixture(
 	require.Equal(t, card.ChangeID, build.ChangeID)
 	require.Equal(t, card.RequestRevision, build.RequestRevision)
 	workspace := cp.currentWorkspaceDir()
-	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderRole,
-		testwriter.BuilderRole.Branch(build.Number), build.Base)
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0),
+		testwriter.SliceBranch(build.Number, build.Slices[0].ServiceKey), build.CurrentBaseCommit())
 	require.NoError(t, err)
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	assignment, err := getBuilderMaterial(cp, asCaller(record.owner, CallerBuilder))
@@ -143,6 +197,20 @@ func readBuilderFixture(
 	require.True(t, assignment.Read)
 	require.Equal(t, copy.Project(), assignment.WorkingFolder)
 	return assignment, build
+}
+
+// checkedBaseStoryFixture binds a read-only run fixture to the saved Build's
+// assembled base and the exact agreement it accepted.
+func checkedBaseStoryFixture(t *testing.T, cp *ControlPlane) (buildFile, verifyrun.StoryContext) {
+	t.Helper()
+	build := mustOpenBuildFile(t, cp)
+	saveAssembledCandidateFixture(t, cp, build.CurrentBaseCommit())
+	build = mustOpenBuildFile(t, cp)
+	cp.mu.RLock()
+	story, err := cp.acceptedVerificationStory(build, build.newestAcceptedTarget(), nil)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	return build, story
 }
 
 // verificationSourceOptions configures both unit profiles at construction so

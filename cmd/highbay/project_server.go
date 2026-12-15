@@ -369,35 +369,13 @@ func attachOrStartProject(
 	return client, created, nil
 }
 
-// takenPortError names what holds a stopped project's saved port and the step that frees it.
-// The holder is another project's server when a project sharing the port, saved before new
-// projects avoided each other's ports, holds its card store; otherwise it is another program.
-// The saved port remains stable for local management and active agents.
+// takenPortError reports a listener failure without changing the project's saved address.
 func takenPortError(state *project.State, listenErr error) error {
 	port := state.Record.Port
 	if !errors.Is(listenErr, syscall.EADDRINUSE) {
 		return fmt.Errorf("project port %d could not be used; no server was started: %w", port, listenErr)
 	}
-	sharing, err := state.ProjectsSharingPort()
-	var checkErrs []error
-	if err != nil {
-		checkErrs = append(checkErrs, err)
-	}
-	for _, other := range sharing {
-		inUse, err := controlplane.CardStoreInUse(other.CardsDir())
-		if err != nil {
-			checkErrs = append(checkErrs, err)
-			continue
-		}
-		if inUse {
-			return fmt.Errorf("project port %d is held by the Highbay server of the project in %s, which saved the same port, so only one of the two can run at a time; no server was started; run highbay stop in that folder, then run highbay here", port, other.Record.Directory)
-		}
-	}
-	taken := fmt.Errorf("another program is listening on %s, the address saved for this project; no server was started; stop that program, then run highbay (lsof -nP -iTCP:%d -sTCP:LISTEN names it)", state.Address(), port)
-	if len(checkErrs) > 0 {
-		return errors.Join(taken, fmt.Errorf("other Highbay projects could not be checked for this port: %w", errors.Join(checkErrs...)))
-	}
-	return taken
+	return fmt.Errorf("another program is listening on %s, the address saved for this project; no server was started; stop that program, then run highbay (lsof -nP -iTCP:%d -sTCP:LISTEN names it)", state.Address(), port)
 }
 
 // endedStartError explains a launch that ended before the server answered.
@@ -980,14 +958,13 @@ func confirmProject(ctx context.Context, state *project.State, client *genprojec
 	return identity, nil
 }
 
-// confirmBuild attaches only to a server started by this build; a server that reports no
-// build predates the field and is another build.
+// confirmBuild allows attaching only to a server started by this build.
 func confirmBuild(identity *genproject.ProjectIdentity) error {
 	build, err := project.BuildIdentity()
 	if err != nil {
 		return err
 	}
-	if identity.Build == nil || *identity.Build != build {
+	if identity.Build != build {
 		return errOtherBuild
 	}
 	return nil

@@ -51,7 +51,7 @@ type (
 const openBuild = 2
 
 // TestParseBuildBranch checks which names are build branches: only the names
-// Role.Branch gives, and the legacy highbay/tests.
+// Role.Branch gives, for numbered Builds.
 func TestParseBuildBranch(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -64,7 +64,7 @@ func TestParseBuildBranch(t *testing.T) {
 	}{
 		{name: "the builder's branch of build 3", branch: "highbay/build-3", role: BuilderRole, n: 3, ok: true},
 		{name: "the test writer's branch of build 12", branch: "highbay/tests-12", role: TestsRole, n: 12, ok: true},
-		{name: "legacy highbay/tests, numbered 0", branch: "highbay/tests", role: TestsRole, n: 0, ok: true},
+		{name: "unnumbered tests branch is not a Build branch", branch: "highbay/tests"},
 		{name: "G3 highbay/build-2-backup is an agent's", branch: "highbay/build-2-backup"},
 		{name: "G3 highbay/build-x is an agent's", branch: "highbay/build-x"},
 		{name: "review note 3 a number too large for an int", branch: "highbay/build-99999999999999999999"},
@@ -137,11 +137,6 @@ func TestNextNumber(t *testing.T) {
 			branches: []string{"highbay/build-1", "highbay/base-3-g0"},
 			saved:    1,
 			want:     4,
-		},
-		{
-			name:     "legacy highbay/tests counts as build 0",
-			branches: []string{"highbay/tests"},
-			want:     1,
 		},
 		{
 			name:    "review N8 a negative saved number, which no build has",
@@ -592,21 +587,6 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
 				commitBuild1(t, project, false)
 				return asCandidate(b0, b0), CommitCheck{FromBase: true, IsBase: true}
-			},
-		},
-		{
-			name: "A17 legacy highbay/tests merged into highbay/tests-2: another build's branch",
-			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				tests := filepath.Join(project, TestsRole.Folder)
-				runGit(t, tests, "switch", "--quiet", "-c", "highbay/tests")
-				t0 := commitAll(t, tests, "T0", map[string]string{"eval/old.go": "package eval // old\n"})
-				joinBuild(t, project, TestsRole, b0)
-				runGit(t, tests, "merge", "--quiet", "--no-edit", "--no-ff", "highbay/tests")
-				return asTestsTip(revision(t, project, "highbay/tests-2"), b0), CommitCheck{
-					OnBranch: true,
-					FromBase: true,
-					Foreign:  []ForeignWork{work(t0, "highbay/tests", "eval/old.go")},
-				}
 			},
 		},
 		{

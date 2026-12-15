@@ -44,7 +44,7 @@ func (c upgradeTestCore) Get(ctx context.Context, address string) (hc.Terminal, 
 }
 
 // TestInteractiveUpgradeSilentAgents drives consent and changed conditions
-// through the ordinary launcher against an older server's management API.
+// through the ordinary launcher against an project server's management API.
 func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 	for _, test := range []struct {
 		name             string
@@ -189,7 +189,7 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 					whenStopped = true
 				default:
 				}
-				assert.False(t, whenStopped, "the older server remains running")
+				assert.False(t, whenStopped, "the project server remains running")
 				return
 			}
 			require.NoError(t, err)
@@ -198,7 +198,7 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 			select {
 			case <-oldStopped:
 			default:
-				t.Error("the older server did not stop")
+				t.Error("the project server did not stop")
 			}
 		})
 	}
@@ -254,9 +254,9 @@ func TestInteractiveUpgradeStartsNewBuild(t *testing.T) {
 	require.NoError(t, confirmBuild(identity))
 }
 
-// TestInteractiveUpgradeLeavesLegacyServerRunning verifies that a legacy
-// server's unconditional stop is never used as an upgrade fallback.
-func TestInteractiveUpgradeLeavesLegacyServerRunning(t *testing.T) {
+// TestInteractiveUpgradeRefusesWhenGuardedStopIsUnavailable keeps the server running if
+// it cannot report whether it is safe to stop.
+func TestInteractiveUpgradeRefusesWhenGuardedStopIsUnavailable(t *testing.T) {
 	isolateServeWorkspace(t)
 	state, err := fixtureProjectState("")
 	require.NoError(t, err)
@@ -269,7 +269,7 @@ func TestInteractiveUpgradeLeavesLegacyServerRunning(t *testing.T) {
 	assert.Empty(t, output.String())
 	held, err := controlplane.CardStoreInUse(state.CardsDir())
 	require.NoError(t, err)
-	assert.True(t, held, "the legacy server still owns its project")
+	assert.True(t, held, "the server without the guarded stop endpoint still owns its project")
 	err = runWithRuntime([]string{"--print-link"}, &output, runtime)
 	assert.ErrorIs(t, err, errOtherBuild)
 	assert.Empty(t, output.String())
@@ -338,7 +338,7 @@ func serveUpgradeFixture(
 		switch r.URL.Path {
 		case genprojectserver.IdentityProjectPath():
 			assert.NoError(t, json.NewEncoder(w).Encode(genprojectserver.NewIdentityResponseBody(&genproject.ProjectIdentity{
-				ProjectID: state.Record.ID, Directory: state.Record.Directory, Owner: state.Record.Owner, Build: &build,
+				ProjectID: state.Record.ID, Directory: state.Record.Directory, Owner: state.Record.Owner, Build: build, Version: "(devel)",
 			})))
 		case genprojectserver.StopForUpgradeProjectPath():
 			var body genprojectserver.StopForUpgradeRequestBody

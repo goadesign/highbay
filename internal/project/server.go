@@ -307,8 +307,9 @@ func (s *Server) Identity(ctx context.Context) (*genproject.ProjectIdentity, err
 	s.state.mu.Lock()
 	r := s.state.Record
 	s.state.mu.Unlock()
-	version := s.version()
-	return &genproject.ProjectIdentity{ProjectID: r.ID, Directory: r.Directory, Owner: r.Owner, Build: &s.build, Version: &version}, nil
+	return &genproject.ProjectIdentity{
+		ProjectID: r.ID, Directory: r.Directory, Owner: r.Owner, Build: s.build, Version: s.version(),
+	}, nil
 }
 
 // Stop requests the composition root's ordered shutdown without blocking its own HTTP request.

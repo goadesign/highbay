@@ -82,7 +82,9 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 			}
 			cp := newBuildControlPlane(t, opts)
 			srv := roleServer(t, cp)
-			card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit"))
+			stories := refundStory("Refund over the limit")
+			stories[0].Flows[0].ExampleIDs = []string{"check_01"}
+			card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, stories)
 			saveAssignedBuildFixture(t, cp, card)
 			makeBuildFixtureBuilderCopy(t, cp)
 			editBuildFile(t, cp, "chg", savedTestWriter(tc.saved))

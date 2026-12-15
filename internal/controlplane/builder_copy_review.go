@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"reflect"
 	"slices"
 	"strings"
@@ -90,11 +89,6 @@ func (c *ControlPlane) recheckBuilderCopyReview(ctx context.Context, targetID, r
 // builderCopyDestination derives the expected branch from the current active
 // slot. A finished or replaced slice has no destination for a review.
 func (build buildFile) builderCopyDestination(slot int) (builderCopyDestination, bool) {
-	if !build.StudioBuild {
-		return builderCopyDestination{
-			branch: testwriter.BuilderRole.Branch(build.Number), base: build.Base,
-		}, slot == 0
-	}
 	idx := activeSliceIndexForSlot(build, slot)
 	if idx < 0 {
 		return builderCopyDestination{}, false
@@ -222,7 +216,7 @@ func (c *ControlPlane) startBuilderCopyReview(
 		currentDestination != destination || current.Paused || !current.targetSetupAcceptsWork() {
 		return false, nil
 	}
-	if current.StudioBuild && !slices.ContainsFunc(current.WorkerSlots, func(worker savedBuilderWorkerSlot) bool {
+	if !slices.ContainsFunc(current.WorkerSlots, func(worker savedBuilderWorkerSlot) bool {
 		return worker.Slot == slot && worker.Handle == principal.CallerID
 	}) {
 		return false, nil
@@ -290,17 +284,7 @@ func (c *ControlPlane) observeBuilderCopyReview(
 	if facts.UncommittedCount > 0 {
 		return evidence, true, nil
 	}
-	if build.StudioBuild {
-		return evidence, false, nil
-	}
-	// A single-module Builder only joins from another checkout before the
-	// assignment's branch exists.
-	_, err = runGitRead(ctx, copy.Project(), "show-ref", "--verify", "--quiet", "refs/heads/"+destination.branch)
-	var missing *exec.ExitError
-	if errors.As(err, &missing) && missing.ExitCode() == 1 {
-		return evidence, false, nil
-	}
-	return evidence, true, err
+	return evidence, false, nil
 }
 
 // finishBuilderCopyReview updates the same request, or records one unread
@@ -331,10 +315,8 @@ func (c *ControlPlane) finishBuilderCopyReview(
 		review.Evidence = evidence
 	} else {
 		review.Resumed = true
-		if build.StudioBuild {
-			idx := activeSliceIndexForSlot(build, review.Slot)
-			build.Slices[idx].Read = false
-		}
+		idx := activeSliceIndexForSlot(build, review.Slot)
+		build.Slices[idx].Read = false
 		build.Builder.Read = false
 	}
 	build.replaceCopyReview(review)

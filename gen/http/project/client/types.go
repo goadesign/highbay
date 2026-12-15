@@ -55,14 +55,11 @@ type IdentityResponseBody struct {
 	Directory *string `form:"directory,omitempty" json:"directory,omitempty" xml:"directory,omitempty"`
 	// Immutable operating-system account identity.
 	Owner *string `form:"owner,omitempty" json:"owner,omitempty" xml:"owner,omitempty"`
-	// SHA-256 of the highbay executable the server started from, read when it
-	// started; it tells any two builds apart, including two local builds of one
-	// commit. The CLI attaches only to its own build. Servers built before this
-	// field omit it, and highbay stop must still reach them, so it is not required.
+	// SHA-256 of the highbay executable the server started from, read at startup.
+	// The CLI compares it to its own build before attaching.
 	Build *string `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
-	// Version reported by the running highbay executable (for example v0.5.0 or
-	// (devel)). Servers built before this field omit it so highbay stop and
-	// highbay update can still reach them.
+	// Version reported by the running highbay executable, for example v0.5.0 or
+	// (devel).
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
@@ -105,8 +102,7 @@ type StatusResponseBody struct {
 	ChangeTitle *string `form:"change_title,omitempty" json:"change_title,omitempty" xml:"change_title,omitempty"`
 	// Action currently needed, empty when none.
 	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
-	// Observed role states readable from older project servers, without terminal
-	// addresses or credentials.
+	// Observed role states without terminal addresses or credentials.
 	Roles []*RoleStatusResponseBody `form:"roles,omitempty" json:"roles,omitempty" xml:"roles,omitempty"`
 }
 
@@ -900,8 +896,8 @@ func NewIdentityProjectIdentityOK(body *IdentityResponseBody) *project.ProjectId
 		ProjectID: *body.ProjectID,
 		Directory: *body.Directory,
 		Owner:     *body.Owner,
-		Build:     body.Build,
-		Version:   body.Version,
+		Build:     *body.Build,
+		Version:   *body.Version,
 	}
 
 	return v
@@ -1461,6 +1457,12 @@ func ValidateIdentityResponseBody(body *IdentityResponseBody) (err error) {
 	}
 	if body.Owner == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("owner", "body"))
+	}
+	if body.Build == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
 	if body.Build != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.build", *body.Build, "^[0-9a-f]{64}$"))

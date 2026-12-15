@@ -420,10 +420,6 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	if check == nil {
 		return nil
 	}
-	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" {
-		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, check)
-		return nil
-	}
 	if snap == nil {
 		return nil
 	}

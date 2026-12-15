@@ -214,7 +214,7 @@ func (c *ControlPlane) projectChangeStage(
 			continue
 		}
 		pass := run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed
-		if pass && (!build.StudioBuild || studioRunMatchesBuildIdentity(*build, run.Request)) {
+		if pass && studioRunMatchesBuildIdentity(*build, run.Request) {
 			passed = append(passed, run)
 		}
 		if !c.verificationInputsCurrent(record, *build, true, run.Request) {

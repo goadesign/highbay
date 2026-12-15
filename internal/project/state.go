@@ -436,24 +436,6 @@ func (s *State) initialize(owner string, freePort func() (int, error)) (bool, er
 	return true, nil
 }
 
-// ProjectsSharingPort returns the other projects of this account, under the same operator
-// folder, that saved this project's port. Only projects created before new projects
-// avoided saved ports can share one; the CLI names such a project when its server holds
-// the port. A record that cannot be read is skipped, as otherProjects explains.
-func (s *State) ProjectsSharingPort() ([]*State, error) {
-	others, err := s.otherProjects()
-	if err != nil {
-		return nil, err
-	}
-	sharing := make([]*State, 0, len(others))
-	for _, other := range others {
-		if other.Record.Port == s.Record.Port {
-			sharing = append(sharing, other)
-		}
-	}
-	return sharing, nil
-}
-
 // Address is the sole permitted HTTP authority, reused after every server restart.
 func (s *State) Address() string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Record.Port)) }
 

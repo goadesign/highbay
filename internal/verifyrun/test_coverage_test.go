@@ -101,7 +101,6 @@ func TestCoverageSnapshotPersistence(t *testing.T) {
 		BuildNumber:    2,
 		BuildStartedAt: time.Now().UTC(),
 		Stories:        studioStories,
-		StudioBuild:    true,
 		TestCoverage:   studioRecord,
 	}
 	studioRaw, err := json.Marshal(studioCtx)

@@ -704,10 +704,9 @@ type ProposeChangeResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -819,10 +818,9 @@ type ReviseChangeResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -934,10 +932,9 @@ type ConfirmIntentResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -1049,10 +1046,9 @@ type GetChangeResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -1164,10 +1160,9 @@ type DeclineRevisionResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -1436,10 +1431,9 @@ type ApproveMergeResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it. Absent on
-	// a card propose_change made and on revisions saved before notes were
-	// recorded. Confirming or adopting keeps it. It is saved with the revision but
-	// is not part of request_revision, which covers prompt and the rest of the
-	// card's content.
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change from propose_change or
 	// revise_change. confirm_intent does not rewrite this text; when status is
@@ -2587,8 +2581,7 @@ type GetTestFindingsResponseBody struct {
 // GetBuilderAssignmentResponseBody is the type of the "highbay" service
 // "get_builder_assignment" endpoint HTTP response body.
 type GetBuilderAssignmentResponseBody struct {
-	// The Builder's current assignment, repair, verification readiness, or waiting
-	// outcome.
+	// The Builder's current assignment, repair, or waiting outcome.
 	Work BuilderWorkResponseBody `form:"work" json:"work" xml:"work"`
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
@@ -12379,8 +12372,7 @@ type ProposedRevisionResponseBody struct {
 	// The change's complete feature request as this revision states it.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// What this revision changes and why, as revise_change recorded it; absent on
-	// a revision saved before notes were recorded. It is not part of
-	// request_revision.
+	// the initial proposal. It is not part of request_revision.
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
 	// Plain-English summary of the proposed change.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
@@ -14969,12 +14961,10 @@ type RequiredTestResponseBody struct {
 	Hook string `form:"hook" json:"hook" xml:"hook"`
 	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
 	// declared on this finished flow in the agreed Story; omitted when the flow
-	// declares no flow-level examples. On a build without a system design, every
-	// examples[].id in the assignment is a candidate.
+	// declares no flow-level examples.
 	ExampleIds []string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
 	// Candidate coverage question IDs for this scenario: confirmed answers whose
-	// Decision is anchored to this flow. On a build without a system design, every
-	// answers[].id in the assignment. A coverage statement may claim only these
+	// Decision is anchored to this flow. A coverage statement may claim only these
 	// IDs for this scenario; omitted when the scenario has no anchored answers.
 	QuestionIds []string `form:"question_ids,omitempty" json:"question_ids,omitempty" xml:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
@@ -14997,12 +14987,10 @@ type TestCoverageStatementResponseBody struct {
 	// Exact declared scenario identifier.
 	Scenario string `form:"scenario" json:"scenario" xml:"scenario"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []string `form:"question_ids" json:"question_ids" xml:"question_ids"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []string `form:"example_ids" json:"example_ids" xml:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -15166,12 +15154,6 @@ type BuilderCommitmentResponseBody struct {
 // BuilderRepairResponseBody is used to define fields on response body types.
 type BuilderRepairResponseBody struct {
 	// Material for the repair, including the Builder-safe verification findings.
-	Assignment *BuilderAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
-}
-
-// BuilderVerifyNowResponseBody is used to define fields on response body types.
-type BuilderVerifyNowResponseBody struct {
-	// Checked working folder and exact legacy build inputs.
 	Assignment *BuilderAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
 }
 
@@ -16807,12 +16789,10 @@ type TestCoverageStatementRequestBody struct {
 	// Exact declared scenario identifier.
 	Scenario *string `form:"scenario,omitempty" json:"scenario,omitempty" xml:"scenario,omitempty"`
 	// Candidate question IDs for this scenario from the assignment's
-	// required_tests[].question_ids (on a build without a system design,
-	// answers[].id); empty when this statement names only examples.
+	// required_tests[].question_ids; empty when this statement names only examples.
 	QuestionIds []*string `form:"question_ids,omitempty" json:"question_ids,omitempty" xml:"question_ids,omitempty"`
 	// Candidate Example IDs for this scenario from the matching required test's
-	// example_ids (on a build without a system design, examples[].id); empty when
-	// this statement names only answers.
+	// example_ids; empty when this statement names only answers.
 	ExampleIds []*string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -19577,14 +19557,13 @@ func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
 
 // BuilderWorkResponseBody holds exactly one of its branch values.
 type BuilderWorkResponseBody struct {
-	kind      BuilderWorkResponseBodyKind
-	assigned  *BuilderAssignedResponseBody
-	repair    *BuilderRepairResponseBody
-	verifyNow *BuilderVerifyNowResponseBody
-	waiting   *BuilderWaitingResponseBody
-	dropped   *BuilderDroppedResponseBody
-	replaced  *BuilderReplacedResponseBody
-	noWork    *BuilderNoWorkResponseBody
+	kind     BuilderWorkResponseBodyKind
+	assigned *BuilderAssignedResponseBody
+	repair   *BuilderRepairResponseBody
+	waiting  *BuilderWaitingResponseBody
+	dropped  *BuilderDroppedResponseBody
+	replaced *BuilderReplacedResponseBody
+	noWork   *BuilderNoWorkResponseBody
 }
 
 // BuilderWorkResponseBodyKind records which BuilderWorkResponseBody branch is selected.
@@ -19595,8 +19574,6 @@ const (
 	BuilderWorkResponseBodyKindAssigned BuilderWorkResponseBodyKind = "assigned"
 	// BuilderWorkResponseBodyKindRepair identifies the repair branch.
 	BuilderWorkResponseBodyKindRepair BuilderWorkResponseBodyKind = "repair"
-	// BuilderWorkResponseBodyKindVerifyNow identifies the verify_now branch.
-	BuilderWorkResponseBodyKindVerifyNow BuilderWorkResponseBodyKind = "verify_now"
 	// BuilderWorkResponseBodyKindWaiting identifies the waiting branch.
 	BuilderWorkResponseBodyKindWaiting BuilderWorkResponseBodyKind = "waiting"
 	// BuilderWorkResponseBodyKindDropped identifies the dropped branch.
@@ -19657,30 +19634,6 @@ func (u *BuilderWorkResponseBody) SetRepair(v *BuilderRepairResponseBody) {
 	*u = BuilderWorkResponseBody{
 		kind:   BuilderWorkResponseBodyKindRepair,
 		repair: v,
-	}
-}
-
-// NewBuilderWorkResponseBodyVerifyNow constructs BuilderWorkResponseBody with the verify_now branch set.
-func NewBuilderWorkResponseBodyVerifyNow(v *BuilderVerifyNowResponseBody) BuilderWorkResponseBody {
-	return BuilderWorkResponseBody{
-		kind:      BuilderWorkResponseBodyKindVerifyNow,
-		verifyNow: v,
-	}
-}
-
-// AsVerifyNow returns the value when the verify_now branch is selected.
-func (u BuilderWorkResponseBody) AsVerifyNow() (_ *BuilderVerifyNowResponseBody, ok bool) {
-	if u.kind != BuilderWorkResponseBodyKindVerifyNow {
-		return
-	}
-	return u.verifyNow, true
-}
-
-// SetVerifyNow selects the verify_now branch and stores v.
-func (u *BuilderWorkResponseBody) SetVerifyNow(v *BuilderVerifyNowResponseBody) {
-	*u = BuilderWorkResponseBody{
-		kind:      BuilderWorkResponseBodyKindVerifyNow,
-		verifyNow: v,
 	}
 }
 
@@ -19794,7 +19747,6 @@ func (u BuilderWorkResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(BuilderWorkResponseBodyKindAssigned),
 			string(BuilderWorkResponseBodyKindRepair),
-			string(BuilderWorkResponseBodyKindVerifyNow),
 			string(BuilderWorkResponseBodyKindWaiting),
 			string(BuilderWorkResponseBodyKindDropped),
 			string(BuilderWorkResponseBodyKindReplaced),
@@ -19810,11 +19762,6 @@ func (u BuilderWorkResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
 		}
 		return u.repair, nil
-	case BuilderWorkResponseBodyKindVerifyNow:
-		if u.verifyNow == nil {
-			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
-		}
-		return u.verifyNow, nil
 	case BuilderWorkResponseBodyKindWaiting:
 		if u.waiting == nil {
 			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
@@ -19839,7 +19786,6 @@ func (u BuilderWorkResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(BuilderWorkResponseBodyKindAssigned),
 			string(BuilderWorkResponseBodyKindRepair),
-			string(BuilderWorkResponseBodyKindVerifyNow),
 			string(BuilderWorkResponseBodyKindWaiting),
 			string(BuilderWorkResponseBodyKindDropped),
 			string(BuilderWorkResponseBodyKindReplaced),
@@ -19915,12 +19861,6 @@ func (u *BuilderWorkResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRepair(v)
-	case string(BuilderWorkResponseBodyKindVerifyNow):
-		var v *BuilderVerifyNowResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetVerifyNow(v)
 	case string(BuilderWorkResponseBodyKindWaiting):
 		var v *BuilderWaitingResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -19952,7 +19892,6 @@ func (u *BuilderWorkResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(BuilderWorkResponseBodyKindAssigned),
 			string(BuilderWorkResponseBodyKindRepair),
-			string(BuilderWorkResponseBodyKindVerifyNow),
 			string(BuilderWorkResponseBodyKindWaiting),
 			string(BuilderWorkResponseBodyKindDropped),
 			string(BuilderWorkResponseBodyKindReplaced),
@@ -34453,15 +34392,6 @@ func NewGetBuilderAssignmentResponseBody(res *highbay.BuilderAssignmentOutcome) 
 			}
 			u := body.Work
 			u.SetRepair((*BuilderRepairResponseBody)(obj))
-			body.Work = u
-		case "verify_now":
-			actual, _ := res.Work.AsVerifyNow()
-			var obj *BuilderVerifyNowResponseBody
-			if actual != nil {
-				obj = marshalHighbayBuilderVerifyNowToBuilderVerifyNowResponseBody(actual)
-			}
-			u := body.Work
-			u.SetVerifyNow((*BuilderVerifyNowResponseBody)(obj))
 			body.Work = u
 		case "waiting":
 			actual, _ := res.Work.AsWaiting()

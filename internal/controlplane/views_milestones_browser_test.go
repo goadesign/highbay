@@ -101,8 +101,9 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	}
 
 	build := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
-	slicePassed := true
-	build.Builder.LastCheckPassed = &slicePassed
+	build.WorkerSlots[0].Handle = "builder-1"
+	build.Slices[0].WorkerHandle = "builder-1"
+	build.Slices[0].LastCheckPassed = new(true)
 	cp.mu.Lock()
 	require.NoError(t, cp.cards.saveOpenBuild(build))
 	cp.mu.Unlock()
@@ -110,30 +111,25 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	commit := strings.Repeat("3", 40)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, commit)
 
-	loaded := mustOpenBuildFile(t, cp)
+	loaded, story := checkedBaseStoryFixture(t, cp)
 	targetID := loaded.Targets[len(loaded.Targets)-1].ID
 	team.observedWork = map[string]ObservedWorkspaceWork{
 		"builder-1": {AssignedTarget: genhighbay.BuildTargetID(targetID)},
 		"tester-1":  {AssignedTarget: genhighbay.BuildTargetID(targetID)},
 	}
 	spec := reportSpec{
-		SuiteID: "orders_acceptance", SuiteCommit: strings.Repeat("2", 40),
+		SuiteID: "orders_acceptance", SuiteCommit: commit,
 		Environment: "sim", Artifacts: map[string]string{"orders": strings.Repeat("a", 64)},
 	}
-	failedReport := failingReport(t, card.RequestRevision, loaded.Base, spec)
+	failedReport := failingReport(t, card.RequestRevision, loaded.AssembledCommit, spec)
 	runRequest := func(runID string, accepted time.Time) verifyrun.Request {
 		return verifyrun.Request{
 			RunID: runID, Owner: pageOwner, ChangeID: card.ChangeID,
 			AcceptedAt: accepted, Timeout: time.Minute,
-			StoryContext: verifyrun.StoryContext{
-				State:          verifyrun.StoryRecorded,
-				BuildNumber:    loaded.Number,
-				BuildStartedAt: loaded.StartedAt,
-				TargetID:       targetID,
-				BaseGeneration: &loaded.BaseGeneration,
-			},
+			StoryContext: story,
 			Plan: verify.Plan{
-				CandidateCommit: loaded.Base, RequestRevision: card.RequestRevision,
+				CandidateCommit: loaded.AssembledCommit, RequestRevision: card.RequestRevision,
+				BaseCommit:  loaded.testsBaseCommit(),
 				SuiteCommit: commit, Tests: verify.TestsWritten,
 				ReportDir: filepath.Join(runsDir, "reports"),
 				WorkDir:   filepath.Join(runsDir, runID, "work"),

@@ -36,9 +36,6 @@ type (
 		// Prefix begins the name of each of the role's build branches; the
 		// build's number ends it.
 		Prefix string
-		// Legacy is the one branch earlier versions of Highbay gave the role, a
-		// build branch numbered 0, or empty when there was none.
-		Legacy string
 	}
 
 	// BranchTip is a build branch's commit as Highbay recorded it. Drop records
@@ -123,7 +120,7 @@ var (
 	BuilderRole = Role{Folder: ".highbay-build", Prefix: "highbay/build-"}
 	// TestsRole is the test writer's copy, .highbay-tests, which works on
 	// highbay/tests-<n>, and worked on highbay/tests before builds were numbered.
-	TestsRole = Role{Folder: ".highbay-tests", Prefix: "highbay/tests-", Legacy: "highbay/tests"}
+	TestsRole = Role{Folder: ".highbay-tests", Prefix: "highbay/tests-"}
 )
 
 // BaseBranch returns the immutable numbered base branch name for build n at
@@ -214,13 +211,10 @@ func (r Role) Branch(n int) string {
 // ParseBuildBranch reports whether name, a branch's short name, is a build
 // branch, and returns its role and number. A build branch is a name
 // Role.Branch gives for a number of at least 1, so its digits carry no sign
-// or leading zero and fit an int, or TestsRole.Legacy, numbered 0. Any other
+// or leading zero and fit an int. Any other
 // name is an agent's: highbay/build-2-backup, highbay/build-x, highbay/build-007,
 // or a number too large for an int.
 func ParseBuildBranch(name string) (Role, int, bool) {
-	if name == TestsRole.Legacy {
-		return TestsRole, 0, true
-	}
 	for _, role := range []Role{BuilderRole, TestsRole} {
 		digits, ok := strings.CutPrefix(name, role.Prefix)
 		if !ok {

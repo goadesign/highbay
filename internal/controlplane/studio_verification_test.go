@@ -376,7 +376,6 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 		Roles:              buildRolesBuilderAndTestWriter,
 		Builder:            builderAssignment{Read: true},
 		TestWriter:         testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: startedAt.Add(time.Second), Read: true},
-		StudioBuild:        true,
 		AttemptID:          "attempt-alpha",
 		BaseGeneration:     1,
 		BaseCommits:        map[int]string{0: g0, 1: g0},
@@ -430,7 +429,6 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 				"intake": importguard.HighbayServiceLocation("intake"),
 				"triage": importguard.HighbayServiceLocation("triage"),
 			},
-			StudioBuild: true,
 		},
 	}
 	assert.True(t, cp.verificationInputsCurrent(rec, saved, true, currentReq))
@@ -931,7 +929,6 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		Roles:              buildRolesBuilderAndTestWriter,
 		Builder:            builderAssignment{Read: true},
 		TestWriter:         testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: t1, Read: true},
-		StudioBuild:        true,
 		AttemptID:          "attempt-wt",
 		BaseGeneration:     1,
 		BaseCommits:        map[int]string{0: g0, 1: g0},
@@ -1002,7 +999,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 				StoryContext: verifyrun.StoryContext{
 					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
 					TargetID: targetID, BaseGeneration: &gen1,
-					StudioBuild: true, CheckedServices: []string{"intake", "triage", "audit"},
+					CheckedServices: []string{"intake", "triage", "audit"},
 					ServiceLocations: map[string]importguard.ServiceLocation{
 						"intake": importguard.HighbayServiceLocation("intake"),
 						"triage": importguard.HighbayServiceLocation("triage"),

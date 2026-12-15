@@ -61,10 +61,10 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
 		{
-			name:   "an earlier highbay",
+			name:   "a previous highbay run",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}},
 			result: &genhighbay.ModelSettings{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"}}, Connection: anthropicDefault},
-			want: "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from an earlier highbay). " +
+			want: "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from a previous highbay run). " +
 				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
 		{
@@ -74,7 +74,7 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 				NotSent: []modelsettings.Unsent{{Name: "ANTHROPIC_AUTH_TOKEN", MissingKey: "ANTHROPIC_API_KEY"}, {Name: "ANTHROPIC_BASE_URL", MissingKey: "ANTHROPIC_API_KEY"}, {Name: "OPENAI_ADMIN_KEY"}},
 			},
 			result: &genhighbay.ModelSettings{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY"}, "openai": {"OPENAI_API_KEY"}}, Connection: anthropicDefault},
-			want: "Model settings held by the project server: ANTHROPIC_API_KEY (from an earlier highbay), OPENAI_API_KEY (from this shell); " +
+			want: "Model settings held by the project server: ANTHROPIC_API_KEY (from a previous highbay run), OPENAI_API_KEY (from this shell); " +
 				"not sent: ANTHROPIC_AUTH_TOKEN, ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not set), OPENAI_ADMIN_KEY. " +
 				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
@@ -102,7 +102,7 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 			name:   "a gateway and settings; a model text from the server is shown printable",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}},
 			result: &genhighbay.ModelSettings{Held: map[string][]string{"openai": {"OPENAI_API_KEY"}}, Connection: gatewayChoice("127.0.0.1:9090\x1b[2J")},
-			want: "Model settings held by the project server: OPENAI_API_KEY (from an earlier highbay). " +
+			want: "Model settings held by the project server: OPENAI_API_KEY (from a previous highbay run). " +
 				"Live targets use the model gateway at 127.0.0.1:9090. highbay stop makes the project server forget them.",
 		},
 	} {
@@ -151,7 +151,7 @@ func TestHandOverSendsTheShellsRequestSettings(t *testing.T) {
 	require.ErrorIs(t, runtime.start(&second), errStop)
 	require.Len(t, *bodies, 2)
 	assert.JSONEq(t, `{}`, (*bodies)[1], "a shell without a key sends nothing")
-	assert.Equal(t, "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from an earlier highbay). "+
+	assert.Equal(t, "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from a previous highbay run). "+
 		"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.\n", second.String())
 	for _, out := range []string{first.String(), second.String()} {
 		assertNoShellValue(t, out)
@@ -287,7 +287,7 @@ func TestRefusedHandOverStopsStartBeforeOpeningViews(t *testing.T) {
 				switch r.URL.Path {
 				case "/project/identity":
 					assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
-						"project_id": state.Record.ID, "directory": state.Record.Directory, "owner": state.Record.Owner, "build": build,
+						"project_id": state.Record.ID, "directory": state.Record.Directory, "owner": state.Record.Owner, "build": build, "version": "(devel)",
 					}))
 				case "/cp1/model/settings":
 					w.WriteHeader(tc.status)

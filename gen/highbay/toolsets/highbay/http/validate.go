@@ -1026,13 +1026,6 @@ func ValidateGetBuilderAssignmentResultTransport(body *GetBuilderAssignmentResul
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "verify_now":
-				actual, _ := body.Work.AsVerifyNow()
-				if actual != nil {
-					if err2 := ValidateBuilderVerifyNowTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
 			case "waiting":
 				actual, _ := body.Work.AsWaiting()
 				if actual != nil {
@@ -1063,8 +1056,8 @@ func ValidateGetBuilderAssignmentResultTransport(body *GetBuilderAssignmentResul
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -4771,8 +4764,8 @@ func ValidateBuilderDroppedTransport(body *BuilderDroppedTransport) (err error) 
 
 // ValidateBuilderNextActionTransport runs the validations defined on BuilderNextActionTransport.
 func ValidateBuilderNextActionTransport(body BuilderNextActionTransport) (err error) {
-	if !(string(body) == "get_builder_assignment" || string(body) == "generate_code" || string(body) == "check_project" || string(body) == "read_check_output" || string(body) == "verify_change" || string(body) == "report_progress") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+	if !(string(body) == "get_builder_assignment" || string(body) == "generate_code" || string(body) == "check_project" || string(body) == "read_check_output" || string(body) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 	}
 	return
 }
@@ -4902,19 +4895,6 @@ func ValidateBuilderVerificationReportTransport(body *BuilderVerificationReportT
 			if err2 := ValidateVerificationScenarioTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
-		}
-	}
-	return
-}
-
-// ValidateBuilderVerifyNowTransport runs the validations defined on BuilderVerifyNowTransport.
-func ValidateBuilderVerifyNowTransport(body *BuilderVerifyNowTransport) (err error) {
-	if body.Assignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
-	}
-	if body.Assignment != nil {
-		if err2 := ValidateBuilderAssignmentTransport(body.Assignment); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -6759,8 +6739,8 @@ func ValidateProjectCheckCompletedTransport(body *ProjectCheckCompletedTransport
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}
@@ -6780,8 +6760,8 @@ func ValidateProjectCheckRunningTransport(body *ProjectCheckRunningTransport) (e
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
 			}
 		}
 	}

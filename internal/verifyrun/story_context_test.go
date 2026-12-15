@@ -35,13 +35,13 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 		// check (run by Start) refuses it.
 		atCheck bool
 	}{
-		{name: "old request without field", state: StoryNotRecorded},
+		{name: "missing context", wantErr: "story_context is required"},
 		{name: "explicit not recorded", context: `{"state":"not_recorded"}`, state: StoryNotRecorded},
 		{name: "recorded empty Story", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","stories":[]}`, state: StoryRecorded},
 		{name: "recorded Studio attempt and base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","target_id":"att-1","base_generation":2,"stories":[]}`, state: StoryRecorded},
 		{name: "recorded negative base_generation", context: `{"state":"recorded","build_number":1,"build_started_at":"2026-11-01T12:00:00Z","base_generation":-1}`, wantErr: "non-negative", atCheck: true},
 		{name: "missing state", context: `{}`, wantErr: "state is required"},
-		{name: "null context", context: `null`, wantErr: "state is required"},
+		{name: "null context", context: `null`, wantErr: "story_context is required"},
 		{name: "unknown state", context: `{"state":"guessed"}`, wantErr: "unknown Story context state"},
 		{name: "removed field ignored", context: `{"state":"not_recorded","guess":true}`, state: StoryNotRecorded},
 		{name: "recorded without binding", context: `{"state":"recorded"}`, wantErr: "requires its build", atCheck: true},
@@ -69,6 +69,8 @@ func TestRequestStoryContextPersistence(t *testing.T) {
 			}
 			if tc.wantErr != "" {
 				assert.ErrorContains(t, err, tc.wantErr)
+				assert.Equal(t, req.RunID, got.RunID)
+				assert.Equal(t, req.Owner, got.Owner)
 				return
 			}
 			require.NoError(t, err)
@@ -102,7 +104,6 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 			BuildStartedAt: time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC),
 			TargetID:       "attempt-seam-1",
 			BaseGeneration: &gen,
-			StudioBuild:    true,
 			Stories: []designeval.StorySummary{{
 				Name:   "Incidents",
 				Actors: []designeval.StoryActor{{Key: "caller", Title: "Caller"}},
@@ -177,7 +178,6 @@ func TestSavedRunWithOutdatedCoverageRuleStillReads(t *testing.T) {
 			BuildStartedAt: time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC),
 			TargetID:       "attempt-seam-1",
 			BaseGeneration: &gen,
-			StudioBuild:    true,
 			Stories: []designeval.StorySummary{{
 				Name:   "Incidents",
 				Actors: []designeval.StoryActor{{Key: "caller", Title: "Caller"}},

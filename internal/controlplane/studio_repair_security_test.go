@@ -90,7 +90,6 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 				Examples:           []*genhighbay.AcceptanceExample{},
 				PreservedBehaviors: []string{},
 				Roles:              buildRolesBuilderAndTestWriter,
-				StudioBuild:        true,
 				AttemptID:          "attempt-race-1",
 				BaseGeneration:     0,
 				BaseCommits:        map[int]string{0: g0},
@@ -266,7 +265,6 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 		Examples:           []*genhighbay.AcceptanceExample{},
 		PreservedBehaviors: []string{},
 		Roles:              buildRolesBuilderAndTestWriter,
-		StudioBuild:        true,
 		AttemptID:          "attempt-drop-1",
 		BaseGeneration:     0,
 		BaseCommits:        map[int]string{0: g0},
@@ -385,7 +383,6 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 		build.Answers = nonNilSlice(build.Answers)
 		build.Examples = nonNilSlice(build.Examples)
 		build.PreservedBehaviors = nonNilSlice(build.PreservedBehaviors)
-		build.StudioBuild = true
 		build.BaseCommits = map[int]string{0: build.Base}
 		build.AssembledCommit = commit
 		build.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 1, Handle: "builder-1"}}
@@ -497,7 +494,6 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 		Examples:           []*genhighbay.AcceptanceExample{},
 		PreservedBehaviors: []string{},
 		Roles:              buildRolesBuilderAndTestWriter,
-		StudioBuild:        true,
 		AttemptID:          "attempt-lock-1",
 		BaseGeneration:     0,
 		BaseCommits:        map[int]string{0: g0},
@@ -706,7 +702,6 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 		Base:            g0,
 		Stories:         stories,
 		Roles:           buildRolesBuilderAndTestWriter,
-		StudioBuild:     true,
 		AttemptID:       "attempt-edge",
 		BaseGeneration:  0,
 		AssembledCommit: assembled,

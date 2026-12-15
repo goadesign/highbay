@@ -31,7 +31,7 @@ type (
 	}
 )
 
-// upgradeStateUnknown is the old server's refusal when an agent has no current status.
+// upgradeStateUnknown is the server's refusal when an agent has no current status.
 const upgradeStateUnknown = "agent_state_unknown"
 
 // stopForUpgrade asks the identified server to stop and closes its idle
@@ -42,10 +42,7 @@ func (runtime projectRuntime) stopForUpgrade(
 	out io.Writer,
 ) (ended upgradeEndings, err error) {
 	const manual = "the running Highbay could not confirm that it can restart safely. Once its work has finished, run highbay stop, then highbay"
-	if identity.Build == nil {
-		return ended, errors.New(manual)
-	}
-	payload := &genproject.StopForUpgradePayload{Build: *identity.Build}
+	payload := &genproject.StopForUpgradePayload{Build: identity.Build}
 	check, cancelCheck := context.WithTimeout(parent, projectStopTimeout)
 	cause, err := requestUpgradeStop(check, client, payload)
 	cancelCheck()
@@ -136,7 +133,7 @@ func (runtime projectRuntime) approveSilentAgents(
 	}
 
 	// End only agents for which the person gave consent, and then let the
-	// older server decide when its observations and work permit shutdown.
+	// running server decide when its observations and work permit shutdown.
 	for _, agent := range agents {
 		stopped, err := endApprovedAgent(ctx, core, agent, shell)
 		if stopped {
@@ -149,14 +146,14 @@ func (runtime projectRuntime) approveSilentAgents(
 	return ended, waitForGuardedUpgradeStop(ctx, client, payload, core, state.Record.ID, shell)
 }
 
-// requestUpgradeStop preserves the older server's typed refusal for the
+// requestUpgradeStop preserves the server's typed refusal for the
 // launcher to evaluate. An unexpected response cannot authorize shutdown.
 func requestUpgradeStop(
 	ctx context.Context, client *genproject.Client, payload *genproject.StopForUpgradePayload,
 ) (string, error) {
 	err := client.StopForUpgrade(ctx, payload)
 	var blocked *genproject.UpgradeStopRefusal
-	if errors.As(err, &blocked) && blocked.Cause != "" {
+	if errors.As(err, &blocked) {
 		return blocked.Cause, nil
 	}
 	return "", err
@@ -284,8 +281,7 @@ func removeIdleProjectAgent(
 	return removeHighbayTerminal(ctx, client, current)
 }
 
-// upgradeBlockedError turns the generated refusal code into local recovery
-// text without printing an older server's arbitrary response body.
+// upgradeBlockedError maps a stop refusal to the next step the operator can take.
 func upgradeBlockedError(cause string) error {
 	switch cause {
 	case upgradeStateUnknown:
