@@ -64,6 +64,18 @@ func main() {}
 		want string
 	}{
 		{
+			name: "work read overwrites saved questions",
+			rel:  "internal/project/team_workers.go",
+			src:  "package project\nfunc finish(s *State) { s.Record.PersonQuestions = nil }\n",
+			want: "write saved person questions through their delivery owner",
+		},
+		{
+			name: "work read replaces questions without committing delivery",
+			rel:  "internal/project/person_questions.go",
+			src:  "package project\nfunc receive(s *State) { s.savePersonQuestions(ctx, remaining) }\n",
+			want: "write saved person questions through their delivery owner",
+		},
+		{
 			name: "direct Chorus presence use outside role availability",
 			rel:  "internal/project/team_workers.go",
 			src:  "package project\nfunc start(o observation) { o.present() }\n",

@@ -39,11 +39,17 @@ func terminalActivity(terminal hc.Terminal, launched *genhighbay.ManagedAgentLau
 	return activityLine("Running " + name)
 }
 
-// foregroundChorusWatch distinguishes a blocked terminal from a background
-// watcher using the exact foreground command Herdr observed.
-func foregroundChorusWatch(foreground *hc.Foreground) bool {
-	return foreground != nil && len(foreground.Argv) >= 2 &&
-		filepath.Base(foreground.Argv[0]) == "chorus" && foreground.Argv[1] == "watch"
+// foregroundChorusWatch reports whether Herdr sees this role's own watcher
+// occupying the terminal foreground.
+func foregroundChorusWatch(foreground *hc.Foreground, handle string) bool {
+	if foreground == nil || len(foreground.Argv) < 3 {
+		return false
+	}
+	argv := foreground.Argv
+	if filepath.Base(argv[0]) != "chorus" || argv[1] != "watch" {
+		return false
+	}
+	return argv[2] == handle || len(argv) > 3 && argv[2] == "-agent" && argv[3] == handle
 }
 
 // applyUnreportedWork supplements missing terminal status using work accepted

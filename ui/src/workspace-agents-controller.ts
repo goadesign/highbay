@@ -18,6 +18,7 @@ import type {
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
   WorkspaceAttention,
 } from "./types";
+import type { Outcome } from "./transport";
 import {
   activityPreferenceKey, channelDraftKey, channelRecipientKey, channelReplyKey,
   type AgentsTab, type WorkspaceRequest,
@@ -55,6 +56,14 @@ export interface AgentsControllerHost {
 
 // A new composer lets the server choose the addressee.
 const emptyChannelDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
+
+// postedFromSend returns the saved reply even if its answer was not recorded.
+function postedFromSend(outcome: Outcome<TeamMessage>): TeamMessage | undefined {
+  if (outcome.ok) return outcome.result;
+  const body = outcome.body;
+  if (body?.name === "answer_not_recorded" && "posted_message" in body) return body.posted_message;
+  return undefined;
+}
 
 export function createAgentsController(host: AgentsControllerHost) {
   const channelReading: ChannelReadingPosition = {
@@ -669,9 +678,10 @@ export function createAgentsController(host: AgentsControllerHost) {
         attachments,
         reply_to: draft.replyTo,
       });
-      if (result.ok) {
-        rememberAcceptedMessage(result.result);
-        resetChannelReadingToLatest(result.result.id);
+      const posted = postedFromSend(result);
+      if (posted !== undefined) {
+        rememberAcceptedMessage(posted);
+        resetChannelReadingToLatest(posted.id);
         // Sending clears the submitted content even if the person chose a new reply.
         const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
         if (state.channelDraft === draft) updateChannelDraft(emptyChannelDraft);
@@ -680,7 +690,8 @@ export function createAgentsController(host: AgentsControllerHost) {
         }
         state.channelFiles = remainingFiles;
         void host.refresh();
-      } else state.channelError = result.message;
+      }
+      if (!result.ok) state.channelError = result.message;
     } catch {
       state.channelError = "A selected file could not be read. Remove it and attach it again.";
     } finally {
@@ -739,13 +750,19 @@ export function createAgentsController(host: AgentsControllerHost) {
       reply_to: parent?.seq,
     });
     if (state.agentMessageDrafts.get(handle) !== pending) return;
-    if (result.ok) {
-      rememberAcceptedMessage(result.result);
+    const posted = postedFromSend(result);
+    if (posted !== undefined) {
+      rememberAcceptedMessage(posted);
       saveStoredValue(storageKey, null);
       state.agentMessageDrafts.delete(handle);
       if (state.agentComposerHandle === handle) state.agentComposerHandle = null;
+      if (!result.ok) {
+        state.channelError = result.message;
+        focusChannelMessage(posted.id);
+        return;
+      }
       void host.refresh();
-    } else {
+    } else if (!result.ok) {
       state.agentMessageDrafts.set(handle, { ...draft, error: result.message });
     }
     host.render();

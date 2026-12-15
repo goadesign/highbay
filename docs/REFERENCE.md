@@ -4057,6 +4057,10 @@ only a builder worker` or `multiple service-scoped builders are registered;
 specify service_key to message one`.
 
 When Chorus or Herdr Core cannot accept the request, it returns `503`.
+When a reply to a person question posts to Chorus but Highbay cannot save
+the answer, `answer_not_recorded` (`500`) returns the saved reply as
+`posted_message`. The browser clears the submitted draft and shows the
+reply with the explanation in Project channel.
 
 A `revise_answers` context carries `change_id`, the `request_revision` of the
 change's latest revision, and `answers`: a map of question `id` to the user's
@@ -4077,7 +4081,7 @@ an Architect who did not receive it. Highbay handles one such message at a time.
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | `revise_answers` names a `change_id` with no card. |
-| `conflict` (`409`) | `revise_answers` names a `request_revision` that is not the change's latest revision, or another revision became the latest while the message was being posted; the message was then sent and no answer was recorded. |
+| `conflict` (`409`) | A person question already has an answer awaiting delivery, or it was delivered or withdrawn during this send. The duplicate reply is refused before posting. For `revise_answers`, a `request_revision` is no longer latest. If the revision changed while posting, the message was sent and no answer was recorded. |
 | `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. |
 
 <a id="show_team_pane"></a>
@@ -4246,17 +4250,19 @@ author and the body is the context (when any) and then the question —
 without mentioning the asking agent. **Needs you** shows only the
 `question`. It then saves the question record with that post's identity. If the
 post fails, nothing is saved.
-The person answers by replying to that post in Project channel; replying
-through Highbay records the answer on the saved question and wakes the
-asker. A reply posted outside Highbay (for example from the Chorus
-dashboard) does not record an answer. Including an answer in a result
-marks it delivered and deletes its record in the same save, in a work
-read (`get_builder_assignment`, `get_test_writer_assignment`,
-`get_skeptic_assignment`, `take_design_update`), `ask_person`, and
-[`withdraw_question`](#withdraw_question) alike; if the caller loses that
-result, the answer is not delivered again. A waiting work read returns as
-soon as an answer arrives, with its work outcome unchanged and the answer
-in `answers`.
+The person answers by replying to that post in Project channel. When
+Chorus confirms the reply through Highbay, Highbay saves the answer on the
+question for the asker. A reply posted outside Highbay, such as from the
+Chorus dashboard, remains a channel message. Highbay removes a saved
+answer when it commits delivery in a work read (`get_builder_assignment`,
+`get_test_writer_assignment`, `get_skeptic_assignment`, `take_design_update`),
+`ask_person`, or [`withdraw_question`](#withdraw_question) result. If the
+caller cancels before delivery commits, the next live read can deliver the
+answer. An already-posted question is still saved if its `ask_person`
+caller cancels. If the caller loses the result after delivery commits,
+Highbay has already removed the answer from the queue. A waiting work read
+returns when a saved answer arrives, with the answer in `answers` and its
+work outcome unchanged.
 
 | Refusal | When |
 | --- | --- |

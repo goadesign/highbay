@@ -50,24 +50,6 @@ type (
 		GrantCredit(bytes uint32) error
 		Close() error
 	}
-	// ProcessInfo is one local OS process as a process snapshot reports it:
-	// its parent, how long it has been running, and its full command line.
-	// The team reads it to tell a terminal whose only running job is its own
-	// Chorus watcher from one still doing work.
-	ProcessInfo struct {
-		PPID int
-		// AgeSeconds is how long the process has been running when the
-		// snapshot was taken.
-		AgeSeconds int
-		Args       string
-	}
-	// ProcessReader reports the local OS process table by process ID. The
-	// composition root binds it to the machine's `ps`; the team itself never
-	// runs commands. A reader that cannot take a snapshot returns an error,
-	// and the team then judges waiting from terminal facts alone.
-	ProcessReader interface {
-		Snapshot(ctx context.Context) (map[int]ProcessInfo, error)
-	}
 	// TeamChorus is what the team asks of the local Chorus server, through
 	// Chorus's generated client: read the project's swarm, waiting for a
 	// change, and post a message as the user or as Highbay. View returns a
@@ -109,9 +91,6 @@ type (
 		// AgentEnv is the login environment each agent starts with, so its
 		// client finds the user's sign-in and model provider settings.
 		AgentEnv map[string]string
-		// Processes snapshots the local OS process table so the team can
-		// prove a terminal's only running job is its Chorus watcher.
-		Processes ProcessReader
 		// Shell is the server login shell used by the running-agent predicate.
 		Shell string
 	}

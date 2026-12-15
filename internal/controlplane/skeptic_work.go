@@ -65,20 +65,18 @@ func (c *ControlPlane) GetSkepticAssignment(
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, getSkepticAssignmentSpan)
 	defer span.End()
-	snap, err := c.waitForSkepticWork(ctx, principal)
-	if err != nil {
+	if err := c.waitForSkepticWork(ctx, principal); err != nil {
 		if cancelErr := ctx.Err(); cancelErr != nil {
 			return nil, cancelErr
 		}
 		return nil, recordBuildError(span, err, "derive skeptic work")
 	}
-	span.SetAttributes(attribute.String("highbay.work_state", snap.state()))
 	c.mu.RLock()
 	if err := ctx.Err(); err != nil {
 		c.mu.RUnlock()
 		return nil, err
 	}
-	outcome, err := c.buildSkepticOutcome(principal, snap)
+	outcome, err := c.currentSkepticOutcomeLocked(principal)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -86,19 +84,18 @@ func (c *ControlPlane) GetSkepticAssignment(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	span.SetAttributes(attribute.String("highbay.work_state", string(outcome.Work.Kind())))
 	outcome.Answers = c.drainPersonAnswers(ctx, span, principal)
 	return outcome, nil
 }
 
-// waitForSkepticWork derives the outcome on the shared bounded poll: while
-// nothing is owed, the derivation repeats until work appears, the bounded
-// wait ends, or the server begins to stop. The caller carries no cursor: a
-// restarted session in the no-work state waits once and gets the truthful
-// outcome.
+// waitForSkepticWork waits until work or a person answer appears, the wait
+// expires, or the server begins to stop. Its snapshot only decides when to
+// return. The reply reads the current draft under the final card lock.
 func (c *ControlPlane) waitForSkepticWork(
 	ctx context.Context, principal Principal,
-) (skepticWorkSnapshot, error) {
-	snap, _, err := waitForOutcome(ctx, c,
+) error {
+	_, _, err := waitForOutcome(ctx, c,
 		func(readCtx context.Context) (skepticWorkSnapshot, error) {
 			snap, err := c.deriveSkepticWork(principal)
 			if err != nil {
@@ -109,7 +106,7 @@ func (c *ControlPlane) waitForSkepticWork(
 			return snap, err
 		},
 		func(snap skepticWorkSnapshot) bool { return snap.owed != nil || snap.answersPending })
-	return snap, err
+	return err
 }
 
 // deriveSkepticWork derives the current outcome from the owner's saved
@@ -125,11 +122,10 @@ func (c *ControlPlane) deriveSkepticWork(principal Principal) (skepticWorkSnapsh
 	return skepticSnapshotFromRecords(records), nil
 }
 
-// skepticOutcomeAfterReview derives the Skeptic's next outcome from the
-// saved state after a submission. The caller holds the control-plane lock
-// (the submission path holds the write lock), so this reads the card store
-// directly instead of taking the lock again.
-func (c *ControlPlane) skepticOutcomeAfterReview(
+// currentSkepticOutcomeLocked reads the owed revision, queue count, and
+// original brief together from saved state. Assignment reads and review
+// submissions both hold the card lock when they use it.
+func (c *ControlPlane) currentSkepticOutcomeLocked(
 	principal Principal,
 ) (*genhighbay.SkepticAssignmentOutcome, error) {
 	records, err := c.ownerChangeCards(principal.ID)
@@ -266,14 +262,6 @@ func skepticBasedOnRevision(record storedChangeCard) string {
 		best = last
 	}
 	return best
-}
-
-// state names the snapshot's outcome for span attributes.
-func (s skepticWorkSnapshot) state() string {
-	if s.owed == nil {
-		return string(genhighbay.SkepticWorkKindNoWork)
-	}
-	return string(s.owed.kind)
 }
 
 // buildSkepticOutcome assembles the served outcome for one derived

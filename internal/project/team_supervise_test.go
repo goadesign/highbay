@@ -405,6 +405,42 @@ func TestSuperviseRemindsLaunchedArchitectOfUntakenDesignUpdate(t *testing.T) {
 	})
 }
 
+// TestReminderRechecksActivityAfterConnectingToChorus admits a Builder
+// request while the supervisor resolves the Chorus client.
+func TestReminderRechecksActivityAfterConnectingToChorus(t *testing.T) {
+	server, fakes := teamServer(t)
+	buildTeam(t, server)
+	record, _ := server.currentTeam()
+	worker := teamRole{Role: "builder", Handle: teamName("builder", record.ID)}
+	channel := "#" + record.Team
+	server.team.observed.chorusRead(&genchorus.SwarmView{
+		Agents: []*genchorus.Agent{{Handle: worker.Handle, Channels: []string{channel}}},
+		Channels: []*genchorus.Channel{{Name: channel,
+			Positions: []*genchorus.Position{{Handle: worker.Handle, ReadSeq: 1}},
+		}},
+	}, true)
+	work := controlplane.AssignmentGeneration{
+		Role: worker.Role, Handle: worker.Handle, Generation: "slice",
+		Delivery: controlplane.AssignmentOpenedWork,
+	}
+	server.team.observed.assignmentPosted(work, false, server.now().Add(-chorusOnlineWindow), 1)
+	server.team.chorus.forget(fakes.chorus)
+	server.team.dependencies.ConnectChorus = func(ctx context.Context) (TeamChorus, error) {
+		server.team.observed.beginRoleRequest(worker, server.now())
+		return fakes.chorus, nil
+	}
+
+	assignments := controlplane.TeamAssignments{Opened: []controlplane.AssignmentGeneration{work}}
+	server.notifyAssignments(t.Context(), assignments)
+	assert.Empty(t, fakes.chorus.posted(), "the new request holds the reminder")
+
+	server.team.observed.finishRoleRequest(worker.Handle, server.now())
+	current := server.now()
+	server.now = func() time.Time { return current.Add(chorusOnlineWindow) }
+	server.notifyAssignments(t.Context(), assignments)
+	assert.Len(t, fakes.chorus.posted(), 1, "the next quiet period still earns one reminder")
+}
+
 // TestSuperviseRemindsQuietBuilderAfterReadThrough checks the non-reporting
 // path against a real authenticated request and the exact Chorus read sequence.
 func TestSuperviseRemindsQuietBuilderAfterReadThrough(t *testing.T) {

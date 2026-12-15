@@ -2,8 +2,8 @@
 // across handwritten sources: domain-noun Goa type and OneOf union names,
 // gen-prefixed aliases for generated packages, generated clients instead of
 // handwritten HTTP requests in domain packages, single-owner role attention,
-// assignment delivery and landed-change reads in internal/controlplane, and the
-// 1,000-line ceiling on handwritten Go files.
+// assignment delivery and landed-change reads in internal/controlplane,
+// person-answer delivery, and the 1,000-line ceiling on handwritten Go files.
 package main
 
 import (
@@ -127,6 +127,7 @@ func checkDir(root string) error {
 			}
 			if strings.HasPrefix(rel, "internal/project/") {
 				checkRoleAvailabilityOwner(rel, fset, file, &findings)
+				checkPersonQuestionDeliveryOwner(rel, fset, file, &findings)
 			}
 			checkManagedSessionWriters(rel, fset, file, &findings)
 		}
@@ -136,6 +137,43 @@ func checkDir(root string) error {
 		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
 	}
 	return errors.Join(err, errors.Join(findings...))
+}
+
+// checkPersonQuestionDeliveryOwner keeps writes to the saved question list
+// in its owner. Only commitPersonAnswerDelivery may remove an answer.
+func checkPersonQuestionDeliveryOwner(rel string, fset *token.FileSet, file *ast.File, findings *[]error) {
+	report := func(node ast.Node) {
+		*findings = append(*findings, fmt.Errorf("%s: write saved person questions through their delivery owner",
+			fset.Position(node.Pos())))
+	}
+	for _, declaration := range file.Decls {
+		function, ok := declaration.(*ast.FuncDecl)
+		if !ok || function.Body == nil {
+			continue
+		}
+		name := function.Name.Name
+		ownsQuestions := rel == "internal/project/person_questions.go"
+		maySave := ownsQuestions && (name == "commitPersonAnswerDelivery" ||
+			name == "saveAskedPersonQuestion" || name == "savePersonAnswer" || name == "DismissPersonQuestion")
+		mayAssign := ownsQuestions && name == "savePersonQuestions" ||
+			rel == "internal/project/team_actions.go" && name == "ReadWorkspaceTeam"
+		ast.Inspect(function.Body, func(node ast.Node) bool {
+			switch expr := node.(type) {
+			case *ast.SelectorExpr:
+				if expr.Sel.Name == "savePersonQuestions" && !maySave {
+					report(expr)
+				}
+			case *ast.AssignStmt:
+				for _, lhs := range expr.Lhs {
+					if target, ok := ast.Unparen(lhs).(*ast.SelectorExpr); ok &&
+						target.Sel.Name == "PersonQuestions" && !mayAssign {
+						report(lhs)
+					}
+				}
+			}
+			return true
+		})
+	}
 }
 
 // checkAssignmentDeliveryOwner prevents preparation and action handlers

@@ -101026,8 +101026,8 @@ return isServerError(value);
 function decodeGetTeamConversationFailure(_status, value) {
 return isServerError(value);
 }
-function decodeSendTeamMessageFailure(_status, value) {
-return isServerError(value);
+function decodeSendTeamMessageFailure(status, value) {
+return isServerError(value) || status === 500 && matchesSchema(value, { $ref: "#/$defs/UnrecordedPersonAnswer" });
 }
 function decodeDismissPersonQuestionFailure(_status, value) {
 return isServerError(value);
@@ -111070,6 +111070,26 @@ type: "string"
 },
 additionalProperties: !1
 },
+UnrecordedPersonAnswer: {
+type: "object",
+required: [
+"name",
+"message",
+"posted_message"
+],
+properties: {
+message: {
+type: "string"
+},
+name: {
+type: "string"
+},
+posted_message: {
+$ref: "#/$defs/TeamMessage"
+}
+},
+additionalProperties: !1
+},
 UnsubmittedBrief: {
 type: "object",
 additionalProperties: !1
@@ -115980,6 +116000,11 @@ signal.addEventListener("abort", done);
 }
 
 var emptyChannelDraft = { words: "", recipient: { to: "team" }, replyTo: void 0 };
+function postedFromSend(outcome) {
+if (outcome.ok) return outcome.result;
+let body = outcome.body;
+if (body?.name === "answer_not_recorded" && "posted_message" in body) return body.posted_message;
+}
 function createAgentsController(host) {
 let channelReading = {
 firstVisibleID: null,
@@ -116304,12 +116329,13 @@ service_key: recipient.to === "builder" ? recipient.serviceKey : void 0,
 text,
 attachments,
 reply_to: draft.replyTo
-});
-if (result.ok) {
-rememberAcceptedMessage(result.result), resetChannelReadingToLatest(result.result.id);
+}), posted = postedFromSend(result);
+if (posted !== void 0) {
+rememberAcceptedMessage(posted), resetChannelReadingToLatest(posted.id);
 let remainingFiles = state.channelFiles.filter((file2) => !files.includes(file2));
 state.channelDraft === draft ? updateChannelDraft(emptyChannelDraft) : state.channelDraft.words === draft.words && updateChannelDraft({ ...state.channelDraft, words: "" }), state.channelFiles = remainingFiles, host.refresh();
-} else state.channelError = result.message;
+}
+result.ok || (state.channelError = result.message);
 } catch {
 state.channelError = "A selected file could not be read. Remove it and attach it again.";
 } finally {
@@ -116347,7 +116373,16 @@ service_key: to === "builder" ? role.service_key : void 0,
 text: to === "team" ? "@".concat(handle, " ").concat(words) : words,
 reply_to: parent?.seq
 });
-state.agentMessageDrafts.get(handle) === pending && (result.ok ? (rememberAcceptedMessage(result.result), saveStoredValue(storageKey2, null), state.agentMessageDrafts.delete(handle), state.agentComposerHandle === handle && (state.agentComposerHandle = null), host.refresh()) : state.agentMessageDrafts.set(handle, { ...draft, error: result.message }), host.render());
+if (state.agentMessageDrafts.get(handle) !== pending) return;
+let posted = postedFromSend(result);
+if (posted !== void 0) {
+if (rememberAcceptedMessage(posted), saveStoredValue(storageKey2, null), state.agentMessageDrafts.delete(handle), state.agentComposerHandle === handle && (state.agentComposerHandle = null), !result.ok) {
+state.channelError = result.message, focusChannelMessage(posted.id);
+return;
+}
+host.refresh();
+} else result.ok || state.agentMessageDrafts.set(handle, { ...draft, error: result.message });
+host.render();
 }
 function openTerminal(role, opener) {
 let trigger = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : void 0), switching = trigger?.closest(".workspace-terminal") != null;

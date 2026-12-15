@@ -857,13 +857,24 @@ func readPrivate(path string) (raw []byte, err error) {
 }
 
 // writePrivate atomically publishes and syncs a private file, never following a destination symlink.
-func writePrivate(path string, raw []byte) (err error) {
+func writePrivate(path string, raw []byte) error {
+	_, err := publishPrivate(context.Background(), path, raw)
+	return err
+}
+
+// publishPrivate stages a private file before checking the caller at the
+// replacement. It reports whether the replacement went through even if
+// syncing the containing directory afterward failed.
+func publishPrivate(ctx context.Context, path string, raw []byte) (published bool, err error) {
 	f, err := os.CreateTemp(filepath.Dir(path), ".write-")
 	if err != nil {
-		return err
+		return false, err
 	}
 	name := f.Name()
 	defer func() {
+		if published {
+			return
+		}
 		removeErr := os.Remove(name)
 		if !errors.Is(removeErr, os.ErrNotExist) {
 			err = errors.Join(err, removeErr)
@@ -871,16 +882,19 @@ func writePrivate(path string, raw []byte) (err error) {
 	}()
 	_, writeErr := f.Write(raw)
 	if err = errors.Join(writeErr, f.Sync(), f.Close()); err != nil {
-		return err
+		return false, err
+	}
+	if err = ctx.Err(); err != nil {
+		return false, err
 	}
 	if err = os.Rename(name, path); err != nil {
-		return err
+		return false, err
 	}
 	d, err := os.Open(filepath.Dir(path))
 	if err != nil {
-		return err
+		return true, err
 	}
-	return errors.Join(d.Sync(), d.Close())
+	return true, errors.Join(d.Sync(), d.Close())
 }
 
 // readCredential validates the persisted random-token format without exposing credential bytes in errors.

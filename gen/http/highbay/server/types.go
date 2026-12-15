@@ -6061,6 +6061,19 @@ type SendTeamMessageForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// SendTeamMessageAnswerNotRecordedResponseBody is the type of the "highbay"
+// service "send_team_message" endpoint HTTP response body for the
+// "answer_not_recorded" error.
+type SendTeamMessageAnswerNotRecordedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Which part of sending the reply succeeded and which part failed.
+	Message string `form:"message" json:"message" xml:"message"`
+	// The reply saved to Project channel, including its position in the
+	// conversation.
+	PostedMessage *TeamMessageResponseBody `form:"posted_message" json:"posted_message" xml:"posted_message"`
+}
+
 // DismissPersonQuestionNotFoundResponseBody is the type of the "highbay"
 // service "dismiss_person_question" endpoint HTTP response body for the
 // "not_found" error.
@@ -39526,6 +39539,20 @@ func NewSendTeamMessageForbiddenResponseBody(res *goa.ServiceError) *SendTeamMes
 		Temporary: res.Temporary,
 		Timeout:   res.Timeout,
 		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSendTeamMessageAnswerNotRecordedResponseBody builds the HTTP response
+// body from the result of the "send_team_message" endpoint of the "highbay"
+// service.
+func NewSendTeamMessageAnswerNotRecordedResponseBody(res *highbay.UnrecordedPersonAnswer) *SendTeamMessageAnswerNotRecordedResponseBody {
+	body := &SendTeamMessageAnswerNotRecordedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.PostedMessage != nil {
+		body.PostedMessage = marshalHighbayTeamMessageToTeamMessageResponseBody(res.PostedMessage)
 	}
 	return body
 }

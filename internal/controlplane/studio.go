@@ -412,7 +412,7 @@ func (c *ControlPlane) SubmitDesignReview(
 		if !matches {
 			return nil, genhighbay.MakeConflict(fmt.Errorf("revision %q does not have a pending review for this submission", p.ReviewedRevision))
 		}
-		return c.skepticOutcomeAfterReview(principal)
+		return c.currentSkepticOutcomeLocked(principal)
 	}
 
 	// Apply the assigned rechecks before appending new findings. A defect
@@ -450,7 +450,7 @@ func (c *ControlPlane) SubmitDesignReview(
 		span.SetStatus(codes.Error, "save skeptic design review")
 		return nil, err
 	}
-	return c.skepticOutcomeAfterReview(principal)
+	return c.currentSkepticOutcomeLocked(principal)
 }
 
 // skepticReviewDigest identifies the evidence accepted for one review pass.
