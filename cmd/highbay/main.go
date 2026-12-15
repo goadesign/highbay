@@ -22,6 +22,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/buildversion"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -621,7 +622,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		WorkspaceDir:           ws.workspaceDir,
 		ObserveWorkspace:       controlplane.ObserveLocalWorkspace,
 		InitStageDir:           ws.initStageDir,
-		HighbayVersion:         highbayBuildVersion(),
+		HighbayVersion:         buildversion.GenerationVersion(),
 		Verification:           ws.verification,
 		VerificationEnv:        []string{toolsEnv},
 		RunsDir:                ws.runsDir,

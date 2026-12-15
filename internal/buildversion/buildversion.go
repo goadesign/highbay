@@ -10,11 +10,35 @@ import (
 // Module is the module that provides the Highbay runtime.
 const Module = "github.com/goadesign/highbay"
 
-// Current returns the exact Highbay module version recorded by Go. Local
-// source builds have no published module version.
+// GenerationVersionHelp shows how to build or install a Highbay binary that
+// can pin its dependency in a newly generated Go module.
+const GenerationVersionHelp = "From the Highbay checkout, run " +
+	"go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=v0.4.1' ./cmd/highbay " +
+	"(replace v0.4.1 with the exact published version to use), or install from a pushed commit with " +
+	"go install github.com/goadesign/highbay/cmd/highbay@<commit>."
+
+// generationVersion is an optional linker stamp for local development builds.
+var generationVersion string
+
+// Current returns the exact Highbay module version recorded by Go, or empty
+// when Go did not record one.
 func Current() string {
 	info, _ := debug.ReadBuildInfo()
 	return ModuleVersion(info)
+}
+
+// GenerationVersion returns the published Highbay version for a new Go
+// module. The linker stamp supplies it when Go has no exact version for the
+// running binary. An empty result means the caller must refuse generation
+// that would add a Highbay requirement.
+func GenerationVersion() string {
+	if version := Current(); version != "" {
+		return version
+	}
+	if ValidVersion(generationVersion) {
+		return generationVersion
+	}
+	return ""
 }
 
 // ValidVersion reports whether v is an exact module version: a canonical

@@ -79,8 +79,8 @@ func TestAdoptedDraftWithoutPublishedVersionRefusesBeforeWriting(t *testing.T) {
 	_, updateErr := cp.UpdateDraft(guide)
 	_, refreshErr := cp.RefreshStory(guide)
 	for _, err := range []error{updateErr, refreshErr} {
-		assertRefusalSays(t, err, "not_implemented", "install highbay from a tagged or pseudo-versioned module release")
-		assert.ErrorContains(t, err, "stop this project's server with highbay stop")
+		assertRefusalSays(t, err, "not_implemented", "no exact published Highbay module version for generation")
+		assert.ErrorContains(t, err, "Stop this project's server with highbay stop")
 		assert.ErrorContains(t, err, "restart your coding agent")
 		assert.ErrorContains(t, err, "retry creating the draft")
 	}
