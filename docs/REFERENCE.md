@@ -732,6 +732,10 @@ it still matches the recorded digest. It keeps edited files. On the first
 run without this record, Highbay recognizes obsolete files only by its own
 generation header or a Goa header that names `highbay gen` as the command.
 Highbay leaves obsolete files inside a nested Go module to that module.
+If the design would write a file inside another module, generation stops
+before replacing `gen/`. For example, if `gen/tools/go.mod` exists and a
+new service needs `gen/tools/service.go`, move the nested module or change
+the service name, then generate again.
 Review any unmarked files left by older versions. If the record is invalid,
 a path is blocked, or `gen/` contains a symbolic link or another special
 file, generation stops before replacing the directory. Restore the record

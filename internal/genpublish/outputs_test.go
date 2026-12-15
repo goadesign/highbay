@@ -25,6 +25,7 @@ func TestPublishMixedGeneration(t *testing.T) {
 	)
 	unknown := map[string]string{
 		"gen/tools/go.mod":             "module example.com/tools\n",
+		"gen/orders/go.mod/notes":      "directory, not a module\n",
 		"gen/tools/gen/api/service.go": legacy,
 		other:                          "project bytes\x00\n",
 		"gen/orders/extra.go":          "package orders\n",
@@ -100,6 +101,12 @@ func TestPublishRefusesUnsafeTree(t *testing.T) {
 		{"output escapes gen", map[string]string{record: string(outsidePath)}, ""},
 		{"invalid digest", map[string]string{record: string(badDigest)}, ""},
 		{"inside manifest", nil, ManifestPath + "/file"},
+		{"nested module owns existing output", map[string]string{
+			"gen/orders/go.mod": "module example.com/orders\n", "gen/orders/service.go": "project file",
+		}, ""},
+		{"new output inside nested module", map[string]string{
+			"gen/tools/go.mod": "module example.com/tools\n", "gen/tools/notes": "project file",
+		}, "gen/tools/subpackage/wire.go"},
 		{"empty directory blocks file", nil, ""},
 		{"link as the record", nil, ""},
 		{"link at regenerated path", nil, ""},
@@ -136,6 +143,10 @@ func TestPublishRefusesUnsafeTree(t *testing.T) {
 			}
 			_, err := Publish(t.Context(), root, next)
 			require.Error(t, err)
+			if strings.Contains(tc.name, "nested module") {
+				assert.ErrorIs(t, err, ErrInvalidOutputTarget)
+				assert.ErrorContains(t, err, "go.mod")
+			}
 			assert.Equal(t, before, files(t, dir, "."))
 			assert.Equal(t, map[string]string{"file": "untouched"}, files(t, outside, "."))
 			assert.Empty(t, leftoverStages(root))

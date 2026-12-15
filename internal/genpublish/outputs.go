@@ -14,8 +14,9 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"slices"
 	"strings"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/gomod"
 )
@@ -261,7 +262,8 @@ func legacyOutput(file io.Reader) (bool, error) {
 
 // walkGen opens every directory and file without following links. A special
 // entry cannot be carried into the replacement tree or silently discarded.
-// A nil file identifies a directory so visitors can reject path conflicts.
+// Visit each directory up to a nested module root before any of its files.
+// Within a nested module only files matter, and they all belong to it.
 func walkGen(
 	root *os.Root, dir string, nested bool, visit func(string, *os.File, bool) error,
 ) (retErr error) {
@@ -274,16 +276,25 @@ func walkGen(
 	if err != nil {
 		return err
 	}
-	nested = nested || slices.ContainsFunc(entries, func(entry os.DirEntry) bool {
-		return gomod.IsModuleManifest(entry.Name(), entry.IsDir())
-	})
+	if !nested {
+		// Look up go.mod on the held directory so the filesystem, including a
+		// case-insensitive one, decides whether that name resolves here.
+		var info unix.Stat_t
+		err := unix.Fstatat(int(parent.Fd()), "go.mod", &info, unix.AT_SYMLINK_NOFOLLOW)
+		switch {
+		case err == nil:
+			nested = gomod.IsModuleManifest("go.mod", info.Mode&unix.S_IFMT == unix.S_IFDIR)
+		case !errors.Is(err, fs.ErrNotExist):
+			return fmt.Errorf("inspect %s/go.mod: %w", dir, err)
+		}
+		if err := visit(dir, nil, nested); err != nil {
+			return err
+		}
+	}
 	for _, entry := range entries {
 		name := dir + "/" + entry.Name()
 		switch {
 		case entry.IsDir():
-			if err := visit(name, nil, nested); err != nil {
-				return err
-			}
 			if err := walkGen(root, name, nested, visit); err != nil {
 				return err
 			}
@@ -313,6 +324,16 @@ func (s *genStage) keepUserFiles(
 		return err
 	}
 	return walkGen(root, "gen", false, func(name string, file *os.File, nested bool) error {
+		if nested && file == nil {
+			// No project file from this subtree has been copied yet. A staged
+			// directory here means the parent would generate into another module.
+			if _, err := s.dir.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+				return nil
+			} else if err != nil {
+				return err
+			}
+			return fmt.Errorf("%w: %s/go.mod starts a separate module in a generated path. Move the nested module or change the design before generating again", ErrInvalidOutputTarget, name)
+		}
 		_, replacing := generated[name]
 		if replacing || name == ManifestPath || name == OutputsPath {
 			if file == nil {
