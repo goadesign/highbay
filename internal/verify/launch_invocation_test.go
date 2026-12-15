@@ -76,7 +76,7 @@ func TestApprovedStartupReachesTheSuite(t *testing.T) {
 	require.NoError(t, setup.Validate())
 	module := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(module, "dev.conf"), []byte("committed config"), 0o600))
-	run := func(values map[string]string, oldRuntime bool) (Report, []Stage, error) {
+	run := func(values map[string]string) (Report, []Stage, error) {
 		work := t.TempDir()
 		evidence := filepath.Join(work, "evidence")
 		require.NoError(t, os.Mkdir(evidence, 0o700))
@@ -91,40 +91,23 @@ func TestApprovedStartupReachesTheSuite(t *testing.T) {
 		}
 		plan := Plan{Tests: TestsWritten, ReportDir: filepath.Join(work, "reports"), Startup: setup}
 		var stages []Stage
-		if oldRuntime {
-			prep.SuiteBin = filepath.Join(work, "legacy-suite")
-			// The old protocol declares scenarios without a runtime version.
-			require.NoError(t, os.WriteFile(prep.SuiteBin, []byte(`#!/bin/sh
-[ "$1" = "--describe" ] || exit 2
-printf '%s\n' '{"id":"startup","environment":"local","scenarios":[{"id":"startup","tags":[]}]}'
-`), 0o700))
-		}
 		report, err := runPrepared(t.Context(), plan, prep, os.Environ(), values, func(progress Progress) error {
 			stages = append(stages, progress.Stage)
 			return nil
 		})
 		raw, readErr := os.ReadFile(filepath.Join(work, launchSnapshotFile))
-		if oldRuntime {
-			assert.ErrorIs(t, readErr, os.ErrNotExist, "an older declaration must be refused before startup")
-		} else {
-			require.NoError(t, readErr)
-			assert.NotContains(t, string(raw), "sentinel-startup-value")
-		}
+		require.NoError(t, readErr)
+		assert.NotContains(t, string(raw), "sentinel-startup-value")
 		return report, stages, err
 	}
-	_, refusedAt, err := run(nil, true)
-	var update *SuiteRuntimeUpdate
-	require.ErrorAs(t, err, &update)
-	assert.Equal(t, []Stage{StageDescribe}, refusedAt)
-
-	_, stoppedAt, err := run(nil, false)
+	_, stoppedAt, err := run(nil)
 	var step *StageError
 	require.ErrorAs(t, err, &step)
 	assert.Equal(t, &suite.StartupFailure{
 		Resource: "shop", Kind: suite.StartupService, Cause: suite.StartupProcessFailed,
 	}, step.Startup)
 	assert.Equal(t, []Stage{StageDescribe, StageStartup}, stoppedAt)
-	report, finished, err := run(map[string]string{"FIXTURE_LOCAL_VALUE": "sentinel-startup-value"}, false)
+	report, finished, err := run(map[string]string{"FIXTURE_LOCAL_VALUE": "sentinel-startup-value"})
 	require.NoError(t, err)
 	require.Len(t, report.Scenarios, 1)
 	require.NotNil(t, report.Scenarios[0].Detail)

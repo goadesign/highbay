@@ -21,7 +21,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/verify/candidate"
 )
@@ -29,11 +28,6 @@ import (
 // checkDependencyUpdateInBrowser opens the same outdated commit in Discover
 // and Current design, then starts its isolated update from Current design.
 func checkDependencyUpdateInBrowser(t *testing.T) {
-	checkDesignUpdateInBrowser(t, "")
-}
-
-// checkDesignUpdateInBrowser verifies the shared entry points and active repair.
-func checkDesignUpdateInBrowser(t *testing.T, generationVersion string) {
 	executable := findBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -44,15 +38,7 @@ func checkDesignUpdateInBrowser(t *testing.T, generationVersion string) {
 	require.NoError(t, err)
 	repo, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
-	goaVersion := testmodule.MinimumGoaAIGoaVersion
-	highbayVersion := generationVersion
-	if generationVersion != "" {
-		goaVersion = ""
-		if generationVersion == "development" {
-			highbayVersion = ""
-		}
-	}
-	files := testmodule.Module(t, "example.com/orders", goaVersion, map[string]string{
+	files := testmodule.Module(t, "example.com/orders", testmodule.MinimumGoaAIGoaVersion, map[string]string{
 		"design/design.go": `package design
 import (
 	_ "example.com/orders/services/orders/design"
@@ -65,9 +51,6 @@ import . "goa.design/goa/v3/dsl"
 var _ = Service("Orders", func() { Method("Get", func() {}) })
 `,
 	})
-	if generationVersion != "" {
-		files[genpublish.ManifestPath] = "[\"services/orders/cmd/orders/main.go\"]\n"
-	}
 	for name, source := range files {
 		file := filepath.Join(repo, filepath.FromSlash(name))
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
@@ -77,38 +60,20 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
 	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
 	paths := []string{"add", "go.mod", "go.sum", "design/design.go", "services/orders/design/service.go"}
-	if generationVersion != "" {
-		paths = append(paths, genpublish.ManifestPath)
-	}
 	runBrowserGit(t, repo, paths...)
-	runBrowserGit(t, repo, "commit", "-m", "Set up an earlier Goa design")
+	runBrowserGit(t, repo, "commit", "-m", "Set up a Goa design below the dependency floor")
 
-	// Automated generation checks its candidate in-server, so the v0.4.0
-	// variant needs the real check helper to reach a checked candidate;
-	// the dependency variant's worker owns its edits and the development
-	// variant refuses before any check runs.
-	checkHelper := func() *exec.Cmd { return exec.Command("false") }
-	if generationVersion == "v0.4.0" {
-		helperScript := writeRepairCheckHelper(t)
-		checkHelper = func() *exec.Cmd { return exec.Command(node, helperScript) }
-	}
 	vp := startViewsProject(t, controlplane.Options{
 		WorkspaceDir: repo, ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		HighbayVersion: highbayVersion,
-		Checker:        candidate.NewContainerRunner(), CheckTimeout: time.Minute,
-		CheckHelper: checkHelper,
+		Checker: candidate.NewContainerRunner(), CheckTimeout: time.Minute,
+		CheckHelper: func() *exec.Cmd { return exec.Command("false") },
 	})
 	link, err := vp.link()
 	require.NoError(t, err)
 	browser := startBrowser(t, executable, t.TempDir())
-	driveTimeoutSeconds := 0
-	if generationVersion == "v0.4.0" {
-		driveTimeoutSeconds = 360
-	}
 	driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,
-		DependencyUpdate: generationVersion == "", GenerationUpdate: generationVersion, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
-		DriveTimeoutSeconds: driveTimeoutSeconds,
+		DependencyUpdate: true, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	browser.stopAndCheck(t)
 }

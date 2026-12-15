@@ -35,8 +35,6 @@ type Result struct {
 	Removed []string
 	// Warnings describe incomplete change listings or staging cleanup.
 	Warnings []string
-	// ArchivedManifest names the exact old manifest preserved by an upgrade.
-	ArchivedManifest string
 }
 
 // quickstartGuide is the generated agent guide at the module root.
@@ -56,13 +54,6 @@ var (
 // conflicts are refused before exchanging gen. Go manifests are untouched.
 func Publish(
 	ctx context.Context, root *os.Root, generated map[string][]byte,
-) (Result, error) {
-	return publish(ctx, root, generated, nil)
-}
-
-// publish holds the module's lock through planning, exchange, and side outputs.
-func publish(
-	ctx context.Context, root *os.Root, generated map[string][]byte, upgrade *ManifestUpgrade,
 ) (result Result, err error) {
 	if err := checkGeneratedPaths(generated); err != nil {
 		return result, err
@@ -75,7 +66,7 @@ func publish(
 	if err := unix.Flock(int(module.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		return result, fmt.Errorf("lock generated publication: %w", err)
 	}
-	side, err := planSidePublication(root, generated, upgrade)
+	side, err := planSidePublication(root, generated)
 	if err != nil {
 		return result, err
 	}
@@ -96,11 +87,6 @@ func publish(
 	}()
 	if err := stage.write(root, generated); err != nil {
 		return result, err
-	}
-	if upgrade != nil {
-		if err := upgrade.stageArchive(root, stage); err != nil {
-			return result, err
-		}
 	}
 	if len(side.next) > 0 {
 		if err := writeManifest(stage.dir, ManifestPath, side.next); err != nil {
@@ -124,14 +110,6 @@ func publish(
 	published, exchangeErr = stage.exchange(root)
 	if !published {
 		return result, exchangeErr
-	}
-	if upgrade != nil {
-		result.ArchivedManifest = LegacyManifestArchivePath
-		if _, err := upgrade.manifestBytes(stage.dir); err != nil {
-			return result, errors.Join(fmt.Errorf(
-				"gen/ was updated; kept the previous gen/ in %s because the old manifest changed during publication: %w", stage.name, err,
-			), stage.dir.Close(), exchangeErr)
-		}
 	}
 	if exchangeErr != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf(
@@ -270,9 +248,6 @@ func checkGeneratedPaths(generated map[string][]byte) error {
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(generated)) {
-		if name == LegacyManifestArchivePath {
-			return fmt.Errorf("refusing to write %q: reserved for the person's manifest archive", name)
-		}
 		if dir, output, client := clientOutput(name); client {
 			external, allowed := clientDirs[dir]
 			if allowed && (output != "client.go" || external) {

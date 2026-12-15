@@ -883,9 +883,6 @@ func (s *Server) startDesignRole(
 	if err != nil {
 		return false, nil, err
 	}
-	if task.key.Kind == "" && firstTask != nil && firstTask.key.Kind == controlplane.ArchitectGenerationUpdate {
-		task = *firstTask
-	}
 	carriesRequestedTask := firstTask != nil && task.key == firstTask.key
 	if carriesRequestedTask {
 		task = *firstTask

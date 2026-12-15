@@ -5799,11 +5799,6 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Minimum version required by the running Highbay evaluator.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
-		JSONType:    "string",
-		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -6099,11 +6094,6 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("dependency_floor_block"), tools.FixedField("modules"), tools.DynamicField{}, tools.FixedField("floor")},
 		JSONType:    "string",
 		Description: "Minimum version required by the running Highbay evaluator.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
-		JSONType:    "string",
-		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
@@ -13735,11 +13725,6 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Minimum version required by the running Highbay evaluator.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("repository"), tools.FixedField("generation_update")},
-		JSONType:    "string",
-		Description: "Older generation record that blocks design evaluation after dependency requirements are met.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline")},
 		JSONType:    "object",
 		Description: "Latest baseline attempt, which can describe an earlier commit.",
@@ -15136,50 +15121,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The Tester must update the Highbay runtime and report the same suite again.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("run_id")},
 		JSONType:    "string",
 		Description: "Verification run identifier; get_verification takes it.",
@@ -15467,50 +15408,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The Tester must update the Highbay runtime and report the same suite again.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("run_id")},
 		JSONType:    "string",
 		Description: "Verification run identifier; get_verification takes it.",
@@ -15651,50 +15548,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
 				Value:         "running_scenarios",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "Recovery for a test suite that must update its runtime before this target can verify.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
 			},
 		},
 	},
@@ -31623,11 +31476,6 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Minimum version required by the running Highbay evaluator.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("generation_update")},
-		JSONType:    "string",
-		Description: "Older generation record at head_commit that prevents Highbay from evaluating the design.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("refresh_state")},
 		JSONType:    "string",
 		Description: "Latest system design evaluation state.",
@@ -36949,7 +36797,6 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 		DiscriminatorValues: []string{
 			"failed_baseline",
 			"dependency_floor",
-			"generation_outdated",
 		},
 	},
 	{
@@ -37084,17 +36931,6 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 			},
 		},
 	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value")},
-		JSONType:    "string",
-		Description: "Older published generation record that Highbay will replace when it prepares the checked update.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
-				Value:         "generation_outdated",
-			},
-		},
-	},
 }
 var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
 	{
@@ -37197,50 +37033,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("commands"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The version change the Tester must make to eval/go.mod after submitting the startup proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38404,50 +38196,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The version change to apply in eval/go.mod before reporting the tests.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39663,50 +39411,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The version change to apply in eval/go.mod before reporting the tests.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
 		Description: "Highbay checked the reported tests and accepted them, recording them as a commit. This test writer cycle is finished; the next build's assignment, when one starts, replaces it.",
@@ -40611,50 +40315,6 @@ var getVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
 		JSONType:    "integer",
 		Description: "Number of scenarios declared by this run's suite before startup stopped.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -41811,50 +41471,6 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
 		JSONType:    "integer",
 		Description: "Number of scenarios declared by this run's suite before startup stopped.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -48124,50 +47740,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The version change the Tester must make to eval/go.mod after submitting the startup proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "startup",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
 		Description: "Highbay assigned the tests for this build and the test writer has not reported them finished, or has yet to read a new build's assignment. The assignment carries everything the test-writing step needs.",
@@ -49323,50 +48895,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The version change to apply in eval/go.mod before reporting the tests.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -50574,50 +50102,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The version change to apply in eval/go.mod before reporting the tests.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -53290,50 +52774,6 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
 		JSONType:    "integer",
 		Description: "Number of scenarios declared by this run's suite before startup stopped.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -58577,50 +58017,6 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
 		JSONType:    "integer",
 		Description: "Number of scenarios declared by this run's suite before startup stopped.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
-		JSONType:    "object",
-		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
-		JSONType:    "string",
-		Description: "The version the suite uses, when it reported an exact module version.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
-		JSONType:    "string",
-		Description: "The running Highbay module version, when it is a published build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
-				Value:         "not_completed",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
-		JSONType:    "string",
-		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -66817,10 +66213,6 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		ComparedWith:        &in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
 	}
-	if in.GenerationUpdate != nil {
-		generationUpdate := toolhttp.GenerationUpdateCauseTransport(*in.GenerationUpdate)
-		out.GenerationUpdate = &generationUpdate
-	}
 	out.BasedOn = make([]*toolhttp.ChangeRevisionTransport, len(in.BasedOn))
 	for i, val := range in.BasedOn {
 		if val == nil {
@@ -67016,10 +66408,6 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		SkepticStatus:       *in.SkepticStatus,
 		ComparedWith:        *in.ComparedWith,
 		BaseCommit:          in.BaseCommit,
-	}
-	if in.GenerationUpdate != nil {
-		generationUpdate := GenerationUpdateCause(*in.GenerationUpdate)
-		out.GenerationUpdate = &generationUpdate
 	}
 	out.BasedOn = make([]*ChangeRevision, len(in.BasedOn))
 	for i, val := range in.BasedOn {
@@ -67247,13 +66635,6 @@ func MarshalGetTestRepairAssignmentResult(v *GetTestRepairAssignmentResult) ([]b
 		u := reasonValue
 		u.SetDependencyFloor((*toolhttp.DependencyFloorBlockTransport)(obj))
 		reasonValue = u
-	case "generation_outdated":
-		actual, _ := in.Reason.AsGenerationOutdated()
-		obj := toolhttp.GenerationUpdateCauseTransport(actual)
-
-		u := reasonValue
-		u.SetGenerationOutdated((toolhttp.GenerationUpdateCauseTransport)(obj))
-		reasonValue = u
 	}
 	out.Reason = &reasonValue
 	return json.Marshal(out)
@@ -67303,13 +66684,6 @@ func UnmarshalGetTestRepairAssignmentResult(data []byte) (*GetTestRepairAssignme
 		}
 		u := out.Reason
 		u.SetDependencyFloor((*DependencyFloorBlock)(obj))
-		out.Reason = u
-	case "generation_outdated":
-		actual, _ := in.Reason.AsGenerationOutdated()
-		obj := GenerationUpdateCause(actual)
-
-		u := out.Reason
-		u.SetGenerationOutdated((GenerationUpdateCause)(obj))
 		out.Reason = u
 	}
 	return out, nil
@@ -79490,13 +78864,6 @@ func validateVerifyChangeResultVerificationNotCompletedTransportJSONValue(path s
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
-			); err != nil {
-				return err
-			}
 		case "stage":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -79521,62 +78888,9 @@ func validateVerifyChangeResultVerificationNotCompletedTransportJSONValue(path s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"kind",
-				"runtime_update",
 				"stage",
 				"startup_failure",
 				"summary",
-			})
-		}
-	}
-	return nil
-}
-
-// validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "current":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The version the suite uses, when it reported an exact module version.",
-			); err != nil {
-				return err
-			}
-		case "recovery":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
-			); err != nil {
-				return err
-			}
-		case "required":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The running Highbay module version, when it is a published build.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"current",
-				"recovery",
-				"required",
 			})
 		}
 	}
@@ -83343,13 +82657,6 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
-		case "generation_update":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Older generation record that blocks design evaluation after dependency requirements are met.",
-			); err != nil {
-				return err
-			}
 		case "main_packages":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -83378,7 +82685,6 @@ func validateBeginChangeResultRepositoryInspectionTransportJSONValue(path string
 				"dependency_floor_block",
 				"dirty",
 				"findings",
-				"generation_update",
 				"main_packages",
 				"module_path",
 				"source",
@@ -85000,7 +84306,7 @@ func validateGetTestRepairAssignmentResultRootReasonJSONValue(path string, value
 	rawDiscriminator, discriminatorPresent := typed["type"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"failed_baseline", "dependency_floor", "generation_outdated"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"failed_baseline", "dependency_floor"})
 	}
 	branch, exists := typed["value"]
 	if !exists {
@@ -85011,10 +84317,8 @@ func validateGetTestRepairAssignmentResultRootReasonJSONValue(path string, value
 		return validateBeginChangeResultBaselineCheckTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Failed baseline whose original tests the repair must check.")
 	case "dependency_floor":
 		return validateBeginChangeResultDependencyFloorBlockTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
-	case "generation_outdated":
-		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Older published generation record that Highbay will replace when it prepares the checked update.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"failed_baseline", "dependency_floor", "generation_outdated"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"failed_baseline", "dependency_floor"})
 	}
 }
 
@@ -86074,13 +85378,6 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Recovery for a test suite that must update its runtime before this target can verify.",
-			); err != nil {
-				return err
-			}
 		case "service_startup":
 			if err := validateGetBuildResultServiceStartupStatusTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -86124,7 +85421,6 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 				"phase",
 				"previous_target",
 				"running_attached_workers",
-				"runtime_update",
 				"service_startup",
 				"setup",
 				"target",
@@ -87540,13 +86836,6 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The Tester must update the Highbay runtime and report the same suite again.",
-			); err != nil {
-				return err
-			}
 		case "startup_failure":
 			if err := validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -87576,7 +86865,6 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 				"number",
 				"progress",
 				"run_id",
-				"runtime_update",
 				"startup_failure",
 				"state",
 				"target_id",
@@ -89103,13 +88391,6 @@ func validateGetTestWriterAssignmentResultServiceStartupAssignmentTransportJSONV
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The version change the Tester must make to eval/go.mod after submitting the startup proposal.",
-			); err != nil {
-				return err
-			}
 		case "source_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -89129,7 +88410,6 @@ func validateGetTestWriterAssignmentResultServiceStartupAssignmentTransportJSONV
 				"commands",
 				"module_directory",
 				"repository",
-				"runtime_update",
 				"source_commit",
 				"target_id",
 			})
@@ -89271,13 +88551,6 @@ func validateGetTestWriterAssignmentResultTestWriterAssignmentTransportJSONValue
 			); err != nil {
 				return err
 			}
-		case "runtime_update":
-			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The version change to apply in eval/go.mod before reporting the tests.",
-			); err != nil {
-				return err
-			}
 		case "stories":
 			if err := validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -89305,7 +88578,6 @@ func validateGetTestWriterAssignmentResultTestWriterAssignmentTransportJSONValue
 				"progress",
 				"request_revision",
 				"required_tests",
-				"runtime_update",
 				"stories",
 				"working_folder",
 			})
@@ -90608,13 +89880,6 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
-		case "generation_update":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Older generation record at head_commit that prevents Highbay from evaluating the design.",
-			); err != nil {
-				return err
-			}
 		case "head_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -90775,7 +90040,6 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"diagnostics",
 				"embedded_design_changes",
 				"flows",
-				"generation_update",
 				"head_commit",
 				"head_verified",
 				"layout_json",
@@ -98253,10 +97517,6 @@ func decodeRepositoryInspectionTransportToRepositoryInspection(v *toolhttp.Repos
 		commit := RepositoryCommit(*v.Commit)
 		res.Commit = &commit
 	}
-	if v.GenerationUpdate != nil {
-		generationUpdate := GenerationUpdateCause(*v.GenerationUpdate)
-		res.GenerationUpdate = &generationUpdate
-	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -98427,10 +97687,6 @@ func encodeRepositoryInspectionToRepositoryInspectionTransport(v *RepositoryInsp
 	if v.Commit != nil {
 		commit := toolhttp.RepositoryCommitTransport(*v.Commit)
 		res.Commit = &commit
-	}
-	if v.GenerationUpdate != nil {
-		generationUpdate := toolhttp.GenerationUpdateCauseTransport(*v.GenerationUpdate)
-		res.GenerationUpdate = &generationUpdate
 	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
@@ -99181,9 +98437,6 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTa
 	if v.Verification != nil {
 		res.Verification = decodeBuildVerificationProgressTransportToBuildVerificationProgress(v.Verification)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 	if v.ServiceStartup != nil {
 		res.ServiceStartup = decodeServiceStartupStatusTransportToServiceStartupStatus(v.ServiceStartup)
 	}
@@ -99425,9 +98678,6 @@ func decodeVerificationAttemptTransportToVerificationAttempt(v *toolhttp.Verific
 	if v.StartupFailure != nil {
 		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 	if v.Progress != nil {
 		switch string(v.Progress.Kind()) {
 		case "preparing":
@@ -99468,15 +98718,6 @@ func decodeVerificationStartupFailureTransportToVerificationStartupFailure(v *to
 		ResourceKind:  *v.ResourceKind,
 		Cause:         *v.Cause,
 		ScenarioTotal: *v.ScenarioTotal,
-	}
-
-	return res
-}
-func decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v *toolhttp.SuiteRuntimeUpdateTransport) *SuiteRuntimeUpdate {
-	res := &SuiteRuntimeUpdate{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: *v.Recovery,
 	}
 
 	return res
@@ -100216,9 +99457,6 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 	if v.Verification != nil {
 		res.Verification = encodeBuildVerificationProgressToBuildVerificationProgressTransport(v.Verification)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
-	}
 	if v.ServiceStartup != nil {
 		res.ServiceStartup = encodeServiceStartupStatusToServiceStartupStatusTransport(v.ServiceStartup)
 	}
@@ -100471,9 +99709,6 @@ func encodeVerificationAttemptToVerificationAttemptTransport(v *VerificationAtte
 	if v.StartupFailure != nil {
 		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
-	}
 	if v.Progress.Kind() != "" {
 		var progressValue toolhttp.VerificationProgress
 		switch string(v.Progress.Kind()) {
@@ -100516,15 +99751,6 @@ func encodeVerificationStartupFailureToVerificationStartupFailureTransport(v *Ve
 		ResourceKind:  &v.ResourceKind,
 		Cause:         &v.Cause,
 		ScenarioTotal: &v.ScenarioTotal,
-	}
-
-	return res
-}
-func encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v *SuiteRuntimeUpdate) *toolhttp.SuiteRuntimeUpdateTransport {
-	res := &toolhttp.SuiteRuntimeUpdateTransport{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: &v.Recovery,
 	}
 
 	return res
@@ -104142,9 +103368,6 @@ func decodeServiceStartupAssignmentTransportToServiceStartupAssignment(v *toolht
 		tv := val
 		res.Commands[tk] = tv
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -104210,9 +103433,6 @@ func decodeTestWriterAssignmentTransportToTestWriterAssignment(v *toolhttp.TestW
 			continue
 		}
 		res.CoverageStatements[i] = decodeTestCoverageStatementTransportToTestCoverageStatement(val)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 
 	return res
@@ -104303,9 +103523,6 @@ func encodeServiceStartupAssignmentToServiceStartupAssignmentTransport(v *Servic
 		tv := val
 		res.Commands[tk] = tv
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -104371,9 +103588,6 @@ func encodeTestWriterAssignmentToTestWriterAssignmentTransport(v *TestWriterAssi
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
 	}
 
 	return res
@@ -104552,9 +103766,6 @@ func decodeVerificationNotCompletedTransportToVerificationNotCompleted(v *toolht
 	if v.StartupFailure != nil {
 		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -104662,9 +103873,6 @@ func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *Verifi
 	res.Stage = &stage
 	if v.StartupFailure != nil {
 		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
 	}
 
 	return res

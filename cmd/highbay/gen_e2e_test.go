@@ -27,8 +27,6 @@ import (
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/internal/genpublish"
-	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verify"
@@ -109,56 +107,6 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	}
 	assert.Equal(t, created, files(t, dir, "."), "regenerating an untouched blank project changes no byte")
 
-	t.Run("one generation upgrades the manifest and inventory", func(t *testing.T) {
-		const (
-			manifest = "gen/highbay_manifest.json"
-			main     = "services/index/cmd/index/main.go"
-			deps     = "services/index/dependencies_gen.go"
-		)
-		manifestPath := filepath.Join(dir, manifest)
-		// These files come from the released v0.4.0 binary running
-		// `highbay init -dir index -module example.com/index`.
-		legacyDir := filepath.Join("testdata", "v0.4.0")
-		legacy, err := os.ReadFile(filepath.Join(legacyDir, filepath.Base(manifest)))
-		require.NoError(t, err)
-		legacyInventory, err := os.ReadFile(filepath.Join(legacyDir, filepath.Base(importguard.InventoryPath)))
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(manifestPath, legacy, 0o644))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, importguard.InventoryPath), legacyInventory, 0o644))
-		archive := filepath.Join(dir, genpublish.LegacyManifestArchivePath)
-		require.NoError(t, os.WriteFile(archive, []byte("another file"), 0o600))
-		before := files(t, dir, ".")
-		require.Contains(t, before, main)
-		require.Contains(t, before, deps)
-
-		err = runGen([]string{"-dir", dir}, io.Discard, io.Discard)
-		require.ErrorContains(t, err, "manifest archive "+genpublish.LegacyManifestArchivePath+" has different contents")
-		assert.Equal(t, before, files(t, dir, "."), "the refusal leaves the entire project intact")
-		require.NoError(t, os.Remove(archive))
-
-		var report bytes.Buffer
-		require.NoError(t, runGen([]string{"-dir", dir}, &report, io.Discard))
-		assert.Contains(t, report.String(), "Your service commands are now your project's code.")
-		assert.Contains(t, report.String(), "Review and commit the generated changes.")
-		after := files(t, dir, ".")
-		assert.Equal(t, before[main], after[main])
-		assert.Equal(t, before[deps], after[deps])
-		archived, err := os.ReadFile(archive)
-		require.NoError(t, err)
-		assert.Equal(t, legacy, archived)
-		outputs, err := genpublish.ReadManifest(strings.NewReader(after[manifest]))
-		require.NoError(t, err)
-		assert.NotContains(t, outputs, main)
-		assert.NotContains(t, outputs, deps)
-		inventory, err := importguard.ParseInventory([]byte(after[importguard.InventoryPath]))
-		require.NoError(t, err)
-		assert.Equal(t, importguard.ProjectComposition, inventory["index"].Composition)
-		assert.Equal(t, "services/index/cmd/index", inventory["index"].Command)
-		report.Reset()
-		require.NoError(t, runGen([]string{"-dir", dir}, &report, io.Discard))
-		assert.NotContains(t, report.String(), "Your service commands are now your project's code.")
-		assert.Equal(t, after, files(t, dir, "."), "ordinary regeneration carries the archive forward")
-	})
 }
 
 // TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart creates a

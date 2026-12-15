@@ -1022,9 +1022,6 @@ type (
 		// Selected module versions that prevent Current design from being evaluated at
 		// head_commit.
 		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
-		// Older generation record at head_commit that prevents Highbay from evaluating
-		// the design.
-		GenerationUpdate *GenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 		// Latest system design evaluation state.
 		RefreshState *string `json:"refresh_state"`
 		// True when the latest draft evaluation failed and the canvas retains the last
@@ -2565,9 +2562,6 @@ type (
 		AutoVerifyFailure *AutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
 		// Saved verification attempts when this target has been checked.
 		Verification *BuildVerificationProgressTransport `json:"verification,omitempty"`
-		// Recovery for a test suite that must update its runtime before this target
-		// can verify.
-		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 		// Startup for project-owned commands after Highbay publishes their locations.
 		// A target with only Highbay-generated commands has no review.
 		ServiceStartup *ServiceStartupStatusTransport `json:"service_startup,omitempty"`
@@ -3611,11 +3605,6 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir *string `json:"package_dir"`
 	}
-	// GenerationUpdateCauseTransport is the internal JSON transport type for GenerationUpdateCauseTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	GenerationUpdateCauseTransport string
 	// InitializeProjectTransport is the internal JSON transport type for InitializeProjectTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4363,9 +4352,6 @@ type (
 		// Selected versions that block design evaluation, when a committed Go module
 		// has them.
 		DependencyFloorBlock *DependencyFloorBlockTransport `json:"dependency_floor_block,omitempty"`
-		// Older generation record that blocks design evaluation after dependency
-		// requirements are met.
-		GenerationUpdate *GenerationUpdateCauseTransport `json:"generation_update,omitempty"`
 	}
 	// RepositoryScopeTransport is the internal JSON transport type for RepositoryScopeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4613,9 +4599,6 @@ type (
 		// Command package locations relative to the Go module, keyed by service key. A
 		// reserved package can be part of the task before the Builder creates it.
 		Commands map[string]string `json:"commands"`
-		// The version change the Tester must make to eval/go.mod after submitting the
-		// startup proposal.
-		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	}
 	// ServiceStartupFirstReviewTransport is the internal JSON transport type for ServiceStartupFirstReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5765,19 +5748,6 @@ type (
 		// Response body or message shape.
 		Body *StudioContractValueTransport `json:"body,omitempty"`
 	}
-	// SuiteRuntimeUpdateTransport is the internal JSON transport type for SuiteRuntimeUpdateTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	SuiteRuntimeUpdateTransport struct {
-		// The version the suite uses, when it reported an exact module version.
-		Current *string `json:"current,omitempty"`
-		// The running Highbay module version, when it is a published build.
-		Required *string `json:"required,omitempty"`
-		// Whether the Tester updates the assignment or the owner rebuilds a target
-		// with no Tester.
-		Recovery *string `json:"recovery"`
-	}
 	// TeamMessageRefTransport is the internal JSON transport type for TeamMessageRefTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5929,8 +5899,6 @@ type (
 		// findings or a check that could not run; empty before any report or when none
 		// were stated.
 		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
-		// The version change to apply in eval/go.mod before reporting the tests.
-		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	}
 	// TestWriterCouldNotRunTransport is the internal JSON transport type for TestWriterCouldNotRunTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6265,8 +6233,6 @@ type (
 		// The approved service or local dependency the person needs to address before
 		// retrying startup.
 		StartupFailure *VerificationStartupFailureTransport `json:"startup_failure,omitempty"`
-		// The Tester must update the Highbay runtime and report the same suite again.
-		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 		// Verification run identifier; get_verification takes it.
 		RunID *string `json:"run_id"`
 		// running while the run builds or evaluates the candidate; passed or failed
@@ -6353,9 +6319,6 @@ type (
 		Summary *string `json:"summary"`
 		// The approved resource that could not start, returned when stage is startup.
 		StartupFailure *VerificationStartupFailureTransport `json:"startup_failure,omitempty"`
-		// The generated test program needs an updated Highbay runtime, returned when
-		// stage is describe.
-		RuntimeUpdate *SuiteRuntimeUpdateTransport `json:"runtime_update,omitempty"`
 	}
 	// VerificationPreparationTransport is the internal JSON transport type for VerificationPreparationTransport.
 	// It lives in the toolset-local http package and is used only for JSON

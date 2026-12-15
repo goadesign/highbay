@@ -186,7 +186,6 @@ export interface BuildTargetProgress {
   phase: "preparing" | "setup_blocked" | "implementing" | "verifying" | "verification_blocked" | "verification_unreadable" | "verification_failed" | "repairing" | "review_ready";
   previous_target?: BuildTarget;
   running_attached_workers: BuildWorker[];
-  runtime_update?: SuiteRuntimeUpdate;
   service_startup?: ServiceStartupStatus;
   setup: BuildTargetSetup;
   target: BuildTarget;
@@ -853,7 +852,6 @@ export interface RepositoryInspection {
   dependency_floor_block?: DependencyFloorBlock;
   dirty: boolean;
   findings: RepositoryFinding[];
-  generation_update?: "manifest" | "inventory";
   main_packages: string[];
   module_path?: string;
   source: "committed_tree" | "working_tree";
@@ -1261,7 +1259,7 @@ export interface StudioDecisionOption {
 
 export interface StudioDesignDiagnostic {
   client_package?: ClientPackageNaming;
-  code: "compile_error" | "generation_outdated" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
+  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc" | "client_package_name" | "service_location";
   file?: string;
   flow_key?: string;
   line?: number;
@@ -1472,7 +1470,6 @@ export interface StudioSnapshot {
   diagnostics: StudioDesignDiagnostic[];
   embedded_design_changes?: EmbeddedDesignChanges;
   flows: StudioFlow[];
-  generation_update?: "manifest" | "inventory";
   head_commit?: string;
   head_verified: boolean;
   layout_json: string;
@@ -1556,12 +1553,6 @@ export interface SubmittedBrief {
   delivery?: BriefDelivery;
   outcomes?: BriefOutcomes;
   submitted_at: string;
-}
-
-export interface SuiteRuntimeUpdate {
-  current?: string;
-  recovery: "update_suite" | "rebuild";
-  required?: string;
 }
 
 export interface TeamConversation {
@@ -1688,7 +1679,7 @@ export interface TestRepair {
   base_commit: string;
   candidate?: RepairCandidate;
   message?: string;
-  reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock } | { "type": "generation_outdated"; "value": "manifest" | "inventory" });
+  reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock });
   repair_id: string;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
   target_branch: string;
@@ -1810,7 +1801,6 @@ export interface VerificationAttempt {
   number: number;
   progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   run_id: string;
-  runtime_update?: SuiteRuntimeUpdate;
   startup_failure?: VerificationStartupFailure;
   state: "running" | "passed" | "failed" | "not_completed";
   target_id: string;
@@ -1844,7 +1834,6 @@ export interface VerificationFailure {
 
 export interface VerificationNotCompleted {
   kind: "execution_failed" | "interrupted";
-  runtime_update?: SuiteRuntimeUpdate;
   stage: "checkout" | "build" | "compile" | "describe" | "startup" | "suite" | "report" | "supervise";
   startup_failure?: VerificationStartupFailure;
   summary: string;
@@ -1933,7 +1922,7 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "prepare_generation_update" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "send_request";
   repository: RepositoryInspection;
 }
 
@@ -4039,9 +4028,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BuildWorker"
         }
-      },
-      "runtime_update": {
-        "$ref": "#/$defs/SuiteRuntimeUpdate"
       },
       "service_startup": {
         "$ref": "#/$defs/ServiceStartupStatus"
@@ -8387,13 +8373,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/RepositoryFinding"
         }
       },
-      "generation_update": {
-        "type": "string",
-        "enum": [
-          "manifest",
-          "inventory"
-        ]
-      },
       "main_packages": {
         "type": "array",
         "items": {
@@ -10439,7 +10418,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "compile_error",
-          "generation_outdated",
           "unresolved_key",
           "missing_c4_edge",
           "incomplete_c4_notation",
@@ -11381,13 +11359,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioFlow"
         }
       },
-      "generation_update": {
-        "type": "string",
-        "enum": [
-          "manifest",
-          "inventory"
-        ]
-      },
       "head_commit": {
         "type": "string"
       },
@@ -11818,28 +11789,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "submitted_at": {
         "type": "string",
         "format": "date-time"
-      }
-    },
-    "additionalProperties": false
-  },
-  "SuiteRuntimeUpdate": {
-    "type": "object",
-    "required": [
-      "recovery"
-    ],
-    "properties": {
-      "current": {
-        "type": "string"
-      },
-      "recovery": {
-        "type": "string",
-        "enum": [
-          "update_suite",
-          "rebuild"
-        ]
-      },
-      "required": {
-        "type": "string"
       }
     },
     "additionalProperties": false
@@ -12651,29 +12600,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               }
             },
             "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "generation_outdated"
-                ]
-              },
-              "value": {
-                "type": "string",
-                "enum": [
-                  "manifest",
-                  "inventory"
-                ]
-              }
-            },
-            "additionalProperties": false
           }
         ]
       },
@@ -13297,9 +13223,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "run_id": {
         "type": "string"
       },
-      "runtime_update": {
-        "$ref": "#/$defs/SuiteRuntimeUpdate"
-      },
       "startup_failure": {
         "$ref": "#/$defs/VerificationStartupFailure"
       },
@@ -13417,9 +13340,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "execution_failed",
           "interrupted"
         ]
-      },
-      "runtime_update": {
-        "$ref": "#/$defs/SuiteRuntimeUpdate"
       },
       "stage": {
         "type": "string",
@@ -14504,7 +14424,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "wait_for_baseline",
           "fix_tests",
           "prepare_dependency_update",
-          "prepare_generation_update",
           "send_request"
         ]
       },

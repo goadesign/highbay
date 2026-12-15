@@ -149,9 +149,6 @@ func (c *ControlPlane) startupTargetForUpdate(
 	if err != nil {
 		return build, record, ready, genhighbay.MakeUnavailable(fmt.Errorf("read committed startup inputs: %w", err))
 	}
-	if ready.requiresRebuild {
-		return build, record, ready, genhighbay.MakeConflict(errSuiteRebuildRequired)
-	}
 	return build, record, ready, nil
 }
 

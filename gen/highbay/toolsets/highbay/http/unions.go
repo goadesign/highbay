@@ -5885,10 +5885,9 @@ func (u *QuestionSubject) UnmarshalJSON(data []byte) error {
 
 // RepairReason holds exactly one of its branch values.
 type RepairReason struct {
-	kind               RepairReasonKind
-	failedBaseline     *BaselineCheckTransport
-	dependencyFloor    *DependencyFloorBlockTransport
-	generationOutdated GenerationUpdateCauseTransport
+	kind            RepairReasonKind
+	failedBaseline  *BaselineCheckTransport
+	dependencyFloor *DependencyFloorBlockTransport
 }
 
 // RepairReasonKind records which RepairReason branch is selected.
@@ -5899,8 +5898,6 @@ const (
 	RepairReasonKindFailedBaseline RepairReasonKind = "failed_baseline"
 	// RepairReasonKindDependencyFloor identifies the dependency_floor branch.
 	RepairReasonKindDependencyFloor RepairReasonKind = "dependency_floor"
-	// RepairReasonKindGenerationOutdated identifies the generation_outdated branch.
-	RepairReasonKindGenerationOutdated RepairReasonKind = "generation_outdated"
 )
 
 // Kind returns the selected branch.
@@ -5956,30 +5953,6 @@ func (u *RepairReason) SetDependencyFloor(v *DependencyFloorBlockTransport) {
 	}
 }
 
-// NewRepairReasonGenerationOutdated constructs RepairReason with the generation_outdated branch set.
-func NewRepairReasonGenerationOutdated(v GenerationUpdateCauseTransport) RepairReason {
-	return RepairReason{
-		kind:               RepairReasonKindGenerationOutdated,
-		generationOutdated: v,
-	}
-}
-
-// AsGenerationOutdated returns the value when the generation_outdated branch is selected.
-func (u RepairReason) AsGenerationOutdated() (_ GenerationUpdateCauseTransport, ok bool) {
-	if u.kind != RepairReasonKindGenerationOutdated {
-		return
-	}
-	return u.generationOutdated, true
-}
-
-// SetGenerationOutdated selects the generation_outdated branch and stores v.
-func (u *RepairReason) SetGenerationOutdated(v GenerationUpdateCauseTransport) {
-	*u = RepairReason{
-		kind:               RepairReasonKindGenerationOutdated,
-		generationOutdated: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u RepairReason) Validate() error {
 	_, err := u.Value()
@@ -5994,7 +5967,6 @@ func (u RepairReason) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepairReasonKindFailedBaseline),
 			string(RepairReasonKindDependencyFloor),
-			string(RepairReasonKindGenerationOutdated),
 		})
 	case RepairReasonKindFailedBaseline:
 		if u.failedBaseline == nil {
@@ -6006,13 +5978,10 @@ func (u RepairReason) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepairReason")
 		}
 		return u.dependencyFloor, nil
-	case RepairReasonKindGenerationOutdated:
-		return u.generationOutdated, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepairReasonKindFailedBaseline),
 			string(RepairReasonKindDependencyFloor),
-			string(RepairReasonKindGenerationOutdated),
 		})
 	}
 }
@@ -6060,12 +6029,6 @@ func (u *RepairReason) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetDependencyFloor(v)
-	case string(RepairReasonKindGenerationOutdated):
-		var v GenerationUpdateCauseTransport
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetGenerationOutdated(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "RepairReason")
@@ -6073,7 +6036,6 @@ func (u *RepairReason) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepairReasonKindFailedBaseline),
 			string(RepairReasonKindDependencyFloor),
-			string(RepairReasonKindGenerationOutdated),
 		})
 	}
 	return nil

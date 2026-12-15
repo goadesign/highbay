@@ -1,7 +1,6 @@
 //go:build browser && (darwin || linux)
 
-// This test renders service placement and recovery from an older generation
-// record in the real proposal views.
+// This test renders unresolved and reserved service placements in the real proposal views.
 package controlplane
 
 import (
@@ -68,15 +67,6 @@ func TestViewsPageShowsServicePlacementInARealBrowser(t *testing.T) {
 	reserved.NewServiceCode = []string{"receipts", key}
 	placed := propose("placement-reserved", reserved)
 
-	outdated := propose("placement-outdated", baseStudioSystemEval())
-	ws, dev, ino := cp.currentWorkspaceTarget()
-	cp.storyRefreshMu.Lock()
-	refresh := cp.storyRefreshes[storyRefreshKey{owner: pageOwner, workspaceDir: ws, workspaceDev: dev, workspaceIno: ino}]
-	refresh.state = storyRefreshStateFailed
-	refresh.diagnostic = storyRefreshDiagnostic(importguard.ErrServiceLocationsMissing, 0, false)
-	refresh.generationOutdated = true
-	cp.storyRefreshMu.Unlock()
-
 	devtools, stop := startMilestoneBrowser(t)
 	defer stop()
 	ps := startPageServer(t, cp)
@@ -85,7 +75,6 @@ func TestViewsPageShowsServicePlacementInARealBrowser(t *testing.T) {
 		"service_placement": true, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 		"choosing_url": "?change=" + unresolved.ChangeID + "&revision=" + unresolved.RequestRevision,
 		"reserved_url": "?change=" + placed.ChangeID + "&revision=" + placed.RequestRevision,
-		"outdated_url": "?change=" + outdated.ChangeID + "&revision=" + outdated.RequestRevision,
 	})
 	require.NoError(t, err)
 	input := filepath.Join(t.TempDir(), "placement.json")

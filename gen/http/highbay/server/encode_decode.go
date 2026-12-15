@@ -14207,9 +14207,6 @@ func marshalHighbayVerificationNotCompletedToVerificationNotCompletedResponseBod
 	if v.StartupFailure != nil {
 		res.StartupFailure = marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody(v.StartupFailure)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -14223,19 +14220,6 @@ func marshalHighbayVerificationStartupFailureToVerificationStartupFailureRespons
 		ResourceKind:  v.ResourceKind,
 		Cause:         v.Cause,
 		ScenarioTotal: v.ScenarioTotal,
-	}
-
-	return res
-}
-
-// marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody builds a
-// value of type *SuiteRuntimeUpdateResponseBody from a value of type
-// *highbay.SuiteRuntimeUpdate.
-func marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(v *highbay.SuiteRuntimeUpdate) *SuiteRuntimeUpdateResponseBody {
-	res := &SuiteRuntimeUpdateResponseBody{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: v.Recovery,
 	}
 
 	return res
@@ -15930,9 +15914,6 @@ func marshalHighbayBuildTargetProgressToBuildTargetProgressResponseBody(v *highb
 	if v.Verification != nil {
 		res.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(v.Verification)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(v.RuntimeUpdate)
-	}
 	if v.ServiceStartup != nil {
 		res.ServiceStartup = marshalHighbayServiceStartupStatusToServiceStartupStatusResponseBody(v.ServiceStartup)
 	}
@@ -16225,9 +16206,6 @@ func marshalHighbayVerificationAttemptToVerificationAttemptResponseBody(v *highb
 	}
 	if v.StartupFailure != nil {
 		res.StartupFailure = marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody(v.StartupFailure)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(v.RuntimeUpdate)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue VerificationProgressResponseBody
@@ -16741,10 +16719,6 @@ func marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v *hig
 		commit := string(*v.Commit)
 		res.Commit = &commit
 	}
-	if v.GenerationUpdate != nil {
-		generationUpdate := string(*v.GenerationUpdate)
-		res.GenerationUpdate = &generationUpdate
-	}
 	if v.MainPackages != nil {
 		res.MainPackages = make([]string, len(v.MainPackages))
 		for i, val := range v.MainPackages {
@@ -16889,13 +16863,6 @@ func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *Te
 			}
 			u := res.Reason
 			u.SetDependencyFloor((*DependencyFloorBlockResponseBody)(obj))
-			res.Reason = u
-		case "generation_outdated":
-			actual, _ := v.Reason.AsGenerationOutdated()
-			obj := string(actual)
-
-			u := res.Reason
-			u.SetGenerationOutdated((string)(obj))
 			res.Reason = u
 		}
 	}
@@ -18421,9 +18388,6 @@ func marshalHighbayServiceStartupAssignmentToServiceStartupAssignmentResponseBod
 			res.Commands[tk] = tv
 		}
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -18529,9 +18493,6 @@ func marshalHighbayTestWriterAssignmentToTestWriterAssignmentResponseBody(v *hig
 		}
 	} else {
 		res.CoverageStatements = []*TestCoverageStatementResponseBody{}
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = marshalHighbaySuiteRuntimeUpdateToSuiteRuntimeUpdateResponseBody(v.RuntimeUpdate)
 	}
 
 	return res

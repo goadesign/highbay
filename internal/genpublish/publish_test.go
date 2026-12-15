@@ -23,7 +23,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/stale/old.go": "old\n", "gen/orders/service.go": "old\n",
 		"gen/NOTES.md": "mine\n", "gen/goa.json": "{\"goa_version\": \"test\"}\n",
-		quickstartGuide: legacyTitle + "\nThis guide describes the project. " + legacyOwner + " the guide is regenerated.\n",
+		quickstartGuide: goaAgentTitle + "\n" + goaAgentGuide + "\n",
 	})
 	generated := maps.Clone(generatedFiles)
 	generated[quickstartGuide] = []byte("new guide\n")
@@ -49,7 +49,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 func TestPublishRejectsInvalidOutputBeforeWriting(t *testing.T) {
 	for _, name := range []string{
 		"go.mod", "go.sum", "outside.go", "../escape.go", "/gen/a.go", "gen",
-		"gen/", "gen/../a.go", "gen/a/../b.go", "gen//a.go", "gen/a\x00.go", LegacyManifestArchivePath,
+		"gen/", "gen/../a.go", "gen/a/../b.go", "gen//a.go", "gen/a\x00.go",
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir, root := moduleRoot(t)
@@ -70,31 +70,27 @@ func TestPublishRejectsInvalidOutputBeforeWriting(t *testing.T) {
 	}
 }
 
-// TestPublishKeepsAnOlderManifestEditedDuringExchange protects bytes written
-// by another editor after the upgrade prepared its archive.
-func TestPublishKeepsAnOlderManifestEditedDuringExchange(t *testing.T) {
-	dir, root := moduleRoot(t)
-	const original = "[\"diagram/design.json\"]\n"
-	const edited = "[\"diagram/design.json\",\"AGENTS_QUICKSTART.md\"]\n"
-	layout(t, dir, map[string]string{ManifestPath: original})
-	_, _, upgrade, err := GenerationServiceOwnership(root)
-	require.NoError(t, err)
-	require.NotNil(t, upgrade)
-	exchangeNames = func(sourceFD int, source string, targetFD int, target string) error {
-		if err := root.WriteFile(ManifestPath, []byte(edited), 0o644); err != nil {
-			return err
-		}
-		return defaultExchangeNames(sourceFD, source, targetFD, target)
+// TestPublishRejectsInvalidManifestBeforeWriting protects the existing tree
+// when a record is not a file map or cannot prove command ownership.
+func TestPublishRejectsInvalidManifestBeforeWriting(t *testing.T) {
+	for _, test := range []struct {
+		name, record, content, message string
+	}{
+		{"array instead of file map", ManifestPath, `[]`, "cannot unmarshal array"},
+		{"published command without digest", ManifestPath, `{"services/orders/cmd/orders/main.go":""}`, "invalid command digest"},
+		{"pending command without digest", PendingManifestPath, `{"services/orders/dependencies_gen.go":""}`, "invalid command digest"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir, root := moduleRoot(t)
+			before := map[string]string{"gen/orders/service.go": "old\n", test.record: test.content}
+			layout(t, dir, before)
+
+			result, err := Publish(t.Context(), root, generatedFiles)
+			assert.ErrorContains(t, err, test.message)
+			assert.Empty(t, result.WrittenFiles)
+			assert.Equal(t, before, files(t, dir, "."))
+		})
 	}
-	t.Cleanup(func() { exchangeNames = defaultExchangeNames })
-	result, err := upgrade.Publish(t.Context(), root, generatedFiles)
-	require.ErrorContains(t, err, "kept the previous gen/")
-	assert.Equal(t, LegacyManifestArchivePath, result.ArchivedManifest)
-	left := leftoverStages(root)
-	require.Len(t, left, 1)
-	retained := files(t, dir, ".")
-	assert.Equal(t, original, retained[LegacyManifestArchivePath])
-	assert.Equal(t, edited, retained[filepath.ToSlash(filepath.Join(left[0], ManifestPath))])
 }
 
 // TestPublishCancellationLeavesGenUntouched checks that cancellation prevents
@@ -446,7 +442,7 @@ func TestPublishFinishesPruningServiceComposition(t *testing.T) {
 	})
 	require.NoError(t, err)
 	next := map[string][]byte{"gen/orders/service.go": []byte("package orders\n")}
-	side, err := planSidePublication(root, next, nil)
+	side, err := planSidePublication(root, next)
 	require.NoError(t, err)
 	require.NoError(t, side.prepare(root))
 	require.NoError(t, root.Remove(ManifestPath))
@@ -467,7 +463,7 @@ func TestPublishFinishesInitialServiceComposition(t *testing.T) {
 		main:         []byte("package main\nfunc main() {}\n"),
 		dependencies: []byte("package worker\ntype Dependencies struct{}\n"),
 	}
-	side, err := planSidePublication(root, generated, nil)
+	side, err := planSidePublication(root, generated)
 	require.NoError(t, err)
 	require.NoError(t, side.prepare(root))
 	require.NoError(t, root.MkdirAll("gen", 0o700))

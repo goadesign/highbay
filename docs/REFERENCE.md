@@ -1243,15 +1243,11 @@ or `unavailable` (`503`) during shutdown.
 
 `POST /workspace/adoption/repairs`, the browser user. Input is the current
 committed `commit`. The server derives the reason from the Go-selected
-dependency versions, the published generation record, or the saved failing
-baseline at that commit. It binds the current local branch and commit, then
-prepares an isolated worktree and repair branch under private project state.
-For an older generation record, the server requires an exact Highbay module
-version before creating the worktree. It regenerates and checks its own commit.
-For dependency and baseline repairs, it starts a worker with a credential
-scoped to that attempt. Returns
+dependency versions or the saved failing baseline at that commit. It binds
+the current local branch and commit, prepares an isolated worktree and repair
+branch, and starts a worker with a credential scoped to that attempt. Returns
 `TestRepair` (`202 Accepted`) with `repair_id`, `base_commit`, `target_branch`,
-`reason` (`dependency_floor`, `generation_outdated`, or `failed_baseline`), `state`,
+`reason` (`dependency_floor` or `failed_baseline`), `state`,
 `worker_action` (`none`, `resume`, or `retry`), optional `message`,
 optional `candidate`, and server-computed `approval` (`available` or
 `unavailable` with `reason`). Repeating `start_test_repair` for the same
@@ -1265,16 +1261,12 @@ losing checked evidence. Returns `conflict` (`409`),
 is `repair_id` and the exact reviewed `candidate_commit`. Verifies that the
 candidate passed its own tests, completed the starting commit's unmodified
 original-test proof, has a complete saved diff, and that the local branch is
-still clean at `base_commit`. A design update also needs a passing design
+still clean at `base_commit`. A dependency update also needs a passing design
 and generation check. Dependency versions must still meet the current minimum
-for a dependency update. Approval stops any repair worker, fast-forwards the
+for a dependency update. Approval stops the repair worker, fast-forwards the
 original branch (`--ff-only`) to `candidate_commit`, and records the passing
-baseline for `candidate_commit`. For an older generation record, approval
-pins the active revision from the saved Change Cards if one exists. After the
-commit lands, the server names that revision when it wakes the Architect. If
-the wake fails, the same approval can retry it against the already applied
-commit. The server removes the isolated worktree and repair branch when the
-operation completes. Returns
+baseline for `candidate_commit`. The server removes the isolated worktree
+and repair branch when the operation completes. Returns
 `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict`
 (`409`), `unprocessable` (`422`), or `unavailable` (`503`).
 

@@ -89,7 +89,6 @@ type testWriterWorkSnapshot struct {
 	kind                genhighbay.TestWriterWorkKind
 	cycle               testerCycleSnapshot
 	startup             *genhighbay.ServiceStartupAssignment
-	runtimeUpdate       *genhighbay.SuiteRuntimeUpdate
 	replacementChangeID string
 	replacementRevision string
 	waitingReason       string
@@ -289,10 +288,9 @@ func (c *ControlPlane) testWriterWorkAt(
 		return testWork, nil
 	}
 	ready, err := c.verificationReadinessAt(ctx, workspace, *build, build.AssembledCommit, state.Startup)
-	if err != nil || ready.requiresRebuild {
+	if err != nil {
 		return testWork, err
 	}
-	testWork.runtimeUpdate = suiteRuntimeUpdateResult(ready.runtimeUpdate, false)
 	if len(ready.inputs.commands) == 0 || ready.approved != nil || ready.pending != nil {
 		return testWork, nil
 	}
@@ -301,7 +299,7 @@ func (c *ControlPlane) testWriterWorkAt(
 		startup: &genhighbay.ServiceStartupAssignment{
 			TargetID: genhighbay.BuildTargetID(ready.inputs.targetID), Repository: ready.inputs.repo,
 			SourceCommit: ready.inputs.sourceCommit, ModuleDirectory: cleanPrefixDir(ready.inputs.prefix),
-			Commands: ready.inputs.commands, RuntimeUpdate: testWork.runtimeUpdate,
+			Commands: ready.inputs.commands,
 		},
 	}, nil
 }
@@ -436,9 +434,6 @@ func (c *ControlPlane) serveTestWriterWork(
 					continue
 				}
 				return nil, err
-			}
-			if read.work.carriesAssignment() {
-				read.assignment.RuntimeUpdate = snap.runtimeUpdate
 			}
 			return read.work.outcome(read.assignment), nil
 		}

@@ -270,7 +270,7 @@ func computeStudioAgreementReadiness(
 	case evalFailed:
 		msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
 		for _, d := range allDiagnostics {
-			if d != nil && (d.Code == "compile_error" || d.Code == "generation_outdated") && d.Message != "" {
+			if d != nil && d.Code == "compile_error" && d.Message != "" {
 				msg = fmt.Sprintf("system design evaluation failed: %s", d.Message)
 				break
 			}

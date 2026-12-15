@@ -215,12 +215,6 @@ func (c *ControlPlane) resumeSavedBuildSetup() error {
 	if err != nil || !found {
 		return err
 	}
-	if saved.TargetSetup.State == "ready" && !saved.Paused {
-		saved, err = c.queueServiceLocationRebuild(saved)
-		if err != nil {
-			return err
-		}
-	}
 	if saved.TargetSetup.State != "preparing" {
 		c.scheduleAutoVerification()
 		return nil
@@ -241,42 +235,6 @@ func (c *ControlPlane) resumeSavedBuildSetup() error {
 		go c.resumeSavedInitialTarget(accepted, finish, saved)
 	}
 	return nil
-}
-
-// queueServiceLocationRebuild prepares a replacement for a published base
-// whose inventory cannot name service locations. The previous base and its
-// working copies stay available while the same saved inputs are rebuilt.
-func (c *ControlPlane) queueServiceLocationRebuild(saved buildFile) (buildFile, error) {
-	ctx, cancel := context.WithTimeout(c.serverCtx, layoutReadTimeout)
-	defer cancel()
-	repo, prefix, err := resolveStarterRepo(ctx, c.activeWorkspaceDir)
-	if err != nil || !buildNeedsServiceLocations(ctx, repo, prefix, saved) {
-		return saved, nil
-	}
-	// Startup owns this transition before any requests can change the target.
-	next, err := buildFromSameInputs(saved)
-	if err != nil {
-		return buildFile{}, err
-	}
-	return next, c.cards.saveOpenBuild(next)
-}
-
-// buildFromSameInputs prepares a new generation with the exact agreements
-// and project commit the user already accepted. The caller saves it once.
-func buildFromSameInputs(saved buildFile) (buildFile, error) {
-	target := *saved.newestAcceptedTarget()
-	id, err := newStudioAttemptID()
-	if err != nil {
-		return buildFile{}, err
-	}
-	predecessor := target.ID
-	target.ID = id
-	target.Cause = buildTargetRebuild
-	saved.PendingTargets = append(saved.PendingTargets, buildTargetTransition{
-		buildTarget: target, PredecessorID: predecessor,
-	})
-	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
-	return saved, nil
 }
 
 // resumeSavedWorkerStart finishes launching workers for an already-published

@@ -2731,9 +2731,6 @@ type AddToBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2768,9 +2765,6 @@ type PauseBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2805,9 +2799,6 @@ type ResumeBuildResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2842,9 +2833,6 @@ type FinishBuildSetupResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2879,9 +2867,6 @@ type StartBuildWorkersResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -2916,9 +2901,6 @@ type CheckBuildWorkingCopyResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -3081,9 +3063,6 @@ type RebuildFromScratchResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -3181,9 +3160,6 @@ type RunChecksAgainResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -3294,9 +3270,6 @@ type GetStudioSnapshotResponseBody struct {
 	// Selected module versions that prevent Current design from being evaluated at
 	// head_commit.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
-	// Older generation record at head_commit that prevents Highbay from evaluating
-	// the design.
-	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 	// Latest system design evaluation state.
 	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
 	// True when the latest draft evaluation failed and the canvas retains the last
@@ -13070,9 +13043,6 @@ type VerificationNotCompletedResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// The approved resource that could not start, returned when stage is startup.
 	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
-	// The generated test program needs an updated Highbay runtime, returned when
-	// stage is describe.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 }
 
 // VerificationStartupFailureResponseBody is used to define fields on response
@@ -13086,18 +13056,6 @@ type VerificationStartupFailureResponseBody struct {
 	Cause *string `form:"cause,omitempty" json:"cause,omitempty" xml:"cause,omitempty"`
 	// Number of scenarios declared by this run's suite before startup stopped.
 	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
-}
-
-// SuiteRuntimeUpdateResponseBody is used to define fields on response body
-// types.
-type SuiteRuntimeUpdateResponseBody struct {
-	// The version the suite uses, when it reported an exact module version.
-	Current *string `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
-	// The running Highbay module version, when it is a published build.
-	Required *string `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
-	// Whether the Tester updates the assignment or the owner rebuilds a target
-	// with no Tester.
-	Recovery *string `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
 }
 
 // VerificationRunResponseBody is used to define fields on response body types.
@@ -13989,9 +13947,6 @@ type BuildTargetProgressResponseBody struct {
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Saved verification attempts when this target has been checked.
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Recovery for a test suite that must update its runtime before this target
-	// can verify.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Startup for project-owned commands after Highbay publishes their locations.
 	// A target with only Highbay-generated commands has no review.
 	ServiceStartup *ServiceStartupStatusResponseBody `form:"service_startup,omitempty" json:"service_startup,omitempty" xml:"service_startup,omitempty"`
@@ -14128,8 +14083,6 @@ type VerificationAttemptResponseBody struct {
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
 	StartupFailure *VerificationStartupFailureResponseBody `form:"startup_failure,omitempty" json:"startup_failure,omitempty" xml:"startup_failure,omitempty"`
-	// The Tester must update the Highbay runtime and report the same suite again.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -14348,9 +14301,6 @@ type RepositoryInspectionResponseBody struct {
 	// Selected versions that block design evaluation, when a committed Go module
 	// has them.
 	DependencyFloorBlock *DependencyFloorBlockResponseBody `form:"dependency_floor_block,omitempty" json:"dependency_floor_block,omitempty" xml:"dependency_floor_block,omitempty"`
-	// Older generation record that blocks design evaluation after dependency
-	// requirements are met.
-	GenerationUpdate *string `form:"generation_update,omitempty" json:"generation_update,omitempty" xml:"generation_update,omitempty"`
 }
 
 // RepositoryFindingResponseBody is used to define fields on response body
@@ -15280,9 +15230,6 @@ type ServiceStartupAssignmentResponseBody struct {
 	// Command package locations relative to the Go module, keyed by service key. A
 	// reserved package can be part of the task before the Builder creates it.
 	Commands map[string]string `form:"commands,omitempty" json:"commands,omitempty" xml:"commands,omitempty"`
-	// The version change the Tester must make to eval/go.mod after submitting the
-	// startup proposal.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 }
 
 // TestWriterAssignedResponseBody is used to define fields on response body
@@ -15344,8 +15291,6 @@ type TestWriterAssignmentResponseBody struct {
 	// findings or a check that could not run; empty before any report or when none
 	// were stated.
 	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements,omitempty" json:"coverage_statements,omitempty" xml:"coverage_statements,omitempty"`
-	// The version change to apply in eval/go.mod before reporting the tests.
-	RuntimeUpdate *SuiteRuntimeUpdateResponseBody `form:"runtime_update,omitempty" json:"runtime_update,omitempty" xml:"runtime_update,omitempty"`
 }
 
 // TestWriterReportedResponseBody is used to define fields on response body
@@ -25312,10 +25257,9 @@ func (u *RepairApprovalResponseBody) UnmarshalJSON(data []byte) error {
 
 // RepairReasonResponseBody holds exactly one of its branch values.
 type RepairReasonResponseBody struct {
-	kind               RepairReasonResponseBodyKind
-	failedBaseline     *BaselineCheckResponseBody
-	dependencyFloor    *DependencyFloorBlockResponseBody
-	generationOutdated string
+	kind            RepairReasonResponseBodyKind
+	failedBaseline  *BaselineCheckResponseBody
+	dependencyFloor *DependencyFloorBlockResponseBody
 }
 
 // RepairReasonResponseBodyKind records which RepairReasonResponseBody branch is selected.
@@ -25326,8 +25270,6 @@ const (
 	RepairReasonResponseBodyKindFailedBaseline RepairReasonResponseBodyKind = "failed_baseline"
 	// RepairReasonResponseBodyKindDependencyFloor identifies the dependency_floor branch.
 	RepairReasonResponseBodyKindDependencyFloor RepairReasonResponseBodyKind = "dependency_floor"
-	// RepairReasonResponseBodyKindGenerationOutdated identifies the generation_outdated branch.
-	RepairReasonResponseBodyKindGenerationOutdated RepairReasonResponseBodyKind = "generation_outdated"
 )
 
 // Kind returns the selected branch.
@@ -25383,30 +25325,6 @@ func (u *RepairReasonResponseBody) SetDependencyFloor(v *DependencyFloorBlockRes
 	}
 }
 
-// NewRepairReasonResponseBodyGenerationOutdated constructs RepairReasonResponseBody with the generation_outdated branch set.
-func NewRepairReasonResponseBodyGenerationOutdated(v string) RepairReasonResponseBody {
-	return RepairReasonResponseBody{
-		kind:               RepairReasonResponseBodyKindGenerationOutdated,
-		generationOutdated: v,
-	}
-}
-
-// AsGenerationOutdated returns the value when the generation_outdated branch is selected.
-func (u RepairReasonResponseBody) AsGenerationOutdated() (_ string, ok bool) {
-	if u.kind != RepairReasonResponseBodyKindGenerationOutdated {
-		return
-	}
-	return u.generationOutdated, true
-}
-
-// SetGenerationOutdated selects the generation_outdated branch and stores v.
-func (u *RepairReasonResponseBody) SetGenerationOutdated(v string) {
-	*u = RepairReasonResponseBody{
-		kind:               RepairReasonResponseBodyKindGenerationOutdated,
-		generationOutdated: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u RepairReasonResponseBody) Validate() error {
 	_, err := u.Value()
@@ -25421,7 +25339,6 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
-			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	case RepairReasonResponseBodyKindFailedBaseline:
 		if u.failedBaseline == nil {
@@ -25433,13 +25350,10 @@ func (u RepairReasonResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "RepairReasonResponseBody")
 		}
 		return u.dependencyFloor, nil
-	case RepairReasonResponseBodyKindGenerationOutdated:
-		return u.generationOutdated, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
-			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 }
@@ -25487,12 +25401,6 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetDependencyFloor(v)
-	case string(RepairReasonResponseBodyKindGenerationOutdated):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetGenerationOutdated(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "RepairReasonResponseBody")
@@ -25500,7 +25408,6 @@ func (u *RepairReasonResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepairReasonResponseBodyKindFailedBaseline),
 			string(RepairReasonResponseBodyKindDependencyFloor),
-			string(RepairReasonResponseBodyKindGenerationOutdated),
 		})
 	}
 	return nil
@@ -38805,13 +38712,6 @@ func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *hi
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
 		v.Reason = u
-	case "generation_outdated":
-		actual, _ := body.Reason.AsGenerationOutdated()
-		obj := highbay.GenerationUpdateCause(actual)
-
-		u := v.Reason
-		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
-		v.Reason = u
 	}
 
 	return v
@@ -38945,13 +38845,6 @@ func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *high
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
 		v.Reason = u
-	case "generation_outdated":
-		actual, _ := body.Reason.AsGenerationOutdated()
-		obj := highbay.GenerationUpdateCause(actual)
-
-		u := v.Reason
-		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
-		v.Reason = u
 	}
 
 	return v
@@ -39084,13 +38977,6 @@ func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *high
 		}
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
-		v.Reason = u
-	case "generation_outdated":
-		actual, _ := body.Reason.AsGenerationOutdated()
-		obj := highbay.GenerationUpdateCause(actual)
-
-		u := v.Reason
-		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
 		v.Reason = u
 	}
 
@@ -39241,13 +39127,6 @@ func NewGetTestRepairAssignmentTestRepairAssignmentOK(body *GetTestRepairAssignm
 		}
 		u := v.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
-		v.Reason = u
-	case "generation_outdated":
-		actual, _ := body.Reason.AsGenerationOutdated()
-		obj := highbay.GenerationUpdateCause(actual)
-
-		u := v.Reason
-		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
 		v.Reason = u
 	}
 
@@ -40360,9 +40239,6 @@ func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.B
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
-	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
 	}
@@ -40644,9 +40520,6 @@ func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.B
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
-	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
 	}
@@ -40732,9 +40605,6 @@ func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay
 	}
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
-	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
 	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
@@ -40837,9 +40707,6 @@ func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
-	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
 	}
@@ -40940,9 +40807,6 @@ func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBo
 	}
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
-	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
 	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
@@ -41059,9 +40923,6 @@ func NewCheckBuildWorkingCopyBuildTargetProgressOK(body *CheckBuildWorkingCopyRe
 	}
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
-	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
 	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
@@ -41529,9 +41390,6 @@ func NewRebuildFromScratchBuildTargetProgressOK(body *RebuildFromScratchResponse
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
-	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
 	}
@@ -41877,9 +41735,6 @@ func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *h
 	}
 	if body.Verification != nil {
 		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
-	}
-	if body.RuntimeUpdate != nil {
-		v.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(body.RuntimeUpdate)
 	}
 	if body.ServiceStartup != nil {
 		v.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(body.ServiceStartup)
@@ -42311,10 +42166,6 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		SkepticStatus:       *body.SkepticStatus,
 		ComparedWith:        *body.ComparedWith,
 		BaseCommit:          body.BaseCommit,
-	}
-	if body.GenerationUpdate != nil {
-		generationUpdate := highbay.GenerationUpdateCause(*body.GenerationUpdate)
-		v.GenerationUpdate = &generationUpdate
 	}
 	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
 	for i, val := range body.BasedOn {
@@ -47881,11 +47732,6 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "generation_outdated":
-				actual, _ := body.Reason.AsGenerationOutdated()
-				if !(actual == "manifest" || actual == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
-				}
 			}
 		}
 
@@ -47974,11 +47820,6 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
-				}
-			case "generation_outdated":
-				actual, _ := body.Reason.AsGenerationOutdated()
-				if !(actual == "manifest" || actual == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
 				}
 			}
 		}
@@ -48069,11 +47910,6 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "generation_outdated":
-				actual, _ := body.Reason.AsGenerationOutdated()
-				if !(actual == "manifest" || actual == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
-				}
 			}
 		}
 
@@ -48135,11 +47971,6 @@ func ValidateGetTestRepairAssignmentResponseBody(body *GetTestRepairAssignmentRe
 					if err2 := validateDependencyFloorBlockResponseBody(actual, "body.reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
-				}
-			case "generation_outdated":
-				actual, _ := body.Reason.AsGenerationOutdated()
-				if !(actual == "manifest" || actual == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
 				}
 			}
 		}
@@ -48832,11 +48663,6 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.ServiceStartup != nil {
 		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -48910,11 +48736,6 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -48994,11 +48815,6 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.ServiceStartup != nil {
 		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -49072,11 +48888,6 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -49156,11 +48967,6 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.ServiceStartup != nil {
 		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -49234,11 +49040,6 @@ func ValidateCheckBuildWorkingCopyResponseBody(body *CheckBuildWorkingCopyRespon
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -49630,11 +49431,6 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.ServiceStartup != nil {
 		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -49858,11 +49654,6 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -50181,11 +49972,6 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, "body.dependency_floor_block"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.GenerationUpdate != nil {
-		if !(*body.GenerationUpdate == "manifest" || *body.GenerationUpdate == "inventory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", *body.GenerationUpdate, []any{"manifest", "inventory"}))
 		}
 	}
 	if body.RefreshState != nil {
@@ -66531,11 +66317,6 @@ func ValidateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	return
 }
 
@@ -66563,11 +66344,6 @@ func validateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 	}
 	if body.StartupFailure != nil {
 		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, path+".startup_failure"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -66646,54 +66422,6 @@ func validateVerificationStartupFailureResponseBody(body *VerificationStartupFai
 	if body.ScenarioTotal != nil {
 		if *body.ScenarioTotal < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".scenario_total", *body.ScenarioTotal, 0, true))
-		}
-	}
-	return
-}
-
-// ValidateSuiteRuntimeUpdateResponseBody runs the validations defined on
-// SuiteRuntimeUpdate
-func ValidateSuiteRuntimeUpdateResponseBody(body *SuiteRuntimeUpdateResponseBody) (err error) {
-	if body.Recovery == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
-	}
-	if body.Current != nil {
-		if utf8.RuneCountInString(*body.Current) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current", *body.Current, utf8.RuneCountInString(*body.Current), 1, true))
-		}
-	}
-	if body.Required != nil {
-		if utf8.RuneCountInString(*body.Required) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.required", *body.Required, utf8.RuneCountInString(*body.Required), 1, true))
-		}
-	}
-	if body.Recovery != nil {
-		if !(*body.Recovery == "update_suite" || *body.Recovery == "rebuild") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *body.Recovery, []any{"update_suite", "rebuild"}))
-		}
-	}
-	return
-}
-
-// validateSuiteRuntimeUpdateResponseBody checks SuiteRuntimeUpdate and reports
-// errors using the path supplied by its caller
-func validateSuiteRuntimeUpdateResponseBody(body *SuiteRuntimeUpdateResponseBody, path string) (err error) {
-	if body.Recovery == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", path))
-	}
-	if body.Current != nil {
-		if utf8.RuneCountInString(*body.Current) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current", *body.Current, utf8.RuneCountInString(*body.Current), 1, true))
-		}
-	}
-	if body.Required != nil {
-		if utf8.RuneCountInString(*body.Required) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".required", *body.Required, utf8.RuneCountInString(*body.Required), 1, true))
-		}
-	}
-	if body.Recovery != nil {
-		if !(*body.Recovery == "update_suite" || *body.Recovery == "rebuild") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".recovery", *body.Recovery, []any{"update_suite", "rebuild"}))
 		}
 	}
 	return
@@ -67118,8 +66846,8 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "generation_outdated" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -67155,8 +66883,8 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "generation_outdated" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "generation_outdated", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
 		}
 	}
 	if body.Line != nil {
@@ -70622,11 +70350,6 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.ServiceStartup != nil {
 		if err2 := validateServiceStartupStatusResponseBody(body.ServiceStartup, "body.service_startup"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -70700,11 +70423,6 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	}
 	if body.Verification != nil {
 		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, path+".verification"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -71356,11 +71074,6 @@ func ValidateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -71440,11 +71153,6 @@ func validateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 	}
 	if body.StartupFailure != nil {
 		if err2 := validateVerificationStartupFailureResponseBody(body.StartupFailure, path+".startup_failure"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -72471,8 +72179,8 @@ func ValidateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody) 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_generation_update" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return
@@ -72498,8 +72206,8 @@ func validateWorkspaceAdoptionResponseBody(body *WorkspaceAdoptionResponseBody, 
 		}
 	}
 	if body.NextAction != nil {
-		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "prepare_generation_update" || *body.NextAction == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+		if !(*body.NextAction == "write_request" || *body.NextAction == "resolve_findings" || *body.NextAction == "run_baseline" || *body.NextAction == "wait_for_baseline" || *body.NextAction == "fix_tests" || *body.NextAction == "prepare_dependency_update" || *body.NextAction == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_action", *body.NextAction, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return
@@ -72548,11 +72256,6 @@ func ValidateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.GenerationUpdate != nil {
-		if !(*body.GenerationUpdate == "manifest" || *body.GenerationUpdate == "inventory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.generation_update", *body.GenerationUpdate, []any{"manifest", "inventory"}))
-		}
-	}
 	return
 }
 
@@ -72597,11 +72300,6 @@ func validateRepositoryInspectionResponseBody(body *RepositoryInspectionResponse
 	if body.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, path+".dependency_floor_block"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.GenerationUpdate != nil {
-		if !(*body.GenerationUpdate == "manifest" || *body.GenerationUpdate == "inventory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".generation_update", *body.GenerationUpdate, []any{"manifest", "inventory"}))
 		}
 	}
 	return
@@ -72894,11 +72592,6 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "generation_outdated":
-				actual, _ := body.Reason.AsGenerationOutdated()
-				if !(actual == "manifest" || actual == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason.value", actual, []any{"manifest", "inventory"}))
-				}
 			}
 		}
 
@@ -72987,11 +72680,6 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 					if err2 := validateDependencyFloorBlockResponseBody(actual, path+".reason.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
-				}
-			case "generation_outdated":
-				actual, _ := body.Reason.AsGenerationOutdated()
-				if !(actual == "manifest" || actual == "inventory") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason.value", actual, []any{"manifest", "inventory"}))
 				}
 			}
 		}
@@ -74443,8 +74131,8 @@ func ValidateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_generation_update" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return
@@ -74457,8 +74145,8 @@ func validateBriefWorkspaceActionResponseBody(body *BriefWorkspaceActionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
 	}
 	if body.Action != nil {
-		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "prepare_generation_update" || *body.Action == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "prepare_generation_update", "send_request"}))
+		if !(*body.Action == "write_request" || *body.Action == "resolve_findings" || *body.Action == "run_baseline" || *body.Action == "wait_for_baseline" || *body.Action == "fix_tests" || *body.Action == "prepare_dependency_update" || *body.Action == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "prepare_dependency_update", "send_request"}))
 		}
 	}
 	return
@@ -76510,11 +76198,6 @@ func ValidateServiceStartupAssignmentResponseBody(body *ServiceStartupAssignment
 	if len(body.Commands) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.commands", body.Commands, len(body.Commands), 1, true))
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	return
 }
 
@@ -76541,11 +76224,6 @@ func validateServiceStartupAssignmentResponseBody(body *ServiceStartupAssignment
 	}
 	if len(body.Commands) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".commands", body.Commands, len(body.Commands), 1, true))
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
 	}
 	return
 }
@@ -76663,11 +76341,6 @@ func ValidateTestWriterAssignmentResponseBody(body *TestWriterAssignmentResponse
 			}
 		}
 	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, "body.runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	return
 }
 
@@ -76754,11 +76427,6 @@ func validateTestWriterAssignmentResponseBody(body *TestWriterAssignmentResponse
 			if err2 := validateTestCoverageStatementResponseBody(e, path+".coverage_statements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
-		}
-	}
-	if body.RuntimeUpdate != nil {
-		if err2 := validateSuiteRuntimeUpdateResponseBody(body.RuntimeUpdate, path+".runtime_update"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return

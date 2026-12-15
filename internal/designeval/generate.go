@@ -56,48 +56,42 @@ func (snapshot ModuleSnapshot) HasC4ServiceDesign() bool {
 // regenerates the files that owner has asked Highbay to generate.
 func (e *Evaluator) GenerateRepository(
 	ctx context.Context, root *os.Root, snapshot ModuleSnapshot,
-) (map[string][]byte, *genpublish.ManifestUpgrade, error) {
-	managed, outputs, upgrade, err := genpublish.GenerationServiceOwnership(root)
+) (map[string][]byte, error) {
+	managed, outputs, err := genpublish.ServiceOwnership(root)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if !snapshot.HasC4ServiceDesign() {
-		generated, err := e.Generate(ctx, snapshot)
-		return generated, upgrade, err
+		return e.Generate(ctx, snapshot)
 	}
 	raw, err := root.ReadFile(importguard.InventoryPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, err
+		return nil, err
 	}
 	var published map[string]importguard.ServiceLocation
 	designOnly := false
 	if err == nil {
 		inventory, err := importguard.ParseInventory(raw)
-		switch {
-		case err == nil:
-			published = inventory.Locations()
-		case errors.Is(err, importguard.ErrServiceLocationsMissing):
-			// Replace the earlier file using current packages and publication
-			// digests. The earlier format supplies no placement facts.
-		default:
-			return nil, nil, err
+		if err != nil {
+			return nil, err
 		}
-	} else if upgrade == nil {
+		published = inventory.Locations()
+	} else {
 		application, err := hasWorkingApplicationGo(root)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		designOnly = !application
 	}
 	packages, err := ReadProjectPackages(ctx, root.Name())
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	workingDir, err := filepath.Abs(root.Name())
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	generated, err := e.generateSources(ctx, snapshot, studioGeneration{
+	return e.generateSources(ctx, snapshot, studioGeneration{
 		composition:  projectComposition,
 		workingDir:   workingDir,
 		priorOutputs: outputs,
@@ -106,7 +100,6 @@ func (e *Evaluator) GenerateRepository(
 			UnpublishedDesignOnly: designOnly,
 		},
 	})
-	return generated, upgrade, err
 }
 
 // generateSources holds an evaluator slot until generation releases its staged inputs.

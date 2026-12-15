@@ -19055,9 +19055,6 @@ func unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotComple
 	if v.StartupFailure != nil {
 		res.StartupFailure = unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v.StartupFailure)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -19071,19 +19068,6 @@ func unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartup
 		ResourceKind:  *v.ResourceKind,
 		Cause:         *v.Cause,
 		ScenarioTotal: *v.ScenarioTotal,
-	}
-
-	return res
-}
-
-// unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate builds a
-// value of type *highbay.SuiteRuntimeUpdate from a value of type
-// *SuiteRuntimeUpdateResponseBody.
-func unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v *SuiteRuntimeUpdateResponseBody) *highbay.SuiteRuntimeUpdate {
-	res := &highbay.SuiteRuntimeUpdate{
-		Current:  v.Current,
-		Required: v.Required,
-		Recovery: *v.Recovery,
 	}
 
 	return res
@@ -20832,9 +20816,6 @@ func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *Bui
 	if v.Verification != nil {
 		res.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(v.Verification)
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 	if v.ServiceStartup != nil {
 		res.ServiceStartup = unmarshalServiceStartupStatusResponseBodyToHighbayServiceStartupStatus(v.ServiceStartup)
 	}
@@ -21109,9 +21090,6 @@ func unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v *Ver
 	}
 	if v.StartupFailure != nil {
 		res.StartupFailure = unmarshalVerificationStartupFailureResponseBodyToHighbayVerificationStartupFailure(v.StartupFailure)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 	if v.Progress != nil {
 		switch string(v.Progress.Kind()) {
@@ -21569,10 +21547,6 @@ func unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v *R
 		commit := highbay.RepositoryCommit(*v.Commit)
 		res.Commit = &commit
 	}
-	if v.GenerationUpdate != nil {
-		generationUpdate := highbay.GenerationUpdateCause(*v.GenerationUpdate)
-		res.GenerationUpdate = &generationUpdate
-	}
 	res.MainPackages = make([]string, len(v.MainPackages))
 	for i, val := range v.MainPackages {
 		res.MainPackages[i] = val
@@ -21702,13 +21676,6 @@ func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBod
 		}
 		u := res.Reason
 		u.SetDependencyFloor((*highbay.DependencyFloorBlock)(obj))
-		res.Reason = u
-	case "generation_outdated":
-		actual, _ := v.Reason.AsGenerationOutdated()
-		obj := highbay.GenerationUpdateCause(actual)
-
-		u := res.Reason
-		u.SetGenerationOutdated((highbay.GenerationUpdateCause)(obj))
 		res.Reason = u
 	}
 
@@ -23159,9 +23126,6 @@ func unmarshalServiceStartupAssignmentResponseBodyToHighbayServiceStartupAssignm
 		tv := val
 		res.Commands[tk] = tv
 	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
-	}
 
 	return res
 }
@@ -23235,9 +23199,6 @@ func unmarshalTestWriterAssignmentResponseBodyToHighbayTestWriterAssignment(v *T
 			continue
 		}
 		res.CoverageStatements[i] = unmarshalTestCoverageStatementResponseBodyToHighbayTestCoverageStatement(val)
-	}
-	if v.RuntimeUpdate != nil {
-		res.RuntimeUpdate = unmarshalSuiteRuntimeUpdateResponseBodyToHighbaySuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 
 	return res

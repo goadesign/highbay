@@ -222,14 +222,6 @@ func (c *ControlPlane) adoptionForDesign(
 		state.NextAction = "prepare_dependency_update"
 		return state, nil
 	}
-	generation, err := committedGenerationUpdate(ctx, insp.GitRoot, insp.ModulePrefix, string(target.Commit))
-	if err != nil {
-		return nil, err
-	}
-	if generation != nil {
-		state.Repository.GenerationUpdate = generation
-		state.NextAction = "prepare_generation_update"
-	}
 	return state, nil
 }
 

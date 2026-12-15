@@ -122,15 +122,10 @@ type (
 		Services map[string]suite.LiveService `json:"services,omitempty"`
 		// Error is why the target could not start.
 		Error string `json:"error,omitempty"`
-		// RuntimeUpdate marks an error from the suite runtime check.
-		RuntimeUpdate bool `json:"runtime_update,omitempty"`
 	}
 )
 
 const (
-	// RebuildOutdatedSuite tells the owner how to update a reused suite when
-	// the accepted build has no Tester to report it.
-	RebuildOutdatedSuite = "This Build reuses tests written for an earlier Highbay. Rebuild it so the Tester updates them."
 	// liveRequestFile, liveWorkDir and liveTmpDir are entries of a live
 	// directory.
 	liveRequestFile = "live.json"
@@ -154,9 +149,6 @@ const (
 
 // ErrLiveEnded reports a live target whose processes ended before Stop.
 var ErrLiveEnded = errors.New("live target ended")
-
-// ErrLiveSuiteRuntimeUpdate means the generated suite needs a newer runtime.
-var ErrLiveSuiteRuntimeUpdate = errors.New("live suite needs a Highbay runtime update")
 
 // LiveStartError is why a launched live target did not become ready. Summary
 // is safe to show builders. Detail is the end of the executor's log, read
@@ -418,12 +410,8 @@ func Live(
 	wait, err := verify.StartLiveSuite(ctx, req.Plan, prep, programEnv, values, suiteOutW, errLog)
 	if err != nil {
 		summary := liveSuiteSummary(req.Plan)
-		var outdated *verify.SuiteRuntimeUpdate
 		var stage *verify.StageError
-		switch {
-		case errors.As(err, &outdated):
-			summary = outdated.Error()
-		case errors.As(err, &stage) && stage.Startup != nil:
+		if errors.As(err, &stage) && stage.Startup != nil {
 			summary = stage.Summary
 		}
 		return errors.Join(reportLive(out, errLog, summary, err), suiteOutW.Close(), suiteOut.Close())
@@ -466,8 +454,6 @@ func (p *LiveProcess) AwaitReady(ctx context.Context) error {
 	select {
 	case line := <-p.lines:
 		switch {
-		case line.RuntimeUpdate:
-			return p.startError(line.Error, ErrLiveSuiteRuntimeUpdate)
 		case line.Error != "":
 			return p.startError(line.Error, nil)
 		case line.URL == "":
@@ -544,8 +530,7 @@ func (p *LiveProcess) Stop() error {
 // to errLog and ends the group, so nothing the failed step started remains.
 func reportLive(out, errLog io.Writer, summary string, err error) error {
 	fmt.Fprintln(errLog, err)
-	var update *verify.SuiteRuntimeUpdate
-	if err := json.NewEncoder(out).Encode(liveLine{Error: summary, RuntimeUpdate: errors.As(err, &update)}); err != nil {
+	if err := json.NewEncoder(out).Encode(liveLine{Error: summary}); err != nil {
 		fmt.Fprintln(errLog, err)
 	}
 	return endGroup()
@@ -631,9 +616,6 @@ func decodeLiveLine(text string) (liveLine, error) {
 			return liveLine{}, errors.New("decode live line: error line must not carry readiness fields")
 		}
 		return line, nil
-	}
-	if line.RuntimeUpdate {
-		return liveLine{}, errors.New("decode live line: runtime update must carry an error")
 	}
 	if line.URL != "" || line.Environment != "" || line.Services != nil {
 		ready, err := suite.DecodeLiveReady([]byte(text))

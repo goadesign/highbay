@@ -6,27 +6,15 @@ import (
 	"io"
 	"os/exec"
 	"syscall"
-
-	"github.com/goadesign/highbay/internal/buildversion"
 )
 
-// StartLiveSuite checks the generated runtime before launching the prepared
-// suite. The live executor owns its process group and existing ready stream.
+// StartLiveSuite launches the prepared suite. The live executor owns its
+// process group and reads readiness from out.
 func StartLiveSuite(
 	ctx context.Context, plan Plan, prep Prepared, environment []string, values map[string]string,
 	out, diagnostics io.Writer,
 ) (func() error, error) {
 	env := LiveProgramEnv(plan, environment)
-	required := buildversion.Current()
-	if plan.Tests == TestsWritten && (required != "" || plan.Startup != nil) {
-		declaration, err := prep.runner.describe(ctx, env, prep.SuiteBin)
-		if err != nil {
-			return nil, err
-		}
-		if err := checkSuiteRuntime(plan, declaration, required); err != nil {
-			return nil, err
-		}
-	}
 	launch, err := prepareLaunchInvocation(ctx, plan.Startup, prep, values)
 	if err != nil {
 		return nil, err

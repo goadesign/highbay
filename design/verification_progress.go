@@ -3,17 +3,6 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
-// SuiteRuntimeUpdate describes a generated suite that needs a newer runtime.
-var SuiteRuntimeUpdate = Type("SuiteRuntimeUpdate", func() {
-	Description("The generated test program needs an updated Highbay module before it can start the candidate. Keep the suite's scenarios and report the revised tests.")
-	Attribute("current", String, "The version the suite uses, when it reported an exact module version.", func() { MinLength(1) })
-	Attribute("required", String, "The running Highbay module version, when it is a published build.", func() { MinLength(1) })
-	Attribute("recovery", String, "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.", func() {
-		Enum("update_suite", "rebuild")
-	})
-	Required("recovery")
-})
-
 // VerificationStage names the work a verification performs, or where it stops.
 var VerificationStage = Type("VerificationStage", String, func() {
 	Description("checkout checks the request and fetches the candidate commit. build prepares the Go toolchain and builds the candidate services. compile prepares and compiles the accepted tests. describe reads the suite's declarations. startup starts the approved services and dependencies and waits for readiness. suite runs the declared scenarios against the candidate. report assembles and saves the result. supervise means the run's processes stopped before it finished.")

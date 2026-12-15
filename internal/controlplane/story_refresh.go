@@ -21,8 +21,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/genpublish"
-	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -116,9 +114,6 @@ type (
 		// diagnostic holds the safe failure or timeout message when state is
 		// storyRefreshStateFailed.
 		diagnostic string
-		// generationOutdated identifies a published record that needs a
-		// one-time update in the project folder.
-		generationOutdated bool
 		// cancel ends this operation's evaluation context when superseded.
 		cancel context.CancelFunc
 		// done is closed after runStoryRefresh stores this operation's final state.
@@ -385,7 +380,6 @@ func (c *ControlPlane) runStoryRefresh(
 		op.stories = nil
 		op.systemEval = sysEval
 		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
-		op.generationOutdated = !timedOut && needsGenerationUpgrade(err)
 		return
 	}
 	if sysEval.Outcome == designeval.OutcomeFailed {
@@ -805,23 +799,10 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 		}
 		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
 	}
-	if needsGenerationUpgrade(err) {
-		return "The committed project uses an older Highbay generation record. " +
-			"Highbay prepares a checked update for the person to review in Current design. " +
-			"Highbay wakes you once the person applies the update and tells you which draft to resume. End your turn until then."
-	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest
 	}
 	return diag
-}
-
-// needsGenerationUpgrade translates both older publication records to the
-// same one-time project action while leaving interrupted writes separate.
-func needsGenerationUpgrade(err error) bool {
-	var manifest *genpublish.ManifestWithoutDigestsError
-	return errors.Is(err, importguard.ErrServiceLocationsMissing) ||
-		errors.As(err, &manifest) && manifest.IsPublished()
 }
 
 // newStoryRefreshOpID returns a 32-character lowercase hex identifier.

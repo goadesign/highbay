@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, compileFailureRow, designUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, generationUpgradeDiagnostic, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, compileFailureRow, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -35,7 +35,7 @@ interface InspectViewProps {
   // designNotices is the design-level notice area above the tabs: typed
   // whole-design cards the host supplies (for example, a project
   // update card). It renders on every tab, Goa source and Design doc
-  // included. When designUpdateNeeded(snapshot) holds, the host has
+  // included. When the design has a dependency floor blocker, the host has
   // supplied the card that explains the failed check, and InspectView
   // suppresses its generic could-not-be-evaluated texts.
   designNotices?: React.ReactNode;
@@ -111,10 +111,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   // explainedByUpdate is true when a typed design notice already explains
   // why the design could not be evaluated; the generic failure texts stay
   // hidden so the same cause is never explained twice.
-  const explainedByUpdate = designUpdateNeeded(snapshot);
-  const upgrade = generationUpgradeDiagnostic(snapshot);
-  const upgradeText = upgrade === undefined ? null : designCheckPersonText(upgrade, snapshot);
-  const designDiagnostics = snapshot.diagnostics.filter((diagnostic) => diagnostic !== upgrade);
+  const explainedByUpdate = snapshot.dependency_floor_block !== undefined;
   // compileRow is the failed-evaluation card's compile fact, present when
   // a compile_error diagnostic carries the compile location.
   const compileRow = compileFailureRow(snapshot.diagnostics, snapshot);
@@ -169,9 +166,8 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
       {evalFailed && evaluatedTab ? (
         <section className="inspect-status surface-card" role="status" aria-label="Design checks">
           <h2>Design checks</h2>
-          {upgradeText !== null ? <p>{upgradeText}</p> :
-            explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
-          {compileRow === null || upgradeText !== null ? null : (
+          {explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
+          {compileRow === null ? null : (
             <ul><li>{checkRow(compileRow)}</li></ul>
           )}
           {hasSourceFiles || hasDesignDocs ? (
@@ -191,21 +187,16 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         </section>
       ) : (
         <>
-          {evalFailed && !explainedByUpdate && upgradeText === null ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
+          {evalFailed && !explainedByUpdate ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
           {/* The diagnostics card describes the whole design, so it shows
               above every tab's content, not only All flows: a design with
               no flows lands on Contracts, and the Agreement-blocking
               check must be visible there on first screen. */}
-          {upgradeText !== null || (!evalFailed && designDiagnostics.length > 0) ? (
+          {!evalFailed && snapshot.diagnostics.length > 0 ? (
             <div className="inspect-status surface-card">
               <h2>Design checks</h2>
-              {upgradeText === null ? null : <p>{upgradeText}</p>}
-              {!evalFailed && designDiagnostics.length > 0 ? (
-                <>
-                  <p>{designCheckLeadLine("current_design")}</p>
-                  <ul>{designCheckFactRows(designDiagnostics, snapshot).map((row, index) => <li key={index}>{checkRow(row)}</li>)}</ul>
-                </>
-              ) : null}
+              <p>{designCheckLeadLine("current_design")}</p>
+              <ul>{designCheckFactRows(snapshot.diagnostics, snapshot).map((row, index) => <li key={index}>{checkRow(row)}</li>)}</ul>
             </div>
           ) : null}
           {resolved.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={resolved} onNavigate={onNavigate}

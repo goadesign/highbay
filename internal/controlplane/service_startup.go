@@ -60,14 +60,11 @@ type (
 		binaries        map[string]string
 	}
 
-	// verificationReadiness decides whether the accepted target can proceed
-	// with its suite and then whether the project-owned commands need review.
+	// verificationReadiness records whether the project-owned commands need review.
 	verificationReadiness struct {
-		inputs          serviceStartupInputs
-		approved        *startupApproval
-		pending         *startupProposal
-		runtimeUpdate   *verify.SuiteRuntimeUpdate
-		requiresRebuild bool
+		inputs   serviceStartupInputs
+		approved *startupApproval
+		pending  *startupProposal
 	}
 )
 
@@ -110,8 +107,7 @@ func prepareServiceStartup(
 	return startupProposal{TargetID: inputs.targetID, Setup: setup, DevelopmentSources: sources}, nil
 }
 
-// runReadiness refuses a target that needs a rebuild before asking the owner
-// to review its startup. Both Verify and Try it live use this decision.
+// runReadiness holds a target until the owner approves how its services start. Both Verify and Try it live use this decision.
 func (c *ControlPlane) runReadiness(
 	ctx context.Context, workspace string, build buildFile, candidate string,
 ) (verificationReadiness, error) {
@@ -127,9 +123,6 @@ func (c *ControlPlane) runReadiness(
 	ready, err := c.verificationReadinessAt(ctx, workspace, build, candidate, record)
 	if err != nil {
 		return ready, err
-	}
-	if ready.requiresRebuild {
-		return ready, errSuiteRebuildRequired
 	}
 	if len(ready.inputs.commands) != 0 && ready.approved == nil {
 		return ready, errStartupReviewNeeded
@@ -149,8 +142,7 @@ func (ready verificationReadiness) bind(plan *verify.Plan) {
 	plan.Startup = &ready.approved.Setup
 }
 
-// verificationReadinessAt reads the suite version, published command
-// inventory, and candidate source. The Tester, owner and run admission
+// verificationReadinessAt reads the published command inventory and candidate source. The Tester, owner and run admission
 // all use this decision.
 func (c *ControlPlane) verificationReadinessAt(
 	ctx context.Context, workspace string, build buildFile, candidate string, record serviceStartupRecord,
@@ -163,15 +155,6 @@ func (c *ControlPlane) verificationReadinessAt(
 	defer cancel()
 	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
-		return ready, err
-	}
-	suiteCommit := build.writtenSuiteCommit()
-	if suiteCommit == "" {
-		suiteCommit = build.testsBaseCommit()
-	}
-	ready.runtimeUpdate, err = c.suiteRuntimeUpdateAt(ctx, repo, prefix, suiteCommit)
-	ready.requiresRebuild = ready.runtimeUpdate != nil && build.existingSuiteCommit() != ""
-	if err != nil || ready.requiresRebuild {
 		return ready, err
 	}
 	base := build.CurrentBaseCommit()

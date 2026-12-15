@@ -114,7 +114,6 @@ var RepairStartingPoint = Type("RepairStartingPoint", func() {
 		TypeName("RepairReason")
 		Attribute("failed_baseline", BaselineCheck, "Failed baseline whose original tests the repair must check.")
 		Attribute("dependency_floor", DependencyFloorBlock, "Resolved dependencies that the repair must raise before Highbay can evaluate the design.")
-		Attribute("generation_outdated", GenerationUpdateCause, "Older published generation record that Highbay will replace when it prepares the checked update.")
 	})
 	Required("reason")
 })
@@ -172,7 +171,7 @@ var TestRepairAssignment = Type("TestRepairAssignment", func() {
 // access to its own attempt.
 func testRepairMethods() {
 	Method("start_test_repair", func() {
-		Description("Start an isolated repair for failed baseline tests, incompatible dependencies, or an older generation record. Highbay observes the reason at the selected commit and prepares a separate copy.")
+		Description("Start an isolated repair for failed baseline tests or incompatible dependencies. Highbay observes the reason at the selected commit and prepares a separate copy.")
 		Payload(func() {
 			Attribute("commit", RepositoryCommit, "Current commit shown with the failed baseline or design update offer.")
 			Required("commit")
@@ -181,7 +180,7 @@ func testRepairMethods() {
 		Error("conflict", ErrorResult, "The repository changed or an attempt is already active.")
 		Error("unprocessable", ErrorResult, "The selected commit has no failed baseline or supported design update to repair.")
 		Error("unavailable", ErrorResult, "The server cannot start a repair while shutting down.")
-		Error("not_implemented", ErrorResult, "The server lacks a check runner or the exact module version needed for generation.")
+		Error("not_implemented", ErrorResult, "The server lacks a check runner.")
 		HTTP(func() {
 			POST("/workspace/adoption/repairs")
 			Response(StatusAccepted)

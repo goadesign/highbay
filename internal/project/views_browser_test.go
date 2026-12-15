@@ -57,13 +57,8 @@ type (
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`
 		DependencyUpdate bool     `json:"dependency_update,omitempty"`
-		GenerationUpdate string   `json:"generation_update,omitempty"`
-		// DriveTimeoutSeconds replaces the ordinary three-minute drive
-		// budget for this scenario only (the generation-update drive waits
-		// for automated generation and its candidate check to present).
-		DriveTimeoutSeconds int  `json:"drive_timeout_seconds,omitempty"`
-		Migration           bool `json:"migration,omitempty"`
-		Obligations         bool `json:"obligations,omitempty"`
+		Migration        bool     `json:"migration,omitempty"`
+		Obligations      bool     `json:"obligations,omitempty"`
 		// ObligationsTargets names the seeded proposals whose agreed-obligation
 		// step the scenario opens, in capture order.
 		ObligationsTargets []obligationsTargetInput `json:"obligations_targets,omitempty"`
@@ -332,8 +327,6 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
 	t.Run("baseline test repair", checkTestRepairInBrowser)
 	t.Run("dependency update", checkDependencyUpdateInBrowser)
-	t.Run("generation update", func(t *testing.T) { checkDesignUpdateInBrowser(t, "v0.4.0") })
-	t.Run("generation update requires a version", func(t *testing.T) { checkDesignUpdateInBrowser(t, "development") })
 	t.Run("migrate first adoption", checkRepositoryMigrationInBrowser)
 	t.Run("agreed obligations", checkAgreedObligationsInBrowser)
 }
@@ -1162,9 +1155,6 @@ func driveBrowser(t *testing.T, node, harness string, input browserInput) browse
 	inputPath := filepath.Join(t.TempDir(), "input.json")
 	require.NoError(t, os.WriteFile(inputPath, raw, 0o600))
 	driveBudget := 3 * time.Minute
-	if input.DriveTimeoutSeconds > 0 {
-		driveBudget = time.Duration(input.DriveTimeoutSeconds) * time.Second
-	}
 	ctx, cancel := context.WithTimeout(t.Context(), driveBudget)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, harness, inputPath)
