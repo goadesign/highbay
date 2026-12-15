@@ -278,7 +278,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		{
 			name: "tests not accepted", build: assigned, candidate: repo.candidate,
 			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
-			step: "the test writer writes the required tests and reports them finished; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
+			step: "the test writer writes the required tests and reports them finished; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
 		},
 		{
 			name: "unknown candidate commit", build: accepted, tests: repo.tests, candidate: unknown,
@@ -465,18 +465,18 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 	}{
 		{
 			name: "reported", tw: testWriterAssignment{State: testsReported, Findings: []string{}},
-			want: "reported: Highbay is checking the test writer's report; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
+			want: "reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
 		},
 		{
 			name: "needs changes", tw: testWriterAssignment{State: testsNeedChanges, Findings: []string{"refund_over_limit is missing"}, CheckedAt: time.Now()},
-			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
+			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
 		},
 		{
 			name: "could not run", tw: testWriterAssignment{
 				State: testsCouldNotRun, Findings: []string{}, Reason: "git could not write the tests branch",
 				Step: "Free disk space, then report again.", CheckedAt: time.Now(),
 			},
-			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled",
+			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
 		},
 	}
 	for _, tc := range cases {
@@ -509,7 +509,8 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 // TestTestsNotAcceptedIsWordedForEachReader verifies that verify_change and
 // approve_merge, refused for the same build in the same state, each give the
 // text written for its reader: the builder's ends with the builder's own step,
-// and the user's names the builder and instructs no agent.
+// and the user's names Highbay's automatic verification (or the user's step)
+// and instructs no agent.
 func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 	t.Parallel()
 	repo := newLayoutStoryRepo(t, filepath.Join(realTempDir(t), "repo"), refundStory("Refund over the limit waits"))
@@ -538,8 +539,8 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 		err    error
 		want   string
 	}{
-		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: when Highbay accepts the tests, retry start_live_target if you were opening a live target. Highbay starts verification automatically when the candidate is assembled"},
-		{"user", approveErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict"},
+		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"},
+		{"user", approveErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; Highbay starts verification automatically when the build is ready"},
 	} {
 		t.Run(tc.reader, func(t *testing.T) {
 			var refusal *goa.ServiceError
