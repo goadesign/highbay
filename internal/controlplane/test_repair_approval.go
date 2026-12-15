@@ -229,7 +229,7 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("the candidate is below the current dependency requirements. Check a new candidate before approving."))
 		}
 	}
-	if repair.GenerationUpdate == nil {
+	if !repair.automatedGeneration() {
 		if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 			return testRepairRecord{}, err
 		}
@@ -387,7 +387,7 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 
 // finishRepairDiscard completes the recorded discard after its check exits.
 func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepairRecord) (testRepairRecord, error) {
-	if repair.GenerationUpdate == nil {
+	if !repair.automatedGeneration() {
 		if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 			return testRepairRecord{}, err
 		}

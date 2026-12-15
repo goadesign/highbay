@@ -112,17 +112,11 @@ func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
 	return syncDir(s.dir)
 }
 
-// validateStartingPoint requires exactly one complete reason. Previously
-// saved baseline repairs already contain every field for that variant.
+// validateStartingPoint accepts a failed baseline or a design update. A single
+// design update can require both newer dependencies and a generation update.
 func (repair testRepairRecord) validateStartingPoint() error {
-	reasons := 0
-	for _, present := range []bool{repair.Baseline != nil, repair.DependencyFloor != nil, repair.GenerationUpdate != nil} {
-		if present {
-			reasons++
-		}
-	}
-	if reasons != 1 {
-		return errors.New("saved repair must have one starting reason")
+	if (repair.Baseline != nil) == (repair.DependencyFloor != nil || repair.GenerationUpdate != nil) {
+		return errors.New("saved repair must have a failed baseline or a design update")
 	}
 	if b := repair.Baseline; b != nil {
 		if !opIDPattern.MatchString(b.OpID) || b.State != "tests_failed" ||
@@ -131,10 +125,15 @@ func (repair testRepairRecord) validateStartingPoint() error {
 		}
 		return nil
 	}
+	if repair.DependencyFloor != nil {
+		if err := genhighbay.ValidateDependencyFloorBlockValue(repair.DependencyFloor); err != nil {
+			return err
+		}
+	}
 	if repair.GenerationUpdate != nil {
 		return genhighbay.ValidateGenerationUpdateCauseValue(*repair.GenerationUpdate)
 	}
-	return genhighbay.ValidateDependencyFloorBlockValue(repair.DependencyFloor)
+	return nil
 }
 
 // reason projects the validated saved variant into the shared service result.
@@ -142,10 +141,15 @@ func (repair testRepairRecord) reason() genhighbay.RepairReason {
 	if repair.Baseline != nil {
 		return genhighbay.NewRepairReasonFailedBaseline(repair.Baseline)
 	}
-	if repair.GenerationUpdate != nil {
-		return genhighbay.NewRepairReasonGenerationOutdated(*repair.GenerationUpdate)
+	if repair.DependencyFloor != nil {
+		return genhighbay.NewRepairReasonDependencyFloor(repair.DependencyFloor)
 	}
-	return genhighbay.NewRepairReasonDependencyFloor(repair.DependencyFloor)
+	return genhighbay.NewRepairReasonGenerationOutdated(*repair.GenerationUpdate)
+}
+
+// automatedGeneration leaves dependency and baseline edits with their worker.
+func (repair testRepairRecord) automatedGeneration() bool {
+	return repair.GenerationUpdate != nil && repair.DependencyFloor == nil
 }
 
 // withCandidateCheck binds both repair paths to the same checked commit and diff.

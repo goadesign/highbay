@@ -173,7 +173,7 @@ export function repairStatusSummary(repair: TestRepair): RepairStatusSummary {
         detail: `Candidate commit ${candidateShort ?? ""} was checked, but it cannot be merged onto ${repair.target_branch} right now.`,
       };
     case "merging":
-      if (repair.reason.type === "generation_outdated" && repair.message !== undefined) {
+      if (repair.approval.type === "available" && repair.message !== undefined) {
         return { badgeVariant: "warning", badgeLabel: "Update applied", detail: repair.message };
       }
       return {

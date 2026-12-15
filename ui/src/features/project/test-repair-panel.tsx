@@ -156,7 +156,7 @@ export function TestRepairPanel({
   const confirmKey = repairConfirmationKey(repair);
   const needsConfirmation = candidate !== undefined && requiresDeliberateRepairConfirmation(candidate);
   const confirmed = confirmKey !== null && confirmedKey === confirmKey;
-  const retryWake = generationUpdate && repair.state === "merging" && repair.message !== undefined;
+  const retryWake = repair.state === "merging" && repair.approval.type === "available";
   const canApproveNow = (repair.state === "ready_for_approval" || retryWake) &&
     repair.approval.type === "available" &&
     candidate !== undefined;

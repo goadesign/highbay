@@ -152,7 +152,7 @@ func (c *ControlPlane) admitTestRepair(
 	var floorErr error
 	if err == nil && insp.Class.IsGoa() && insp.ScanComplete && target.Commit == commit && commit != "" {
 		floor, floorErr = c.committedModuleFloors(ctx, insp.GitRoot, insp.ModulePrefix, string(commit))
-		if floorErr == nil && floor == nil {
+		if floorErr == nil {
 			generation, floorErr = committedGenerationUpdate(ctx, insp.GitRoot, insp.ModulePrefix, string(commit))
 		}
 	}
@@ -162,6 +162,9 @@ func (c *ControlPlane) admitTestRepair(
 	}
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return testRepairRecord{}, err
+	}
+	if floor != nil && floorErr != nil {
+		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not read the committed generation records"))
 	}
 	var baseline *genhighbay.BaselineCheck
 	if generation != nil {
@@ -257,13 +260,19 @@ func (c *ControlPlane) repositoryWorkerAction(
 // prepareTestRepair sets up this job's exact copy and registers its dedicated
 // worker. A partially started or failed launch is recoverable on Repeat Start.
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
-	if repair.GenerationUpdate != nil {
+	if repair.automatedGeneration() {
 		c.prepareGenerationRepair(ctx, repair)
 		return
 	}
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
-	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
+	var err error
+	if repair.GenerationUpdate != nil {
+		err = requireProjectGenerationVersion(c.highbayVersion, "prepare the project update again")
+	}
+	if err == nil {
+		err = repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
+	}
 	if err == nil {
 		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
 		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder, repair.reason().Kind())
@@ -392,7 +401,7 @@ func (c *ControlPlane) repairWorkerAction(
 	ctx context.Context, repair testRepairRecord,
 ) (genhighbay.RepairWorkerAction, error) {
 	action := c.repositoryWorkerAction(CallerTestRepair, repair.workerHandle(), string(repair.State))
-	if repair.GenerationUpdate != nil && repair.State == "working" && c.repositoryWork == nil && c.serverCtx.Err() == nil {
+	if repair.automatedGeneration() && repair.State == "working" && c.repositoryWork == nil && c.serverCtx.Err() == nil {
 		action = "retry"
 	}
 	if action == "none" {

@@ -122,14 +122,6 @@ func (c *ControlPlane) checkRepairDesign(
 		return result, new(err.Error())
 	}
 	defer root.Close()
-	if repair.GenerationUpdate != nil && *repair.GenerationUpdate == "manifest" {
-		previous, found, err := readGitBlob(ctx, repair.Repo, string(repair.Target.Commit), prefix+genpublish.ManifestPath)
-		archive, archiveErr := root.ReadFile(genpublish.LegacyManifestArchivePath)
-		if err != nil || !found || archiveErr != nil || !bytes.Equal(archive, previous) {
-			result.Message = "The project update must keep the original generation record."
-			return result, nil
-		}
-	}
 	files, err := designeval.ReadModuleSnapshotFromRoot(dir, root)
 	if err != nil {
 		return result, new(err.Error())
@@ -151,6 +143,14 @@ func (c *ControlPlane) checkRepairDesign(
 			result.Message = "Goa rejected examples in the candidate's design. The Architect can correct them in this update."
 		}
 		return result, &output
+	}
+	if repair.GenerationUpdate != nil && *repair.GenerationUpdate == "manifest" {
+		previous, found, err := readGitBlob(ctx, repair.Repo, string(repair.Target.Commit), prefix+genpublish.ManifestPath)
+		archive, archiveErr := root.ReadFile(genpublish.LegacyManifestArchivePath)
+		if err != nil || !found || archiveErr != nil || !bytes.Equal(archive, previous) {
+			result.Message = "The project update must keep the original generation record."
+			return result, nil
+		}
 	}
 	generated, _, err := c.evaluator.GenerateRepository(ctx, root, designeval.ModuleSnapshot{
 		Files: files, Source: designeval.SourceFromRoot(root),

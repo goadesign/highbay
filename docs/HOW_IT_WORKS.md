@@ -85,6 +85,8 @@ observed repository class, module path, commit, and any readiness findings:
   checks the project on an isolated branch. Review the diff and check results,
   then select **Approve and apply update**. Highbay applies the checked commit
   and wakes the Architect so it can continue any draft that was waiting on it.
+  If the project also needs newer dependencies, **Prepare dependency update**
+  covers both changes in one review.
 - **Baseline tests** run `GOWORK=off go test ./...` against an immutable copy of
   the observed commit inside the project server. You can select **Check baseline
   tests** before writing a request (which wakes nothing), or write your request
