@@ -193,9 +193,15 @@ func (c *ControlPlane) admitRepairApproval(
 		return testRepairRecord{}, err
 	}
 	if repair.GenerationUpdate != nil {
-		repair.WakeDraft, err = c.generationBlockedDraft(repair.Target)
+		// The checked base still has an older generation record. Its saved
+		// open draft needs the update even when no refresh has run since startup.
+		records, err := c.cards.all()
 		if err != nil {
 			return testRepairRecord{}, err
+		}
+		repair.WakeDraft = nil
+		if draft, _ := activeWorkspaceProposal(records, c.team.Owner); draft.ChangeID != "" {
+			repair.WakeDraft = &draft
 		}
 	}
 	repair.State, repair.Message = "merging", ""

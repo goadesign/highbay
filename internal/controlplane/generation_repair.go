@@ -50,43 +50,6 @@ func committedGenerationUpdate(
 	return nil, err
 }
 
-// generationBlockedDraft returns the current revision only if its current
-// draft failed on an older generation record. The caller holds workspaceMu
-// and c.mu, so no refresh or approval can replace this selection while it is saved.
-func (c *ControlPlane) generationBlockedDraft(target adoptionTarget) (*changeRevision, error) {
-	key := storyRefreshKey{
-		owner: c.team.Owner, workspaceDir: target.Directory, workspaceDev: target.Device, workspaceIno: target.Inode,
-	}
-	c.storyRefreshMu.Lock()
-	op := c.storyRefreshes[key]
-	blocked := op != nil && op.state == storyRefreshStateFailed && op.generationOutdated &&
-		op.draftRevision.ChangeID != "" && op.draftRevision.RequestRevision != ""
-	c.storyRefreshMu.Unlock()
-	if !blocked {
-		return nil, nil
-	}
-	provenance, found, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return nil, err
-	}
-	c.storyRefreshMu.Lock()
-	matched := c.storyRefreshes[key] == op && op.matchesProvenance(provenance, found)
-	revision := op.draftRevision
-	c.storyRefreshMu.Unlock()
-	if !matched {
-		return nil, nil
-	}
-	records, err := c.cards.all()
-	if err != nil {
-		return nil, err
-	}
-	current, _ := activeWorkspaceProposal(records, c.team.Owner)
-	if current != revision {
-		return nil, nil
-	}
-	return &current, nil
-}
-
 // advanceGenerationBriefs keeps first-use requests scoped to the same project
 // after Highbay itself applies a generation-only commit. The caller holds c.mu.
 func (c *ControlPlane) advanceGenerationBriefs(repair testRepairRecord) error {

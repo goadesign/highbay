@@ -58,10 +58,11 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 	team := testTeamBinding()
 	service := team.Service.(*teamServiceFixture)
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	options := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
 		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
-	})
+	}
+	cp := newControlPlane(t, options)
 	brief := briefRecord{
 		ChangeID: "change-existing-scope", Owner: team.Owner, SubmissionKey: "existing-scope",
 		Brief: "Add order lookup", Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
@@ -88,7 +89,8 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 	assert.False(t, found)
 	assert.NotContains(t, adoptionTestGit(t, repo, "worktree", "list"), testRepairFolderPrefix)
 
-	cp.highbayVersion = "v0.4.0"
+	options.HighbayVersion = "v0.4.0"
+	cp.highbayVersion = options.HighbayVersion
 	started, err := cp.StartTestRepair(user, request)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.RepairReasonKindGenerationOutdated, started.Reason.Kind())
@@ -105,17 +107,10 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 	assert.Equal(t, started.RepairID, repair.RepairID)
 	assert.Equal(t, base, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
 	card := saveProposedCardFixture(t, cp, team.Owner, "generation-blocked", "Add parcel tracking", studioCP1Analysis())
-	ws, dev, ino := cp.currentWorkspaceTarget()
-	refreshKey := storyRefreshKey{owner: team.Owner, workspaceDir: ws, workspaceDev: dev, workspaceIno: ino}
-	cp.storyRefreshMu.Lock()
-	if cp.storyRefreshes == nil {
-		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
-	}
-	cp.storyRefreshes[refreshKey] = &storyRefreshOp{
-		state: storyRefreshStateFailed, generationOutdated: true,
-		draftRevision: changeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision},
-	}
-	cp.storyRefreshMu.Unlock()
+	// Approval after a restart must find the saved proposal before any new
+	// Story refresh runs in the reopened project.
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, options)
 	wake := "wake-generation:" + string(repair.Candidate.Commit) + ":" + card.ChangeID + ":" + card.RequestRevision
 	approval := &genhighbay.ApproveTestRepairPayload{RepairID: repair.RepairID, CandidateCommit: base}
 	_, err = cp.ApproveTestRepair(user, approval)
@@ -128,11 +123,12 @@ var _ = Service("orders", func() { Method("get", func() {}) })
 	require.ErrorContains(t, err, "project update was applied")
 	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	assert.Contains(t, service.calls, wake)
-	// A restarted server has no in-memory refresh, so the retry must use the
-	// target saved before applying the checked commit.
-	cp.storyRefreshMu.Lock()
-	delete(cp.storyRefreshes, refreshKey)
-	cp.storyRefreshMu.Unlock()
+	cp.mu.RLock()
+	saved, found, err := cp.cards.loadTestRepair()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, &changeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}, saved.WakeDraft)
 	service.wakeErr = nil
 	merged, err := cp.ApproveTestRepair(user, approval)
 	require.NoError(t, err)

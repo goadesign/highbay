@@ -1264,11 +1264,12 @@ still clean at `base_commit`. A design update also needs a passing design
 and generation check. Dependency versions must still meet the current minimum
 for a dependency update. Approval stops any repair worker, fast-forwards the
 original branch (`--ff-only`) to `candidate_commit`, and records the passing
-baseline for `candidate_commit`. If the active draft was blocked by an older
-generation record, the server names its exact change and revision when it
-wakes the Architect after the commit lands. If the wake fails, the same
-approval can retry it against the already applied commit. The server removes
-the isolated worktree and repair branch when the operation completes. Returns
+baseline for `candidate_commit`. For an older generation record, approval
+pins the active revision from the saved Change Cards if one exists. After the
+commit lands, the server names that revision when it wakes the Architect. If
+the wake fails, the same approval can retry it against the already applied
+commit. The server removes the isolated worktree and repair branch when the
+operation completes. Returns
 `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict`
 (`409`), `unprocessable` (`422`), or `unavailable` (`503`).
 

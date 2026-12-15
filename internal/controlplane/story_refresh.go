@@ -111,8 +111,6 @@ type (
 		madeFrom *madeFromSnapshot
 		// revisions preserves the exact earlier designs available at this refresh.
 		revisions []draftDesignRevision
-		// draftRevision names the active saved draft when these inputs were read.
-		draftRevision changeRevision
 		// dropNote remains visible until a revision saves this generation.
 		dropNote bool
 		// diagnostic holds the safe failure or timeout message when state is
@@ -196,7 +194,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		c.workspaceMu.RUnlock()
 		return nil, err
 	}
-	revisions, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
+	order, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
 	if err != nil {
 		c.mu.RUnlock()
 		c.workspaceMu.RUnlock()
@@ -205,7 +203,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	c.storyRefreshMu.Lock()
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
-		current.draftRevision == revisions.active && slices.Equal(current.revisions, revisions.order) &&
+		slices.Equal(current.revisions, order) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
 		c.storyRefreshMu.Unlock()
@@ -235,8 +233,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		files:          files,
 		prepared:       prepared,
 		madeFrom:       &snapshot,
-		revisions:      revisions.order,
-		draftRevision:  revisions.active,
+		revisions:      order,
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
 	}

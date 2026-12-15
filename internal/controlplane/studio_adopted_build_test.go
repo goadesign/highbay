@@ -769,14 +769,6 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		assert.Contains(t, proposal.Diagnostics, &genhighbay.StudioDesignDiagnostic{
 			Code: "generation_outdated", Message: *result.Diagnostic,
 		})
-		ws, dev, ino := cp.currentWorkspaceTarget()
-		cp.workspaceMu.Lock()
-		cp.mu.RLock()
-		blocked, err := cp.generationBlockedDraft(adoptionTarget{Directory: ws, Device: dev, Inode: ino})
-		cp.mu.RUnlock()
-		cp.workspaceMu.Unlock()
-		require.NoError(t, err)
-		assert.Equal(t, &changeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}, blocked)
 
 		// The person commits the regenerated inventory while the Architect has
 		// an unsaved specification edit in the draft.

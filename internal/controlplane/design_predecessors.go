@@ -18,31 +18,23 @@ type draftDesignRevision struct {
 	InDraft bool
 }
 
-// draftRevisionInputs captures the active draft and earlier saved designs
-// at the same read that starts a Story evaluation.
-type draftRevisionInputs struct {
-	active changeRevision
-	order  []draftDesignRevision
-}
-
 // draftRevisionOrder captures the preceding saved designs alongside a draft
 // refresh. The accepted target comes first, then evaluated changes in their
 // design order. The caller holds the card lock.
 func (c *ControlPlane) draftRevisionOrder(
 	ctx context.Context, owner string, provenance madeFromRecord,
-) (draftRevisionInputs, error) {
+) ([]draftDesignRevision, error) {
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return draftRevisionInputs{}, err
+		return nil, err
 	}
 	records, unreadable, err := c.cards.scan()
 	if err != nil {
-		return draftRevisionInputs{}, err
+		return nil, err
 	}
 	if len(unreadable) != 0 {
-		return draftRevisionInputs{}, errors.New("Highbay could not read every saved design before refreshing this draft.")
+		return nil, errors.New("Highbay could not read every saved design before refreshing this draft.")
 	}
-	active, _ := activeWorkspaceProposal(records, owner)
 	var order []draftDesignRevision
 	byID := make(map[string]storedChangeCard, len(records))
 	for _, record := range records {
@@ -64,18 +56,18 @@ func (c *ControlPlane) draftRevisionOrder(
 			for _, agreement := range target.Agreements {
 				record, found := byID[agreement.ChangeID]
 				if !found {
-					return draftRevisionInputs{}, errors.New("An accepted agreement no longer has a saved Change Card.")
+					return nil, errors.New("An accepted agreement no longer has a saved Change Card.")
 				}
 				accepted, found, err := record.revisionAt(agreement.RequestRevision)
 				if err != nil {
-					return draftRevisionInputs{}, err
+					return nil, err
 				}
 				if !found {
-					return draftRevisionInputs{}, errors.New("An accepted agreement no longer has a saved design revision.")
+					return nil, errors.New("An accepted agreement no longer has a saved design revision.")
 				}
 				_, inDraft, err := c.designInDraftHistory(ctx, accepted, provenance.Start, provenance.Entries)
 				if err != nil {
-					return draftRevisionInputs{}, err
+					return nil, err
 				}
 				included[agreement.ChangeID] = struct{}{}
 				order = append(order, draftDesignRevision{Ref: changeRevision(agreement), InDraft: inDraft})
@@ -100,12 +92,12 @@ func (c *ControlPlane) draftRevisionOrder(
 		if latest.designCommit != "" && latest.systemEval != nil {
 			_, inDraft, err := c.designInDraftHistory(ctx, latest, provenance.Start, provenance.Entries)
 			if err != nil {
-				return draftRevisionInputs{}, err
+				return nil, err
 			}
 			order = append(order, draftDesignRevision{Ref: revision, InDraft: inDraft})
 		}
 	}
-	return draftRevisionInputs{active: active, order: order}, nil
+	return order, nil
 }
 
 // precedingChangeRevisions selects the prefix that the refreshed revision may
