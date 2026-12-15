@@ -494,11 +494,14 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	require.NoError(t, err)
 	secondLink, err := vp.link()
 	require.NoError(t, err)
+	replacement, err := vp.link()
+	require.NoError(t, err)
 
 	runViewsPageScript(t, node, map[string]any{
 		"origin": vp.state.Origin(),
 		"first":  firstLink,
 		"second": secondLink,
+		"fresh":  replacement,
 		"guide":  guide,
 	}, `
   // (1) Hidden-tab external update: tab hides, server updates to v0.5.0 with a
@@ -516,6 +519,17 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   hiddenTab.setHidden(false);
   await until(() => hiddenTab.$("#highbay-update-reload") && !hiddenTab.$("#highbay-update-install"), "resumed tab did not probe ui_build and replace Update & Restart with Reload");
   expect(hiddenTab.sent("GET", "/project/browser-session").length > probesBeforeShow, "resumed tab did not send GET /project/browser-session");
+  // A new link replaces the credential, but the tab still runs its original script.
+  hiddenTab.setHidden(true);
+  hiddenTab.win.location.hash = "link=" + input.fresh;
+  await until(() => hiddenTab.sent("POST", "/project/browser-session")[1]?.status === 201,
+    "the replacement sign-in did not complete");
+  const probesAfterLink = hiddenTab.sent("GET", "/project/browser-session").length;
+  hiddenTab.setHidden(false);
+  await until(() => hiddenTab.sent("GET", "/project/browser-session").slice(probesAfterLink).some(r => r.status === 200),
+    "the renewed tab did not check the browser build");
+  await new Promise((resolve) => hiddenTab.win.requestAnimationFrame(() => hiddenTab.win.requestAnimationFrame(resolve)));
+  expect(hiddenTab.$("#highbay-update-reload"), "renewing the credential hid the changed page build");
   hiddenTab.close();
 
   // The selected agent alone supplies the terminal shown in the workspace.

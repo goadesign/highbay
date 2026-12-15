@@ -123207,7 +123207,7 @@ onRetry: onRefresh
 
 var updateDeadlineMS = 3e4;
 function createSessionController(renderSignedOut, openWorkspace2) {
-let host, linkRead = 0, exchanging = !1, state = {
+let host, pageBuild, linkRead = 0, exchanging = !1, state = {
 session: null,
 status: "starting",
 signedOut: { reason: "no-link", message: "" },
@@ -123232,11 +123232,14 @@ async function request(op, payload, signal) {
 let sentSession = state.session, outcome = await send(sentSession?.session ?? null, op, payload, signal);
 return !outcome.ok && outcome.kind === "session" && state.session === sentSession && (storedValue(sessionKey) === sentSession?.session && saveStoredValue(sessionKey, null), host?.abortFollow(), state.status = "ended", host?.pauseDocumentSaves(), host?.render(), resumeFromStorage()), outcome;
 }
+function observePageBuild(session) {
+pageBuild ?? (pageBuild = session.ui_build), state.buildChanged = session.ui_build !== pageBuild;
+}
 async function probe() {
 if (state.status === "ended") return resumeFromStorage();
 if (state.session === null || state.status !== "active") return;
 let session = state.session, observed = await request("get_browser_session", {});
-!observed.ok || state.session !== session || (state.buildChanged = observed.result.ui_build !== state.session.ui_build, observed.result.version.replace(/^v/, "") === state.updateStatus?.latest_version.replace(/^v/, "") && (state.updateStatus = null), host?.render());
+!observed.ok || state.session !== session || (observePageBuild(observed.result), observed.result.version.replace(/^v/, "") === state.updateStatus?.latest_version.replace(/^v/, "") && (state.updateStatus = null), host?.render());
 }
 async function signIn(link) {
 let read = ++linkRead;
@@ -123275,7 +123278,7 @@ let read = ++linkRead, result = await send(stored, "get_browser_session", {});
 read !== linkRead || stored !== storedValue(sessionKey) || !result.ok || result.result.draft_scope !== state.session?.draft_scope || (state.replacementLinkRejected = !1, await activate(result.result, !0));
 }
 async function activate(session, freshLink) {
-state.session = session, state.status = "active", state.updateProgress = null, state.updateStatus = null, host === void 0 ? (host = openWorkspace2(session.draft_scope), freshLink && host.pauseDocumentSaves()) : host.onSessionChanged(), /^v?\d+\.\d+\.\d+$/.test(session.version) && request("get_update_status", {}).then((out) => {
+observePageBuild(session), state.session = session, state.status = "active", state.updateProgress = null, state.updateStatus = null, host === void 0 ? (host = openWorkspace2(session.draft_scope), freshLink && host.pauseDocumentSaves()) : host.onSessionChanged(), /^v?\d+\.\d+\.\d+$/.test(session.version) && request("get_update_status", {}).then((out) => {
 state.session === session && (out.ok && out.result.update_available && (state.updateStatus = out.result), host?.render());
 }), await host.refresh() && state.session === session && await host.onInitialRefreshSucceeded(), state.session === session && (host.render(), host.follow());
 }
@@ -123305,7 +123308,7 @@ for (; !controller.signal.aborted && state.status === "active"; ) {
 let result = await request("get_browser_session", {}, controller.signal);
 if (state.session !== session) return;
 if (result.ok && result.result.draft_scope === session?.draft_scope && result.result.version.replace(/^v/, "") === target.replace(/^v/, "")) {
-state.buildChanged = result.result.ui_build !== state.session?.ui_build, state.session = result.result, state.updateStatus = null, state.updateProgress = { kind: "ready", version: result.result.version }, await host.refresh();
+observePageBuild(result.result), state.session = result.result, state.updateStatus = null, state.updateProgress = { kind: "ready", version: result.result.version }, await host.refresh();
 break;
 }
 await browserPause(300, controller.signal);

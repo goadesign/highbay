@@ -25,6 +25,7 @@ export function createSessionController(
   openWorkspace: (draftScope: string) => SessionControllerHost,
 ) {
   let host: SessionControllerHost | undefined;
+  let pageBuild: string | undefined;
   let linkRead = 0;
   let exchanging = false;
   const state = {
@@ -70,13 +71,20 @@ export function createSessionController(
     return outcome;
   }
 
+  // Only reloading replaces the script running in this tab. A new credential
+  // can already refer to a different build on the server.
+  function observePageBuild(session: BrowserSession) {
+    pageBuild ??= session.ui_build;
+    state.buildChanged = session.ui_build !== pageBuild;
+  }
+
   async function probe() {
     if (state.status === "ended") return resumeFromStorage();
     if (state.session === null || state.status !== "active") return;
     const session = state.session;
     const observed = await request("get_browser_session", {});
     if (!observed.ok || state.session !== session) return;
-    state.buildChanged = observed.result.ui_build !== state.session.ui_build;
+    observePageBuild(observed.result);
     if (observed.result.version.replace(/^v/, "") === state.updateStatus?.latest_version.replace(/^v/, "")) {
       state.updateStatus = null;
     }
@@ -143,6 +151,7 @@ export function createSessionController(
   }
 
   async function activate(session: BrowserSession, freshLink: boolean) {
+    observePageBuild(session);
     state.session = session;
     state.status = "active";
     state.updateProgress = null;
@@ -210,7 +219,7 @@ export function createSessionController(
         const result = await request("get_browser_session", {}, controller.signal);
         if (state.session !== session) return;
         if (result.ok && result.result.draft_scope === session?.draft_scope && result.result.version.replace(/^v/, "") === target.replace(/^v/, "")) {
-          state.buildChanged = result.result.ui_build !== state.session?.ui_build;
+          observePageBuild(result.result);
           state.session = result.result;
           state.updateStatus = null;
           state.updateProgress = { kind: "ready", version: result.result.version };
