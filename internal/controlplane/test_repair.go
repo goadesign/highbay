@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -345,6 +346,14 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 	}
 	if repair.Message != "" {
 		result.Message = &repair.Message
+	}
+	if candidate := repair.Candidate; candidate != nil && slices.Contains(candidate.ChangedFiles, nil) {
+		// An unreadable saved entry has no path to show, and the browser's
+		// typed client cannot read one. The approval reason counts them.
+		readable := *candidate
+		readable.ChangedFiles = slices.DeleteFunc(slices.Clone(candidate.ChangedFiles),
+			func(change *genhighbay.RepairFileChange) bool { return change == nil })
+		result.Candidate = &readable
 	}
 	c.mu.RLock()
 	approvalErr := c.requireRepairApproval(ctx, repair)

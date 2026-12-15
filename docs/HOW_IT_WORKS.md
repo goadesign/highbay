@@ -119,7 +119,10 @@ observed repository class, module path, commit, and any readiness findings:
   tests yourself, commit, and select **Start designing** on the open request for
   the new commit without re-entering your words or files, or select **Have
   Highbay fix tests first** to start a dedicated repair worker in an isolated
-  branch and worktree without touching your checkout. When the repair worker
+  branch and worktree without touching your checkout. The repair may change
+  only the selected module. It can use a nested module with its own `go.mod`,
+  such as a local `replace` target, but not change it, because the selected
+  module's tests never run that module's tests. When the repair worker
   checks a candidate commit, Highbay runs the candidate's own tests and then
   runs the starting commit's unmodified tests and fixtures against the candidate
   production code. Discover shows the diff, both test results, and any changed

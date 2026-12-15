@@ -61,10 +61,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(module, "service.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
+	writeTree(t, module, map[string]string{"tools/go.mod": "module example.com/tools\n\ngo 1.27\n", "tools/tool.go": "package tools\n"})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Initial repository")
 	earlier := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt")
+	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt",
+		"backend/tools/go.mod", "backend/tools/tool.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 
@@ -346,6 +348,69 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	_, err = cp.ApproveTestRepair(user, approval)
 	require.ErrorContains(t, err, "candidate changed")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+
+	// A repair checked by an earlier build can list a separate module's file.
+	// The approval control and the action refuse it the same way, and the
+	// candidate and its diff stay until the owner discards the repair.
+	cp.mu.Lock()
+	checked, found, err := cp.cards.loadTestRepair()
+	require.NoError(t, err)
+	require.True(t, found)
+	checkedCandidate := *checked.Candidate
+	widened := checkedCandidate
+	widened.ChangedFiles = append(slices.Clone(checkedCandidate.ChangedFiles),
+		&genhighbay.RepairFileChange{Path: "tools/tool.go", Change: "modified", Category: "production"})
+	checked.Candidate = &widened
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+	const separateModule = `changes "tools/tool.go" in the separate Go module at "tools"`
+	widenedView, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	unavailable, ok := widenedView.TestRepair.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, unavailable.Reason, separateModule)
+	assert.Contains(t, unavailable.Reason, "discard it and start again")
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, separateModule)
+	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	require.NoError(t, err)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	// A saved list with an unreadable entry, or with no files, cannot land
+	// either. The page still reads the candidate and explains the refusal.
+	for _, corrupt := range []struct {
+		files  []*genhighbay.RepairFileChange
+		reason string
+	}{
+		{append(slices.Clone(checkedCandidate.ChangedFiles), nil),
+			fmt.Sprintf("cannot read 1 of the %d changed files", len(checkedCandidate.ChangedFiles)+1)},
+		{[]*genhighbay.RepairFileChange{}, "lists no changed files"},
+		// An earlier build accepted a new nested module in another letter case.
+		{append(slices.Clone(checkedCandidate.ChangedFiles),
+			&genhighbay.RepairFileChange{Path: "extra/Go.Mod", Change: "added", Category: "manifest"},
+			&genhighbay.RepairFileChange{Path: "extra/new.go", Change: "added", Category: "production"}),
+			`adds or edits the module boundary at "extra/Go.Mod"`},
+	} {
+		cp.mu.Lock()
+		saved := checkedCandidate
+		saved.ChangedFiles = corrupt.files
+		checked.Candidate = &saved
+		require.NoError(t, cp.cards.saveTestRepair(checked))
+		cp.mu.Unlock()
+		corruptView, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.NotContains(t, corruptView.TestRepair.Candidate.ChangedFiles, (*genhighbay.RepairFileChange)(nil))
+		unavailable, ok := corruptView.TestRepair.Approval.AsUnavailable()
+		require.True(t, ok)
+		assert.Contains(t, unavailable.Reason, corrupt.reason)
+		assert.Contains(t, unavailable.Reason, "discard it and start again")
+		_, err = cp.ApproveTestRepair(user, approval)
+		require.ErrorContains(t, err, corrupt.reason)
+	}
+	cp.mu.Lock()
+	checked.Candidate = &checkedCandidate
+	require.NoError(t, cp.cards.saveTestRepair(checked))
+	cp.mu.Unlock()
+
 	notes := filepath.Join(repo, "notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("untracked project notes"), 0o600))
 	merged, err := cp.ApproveTestRepair(user, approval)

@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -167,6 +168,14 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 	if original.RunID != replay.ReplaysRunID || original.ChangeID != replay.ChangeID || !reflect.DeepEqual(expected, replay.Plan) ||
 		!reflect.DeepEqual(original.StoryContext, replay.StoryContext) {
 		return genhighbay.MakeConflict(errors.New("the cleanup did not run the accepted migration Story and test suite"))
+	}
+	file, module, err := separateModulePath(ctx, migration.Repo, migration.Prefix, cleanup.Base, candidate.RetiredFiles)
+	if err != nil {
+		return err
+	}
+	if file != "" {
+		return genhighbay.MakeUnprocessable(fmt.Errorf("this cleanup deletes %q in the separate Go module at %q; "+
+			"cleanup may change only the selected module, so discard it and start again", file, module))
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package controlplane
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,9 +33,11 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod":          "module example.com/migration\n\ngo 1.27\n",
 		"cmd/old/main.go": "package main\nfunc main() {}\n",
+		"tools/go.mod":    "module example.com/tools\n\ngo 1.27\n",
+		"tools/old.go":    "package tools\n",
 	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	adoptionTestGit(t, repo, "add", "--", "go.mod", "cmd/old/main.go")
+	adoptionTestGit(t, repo, "add", "--", "go.mod", "cmd/old/main.go", "tools/go.mod", "tools/old.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Original command")
 	initial := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	writeWorkspaceFiles(t, repo, map[string]string{
@@ -238,6 +241,51 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	_, err = cp.ApproveLegacyCleanup(user, approval)
 	require.ErrorContains(t, err, "check out the migration branch")
 	adoptionTestGit(t, repo, "switch", "main")
+
+	// A cleanup checked by an earlier build can list a separate module's file.
+	// The approval control and the action refuse it the same way, and the
+	// candidate and its diff stay until the owner discards the cleanup.
+	branchBefore := adoptionTestGit(t, repo, "rev-parse", "refs/heads/main")
+	cp.mu.Lock()
+	saved, err := cp.loadMigrationFeature(feature.ChangeID)
+	require.NoError(t, err)
+	checkedCandidate := *saved.Delivery.Migration.Cleanup.Candidate
+	widened := checkedCandidate
+	widened.RetiredFiles = append(slices.Clone(checkedCandidate.RetiredFiles), "tools/old.go")
+	saved.Delivery.Migration.Cleanup.Candidate = &widened
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
+	const separateModule = `deletes "tools/old.go" in the separate Go module at "tools"`
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	unavailable, ok := workspace.Migration.Cleanup.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, unavailable.Reason, separateModule)
+	assert.Contains(t, unavailable.Reason, "discard it and start again")
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, separateModule)
+	_, err = cp.GetLegacyCleanupDiff(user, &genhighbay.GetLegacyCleanupDiffPayload{CleanupID: started.CleanupID})
+	require.NoError(t, err)
+	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	// A saved cleanup that lists no files cannot land either.
+	cp.mu.Lock()
+	empty := checkedCandidate
+	empty.RetiredFiles = []string{}
+	saved.Delivery.Migration.Cleanup.Candidate = &empty
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	unavailable, ok = workspace.Migration.Cleanup.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, unavailable.Reason, "lists no changed files; discard it and start again")
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "lists no changed files")
+	cp.mu.Lock()
+	saved.Delivery.Migration.Cleanup.Candidate = &checkedCandidate
+	require.NoError(t, cp.cards.replaceBriefManifest(saved))
+	cp.mu.Unlock()
+
 	merged, err := cp.ApproveLegacyCleanup(user, approval)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.LegacyCleanupState("merged"), merged.State)

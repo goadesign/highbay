@@ -1293,15 +1293,16 @@ as server merge.
 `POST /workspace/adoption/repairs/{repair_id}/approve`, the browser user. Input
 is `repair_id` and the exact reviewed `candidate_commit`. Verifies that the
 candidate passed its own tests, completed the starting commit's unmodified
-original-test proof, has a complete saved diff, and that the local branch is
-still clean at `base_commit`. A dependency update also needs a passing design
-and generation check. Dependency versions must still meet the current minimum
-for a dependency update. Approval stops the repair worker, fast-forwards the
-original branch (`--ff-only`) to `candidate_commit`, and records the passing
-baseline for `candidate_commit`. The server removes the isolated worktree
-and repair branch when the operation completes. Returns
-`TestRepair` (`200 OK`), or `not_found` (`404`), `conflict`
-(`409`), `unprocessable` (`422`), or `unavailable` (`503`).
+original-test proof, has a complete saved diff, changes no file of a separate
+module (a directory with its own `go.mod` at `base_commit`), and that the local
+branch is still clean at `base_commit`. A dependency update also needs a
+passing design and generation check. Dependency versions must still meet the
+current minimum for a dependency update. Approval stops the repair worker,
+fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
+records the passing baseline for `candidate_commit`. The server removes the
+isolated worktree and repair branch when the operation completes. Returns
+`TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
+`unprocessable` (`422`), or `unavailable` (`503`).
 
 #### `discard_test_repair`
 
@@ -1338,7 +1339,13 @@ diagnostic. The assignment waits while a repair preparation or check runs. Retur
 `POST /workspace/adoption/repair-assignment/check`, the authenticated
 `test_repair` worker (MCP tool and HTTP). Validates that the isolated worktree
 is clean with one commit directly on `base_commit` touching only the selected
-module and captures the full diff. For a dependency update, the server first
+module and captures the full diff. A directory with its own `go.mod` file at
+`base_commit`, such as a local `replace` target, is a separate module: the
+commit may import it but not change it, and it may not add or edit a nested
+`go.mod` or any `go.work`. A case-insensitive disk such as APFS treats
+`Go.Mod`, or an `é` written as `e` plus a combining accent, as the same name,
+so these file names and the directories leading to them match in any letter
+case and either Unicode spelling. For a dependency update, the server first
 evaluates the committed design and checks its generated contracts in the
 exported copy. The server runs candidate tests (`go test -count=1 -json
 ./...`), and when they pass runs the starting commit's unmodified `*_test.go`
@@ -1415,12 +1422,12 @@ request becomes ready to start on the landed commit. Returns
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/approve`, the browser user.
 Input is `cleanup_id` and the exact reviewed `candidate_commit`. Verifies that
-only eligible pre-migration files were deleted, both Go module tests and a
-replay of the accepted migration Story passed on `candidate_commit`, and the
-target branch is still clean at `base_commit`, then fast-forwards the branch
-and unblocks the held feature request on `candidate_commit`. Returns
-`LegacyCleanup` (`200 OK`), or `not_found` (`404`), `conflict` (`409`), or
-`unprocessable` (`422`).
+only eligible pre-migration files were deleted, none in a separate module with
+its own `go.mod`, both Go module tests and a replay of the accepted migration
+Story passed on `candidate_commit`, and the target branch is still clean at
+`base_commit`, then fast-forwards the branch and unblocks the held feature
+request on `candidate_commit`. Returns `LegacyCleanup` (`200 OK`), or
+`not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `discard_legacy_cleanup`
 
@@ -1448,10 +1455,11 @@ with the isolated module `folder`, `branch`, `starting_commit`,
 `POST /workspace/adoption/cleanup-assignment/check`, the authenticated
 `legacy_cleanup` worker (MCP tool and HTTP). Validates that the isolated
 worktree is clean with one deletion-only commit of eligible pre-migration files
-on `migration_commit`, captures the diff, runs Go module tests, and then
-replays the accepted migration Story verification run (readable by the owner
-via [`get_verification`](#get_verification) and excluded from build-run
-history). Returns `LegacyCleanupAssignment` (`202 Accepted`).
+on `migration_commit`, none in a directory with its own `go.mod`, captures the
+diff, runs Go module tests, and then replays the accepted migration Story
+verification run (readable by the owner via
+[`get_verification`](#get_verification) and excluded from build-run history).
+Returns `LegacyCleanupAssignment` (`202 Accepted`).
 
 #### `recover_brief_submission`
 
