@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // isolatedWorktree identifies one registered checkout and its private branch.
@@ -53,6 +54,16 @@ func (w isolatedWorktree) create(ctx context.Context, base string) error {
 		return err
 	}
 	return w.inspect(ctx)
+}
+
+// isolatedCheckoutFailure explains why checkout setup stopped without saving
+// diagnostics that can contain Git output or private paths. Only the attribute
+// check in create returns a merge conflict.
+func isolatedCheckoutFailure(err error) string {
+	if refusal, ok := requestErrorOwner(err).(*goa.ServiceError); ok && refusal.Name == "merge_conflict" {
+		return "Git attribute rules blocked the isolated checkout. Review .gitattributes and local Git attribute rules before retrying."
+	}
+	return "Highbay could not create the isolated checkout. Check repository access before retrying."
 }
 
 // inspect verifies the exact registered folder, branch, and

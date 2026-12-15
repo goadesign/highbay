@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,12 +66,14 @@ var _ = Service("orders", func() {
 	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/go.sum", "backend/"+file, "backend/"+attributes)
 	adoptionTestGit(t, repo, "commit", "-m", "Commit starting design")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-	team := testTeamBinding()
+	fixture := &teamServiceFixture{}
+	team := &TeamBinding{Owner: "owner", Service: fixture}
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+	options := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: module, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
 		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: 2 * time.Minute,
-	})
+	}
+	cp := newControlPlane(t, options)
 
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -96,6 +99,10 @@ var _ = Service("orders", func() {
 	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("prepare_dependency_update"), workspace.Adoption.NextAction)
 
+	// An untracked attributes file blocks the checkout. Its enclosing directory
+	// appears in Git's refusal, but the saved message must omit it.
+	blockedAttributes := "private-rule-source/.gitattributes"
+	writeWorkspaceFiles(t, repo, map[string]string{blockedAttributes: "# Local checkout rules\n"})
 	request := &genhighbay.StartTestRepairPayload{Commit: base}
 	repair, err := cp.StartTestRepair(user, request)
 	require.NoError(t, err)
@@ -103,6 +110,47 @@ var _ = Service("orders", func() {
 	require.True(t, ok)
 	assert.Equal(t, block, reason)
 	cp.work.wait(checkWork)
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, options)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.TestRepair)
+	assert.Equal(t, repair.RepairID, workspace.TestRepair.RepairID)
+	assert.Equal(t, genhighbay.TestRepairState("setup_failed"), workspace.TestRepair.State)
+	assert.Equal(t, genhighbay.RepairWorkerAction("retry"), workspace.TestRepair.WorkerAction)
+	assert.Equal(t, new("Git attribute rules blocked the isolated checkout. Review .gitattributes and local Git attribute rules before retrying."), workspace.TestRepair.Message)
+	assert.Equal(t, base, genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD")))
+	assert.Empty(t, adoptionTestGit(t, repo, "branch", "--list", "highbay/fix-"+string(repair.RepairID)))
+
+	// After removing the local blocker, retry reaches the worker. A launch
+	// diagnostic stays private even though the checkout is now available.
+	require.NoError(t, os.Remove(filepath.Join(repo, blockedAttributes)))
+	fixture.mu.Lock()
+	fixture.repairStartErr = errors.New("worker launch output contained a private setting")
+	fixture.mu.Unlock()
+	retried, err := cp.StartTestRepair(user, request)
+	require.NoError(t, err)
+	assert.Equal(t, repair.RepairID, retried.RepairID)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.TestRepair)
+	assert.Equal(t, genhighbay.TestRepairState("setup_failed"), workspace.TestRepair.State)
+	assert.Equal(t, genhighbay.RepairWorkerAction("retry"), workspace.TestRepair.WorkerAction)
+	assert.Equal(t, new("Highbay prepared the isolated checkout but could not start the coding agent. Check the agent setup before retrying."), workspace.TestRepair.Message)
+	fixture.mu.Lock()
+	fixture.repairStartErr = nil
+	fixture.mu.Unlock()
+	retried, err = cp.StartTestRepair(user, request)
+	require.NoError(t, err)
+	assert.Equal(t, repair.RepairID, retried.RepairID)
+	cp.work.wait(checkWork)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.TestRepair)
+	assert.Equal(t, genhighbay.TestRepairState("working"), workspace.TestRepair.State)
+	assert.Nil(t, workspace.TestRepair.Message)
+
 	worker := WithPrincipal(t.Context(), Principal{
 		ID: team.Owner, Kind: CallerTestRepair, CallerID: "repair-" + string(repair.RepairID[:24]),
 	})
