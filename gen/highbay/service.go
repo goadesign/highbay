@@ -6652,7 +6652,9 @@ type TeamRoleState struct {
 	// live terminal stream.
 	StateSince *string
 	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention.
+	// terminal status has no attention. Only the previous server build sends
+	// silent for a live terminal without a status report. The CLI displays that
+	// role's status as unknown.
 	Attention string
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
@@ -24821,7 +24823,9 @@ type jsonTeamRoleStateTransport struct {
 	// live terminal stream.
 	StateSince *string `json:"state_since,omitempty"`
 	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention.
+	// terminal status has no attention. Only the previous server build sends
+	// silent for a live terminal without a status report. The CLI displays that
+	// role's status as unknown.
 	Attention *string `json:"attention"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
@@ -24914,8 +24918,8 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *value.StateSince, goa.FormatDateTime))
 	}
 	if value.Attention != nil {
-		if !(*value.Attention == "none" || *value.Attention == "permission" || *value.Attention == "question" || *value.Attention == "auth" || *value.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *value.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
+		if !(*value.Attention == "none" || *value.Attention == "permission" || *value.Attention == "question" || *value.Attention == "auth" || *value.Attention == "silent" || *value.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
 		}
 	}
 	if value.Assignment != nil {
@@ -37075,8 +37079,8 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if value.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("value.state_since", *value.StateSince, goa.FormatDateTime))
 	}
-	if !(value.Attention == "none" || value.Attention == "permission" || value.Attention == "question" || value.Attention == "auth" || value.Attention == "unknown") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attention", value.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
+	if !(value.Attention == "none" || value.Attention == "permission" || value.Attention == "question" || value.Attention == "auth" || value.Attention == "silent" || value.Attention == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attention", value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
 	}
 	if !(value.Assignment == "unread" || value.Assignment == "nothing_owed" || value.Assignment == "no_work" || value.Assignment == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.assignment", value.Assignment, []any{"unread", "nothing_owed", "no_work", "unknown"}))
@@ -147566,7 +147570,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		case "attention":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Reported block kind when the role needs the user. A role with unavailable terminal status has no attention.",
+				typed[key], "Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.",
 			); err != nil {
 				return err
 			}

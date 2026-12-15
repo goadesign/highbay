@@ -658,7 +658,6 @@ var (
 		"auth":       true,
 		"permission": true,
 		"question":   true,
-		"silent":     true,
 		"unknown":    true,
 	}
 )

@@ -531,6 +531,8 @@ project or its server is stopped. It creates no project state or server.
 If a server holds the project, the command authenticates and verifies its
 project ID, directory and owner. It can read a compatible server started by
 a different build. An identity or status error is reported as an error.
+If the previous server build reports `silent` for a role, the CLI shows
+that role with `state: unknown` and `attention: none`.
 
 When running, the response includes `running: true`, `project_name`,
 `directory`, `team`, `stage`, `change_id`, `change_title`,

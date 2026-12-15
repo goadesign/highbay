@@ -13290,7 +13290,9 @@ type TeamRoleStateResponseBody struct {
 	// live terminal stream.
 	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
 	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention.
+	// terminal status has no attention. Only the previous server build sends
+	// silent for a live terminal without a status report. The CLI displays that
+	// role's status as unknown.
 	Attention string `form:"attention" json:"attention" xml:"attention"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;

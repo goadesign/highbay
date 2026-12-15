@@ -35936,7 +35936,7 @@ paths:
                                       activity_since: "1999-05-11T14:38:52Z"
                                       assignment: unread
                                       attached_client: claude
-                                      attention: permission
+                                      attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
                                         client: antigravity
@@ -36008,7 +36008,7 @@ paths:
                                       activity_since: "1999-05-11T14:38:52Z"
                                       assignment: unread
                                       attached_client: claude
-                                      attention: permission
+                                      attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
                                         client: antigravity
@@ -36080,7 +36080,7 @@ paths:
                                       activity_since: "1999-05-11T14:38:52Z"
                                       assignment: unread
                                       attached_client: claude
-                                      attention: permission
+                                      attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
                                         client: antigravity
@@ -36152,7 +36152,7 @@ paths:
                                       activity_since: "1999-05-11T14:38:52Z"
                                       assignment: unread
                                       attached_client: claude
-                                      attention: permission
+                                      attention: question
                                       channel_read_seq: 1586972001593170715
                                       choice:
                                         client: antigravity
@@ -67122,7 +67122,7 @@ components:
                           activity_since: "1999-05-11T14:38:52Z"
                           assignment: unread
                           attached_client: claude
-                          attention: permission
+                          attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
                             client: antigravity
@@ -67194,7 +67194,7 @@ components:
                           activity_since: "1999-05-11T14:38:52Z"
                           assignment: unread
                           attached_client: claude
-                          attention: permission
+                          attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
                             client: antigravity
@@ -67266,7 +67266,7 @@ components:
                           activity_since: "1999-05-11T14:38:52Z"
                           assignment: unread
                           attached_client: claude
-                          attention: permission
+                          attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
                             client: antigravity
@@ -67338,7 +67338,7 @@ components:
                           activity_since: "1999-05-11T14:38:52Z"
                           assignment: unread
                           attached_client: claude
-                          attention: permission
+                          attention: question
                           channel_read_seq: 1586972001593170715
                           choice:
                             client: antigravity
@@ -67433,7 +67433,7 @@ components:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: permission
+                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
@@ -67505,7 +67505,7 @@ components:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: permission
+                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
@@ -67577,7 +67577,7 @@ components:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: permission
+                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
@@ -67649,7 +67649,7 @@ components:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: permission
+                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
@@ -73592,13 +73592,14 @@ components:
                         - opencode
                 attention:
                     type: string
-                    description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention.
-                    example: permission
+                    description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
+                    example: question
                     enum:
                         - none
                         - permission
                         - question
                         - auth
+                        - silent
                         - unknown
                 channel_read_seq:
                     type: integer
@@ -73690,7 +73691,7 @@ components:
                 activity_since: "1999-05-11T14:38:52Z"
                 assignment: unread
                 attached_client: claude
-                attention: permission
+                attention: question
                 channel_read_seq: 1586972001593170715
                 choice:
                     client: antigravity
@@ -94221,13 +94222,14 @@ components:
                         - opencode
                 attention:
                     type: string
-                    description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention.
+                    description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
                     example: permission
                     enum:
                         - none
                         - permission
                         - question
                         - auth
+                        - silent
                         - unknown
                 availability:
                     $ref: '#/components/schemas/RoleAvailability'

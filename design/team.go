@@ -116,8 +116,8 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("state_since", String, "UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.", func() {
 		Format(FormatDateTime)
 	})
-	Attribute("attention", String, "Reported block kind when the role needs the user. A role with unavailable terminal status has no attention.", func() {
-		Enum("none", "permission", "question", "auth", "unknown")
+	Attribute("attention", String, "Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.", func() {
+		Enum("none", "permission", "question", "auth", "silent", "unknown")
 	})
 	Attribute("assignment", String, "unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).", func() {
 		Enum("unread", "nothing_owed", "no_work", "unknown")

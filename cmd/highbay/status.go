@@ -81,7 +81,17 @@ func (runtime projectRuntime) readProjectStatus(ctx context.Context) (*genprojec
 	if err != nil || client == nil {
 		return nil, err
 	}
-	return client.Status(ctx)
+	status, err := client.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The previous server build used silent for a live terminal with no report.
+	for _, role := range status.Roles {
+		if role.Attention == "silent" {
+			role.State, role.Attention = "unknown", "none"
+		}
+	}
+	return status, nil
 }
 
 // writeProjectStatus shows the management projection in a compact terminal view.

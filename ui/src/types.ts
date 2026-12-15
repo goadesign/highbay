@@ -1610,7 +1610,7 @@ export interface TeamRoleState {
   activity_since?: string;
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
   attached_client?: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
-  attention: "none" | "permission" | "question" | "auth" | "unknown";
+  attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
   availability: "running" | "connected" | "stopped" | "unknown";
   channel_read_seq?: number;
   choice?: RoleAgentChoice;
@@ -12056,6 +12056,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "permission",
           "question",
           "auth",
+          "silent",
           "unknown"
         ]
       },
