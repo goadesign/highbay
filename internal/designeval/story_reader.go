@@ -7,11 +7,7 @@
 
 package designeval
 
-import (
-	"slices"
-
-	storyexpr "github.com/goadesign/highbay/story/expr"
-)
+import storyexpr "github.com/goadesign/highbay/story/expr"
 
 type (
 	// storySummary is one evaluated Story as the evaluation program prints it;
@@ -46,13 +42,11 @@ type (
 		Title string `json:"title"`
 		// Description is the flow's optional longer explanation.
 		Description string `json:"description,omitempty"`
-		// Complete is the Story module's own verdict: a start, an outcome and
-		// no open question.
+		// Complete reports whether the Story module found a connected trigger
+		// and an outcome for the main path and every branch.
 		Complete bool `json:"complete"`
 		// Steps lists the flow's steps in declaration order.
 		Steps []storyStep `json:"steps,omitempty"`
-		// Questions lists the flow's open questions in declaration order.
-		Questions []storyQuestion `json:"questions,omitempty"`
 	}
 
 	// storyStep is one step of a flow; the host decodes it as a StoryStep.
@@ -67,28 +61,13 @@ type (
 		Description string `json:"description,omitempty"`
 		// Kind is "start", "step" or "outcome".
 		Kind string `json:"kind"`
-		// Questions lists the step's open questions in declaration order.
-		Questions []storyQuestion `json:"questions,omitempty"`
-	}
-
-	// storyQuestion is one open question of a flow or step; the host decodes
-	// it as a StoryQuestion.
-	storyQuestion struct {
-		// Key is the flow-scoped question key.
-		Key string `json:"key"`
-		// Prompt is the question's human-facing text.
-		Prompt string `json:"prompt"`
-		// Description is the question's optional longer context.
-		Description string `json:"description,omitempty"`
-		// Options lists the suggested choices in declaration order.
-		Options []string `json:"options,omitempty"`
 	}
 )
 
 // storySummaries returns the Stories the evaluated design declared, in
 // declaration order, or none when the Story module recorded no root. The
 // evaluation program calls it after the design's DSL ran.
-func storySummaries(stepKind func(*storyexpr.StepExpr) string) []storySummary {
+func storySummaries() []storySummary {
 	if storyexpr.Root == nil {
 		return nil
 	}
@@ -120,7 +99,6 @@ func storySummaries(stepKind func(*storyexpr.StepExpr) string) []storySummary {
 				Title:       flow.Title,
 				Description: flow.Description,
 				Complete:    flow.Complete(),
-				Questions:   describeStoryQuestions(flow.Questions),
 			}
 			for _, step := range flow.Steps {
 				if step == nil {
@@ -131,8 +109,7 @@ func storySummaries(stepKind func(*storyexpr.StepExpr) string) []storySummary {
 					ActorKey:    step.ActorKey,
 					Summary:     step.Summary,
 					Description: step.Description,
-					Kind:        stepKind(step),
-					Questions:   describeStoryQuestions(step.Questions),
+					Kind:        summaryStepKind(step),
 				})
 			}
 			summary.Flows = append(summary.Flows, flowSummary)
@@ -142,24 +119,15 @@ func storySummaries(stepKind func(*storyexpr.StepExpr) string) []storySummary {
 	return stories
 }
 
-// timelineStepKind reads the step vocabulary supported by legacy Story modules.
-func timelineStepKind(step *storyexpr.StepExpr) string {
-	return string(step.Kind)
-}
-
-// describeStoryQuestions copies the open questions of a flow or a step.
-func describeStoryQuestions(questions []*storyexpr.QuestionExpr) []storyQuestion {
-	var out []storyQuestion
-	for _, q := range questions {
-		if q == nil {
-			continue
-		}
-		out = append(out, storyQuestion{
-			Key:         q.Key,
-			Prompt:      q.Prompt,
-			Description: q.Description,
-			Options:     slices.Clone(q.Options),
-		})
+// summaryStepKind reports the step's position in the Story summary used by
+// saved revisions and verification reports.
+func summaryStepKind(step *storyexpr.StepExpr) string {
+	switch {
+	case step.InitiatesFlow():
+		return "start"
+	case step.ResolvesOutcome():
+		return "outcome"
+	default:
+		return "step"
 	}
-	return out
 }

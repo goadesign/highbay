@@ -393,14 +393,15 @@ func handoffFlow(first, second, third, title string) string {
 		InArea(%q)
 		Calls(%q, "status")
 	})
-	Step("check_delivery_details", "librarian", "The librarian checks the last update and how the member can receive it", func(){
-		After("read_related_record")
+	Reaction("check_delivery_details", "The library checks the last update and how the member can receive it", func(){
+		When("read_related_record")
 		InArea(%q)
 		Calls(%q, "status")
 	})
-	Outcome("show_next_step", %q, "The member receives the current status and knows what to do next", func(){
+	Happens("show_next_step", "The member receives the current status and knows what to do next", func(){
 		After("check_delivery_details")
 		InArea(%q)
+		AsOutcome()
 	})
 	Branch("related_record_is_missing", func(){
 		Description("The related record could not be found.")
@@ -435,7 +436,7 @@ func handoffFlow(first, second, third, title string) string {
 	})
 })
 `, first+"_flow_2", title, first+"_member", first+"_area", first, first+"_area", second,
-		first+"_"+second+"_area", third, first+"_member", first+"_"+third+"_area",
+		first+"_"+second+"_area", third, first+"_"+third+"_area",
 		first+"_"+second+"_area", first+"_"+third+"_area")
 }
 

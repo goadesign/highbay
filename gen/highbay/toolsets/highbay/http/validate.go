@@ -8786,36 +8786,12 @@ func ValidateStoryFlowTransport(body *StoryFlowTransport) (err error) {
 	if body.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if body.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range body.Steps {
 		if e != nil {
 			if err2 := ValidateStoryStepTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	for _, e := range body.Questions {
-		if e != nil {
-			if err2 := ValidateStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// ValidateStoryQuestionTransport runs the validations defined on StoryQuestionTransport.
-func ValidateStoryQuestionTransport(body *StoryQuestionTransport) (err error) {
-	if body.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if body.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if body.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
 	return
 }
@@ -8834,19 +8810,9 @@ func ValidateStoryStepTransport(body *StoryStepTransport) (err error) {
 	if body.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if body.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if body.Kind != nil {
 		if !(*body.Kind == "start" || *body.Kind == "step" || *body.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range body.Questions {
-		if e != nil {
-			if err2 := ValidateStoryQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return

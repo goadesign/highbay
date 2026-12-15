@@ -12517,18 +12517,6 @@ func marshalHighbayStoryFlowToStoryFlowResponseBody(v *highbay.StoryFlow) *Story
 	} else {
 		res.Steps = []*StoryStepResponseBody{}
 	}
-	if v.Questions != nil {
-		res.Questions = make([]*StoryQuestionResponseBody, len(v.Questions))
-		for i, val := range v.Questions {
-			if val == nil {
-				res.Questions[i] = nil
-				continue
-			}
-			res.Questions[i] = marshalHighbayStoryQuestionToStoryQuestionResponseBody(val)
-		}
-	} else {
-		res.Questions = []*StoryQuestionResponseBody{}
-	}
 
 	return res
 }
@@ -12542,38 +12530,6 @@ func marshalHighbayStoryStepToStoryStepResponseBody(v *highbay.StoryStep) *Story
 		Summary:     v.Summary,
 		Description: v.Description,
 		Kind:        v.Kind,
-	}
-	if v.Questions != nil {
-		res.Questions = make([]*StoryQuestionResponseBody, len(v.Questions))
-		for i, val := range v.Questions {
-			if val == nil {
-				res.Questions[i] = nil
-				continue
-			}
-			res.Questions[i] = marshalHighbayStoryQuestionToStoryQuestionResponseBody(val)
-		}
-	} else {
-		res.Questions = []*StoryQuestionResponseBody{}
-	}
-
-	return res
-}
-
-// marshalHighbayStoryQuestionToStoryQuestionResponseBody builds a value of
-// type *StoryQuestionResponseBody from a value of type *highbay.StoryQuestion.
-func marshalHighbayStoryQuestionToStoryQuestionResponseBody(v *highbay.StoryQuestion) *StoryQuestionResponseBody {
-	res := &StoryQuestionResponseBody{
-		Key:         v.Key,
-		Prompt:      v.Prompt,
-		Description: v.Description,
-	}
-	if v.Options != nil {
-		res.Options = make([]string, len(v.Options))
-		for i, val := range v.Options {
-			res.Options[i] = val
-		}
-	} else {
-		res.Options = []string{}
 	}
 
 	return res

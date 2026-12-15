@@ -18,6 +18,35 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
+// TestPreviousBuildStoryCardKeepsItsRevision reads a card saved by the previous
+// build and checks that its Story questions still validate the saved revision
+// without appearing in the current API.
+func TestPreviousBuildStoryCardKeepsItsRevision(t *testing.T) {
+	t.Parallel()
+	const revision = "923384c4545e8d3d38424af39cd64df980962fe927bc5e160cf7ac1c64c65fe2"
+	cp := newControlPlane(t, Options{})
+	raw, err := os.ReadFile(filepath.Join("testdata", "previous-story-card.json"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(cp.cards.path("refund"), raw, 0o600))
+	owner := WithPrincipal(t.Context(), Principal{
+		ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser,
+	})
+
+	record, found, err := cp.cards.load("refund")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.NoError(t, cp.cards.save(record))
+
+	card, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: "refund"})
+	require.NoError(t, err)
+	assert.Equal(t, revision, card.RequestRevision)
+	require.Len(t, card.Stories, 1)
+	assert.Equal(t, "refund", card.Stories[0].Flows[0].Key)
+	stories, err := json.Marshal(card.Stories)
+	require.NoError(t, err)
+	assert.NotContains(t, string(stories), `"questions"`)
+}
+
 // TestCardsSurviveANewControlPlane confirms a card, closes the control plane,
 // and checks that a new one on the same directory serves the same card,
 // owner and revision and can verify it.

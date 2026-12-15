@@ -4962,27 +4962,11 @@ type (
 		Title *string `json:"title"`
 		// Optional longer explanation of the flow.
 		Description *string `json:"description,omitempty"`
-		// True when the flow has a start, at least one outcome, and no open questions
-		// on the flow or any of its steps.
+		// True when the flow's trigger reaches every step and the main path and each
+		// branch have an outcome.
 		Complete *bool `json:"complete"`
 		// Starting, intermediate, and outcome steps in declaration order.
 		Steps []*StoryStepTransport `json:"steps"`
-		// Unresolved flow-level decisions in declaration order.
-		Questions []*StoryQuestionTransport `json:"questions"`
-	}
-	// StoryQuestionTransport is the internal JSON transport type for StoryQuestionTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	StoryQuestionTransport struct {
-		// Flow-scoped question key.
-		Key *string `json:"key"`
-		// Human-facing question text.
-		Prompt *string `json:"prompt"`
-		// Optional longer context for the question.
-		Description *string `json:"description,omitempty"`
-		// Suggested choices in declaration order.
-		Options []string `json:"options"`
 	}
 	// StoryStepTransport is the internal JSON transport type for StoryStepTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4991,7 +4975,8 @@ type (
 	StoryStepTransport struct {
 		// Flow-scoped step key.
 		Key *string `json:"key"`
-		// Story-scoped key of the actor performing or observing the step.
+		// Story-scoped key of the actor performing or observing the step. Empty for
+		// facts and reactions without an actor.
 		ActorKey *string `json:"actor_key"`
 		// Timeline sticky-note sentence for the step.
 		Summary *string `json:"summary"`
@@ -4999,8 +4984,6 @@ type (
 		Description *string `json:"description,omitempty"`
 		// Step position in the flow: start, step, or outcome.
 		Kind *string `json:"kind"`
-		// Unresolved step-level decisions in declaration order.
-		Questions []*StoryQuestionTransport `json:"questions"`
 	}
 	// StorySummaryTransport is the internal JSON transport type for StorySummaryTransport.
 	// It lives in the toolset-local http package and is used only for JSON

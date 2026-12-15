@@ -1,5 +1,5 @@
-// This file clones and converts Story summary and question structures between
-// canonical designeval values and generated Goa transport types.
+// This file clones saved Stories and projects their current fields into
+// generated Goa transport types.
 package controlplane
 
 import (
@@ -135,7 +135,6 @@ func canonicalStorySummariesFromItems(items []*genhighbay.StorySummary) []design
 							Summary:     st.Summary,
 							Description: derefString(st.Description),
 							Kind:        st.Kind,
-							Questions:   canonicalStoryQuestionsFromItems(st.Questions),
 						})
 					}
 					if len(steps) == 0 {
@@ -148,7 +147,6 @@ func canonicalStorySummariesFromItems(items []*genhighbay.StorySummary) []design
 					Description: derefString(f.Description),
 					Complete:    f.Complete,
 					Steps:       steps,
-					Questions:   canonicalStoryQuestionsFromItems(f.Questions),
 				})
 			}
 			if len(flows) == 0 {
@@ -160,34 +158,6 @@ func canonicalStorySummariesFromItems(items []*genhighbay.StorySummary) []design
 			Description: derefString(s.Description),
 			Actors:      actors,
 			Flows:       flows,
-		})
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-// canonicalStoryQuestionsFromItems converts generated transport Story question
-// items into canonical designeval.StoryQuestion values.
-func canonicalStoryQuestionsFromItems(items []*genhighbay.StoryQuestion) []designeval.StoryQuestion {
-	if len(items) == 0 {
-		return nil
-	}
-	out := make([]designeval.StoryQuestion, 0, len(items))
-	for _, q := range items {
-		if q == nil {
-			continue
-		}
-		var options []string
-		if len(q.Options) > 0 {
-			options = slices.Clone(q.Options)
-		}
-		out = append(out, designeval.StoryQuestion{
-			Key:         q.Key,
-			Prompt:      q.Prompt,
-			Description: derefString(q.Description),
-			Options:     options,
 		})
 	}
 	if len(out) == 0 {
@@ -226,7 +196,6 @@ func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySum
 					Summary:     st.Summary,
 					Description: optionalString(st.Description),
 					Kind:        st.Kind,
-					Questions:   storyQuestionItems(st.Questions),
 				}
 			}
 			flows[j] = &genhighbay.StoryFlow{
@@ -235,7 +204,6 @@ func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySum
 				Description: optionalString(f.Description),
 				Complete:    f.Complete,
 				Steps:       steps,
-				Questions:   storyQuestionItems(f.Questions),
 			}
 		}
 		out[i] = &genhighbay.StorySummary{
@@ -243,24 +211,6 @@ func storySummaryItems(stories []designeval.StorySummary) []*genhighbay.StorySum
 			Description: optionalString(s.Description),
 			Actors:      actors,
 			Flows:       flows,
-		}
-	}
-	return out
-}
-
-// storyQuestionItems converts canonical Story questions into generated transport items.
-func storyQuestionItems(questions []designeval.StoryQuestion) []*genhighbay.StoryQuestion {
-	out := make([]*genhighbay.StoryQuestion, len(questions))
-	for i, q := range questions {
-		options := slices.Clone(q.Options)
-		if options == nil {
-			options = []string{}
-		}
-		out[i] = &genhighbay.StoryQuestion{
-			Key:         q.Key,
-			Prompt:      q.Prompt,
-			Description: optionalString(q.Description),
-			Options:     options,
 		}
 	}
 	return out

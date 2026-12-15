@@ -9,7 +9,6 @@ const studioStorySource = `package main
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	storyexpr "github.com/goadesign/highbay/story/expr"
@@ -110,7 +109,11 @@ func snapshotStoryLayer() (studioStoryLayer, error) {
 			})
 		}
 		for _, flow := range story.Flows {
-			layer.Flows = append(layer.Flows, snapshotStudioFlow(storyName, flow))
+			item, err := snapshotStudioFlow(storyName, flow)
+			if err != nil {
+				return layer, err
+			}
+			layer.Flows = append(layer.Flows, item)
 		}
 	}
 	for _, stream := range pulse.Root.Streams {
@@ -157,20 +160,7 @@ func (c *studioContract) pulsePayload(typ goaexpr.UserType, name, description st
 	return payload
 }
 
-// studioSummaryStepKind reports the step's position in the coarse Story
-// summary. The separate Studio graph retains the causal step kind and edges.
-func studioSummaryStepKind(step *storyexpr.StepExpr) string {
-	switch {
-	case step.InitiatesFlow():
-		return "start"
-	case step.ResolvesOutcome():
-		return "outcome"
-	default:
-		return "step"
-	}
-}
-
-func snapshotStudioFlow(storyName string, flow *storyexpr.FlowExpr) studioFlow {
+func snapshotStudioFlow(storyName string, flow *storyexpr.FlowExpr) (studioFlow, error) {
 	item := studioFlow{
 		Key: flow.Key, Title: flow.Title, Story: storyName, Description: studioText(flow.Description), Complete: flow.Complete(),
 		Steps: []studioStep{}, Branches: []studioBranch{}, Examples: []studioExample{}, Decisions: []studioDecision{},
@@ -178,22 +168,18 @@ func snapshotStudioFlow(storyName string, flow *storyexpr.FlowExpr) studioFlow {
 	for _, decision := range flow.Decisions {
 		item.Decisions = append(item.Decisions, snapshotStudioDecision(flow.Key, "", decision))
 	}
-	legacy := len(flow.Branches) == 0
 	for _, step := range flow.Steps {
-		legacy = legacy && len(step.AfterKeys) == 0 && step.WhenKey == "" &&
-			(step.Kind == storyexpr.Start || step.Kind == storyexpr.Action || step.Kind == storyexpr.Outcome)
-	}
-	for i, step := range flow.Steps {
-		item.addStep(step, "")
-		if legacy && i > 0 {
-			item.Steps[i].After = append(item.Steps[i].After, flow.Steps[i-1].Key)
+		if err := item.addStep(step, ""); err != nil {
+			return item, err
 		}
 	}
 	for _, branch := range flow.Branches {
 		keys := make([]string, 0, len(branch.Steps))
 		for _, step := range branch.Steps {
 			keys = append(keys, step.Key)
-			item.addStep(step, branch.Label)
+			if err := item.addStep(step, branch.Label); err != nil {
+				return item, err
+			}
 		}
 		item.Branches = append(item.Branches, studioBranch{Label: branch.Label, StepKeys: keys})
 	}
@@ -207,19 +193,17 @@ func snapshotStudioFlow(storyName string, flow *storyexpr.FlowExpr) studioFlow {
 			StepValues: values, VerificationKind: string(example.Kind),
 		})
 	}
-	return item
+	return item, nil
 }
 
-func (flow *studioFlow) addStep(step *storyexpr.StepExpr, branch string) {
-	kind := string(step.Kind)
+func (flow *studioFlow) addStep(step *storyexpr.StepExpr, branch string) error {
 	switch step.Kind {
-	case storyexpr.Start:
-		kind = "trigger"
-	case storyexpr.Action, storyexpr.Outcome:
-		kind = "happens"
+	case storyexpr.TriggerKind, storyexpr.HappensKind, storyexpr.ReactionKind:
+	default:
+		return fmt.Errorf("flow %q uses retired Story step kind %q at %q. Use Trigger, Happens, or Reaction and declare the connections and outcome", flow.Key, step.Kind, step.Key)
 	}
 	item := studioStep{
-		Key: step.Key, Kind: kind, Summary: step.Summary, ActorKey: studioText(step.ActorKey),
+		Key: step.Key, Kind: string(step.Kind), Summary: step.Summary, ActorKey: studioText(step.ActorKey),
 		AreaKey: studioText(step.AreaKey), Chapter: studioText(step.ChapterTitle),
 		Description: studioText(step.Description), Sees: studioText(step.SeesText),
 		When: studioText(step.WhenKey), ByAgent: studioText(step.AgentKey), BranchLabel: studioText(branch),
@@ -227,9 +211,6 @@ func (flow *studioFlow) addStep(step *storyexpr.StepExpr, branch string) {
 		Assumptions: append([]string{}, step.Assumptions...),
 		After: append([]string{}, step.AfterKeys...), Calls: []studioCall{}, Publishes: []studioEvent{},
 		Dispatches: []studioJob{}, Processes: []studioJob{},
-	}
-	if step.WhenKey != "" && !slices.Contains(item.After, step.WhenKey) {
-		item.After = append(item.After, step.WhenKey)
 	}
 	for _, call := range step.Calls {
 		item.Calls = append(item.Calls, studioCall{ServiceKey: call.ServiceKey, Operation: call.OperationKey})
@@ -247,6 +228,7 @@ func (flow *studioFlow) addStep(step *storyexpr.StepExpr, branch string) {
 	for _, decision := range step.Decisions {
 		flow.Decisions = append(flow.Decisions, snapshotStudioDecision(flow.Key, step.Key, decision))
 	}
+	return nil
 }
 
 func snapshotStudioDecision(flow, step string, decision *storyexpr.DecisionExpr) studioDecision {

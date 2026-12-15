@@ -406,8 +406,8 @@ func ensureBuildFixtureRepository(t *testing.T, workspace string) {
 	runGitForTest(t, workspace, "commit", "--quiet", "--allow-empty", "-m", "Create the build fixture")
 }
 
-// buildStorySource authors the linear Story declarations supplied by the unit
-// fixture. The snapshot matches its saved actors, flows, steps and questions.
+// buildStorySource writes the fixture's actors and linear flows with an
+// explicit predecessor for each step after the start.
 func buildStorySource(t *testing.T, stories []designeval.StorySummary) string {
 	t.Helper()
 	var source strings.Builder
@@ -424,12 +424,22 @@ func buildStorySource(t *testing.T, stories []designeval.StorySummary) string {
 		}
 		for _, flow := range story.Flows {
 			fmt.Fprintf(&source, "Flow(%q, %q, func() {\nDescription(%q)\n", flow.Key, flow.Title, flow.Description)
-			writeFixtureQuestions(&source, flow.Questions)
-			for _, step := range flow.Steps {
-				name := map[string]string{"start": "StartsWith", "step": "Step", "outcome": "Outcome"}[step.Kind]
-				require.NotEmpty(t, name, "fixture step kind %q", step.Kind)
-				fmt.Fprintf(&source, "%s(%q, %q, %q, func() {\nDescription(%q)\n", name, step.Key, step.ActorKey, step.Summary, step.Description)
-				writeFixtureQuestions(&source, step.Questions)
+			for i, step := range flow.Steps {
+				switch step.Kind {
+				case "start":
+					fmt.Fprintf(&source, "Trigger(%q, %q, %q, func() {\n", step.Key, step.ActorKey, step.Summary)
+				case "step", "outcome":
+					fmt.Fprintf(&source, "Happens(%q, %q, func() {\n", step.Key, step.Summary)
+					if i > 0 {
+						fmt.Fprintf(&source, "After(%q)\n", flow.Steps[i-1].Key)
+					}
+					if step.Kind == "outcome" {
+						source.WriteString("AsOutcome()\n")
+					}
+				default:
+					t.Fatalf("fixture step %q has unknown kind %q", step.Key, step.Kind)
+				}
+				fmt.Fprintf(&source, "Description(%q)\n", step.Description)
 				source.WriteString("})\n")
 			}
 			source.WriteString("})\n")
@@ -439,17 +449,6 @@ func buildStorySource(t *testing.T, stories []designeval.StorySummary) string {
 	canonical, err := designversion.Canonical("design/build_fixture.go", source.String())
 	require.NoError(t, err)
 	return canonical
-}
-
-// writeFixtureQuestions writes a fixture's unresolved choices without deciding them.
-func writeFixtureQuestions(source *strings.Builder, questions []designeval.StoryQuestion) {
-	for _, question := range questions {
-		fmt.Fprintf(source, "Question(%q, %q, func() {\nDescription(%q)\n", question.Key, question.Prompt, question.Description)
-		for _, option := range question.Options {
-			fmt.Fprintf(source, "Option(%q)\n", option)
-		}
-		source.WriteString("})\n")
-	}
 }
 
 // hasEnclosingGitMarker checks whether dir or any ancestor inside the temp

@@ -1625,7 +1625,7 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `target_branch` and `target_branch_commit` when available.
 
 Each request in `waiting` identifies a saved proposal, an unanswered question
-in that proposal (including questions on unfinished flows), a Design update
+in that proposal, a Design update
 needing attention, an agent request (`WorkspaceAgentRequest`), a working copy
 review on the open build, or a passed
 verification of the open build's agreed revision. Agent requests use `kind`
@@ -2347,7 +2347,7 @@ proposal and its saved revision.
 Reads the current evaluation without starting one. `state` is `none` (none
 since the server started; call `refresh_story`), `running`, `succeeded` with
 `stories` (each Story's `name`, `description`, `actors` and `flows`, with
-`complete`, `steps` and open `questions`), or `failed` with a `diagnostic`.
+`complete` and `steps`), or `failed` with a `diagnostic`.
 Pass a succeeded `op_id` as `story_refresh_op_id` to
 [`propose_change`](#propose_change) or [`revise_change`](#revise_change).
 
@@ -4688,8 +4688,8 @@ matching versions in the profiles and refresh their checksums. For example,
 with the root requirements currently in this repository, run:
 
 ```sh
-GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.37.1 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.37.1 -require=goa.design/goa-ai@v0.91.1 </dev/null
+GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.1 </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.37.1 -require=goa.design/goa-ai@v0.91.1 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.1 -require=goa.design/goa-ai@v0.91.1 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null

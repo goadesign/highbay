@@ -12188,20 +12188,19 @@ type StoryFlowResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Optional longer explanation of the flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete *bool `form:"complete,omitempty" json:"complete,omitempty" xml:"complete,omitempty"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*StoryStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*StoryQuestionResponseBody `form:"questions,omitempty" json:"questions,omitempty" xml:"questions,omitempty"`
 }
 
 // StoryStepResponseBody is used to define fields on response body types.
 type StoryStepResponseBody struct {
 	// Flow-scoped step key.
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey *string `form:"actor_key,omitempty" json:"actor_key,omitempty" xml:"actor_key,omitempty"`
 	// Timeline sticky-note sentence for the step.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
@@ -12209,20 +12208,6 @@ type StoryStepResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*StoryQuestionResponseBody `form:"questions,omitempty" json:"questions,omitempty" xml:"questions,omitempty"`
-}
-
-// StoryQuestionResponseBody is used to define fields on response body types.
-type StoryQuestionResponseBody struct {
-	// Flow-scoped question key.
-	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
-	// Human-facing question text.
-	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty" xml:"prompt,omitempty"`
-	// Optional longer context for the question.
-	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
 }
 
 // SkepticFindingResponseBody is used to define fields on response body types.
@@ -62826,19 +62811,9 @@ func ValidateStoryFlowResponseBody(body *StoryFlowResponseBody) (err error) {
 	if body.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
-	if body.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	for _, e := range body.Steps {
 		if e != nil {
 			if err2 := validateStoryStepResponseBody(e, "body.steps[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Questions {
-		if e != nil {
-			if err2 := validateStoryQuestionResponseBody(e, "body.questions[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -62861,19 +62836,9 @@ func validateStoryFlowResponseBody(body *StoryFlowResponseBody, path string) (er
 	if body.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
 	}
-	if body.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", path))
-	}
 	for _, e := range body.Steps {
 		if e != nil {
 			if err2 := validateStoryStepResponseBody(e, path+".steps[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Questions {
-		if e != nil {
-			if err2 := validateStoryQuestionResponseBody(e, path+".questions[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -62895,19 +62860,9 @@ func ValidateStoryStepResponseBody(body *StoryStepResponseBody) (err error) {
 	if body.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
-	if body.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
-	}
 	if body.Kind != nil {
 		if !(*body.Kind == "start" || *body.Kind == "step" || *body.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"start", "step", "outcome"}))
-		}
-	}
-	for _, e := range body.Questions {
-		if e != nil {
-			if err2 := validateStoryQuestionResponseBody(e, "body.questions[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return
@@ -62928,50 +62883,10 @@ func validateStoryStepResponseBody(body *StoryStepResponseBody, path string) (er
 	if body.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
 	}
-	if body.Questions == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("questions", path))
-	}
 	if body.Kind != nil {
 		if !(*body.Kind == "start" || *body.Kind == "step" || *body.Kind == "outcome") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"start", "step", "outcome"}))
 		}
-	}
-	for _, e := range body.Questions {
-		if e != nil {
-			if err2 := validateStoryQuestionResponseBody(e, path+".questions[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// ValidateStoryQuestionResponseBody runs the validations defined on
-// StoryQuestion
-func ValidateStoryQuestionResponseBody(body *StoryQuestionResponseBody) (err error) {
-	if body.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if body.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if body.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
-	}
-	return
-}
-
-// validateStoryQuestionResponseBody checks StoryQuestion and reports errors
-// using the path supplied by its caller
-func validateStoryQuestionResponseBody(body *StoryQuestionResponseBody, path string) (err error) {
-	if body.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
-	}
-	if body.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", path))
-	}
-	if body.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", path))
 	}
 	return
 }

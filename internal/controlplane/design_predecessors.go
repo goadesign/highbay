@@ -233,7 +233,9 @@ func designCommitments(revision storedRevision, owner string) (string, error) {
 		}
 	}
 	card.Status, card.ConfirmedBy = StatusNeedsConfirmation, nil
-	return computeCanonicalRevisionWithDeps(&card, owner, revision.designCommit, revision.designDeps)
+	return computeCanonicalRevisionWithStories(
+		&card, owner, revision.designCommit, revision.designDeps, revision.stories,
+	)
 }
 
 // revisionAt reads one exact evaluated revision, including an earlier proposal

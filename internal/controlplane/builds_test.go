@@ -748,9 +748,7 @@ func refundStory(title string) []designeval.StorySummary {
 				{Key: "ask", ActorKey: "customer", Summary: "Customer asks for a $60 refund", Kind: "start"},
 				{Key: "wait", ActorKey: "customer", Summary: "The refund waits for a manager", Kind: "outcome"},
 			}},
-			{Key: "disputed-chargeback", Title: "Disputed chargeback", Questions: []designeval.StoryQuestion{
-				{Key: "who-decides", Prompt: "Who decides a disputed chargeback?", Options: []string{"Manager", "Bank"}},
-			}},
+			{Key: "disputed-chargeback", Title: "Disputed chargeback"},
 		},
 	}}
 }

@@ -179,12 +179,13 @@ type (
 		Title string `json:"title"`
 		// Description is the optional longer explanation of the flow.
 		Description string `json:"description,omitempty"`
-		// Complete reports whether the flow has a start, at least one outcome,
-		// and no open questions on the flow or any of its steps.
+		// Complete reports whether the trigger reaches every step and the main
+		// path and each branch have an outcome.
 		Complete bool `json:"complete"`
 		// Steps lists the starting, intermediate, and outcome steps in declaration order.
 		Steps []StoryStep `json:"steps,omitempty"`
-		// Questions lists the unresolved flow-level decisions in declaration order.
+		// Questions retains questions written by the previous build for saved
+		// revision validation. The evaluator no longer sets this field.
 		Questions []StoryQuestion `json:"questions,omitempty"`
 		// ExampleIDs names the Examples supplied by the evaluated Studio flow.
 		ExampleIDs []string `json:"example_ids,omitempty"`
@@ -205,11 +206,13 @@ type (
 		Description string `json:"description,omitempty"`
 		// Kind is "start", "step", or "outcome".
 		Kind string `json:"kind"`
-		// Questions lists the unresolved step-level decisions in declaration order.
+		// Questions retains questions written by the previous build for saved
+		// revision validation. The evaluator no longer sets this field.
 		Questions []StoryQuestion `json:"questions,omitempty"`
 	}
 
-	// StoryQuestion records an unresolved decision attached to a flow or step.
+	// StoryQuestion is the question data included in the previous build's
+	// saved Story summaries and change revision hashes.
 	StoryQuestion struct {
 		// Key is the raw flow-scoped question key.
 		Key string `json:"key"`

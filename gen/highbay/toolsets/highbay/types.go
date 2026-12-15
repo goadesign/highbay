@@ -4011,30 +4011,18 @@ type (
 		Title string
 		// Optional longer explanation of the flow.
 		Description *string
-		// True when the flow has a start, at least one outcome, and no open questions
-		// on the flow or any of its steps.
+		// True when the flow's trigger reaches every step and the main path and each
+		// branch have an outcome.
 		Complete bool
 		// Starting, intermediate, and outcome steps in declaration order.
 		Steps []*StoryStep
-		// Unresolved flow-level decisions in declaration order.
-		Questions []*StoryQuestion
-	}
-	// StoryQuestion is a nested type used by the generated JSON contract.
-	StoryQuestion = struct {
-		// Flow-scoped question key.
-		Key string
-		// Human-facing question text.
-		Prompt string
-		// Optional longer context for the question.
-		Description *string
-		// Suggested choices in declaration order.
-		Options []string
 	}
 	// StoryStep is a nested type used by the generated JSON contract.
 	StoryStep = struct {
 		// Flow-scoped step key.
 		Key string
-		// Story-scoped key of the actor performing or observing the step.
+		// Story-scoped key of the actor performing or observing the step. Empty for
+		// facts and reactions without an actor.
 		ActorKey string
 		// Timeline sticky-note sentence for the step.
 		Summary string
@@ -4042,8 +4030,6 @@ type (
 		Description *string
 		// Step position in the flow: start, step, or outcome.
 		Kind string
-		// Unresolved step-level decisions in declaration order.
-		Questions []*StoryQuestion
 	}
 	// StorySummary is a nested type used by the generated JSON contract.
 	StorySummary = struct {

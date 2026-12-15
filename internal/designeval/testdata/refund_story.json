@@ -28,7 +28,7 @@
           },
           {
             "key": "refund-paid",
-            "actor_key": "customer",
+            "actor_key": "",
             "summary": "Store credit is issued immediately",
             "kind": "outcome"
           }
@@ -43,22 +43,11 @@
             "key": "request-high-refund",
             "actor_key": "customer",
             "summary": "Customer requests a $120 refund",
-            "kind": "start",
-            "questions": [
-              {
-                "key": "limit-boundary",
-                "prompt": "Is $50.00 itself instant or manager-reviewed?",
-                "description": "Boundary rule at $50.00.",
-                "options": [
-                  "Instant at $50.00",
-                  "Manager review at $50.00"
-                ]
-              }
-            ]
+            "kind": "start"
           },
           {
             "key": "review-refund",
-            "actor_key": "manager",
+            "actor_key": "",
             "summary": "Manager reviews the refund request",
             "kind": "step"
           }

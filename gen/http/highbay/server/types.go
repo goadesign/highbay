@@ -12188,20 +12188,19 @@ type StoryFlowResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Optional longer explanation of the flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// True when the flow has a start, at least one outcome, and no open questions
-	// on the flow or any of its steps.
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
 	Complete bool `form:"complete" json:"complete" xml:"complete"`
 	// Starting, intermediate, and outcome steps in declaration order.
 	Steps []*StoryStepResponseBody `form:"steps" json:"steps" xml:"steps"`
-	// Unresolved flow-level decisions in declaration order.
-	Questions []*StoryQuestionResponseBody `form:"questions" json:"questions" xml:"questions"`
 }
 
 // StoryStepResponseBody is used to define fields on response body types.
 type StoryStepResponseBody struct {
 	// Flow-scoped step key.
 	Key string `form:"key" json:"key" xml:"key"`
-	// Story-scoped key of the actor performing or observing the step.
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
 	ActorKey string `form:"actor_key" json:"actor_key" xml:"actor_key"`
 	// Timeline sticky-note sentence for the step.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
@@ -12209,20 +12208,6 @@ type StoryStepResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Step position in the flow: start, step, or outcome.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
-	// Unresolved step-level decisions in declaration order.
-	Questions []*StoryQuestionResponseBody `form:"questions" json:"questions" xml:"questions"`
-}
-
-// StoryQuestionResponseBody is used to define fields on response body types.
-type StoryQuestionResponseBody struct {
-	// Flow-scoped question key.
-	Key string `form:"key" json:"key" xml:"key"`
-	// Human-facing question text.
-	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
-	// Optional longer context for the question.
-	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// Suggested choices in declaration order.
-	Options []string `form:"options" json:"options" xml:"options"`
 }
 
 // SkepticFindingResponseBody is used to define fields on response body types.

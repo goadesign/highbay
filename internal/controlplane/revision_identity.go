@@ -1,0 +1,163 @@
+// This file computes the identity of a saved Change Card revision from its
+// agreed content, Story summary, owner, and evaluated design inputs.
+package controlplane
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+)
+
+type (
+	// canonicalAnswerPair is a deterministic key/value entry for JSON hashing.
+	canonicalAnswerPair struct {
+		// ID is the ambiguity question ID.
+		ID string `json:"id"`
+		// Answer is the selected option value.
+		Answer string `json:"answer"`
+	}
+
+	// canonicalDepPair is a deterministic module/digest entry hashed into
+	// RequestRevision when a 4-layer revision binds transitive DesignDeps.
+	canonicalDepPair struct {
+		// Module is the Go module path loaded by the design packages.
+		Module string `json:"module"`
+		// Digest is "<effective_version_or_replace>#<go_sum_digest>".
+		Digest string `json:"digest"`
+	}
+
+	// canonicalCardRevision is the canonical JSON structure hashed to produce
+	// RequestRevision without delimiter ambiguity.
+	canonicalCardRevision struct {
+		// QuestionCarries binds Agreement to the exact earlier answer and Story option shown.
+		QuestionCarries []*genhighbay.QuestionCarry `json:",omitempty"`
+		// ChangeID is the Change Card identifier.
+		ChangeID string `json:"change_id"`
+		// Owner is the authenticated creator principal ID.
+		Owner string `json:"owner"`
+		// Status is the Change Card status.
+		Status string `json:"status"`
+		// Prompt is the change's complete feature request as this revision
+		// states it.
+		Prompt string `json:"prompt"`
+		// DesignCommit is the private Git commit containing the evaluated files.
+		DesignCommit string `json:"design_commit"`
+		// DesignDeps is the sorted slice of transitive design dependency digests,
+		// omitted when empty so pre-cutover fixtures retain exact digests.
+		DesignDeps []canonicalDepPair `json:"design_deps,omitempty"`
+		// BasedOn identifies the earlier exact agreements implemented by this design.
+		BasedOn []changeRevision `json:"based_on,omitempty"`
+		// Stories is the ordered slice of evaluated domain Stories adopted for
+		// this revision.
+		Stories []designeval.StorySummary `json:"stories"`
+		// Summary is the plain-English summary.
+		Summary string `json:"summary"`
+		// Ambiguities is the ordered slice of surfaced domain questions.
+		Ambiguities []*genhighbay.AmbiguityQuestion `json:"ambiguities"`
+		// Answers is the key-sorted slice of confirmed ambiguity answers.
+		Answers []canonicalAnswerPair `json:"answers"`
+		// Examples is the ordered slice of confirmed example checks.
+		Examples []*genhighbay.AcceptanceExample `json:"examples"`
+		// PreservedBehaviors is the ordered slice of preserved contract invariants.
+		PreservedBehaviors []string `json:"preserved_behaviors"`
+		// ConfirmedBy is the authenticated principal ID that confirmed the card.
+		ConfirmedBy string `json:"confirmed_by"`
+	}
+)
+
+// computeCanonicalRevision computes a collision-free SHA-256 hex digest over
+// the canonical JSON encoding of the ChangeCard, its owner principal, and
+// its inspected design source without transitive DesignDeps.
+func computeCanonicalRevision(card *genhighbay.ChangeCard, owner, designCommit string) (string, error) {
+	return computeCanonicalRevisionWithDeps(card, owner, designCommit, nil)
+}
+
+// computeCanonicalRevisionWithDeps computes a collision-free SHA-256 hex digest
+// over the canonical JSON encoding of card, owner, designCommit, and (when
+// non-empty) key-sorted transitive DesignDeps.
+func computeCanonicalRevisionWithDeps(
+	card *genhighbay.ChangeCard,
+	owner, designCommit string,
+	designDeps map[string]string,
+) (string, error) {
+	return computeCanonicalRevisionWithStories(card, owner, designCommit, designDeps,
+		canonicalStorySummariesFromItems(card.Stories))
+}
+
+// computeCanonicalRevisionWithStories hashes the saved revision's Story data.
+// Previous builds included Story questions in the hash. Those questions stay
+// in saved records for validation, while the current API omits them.
+func computeCanonicalRevisionWithStories(
+	card *genhighbay.ChangeCard,
+	owner, designCommit string,
+	designDeps map[string]string,
+	stories []designeval.StorySummary,
+) (string, error) {
+	stories = cloneStorySummaries(stories)
+	// Examples belong to the Studio evaluation, outside the Story summary
+	// hashed in request_revision.
+	for _, story := range stories {
+		for i := range story.Flows {
+			story.Flows[i].ExampleIDs = nil
+		}
+	}
+	keys := make([]string, 0, len(card.Answers))
+	for k := range card.Answers {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	answers := make([]canonicalAnswerPair, 0, len(keys))
+	for _, k := range keys {
+		answers = append(answers, canonicalAnswerPair{
+			ID:     k,
+			Answer: card.Answers[k],
+		})
+	}
+	var deps []canonicalDepPair
+	if len(designDeps) > 0 {
+		depKeys := make([]string, 0, len(designDeps))
+		for k := range designDeps {
+			depKeys = append(depKeys, k)
+		}
+		slices.Sort(depKeys)
+		deps = make([]canonicalDepPair, 0, len(depKeys))
+		for _, k := range depKeys {
+			deps = append(deps, canonicalDepPair{
+				Module: k,
+				Digest: designDeps[k],
+			})
+		}
+	}
+	var confirmedBy string
+	if card.ConfirmedBy != nil {
+		confirmedBy = *card.ConfirmedBy
+	}
+	payload := canonicalCardRevision{
+		QuestionCarries:    card.QuestionCarries,
+		ChangeID:           card.ChangeID,
+		Owner:              owner,
+		Status:             card.Status,
+		Prompt:             card.Prompt,
+		DesignCommit:       designCommit,
+		DesignDeps:         deps,
+		BasedOn:            changeRevisions(card.BasedOn),
+		Stories:            stories,
+		Summary:            card.Summary,
+		Ambiguities:        card.Ambiguities,
+		Answers:            answers,
+		Examples:           card.Examples,
+		PreservedBehaviors: card.PreservedBehaviors,
+		ConfirmedBy:        confirmedBy,
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return "", fmt.Errorf("marshal canonical change card revision: %w", err)
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
