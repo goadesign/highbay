@@ -153,9 +153,10 @@ func UniqueSyntheticVersion(prefix string) (string, error) {
 	return fmt.Sprintf("%s.%d-%x", prefix, os.Getpid(), b), nil
 }
 
-// syntheticDownloadExts are the cache/download file suffixes one module
-// version owns, plus this package's own owner-lock suffix.
-var syntheticDownloadExts = []string{".info", ".lock", ".mod", ".zip", ".ziphash", ".ownerlock"}
+// syntheticVersionFileExts are the cache/download file suffixes one
+// module version owns. The owner-lock file is deliberately not in this
+// list: it is this package's liveness marker, handled separately.
+var syntheticVersionFileExts = []string{".info", ".lock", ".mod", ".zip", ".ziphash"}
 
 // syntheticVersionMatches reports whether version is exactly a version
 // UniqueSyntheticVersion generates under prefix: "<prefix>.<pid>-<16 hex
@@ -291,7 +292,7 @@ func trySweepLock(cacheDir, version string) (release func(bool) error, acquired 
 func RemoveSyntheticVersion(cacheDir, version string) error {
 	var errs []error
 	modVerDir := filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v")
-	for _, ext := range []string{".info", ".lock", ".mod", ".zip", ".ziphash"} {
+	for _, ext := range syntheticVersionFileExts {
 		if err := os.Remove(filepath.Join(modVerDir, version+ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
@@ -384,7 +385,7 @@ func syntheticVersionNewestModTime(cacheDir, version string) (time.Time, error) 
 	var newest time.Time
 	modVerDir := filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v")
 	paths := []string{syntheticLockPath(cacheDir, version)}
-	for _, ext := range []string{".info", ".lock", ".mod", ".zip", ".ziphash"} {
+	for _, ext := range syntheticVersionFileExts {
 		paths = append(paths, filepath.Join(modVerDir, version+ext))
 	}
 	paths = append(paths, filepath.Join(cacheDir, "github.com", "goadesign", "highbay@"+version))
