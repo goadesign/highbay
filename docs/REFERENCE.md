@@ -597,12 +597,33 @@ absent, and it never replaces an existing entry.
   letters and digits starting with a letter, other than a Go keyword or
   main`.
 - `-highbay-version <version>`: the exact semantic version of
-  `github.com/goadesign/highbay` that `eval/go.mod` requires. It defaults to the
-  version the `highbay` binary was built from and is required for a `(devel)` or
-  `+dirty` build; `latest` and branch names are refused.
+  `github.com/goadesign/highbay` that `eval/go.mod` requires. By default, Highbay
+  uses the binary's exact module version or its
+  [generation version stamp](#starter-generation-version). Supply an exact
+  version when the binary has neither.
 - `-example`: create Highbay's worked example instead of the blank starter.
 - `-yes` authorizes installation of the pinned protobuf tools if the starter's
   design declares a gRPC transport.
+
+<a id="starter-generation-version"></a>
+#### Generating a project with a development build
+
+When you run Highbay from a modified checkout, you can choose a published
+Highbay version for the Go modules it creates. From the Highbay checkout,
+run the following command, substituting the exact tag or pseudo-version you
+want the generated project to use for `<published-version>`.
+
+```sh
+go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=<published-version>' ./cmd/highbay
+```
+
+You can also install a pushed commit with
+`go install github.com/goadesign/highbay/cmd/highbay@<commit>`. Go resolves
+that commit to a module version, which Highbay uses ahead of the stamp.
+
+If a project server is running, run `highbay stop` in the project folder and
+restart your coding agent with the new binary available on its path. Retry
+creating the starter or draft.
 
 <a id="hbay-verification-and-hbay-promotion"></a>
 ### `highbay verification` and `highbay promotion`
@@ -2601,7 +2622,7 @@ folder fails closed while preserving the saved record and staging directory.
 | --- | --- |
 | `unprocessable` (`422`) | `module_path` or `dir` is invalid. |
 | `conflict` (`409`) | The workspace already holds a project or durable work based on it, the child destination exists, or the in-place destination contains an entry the operation cannot preserve. |
-| `not_implemented` (`501`) | The `highbay` binary was built without an exact module version. Install a tagged or pseudo-versioned release, restart the project server with [`highbay`](#highbay-and-highbay-stop), restart the coding agent so its `highbay stdio` uses the installed build, then call `init_project` again. |
+| `not_implemented` (`501`) | The running binary has no exact version for the generated module. Follow [the development build instructions](#starter-generation-version), then call `init_project` again. |
 
 #### `generate_code`
 

@@ -172,6 +172,25 @@ func TestMain(m *testing.M) {
 				bindFixtureTeamEffects(&runtime)
 				return runWithRuntime(append([]string{"serve"}, args...), io.Discard, runtime)
 			}
+		case "stdio":
+			if os.Getenv("HIGHBAY_TEST_USER_CONFIG_DIR") == "" {
+				os.Exit(1)
+			}
+			runHelper = func(args []string) error {
+				self, err := os.Executable()
+				if err != nil {
+					return err
+				}
+				runtime := testProjectRuntime()
+				runtime.preflight = preflightProjectStart
+				runtime.startTerminal = func(context.Context, *project.State) (string, error) {
+					return "", errProjectHerdrMissing
+				}
+				runtime.startDaemon = func(state *project.State) (*projectDaemon, error) {
+					return startProjectDaemon(state, self)
+				}
+				return runWithRuntime(append([]string{"stdio"}, args...), os.Stdout, runtime)
+			}
 		case "test-live-model-executor":
 			runHelper = runLiveModelPipelineExecutor
 		case "--live":

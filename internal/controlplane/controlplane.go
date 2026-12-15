@@ -151,9 +151,8 @@ type (
 		// InitRunner runs external commands (`git`, `go`) during init_project.
 		// When nil, scaffold.RunCommand is used.
 		InitRunner scaffold.Runner
-		// HighbayVersion is the exact canonical Highbay module version pinned in
-		// `eval/go.mod` by init_project. When empty, init_project returns
-		// not_implemented.
+		// HighbayVersion is the exact published Highbay version starter creation
+		// and adoption pin in a new test module. Both refuse when it is empty.
 		HighbayVersion string
 		// PromotionTarget optionally supplies CP5 verification reports and
 		// measured release binary digests. When nil and ResolvePromotionTarget
@@ -526,7 +525,7 @@ type (
 		resolveProtobuf func(context.Context) (string, error)
 		// initRunner runs external commands during InitProject.
 		initRunner scaffold.Runner
-		// highbayVersion pins new test modules and identifies older runtimes.
+		// highbayVersion is the dependency pin for new test modules.
 		highbayVersion string
 		// initStepHook is an optional test hook invoked in InitProject at
 		// "after_wal" (after Step 1 writeWorkspaceRecord before renameat.NoReplace)

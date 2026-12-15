@@ -59,13 +59,14 @@ const (
 // init creates a starter project with scaffold.Init and prints the commands
 // that commit it and start Highbay in it. The project is blank unless -example
 // asks for the worked example. The starter uses the Highbay version this
-// binary was built from unless -highbay-version names an exact version.
+// binary was built from or its build-time stamp unless -highbay-version
+// names an exact version.
 // SIGINT and SIGTERM cancel it, leaving -dir unchanged.
 func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	dir := fs.String("dir", "", "directory to create; it must not exist (required)")
 	modulePath := fs.String("module", "", "Go module path of the new service, such as example.com/shop; its last element names the service (required)")
-	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version the project requires (default: the version of this highbay binary)")
+	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version the project requires (default: this binary's module version or its build stamp)")
 	yes := fs.Bool("yes", false, "Install missing pinned build tools if the starter requires them")
 	example := fs.Bool("example", false, "create Highbay's worked example, a price-answering service with a helper agent, instead of a blank project")
 	if err := fs.Parse(args); err != nil {
@@ -78,9 +79,10 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 		return errors.New("init requires -dir and -module")
 	}
 	if *version == "" {
-		*version = highbayBuildVersion()
-		if !buildversion.ValidVersion(*version) {
-			return fmt.Errorf("this highbay binary has no exact module version (%q); pass -highbay-version with the exact published version to use", buildVersion())
+		*version = buildversion.GenerationVersion()
+		if *version == "" {
+			return fmt.Errorf("this Highbay binary has no exact published module version for generation. "+
+				"Pass -highbay-version with the version to use. %s", buildversion.GenerationVersionHelp)
 		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -140,10 +142,4 @@ func buildVersion() string {
 		return ""
 	}
 	return info.Main.Version
-}
-
-// highbayBuildVersion returns the exact github.com/goadesign/highbay module version
-// from runtime build metadata when available, or "" for development builds.
-func highbayBuildVersion() string {
-	return buildversion.Current()
 }

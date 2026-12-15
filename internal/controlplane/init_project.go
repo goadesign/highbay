@@ -1065,16 +1065,15 @@ func syncDirTreeFD(dirFD int, expectedDev uint64) error {
 }
 
 // requireProjectGenerationVersion refuses generation before any project files
-// are written when the Go toolchain cannot pin this server's runtime.
+// are written when the server has no published version for the new module.
 func requireProjectGenerationVersion(version, retry string) error {
 	if buildversion.ValidVersion(version) {
 		return nil
 	}
 	return genhighbay.MakeNotImplemented(fmt.Errorf(
-		"this server has no exact github.com/goadesign/highbay module version configured for generation. "+
-			"To enable generation, install highbay from a tagged or pseudo-versioned module release, "+
-			"stop this project's server with highbay stop in the project folder, restart your coding agent "+
-			"so its Highbay connection starts the new highbay, then %s", retry,
+		"this server has no exact published Highbay module version for generation. %s "+
+			"Stop this project's server with highbay stop in the project folder and restart your coding agent "+
+			"so its Highbay connection starts the new binary, then %s.", buildversion.GenerationVersionHelp, retry,
 	))
 }
 

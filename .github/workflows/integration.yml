@@ -479,7 +479,7 @@ jobs:
         os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
         check:
           - name: CLI generation
-            tests: '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|IncidentsLiveCopyAppliesADraftThroughTheProjectServer)$'
+            tests: '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|IncidentsLiveCopyAppliesADraftThroughTheProjectServer|StdioGenerationVersion)$'
             infrastructure: true
           - name: build cache lifecycle
             tests: '^TestProjectBuildCacheNativeLifecycle$'
