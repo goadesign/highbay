@@ -144,16 +144,25 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	candidateBuild.Dir, candidateBuild.Env = stagedSystem, build.Env
 	out, err = candidateBuild.CombinedOutput()
 	require.NoError(t, err, "%s", out)
+
+	// Both runs read the same binaries but each starts its own services and
+	// dependencies. Let their shutdowns overlap before the parent cleans up.
 	args := []string{"--artifact", "intake=" + filepath.Join(dir, "intake"), "--artifact", "alerts=" + filepath.Join(dir, "alerts")}
-	run := exec.CommandContext(t.Context(), binary, args...)
-	run.Env = fixture.env
-	out, err = run.CombinedOutput()
-	require.NoError(t, err, "%s", out)
-	var report eval.Report
-	require.NoError(t, json.Unmarshal(out, &report))
-	assert.True(t, report.Passed)
-	require.Len(t, report.Scenarios, 2)
-	assertGeneratedC4Live(t, binary, args, fixture)
+	t.Run("scenarios", func(t *testing.T) {
+		t.Parallel()
+		run := exec.CommandContext(t.Context(), binary, args...)
+		run.Env = fixture.env
+		out, err := run.CombinedOutput()
+		require.NoError(t, err, "%s", out)
+		var report eval.Report
+		require.NoError(t, json.Unmarshal(out, &report))
+		assert.True(t, report.Passed)
+		require.Len(t, report.Scenarios, 2)
+	})
+	t.Run("live", func(t *testing.T) {
+		t.Parallel()
+		assertGeneratedC4Live(t, binary, args, fixture)
+	})
 }
 
 // tidyC4Fixture prepares only the private test module. Builds thereafter use
