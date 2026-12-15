@@ -458,7 +458,7 @@ func (r *reportChecker) carryReportedTestsCopy(ctx context.Context, saved buildF
 func (r *reportChecker) check(
 	ctx context.Context, branch, base string, stories []designeval.StorySummary, designDeps map[string]string,
 ) (buildCopy, testwriter.Verdict, error) {
-	copy, err := r.cp.openReportCopy(ctx, designDeps)
+	copy, err := r.cp.openReportCopy(ctx, base, designDeps)
 	if err != nil {
 		return nil, testwriter.Verdict{}, &openCopyError{err: err}
 	}
@@ -469,16 +469,14 @@ func (r *reportChecker) check(
 	return copy, v, err
 }
 
-// openReportCopy opens the test writer's working copy of the bound project
-// as a build start does: the project must still have Highbay's test layout,
-// whose suite module and generated program the check uses.
-func (c *ControlPlane) openReportCopy(ctx context.Context, designDeps map[string]string) (buildCopy, error) {
-	source, layout, workspace, err := c.projectTestLayout(ctx)
+// openReportCopy opens the test writer's copy using the suite in the target
+// base. The workspace locates the copy and shared Git objects.
+func (c *ControlPlane) openReportCopy(
+	ctx context.Context, base string, designDeps map[string]string,
+) (buildCopy, error) {
+	layout, workspace, err := c.buildSuiteLayout(ctx, base)
 	if err != nil {
 		return nil, err
-	}
-	if source != testSourceStarterLayout || workspace == "" {
-		return nil, errors.New("the project no longer has Highbay's test layout")
 	}
 	return c.openBuildCopy(ctx, workspace, layout, designDeps)
 }

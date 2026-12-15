@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"strconv"
@@ -15,11 +16,9 @@ import (
 )
 
 type (
-	// ContainerRunner runs Go commands against candidate source in Linux
-	// containers on the local Docker engine, using the docker command-line
-	// tool with direct argv and no shell. check_project and
-	// update_dependencies use it; it is the only way Highbay runs candidate tests
-	// in a container. A ContainerRunner holds no engine state: each operation
+	// ContainerRunner runs checks and scenario dependencies in Linux containers
+	// on the local Docker engine, using the docker command-line tool with direct
+	// argument tokens. A ContainerRunner holds no engine state: each operation
 	// calls Open, so a docker installed or started after the server started
 	// works without a restart.
 	ContainerRunner struct {
@@ -79,6 +78,25 @@ type (
 		Args []string
 	}
 
+	// DependencySpec supplies the approved image and private storage for one
+	// dependency container. The engine allocates its published loopback port.
+	DependencySpec struct {
+		// Name is chosen by the scenario before sending the create request.
+		Name string
+		// RunID identifies the verification that owns this container.
+		RunID string
+		// Image is the approved digest-pinned image reference.
+		Image string
+		// Port is the container TCP port to publish.
+		Port uint16
+		// State mounts only the scenario's own writable data directory.
+		State Mount
+		// Env gives the image its selected development environment.
+		Env []string
+		// Args are tokens for the image's entrypoint.
+		Args []string
+	}
+
 	// CleanupError reports a container whose removal could not be confirmed.
 	// The caller must keep every directory a started container may mount
 	// until a later removal is confirmed.
@@ -89,9 +107,8 @@ type (
 		Err error
 	}
 
-	// commandFunc runs docker with args and env, writing its output to stdout
-	// and stderr. It returns the process's exit error, if any.
-	commandFunc func(ctx context.Context, docker string, args, env []string, stdout, stderr io.Writer) error
+	// commandFunc runs docker with explicit input, arguments and environment.
+	commandFunc func(context.Context, string, []string, []string, io.Reader, io.Writer, io.Writer) error
 )
 
 const (
@@ -101,6 +118,8 @@ const (
 	CheckImage = "golang:1.27.3@sha256:e519d3b0a5b285e5aa53ab9eef02bc6bbb9cb04608389b743a136a9ce75f0d1e"
 	// checkLabel labels every check container with its operation ID.
 	checkLabel = "highbay.check"
+	// dependencyLabel labels scenario dependencies with their owning verification run.
+	dependencyLabel = "highbay.verification"
 	// removeTimeout bounds the cleanup work a cancellation may still do: one
 	// docker rm -f, run with a fresh context so it survives the cancellation
 	// that triggered it, and the wait for the answer to a create already sent
@@ -138,13 +157,13 @@ func (r *ContainerRunner) Open(ctx context.Context, configDir string) (*Engine, 
 	if host == "" {
 		var out bytes.Buffer
 		args := []string{"context", "inspect", "--format", "{{.Endpoints.docker.Host}}"}
-		if err := r.command(ctx, docker, args, operatorEnv(), &out, io.Discard); err != nil {
+		if err := r.command(ctx, docker, args, operatorEnv(), nil, &out, io.Discard); err != nil {
 			return nil, fmt.Errorf("%w: resolve the active Docker context: %v", ErrEngineUnavailable, err)
 		}
 		host = strings.TrimSpace(out.String())
 	}
 	if !strings.HasPrefix(host, "unix://") {
-		return nil, fmt.Errorf("%w: check_project needs a local Docker engine, but the endpoint is %q", ErrEngineUnavailable, host)
+		return nil, fmt.Errorf("%w: Highbay needs a local Docker engine, but the endpoint is %q", ErrEngineUnavailable, host)
 	}
 	e := r.Reopen(docker, host, configDir)
 	var out bytes.Buffer
@@ -176,12 +195,17 @@ func (e *Engine) Host() string {
 // EnsureImage makes CheckImage available on the engine, pulling it by digest
 // only when it is missing. A failed pull is ErrEngineUnavailable.
 func (e *Engine) EnsureImage(ctx context.Context) error {
-	if err := e.docker(ctx, io.Discard, io.Discard, "image", "inspect", CheckImage); err == nil {
+	return e.ensureImage(ctx, CheckImage)
+}
+
+// ensureImage loads the exact image the operation is allowed to start.
+func (e *Engine) ensureImage(ctx context.Context, image string) error {
+	if err := e.docker(ctx, io.Discard, io.Discard, "image", "inspect", image); err == nil {
 		return nil
 	}
 	var stderr bytes.Buffer
-	if err := e.docker(ctx, io.Discard, &stderr, "pull", CheckImage); err != nil {
-		return fmt.Errorf("%w: pull %s: %v: %s", ErrEngineUnavailable, CheckImage, err, strings.TrimSpace(stderr.String()))
+	if err := e.docker(ctx, io.Discard, &stderr, "pull", image); err != nil {
+		return fmt.Errorf("%w: pull %s: %v: %s", ErrEngineUnavailable, image, err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
 }
@@ -202,11 +226,62 @@ func (e *Engine) Create(ctx context.Context, spec ContainerSpec) error {
 	if err != nil {
 		return err
 	}
+	return e.create(ctx, spec.Name, create, nil)
+}
+
+// CreateDependency creates one dependency with an allocated IPv4 loopback
+// port. It passes environment values through Docker's stdin, so command
+// arguments contain the names of neither development values nor their contents.
+// The caller records spec.Name before creating and owns its removal.
+func (e *Engine) CreateDependency(ctx context.Context, spec DependencySpec) error {
+	if err := e.ensureImage(ctx, spec.Image); err != nil {
+		return err
+	}
+	mount, err := mountOption(spec.State)
+	if err != nil {
+		return err
+	}
+	var input strings.Builder
+	for _, kv := range spec.Env {
+		if strings.ContainsAny(kv, "\x00\r\n") {
+			name, _, _ := strings.Cut(kv, "=")
+			return fmt.Errorf("container environment variable %q must fit on one line", name)
+		}
+		input.WriteString(kv)
+		input.WriteByte('\n')
+	}
+	args := []string{
+		"create", "--name", spec.Name, "--label", dependencyLabel + "=" + spec.RunID,
+		"--security-opt", "no-new-privileges", "--pids-limit", pidsLimit,
+		"--log-driver", "none", "--publish", fmt.Sprintf("127.0.0.1::%d/tcp", spec.Port),
+		"--mount", mount, "--env-file", "/dev/stdin", spec.Image,
+	}
+	return e.create(ctx, spec.Name, append(args, spec.Args...), strings.NewReader(input.String()))
+}
+
+// PublishedAddress reads the IPv4 loopback address the engine bound for the
+// running container's selected TCP port.
+func (e *Engine) PublishedAddress(ctx context.Context, name string, port uint16) (string, error) {
+	var out, stderr bytes.Buffer
+	if err := e.docker(ctx, &out, &stderr, "port", name, fmt.Sprintf("%d/tcp", port)); err != nil {
+		return "", fmt.Errorf("read port for dependency %s: %w: %s", name, err, strings.TrimSpace(stderr.String()))
+	}
+	address := strings.TrimSpace(out.String())
+	host, assignedPort, err := net.SplitHostPort(address)
+	portNumber, portErr := strconv.ParseUint(assignedPort, 10, 16)
+	if err != nil || host != "127.0.0.1" || portErr != nil || portNumber == 0 {
+		return "", fmt.Errorf("dependency %s has no IPv4 loopback address for port %d", name, port)
+	}
+	return address, nil
+}
+
+// create preserves the engine's answer to an outstanding create request.
+func (e *Engine) create(ctx context.Context, name string, args []string, stdin io.Reader) error {
 	answer, stop := answerContext(ctx, removeTimeout)
 	defer stop()
 	var stderr bytes.Buffer
-	if err := e.docker(answer, io.Discard, &stderr, create...); err != nil {
-		return fmt.Errorf("create container %s: %w: %s", spec.Name, err, strings.TrimSpace(stderr.String()))
+	if err := e.dockerInput(answer, stdin, io.Discard, &stderr, args...); err != nil {
+		return fmt.Errorf("create container %s: %w: %s", name, err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
 }
@@ -264,10 +339,20 @@ func (e *Engine) Remove(name string) error {
 // may still appear later, so its absence proves nothing about it. Any
 // failure returns an error and proves nothing about which containers exist.
 func (e *Engine) List(op string) ([]string, error) {
+	return e.list(checkLabel, op)
+}
+
+// ListDependencies returns the dependency containers owned by a verification run.
+func (e *Engine) ListDependencies(runID string) ([]string, error) {
+	return e.list(dependencyLabel, runID)
+}
+
+// list reads the containers with an exact operation label, including stopped ones.
+func (e *Engine) list(label, op string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), removeTimeout)
 	defer cancel()
 	var out, stderr bytes.Buffer
-	if err := e.docker(ctx, &out, &stderr, "container", "ls", "--all", "--filter", "label="+checkLabel+"="+op, "--format", "{{.Names}}"); err != nil {
+	if err := e.docker(ctx, &out, &stderr, "container", "ls", "--all", "--filter", "label="+label+"="+op, "--format", "{{.Names}}"); err != nil {
 		return nil, fmt.Errorf("list the containers of operation %s: %w: %s", op, err, strings.TrimSpace(stderr.String()))
 	}
 	names := []string{}
@@ -315,9 +400,10 @@ func answerContext(ctx context.Context, grace time.Duration) (context.Context, c
 }
 
 // runDocker is the production commandFunc.
-func runDocker(ctx context.Context, docker string, args, env []string, stdout, stderr io.Writer) error {
+func runDocker(ctx context.Context, docker string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	cmd := exec.CommandContext(ctx, docker, args...)
 	cmd.Env = env
+	cmd.Stdin = stdin
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	return cmd.Run()
 }
@@ -379,7 +465,13 @@ func mountOption(m Mount) (string, error) {
 // docker runs one command against this engine's endpoint with only the
 // operation's empty configuration directory and the server's PATH.
 func (e *Engine) docker(ctx context.Context, stdout, stderr io.Writer, args ...string) error {
+	return e.dockerInput(ctx, nil, stdout, stderr, args...)
+}
+
+// dockerInput supplies an optional stream without adding host environment
+// entries to Docker's invocation.
+func (e *Engine) dockerInput(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, args ...string) error {
 	full := append([]string{"--host", e.host}, args...)
 	env := []string{"DOCKER_CONFIG=" + e.configDir, "PATH=" + os.Getenv("PATH")}
-	return e.runner.command(ctx, e.dockerPath, full, env, stdout, stderr)
+	return e.runner.command(ctx, e.dockerPath, full, env, stdin, stdout, stderr)
 }

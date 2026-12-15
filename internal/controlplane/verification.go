@@ -134,7 +134,11 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	if err != nil {
 		return nil, verificationStartInputError(span, p.ChangeID, err)
 	}
-	return c.acceptVerificationRun(ctx, principal, held.file, p.CandidateCommit, span)
+	run, err := c.acceptVerificationRun(ctx, principal, held.file, p.CandidateCommit, span)
+	if errors.Is(err, errStartupReviewNeeded) || errors.Is(err, errSuiteRebuildRequired) {
+		return nil, genhighbay.MakeConflict(err)
+	}
+	return run, err
 }
 
 // acceptVerificationRun verifies the candidate and records the same immutable
@@ -158,6 +162,13 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		return nil, false, genhighbay.MakeConflict(errors.New("Finish preparing this build target before verifying it."))
 	}
 	workspace := c.currentWorkspaceDir()
+	ready, err := c.runReadiness(ctx, workspace, held, candidate)
+	if err != nil {
+		if errors.Is(err, errStartupReviewNeeded) || errors.Is(err, errSuiteRebuildRequired) {
+			return nil, false, err
+		}
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
+	}
 	if err := c.checkVerificationCandidate(ctx, workspace, held, candidate); err != nil {
 		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
@@ -171,6 +182,7 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	}
 	runID := verifyrun.NewRunID()
 	plan := verCfg.Plan
+	ready.bind(&plan)
 	// The work directory lives inside the run's own directory, which only
 	// the evaluator can read; it is kept as the run's evidence.
 	plan.WorkDir = filepath.Join(verCfg.RunsDir, runID, "work")
@@ -199,6 +211,9 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		(current.StudioBuild && (current.AssembledCommit != candidate ||
 			(!current.TestWriterOnly && !allSlicesCheckedAt(current)))) {
 		return nil, false, genhighbay.MakeConflict(errors.New("The candidate changed while preparing verification. Review the current build and verify again."))
+	}
+	if err := c.checkStartupApproval(plan.Startup); err != nil {
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
 	if dedupeCurrent {
 		exists, existsErr := c.hasCurrentVerificationRunLocked(principal, current)
@@ -707,13 +722,29 @@ func statusResult(
 			Report:      builderReport(state.Report.ForBuilders()),
 		})
 	case verifyrun.StateNotCompleted:
-		res.State = genhighbay.NewVerificationRunStateNotCompleted(&genhighbay.VerificationNotCompleted{
-			Kind:    string(state.Result.Failure),
-			Stage:   genhighbay.VerificationStage(state.Result.Stage),
-			Summary: state.Result.Summary,
-		})
+		stopped := &genhighbay.VerificationNotCompleted{
+			Kind:           string(state.Result.Failure),
+			Stage:          genhighbay.VerificationStage(state.Result.Stage),
+			Summary:        state.Result.Summary,
+			StartupFailure: verificationStartupFailureResult(state),
+			RuntimeUpdate:  suiteRuntimeUpdateResult(state.Result.RuntimeUpdate, req.StoryContext.UsesExistingSuite),
+		}
+		res.State = genhighbay.NewVerificationRunStateNotCompleted(stopped)
 	}
 	return res
+}
+
+// verificationStartupFailureResult projects the same safe startup outcome
+// into the Build row and the opened verification run.
+func verificationStartupFailureResult(state verifyrun.State) *genhighbay.VerificationStartupFailure {
+	if state.Kind != verifyrun.StateNotCompleted || state.Result.Startup == nil {
+		return nil
+	}
+	failure := state.Result.Startup
+	return &genhighbay.VerificationStartupFailure{
+		Resource: failure.Resource, ResourceKind: string(failure.Kind), Cause: string(failure.Cause),
+		ScenarioTotal: *state.Progress.ScenarioTotal,
+	}
 }
 
 // verificationProgress exposes the same safe stage in every running read.

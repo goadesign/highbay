@@ -103,9 +103,10 @@ func fixtureVerification(role, dir, cache, self string, out, errLog io.Writer) e
 		return verifyrun.Supervise(dir, []string{self}, cache)
 	case "execute":
 		return verifyrun.Execute(dir, func(
-			ctx context.Context, plan verify.Plan, env []string, record verify.ProgressRecorder,
+			ctx context.Context, plan verify.Plan, env []string, values map[string]string,
+			record verify.ProgressRecorder,
 		) (verify.Report, error) {
-			return verify.Run(ctx, plan, env, cache, record)
+			return verify.RunWithStartup(ctx, plan, env, values, cache, record)
 		}, out, errLog)
 	default:
 		return fmt.Errorf("unknown fixture verification process %q", role)

@@ -53,6 +53,7 @@ import (
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/verify/suite"
 )
 
 type (
@@ -109,6 +110,10 @@ type (
 		// Summary describes how a run without a report ended, without command
 		// output.
 		Summary string `json:"summary,omitempty"`
+		// Startup identifies the approved resource that could not start.
+		Startup *suite.StartupFailure `json:"startup_failure,omitempty"`
+		// RuntimeUpdate identifies a generated suite that was refused before launch.
+		RuntimeUpdate *verify.SuiteRuntimeUpdate `json:"runtime_update,omitempty"`
 		// PartialReportDigest names, for an interrupted run, the report the
 		// suite saved while it was being stopped, if it saved one. Such a
 		// report never passes; highbay verify prints it as evidence, and
@@ -187,6 +192,10 @@ const (
 	// passedFD is the descriptor a supervisor and an executor receive from
 	// their parent: the locked run file and the control pipe respectively.
 	passedFD = 3
+
+	// developmentValuesFD carries selected startup values to the executor
+	// without storing them in either process's arguments or environment.
+	developmentValuesFD = 4
 
 	// groupStopTimeout bounds how long the supervisor waits for the
 	// executor's process group to empty after killing it.
@@ -325,17 +334,38 @@ func Start(
 	}
 	defer logFile.Close()
 	cmd := exec.Command(command[0], append(command[1:], "verify-run", "supervise", dir, buildCacheDir)...)
-	cmd.Env = append(os.Environ(), extraEnv...)
+	cmd.Env = os.Environ()
+	var readValues, writeValues *os.File
+	var values map[string]string
+	if req.Plan.Startup != nil {
+		cmd.Env, values = verify.SeparateDevelopmentValues(cmd.Env, req.Plan.Startup.Launch.DevelopmentEnvironment())
+		readValues, writeValues, err = os.Pipe()
+		if err != nil {
+			return Supervisor{}, fmt.Errorf("create development value pipe: %w", err)
+		}
+		cmd.ExtraFiles = []*os.File{lock, readValues}
+	} else {
+		cmd.ExtraFiles = []*os.File{lock}
+	}
+	cmd.Env = append(cmd.Env, extraEnv...)
 	for _, s := range settings {
 		cmd.Env = append(cmd.Env, s.Environ()...)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	cmd.ExtraFiles = []*os.File{lock}
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	if err := cmd.Start(); err != nil {
+		if readValues != nil {
+			err = errors.Join(err, readValues.Close(), writeValues.Close())
+		}
 		return Supervisor{}, fmt.Errorf("start verification supervisor: %w", err)
 	}
 	started = true
+	if readValues != nil {
+		if err := readValues.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "close development value reader:", err)
+		}
+		go writeDevelopmentValues(writeValues, values)
+	}
 	exited := make(chan struct{})
 	go reap(cmd, exited)
 	return Supervisor{PID: cmd.Process.Pid, Exited: exited, Accepted: accepted}, nil
@@ -369,29 +399,50 @@ func Supervise(dir string, command []string, buildCacheDir string) error {
 	if err != nil {
 		return errors.Join(err, writeJSON(dir, resultFile, interrupted(summaryUnreadableRequest)))
 	}
+	var values *os.File
+	if req.Plan.Startup != nil {
+		syscall.CloseOnExec(developmentValuesFD)
+		values = os.NewFile(developmentValuesFD, "development values")
+	}
 	control, keep, err := os.Pipe()
 	if err != nil {
+		if values != nil {
+			err = errors.Join(err, values.Close())
+		}
 		return fmt.Errorf("create control pipe: %w", err)
 	}
 	defer keep.Close()
 	var out bytes.Buffer
 	logFile, err := os.OpenFile(filepath.Join(dir, "executor.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
+		err = errors.Join(err, control.Close())
+		if values != nil {
+			err = errors.Join(err, values.Close())
+		}
 		return fmt.Errorf("create executor log: %w", err)
 	}
 	defer logFile.Close()
 	cmd := exec.Command(command[0], append(command[1:], "verify-run", "execute", dir, buildCacheDir)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.ExtraFiles = []*os.File{control}
+	if values != nil {
+		cmd.ExtraFiles = append(cmd.ExtraFiles, values)
+	}
 	cmd.Stdout = &limitedWriter{w: &out, n: maxExecutorOutput}
 	cmd.Stderr = logFile
 	cmd.WaitDelay = executorWaitDelay
-	if err := cmd.Start(); err != nil {
-		control.Close()
-		return errors.Join(fmt.Errorf("start verification executor: %w", err),
+	startErr := cmd.Start()
+	closeErr := control.Close()
+	if values != nil {
+		closeErr = errors.Join(closeErr, values.Close())
+	}
+	if startErr != nil {
+		return errors.Join(fmt.Errorf("start verification executor: %w", startErr), closeErr,
 			writeJSON(dir, resultFile, interrupted(summaryExecutorDied)))
 	}
-	control.Close()
+	if closeErr != nil {
+		fmt.Fprintln(os.Stderr, "close inherited verification readers:", closeErr)
+	}
 	pgid := cmd.Process.Pid
 
 	// stopped receives why the supervisor stopped the run, at most once.
@@ -420,6 +471,12 @@ func Supervise(dir string, command []string, buildCacheDir string) error {
 		result.PartialReportDigest = partial
 	default:
 	}
+	if req.Plan.Startup != nil {
+		if err := verify.CleanupServiceStartup(req.Plan.WorkDir); err != nil {
+			result := interrupted("Highbay could not confirm removal of the run's local dependencies.")
+			return errors.Join(err, writeJSON(dir, resultFile, result))
+		}
+	}
 	return writeJSON(dir, resultFile, result)
 }
 
@@ -434,7 +491,7 @@ func Supervise(dir string, command []string, buildCacheDir string) error {
 // goes to errLog, which stays with the evaluator.
 func Execute(
 	dir string,
-	run func(context.Context, verify.Plan, []string, verify.ProgressRecorder) (verify.Report, error),
+	run func(context.Context, verify.Plan, []string, map[string]string, verify.ProgressRecorder) (verify.Report, error),
 	out, errLog io.Writer,
 ) error {
 	syscall.CloseOnExec(passedFD)
@@ -449,11 +506,15 @@ func Execute(
 	if err != nil {
 		return err
 	}
+	values, err := readDevelopmentValues(req.Plan)
+	if err != nil {
+		return err
+	}
 	// The supervisor cancels or times out a run with SIGTERM, so the suite
 	// can stop its candidates and remove its pinned binaries.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	report, err := run(ctx, req.Plan, append(os.Environ(), providers...), func(progress verify.Progress) error {
+	report, err := run(ctx, req.Plan, append(os.Environ(), providers...), values, func(progress verify.Progress) error {
 		return writeJSON(dir, progressFile, progress)
 	})
 	result := Result{Kind: ResultReport, ReportDigest: report.Digest}
@@ -463,7 +524,16 @@ func Execute(
 			return fmt.Errorf("verification failed without a stage: %w", err)
 		}
 		fmt.Fprintln(errLog, err)
-		result = Result{Kind: ResultNoReport, Failure: FailureExecution, Stage: string(stage.Stage), Summary: stage.Summary}
+		var runtime *verify.SuiteRuntimeUpdate
+		errors.As(err, &runtime)
+		summary := stage.Summary
+		if runtime != nil && req.StoryContext.UsesExistingSuite {
+			summary = RebuildOutdatedSuite
+		}
+		result = Result{
+			Kind: ResultNoReport, Failure: FailureExecution, Stage: string(stage.Stage),
+			Summary: summary, Startup: stage.Startup, RuntimeUpdate: runtime,
+		}
 	}
 	return json.NewEncoder(out).Encode(result)
 }
@@ -600,7 +670,18 @@ func readState(dir string, req Request) (State, error) {
 		return State{}, err
 	}
 	if result.Kind == ResultNoReport {
-		return State{Kind: StateNotCompleted, Result: result}, nil
+		state := State{Kind: StateNotCompleted, Result: result}
+		if result.Startup != nil {
+			progress, err := readProgress(dir)
+			if err != nil {
+				return State{}, err
+			}
+			if progress.Stage != verify.StageStartup {
+				return State{}, errors.New("the startup failure has no matching startup progress")
+			}
+			state.Progress = progress
+		}
+		return state, nil
 	}
 	report, err := LoadReport(req.Plan.ReportDir, result.ReportDigest)
 	if err != nil {
@@ -624,7 +705,7 @@ func readProgress(dir string) (verify.Progress, error) {
 		if progress.ScenarioTotal == nil {
 			return progress, nil
 		}
-	case verify.StageSuite, verify.StageReport:
+	case verify.StageStartup, verify.StageSuite, verify.StageReport:
 		if progress.ScenarioTotal != nil && *progress.ScenarioTotal >= 0 {
 			return progress, nil
 		}
@@ -673,6 +754,19 @@ func decodeResult(raw []byte) (Result, error) {
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return Result{}, errors.New("decode run result: unexpected trailing data")
+	}
+	if r.RuntimeUpdate != nil && (r.Kind != ResultNoReport || r.Failure != FailureExecution || r.Stage != string(verify.StageDescribe)) {
+		return Result{}, errors.New("a runtime update requires a run that stopped while reading the suite declaration")
+	}
+	if r.Startup != nil {
+		if r.Kind != ResultNoReport || r.Failure != FailureExecution || r.Stage != string(verify.StageStartup) {
+			return Result{}, errors.New("a startup failure requires a run that stopped during startup")
+		}
+		if err := r.Startup.Check(); err != nil {
+			return Result{}, err
+		}
+	} else if r.Stage == string(verify.StageStartup) {
+		return Result{}, errors.New("a run that stopped during startup must name the failed resource")
 	}
 	switch {
 	case r.Kind == ResultReport && digestPattern.MatchString(r.ReportDigest) &&
@@ -836,6 +930,30 @@ func reap(cmd *exec.Cmd, exited chan<- struct{}) {
 	defer close(exited)
 	if err := cmd.Wait(); err != nil {
 		fmt.Fprintf(os.Stderr, "verification supervisor %d: %v\n", cmd.Process.Pid, err)
+	}
+}
+
+// writeDevelopmentValues sends a snapshot to the executor and closes the
+// pipe. The executor reports a failed transfer if it cannot read the values.
+func readDevelopmentValues(plan verify.Plan) (map[string]string, error) {
+	if plan.Startup == nil {
+		return nil, nil
+	}
+	syscall.CloseOnExec(developmentValuesFD)
+	reader := os.NewFile(developmentValuesFD, "development values")
+	var values map[string]string
+	err := json.NewDecoder(reader).Decode(&values)
+	if err := errors.Join(err, reader.Close()); err != nil {
+		// A decoding error can quote the input.
+		return nil, errors.New("could not read the run's selected development values")
+	}
+	return values, nil
+}
+
+func writeDevelopmentValues(pipe *os.File, values map[string]string) {
+	err := json.NewEncoder(pipe).Encode(values)
+	if errors.Join(err, pipe.Close()) != nil {
+		fmt.Fprintln(os.Stderr, "could not send the run's selected development values")
 	}
 }
 

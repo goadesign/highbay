@@ -398,14 +398,14 @@ func TestCancelledTestWriterReadNeverMarksWorkRead(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 
 	principal, _ := PrincipalFromContext(agreedTestWriter)
-	snap, err := cp.deriveTestWriterWork(principal)
+	snap, err := cp.deriveTestWriterWork(t.Context(), principal)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.TestWriterWorkKindAccepted, snap.kind)
 	require.False(t, snap.cycle.read, "the cancelled read marked the verdict read")
 
 	_, err = cp.serveTestWriterWork(cancelled, principal, snap)
 	require.ErrorIs(t, err, context.Canceled)
-	after, err := cp.deriveTestWriterWork(principal)
+	after, err := cp.deriveTestWriterWork(t.Context(), principal)
 	require.NoError(t, err)
 	require.False(t, after.cycle.read, "serving a cancelled caller marked the verdict read")
 
@@ -464,7 +464,7 @@ func TestCancelledTestWriterMaterialReadNeverMarksRead(t *testing.T) {
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, agreed)
 	principal, _ := PrincipalFromContext(agreedTestWriter)
-	snap, err := cp.deriveTestWriterWork(principal)
+	snap, err := cp.deriveTestWriterWork(t.Context(), principal)
 	require.NoError(t, err)
 	require.True(t, snap.carriesAssignment())
 	require.False(t, snap.cycle.read)
@@ -473,7 +473,7 @@ func TestCancelledTestWriterMaterialReadNeverMarksRead(t *testing.T) {
 	cancel()
 	_, err = cp.serveTestWriterWork(cancelled, principal, snap)
 	require.ErrorIs(t, err, context.Canceled)
-	after, err := cp.deriveTestWriterWork(principal)
+	after, err := cp.deriveTestWriterWork(t.Context(), principal)
 	require.NoError(t, err)
 	require.False(t, after.cycle.read, "a cancelled material read marked the assignment read")
 }

@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -386,6 +386,14 @@ func ParseEndpoint(
 		highbayRunChecksAgainFlags        = flag.NewFlagSet("run-checks-again", flag.ExitOnError)
 		highbayRunChecksAgainTargetIDFlag = new(cliStringFlag)
 
+		highbayProposeServiceStartupFlags        = flag.NewFlagSet("propose-service-startup", flag.ExitOnError)
+		highbayProposeServiceStartupBodyFlag     = new(cliStringFlag)
+		highbayProposeServiceStartupTargetIDFlag = new(cliStringFlag)
+
+		highbayApproveServiceStartupFlags        = flag.NewFlagSet("approve-service-startup", flag.ExitOnError)
+		highbayApproveServiceStartupBodyFlag     = new(cliStringFlag)
+		highbayApproveServiceStartupTargetIDFlag = new(cliStringFlag)
+
 		highbayReviewVerificationFlags     = flag.NewFlagSet("review-verification", flag.ExitOnError)
 		highbayReviewVerificationRunIDFlag = new(cliStringFlag)
 
@@ -562,6 +570,10 @@ func ParseEndpoint(
 	highbayVerifyBuildTargetFlags.Var(highbayVerifyBuildTargetTargetIDFlag, "target-id", "Current assembled target the owner chose to verify again.")
 	highbayListTargetVerificationsFlags.Var(highbayListTargetVerificationsTargetIDFlag, "target-id", "A current or historical target belonging to the numbered build to review.")
 	highbayRunChecksAgainFlags.Var(highbayRunChecksAgainTargetIDFlag, "target-id", "Earlier merged target the owner chose to check again.")
+	highbayProposeServiceStartupFlags.Var(highbayProposeServiceStartupBodyFlag, "body", "")
+	highbayProposeServiceStartupFlags.Var(highbayProposeServiceStartupTargetIDFlag, "target-id", "Target in the startup assignment this proposal answers.")
+	highbayApproveServiceStartupFlags.Var(highbayApproveServiceStartupBodyFlag, "body", "")
+	highbayApproveServiceStartupFlags.Var(highbayApproveServiceStartupTargetIDFlag, "target-id", "Current target whose proposed setup the owner reviewed.")
 	highbayReviewVerificationFlags.Var(highbayReviewVerificationRunIDFlag, "run-id", "Verification run identifier returned by verify_change.")
 	highbayGetRepositoryDocumentFlags.Var(highbayGetRepositoryDocumentCommitFlag, "commit", "")
 	highbayGetRepositoryDocumentFlags.Var(highbayGetRepositoryDocumentPathFlag, "path", "")
@@ -707,6 +719,8 @@ func ParseEndpoint(
 	highbayVerifyBuildTargetFlags.Usage = highbayVerifyBuildTargetUsage
 	highbayListTargetVerificationsFlags.Usage = highbayListTargetVerificationsUsage
 	highbayRunChecksAgainFlags.Usage = highbayRunChecksAgainUsage
+	highbayProposeServiceStartupFlags.Usage = highbayProposeServiceStartupUsage
+	highbayApproveServiceStartupFlags.Usage = highbayApproveServiceStartupUsage
 	highbayReviewVerificationFlags.Usage = highbayReviewVerificationUsage
 	highbayGetRepositoryDocumentFlags.Usage = highbayGetRepositoryDocumentUsage
 	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
@@ -1082,6 +1096,12 @@ func ParseEndpoint(
 
 			case "run-checks-again":
 				epf = highbayRunChecksAgainFlags
+
+			case "propose-service-startup":
+				epf = highbayProposeServiceStartupFlags
+
+			case "approve-service-startup":
+				epf = highbayApproveServiceStartupFlags
 
 			case "review-verification":
 				epf = highbayReviewVerificationFlags
@@ -1459,6 +1479,12 @@ func ParseEndpoint(
 			case "run-checks-again":
 				endpoint = c.RunChecksAgain()
 				data, err = highbayc.BuildRunChecksAgainPayload(highbayRunChecksAgainTargetIDFlag.value)
+			case "propose-service-startup":
+				endpoint = c.ProposeServiceStartup()
+				data, err = highbayc.BuildProposeServiceStartupPayload(highbayProposeServiceStartupBodyFlag.value, highbayProposeServiceStartupTargetIDFlag.value)
+			case "approve-service-startup":
+				endpoint = c.ApproveServiceStartup()
+				data, err = highbayc.BuildApproveServiceStartupPayload(highbayApproveServiceStartupBodyFlag.value, highbayApproveServiceStartupTargetIDFlag.value)
 			case "review-verification":
 				endpoint = c.ReviewVerification()
 				data, err = highbayc.BuildReviewVerificationPayload(highbayReviewVerificationRunIDFlag.value)
@@ -1830,6 +1856,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    verify-build-target: Start a new verification of the exact current assembled target selected by the owner. Highbay chooses the candidate and accepted tests, records the run, and continues it if the browser disconnects.`)
 	fmt.Fprintln(os.Stderr, `    list-target-verifications: List the selected numbered build's verification runs by exact target, including historical runs after a target changes or a build ends.`)
 	fmt.Fprintln(os.Stderr, `    run-checks-again: Start a checks-only build for the exact merged target whose agreements changed no service. Highbay reads the current checked-out project commit and keeps the earlier merge in the project record.`)
+	fmt.Fprintln(os.Stderr, `    propose-service-startup: The assigned Tester submits how to start the Build's project-owned services. Highbay checks the exact service keys and resolves the cited files from the target's committed source. A successful submission waits for the project owner's approval.`)
+	fmt.Fprintln(os.Stderr, `    approve-service-startup: The project owner approves the proposal open in Build. Highbay records that version as the project's current setup when both the target and proposal still match.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-repository-document: Read one repository Markdown reference shown in Current design. The browser supplies the displayed commit and the selected path relative to the project folder. Highbay reads only that regular file from the commit, within the 1 MiB document read limit.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
@@ -3558,6 +3586,46 @@ func highbayRunChecksAgainUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay run-checks-again --target-id \"32762535a2c258c32a560f1eb3ad1139\"")
+}
+
+func highbayProposeServiceStartupUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay propose-service-startup", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -target-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `The assigned Tester submits how to start the Build's project-owned services. Highbay checks the exact service keys and resolves the cited files from the target's committed source. A successful submission waits for the project owner's approval.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -target-id STRING: Target in the startup assignment this proposal answers.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-service-startup --body '{\n      \"setup\": {\n         \"dependencies\": {\n            \"Ipsam quisquam harum ut cum quas.\": {\n               \"args\": [\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               ],\n               \"data_dir\": \"Esse sit vero.\",\n               \"env\": {\n                  \"Fuga rem veritatis eum.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  \"Ipsum ducimus est.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               },\n               \"image\": \"\U0004590d\U0010d5b7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a\",\n               \"port\": 54560,\n               \"sources\": [\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  }\n               ]\n            }\n         },\n         \"services\": {\n            \"Error quasi omnis odit.\": {\n               \"args\": [\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               ],\n               \"env\": {\n                  \"Itaque minima molestiae tempore minima aut perferendis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  \"Vitae omnis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               },\n               \"listeners\": [\n                  \"http\"\n               ],\n               \"readiness\": {\n                  \"check\": {\n                     \"kind\": \"tcp\",\n                     \"value\": {}\n                  },\n                  \"listener\": \"http\"\n               },\n               \"sources\": [\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  },\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  }\n               ]\n            },\n            \"Qui voluptatem non.\": {\n               \"args\": [\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               ],\n               \"env\": {\n                  \"Itaque minima molestiae tempore minima aut perferendis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  \"Vitae omnis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               },\n               \"listeners\": [\n                  \"http\"\n               ],\n               \"readiness\": {\n                  \"check\": {\n                     \"kind\": \"tcp\",\n                     \"value\": {}\n                  },\n                  \"listener\": \"http\"\n               },\n               \"sources\": [\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  },\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  }\n               ]\n            }\n         }\n      }\n   }' --target-id \"1c8d8b64a07806db5710fc46d5a4c487\"")
+}
+
+func highbayApproveServiceStartupUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay approve-service-startup", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -target-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `The project owner approves the proposal open in Build. Highbay records that version as the project's current setup when both the target and proposal still match.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -target-id STRING: Current target whose proposed setup the owner reviewed.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-service-startup --body '{\n      \"version\": \"6b7808ca0c3083edbf856a04ede255f2\"\n   }' --target-id \"42fac4ba173a9d5c01b0f65add4d250c\"")
 }
 
 func highbayReviewVerificationUsage() {

@@ -353,7 +353,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		_, layout, workspace, prepErr := c.projectTestLayout(work)
+		layout, workspace, prepErr := c.buildSuiteLayout(work, held.file.testsBaseCommit())
 		var copy buildCopy
 		if prepErr == nil {
 			if c.buildCopyFactory != nil || !hasCopy {

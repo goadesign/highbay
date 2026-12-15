@@ -238,9 +238,11 @@ func saveMarkingReadBuild(
 ) *genhighbay.ChangeCard {
 	t.Helper()
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	generatedBase := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
 	saved.StudioBuild = true
 	saved.AttemptID = "test-writer-marking-read"
-	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.BaseCommits = map[int]string{0: generatedBase}
+	saved.Targets[0].BaseCommit = generatedBase
 	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
 	saved.Slices = []sliceAssignment{{ServiceKey: "shop", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
 	cp.mu.Lock()

@@ -63,6 +63,35 @@ func TestDraftFirstUsePreservesAnExistingFolder(t *testing.T) {
 	}
 }
 
+// TestAdoptedDraftWithoutPublishedVersionRefusesBeforeWriting exercises the
+// two entry points that can prepare an adopted project's first test module.
+func TestAdoptedDraftWithoutPublishedVersionRefusesBeforeWriting(t *testing.T) {
+	t.Parallel()
+	project := realTempDir(t)
+	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\nvar FromProject = 1\n"))
+	cp := newControlPlane(t, Options{WorkspaceDir: project})
+	require.NoError(t, cp.cards.saveAdoption(savedAdoption{
+		BaselineTarget: adoptionTarget{Directory: cp.activeWorkspaceDir},
+		Baseline:       &genhighbay.BaselineCheck{State: "passed"},
+	}))
+	guide := WithPrincipal(t.Context(), Principal{ID: "owner", Kind: CallerGuide})
+
+	_, updateErr := cp.UpdateDraft(guide)
+	_, refreshErr := cp.RefreshStory(guide)
+	for _, err := range []error{updateErr, refreshErr} {
+		assertRefusalSays(t, err, "not_implemented", "install highbay from a tagged or pseudo-versioned module release")
+		assert.ErrorContains(t, err, "stop this project's server with highbay stop")
+		assert.ErrorContains(t, err, "restart your coding agent")
+		assert.ErrorContains(t, err, "retry creating the draft")
+	}
+	assert.NoDirExists(t, filepath.Join(project, draftFolderName))
+	assert.NoDirExists(t, filepath.Join(project, draftStagingName))
+	assert.NoDirExists(t, filepath.Join(project, "eval"))
+	_, found, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	assert.False(t, found)
+}
+
 // TestDraftFirstUsePublishesCanonicalFilesAndProvenance checks the public
 // folder result, replacement of owned interrupted staging and restart read.
 func TestDraftFirstUsePublishesCanonicalFilesAndProvenance(t *testing.T) {

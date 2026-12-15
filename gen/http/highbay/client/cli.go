@@ -2858,6 +2858,88 @@ func BuildRunChecksAgainPayload(highbayRunChecksAgainTargetID *string) (*highbay
 	return v, nil
 }
 
+// BuildProposeServiceStartupPayload builds the payload for the highbay
+// propose_service_startup endpoint from CLI flags.
+func BuildProposeServiceStartupPayload(highbayProposeServiceStartupBody *string, highbayProposeServiceStartupTargetID *string) (*highbay.ProposeServiceStartupPayload, error) {
+	var err error
+	var body ProposeServiceStartupRequestBody
+	{
+		if highbayProposeServiceStartupBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayProposeServiceStartupBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"setup\": {\n         \"dependencies\": {\n            \"Ipsam quisquam harum ut cum quas.\": {\n               \"args\": [\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               ],\n               \"data_dir\": \"Esse sit vero.\",\n               \"env\": {\n                  \"Fuga rem veritatis eum.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  \"Ipsum ducimus est.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               },\n               \"image\": \"\U0004590d\U0010d5b7@sha256:1b9bd5a7ab9ebb5a0d0a2cc21c308e6bc21071e7c8c046fc1a1bcc57994ed68a\",\n               \"port\": 54560,\n               \"sources\": [\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  }\n               ]\n            }\n         },\n         \"services\": {\n            \"Error quasi omnis odit.\": {\n               \"args\": [\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               ],\n               \"env\": {\n                  \"Itaque minima molestiae tempore minima aut perferendis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  \"Vitae omnis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               },\n               \"listeners\": [\n                  \"http\"\n               ],\n               \"readiness\": {\n                  \"check\": {\n                     \"kind\": \"tcp\",\n                     \"value\": {}\n                  },\n                  \"listener\": \"http\"\n               },\n               \"sources\": [\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  },\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  }\n               ]\n            },\n            \"Qui voluptatem non.\": {\n               \"args\": [\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               ],\n               \"env\": {\n                  \"Itaque minima molestiae tempore minima aut perferendis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ],\n                  \"Vitae omnis.\": [\n                     {\n                        \"source\": {\n                           \"kind\": \"literal\",\n                           \"value\": \"Molestias consectetur quisquam.\"\n                        }\n                     }\n                  ]\n               },\n               \"listeners\": [\n                  \"http\"\n               ],\n               \"readiness\": {\n                  \"check\": {\n                     \"kind\": \"tcp\",\n                     \"value\": {}\n                  },\n                  \"listener\": \"http\"\n               },\n               \"sources\": [\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  },\n                  {\n                     \"file\": \"cgv\",\n                     \"section\": \"b3t\"\n                  }\n               ]\n            }\n         }\n      }\n   }'")
+		}
+		if body.Setup == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+		}
+		if body.Setup != nil {
+			if err2 := validateServiceStartupSetupRequestBody(body.Setup, "body.setup"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var targetID string
+	{
+		if highbayProposeServiceStartupTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayProposeServiceStartupTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ProposeServiceStartupPayload{}
+	if body.Setup != nil {
+		v.Setup = marshalServiceStartupSetupRequestBodyToHighbayServiceStartupSetup(body.Setup)
+	}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildApproveServiceStartupPayload builds the payload for the highbay
+// approve_service_startup endpoint from CLI flags.
+func BuildApproveServiceStartupPayload(highbayApproveServiceStartupBody *string, highbayApproveServiceStartupTargetID *string) (*highbay.ApproveServiceStartupPayload, error) {
+	var err error
+	var body ApproveServiceStartupRequestBody
+	{
+		if highbayApproveServiceStartupBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayApproveServiceStartupBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"version\": \"6b7808ca0c3083edbf856a04ede255f2\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", body.Version, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var targetID string
+	{
+		if highbayApproveServiceStartupTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayApproveServiceStartupTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ApproveServiceStartupPayload{
+		Version: highbay.ServiceStartupVersion(body.Version),
+	}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
 // BuildReviewVerificationPayload builds the payload for the highbay
 // review_verification endpoint from CLI flags.
 func BuildReviewVerificationPayload(highbayReviewVerificationRunID *string) (*highbay.ReviewVerificationPayload, error) {

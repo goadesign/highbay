@@ -308,6 +308,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <WorkspaceBuildStage
         workspace={workspace}
+        focusStartupReview={address.kind === "build" && address.focus === "service-startup"}
         proposalArrival={proposalArrival}
         heading={heading}
         buildTitle={buildTitle}

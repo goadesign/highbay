@@ -534,6 +534,22 @@ func ProposeChangeResultCodec() tools.JSONCodec[*ProposeChangeResult] {
 	}
 }
 
+// ProposeServiceStartupPayloadCodec returns a fresh codec for *ProposeServiceStartupPayload.
+func ProposeServiceStartupPayloadCodec() tools.JSONCodec[*ProposeServiceStartupPayload] {
+	return tools.JSONCodec[*ProposeServiceStartupPayload]{
+		ToJSON:   MarshalProposeServiceStartupPayload,
+		FromJSON: UnmarshalProposeServiceStartupPayload,
+	}
+}
+
+// ProposeServiceStartupResultCodec returns a fresh codec for *ProposeServiceStartupResult.
+func ProposeServiceStartupResultCodec() tools.JSONCodec[*ProposeServiceStartupResult] {
+	return tools.JSONCodec[*ProposeServiceStartupResult]{
+		ToJSON:   MarshalProposeServiceStartupResult,
+		FromJSON: UnmarshalProposeServiceStartupResult,
+	}
+}
+
 // ReadCheckOutputPayloadCodec returns a fresh codec for *ReadCheckOutputPayload.
 func ReadCheckOutputPayloadCodec() tools.JSONCodec[*ReadCheckOutputPayload] {
 	return tools.JSONCodec[*ReadCheckOutputPayload]{
@@ -1637,6 +1653,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalProposeChangeResult(data)
+		},
+	}
+	// proposeServiceStartupPayloadCodec provides an untyped codec for *ProposeServiceStartupPayload.
+	proposeServiceStartupPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ProposeServiceStartupPayload); ok {
+				return MarshalProposeServiceStartupPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ProposeServiceStartupPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalProposeServiceStartupPayload(data)
+		},
+	}
+	// proposeServiceStartupResultCodec provides an untyped codec for *ProposeServiceStartupResult.
+	proposeServiceStartupResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ProposeServiceStartupResult); ok {
+				return MarshalProposeServiceStartupResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ProposeServiceStartupResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalProposeServiceStartupResult(data)
 		},
 	}
 	// readCheckOutputPayloadCodec provides an untyped codec for *ReadCheckOutputPayload.
@@ -14934,6 +14976,105 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved service or local dependency the person needs to address before retrying startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The Tester must update the Highbay runtime and report the same suite again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("run_id")},
 		JSONType:    "string",
 		Description: "Verification run identifier; get_verification takes it.",
@@ -15035,7 +15176,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The verifier is running the declared scenarios or saving their report.",
+		Description: "The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -15166,6 +15307,105 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved service or local dependency the person needs to address before retrying startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The Tester must update the Highbay runtime and report the same suite again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("run_id")},
 		JSONType:    "string",
 		Description: "Verification run identifier; get_verification takes it.",
@@ -15267,7 +15507,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The verifier is running the declared scenarios or saving their report.",
+		Description: "The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -15306,6 +15546,6658 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
 				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "Recovery for a test suite that must update its runtime before this target can verify.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup")},
+		JSONType:    "object",
+		Description: "Startup for project-owned commands after Highbay publishes their locations. A target with only Highbay-generated commands has no review.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The steps waiting for the Tester or the owner, or the currently applicable setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"first_review",
+			"update_review",
+			"approved",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "This target needs a service startup proposal from the Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The Tester submitted a setup and the project owner can use it for future builds.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal")},
+		JSONType:    "object",
+		Description: "Exact proposed version shown for approval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("version")},
+		JSONType:    "string",
+		Description: "Version to supply with approval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Accepted target on which the Tester prepared the setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_commit")},
+		JSONType:    "string",
+		Description: "Exact commit the Tester read for this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("commands")},
+		JSONType:    "object",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("commands"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup")},
+		JSONType:    "object",
+		Description: "Instructions for starting the services and local dependencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services")},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners")},
+		JSONType:    "array",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness")},
+		JSONType:    "object",
+		Description: "How Highbay checks that this service is ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Declared endpoint to check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check")},
+		JSONType:    "object",
+		Description: "A TCP connection or a successful HTTP response on the declared endpoint.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"tcp",
+			"http",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The endpoint accepts a TCP connection.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "tcp",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Absolute request path on the HTTP endpoint, such as /ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "http",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies")},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("image")},
+		JSONType:    "string",
+		Description: "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("port")},
+		JSONType:    "integer",
+		Description: "The TCP port in the container that Highbay publishes on loopback.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("data_dir")},
+		JSONType:    "string",
+		Description: "Absolute directory in the container that receives fresh scenario-owned state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "first_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The Tester's proposed change is ready for the owner to review next to the previous approval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal")},
+		JSONType:    "object",
+		Description: "Exact proposed version shown for approval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("version")},
+		JSONType:    "string",
+		Description: "Version to supply with approval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Accepted target on which the Tester prepared the setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_commit")},
+		JSONType:    "string",
+		Description: "Exact commit the Tester read for this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("source_revisions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("commands")},
+		JSONType:    "object",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("commands"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup")},
+		JSONType:    "object",
+		Description: "Instructions for starting the services and local dependencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services")},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners")},
+		JSONType:    "array",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness")},
+		JSONType:    "object",
+		Description: "How Highbay checks that this service is ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Declared endpoint to check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check")},
+		JSONType:    "object",
+		Description: "A TCP connection or a successful HTTP response on the declared endpoint.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"tcp",
+			"http",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The endpoint accepts a TCP connection.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "tcp",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Absolute request path on the HTTP endpoint, such as /ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "http",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies")},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("image")},
+		JSONType:    "string",
+		Description: "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("port")},
+		JSONType:    "integer",
+		Description: "The TCP port in the container that Highbay publishes on loopback.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("data_dir")},
+		JSONType:    "string",
+		Description: "Absolute directory in the container that receives fresh scenario-owned state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("proposal"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "Setup the project owner approved previously.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("version")},
+		JSONType:    "string",
+		Description: "Version to supply with approval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Accepted target on which the Tester prepared the setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_commit")},
+		JSONType:    "string",
+		Description: "Exact commit the Tester read for this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("source_revisions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("commands")},
+		JSONType:    "object",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("commands"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup")},
+		JSONType:    "object",
+		Description: "Instructions for starting the services and local dependencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services")},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners")},
+		JSONType:    "array",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness")},
+		JSONType:    "object",
+		Description: "How Highbay checks that this service is ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Declared endpoint to check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check")},
+		JSONType:    "object",
+		Description: "A TCP connection or a successful HTTP response on the declared endpoint.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"tcp",
+			"http",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The endpoint accepts a TCP connection.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "tcp",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Absolute request path on the HTTP endpoint, such as /ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "http",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies")},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("image")},
+		JSONType:    "string",
+		Description: "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("port")},
+		JSONType:    "integer",
+		Description: "The TCP port in the container that Highbay publishes on loopback.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("data_dir")},
+		JSONType:    "string",
+		Description: "Absolute directory in the container that receives fresh scenario-owned state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("previous_approved_at")},
+		JSONType:    "string",
+		Description: "When the project owner approved the previous setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "update_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The approved setup matches this target and verification can use it when the candidate and tests are ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review")},
+		JSONType:    "object",
+		Description: "Version Highbay uses for this Build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("version")},
+		JSONType:    "string",
+		Description: "Version to supply with approval.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Accepted target on which the Tester prepared the setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_commit")},
+		JSONType:    "string",
+		Description: "Exact commit the Tester read for this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_revisions")},
+		JSONType:    "object",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("source_revisions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("development_sources")},
+		JSONType:    "object",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("development_sources"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("development_sources"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("commands")},
+		JSONType:    "object",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("commands"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Reviewed command package locations relative to the Go module by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup")},
+		JSONType:    "object",
+		Description: "Instructions for starting the services and local dependencies.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services")},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners")},
+		JSONType:    "array",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Distinct loopback endpoints the service opens.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness")},
+		JSONType:    "object",
+		Description: "How Highbay checks that this service is ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Declared endpoint to check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check")},
+		JSONType:    "object",
+		Description: "A TCP connection or a successful HTTP response on the declared endpoint.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+		DiscriminatorValues: []string{
+			"tcp",
+			"http",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The endpoint accepts a TCP connection.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "tcp",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Absolute request path on the HTTP endpoint, such as /ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "http",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed instructions for this command.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies")},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("image")},
+		JSONType:    "string",
+		Description: "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("port")},
+		JSONType:    "integer",
+		Description: "The TCP port in the container that Highbay publishes on loopback.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("data_dir")},
+		JSONType:    "string",
+		Description: "Absolute directory in the container that receives fresh scenario-owned state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed configuration for this dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("review"), tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("approved_at")},
+		JSONType:    "string",
+		Description: "When the project owner approved the applicable setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("service_startup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "approved",
 			},
 		},
 	},
@@ -29940,17 +36832,18 @@ var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
 var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.",
+		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The startup outcome supplies the committed project commands that need a proposed startup setup. The assigned and findings outcomes carry the test-writing assignment. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
+		Description: "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
 		JSONType: "string",
 		DiscriminatorValues: []string{
+			"startup",
 			"assigned",
 			"reported",
 			"findings",
@@ -29960,6 +36853,127 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			"replaced",
 			"waiting",
 			"no_work",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The Tester's task to prepare startup for all project-owned commands at an accepted Build target. It can be assigned even when the Build uses an existing suite.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Accepted Build target this work belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("repository")},
+		JSONType:    "string",
+		Description: "The project's Git repository, from which the Tester can read the source commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("source_commit")},
+		JSONType:    "string",
+		Description: "Exact commit to read for project launch inputs. Read committed files at this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("module_directory")},
+		JSONType:    "string",
+		Description: "Go module path relative to the repository root. A dot names the root.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("commands")},
+		JSONType:    "object",
+		Description: "Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("commands"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The version change the Tester must make to eval/go.mod after submitting the startup proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
 		},
 	},
 	{
@@ -31118,6 +38132,50 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The version change to apply in eval/go.mod before reporting the tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -32333,6 +39391,50 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The version change to apply in eval/go.mod before reporting the tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
 		Description: "Highbay checked the reported tests and accepted them, recording them as a commit. This test writer cycle is finished; the next build's assignment, when one starts, replaces it.",
@@ -32850,7 +39952,7 @@ var getVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The verifier is running the declared scenarios or saving their report.",
+		Description: "The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -33190,6 +40292,105 @@ var getVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("test_source")},
 		JSONType:    "object",
 		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
@@ -33397,7 +40598,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The verifier is running the declared scenarios or saving their report.",
+		Description: "The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -33951,7 +41152,7 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The verifier is running the declared scenarios or saving their report.",
+		Description: "The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -34283,6 +41484,105 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("summary")},
 		JSONType:    "string",
 		Description: "Builder-safe description of what stopped the run; never command output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -38108,6 +45408,731 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Number of updates waiting for input from the person.",
 	},
 }
+var proposeServiceStartupPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target in the startup assignment this proposal answers.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup")},
+		JSONType:    "object",
+		Description: "Launch inputs and local dependencies for all assigned service keys.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services")},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Complete set of project-owned commands, keyed by service key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments in command-line order. Use [] when the command takes none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. Use an empty object when none are needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners")},
+		JSONType:    "array",
+		Description: "Distinct loopback endpoints the service opens.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("listeners"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Distinct loopback endpoints the service opens.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness")},
+		JSONType:    "object",
+		Description: "How Highbay checks that this service is ready.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Declared endpoint to check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check")},
+		JSONType:    "object",
+		Description: "A TCP connection or a successful HTTP response on the declared endpoint.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"tcp",
+			"http",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The endpoint accepts a TCP connection.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "tcp",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Absolute request path on the HTTP endpoint, such as /ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("readiness"), tools.FixedField("check"), tools.FixedField("kind")},
+				Value:         "http",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed instructions for this command.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed instructions for this command.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("services"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies")},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("image")},
+		JSONType:    "string",
+		Description: "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("port")},
+		JSONType:    "integer",
+		Description: "The TCP port in the container that Highbay publishes on loopback.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("data_dir")},
+		JSONType:    "string",
+		Description: "Absolute directory in the container that receives fresh scenario-owned state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args")},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("args"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env")},
+		JSONType:    "object",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}},
+		JSONType:    "array",
+		Description: "Environment bindings by variable name. These may use literal text or development variable names.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The ordered fragments Highbay joins into one argument token or one environment value.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Where the child input gets this fragment.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"literal",
+			"service_address",
+			"dependency_address",
+			"project_file",
+			"development_env",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Non-secret text, including an empty argument.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "literal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of an endpoint of a project-owned service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Stable key of the service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("listener")},
+		JSONType:    "string",
+		Description: "Endpoint of that service whose address this value needs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "service_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Address of a local dependency.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("dependency_key")},
+		JSONType:    "string",
+		Description: "Key of the dependency declared in this setup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value"), tools.FixedField("format")},
+		JSONType:    "string",
+		Description: "Part of the published address to pass to the child.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "dependency_address",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "A cited path relative to the candidate's Go module.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "project_file",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("env"), tools.DynamicField{}, tools.DynamicField{}, tools.FixedField("source"), tools.FixedField("kind")},
+				Value:         "development_env",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "Committed configuration for this dependency.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Committed configuration for this dependency.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("setup"), tools.FixedField("dependencies"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("section")},
+		JSONType:    "string",
+		Description: "Make target, configuration key, or section the owner can find inside the file.",
+	},
+}
+var proposeServiceStartupResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Highbay saved the proposed service startup version or found the same submission already saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
+		JSONType:    "string",
+		Description: "Saved version's identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Whether the project owner's review is still due.",
+	},
+}
 var readCheckOutputPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
@@ -39726,17 +47751,18 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.",
+		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The startup outcome supplies the committed project commands that need a proposed startup setup. The assigned and findings outcomes carry the test-writing assignment. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
+		Description: "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
 		JSONType: "string",
 		DiscriminatorValues: []string{
+			"startup",
 			"assigned",
 			"reported",
 			"findings",
@@ -39746,6 +47772,127 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			"replaced",
 			"waiting",
 			"no_work",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The Tester's task to prepare startup for all project-owned commands at an accepted Build target. It can be assigned even when the Build uses an existing suite.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Accepted Build target this work belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("repository")},
+		JSONType:    "string",
+		Description: "The project's Git repository, from which the Tester can read the source commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("source_commit")},
+		JSONType:    "string",
+		Description: "Exact commit to read for project launch inputs. Read committed files at this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("module_directory")},
+		JSONType:    "string",
+		Description: "Go module path relative to the repository root. A dot names the root.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("commands")},
+		JSONType:    "object",
+		Description: "Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("commands"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The version change the Tester must make to eval/go.mod after submitting the startup proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "startup",
+			},
 		},
 	},
 	{
@@ -40904,6 +49051,50 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The version change to apply in eval/go.mod before reporting the tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -42111,6 +50302,50 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The version change to apply in eval/go.mod before reporting the tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "findings",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -44396,7 +52631,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The verifier is running the declared scenarios or saving their report.",
+		Description: "The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -44728,6 +52963,105 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("summary")},
 		JSONType:    "string",
 		Description: "Builder-safe description of what stopped the run; never command output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -49584,7 +57918,7 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The verifier is running the declared scenarios or saving their report.",
+		Description: "The scenario total is known while the verifier starts services, runs the declared scenarios, and saves their report.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -49916,6 +58250,105 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("summary")},
 		JSONType:    "string",
 		Description: "Builder-safe description of what stopped the run; never command output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure")},
+		JSONType:    "object",
+		Description: "The approved resource that could not start, returned when stage is startup.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource")},
+		JSONType:    "string",
+		Description: "Key of the service or dependency that could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("resource_kind")},
+		JSONType:    "string",
+		Description: "Which kind of resource the key names.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("cause")},
+		JSONType:    "string",
+		Description: "Why the approved resource could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("startup_failure"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of scenarios declared by this run's suite before startup stopped.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update")},
+		JSONType:    "object",
+		Description: "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("current")},
+		JSONType:    "string",
+		Description: "The version the suite uses, when it reported an exact module version.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("required")},
+		JSONType:    "string",
+		Description: "The running Highbay module version, when it is a published build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "not_completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("runtime_update"), tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -50915,6 +59348,40 @@ func enrichProposeChangeResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(proposeChangeResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichProposeServiceStartupPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(proposeServiceStartupPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichProposeServiceStartupResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(proposeServiceStartupResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -53394,6 +61861,68 @@ func invalidProposeChangeResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(proposeChangeResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidProposeServiceStartupPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ProposeServiceStartupPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(proposeServiceStartupPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidProposeServiceStartupResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ProposeServiceStartupResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(proposeServiceStartupResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -58487,6 +67016,15 @@ func MarshalGetTestWriterAssignmentResult(v *GetTestWriterAssignmentResult) ([]b
 	out = &toolhttp.GetTestWriterAssignmentResultTransport{}
 	var workValue toolhttp.TestWriterWork
 	switch string(in.Work.Kind()) {
+	case "startup":
+		actual, _ := in.Work.AsStartup()
+		var obj *toolhttp.ServiceStartupAssignmentTransport
+		if actual != nil {
+			obj = encodeServiceStartupAssignmentToServiceStartupAssignmentTransport(actual)
+		}
+		u := workValue
+		u.SetStartup((*toolhttp.ServiceStartupAssignmentTransport)(obj))
+		workValue = u
 	case "assigned":
 		actual, _ := in.Work.AsAssigned()
 		var obj *toolhttp.TestWriterAssignedTransport
@@ -58609,6 +67147,15 @@ func UnmarshalGetTestWriterAssignmentResult(data []byte) (*GetTestWriterAssignme
 	var out *GetTestWriterAssignmentResult
 	out = &GetTestWriterAssignmentResult{}
 	switch string(in.Work.Kind()) {
+	case "startup":
+		actual, _ := in.Work.AsStartup()
+		var obj *ServiceStartupAssignment
+		if actual != nil {
+			obj = decodeServiceStartupAssignmentTransportToServiceStartupAssignment(actual)
+		}
+		u := out.Work
+		u.SetStartup((*ServiceStartupAssignment)(obj))
+		out.Work = u
 	case "assigned":
 		actual, _ := in.Work.AsAssigned()
 		var obj *TestWriterAssigned
@@ -59952,6 +68499,91 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 	return out, nil
 }
 
+// MarshalProposeServiceStartupPayload serializes *ProposeServiceStartupPayload into JSON.
+func MarshalProposeServiceStartupPayload(v *ProposeServiceStartupPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("proposeServiceStartupPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ProposeServiceStartupPayloadTransport
+	out = &toolhttp.ProposeServiceStartupPayloadTransport{}
+	targetID := toolhttp.BuildTargetIDTransport(in.TargetID)
+	out.TargetID = &targetID
+	out.Setup = encodeServiceStartupSetupToServiceStartupSetupTransport(in.Setup)
+	return json.Marshal(out)
+}
+
+// UnmarshalProposeServiceStartupPayload deserializes JSON into *ProposeServiceStartupPayload.
+func UnmarshalProposeServiceStartupPayload(data []byte) (*ProposeServiceStartupPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("proposeServiceStartupPayload JSON is empty")
+	}
+	var tv toolhttp.ProposeServiceStartupPayloadTransport
+	if err := validateProposeServiceStartupPayloadJSON(data); err != nil {
+		return nil, invalidProposeServiceStartupPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidProposeServiceStartupPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateProposeServiceStartupPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichProposeServiceStartupPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ProposeServiceStartupPayload
+	out = &ProposeServiceStartupPayload{
+		TargetID: BuildTargetID(*in.TargetID),
+	}
+	out.Setup = decodeServiceStartupSetupTransportToServiceStartupSetup(in.Setup)
+	return out, nil
+}
+
+// MarshalProposeServiceStartupResult serializes *ProposeServiceStartupResult into JSON.
+func MarshalProposeServiceStartupResult(v *ProposeServiceStartupResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("proposeServiceStartupResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ProposeServiceStartupResultTransport
+	out = &toolhttp.ProposeServiceStartupResultTransport{
+		State: &in.State,
+	}
+	version := toolhttp.ServiceStartupVersionTransport(in.Version)
+	out.Version = &version
+	return json.Marshal(out)
+}
+
+// UnmarshalProposeServiceStartupResult deserializes JSON into *ProposeServiceStartupResult.
+func UnmarshalProposeServiceStartupResult(data []byte) (*ProposeServiceStartupResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("proposeServiceStartupResult JSON is empty")
+	}
+	var tv toolhttp.ProposeServiceStartupResultTransport
+	if err := validateProposeServiceStartupResultJSON(data); err != nil {
+		return nil, invalidProposeServiceStartupResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidProposeServiceStartupResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateProposeServiceStartupResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichProposeServiceStartupResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ProposeServiceStartupResult
+	out = &ProposeServiceStartupResult{
+		Version: ServiceStartupVersion(*in.Version),
+		State:   *in.State,
+	}
+	return out, nil
+}
+
 // MarshalReadCheckOutputPayload serializes *ReadCheckOutputPayload into JSON.
 func MarshalReadCheckOutputPayload(v *ReadCheckOutputPayload) ([]byte, error) {
 	if v == nil {
@@ -60757,6 +69389,15 @@ func MarshalReportTestsFinishedResult(v *ReportTestsFinishedResult) ([]byte, err
 	out = &toolhttp.ReportTestsFinishedResultTransport{}
 	var workValue toolhttp.TestWriterWork
 	switch string(in.Work.Kind()) {
+	case "startup":
+		actual, _ := in.Work.AsStartup()
+		var obj *toolhttp.ServiceStartupAssignmentTransport
+		if actual != nil {
+			obj = encodeServiceStartupAssignmentToServiceStartupAssignmentTransport(actual)
+		}
+		u := workValue
+		u.SetStartup((*toolhttp.ServiceStartupAssignmentTransport)(obj))
+		workValue = u
 	case "assigned":
 		actual, _ := in.Work.AsAssigned()
 		var obj *toolhttp.TestWriterAssignedTransport
@@ -60879,6 +69520,15 @@ func UnmarshalReportTestsFinishedResult(data []byte) (*ReportTestsFinishedResult
 	var out *ReportTestsFinishedResult
 	out = &ReportTestsFinishedResult{}
 	switch string(in.Work.Kind()) {
+	case "startup":
+		actual, _ := in.Work.AsStartup()
+		var obj *ServiceStartupAssignment
+		if actual != nil {
+			obj = decodeServiceStartupAssignmentTransportToServiceStartupAssignment(actual)
+		}
+		u := out.Work
+		u.SetStartup((*ServiceStartupAssignment)(obj))
+		out.Work = u
 	case "assigned":
 		actual, _ := in.Work.AsAssigned()
 		var obj *TestWriterAssigned
@@ -63178,6 +71828,26 @@ func validateReportTestsFinishedPayloadJSON(data []byte) error {
 		return err
 	}
 	return validateReportTestsFinishedPayloadJSONValue("", root, "")
+}
+
+// validateProposeServiceStartupPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateProposeServiceStartupPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateProposeServiceStartupPayloadJSONValue("", root, "")
+}
+
+// validateProposeServiceStartupResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateProposeServiceStartupResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateProposeServiceStartupResultJSONValue("", root, "")
 }
 
 // validateReviewVerificationResultJSON parses one JSON document and checks the exact value
@@ -70478,10 +79148,24 @@ func validateVerifyChangeResultVerificationNotCompletedTransportJSONValue(path s
 			); err != nil {
 				return err
 			}
+		case "runtime_update":
+			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The generated test program needs an updated Highbay runtime, returned when stage is describe.",
+			); err != nil {
+				return err
+			}
 		case "stage":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the run stopped.",
+			); err != nil {
+				return err
+			}
+		case "startup_failure":
+			if err := validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The approved resource that could not start, returned when stage is startup.",
 			); err != nil {
 				return err
 			}
@@ -70495,8 +79179,122 @@ func validateVerifyChangeResultVerificationNotCompletedTransportJSONValue(path s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"kind",
+				"runtime_update",
 				"stage",
+				"startup_failure",
 				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "current":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The version the suite uses, when it reported an exact module version.",
+			); err != nil {
+				return err
+			}
+		case "recovery":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the Tester updates the assignment or the owner rebuilds a target with no Tester.",
+			); err != nil {
+				return err
+			}
+		case "required":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The running Highbay module version, when it is a published build.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"current",
+				"recovery",
+				"required",
+			})
+		}
+	}
+	return nil
+}
+
+// validateVerifyChangeResultVerificationStartupFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "cause":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the approved resource could not start.",
+			); err != nil {
+				return err
+			}
+		case "resource":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the service or dependency that could not start.",
+			); err != nil {
+				return err
+			}
+		case "resource_kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which kind of resource the key names.",
+			); err != nil {
+				return err
+			}
+		case "scenario_total":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of scenarios declared by this run's suite before startup stopped.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"cause",
+				"resource",
+				"resource_kind",
+				"scenario_total",
 			})
 		}
 	}
@@ -76759,6 +85557,20 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "runtime_update":
+			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Recovery for a test suite that must update its runtime before this target can verify.",
+			); err != nil {
+				return err
+			}
+		case "service_startup":
+			if err := validateGetBuildResultServiceStartupStatusTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Startup for project-owned commands after Highbay publishes their locations. A target with only Highbay-generated commands has no review.",
+			); err != nil {
+				return err
+			}
 		case "setup":
 			if err := validateGetBuildResultBuildTargetSetupTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -76795,6 +85607,8 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 				"phase",
 				"previous_target",
 				"running_attached_workers",
+				"runtime_update",
+				"service_startup",
 				"setup",
 				"target",
 				"verification",
@@ -76979,6 +85793,972 @@ func validateGetBuildResultBuildWorkerTransportJSONValue(path string, value any,
 				"handle",
 				"role",
 				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupStatusTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupStatusTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "progress":
+			if err := validateGetBuildResultServiceStartupStatusTransportProgressJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The steps waiting for the Tester or the owner, or the currently applicable setup.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"progress",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupStatusTransportProgressJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupStatusTransportProgressJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"preparing", "first_review", "update_review", "approved"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "preparing":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "first_review":
+		return validateGetBuildResultServiceStartupFirstReviewTransportJSONValue(path, branch, "")
+	case "update_review":
+		return validateGetBuildResultServiceStartupUpdateReviewTransportJSONValue(path, branch, "")
+	case "approved":
+		return validateGetBuildResultServiceStartupApprovedTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"preparing", "first_review", "update_review", "approved"})
+	}
+}
+
+// validateGetBuildResultServiceStartupFirstReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupFirstReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "proposal":
+			if err := validateGetBuildResultServiceStartupReviewTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact proposed version shown for approval.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"proposal",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commands":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Reviewed command package locations relative to the Go module by service key.",
+			); err != nil {
+				return err
+			}
+		case "development_sources":
+			if err := validateGetBuildResultServiceStartupReviewTransportDevelopmentSourcesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
+			); err != nil {
+				return err
+			}
+		case "setup":
+			if err := validateGetBuildResultServiceStartupSetupTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Instructions for starting the services and local dependencies.",
+			); err != nil {
+				return err
+			}
+		case "source_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit the Tester read for this proposal.",
+			); err != nil {
+				return err
+			}
+		case "source_revisions":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Accepted target on which the Tester prepared the setup.",
+			); err != nil {
+				return err
+			}
+		case "version":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version to supply with approval.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commands",
+				"development_sources",
+				"setup",
+				"source_commit",
+				"source_revisions",
+				"target_id",
+				"version",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupReviewTransportDevelopmentSourcesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupReviewTransportDevelopmentSourcesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupSetupTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupSetupTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "dependencies":
+			if err := validateGetBuildResultServiceStartupSetupTransportDependenciesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
+			); err != nil {
+				return err
+			}
+		case "services":
+			if err := validateGetBuildResultServiceStartupSetupTransportServicesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete set of project-owned commands, keyed by service key.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"dependencies",
+				"services",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupSetupTransportDependenciesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupSetupTransportDependenciesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateGetBuildResultLocalDependencyLaunchTransportJSONValue(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultLocalDependencyLaunchTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultLocalDependencyLaunchTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "args":
+			if err := validateGetBuildResultLocalDependencyLaunchTransportArgsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+			); err != nil {
+				return err
+			}
+		case "data_dir":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Absolute directory in the container that receives fresh scenario-owned state.",
+			); err != nil {
+				return err
+			}
+		case "env":
+			if err := validateGetBuildResultLocalDependencyLaunchTransportEnvJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Environment bindings by variable name. These may use literal text or development variable names.",
+			); err != nil {
+				return err
+			}
+		case "image":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
+			); err != nil {
+				return err
+			}
+		case "port":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The TCP port in the container that Highbay publishes on loopback.",
+			); err != nil {
+				return err
+			}
+		case "sources":
+			if err := validateGetBuildResultLocalDependencyLaunchTransportSourcesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Committed configuration for this dependency.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"args",
+				"data_dir",
+				"env",
+				"image",
+				"port",
+				"sources",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultLocalDependencyLaunchTransportArgsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultLocalDependencyLaunchTransportArgsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultStartupValueTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartupValueTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupValueTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultStartupValuePartTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartupValuePartTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupValuePartTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "source":
+			if err := validateGetBuildResultStartupValuePartTransportSourceJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the child input gets this fragment.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"source",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartupValuePartTransportSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupValuePartTransportSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "kind" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"kind", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"literal", "service_address", "dependency_address", "project_file", "development_env"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "literal":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Non-secret text, including an empty argument.")
+	case "service_address":
+		return validateGetBuildResultStartupServiceAddressTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Address of an endpoint of a project-owned service.")
+	case "dependency_address":
+		return validateGetBuildResultStartupDependencyAddressTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Address of a local dependency.")
+	case "project_file":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "A cited path relative to the candidate's Go module.")
+	case "development_env":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Name of a variable from the project server's launch environment. Use it only in environment bindings and cite a committed file for this service or dependency that names the variable. Highbay stores the name.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"literal", "service_address", "dependency_address", "project_file", "development_env"})
+	}
+}
+
+// validateGetBuildResultStartupServiceAddressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupServiceAddressTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "format":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Part of the address to pass to the child.",
+			); err != nil {
+				return err
+			}
+		case "listener":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Endpoint of that service whose address this value needs.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the service whose address this value needs.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"format",
+				"listener",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartupDependencyAddressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupDependencyAddressTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "dependency_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the dependency declared in this setup.",
+			); err != nil {
+				return err
+			}
+		case "format":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Part of the published address to pass to the child.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"dependency_key",
+				"format",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultLocalDependencyLaunchTransportEnvJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultLocalDependencyLaunchTransportEnvJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateGetBuildResultStartupValueTransportJSONValue(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultLocalDependencyLaunchTransportSourcesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultLocalDependencyLaunchTransportSourcesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultStartupCitationTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartupCitationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupCitationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "file":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path relative to the project's Go module.",
+			); err != nil {
+				return err
+			}
+		case "section":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Make target, configuration key, or section the owner can find inside the file.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"file",
+				"section",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupSetupTransportServicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupSetupTransportServicesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateGetBuildResultServiceLaunchTransportJSONValue(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceLaunchTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceLaunchTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "args":
+			if err := validateGetBuildResultLocalDependencyLaunchTransportArgsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Arguments in command-line order. Use [] when the command takes none.",
+			); err != nil {
+				return err
+			}
+		case "env":
+			if err := validateGetBuildResultLocalDependencyLaunchTransportEnvJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Environment bindings by variable name. Use an empty object when none are needed.",
+			); err != nil {
+				return err
+			}
+		case "listeners":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Distinct loopback endpoints the service opens.",
+			); err != nil {
+				return err
+			}
+		case "readiness":
+			if err := validateGetBuildResultStartupReadinessTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How Highbay checks that this service is ready.",
+			); err != nil {
+				return err
+			}
+		case "sources":
+			if err := validateGetBuildResultLocalDependencyLaunchTransportSourcesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Committed instructions for this command.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"args",
+				"env",
+				"listeners",
+				"readiness",
+				"sources",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartupReadinessTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupReadinessTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "check":
+			if err := validateGetBuildResultStartupReadinessTransportCheckJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "A TCP connection or a successful HTTP response on the declared endpoint.",
+			); err != nil {
+				return err
+			}
+		case "listener":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared endpoint to check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"check",
+				"listener",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultStartupReadinessTransportCheckJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultStartupReadinessTransportCheckJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "kind" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"kind", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"tcp", "http"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "tcp":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "The endpoint accepts a TCP connection.")
+	case "http":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Absolute request path on the HTTP endpoint, such as /ready.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"tcp", "http"})
+	}
+}
+
+// validateGetBuildResultServiceStartupUpdateReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupUpdateReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "previous":
+			if err := validateGetBuildResultServiceStartupReviewTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Setup the project owner approved previously.",
+			); err != nil {
+				return err
+			}
+		case "previous_approved_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the project owner approved the previous setup.",
+			); err != nil {
+				return err
+			}
+		case "proposal":
+			if err := validateGetBuildResultServiceStartupReviewTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact proposed version shown for approval.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"previous",
+				"previous_approved_at",
+				"proposal",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultServiceStartupApprovedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultServiceStartupApprovedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "approved_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the project owner approved the applicable setup.",
+			); err != nil {
+				return err
+			}
+		case "review":
+			if err := validateGetBuildResultServiceStartupReviewTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version Highbay uses for this Build.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"approved_at",
+				"review",
 			})
 		}
 	}
@@ -77243,6 +87023,20 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "runtime_update":
+			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Tester must update the Highbay runtime and report the same suite again.",
+			); err != nil {
+				return err
+			}
+		case "startup_failure":
+			if err := validateVerifyChangeResultVerificationStartupFailureTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The approved service or local dependency the person needs to address before retrying startup.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -77265,6 +87059,8 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 				"number",
 				"progress",
 				"run_id",
+				"runtime_update",
+				"startup_failure",
 				"state",
 				"target_id",
 			})
@@ -78684,7 +88480,7 @@ func validateGetTestWriterAssignmentResultJSONValue(path string, value any, desc
 		case "work":
 			if err := validateGetTestWriterAssignmentResultRootWorkJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
+				typed[key], "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 			); err != nil {
 				return err
 			}
@@ -78715,7 +88511,7 @@ func validateGetTestWriterAssignmentResultRootWorkJSONValue(path string, value a
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"assigned", "reported", "findings", "accepted", "could_not_run", "dropped", "replaced", "waiting", "no_work"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"startup", "assigned", "reported", "findings", "accepted", "could_not_run", "dropped", "replaced", "waiting", "no_work"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -78724,6 +88520,8 @@ func validateGetTestWriterAssignmentResultRootWorkJSONValue(path string, value a
 		}
 	}
 	switch discriminator {
+	case "startup":
+		return validateGetTestWriterAssignmentResultServiceStartupAssignmentTransportJSONValue(path, branch, "")
 	case "assigned":
 		return validateGetTestWriterAssignmentResultTestWriterAssignedTransportJSONValue(path, branch, "")
 	case "reported":
@@ -78743,8 +88541,84 @@ func validateGetTestWriterAssignmentResultRootWorkJSONValue(path string, value a
 	case "no_work":
 		return validateGetTestWriterAssignmentResultTestWriterNoWorkTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"assigned", "reported", "findings", "accepted", "could_not_run", "dropped", "replaced", "waiting", "no_work"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"startup", "assigned", "reported", "findings", "accepted", "could_not_run", "dropped", "replaced", "waiting", "no_work"})
 	}
+}
+
+// validateGetTestWriterAssignmentResultServiceStartupAssignmentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetTestWriterAssignmentResultServiceStartupAssignmentTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commands":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Command package locations relative to the Go module, keyed by service key. A reserved package can be part of the task before the Builder creates it.",
+			); err != nil {
+				return err
+			}
+		case "module_directory":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Go module path relative to the repository root. A dot names the root.",
+			); err != nil {
+				return err
+			}
+		case "repository":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The project's Git repository, from which the Tester can read the source commit.",
+			); err != nil {
+				return err
+			}
+		case "runtime_update":
+			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The version change the Tester must make to eval/go.mod after submitting the startup proposal.",
+			); err != nil {
+				return err
+			}
+		case "source_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact commit to read for project launch inputs. Read committed files at this commit.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Accepted Build target this work belongs to.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commands",
+				"module_directory",
+				"repository",
+				"runtime_update",
+				"source_commit",
+				"target_id",
+			})
+		}
+	}
+	return nil
 }
 
 // validateGetTestWriterAssignmentResultTestWriterAssignedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -78880,6 +88754,13 @@ func validateGetTestWriterAssignmentResultTestWriterAssignmentTransportJSONValue
 			); err != nil {
 				return err
 			}
+		case "runtime_update":
+			if err := validateVerifyChangeResultSuiteRuntimeUpdateTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The version change to apply in eval/go.mod before reporting the tests.",
+			); err != nil {
+				return err
+			}
 		case "stories":
 			if err := validateProposeChangeResultProposedRevisionTransportStoriesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -78907,6 +88788,7 @@ func validateGetTestWriterAssignmentResultTestWriterAssignmentTransportJSONValue
 				"progress",
 				"request_revision",
 				"required_tests",
+				"runtime_update",
 				"stories",
 				"working_folder",
 			})
@@ -79385,6 +89267,94 @@ func validateReportTestsFinishedPayloadJSONValue(path string, value any, descrip
 				"change_id",
 				"coverage_statements",
 				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeServiceStartupPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeServiceStartupPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "setup":
+			if err := validateGetBuildResultServiceStartupSetupTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Launch inputs and local dependencies for all assigned service keys.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Target in the startup assignment this proposal answers.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"setup",
+				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeServiceStartupResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeServiceStartupResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the project owner's review is still due.",
+			); err != nil {
+				return err
+			}
+		case "version":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved version's identifier.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"state",
+				"version",
 			})
 		}
 	}
@@ -88620,6 +98590,12 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTa
 	if v.Verification != nil {
 		res.Verification = decodeBuildVerificationProgressTransportToBuildVerificationProgress(v.Verification)
 	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
+	if v.ServiceStartup != nil {
+		res.ServiceStartup = decodeServiceStartupStatusTransportToServiceStartupStatus(v.ServiceStartup)
+	}
 
 	return res
 }
@@ -88855,6 +98831,12 @@ func decodeVerificationAttemptTransportToVerificationAttempt(v *toolhttp.Verific
 		}
 		res.FailureReasons[i] = decodeVerificationFailureTransportToVerificationFailure(val)
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
 	if v.Progress != nil {
 		switch string(v.Progress.Kind()) {
 		case "preparing":
@@ -88889,6 +98871,25 @@ func decodeVerificationFailureTransportToVerificationFailure(v *toolhttp.Verific
 
 	return res
 }
+func decodeVerificationStartupFailureTransportToVerificationStartupFailure(v *toolhttp.VerificationStartupFailureTransport) *VerificationStartupFailure {
+	res := &VerificationStartupFailure{
+		Resource:      *v.Resource,
+		ResourceKind:  *v.ResourceKind,
+		Cause:         *v.Cause,
+		ScenarioTotal: *v.ScenarioTotal,
+	}
+
+	return res
+}
+func decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v *toolhttp.SuiteRuntimeUpdateTransport) *SuiteRuntimeUpdate {
+	res := &SuiteRuntimeUpdate{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: *v.Recovery,
+	}
+
+	return res
+}
 func decodeVerificationPreparationTransportToVerificationPreparation(v *toolhttp.VerificationPreparationTransport) *VerificationPreparation {
 	res := &VerificationPreparation{
 		Stage: VerificationStage(*v.Stage),
@@ -88901,6 +98902,317 @@ func decodeVerificationScenariosTransportToVerificationScenarios(v *toolhttp.Ver
 		Stage:         VerificationStage(*v.Stage),
 		ScenarioTotal: *v.ScenarioTotal,
 	}
+
+	return res
+}
+func decodeServiceStartupStatusTransportToServiceStartupStatus(v *toolhttp.ServiceStartupStatusTransport) *ServiceStartupStatus {
+	res := &ServiceStartupStatus{}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *ServiceStartupPreparing
+		if actual != nil {
+			obj = decodeServiceStartupPreparingTransportToServiceStartupPreparing(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*ServiceStartupPreparing)(obj))
+		res.Progress = u
+	case "first_review":
+		actual, _ := v.Progress.AsFirstReview()
+		var obj *ServiceStartupFirstReview
+		if actual != nil {
+			obj = decodeServiceStartupFirstReviewTransportToServiceStartupFirstReview(actual)
+		}
+		u := res.Progress
+		u.SetFirstReview((*ServiceStartupFirstReview)(obj))
+		res.Progress = u
+	case "update_review":
+		actual, _ := v.Progress.AsUpdateReview()
+		var obj *ServiceStartupUpdateReview
+		if actual != nil {
+			obj = decodeServiceStartupUpdateReviewTransportToServiceStartupUpdateReview(actual)
+		}
+		u := res.Progress
+		u.SetUpdateReview((*ServiceStartupUpdateReview)(obj))
+		res.Progress = u
+	case "approved":
+		actual, _ := v.Progress.AsApproved()
+		var obj *ServiceStartupApproved
+		if actual != nil {
+			obj = decodeServiceStartupApprovedTransportToServiceStartupApproved(actual)
+		}
+		u := res.Progress
+		u.SetApproved((*ServiceStartupApproved)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+func decodeServiceStartupPreparingTransportToServiceStartupPreparing(v *toolhttp.ServiceStartupPreparingTransport) *ServiceStartupPreparing {
+	res := &ServiceStartupPreparing{}
+
+	return res
+}
+func decodeServiceStartupFirstReviewTransportToServiceStartupFirstReview(v *toolhttp.ServiceStartupFirstReviewTransport) *ServiceStartupFirstReview {
+	res := &ServiceStartupFirstReview{}
+	res.Proposal = decodeServiceStartupReviewTransportToServiceStartupReview(v.Proposal)
+
+	return res
+}
+func decodeServiceStartupReviewTransportToServiceStartupReview(v *toolhttp.ServiceStartupReviewTransport) *ServiceStartupReview {
+	res := &ServiceStartupReview{
+		Version:      ServiceStartupVersion(*v.Version),
+		TargetID:     BuildTargetID(*v.TargetID),
+		SourceCommit: *v.SourceCommit,
+	}
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
+	}
+	res.DevelopmentSources = make(map[string][]string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]string, len(val))
+		for i, val := range val {
+			tv[i] = *val
+		}
+		res.DevelopmentSources[tk] = tv
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	res.Setup = decodeServiceStartupSetupTransportToServiceStartupSetup(v.Setup)
+
+	return res
+}
+func decodeServiceStartupSetupTransportToServiceStartupSetup(v *toolhttp.ServiceStartupSetupTransport) *ServiceStartupSetup {
+	res := &ServiceStartupSetup{}
+	res.Services = make(map[string]*ServiceLaunch, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = decodeServiceLaunchTransportToServiceLaunch(val)
+	}
+	res.Dependencies = make(map[string]*LocalDependencyLaunch, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = decodeLocalDependencyLaunchTransportToLocalDependencyLaunch(val)
+	}
+
+	return res
+}
+func decodeServiceLaunchTransportToServiceLaunch(v *toolhttp.ServiceLaunchTransport) *ServiceLaunch {
+	res := &ServiceLaunch{}
+	res.Args = make([]StartupValue, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = decodeStartupValueTransportToStartupValue(val)
+	}
+	res.Env = make(map[string]StartupValue, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = decodeStartupValueTransportToStartupValue(val)
+	}
+	res.Listeners = make([]StartupListener, len(v.Listeners))
+	for i, val := range v.Listeners {
+		res.Listeners[i] = StartupListener(*val)
+	}
+	res.Readiness = decodeStartupReadinessTransportToStartupReadiness(v.Readiness)
+	res.Sources = make([]*StartupCitation, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = decodeStartupCitationTransportToStartupCitation(val)
+	}
+
+	return res
+}
+func decodeStartupValueTransportToStartupValue(v toolhttp.StartupValueTransport) StartupValue {
+	res := make([]*StartupValuePart, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = decodeStartupValuePartTransportToStartupValuePart(val)
+	}
+
+	return res
+}
+func decodeStartupValuePartTransportToStartupValuePart(v *toolhttp.StartupValuePartTransport) *StartupValuePart {
+	res := &StartupValuePart{}
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := StartupValueSourceLiteral(actual)
+
+		u := res.Source
+		u.SetLiteral((StartupValueSourceLiteral)(obj))
+		res.Source = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *StartupServiceAddress
+		if actual != nil {
+			obj = decodeStartupServiceAddressTransportToStartupServiceAddress(actual)
+		}
+		u := res.Source
+		u.SetServiceAddress((*StartupServiceAddress)(obj))
+		res.Source = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *StartupDependencyAddress
+		if actual != nil {
+			obj = decodeStartupDependencyAddressTransportToStartupDependencyAddress(actual)
+		}
+		u := res.Source
+		u.SetDependencyAddress((*StartupDependencyAddress)(obj))
+		res.Source = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := StartupValueSourceProjectFile(actual)
+
+		u := res.Source
+		u.SetProjectFile((StartupValueSourceProjectFile)(obj))
+		res.Source = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := StartupValueSourceDevelopmentEnv(actual)
+
+		u := res.Source
+		u.SetDevelopmentEnv((StartupValueSourceDevelopmentEnv)(obj))
+		res.Source = u
+	}
+
+	return res
+}
+func decodeStartupServiceAddressTransportToStartupServiceAddress(v *toolhttp.StartupServiceAddressTransport) *StartupServiceAddress {
+	res := &StartupServiceAddress{
+		ServiceKey: *v.ServiceKey,
+		Listener:   StartupListener(*v.Listener),
+		Format:     StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+func decodeStartupDependencyAddressTransportToStartupDependencyAddress(v *toolhttp.StartupDependencyAddressTransport) *StartupDependencyAddress {
+	res := &StartupDependencyAddress{
+		DependencyKey: *v.DependencyKey,
+		Format:        StartupAddressFormat(*v.Format),
+	}
+
+	return res
+}
+func decodeStartupReadinessTransportToStartupReadiness(v *toolhttp.StartupReadinessTransport) *StartupReadiness {
+	res := &StartupReadiness{
+		Listener: StartupListener(*v.Listener),
+	}
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *StartupTCPReadiness
+		if actual != nil {
+			obj = decodeStartupTCPReadinessTransportToStartupTCPReadiness(actual)
+		}
+		u := res.Check
+		u.SetTCP((*StartupTCPReadiness)(obj))
+		res.Check = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := StartupReadinessCheckHTTP(actual)
+
+		u := res.Check
+		u.SetHTTP((StartupReadinessCheckHTTP)(obj))
+		res.Check = u
+	}
+
+	return res
+}
+func decodeStartupTCPReadinessTransportToStartupTCPReadiness(v *toolhttp.StartupTCPReadinessTransport) *StartupTCPReadiness {
+	res := &StartupTCPReadiness{}
+
+	return res
+}
+func decodeStartupCitationTransportToStartupCitation(v *toolhttp.StartupCitationTransport) *StartupCitation {
+	res := &StartupCitation{
+		File:    *v.File,
+		Section: *v.Section,
+	}
+
+	return res
+}
+func decodeLocalDependencyLaunchTransportToLocalDependencyLaunch(v *toolhttp.LocalDependencyLaunchTransport) *LocalDependencyLaunch {
+	res := &LocalDependencyLaunch{
+		Image:   *v.Image,
+		Port:    *v.Port,
+		DataDir: *v.DataDir,
+	}
+	res.Args = make([]StartupValue, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = decodeStartupValueTransportToStartupValue(val)
+	}
+	res.Env = make(map[string]StartupValue, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = decodeStartupValueTransportToStartupValue(val)
+	}
+	res.Sources = make([]*StartupCitation, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = decodeStartupCitationTransportToStartupCitation(val)
+	}
+
+	return res
+}
+func decodeServiceStartupUpdateReviewTransportToServiceStartupUpdateReview(v *toolhttp.ServiceStartupUpdateReviewTransport) *ServiceStartupUpdateReview {
+	res := &ServiceStartupUpdateReview{
+		PreviousApprovedAt: *v.PreviousApprovedAt,
+	}
+	res.Proposal = decodeServiceStartupReviewTransportToServiceStartupReview(v.Proposal)
+	res.Previous = decodeServiceStartupReviewTransportToServiceStartupReview(v.Previous)
+
+	return res
+}
+func decodeServiceStartupApprovedTransportToServiceStartupApproved(v *toolhttp.ServiceStartupApprovedTransport) *ServiceStartupApproved {
+	res := &ServiceStartupApproved{
+		ApprovedAt: *v.ApprovedAt,
+	}
+	res.Review = decodeServiceStartupReviewTransportToServiceStartupReview(v.Review)
 
 	return res
 }
@@ -89313,6 +99625,12 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 	if v.Verification != nil {
 		res.Verification = encodeBuildVerificationProgressToBuildVerificationProgressTransport(v.Verification)
 	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
+	if v.ServiceStartup != nil {
+		res.ServiceStartup = encodeServiceStartupStatusToServiceStartupStatusTransport(v.ServiceStartup)
+	}
 
 	return res
 }
@@ -89559,6 +99877,12 @@ func encodeVerificationAttemptToVerificationAttemptTransport(v *VerificationAtte
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToVerificationFailureTransport(val)
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
 	if v.Progress.Kind() != "" {
 		var progressValue toolhttp.VerificationProgress
 		switch string(v.Progress.Kind()) {
@@ -89595,6 +99919,25 @@ func encodeVerificationFailureToVerificationFailureTransport(v *VerificationFail
 
 	return res
 }
+func encodeVerificationStartupFailureToVerificationStartupFailureTransport(v *VerificationStartupFailure) *toolhttp.VerificationStartupFailureTransport {
+	res := &toolhttp.VerificationStartupFailureTransport{
+		Resource:      &v.Resource,
+		ResourceKind:  &v.ResourceKind,
+		Cause:         &v.Cause,
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+
+	return res
+}
+func encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v *SuiteRuntimeUpdate) *toolhttp.SuiteRuntimeUpdateTransport {
+	res := &toolhttp.SuiteRuntimeUpdateTransport{
+		Current:  v.Current,
+		Required: v.Required,
+		Recovery: &v.Recovery,
+	}
+
+	return res
+}
 func encodeVerificationPreparationToVerificationPreparationTransport(v *VerificationPreparation) *toolhttp.VerificationPreparationTransport {
 	res := &toolhttp.VerificationPreparationTransport{}
 	stage := toolhttp.VerificationStageTransport(v.Stage)
@@ -89608,6 +99951,332 @@ func encodeVerificationScenariosToVerificationScenariosTransport(v *Verification
 	}
 	stage := toolhttp.VerificationStageTransport(v.Stage)
 	res.Stage = &stage
+
+	return res
+}
+func encodeServiceStartupStatusToServiceStartupStatusTransport(v *ServiceStartupStatus) *toolhttp.ServiceStartupStatusTransport {
+	res := &toolhttp.ServiceStartupStatusTransport{}
+	var progressValue toolhttp.ServiceStartupProgress
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *toolhttp.ServiceStartupPreparingTransport
+		if actual != nil {
+			obj = encodeServiceStartupPreparingToServiceStartupPreparingTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*toolhttp.ServiceStartupPreparingTransport)(obj))
+		progressValue = u
+	case "first_review":
+		actual, _ := v.Progress.AsFirstReview()
+		var obj *toolhttp.ServiceStartupFirstReviewTransport
+		if actual != nil {
+			obj = encodeServiceStartupFirstReviewToServiceStartupFirstReviewTransport(actual)
+		}
+		u := progressValue
+		u.SetFirstReview((*toolhttp.ServiceStartupFirstReviewTransport)(obj))
+		progressValue = u
+	case "update_review":
+		actual, _ := v.Progress.AsUpdateReview()
+		var obj *toolhttp.ServiceStartupUpdateReviewTransport
+		if actual != nil {
+			obj = encodeServiceStartupUpdateReviewToServiceStartupUpdateReviewTransport(actual)
+		}
+		u := progressValue
+		u.SetUpdateReview((*toolhttp.ServiceStartupUpdateReviewTransport)(obj))
+		progressValue = u
+	case "approved":
+		actual, _ := v.Progress.AsApproved()
+		var obj *toolhttp.ServiceStartupApprovedTransport
+		if actual != nil {
+			obj = encodeServiceStartupApprovedToServiceStartupApprovedTransport(actual)
+		}
+		u := progressValue
+		u.SetApproved((*toolhttp.ServiceStartupApprovedTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+func encodeServiceStartupPreparingToServiceStartupPreparingTransport(v *ServiceStartupPreparing) *toolhttp.ServiceStartupPreparingTransport {
+	res := &toolhttp.ServiceStartupPreparingTransport{}
+
+	return res
+}
+func encodeServiceStartupFirstReviewToServiceStartupFirstReviewTransport(v *ServiceStartupFirstReview) *toolhttp.ServiceStartupFirstReviewTransport {
+	res := &toolhttp.ServiceStartupFirstReviewTransport{}
+	res.Proposal = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Proposal)
+
+	return res
+}
+func encodeServiceStartupReviewToServiceStartupReviewTransport(v *ServiceStartupReview) *toolhttp.ServiceStartupReviewTransport {
+	res := &toolhttp.ServiceStartupReviewTransport{
+		SourceCommit: &v.SourceCommit,
+	}
+	version := toolhttp.ServiceStartupVersionTransport(v.Version)
+	res.Version = &version
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.SourceRevisions = make(map[string]string, len(v.SourceRevisions))
+	for key, val := range v.SourceRevisions {
+		tk := key
+		tv := val
+		res.SourceRevisions[tk] = tv
+	}
+	res.DevelopmentSources = make(map[string][]*string, len(v.DevelopmentSources))
+	for key, val := range v.DevelopmentSources {
+		tk := key
+		if val == nil {
+			res.DevelopmentSources[tk] = nil
+			continue
+		}
+		tv := make([]*string, len(val))
+		for i, val := range val {
+			var transformed string
+			transformed = val
+			tv[i] = &transformed
+		}
+		res.DevelopmentSources[tk] = tv
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	res.Setup = encodeServiceStartupSetupToServiceStartupSetupTransport(v.Setup)
+
+	return res
+}
+func encodeServiceStartupSetupToServiceStartupSetupTransport(v *ServiceStartupSetup) *toolhttp.ServiceStartupSetupTransport {
+	res := &toolhttp.ServiceStartupSetupTransport{}
+	res.Services = make(map[string]*toolhttp.ServiceLaunchTransport, len(v.Services))
+	for key, val := range v.Services {
+		tk := key
+		if val == nil {
+			res.Services[tk] = nil
+			continue
+		}
+		res.Services[tk] = encodeServiceLaunchToServiceLaunchTransport(val)
+	}
+	res.Dependencies = make(map[string]*toolhttp.LocalDependencyLaunchTransport, len(v.Dependencies))
+	for key, val := range v.Dependencies {
+		tk := key
+		if val == nil {
+			res.Dependencies[tk] = nil
+			continue
+		}
+		res.Dependencies[tk] = encodeLocalDependencyLaunchToLocalDependencyLaunchTransport(val)
+	}
+
+	return res
+}
+func encodeServiceLaunchToServiceLaunchTransport(v *ServiceLaunch) *toolhttp.ServiceLaunchTransport {
+	res := &toolhttp.ServiceLaunchTransport{}
+	res.Args = make([]toolhttp.StartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToStartupValueTransport(val)
+	}
+	res.Env = make(map[string]toolhttp.StartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToStartupValueTransport(val)
+	}
+	res.Listeners = make([]*toolhttp.StartupListenerTransport, len(v.Listeners))
+	for i, val := range v.Listeners {
+		var transformed toolhttp.StartupListenerTransport
+		transformed = toolhttp.StartupListenerTransport(val)
+		res.Listeners[i] = &transformed
+	}
+	res.Readiness = encodeStartupReadinessToStartupReadinessTransport(v.Readiness)
+	res.Sources = make([]*toolhttp.StartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToStartupCitationTransport(val)
+	}
+
+	return res
+}
+func encodeStartupValueToStartupValueTransport(v StartupValue) toolhttp.StartupValueTransport {
+	res := make([]*toolhttp.StartupValuePartTransport, len(v))
+	for i, val := range v {
+		if val == nil {
+			res[i] = nil
+			continue
+		}
+		res[i] = encodeStartupValuePartToStartupValuePartTransport(val)
+	}
+
+	return res
+}
+func encodeStartupValuePartToStartupValuePartTransport(v *StartupValuePart) *toolhttp.StartupValuePartTransport {
+	res := &toolhttp.StartupValuePartTransport{}
+	var sourceValue toolhttp.StartupValueSource
+	switch string(v.Source.Kind()) {
+	case "literal":
+		actual, _ := v.Source.AsLiteral()
+		obj := toolhttp.StartupValueSourceLiteralTransport(actual)
+
+		u := sourceValue
+		u.SetLiteral((toolhttp.StartupValueSourceLiteralTransport)(obj))
+		sourceValue = u
+	case "service_address":
+		actual, _ := v.Source.AsServiceAddress()
+		var obj *toolhttp.StartupServiceAddressTransport
+		if actual != nil {
+			obj = encodeStartupServiceAddressToStartupServiceAddressTransport(actual)
+		}
+		u := sourceValue
+		u.SetServiceAddress((*toolhttp.StartupServiceAddressTransport)(obj))
+		sourceValue = u
+	case "dependency_address":
+		actual, _ := v.Source.AsDependencyAddress()
+		var obj *toolhttp.StartupDependencyAddressTransport
+		if actual != nil {
+			obj = encodeStartupDependencyAddressToStartupDependencyAddressTransport(actual)
+		}
+		u := sourceValue
+		u.SetDependencyAddress((*toolhttp.StartupDependencyAddressTransport)(obj))
+		sourceValue = u
+	case "project_file":
+		actual, _ := v.Source.AsProjectFile()
+		obj := toolhttp.StartupValueSourceProjectFileTransport(actual)
+
+		u := sourceValue
+		u.SetProjectFile((toolhttp.StartupValueSourceProjectFileTransport)(obj))
+		sourceValue = u
+	case "development_env":
+		actual, _ := v.Source.AsDevelopmentEnv()
+		obj := toolhttp.StartupValueSourceDevelopmentEnvTransport(actual)
+
+		u := sourceValue
+		u.SetDevelopmentEnv((toolhttp.StartupValueSourceDevelopmentEnvTransport)(obj))
+		sourceValue = u
+	}
+	res.Source = &sourceValue
+
+	return res
+}
+func encodeStartupServiceAddressToStartupServiceAddressTransport(v *StartupServiceAddress) *toolhttp.StartupServiceAddressTransport {
+	res := &toolhttp.StartupServiceAddressTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	listener := toolhttp.StartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	format := toolhttp.StartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+func encodeStartupDependencyAddressToStartupDependencyAddressTransport(v *StartupDependencyAddress) *toolhttp.StartupDependencyAddressTransport {
+	res := &toolhttp.StartupDependencyAddressTransport{
+		DependencyKey: &v.DependencyKey,
+	}
+	format := toolhttp.StartupAddressFormatTransport(v.Format)
+	res.Format = &format
+
+	return res
+}
+func encodeStartupReadinessToStartupReadinessTransport(v *StartupReadiness) *toolhttp.StartupReadinessTransport {
+	res := &toolhttp.StartupReadinessTransport{}
+	listener := toolhttp.StartupListenerTransport(v.Listener)
+	res.Listener = &listener
+	var checkValue toolhttp.StartupReadinessCheck
+	switch string(v.Check.Kind()) {
+	case "tcp":
+		actual, _ := v.Check.AsTCP()
+		var obj *toolhttp.StartupTCPReadinessTransport
+		if actual != nil {
+			obj = encodeStartupTCPReadinessToStartupTCPReadinessTransport(actual)
+		}
+		u := checkValue
+		u.SetTCP((*toolhttp.StartupTCPReadinessTransport)(obj))
+		checkValue = u
+	case "http":
+		actual, _ := v.Check.AsHTTP()
+		obj := toolhttp.StartupReadinessCheckHTTPTransport(actual)
+
+		u := checkValue
+		u.SetHTTP((toolhttp.StartupReadinessCheckHTTPTransport)(obj))
+		checkValue = u
+	}
+	res.Check = &checkValue
+
+	return res
+}
+func encodeStartupTCPReadinessToStartupTCPReadinessTransport(v *StartupTCPReadiness) *toolhttp.StartupTCPReadinessTransport {
+	res := &toolhttp.StartupTCPReadinessTransport{}
+
+	return res
+}
+func encodeStartupCitationToStartupCitationTransport(v *StartupCitation) *toolhttp.StartupCitationTransport {
+	res := &toolhttp.StartupCitationTransport{
+		File:    &v.File,
+		Section: &v.Section,
+	}
+
+	return res
+}
+func encodeLocalDependencyLaunchToLocalDependencyLaunchTransport(v *LocalDependencyLaunch) *toolhttp.LocalDependencyLaunchTransport {
+	res := &toolhttp.LocalDependencyLaunchTransport{
+		Image:   &v.Image,
+		Port:    &v.Port,
+		DataDir: &v.DataDir,
+	}
+	res.Args = make([]toolhttp.StartupValueTransport, len(v.Args))
+	for i, val := range v.Args {
+		if val == nil {
+			res.Args[i] = nil
+			continue
+		}
+		res.Args[i] = encodeStartupValueToStartupValueTransport(val)
+	}
+	res.Env = make(map[string]toolhttp.StartupValueTransport, len(v.Env))
+	for key, val := range v.Env {
+		tk := key
+		if val == nil {
+			res.Env[tk] = nil
+			continue
+		}
+		res.Env[tk] = encodeStartupValueToStartupValueTransport(val)
+	}
+	res.Sources = make([]*toolhttp.StartupCitationTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeStartupCitationToStartupCitationTransport(val)
+	}
+
+	return res
+}
+func encodeServiceStartupUpdateReviewToServiceStartupUpdateReviewTransport(v *ServiceStartupUpdateReview) *toolhttp.ServiceStartupUpdateReviewTransport {
+	res := &toolhttp.ServiceStartupUpdateReviewTransport{
+		PreviousApprovedAt: &v.PreviousApprovedAt,
+	}
+	res.Proposal = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Proposal)
+	res.Previous = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Previous)
+
+	return res
+}
+func encodeServiceStartupApprovedToServiceStartupApprovedTransport(v *ServiceStartupApproved) *toolhttp.ServiceStartupApprovedTransport {
+	res := &toolhttp.ServiceStartupApprovedTransport{
+		ApprovedAt: &v.ApprovedAt,
+	}
+	res.Review = encodeServiceStartupReviewToServiceStartupReviewTransport(v.Review)
 
 	return res
 }
@@ -92869,6 +103538,25 @@ func encodeTestRepairProgressToTestRepairProgressTransport(v *TestRepairProgress
 
 	return res
 }
+func decodeServiceStartupAssignmentTransportToServiceStartupAssignment(v *toolhttp.ServiceStartupAssignmentTransport) *ServiceStartupAssignment {
+	res := &ServiceStartupAssignment{
+		TargetID:        BuildTargetID(*v.TargetID),
+		Repository:      *v.Repository,
+		SourceCommit:    *v.SourceCommit,
+		ModuleDirectory: *v.ModuleDirectory,
+	}
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
+
+	return res
+}
 func decodeTestWriterAssignedTransportToTestWriterAssigned(v *toolhttp.TestWriterAssignedTransport) *TestWriterAssigned {
 	res := &TestWriterAssigned{}
 	res.Assignment = decodeTestWriterAssignmentTransportToTestWriterAssignment(v.Assignment)
@@ -92931,6 +103619,9 @@ func decodeTestWriterAssignmentTransportToTestWriterAssignment(v *toolhttp.TestW
 			continue
 		}
 		res.CoverageStatements[i] = decodeTestCoverageStatementTransportToTestCoverageStatement(val)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
 	}
 
 	return res
@@ -93007,6 +103698,26 @@ func decodeTestWriterNoWorkTransportToTestWriterNoWork(v *toolhttp.TestWriterNoW
 
 	return res
 }
+func encodeServiceStartupAssignmentToServiceStartupAssignmentTransport(v *ServiceStartupAssignment) *toolhttp.ServiceStartupAssignmentTransport {
+	res := &toolhttp.ServiceStartupAssignmentTransport{
+		Repository:      &v.Repository,
+		SourceCommit:    &v.SourceCommit,
+		ModuleDirectory: &v.ModuleDirectory,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Commands = make(map[string]string, len(v.Commands))
+	for key, val := range v.Commands {
+		tk := key
+		tv := val
+		res.Commands[tk] = tv
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
+
+	return res
+}
 func encodeTestWriterAssignedToTestWriterAssignedTransport(v *TestWriterAssigned) *toolhttp.TestWriterAssignedTransport {
 	res := &toolhttp.TestWriterAssignedTransport{}
 	res.Assignment = encodeTestWriterAssignmentToTestWriterAssignmentTransport(v.Assignment)
@@ -93069,6 +103780,9 @@ func encodeTestWriterAssignmentToTestWriterAssignmentTransport(v *TestWriterAssi
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
 	}
 
 	return res
@@ -93244,6 +103958,12 @@ func decodeVerificationNotCompletedTransportToVerificationNotCompleted(v *toolht
 		Stage:   VerificationStage(*v.Stage),
 		Summary: *v.Summary,
 	}
+	if v.StartupFailure != nil {
+		res.StartupFailure = decodeVerificationStartupFailureTransportToVerificationStartupFailure(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = decodeSuiteRuntimeUpdateTransportToSuiteRuntimeUpdate(v.RuntimeUpdate)
+	}
 
 	return res
 }
@@ -93349,6 +104069,12 @@ func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *Verifi
 	}
 	stage := toolhttp.VerificationStageTransport(v.Stage)
 	res.Stage = &stage
+	if v.StartupFailure != nil {
+		res.StartupFailure = encodeVerificationStartupFailureToVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.RuntimeUpdate != nil {
+		res.RuntimeUpdate = encodeSuiteRuntimeUpdateToSuiteRuntimeUpdateTransport(v.RuntimeUpdate)
+	}
 
 	return res
 }

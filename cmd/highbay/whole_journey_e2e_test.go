@@ -441,6 +441,7 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	assert.Equal(t, 2, started.RequiredTestCount, "one test per finished flow")
 	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, started.TestWriter.Tests.Kind())
 	require.NotNil(t, started.TargetProgress)
+	assert.Nil(t, started.TargetProgress.ServiceStartup, "the starter uses Highbay's generated listeners")
 	require.NotNil(t, started.TargetProgress.Target)
 	j.targetID = started.TargetProgress.Target.ID
 	j.startedAt = started.StartedAt

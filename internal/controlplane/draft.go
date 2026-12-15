@@ -67,8 +67,14 @@ func (c *ControlPlane) readDraftSnapshot(
 		if readErr != nil {
 			return genhighbay.MakeUnprocessable(readErr)
 		}
-		if len(paths) > 0 {
-			prepared, readErr = c.cards.prepareDesignTree(ctx, files, embeddedDesignInputs{names: paths, source: source})
+		suite, readErr := readDraftSuite(draft)
+		if readErr != nil {
+			return genhighbay.MakeUnprocessable(readErr)
+		}
+		if len(paths) > 0 || len(suite) > 0 {
+			treeFiles := maps.Clone(files)
+			maps.Copy(treeFiles, suite)
+			prepared, readErr = c.cards.prepareDesignTree(ctx, treeFiles, embeddedDesignInputs{names: paths, source: source})
 			if readErr != nil {
 				return readErr
 			}
@@ -213,6 +219,9 @@ func (c *ControlPlane) withDraftSnapshot(
 		}
 		if err := c.makeDraft(ctx, wsDir, project, &list, restoredDesign, restoredHistory, restoredCommit, fromProject, commit, committed,
 			draftInfo, markerMissing); err != nil {
+			if expectedRequestRefusal(err) {
+				return err
+			}
 			return genhighbay.MakeUnprocessable(err)
 		}
 	}
@@ -270,6 +279,10 @@ func (c *ControlPlane) makeDraft(
 			list.Start.FolderVersions[file] = designFileVersion(design, file)
 		}
 	}
+	suite, err := c.prepareDraftSuite(ctx, project, files, restoredCommit)
+	if err != nil {
+		return err
+	}
 	if err := removeOwnedDraft(project, draftStagingName); err != nil {
 		return err
 	}
@@ -284,6 +297,7 @@ func (c *ControlPlane) makeDraft(
 		return errors.Join(err, stage.Close())
 	}
 	staged := maps.Clone(design)
+	maps.Copy(staged, suite)
 	staged["go.mod"] = files["go.mod"]
 	if sum, ok := files["go.sum"]; ok {
 		staged["go.sum"] = sum

@@ -6935,6 +6935,103 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     "offline BuildView disables pulsing pipeline animation");
 });
 
+test("Verify and Needs you offer the same current service startup action", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { createElement } = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { buildVerifySummary } = bundleChannelModule("src/features/build/build-model.ts");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const { NeedsYouTray } = bundleChannelModule("src/ui/attention.tsx");
+  const { verificationChecklist } = bundleChannelModule("src/features/verdict/verification-model.ts");
+  const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
+  const review = { setup: { services: {}, dependencies: {} } };
+  const approvedAt = "2026-12-12T14:52:00Z";
+  const approved = { state: "approved", review, approved_at: approvedAt };
+  const failure = {
+    state: "not_completed", inputs_current: true, number: 1, failure_reasons: [],
+    startup_failure: { resource: "postgres", resource_kind: "dependency", cause: "container_engine_unavailable", scenario_total: 12 },
+    accepted_at: approvedAt,
+  };
+  const cases = [
+    ["implementing", { state: "first_review", proposal: review }, undefined, false, "Use this setup"],
+    ["implementing", { state: "update_review", proposal: review }, undefined, false, "Use updated setup"],
+    ["verification_blocked", approved, failure, false, "Retry startup"],
+    ["verification_blocked", approved, failure, true, undefined],
+    ["verification_blocked", approved, { ...failure, inputs_current: false }, false, undefined],
+  ];
+  for (const [phase, progress, latest, paused, action] of cases) {
+    const serviceStartup = { progress };
+    const verification = latest === undefined ? undefined : { latest_attempt: latest };
+    const summary = buildVerifySummary(phase, verification, undefined, false, paused, serviceStartup);
+    const tray = renderToStaticMarkup(createElement(NeedsYouTray, {
+      open: false, waiting: [], unreadable: [], roles: [], messages: [],
+      build: { target_progress: { phase, paused, service_startup: serviceStartup, verification } },
+    }));
+    const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
+      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification,
+      onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
+    }));
+    assert.equal(tray.includes('id="highbay-needs-you-toggle"'), action !== undefined, progress.state);
+    assert.equal(detail.includes(">Needs you</span>"), action !== undefined, progress.state);
+    for (const candidate of ["Use this setup", "Use updated setup", "Retry startup"]) {
+      assert.equal(detail.includes(">" + candidate + "</button>"), candidate === action, progress.state);
+    }
+    if (action === "Retry startup") {
+      assert.match(detail, /Run 12 scenarios/);
+      assert.match(detail, /Check what the scenarios prove/);
+      assert.match(detail, new RegExp('dateTime="' + approvedAt + '"'));
+      assert.match(detail, /Ask the Tester for changes/);
+    }
+  }
+  const starting = { type: "running_scenarios", value: { stage: "startup", scenario_total: 3 } };
+  assert.equal(buildVerifySummary("verifying", { latest_attempt: { state: "running", progress: starting } },
+    undefined, false, false, { progress: approved }).summary, "Starting services");
+  assert.equal(verificationChecklist(starting).currentLabel, "Start the services");
+  assert.equal(buildVerifySummary("verification_blocked", undefined, undefined, false, false,
+    { progress: approved }, { recovery: "rebuild", current: "v0.4.0", required: "v0.4.1" }).summary, "Rebuild required");
+  const reviewAddress = { kind: "build", focus: "service-startup" };
+  const url = new URL(workspaceURL(reviewAddress), "http://example.com");
+  assert.deepEqual(structuredClone(addressFromURL(url.search)), reviewAddress);
+});
+
+test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {
+  const { compareStartup } = bundleChannelModule("src/domain/service-startup.ts");
+  const value = (kind, input) => [{ source: { kind, value: input } }];
+  const service = (file) => ({
+    env: {}, args: [], listeners: ["http"],
+    readiness: { listener: "http", check: { kind: "http", value: "/healthz" } },
+    sources: [{ file, section: "run" }],
+  });
+  const database = {
+    image: "postgres:17", port: 5432, data_dir: "pg-data", args: [],
+    env: { POSTGRES_DB: value("literal", "incidents") },
+    sources: [{ file: "compose.yaml", section: "postgres" }],
+  };
+  const previous = {
+    commands: { intake: "cmd/intake", archive: "cmd/archive", audit: "cmd/audit" },
+    development_sources: {},
+    source_revisions: { "Makefile": "a", "audit.yaml": "b", "compose.yaml": "c" },
+    setup: {
+      services: { intake: service("Makefile"), archive: service("Makefile"), audit: service("audit.yaml") },
+      dependencies: { postgres: database },
+    },
+  };
+  const next = structuredClone(previous);
+  next.commands.notify = "cmd/notify";
+  next.setup.services.notify = service("Makefile");
+  delete next.setup.services.archive;
+  next.source_revisions["audit.yaml"] = "d";
+  next.setup.dependencies.postgres.env.POSTGRES_DB = value("literal", "incidents, notify");
+  const result = structuredClone(compareStartup(next, previous));
+  assert.deepEqual(result.changed.map(({ kind, resource }) => [kind, resource.key]), [
+    ["changed", "audit"], ["added", "notify"], ["changed", "postgres"], ["removed", "archive"],
+  ]);
+  assert.deepEqual(result.changed[0].revisedFiles, ["audit.yaml"]);
+  const db = result.changed[2].fields[0];
+  assert.deepEqual([db.before.label, db.before.value, db.after.value], ["POSTGRES_DB", "incidents", "incidents, notify"]);
+  assert.deepEqual(result.unchanged.map(({ key }) => key), ["intake"]);
+});
+
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");

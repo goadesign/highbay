@@ -269,8 +269,10 @@ func TestStartBuildRefusalsReachTheHTTPConsumer(t *testing.T) {
 					step = "run git init in the project folder and commit its files, then try again"
 				}
 			case "no_test_layout":
-				require.NoError(t, os.Remove(filepath.Join(workspace, scaffold.SuiteDir, "go.mod")))
-				step = "Store verification settings, then build again."
+				rel := filepath.Join(scaffold.SuiteDir, "go.mod")
+				require.NoError(t, os.Remove(filepath.Join(workspace, rel)))
+				productionBuildGit(t, workspace, "commit", "-m", "Remove the test module", "--", rel)
+				step = "configure an evaluator with highbay verification set, then build again."
 			case "git_identity_missing":
 				cp.buildIdentityCheck = func(context.Context, string) error { return testwriter.ErrIdentityMissing }
 				step = "configure Git's name and address, then try again"
@@ -447,7 +449,7 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 				t.Fatal("accepted read did not drain")
 			}
 			if stopServer {
-				cp = newBuildControlPlane(t, Options{CardsDir: cards})
+				cp = newBuildControlPlane(t, Options{CardsDir: cards, WorkspaceDir: cp.currentWorkspaceDir()})
 			}
 			unread := mustOpenBuildFile(t, cp)
 			assert.False(t, unread.TestWriter.Read)

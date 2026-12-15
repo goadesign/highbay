@@ -540,8 +540,11 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 				saved.StudioBuild = true
 				saved.TestWriterOnly = tc.testWriterOnly
 				saved.AttemptID = "attempt-" + tc.name
-				saved.BaseCommits = map[int]string{0: saved.Base}
-				saved.AssembledCommit = saved.Base
+				inventory := strings.ReplaceAll(shopInventoryFixture, "shop", "svc")
+				base := writeAssignmentInventoryFixture(t, cp, saved.Base, inventory)
+				saved.BaseCommits = map[int]string{0: base}
+				saved.AssembledCommit = base
+				saved.Targets[0].BaseCommit = base
 				if tc.testWriterOnly {
 					saved.Roles = buildRolesTestWriterOnly
 				} else {
@@ -551,7 +554,7 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 						ServiceKey:  "svc",
 						State:       "checked",
 						WorkerSlot:  0,
-						SliceCommit: saved.Base,
+						SliceCommit: base,
 						TreeDigest:  saved.Base,
 						ProofDigest: "proof-v1",
 					}}
@@ -561,6 +564,13 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 			cp.mu.Unlock()
 			require.NoError(t, err)
 			require.True(t, found)
+			tests, found, err := testwriter.OpenCopy(t.Context(), cp.currentWorkspaceDir(), testwriter.TestsRole)
+			require.NoError(t, err)
+			require.True(t, found)
+			advanced, err := tests.AdvanceCleanSliceToCommit(t.Context(), testwriter.TestsRole,
+				testwriter.TestsRole.Branch(saved.Number), saved.Base, saved.testsBaseCommit())
+			require.NoError(t, err)
+			require.True(t, advanced, "Tester should start from the same committed base as the target")
 
 			if !tc.testWriterOnly {
 				// Assembled Studio build waiting on Tester owes Builder zero polling work.

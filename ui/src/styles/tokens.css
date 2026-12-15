@@ -105,10 +105,12 @@
   --sticky-top: var(--topbar-h);
   /* Detail pane geometry: --dp-rest-top is recorded inline by the rail
      pane (its resting top below the stage header stack) and defaults to
-     the app bar before measurement; --dp-overlay-width is the overlay
-     place width hosts inset their canvases by. */
+     the app bar before measurement. Hosts reserve --dp-side-width for a
+     docked pane or --dp-overlay-width when insetting the design canvas. */
   --dp-rest-top: var(--topbar-h);
+  --dp-side-width: 480px;
   --dp-overlay-width: 480px;
+  --workspace-wide-width: 1200px;
   --workspace-dock-h: 0px;
   --workspace-activity-h: 0px;
   --activity-panel-w: 384px;

@@ -41,6 +41,12 @@
   align-items: start;
 }
 
+@media (901px <= width <= 1150px) {
+  .build-workspace:has(.startup-review [data-detail-pane]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .build-sidebar {
   display: grid;
   gap: var(--s5);
@@ -210,6 +216,11 @@
   background: var(--surface);
   box-shadow: var(--shadow-card);
   overflow-wrap: break-word;
+}
+
+.build-detail:has(.startup-recovery-steps) {
+  align-self: start;
+  min-block-size: 0;
 }
 
 .build-detail-head {
