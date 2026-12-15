@@ -96,8 +96,8 @@ const (
 	labelLaunchModel           = "highbay.launch.model"
 	labelLaunchEffort          = "highbay.launch.effort"
 	labelLaunchSkipPermissions = "highbay.launch.skip-permissions"
-	// teamSilentBound is how long a started agent may run without reporting
-	// any status before the user is told it may need them.
+	// teamSilentBound is the startup window for a terminal's first status
+	// report and the freshness window for observed Highbay work.
 	teamSilentBound = 60 * time.Second
 	// chorusOnlineWindow is how long after its last Chorus call an agent
 	// without a terminal still counts as present. It equals Chorus's own
@@ -391,7 +391,8 @@ func (o *teamObservation) observeRole(
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
-		if terminal.Reason == "" && (state.State == "starting" || state.Attention == "silent") {
+		if terminal.Reason == "" && !terminal.Reported && terminal.Status == nil && terminal.CreatedMS != 0 &&
+			(state.State == "starting" || state.State == "unknown") {
 			applyUnreportedWork(now, state, step, progress, watching)
 		}
 		// A foreground watch blocks the terminal. A background watch can
@@ -427,7 +428,7 @@ func (o *teamObservation) observeRole(
 		state.State = "not_started"
 	}
 	observedState := state.State
-	if activeTeamState(state.State) && state.State != "waiting" && state.Attention != "silent" && step != nil {
+	if activeTeamState(state.State) && state.State != "waiting" && step != nil {
 		applyRoleActivity(state, step)
 	}
 	if state.State == observedState && !since.IsZero() {
@@ -735,8 +736,8 @@ func (o *teamObservation) listeningLocked(handle, channel string) bool {
 }
 
 // terminalState derives a role's state and attention from its one live
-// terminal. herdr-core never infers status: a program that reports none is
-// starting until teamSilentBound passes, after which the user may be needed.
+// terminal. Herdr reports the program's own status. Without a report, the
+// program is starting during its startup window and has unknown status after.
 func terminalState(
 	now time.Time, terminal observedTerminal, shell string,
 ) (state, attention string, since time.Time) {
@@ -753,10 +754,8 @@ func terminalState(
 		// The agent exited and left its terminal at a shell prompt.
 		return "ended", "none", time.Time{}
 	case !terminal.Reported || terminal.Status == nil:
-		if SilentAgentTerminal(terminal.Terminal, shell, now) {
-			return "needs_you", "silent", time.Time{}
-		}
-		if terminal.Reported || terminal.Status != nil || terminal.CreatedMS == 0 {
+		if terminal.Reported || terminal.Status != nil || terminal.CreatedMS == 0 ||
+			SilentAgentTerminal(terminal.Terminal, shell, now) {
 			return "unknown", "none", time.Time{}
 		}
 		return "starting", "none", time.Time{}

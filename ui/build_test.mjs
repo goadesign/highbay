@@ -4379,13 +4379,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const read = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, state: "waiting", channel_read_seq: 6, progress: undefined }], "#team");
   assert.equal(read?.phase, "read");
 
-  // 4. Starting -> waking; waiting & unread -> delivering; server-flagged permission -> blocked; unflagged silent -> delivering/read (never false blocker); ended -> offline.
+  // 4. A role with unavailable status can still receive and read a message.
   const guidePermissionAttention = new Map([[baseRole.handle, "permission"]]);
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "delivering");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "silent", channel_read_seq: 4 }], "#team")?.phase, "delivering");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "silent", channel_read_seq: 5 }], "#team")?.phase, "read");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4 }], "#team")?.phase, "delivering");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 5 }], "#team")?.phase, "read");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", availability: "stopped", channel_read_seq: 4 }], "#team")?.phase, "offline");
 
   // 5. Direct reply_to clears delivery tracking cleanly.
@@ -7714,7 +7714,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     "QuickMessagePopover avoids saying a message is waiting before any message is sent");
   assert.equal(idlePopHtml.includes("your message is waiting"), false);
 
-  // WorkspaceAdoptionCards: never surfaces an Open terminal alert for silent workers.
+  // WorkspaceAdoptionCards stays quiet when the worker's status is unavailable.
   const { WorkspaceAdoptionCards } = bundleModule("src/workspace-adoption-cards.tsx");
   const adoptionStub = {
     state: { checkingBaseline: false, baselineError: null, repairBusy: false, repairError: null, cleanupBusy: false, cleanupError: null, startingMigration: false, migrationError: null, overrideBusy: false, overrideError: null },
@@ -7741,9 +7741,9 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     },
     started_at: "2026-12-09T20:00:00Z",
   };
-  const silentRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+  const unknownRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: baseRepair,
-    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "silent", terminal_managed: true, availability: "running", has_terminal: true }],
+    roles: [{ role: "test_repair", handle: "repair-1", state: "unknown", attention: "none", terminal_managed: true, availability: "running", has_terminal: true }],
     roleAttention: new Map(),
     adoption: adoptionStub,
     disabled: false,
@@ -7753,8 +7753,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     onNavigate: () => {},
     onRefresh: () => {},
   }));
-  assert.equal(silentRepairHtml.includes("Open Test repair terminal"), false,
-    "unflagged silent test_repair worker must not show an Open Test repair terminal blocker");
+  assert.equal(unknownRepairHtml.includes("Open Test repair terminal"), false,
+    "unavailable test repair status must not show an Open Test repair terminal blocker");
   const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: baseRepair,
     roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
@@ -9079,7 +9079,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   }));
   assert.ok(readQuestionHtml.includes("Read by Tester · Waiting for you in terminal"));
   const quietFallbackHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
-    tracker: { phase: "blocked", sent: msgToBuilder, agent: { ...terminalQuestionTester, attention: "silent" }, queuedCount: 1, readByAgent: true },
+    tracker: { phase: "blocked", sent: msgToBuilder, agent: { ...terminalQuestionTester, attention: "unknown" }, queuedCount: 1, readByAgent: true },
   }));
   assert.ok(quietFallbackHtml.includes("Quiet — check Project channel"));
 
@@ -12372,7 +12372,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     fs.writeFileSync(path.join(tmpDir, "src", "styles", "tokens.css"), ":root { --bg: #fff; }\n");
     fs.writeFileSync(path.join(tmpDir, "src", "styles", "index.css"), '@layer tokens, frame;\n@import "./tokens.css" layer(tokens);\n@import "./frame.css" layer(frame);\n');
     fs.writeFileSync(path.join(tmpDir, "src", "styles", "frame.css"), ".workspace-run { display: flex; }\n@media (max-width: 480px) { .workspace-run { display: none; } }\n");
-    fs.writeFileSync(path.join(tmpDir, "src", "bad.tsx"), 'export const x = (v: unknown, role: { state: string; attention: string }) => role.state === "needs_you" || role.attention === "silent" ? (v as string) : <div className="workspace-run" />;\n');
+    fs.writeFileSync(path.join(tmpDir, "src", "bad.tsx"), 'export const x = (v: unknown, role: { state: string; attention: string }) => role.state === "needs_you" || role.attention === "permission" ? (v as string) : <div className="workspace-run" />;\n');
     assert.throws(
       () => checkWorkspaceArchitecture(tmpDir, ""),
       (err) => err instanceof Error &&

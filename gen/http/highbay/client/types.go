@@ -13289,8 +13289,8 @@ type TeamRoleStateResponseBody struct {
 	// transition time when available, or when Highbay observed the change in the
 	// live terminal stream.
 	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
-	// Reported block kind when the role needs the user (for example permission,
-	// question, auth, or silent after 60 seconds without progress).
+	// Reported block kind when the role needs the user. A role with unavailable
+	// terminal status has no attention.
 	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
@@ -67336,8 +67336,8 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *body.StateSince, goa.FormatDateTime))
 	}
 	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
+		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
 		}
 	}
 	if body.Assignment != nil {
@@ -67446,8 +67446,8 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".state_since", *body.StateSince, goa.FormatDateTime))
 	}
 	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
+		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
 		}
 	}
 	if body.Assignment != nil {
@@ -69038,8 +69038,8 @@ func ValidateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "first_turn_without_tools"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -69062,8 +69062,8 @@ func validateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "first_turn_without_tools"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -69964,8 +69964,8 @@ func ValidateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "silent" || *body.Kind == "unknown" || *body.Kind == "error" || *body.Kind == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
+		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "unknown" || *body.Kind == "error" || *body.Kind == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"auth", "permission", "question", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return
@@ -69992,8 +69992,8 @@ func validateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "silent" || *body.Kind == "unknown" || *body.Kind == "error" || *body.Kind == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
+		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "unknown" || *body.Kind == "error" || *body.Kind == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"auth", "permission", "question", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return
@@ -70732,8 +70732,8 @@ func ValidateBuildWorkerBlockNeedsAttentionResponseBody(body *BuildWorkerBlockNe
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
 	if body.Reason != nil {
-		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error" || *body.Reason == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
+		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "unknown" || *body.Reason == "error" || *body.Reason == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"auth", "permission", "question", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return
@@ -70747,8 +70747,8 @@ func validateBuildWorkerBlockNeedsAttentionResponseBody(body *BuildWorkerBlockNe
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}
 	if body.Reason != nil {
-		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error" || *body.Reason == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error", "first_turn_without_tools"}))
+		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "unknown" || *body.Reason == "error" || *body.Reason == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"auth", "permission", "question", "unknown", "error", "first_turn_without_tools"}))
 		}
 	}
 	return

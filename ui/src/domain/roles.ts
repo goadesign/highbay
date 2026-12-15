@@ -90,7 +90,7 @@ export function roleOwesRestart(
 }
 
 // roleNeedsUserInput reports whether GetWorkspace.Waiting flags role for human
-// terminal input (permission, auth, question, unknown, or owed silent).
+// terminal input (permission, auth, question, or an unspecified prompt).
 export function roleNeedsUserInput(
   role: Pick<TeamRoleState, "handle">,
   roleAttention: RoleAttentionMap,
@@ -446,8 +446,6 @@ export function describeRoleAttention(
       return "Asked a question";
     case "auth":
       return "Sign-in needed";
-    case "silent":
-      return "Not responding";
     case "error":
       return "Stopped with error";
     case "first_turn_without_tools":

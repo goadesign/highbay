@@ -82,15 +82,15 @@ func TestArchitectForegroundWatch(t *testing.T) {
 	}
 }
 
-// TestUnreportedTerminalUsesWorkEvidence checks a client that never sends
-// status: presence is reachability, and accepted work prevents a false block.
+// TestUnreportedTerminalUsesWorkEvidence follows a live Builder that never
+// reports terminal status from unknown through recognized work and waiting.
 func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0).UTC()
 	builder := teamRole{Role: "builder", Handle: "builder-1"}
 	terminal := hc.Terminal{
 		Address: "t1", State: hc.StateLive, PID: 42,
-		CreatedMS: uint64(now.Add(-2 * teamSilentBound).UnixMilli()),
+		CreatedMS: uint64(now.Add(-61 * time.Second).UnixMilli()),
 		Labels:    map[string]string{labelRole: builder.Role, "chorus.handle": builder.Handle},
 	}
 	var observation teamObservation
@@ -104,10 +104,18 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
 		{Handle: builder.Handle, LastSeenUnix: now.Unix()},
 	}}, true)
-	assert.Equal(t, "silent", observation.roleState(now, builder, "").Attention, "presence alone is not work")
+	unreported := observation.roleState(now, builder, "")
+	assert.True(t, unreported.HasTerminal)
+	assert.Equal(t, "nothing_owed", unreported.Assignment, "the Builder has read its active assignment")
+	assert.Equal(t, "unknown", unreported.State)
+	assert.Equal(t, "none", unreported.Attention)
 
 	clock := func() time.Time { return now }
-	finish := observation.recordRoleActivity(clock, builder.Role, builder.Handle, "", "Checking the code", nil)
+	finish := observation.recordRoleActivity(clock, builder.Role, builder.Handle, "", "Generating code", &build)
+	generating := observation.roleState(now, builder, "")
+	assert.Equal(t, "working", generating.State)
+	assert.Equal(t, "none", generating.Attention)
+	assert.Equal(t, new("Generating code"), generating.Activity)
 	now = now.Add(2 * teamSilentBound)
 	working := observation.roleState(now, builder, "")
 	assert.Equal(t, "working", working.State, "an in-flight operation may take longer than the quiet bound")

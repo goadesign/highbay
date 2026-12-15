@@ -26,7 +26,6 @@ const agentRequestLabels: Readonly<Record<WorkspaceAgentRequest["kind"], string>
   auth: "Sign-in",
   permission: "Permission",
   question: "Question",
-  silent: "Not responding",
   unknown: "Input needed",
   error: "Recovery",
   first_turn_without_tools: "Recovery",

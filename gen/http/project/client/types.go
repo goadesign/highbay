@@ -737,8 +737,8 @@ type RoleStatusResponseBody struct {
 	// transition time when available, or when Highbay observed the change in the
 	// live terminal stream.
 	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
-	// Reported block kind when the role needs the user (for example permission,
-	// question, auth, or silent after 60 seconds without progress).
+	// Reported block kind when the role needs the user. A role with unavailable
+	// terminal status has no attention.
 	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
@@ -2484,8 +2484,8 @@ func ValidateRoleStatusResponseBody(body *RoleStatusResponseBody) (err error) {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *body.StateSince, goa.FormatDateTime))
 	}
 	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
+		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
 		}
 	}
 	if body.Assignment != nil {
@@ -2583,8 +2583,8 @@ func validateRoleStatusResponseBody(body *RoleStatusResponseBody, path string) (
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".state_since", *body.StateSince, goa.FormatDateTime))
 	}
 	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
+		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
 		}
 	}
 	if body.Assignment != nil {
