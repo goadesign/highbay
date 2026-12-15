@@ -359,6 +359,10 @@
   margin-inline: clamp(16px, 3vw, 40px);
 }
 
+.inspect-notices {
+  margin-block-start: var(--s4);
+}
+
 .inspect-status {
   margin-block: var(--s4);
   max-inline-size: min(75ch, calc(100% - 2 * clamp(16px, 3vw, 40px)));
