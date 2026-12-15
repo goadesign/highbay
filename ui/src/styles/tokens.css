@@ -111,6 +111,10 @@
   --dp-side-width: 480px;
   --dp-overlay-width: 480px;
   --workspace-wide-width: 1200px;
+  /* The horizontal inset every design tab's content shares (flows,
+     architecture, contracts, Goa source, design doc, stepper) and the
+     project header above them, so the tabs cannot drift apart. */
+  --design-tab-inset: clamp(16px, 3vw, 40px);
   --workspace-dock-h: 0px;
   --workspace-activity-h: 0px;
   --activity-panel-w: 384px;

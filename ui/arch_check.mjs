@@ -8,6 +8,7 @@ const controls = new Set(["button", "select", "input", "textarea", "dialog", "sv
 const maxStylesheetLines = 750;
 const maxTypeScriptLines = 1000;
 const colorLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
+const designTabInsetLiteral = /clamp\(\s*16px\s*,\s*3vw\s*,\s*40px\s*\)/;
 const scriptColor = /^\s*(?:#[\da-f]{3,8}\s*$|(?:rgba?|hsla?|oklch)\()/i;
 const retiredWorkspaceID = /\bhighbay-checkpoint-[\w-]+/;
 const copyAttributes = new Set(["alt", "aria-description", "aria-label", "description", "label", "placeholder", "title"]);
@@ -133,6 +134,9 @@ function checkCSS(file, source, classes, classOwners, tokensDefined, tokensUsed,
     stylesheet.walkDecls((declaration) => {
       if (colorLiteral.test(declaration.value)) {
         errors.push(`${file}:${declaration.source.start.line}: use a color token from tokens.css`);
+      }
+      if (designTabInsetLiteral.test(declaration.value)) {
+        errors.push(`${file}:${declaration.source.start.line}: use var(--design-tab-inset) from tokens.css`);
       }
       for (const match of declaration.value.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
         tokensUsed.push({ file, line: declaration.source.start.line, token: match[1] });

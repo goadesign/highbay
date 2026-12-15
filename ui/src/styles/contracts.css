@@ -2,7 +2,7 @@
    (ported directly from DDD assets/contracts.css). */
 
 .ct-body {
-  padding: 16px clamp(16px, 3vw, 40px) 48px;
+  padding: 16px var(--design-tab-inset) 48px;
 }
 
 .ct-body code,

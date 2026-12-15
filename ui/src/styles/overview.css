@@ -44,7 +44,7 @@
 }
 
 .proposal-preview {
-  padding: 20px clamp(16px, 3vw, 40px) 72px;
+  padding: 20px var(--design-tab-inset) 72px;
 }
 
 .proposal-preview:not(:has(.overview-pane)) .walk-ready-main {
@@ -205,7 +205,7 @@
 .inspect-header {
   display: grid;
   gap: 8px;
-  padding: 10px clamp(16px, 3vw, 40px) 0;
+  padding: 10px var(--design-tab-inset) 0;
 }
 
 .arch-toolbar {
@@ -244,7 +244,7 @@
   margin-inline: auto;
   display: grid;
   gap: var(--s4);
-  padding: 20px clamp(16px, 3vw, 40px) 48px;
+  padding: 20px var(--design-tab-inset) 48px;
 }
 
 .change-cards {
@@ -356,7 +356,7 @@
 
 .inspect-notices,
 .inspect-status {
-  margin-inline: clamp(16px, 3vw, 40px);
+  margin-inline: var(--design-tab-inset);
 }
 
 .inspect-notices {
@@ -365,7 +365,7 @@
 
 .inspect-status {
   margin-block: var(--s4);
-  max-inline-size: min(75ch, calc(100% - 2 * clamp(16px, 3vw, 40px)));
+  max-inline-size: min(75ch, calc(100% - 2 * var(--design-tab-inset)));
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -386,7 +386,7 @@
 
 .inspect-record {
   min-inline-size: 0;
-  padding: var(--s5) clamp(16px, 3vw, 40px);
+  padding: var(--s5) var(--design-tab-inset);
   overflow-wrap: break-word;
 }
 

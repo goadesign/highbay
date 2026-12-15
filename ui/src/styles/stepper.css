@@ -9,7 +9,7 @@
   inline-size: 100%;
   max-inline-size: 1520px;
   margin: 0 auto;
-  padding: 24px clamp(16px, 3vw, 40px) 0;
+  padding: 24px var(--design-tab-inset) 0;
 }
 
 .proposal-split-body {
@@ -17,7 +17,7 @@
   grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
   gap: clamp(24px, 3.2vw, 56px);
   align-items: start;
-  padding: 24px clamp(16px, 3vw, 40px) 72px;
+  padding: 24px var(--design-tab-inset) 72px;
 }
 
 .design-studio-eyebrow {
