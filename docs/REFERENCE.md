@@ -723,7 +723,16 @@ also `services/<svc>/design/` and `diagram/`) and replaces `gen/` in one
 atomic rename. Highbay replaces each file it generates and keeps other
 regular files at any depth, even in the same package as generated code.
 For example, if another tool writes `gen/orders/assets/labels`, removing
-the orders service keeps that file.
+the orders service keeps that file. Highbay preserves the permissions on
+the files it keeps and their directories, including `gen/` itself. For
+example, a private `gen/orders/assets/` stays private even if the file
+inside it is readable by everyone.
+
+Generation needs writable directories so it can remove the old tree after
+the rename. If Highbay cannot preserve access, for example because a file
+has an extended access control list or the new owner would differ, it
+stops before replacing `gen/`. Run generation as the project owner in a
+writable checkout with ordinary Unix permissions.
 
 Commit `gen/highbay_outputs.json` with the generated code. It records the
 paths and SHA-256 digests of the files Highbay generated under `gen/`.

@@ -263,9 +263,11 @@ func legacyOutput(file io.Reader) (bool, error) {
 // walkGen opens every directory and file without following links. A special
 // entry cannot be carried into the replacement tree or silently discarded.
 // Visit each directory up to a nested module root before any of its files.
-// Within a nested module only files matter, and they all belong to it.
+// Within a nested module all files belong to it. Finish each directory
+// after its surviving children have determined whether it is still needed.
 func walkGen(
 	root *os.Root, dir string, nested bool, visit func(string, *os.File, bool) error,
+	finishDir func(string, *os.File) error,
 ) (retErr error) {
 	parent, err := openSideDir(root, dir, false)
 	if err != nil {
@@ -295,7 +297,7 @@ func walkGen(
 		name := dir + "/" + entry.Name()
 		switch {
 		case entry.IsDir():
-			if err := walkGen(root, name, nested, visit); err != nil {
+			if err := walkGen(root, name, nested, visit, finishDir); err != nil {
 				return err
 			}
 		case entry.Type().IsRegular():
@@ -308,6 +310,11 @@ func walkGen(
 			}
 		default:
 			return fmt.Errorf("%s: %w", name, ErrInvalidOutputTarget)
+		}
+	}
+	if finishDir != nil {
+		if err := finishDir(dir, parent); err != nil {
+			return fmt.Errorf("preserve %s/: %w", dir, err)
 		}
 	}
 	return nil
@@ -350,13 +357,34 @@ func (s *genStage) keepUserFiles(
 				return err
 			}
 		}
-		info, err := file.Stat()
+		info, err := projectAccess(file)
 		if err != nil {
 			return err
 		}
 		if err := s.dir.MkdirAll(path.Dir(name), 0o755); err != nil {
 			return err
 		}
-		return writeSynced(s.dir, name, io.NewSectionReader(file, 0, info.Size()), info.Mode().Perm())
-	})
+		return writeSynced(s.dir, name, io.NewSectionReader(file, 0, info.Size()), info)
+	}, s.preserveDirectory)
+}
+
+// preserveDirectory covers gen itself, mixed packages already created for
+// generated files, and any depth of project directories. A read-only parent
+// would prevent cleanup of the old tree after the exchange.
+func (s *genStage) preserveDirectory(name string, original *os.File) error {
+	info, err := projectAccess(original)
+	if err != nil {
+		return err
+	}
+	if info.Mode().Perm()&0o700 != 0o700 {
+		return errors.New("generation needs a readable, writable and searchable directory")
+	}
+	staged, err := openSideDir(s.dir, name, false)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // The directory held only obsolete outputs.
+	}
+	if err != nil {
+		return err
+	}
+	return errors.Join(preserveAccess(info, staged), staged.Close())
 }

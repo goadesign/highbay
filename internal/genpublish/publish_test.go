@@ -218,12 +218,16 @@ func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
 		partial:                                 goMarker + "package partial\n",
 		"services/orders/clients/old/client.go": "package old\n",
 	})
+	require.NoError(t, root.Chmod("gen/orders/extra", 0o700))
 	next := maps.Clone(generatedFiles)
 	delete(next, "gen/goa.json")
 	_, err := Publish(t.Context(), root, next)
 	require.NoError(t, err)
 	assert.NoFileExists(t, filepath.Join(dir, "gen/goa.json"))
 	assert.Equal(t, "project\n", files(t, dir, "gen")["gen/orders/extra/data"])
+	private, err := root.Stat("gen/orders/extra")
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), private.Mode().Perm())
 	assert.NoFileExists(t, filepath.Join(dir, old))
 	assert.NoFileExists(t, filepath.Join(dir, partial))
 	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))

@@ -190,12 +190,16 @@ func TestAcquireRefusesAStagingDirectoryReplacedBeforeItWasOpened(t *testing.T) 
 		// replace puts something else at name between its creation and
 		// acquisition.
 		replace func(t *testing.T, dir, name string)
-		// survivor is a file that must still exist afterwards.
+		// survivor is a file that must still exist afterwards, if any.
 		survivor string
 	}{
+		{name: "public empty directory", replace: func(t *testing.T, dir, name string) {
+			require.NoError(t, os.Chmod(filepath.Join(dir, name), 0o755))
+		}},
 		{name: "directory holding a foreign gen", replace: func(t *testing.T, dir, name string) {
 			require.NoError(t, os.Remove(filepath.Join(dir, name)))
 			layout(t, dir, map[string]string{name + "/gen/theirs.go": "theirs\n"})
+			require.NoError(t, os.Chmod(filepath.Join(dir, name), 0o700))
 		}, survivor: "gen/theirs.go"},
 		{name: "symbolic link to a directory outside the module", replace: func(t *testing.T, dir, name string) {
 			require.NoError(t, os.Remove(filepath.Join(dir, name)))
@@ -208,12 +212,17 @@ func TestAcquireRefusesAStagingDirectoryReplacedBeforeItWasOpened(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			dir, root := moduleRoot(t)
 			const name = ".highbay-gen-test"
-			require.NoError(t, root.Mkdir(name, 0o755))
+			require.NoError(t, root.Mkdir(name, 0o700))
 			tc.replace(t, dir, name)
 
 			stage, err := acquireStage(root, name)
 			require.Error(t, err)
 			assert.Nil(t, stage)
+			if tc.survivor == "" {
+				assert.ErrorContains(t, err, "not private")
+				assert.NoDirExists(t, filepath.Join(dir, name, "gen"))
+				return
+			}
 			got, err := os.ReadFile(filepath.Join(dir, name, tc.survivor))
 			require.NoError(t, err, "nothing in the replacement is removed")
 			assert.Equal(t, "theirs\n", string(got))
@@ -221,22 +230,46 @@ func TestAcquireRefusesAStagingDirectoryReplacedBeforeItWasOpened(t *testing.T) 
 	}
 }
 
+// A readable file can be private only because its parent is. Check every
+// surviving parent in the stage and after the initial exchange and replay.
 func TestKeptUserFilesKeepTheirPermissions(t *testing.T) {
 	dir, root := moduleRoot(t)
-	layout(t, dir, map[string]string{"gen/run.sh": "#!/bin/sh\n", "gen/private.txt": "secret\n"})
-	require.NoError(t, os.Chmod(filepath.Join(dir, "gen/run.sh"), 0o755))
-	require.NoError(t, os.Chmod(filepath.Join(dir, "gen/private.txt"), 0o600))
-	stage, err := newStage(root)
-	require.NoError(t, err)
-	require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
-	published, err := stage.exchange(root)
-	require.True(t, published)
-	require.NoError(t, err)
-	require.NoError(t, stage.cleanup(root))
-	for name, want := range map[string]os.FileMode{"gen/run.sh": 0o755, "gen/private.txt": 0o600} {
-		info, err := os.Stat(filepath.Join(dir, name))
+	layout(t, dir, map[string]string{
+		"gen/run.sh":                "#!/bin/sh\n",
+		"gen/private.txt":           "secret\n",
+		"gen/orders/private/labels": "secret labels",
+		"gen/tools/go.mod":          "module example.com/tools\n",
+		"gen/tools/data/labels":     "other labels",
+	})
+	modes := map[string]os.FileMode{
+		"gen": 0o710, "gen/run.sh": 0o755, "gen/private.txt": 0o600,
+		"gen/orders": 0o750, "gen/orders/private": 0o700, "gen/orders/private/labels": 0o644,
+		"gen/tools": 0o755, "gen/tools/data": 0o700, "gen/tools/data/labels": 0o644,
+	}
+	for name, mode := range modes {
+		require.NoError(t, root.Chmod(name, mode))
+	}
+	check := func(tree *os.Root) {
+		t.Helper()
+		for name, want := range modes {
+			info, err := tree.Stat(name)
+			require.NoError(t, err)
+			assert.Equal(t, want, info.Mode().Perm(), name)
+		}
+	}
+	for range 2 {
+		stage, err := newStage(root)
 		require.NoError(t, err)
-		assert.Equal(t, want, info.Mode().Perm(), name)
+		info, err := stage.dir.Stat(".")
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+		require.NoError(t, stage.write(root, generatedFiles, ownsOutput))
+		check(stage.dir)
+		published, err := stage.exchange(root)
+		require.True(t, published)
+		require.NoError(t, err)
+		check(root)
+		require.NoError(t, stage.cleanup(root))
 	}
 }
 

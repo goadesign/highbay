@@ -115,6 +115,8 @@ func TestPublishRefusesUnsafeTree(t *testing.T) {
 		{"directory blocks file", map[string]string{"gen/orders/service.go/inside": "mine"}, ""},
 		{"link", nil, ""},
 		{"fifo", nil, ""},
+		{"read-only directory", nil, ""},
+		{"set-user-ID file", nil, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, root := moduleRoot(t)
@@ -135,6 +137,16 @@ func TestPublishRefusesUnsafeTree(t *testing.T) {
 				require.NoError(t, os.Symlink(outside, special))
 			case "fifo":
 				require.NoError(t, unix.Mkfifo(special, 0o600))
+			case "read-only directory":
+				held, err := root.Open("gen/other/deep")
+				require.NoError(t, err)
+				t.Cleanup(func() {
+					assert.NoError(t, held.Chmod(0o700))
+					assert.NoError(t, held.Close())
+				})
+				require.NoError(t, held.Chmod(0o500))
+			case "set-user-ID file":
+				require.NoError(t, root.Chmod("gen/other/deep/file", os.ModeSetuid|0o755))
 			}
 			before := files(t, dir, ".")
 			next := map[string][]byte{"gen/orders/service.go": []byte("new"), quickstartGuide: []byte("guide")}
