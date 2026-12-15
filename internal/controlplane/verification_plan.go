@@ -594,7 +594,7 @@ func (c *ControlPlane) starterPlanAt(ctx context.Context, candidateCommit, tests
 				testsCommit: testsCommit,
 			}
 		}
-		changed, err := changedTestModuleFiles(ctx, repoRoot, base, candidateCommit, testModule)
+		changed, err := changedTestModuleFiles(ctx, repoRoot, base, testsCommit, candidateCommit, testModule)
 		if err != nil {
 			return verify.Plan{}, err
 		}
