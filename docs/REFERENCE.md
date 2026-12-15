@@ -236,6 +236,8 @@ The MCP entrypoint installed in coding-agent configuration. It reads
 newline-delimited JSON-RPC from stdin and writes only protocol responses to
 stdout. Diagnostics go to stderr. The coding agent starts it in its working
 folder; users normally invoke the installed skill rather than this command.
+When the coding agent closes stdin, the relay cancels pending tool calls before
+it exits.
 
 An Architect can initialize, ping, and list tools and resources without
 creating project state or starting a server. The first tool call or resource

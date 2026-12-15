@@ -47,22 +47,77 @@ type stdioReply struct {
 	} `json:"error"`
 }
 
-// runStdioFrames serves lines through session and returns the replies by
-// request ID once input ends and every request has finished.
+// runStdioFrames serves lines through a live session and indexes its replies.
 func runStdioFrames(t *testing.T, session *stdioSession, lines ...string) map[string]stdioReply {
 	t.Helper()
-	var out bytes.Buffer
-	require.NoError(t, serveStdioLoop(context.Background(), strings.NewReader(strings.Join(lines, "\n")+"\n"), &out, session.dispatch))
 	replies := make(map[string]stdioReply)
-	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
-		if line == "" {
-			continue
-		}
+	for _, line := range exchangeStdioFrames(t, session, lines...) {
 		var reply stdioReply
-		require.NoError(t, json.Unmarshal([]byte(line), &reply), line)
+		require.NoError(t, json.Unmarshal([]byte(line), &reply))
 		replies[string(reply.ID)] = reply
 	}
 	return replies
+}
+
+// exchangeStdioFrames leaves input open until each request has a reply.
+// Notifications require no reply and progress may arrive before a reply.
+func exchangeStdioFrames(t *testing.T, session *stdioSession, lines ...string) []string {
+	t.Helper()
+	pending := 0
+	for _, line := range lines {
+		var request jsonrpc.RawRequest
+		require.NoError(t, request.UnmarshalJSON([]byte(line)))
+		if request.HasID {
+			pending++
+		}
+	}
+	connection, done := openStdioTestConnection(t, session)
+	_, err := io.WriteString(connection, strings.Join(lines, "\n")+"\n")
+	require.NoError(t, err)
+	reader := bufio.NewReader(connection)
+	result := make([]string, 0, pending)
+	for pending > 0 {
+		line, err := reader.ReadString('\n')
+		require.NoError(t, err)
+		var frame stdioReply
+		require.NoError(t, json.Unmarshal([]byte(line), &frame))
+		if len(frame.ID) > 0 {
+			pending--
+		}
+		result = append(result, line)
+	}
+	closeStdioTestConnection(t, connection, done)
+	return result
+}
+
+// openStdioTestConnection connects the relay to a client that reads and
+// writes concurrently. The deadline bounds reads of missing replies.
+func openStdioTestConnection(t *testing.T, session *stdioSession) (net.Conn, <-chan error) {
+	t.Helper()
+	server, client := net.Pipe()
+	t.Cleanup(func() {
+		assert.NoError(t, client.Close())
+		assert.NoError(t, server.Close())
+	})
+	require.NoError(t, client.SetDeadline(time.Now().Add(20*time.Second)))
+	done := make(chan error, 1)
+	go func() {
+		err := serveStdioLoop(t.Context(), server, server, session.dispatch)
+		done <- errors.Join(err, server.Close())
+	}()
+	return client, done
+}
+
+// closeStdioTestConnection signals shutdown after the client has read its replies.
+func closeStdioTestConnection(t *testing.T, client net.Conn, done <-chan error) {
+	t.Helper()
+	require.NoError(t, client.Close())
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stdio test connection did not shut down")
+	}
 }
 
 // toolNames lists the tool names of a tools/list result.
@@ -289,14 +344,18 @@ func TestStdioReportsABindFailureToTheAgent(t *testing.T) {
 
 func TestStdioCancelledRequestGetsNoReply(t *testing.T) {
 	started := make(chan struct{})
+	disconnected := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The server notices a closed connection only after reading the body.
 		_, err := io.Copy(io.Discard, r.Body)
 		assert.NoError(t, err)
 		close(started)
 		<-r.Context().Done()
+		close(disconnected)
 	}))
 	defer server.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
 	require.NoError(t, err)
 	session.bind = func(context.Context, string) (*stdioRelay, error) {
@@ -304,9 +363,10 @@ func TestStdioCancelledRequestGetsNoReply(t *testing.T) {
 	}
 
 	in, input := io.Pipe()
+	defer func() { assert.NoError(t, input.Close()) }()
 	var out bytes.Buffer
 	done := make(chan error, 1)
-	go func() { done <- serveStdioLoop(context.Background(), in, &out, session.dispatch) }()
+	go func() { done <- serveStdioLoop(ctx, in, &out, session.dispatch) }()
 	_, err = io.WriteString(input, `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"wait_for_changes","arguments":{}}}`+"\n")
 	require.NoError(t, err)
 	select {
@@ -316,12 +376,68 @@ func TestStdioCancelledRequestGetsNoReply(t *testing.T) {
 	}
 	_, err = io.WriteString(input, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":9}}`+"\n")
 	require.NoError(t, err)
+	select {
+	case <-disconnected:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancellation notification did not disconnect the HTTP request")
+	}
 	require.NoError(t, input.Close())
 	select {
 	case err := <-done:
 		require.NoError(t, err)
 	case <-time.After(10 * time.Second):
 		t.Fatal("the cancelled call kept the loop running")
+	}
+	assert.Empty(t, out.String())
+}
+
+// TestStdioEOFDisconnectsWaitingTestWriter verifies shutdown when the agent
+// closes its input while the relay is waiting on the project server.
+func TestStdioEOFDisconnectsWaitingTestWriter(t *testing.T) {
+	started := make(chan struct{})
+	disconnected := make(chan error, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		assert.Contains(t, string(body), "get_test_writer_assignment")
+		close(started)
+		<-r.Context().Done()
+		disconnected <- r.Context().Err()
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), t.TempDir(), "", io.Discard)
+	require.NoError(t, err)
+	session.bind = func(context.Context, string) (*stdioRelay, error) {
+		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: server.Client()}, nil
+	}
+
+	in, input := io.Pipe()
+	defer func() { assert.NoError(t, input.Close()) }()
+	var out bytes.Buffer
+	done := make(chan error, 1)
+	go func() { done <- serveStdioLoop(ctx, in, &out, session.dispatch) }()
+	_, err = io.WriteString(input, stdioCall(1, "get_test_writer_assignment")+"\n")
+	require.NoError(t, err)
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the work read never reached the server")
+	}
+
+	require.NoError(t, input.Close())
+	select {
+	case err := <-disconnected:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(time.Second):
+		t.Fatal("closing stdin left the Tester's HTTP request running")
+	}
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("the relay did not exit after the Tester's request disconnected")
 	}
 	assert.Empty(t, out.String())
 }
@@ -842,54 +958,29 @@ func TestStdioForwardsProgressAheadOfTheResponse(t *testing.T) {
 	session.bind = func(context.Context, string) (*stdioRelay, error) {
 		return &stdioRelay{endpoint: server.URL + "/mcp", credential: "c", http: &http.Client{}}, nil
 	}
-	serve := func(frame string) []string {
-		var out bytes.Buffer
-		require.NoError(t, serveStdioLoop(context.Background(), strings.NewReader(frame+"\n"), &out, session.dispatch))
-		return strings.Split(strings.TrimSpace(out.String()), "\n")
-	}
-
 	// The client reads the relay's output line by line while the call runs.
-	clientRead, relayWrite := io.Pipe()
-	lines := make(chan string, 8)
-	go func() {
-		scanner := bufio.NewScanner(clientRead)
-		for scanner.Scan() {
-			lines <- scanner.Text()
-		}
-		close(lines)
-	}()
-	// A relay that waited for the stream to close would never return: the
-	// server keeps it open. The bound turns that into a failure.
-	bounded, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		frame := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"init_project","arguments":{},"_meta":{"progressToken":"p"}}}`
-		err := serveStdioLoop(bounded, strings.NewReader(frame+"\n"), relayWrite, session.dispatch)
-		done <- errors.Join(err, bounded.Err(), relayWrite.Close())
-	}()
-	select {
-	case line := <-lines:
-		assert.JSONEq(t, first, line)
-	case <-time.After(10 * time.Second):
-		t.Fatal("no notification reached the client while the call ran")
-	}
+	connection, done := openStdioTestConnection(t, session)
+	frame := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"init_project","arguments":{},"_meta":{"progressToken":"p"}}}`
+	_, err = io.WriteString(connection, frame+"\n")
+	require.NoError(t, err)
+	reader := bufio.NewReader(connection)
+	line, err := reader.ReadString('\n')
+	require.NoError(t, err)
+	assert.JSONEq(t, first, line)
 	close(seen)
-	require.NoError(t, <-done)
-	var rest []string
-	for line := range lines {
-		rest = append(rest, line)
+	for _, want := range []string{second, `{"jsonrpc":"2.0","id":1,"result":{"streamed":true}}`} {
+		line, err := reader.ReadString('\n')
+		require.NoError(t, err)
+		assert.JSONEq(t, want, line)
 	}
-	require.Len(t, rest, 2)
-	assert.JSONEq(t, second, rest[0])
-	assert.JSONEq(t, `{"jsonrpc":"2.0","id":1,"result":{"streamed":true}}`, rest[1])
+	closeStdioTestConnection(t, connection, done)
 
-	got := serve(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_changes","arguments":{},"_meta":{"progressToken":null}}}`)
+	got := exchangeStdioFrames(t, session, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_changes","arguments":{},"_meta":{"progressToken":null}}}`)
 	require.Len(t, got, 1)
 	assert.JSONEq(t, `{"jsonrpc":"2.0","id":2,"result":{"plain":true}}`, got[0])
 
 	for id, name := range map[int]string{3: "lost", 4: "cut_off"} {
-		got = serve(`{"jsonrpc":"2.0","id":` + strconv.Itoa(id) + `,"method":"tools/call","params":{"name":"` + name + `","arguments":{},"_meta":{"progressToken":"p"}}}`)
+		got = exchangeStdioFrames(t, session, `{"jsonrpc":"2.0","id":`+strconv.Itoa(id)+`,"method":"tools/call","params":{"name":"`+name+`","arguments":{},"_meta":{"progressToken":"p"}}}`)
 		require.Len(t, got, 2, "%s: the notification arrived before the stream ended", name)
 		var failed stdioReply
 		require.NoError(t, json.Unmarshal([]byte(got[1]), &failed))
