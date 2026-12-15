@@ -1,4 +1,5 @@
-// Agent reports keep the last accepted checklist with a project registration.
+// Agent reports keep the last accepted checklist with a project registration,
+// and the program that made it while that program may still be running.
 package project
 
 import (
@@ -9,8 +10,11 @@ import (
 )
 
 type (
-	// savedAgentReport stores the last accepted report for a stopped role.
-	// The project and live observer share this value without modifying it.
+	// savedAgentReport stores the last accepted report of a registration. The
+	// browser reads it as the live checklist while Program still names the
+	// running program, and as a stopped role's last report afterwards. The
+	// project and live observer share this value without modifying it: a
+	// change replaces the whole value.
 	savedAgentReport struct {
 		// ChangeID names the request when the report describes one.
 		ChangeID string `json:"change_id,omitempty"`
@@ -22,6 +26,34 @@ type (
 		Steps []savedAgentStep `json:"steps"`
 		// Assignment identifies the work of a Builder or Tester that has one.
 		Assignment *savedAgentAssignment `json:"assignment,omitempty"`
+		// Stage and NextStep are the work phase and next step the agent
+		// reported. Only the live checklist shows them.
+		Stage    string  `json:"stage,omitempty"`
+		NextStep *string `json:"next_step,omitempty"`
+		// Program is the program that made the report, while it may still be
+		// the one running. Nil once Highbay saw that program's turn or
+		// session end, and for a report whose program Highbay could not tell.
+		Program *reportingProgram `json:"program,omitempty"`
+	}
+
+	// reportingProgram names the program that made a report by the facts
+	// Herdr Core supplies for it.
+	reportingProgram struct {
+		// Terminal is the program's Herdr terminal; nil for an agent
+		// connected without one.
+		Terminal *programTerminal `json:"terminal,omitempty"`
+	}
+
+	// programTerminal identifies one program run in one Herdr terminal.
+	programTerminal struct {
+		// Address names the terminal on its core forever.
+		Address string `json:"address"`
+		// PID is the terminal's program. A restart or resume gives the
+		// terminal a new program, with a new PID, at the same address.
+		PID uint32 `json:"pid"`
+		// Turn is the terminal's turn when Highbay accepted the report. It
+		// rises each time a program that reports its status stops working.
+		Turn uint64 `json:"turn"`
 	}
 
 	// savedAgentStep retains one accepted checklist item in report order.
@@ -54,30 +86,23 @@ type (
 		// ReportNumber distinguishes assignments to prepare a new test report.
 		ReportNumber int `json:"report_number,omitempty"`
 	}
-
-	// roleProgress adds the current work phase and next step for the agent's
-	// live session. These values never enter the saved session record.
-	roleProgress struct {
-		report   *savedAgentReport
-		stage    string
-		nextStep *string
-		// handle is the registration that reported the checklist. The
-		// observation sets it when it accepts the report.
-		handle string
-	}
 )
 
-// newRoleProgress captures the checklist and the assignment under which
-// Highbay accepted it, along with the session's current phase and next step.
-func newRoleProgress(
+// newAgentReport captures the checklist, its phase and next step, the
+// assignment under which Highbay accepted it, and the program that made it.
+func newAgentReport(
 	progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork, now time.Time,
-) *roleProgress {
+	program *reportingProgram,
+) *savedAgentReport {
 	report := &savedAgentReport{
 		Headline: progress.Headline, ReportedAt: now.UTC().Truncate(time.Second),
-		Steps: make([]savedAgentStep, len(progress.Steps)),
+		Steps: make([]savedAgentStep, len(progress.Steps)), Stage: progress.Stage, Program: program,
 	}
 	if progress.ChangeID != nil {
 		report.ChangeID = *progress.ChangeID
+	}
+	if progress.NextStep != nil {
+		report.NextStep = new(*progress.NextStep)
 	}
 	if work != nil {
 		report.Assignment = new(reportAssignment(*work))
@@ -89,11 +114,7 @@ func newRoleProgress(
 		}
 		report.Steps[i] = item
 	}
-	live := &roleProgress{report: report, stage: progress.Stage}
-	if progress.NextStep != nil {
-		live.nextStep = new(*progress.NextStep)
-	}
-	return live
+	return report
 }
 
 // reportAssignment copies the identity used to accept and compare reports
@@ -108,23 +129,30 @@ func reportAssignment(work controlplane.BuildWork) savedAgentAssignment {
 }
 
 // currentReport returns the live checklist and phase at the team read boundary.
-func (p *roleProgress) currentReport() *genhighbay.TeamRoleProgress {
-	report := p.report
+func (r *savedAgentReport) currentReport() *genhighbay.TeamRoleProgress {
 	progress := &genhighbay.TeamRoleProgress{
-		Stage: p.stage, Headline: report.Headline, UpdatedAt: report.ReportedAt.Format(time.RFC3339),
+		Stage: r.Stage, Headline: r.Headline, UpdatedAt: r.ReportedAt.Format(time.RFC3339),
 	}
-	if p.nextStep != nil {
-		progress.NextStep = new(*p.nextStep)
+	if r.NextStep != nil {
+		progress.NextStep = new(*r.NextStep)
 	}
-	if report.ChangeID != "" {
-		progress.ChangeID = new(report.ChangeID)
-	} else if report.Assignment != nil {
-		progress.ChangeID = new(report.Assignment.ChangeID)
+	if r.ChangeID != "" {
+		progress.ChangeID = new(r.ChangeID)
+	} else if r.Assignment != nil {
+		progress.ChangeID = new(r.Assignment.ChangeID)
 	}
-	if len(report.Steps) != 0 {
-		progress.Steps = report.checklist()
+	if len(r.Steps) != 0 {
+		progress.Steps = r.checklist()
 	}
 	return progress
+}
+
+// withoutProgram returns the report as a record of a program that ended its
+// turn or session: still the stopped role's last report, no longer live.
+func (r *savedAgentReport) withoutProgram() *savedAgentReport {
+	ended := *r
+	ended.Program = nil
+	return &ended
 }
 
 // stoppedReport returns the last accepted checklist with its original subject.

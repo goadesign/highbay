@@ -422,12 +422,31 @@ the version that wakes waiting browsers. The workspace renders that
 selection in the activity panel.
 
 When an agent reports progress, the project server saves the accepted
-report with that role's managed-session record. A stopped role can show the
-report's original request or build assignment after the project server
-reopens. The project owns the report's file format and uses it to produce
-workspace responses. The agent's current phase and next step stay with the
-live session. The next accepted report replaces the saved report, and
-removing the registration removes it.
+report with that role's managed-session record, together with the program
+that made it: the address, process ID and turn of the role's one live Herdr
+Core terminal, or no terminal for an agent connected without one. A report
+that arrives while the server cannot see the terminals, or while two live
+terminals claim the role, names no program. The browser reads the report as
+the role's live checklist only while that program still runs in the role's
+terminal and, for a report without a build assignment, only during the turn
+it described. Herdr Core gives a restarted program a new process ID and ends
+a turn when a reporting program stops working, so a lost terminal event or a
+reopened project server compares the facts it reads now with the saved ones.
+A program that reports no status shows the end of its turn only by waiting
+in its own Chorus watch, and the server saves that end. A start through
+`attach_guide` or a managed launch saves that a new program is taking over,
+which matters in the user's own shell, where the terminal and its process ID
+stay the same. A Builder's or Tester's report stays live between turns while
+its assignment is current. A stopped role still shows the report with its
+original request or build assignment after the project server reopens. The
+project owns the report's file format and uses it to produce workspace
+responses. The next accepted report replaces the saved report, and removing
+the registration removes it.
+
+Herdr Core reports no turns for a program that reports no status. When such
+a program parks in its Chorus watch and wakes again while the server is not
+watching its terminal, the server cannot tell, and shows that program's last
+report as **Last report** until it reports, parks, exits or is replaced.
 
 The first browser message to the Architect starts the selected coding agent
 through Herdr Core when there is no active Architect. The server then posts the

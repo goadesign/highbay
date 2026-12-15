@@ -181,8 +181,9 @@ func (s *Server) RecordRoleActivity(
 	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
-// RecordRoleProgress saves a registration's latest checklist before making it
-// visible to the browser. Terminal retirement keeps the saved report.
+// RecordRoleProgress saves a registration's latest checklist, with the
+// program the terminal observation says made it, before the browser reads it.
+// Terminal retirement keeps the saved report.
 func (s *Server) RecordRoleProgress(
 	role, callerID string, progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) error {
@@ -192,13 +193,12 @@ func (s *Server) RecordRoleProgress(
 		return errors.New("the reporting agent's registration ended")
 	}
 	session := s.state.sessions[callerID]
-	accepted := newRoleProgress(progress, work, s.now())
-	session.LastReport = accepted.report
+	program := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID})
+	session.LastReport = newAgentReport(progress, work, s.now(), program)
 	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
 		return err
 	}
-	progress.UpdatedAt = accepted.report.ReportedAt.Format(time.RFC3339)
-	s.team.observed.recordRoleProgress(role, callerID, accepted)
+	progress.UpdatedAt = session.LastReport.ReportedAt.Format(time.RFC3339)
 	return nil
 }
 

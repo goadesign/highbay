@@ -4057,7 +4057,7 @@ it keeps the checklist it last reported, and Activity shows it as
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest checklist this role's handle reported via [`report_progress`](#report_progress). A Builder or Tester keeps the checklist between turns for the same assignment. A role whose terminal never reports a status keeps it while its state is `unknown`, until its own Chorus watch holds the terminal, it reports idle, or its program restarts or ends. |
+| `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, during the turn it described. A Builder or Tester keeps the checklist between turns for the same assignment. A role whose terminal never reports a status keeps it while its state is `unknown`, until its own Chorus watch holds the terminal or its program restarts or ends. A new program, including one started in the same terminal, starts without it. |
 
 ### `get_team_conversation`
 

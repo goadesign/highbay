@@ -43,8 +43,6 @@ type (
 		resumes      map[string]workerResume
 		// activity keeps the most recent Highbay work step for each registered role.
 		activity map[string]*roleActivity
-		// progress keeps the most recent agent-reported live checklist per registered role.
-		progress map[string]*roleProgress
 		// notices records delivery for the exact generations the owner still
 		// reports as unread, opened, or temporarily unavailable.
 		notices map[assignmentNoticeKey]assignmentDelivery
@@ -55,6 +53,13 @@ type (
 		// guideClient records the coding-agent client family reported by the
 		// most recently attached or started guide session.
 		guideClient string
+	}
+	// parkedProgram is a live program that reports no status and waits in its
+	// own Chorus watch, which ends the turn its last report described.
+	parkedProgram struct {
+		handle  string
+		address string
+		pid     uint32
 	}
 	// observedTerminal keeps the current Core record and the receipt time of a
 	// status transition when the live event did not supply its own timestamp.
@@ -132,7 +137,8 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Restarted:
 			o.finishManagedLaunch(update.Terminal)
-			// The new program did none of the work the old one reported.
+			// The new program did none of the work the old one did. Its new
+			// PID retires the old one's report (see currentRoleProgress).
 			o.clearRoleWorkLocked(change.Terminal.Labels[labelRole], change.Terminal.Labels["chorus.handle"])
 			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Lost:
@@ -383,7 +389,7 @@ func (o *teamObservation) observeRole(
 		}
 	}
 	step := o.currentRoleActivity(state)
-	progress := o.currentRoleProgress(state)
+	progress := o.currentRoleProgress(state, role, terminals, live)
 	watching := o.chorusConnected && o.view != nil && o.watching(role.Handle)
 	// unreported is a live terminal whose program has never reported a
 	// status, so Highbay cannot see whether it is working or waiting.
@@ -449,7 +455,7 @@ func (o *teamObservation) observeRole(
 	// assignment, or while an unreported terminal gives no sign that the
 	// work it last described has ended.
 	if progress != nil && (state.State == "working" ||
-		((state.State == "waiting" || state.State == "needs_you") && progress.report.Assignment != nil) ||
+		((state.State == "waiting" || state.State == "needs_you") && progress.Assignment != nil) ||
 		(state.State == "unknown" && unreported)) {
 		state.Progress = progress.currentReport()
 	}
@@ -558,39 +564,83 @@ func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 	}
 }
 
-// recordRoleProgress stores the calling agent's checklist for the browser and
-// marks it with the reporting handle. The control plane supplies the exact
-// work it observed when accepting it.
-func (o *teamObservation) recordRoleProgress(role, callerID string, report *roleProgress) {
-	key := activityKey(role, callerID)
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	report.handle = callerID
-	if o.progress == nil {
-		o.progress = make(map[string]*roleProgress)
-	}
-	o.progress[key] = report
-}
-
-// currentRoleProgress selects the role's own checklist for the observed work.
-// Roles other than the Builder keep one entry per role, so an entry another
-// handle reported never describes this one. The caller holds the read lock.
-func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *roleProgress {
-	entry := o.progress[activityKey(state.Role, state.Handle)]
-	if entry == nil || entry.handle != state.Handle {
+// reportingProgram names the program making a report for role from the
+// current terminal observation: the one live terminal Highbay matches to the
+// role, or none for an agent connected without a terminal. It is nil when
+// the observation cannot tell, for example while it reconnects to Herdr Core
+// or when two live terminals claim the role.
+func (o *teamObservation) reportingProgram(role teamRole) *reportingProgram {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	if !o.terminalsKnown {
 		return nil
 	}
-	assignment := entry.report.Assignment
-	if assignment == nil {
+	terminals := o.workerTerminalsLocked(role)
+	if len(terminals) == 0 {
+		return &reportingProgram{}
+	}
+	var live []observedTerminal
+	for _, terminal := range terminals {
+		if terminal.State == hc.StateLive && terminal.Reason == "" {
+			live = append(live, terminal)
+		}
+	}
+	if len(live) != 1 {
+		return nil
+	}
+	return &reportingProgram{Terminal: &programTerminal{
+		Address: live[0].Address, PID: live[0].PID, Turn: live[0].Turn,
+	}}
+}
+
+// currentRoleProgress returns the role's saved report while it is still the
+// checklist of the running program: the program that made it runs in the
+// role's one live terminal, a report without an assignment describes that
+// program's current turn, and a report with one describes its current
+// assignment. An agent connected without a terminal keeps its report while
+// Highbay observes no terminal for the role. The caller holds the read lock.
+func (o *teamObservation) currentRoleProgress(
+	state *genhighbay.TeamRoleState, role teamRole, terminals, live []observedTerminal,
+) *savedAgentReport {
+	report := role.LastReport
+	if report == nil || report.Program == nil || !o.terminalsKnown {
+		return nil
+	}
+	if made := report.Program.Terminal; made == nil {
+		if len(terminals) != 0 || state.Availability != "connected" {
+			return nil
+		}
+	} else if len(live) != 1 || live[0].Address != made.Address || live[0].PID != made.PID ||
+		live[0].Reason != "" || report.Assignment == nil && live[0].Turn != made.Turn {
+		return nil
+	}
+	if report.Assignment == nil {
 		if workerRole(state.Role) && o.assignmentsKnown {
 			return nil
 		}
-		return entry
+		return report
 	}
-	if reportAssignment(o.currentWorkerTask(state.Role, state.Handle)) != *assignment {
+	if reportAssignment(o.currentWorkerTask(state.Role, state.Handle)) != *report.Assignment {
 		return nil
 	}
-	return entry
+	return report
+}
+
+// parkedPrograms lists the live programs that report no status and wait in
+// their own Chorus watch, by the Chorus handle their terminal carries.
+func (o *teamObservation) parkedPrograms() []parkedProgram {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	var parked []parkedProgram
+	for _, terminal := range o.terminals {
+		handle := terminal.Labels["chorus.handle"]
+		if terminal.State != hc.StateLive || terminal.Reason != "" || terminal.Status != nil ||
+			!foregroundChorusWatch(terminal.Foreground, handle) {
+			continue
+		}
+		parked = append(parked, parkedProgram{handle: handle, address: terminal.Address, pid: terminal.PID})
+	}
+	return parked
 }
 
 // currentWorkerTask reads the assignment used to accept work and report its
@@ -619,10 +669,10 @@ func (o *teamObservation) workBelongsToRole(state *genhighbay.TeamRoleState, wor
 	return !o.assignments.Merged && !o.assignments.Dropped && o.assignments.HasWorkForWorker(state.Role, state.Handle)
 }
 
-// clearGuideActivityIfWaiting clears a non-working design or maintenance role's report.
-// An idle or done design role also clears its Highbay step before the next turn.
-// A terminal that never reports a status is idle while its own Chorus watch
-// holds the foreground. o.mu is held by terminal observation writers.
+// clearGuideActivityIfWaiting clears an idle or done design role's Highbay
+// step before its next turn. A terminal that never reports a status is idle
+// while its own Chorus watch holds the foreground. o.mu is held by terminal
+// observation writers.
 func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 	role := terminal.Labels[labelRole]
 	handle := terminal.Labels["chorus.handle"]
@@ -634,9 +684,6 @@ func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 		state = "idle"
 	default:
 		return
-	}
-	if state != "working" && !workerRole(role) {
-		o.clearProgressLocked(role, handle)
 	}
 	if (role == "guide" || role == "skeptic") && (state == "idle" || state == "done") {
 		delete(o.activity, role)
@@ -650,21 +697,10 @@ func (o *teamObservation) clearWorkerActivity(role teamRole) {
 	o.clearRoleWorkLocked(role.Role, role.Handle)
 }
 
-// clearRoleWorkLocked removes the step and checklist a role's previous
-// program reported. o.mu is held.
+// clearRoleWorkLocked removes the step a role's previous program was taking.
+// o.mu is held.
 func (o *teamObservation) clearRoleWorkLocked(role, handle string) {
 	delete(o.activity, activityKey(role, handle))
-	o.clearProgressLocked(role, handle)
-}
-
-// clearProgressLocked removes the checklist the handle reported. A role-keyed
-// entry another handle reported stays: that handle's events retire it.
-// o.mu is held.
-func (o *teamObservation) clearProgressLocked(role, handle string) {
-	key := activityKey(role, handle)
-	if entry := o.progress[key]; entry != nil && entry.handle == handle {
-		delete(o.progress, key)
-	}
 }
 
 // workerAssignment is the role or worker slot's assignment state. The guide

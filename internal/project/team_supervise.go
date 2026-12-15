@@ -182,8 +182,22 @@ func (s *Server) subscribeTerminals(ctx context.Context, project string, changed
 	return client.SubscribeEvents(ctx, map[string]string{labelProject: project}, func(update hc.StreamUpdate) {
 		s.team.observed.applyTerminals(update, project)
 		s.reconcileObservedManagedTerminals(ctx, client, update, project)
+		s.retireParkedReports(ctx)
 		signalChange(changed)
 	})
+}
+
+// retireParkedReports saves that each program that reports no status and now
+// waits in its own Chorus watch ended the turn its last report described, so
+// neither a wake nor a server restart brings that checklist back.
+func (s *Server) retireParkedReports(ctx context.Context) {
+	parked := s.team.observed.parkedPrograms()
+	if len(parked) == 0 {
+		return
+	}
+	if err := s.state.retireParkedReports(parked); err != nil {
+		teamOutage(ctx, "highbay.team.retire_parked_report", "project_state", err)
+	}
 }
 
 // reconcileObservedManagedTerminals records the end of saved sessions when
