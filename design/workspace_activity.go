@@ -18,13 +18,13 @@ var VerificationActivitySubject = Type("VerificationActivitySubject", func() {
 
 // WorkspaceAgentActivity describes one role's work on the selected subject.
 var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
-	Description("A registered agent's current activity, idle presence, unobserved last report, or stopped state for the selected subject.")
+	Description("A registered agent's current activity, idle presence, last report, or stopped state for the selected subject.")
 	Attribute("handle", String, "The role's handle in the same workspace's team snapshot.", func() { MinLength(1) })
 	OneOf("state", "What the project server observed for this agent.", func() {
 		TypeName("AgentActivityState")
 		Attribute("current", CurrentAgentActivity)
 		Attribute("idle", IdleAgentActivity)
-		Attribute("unobserved", UnobservedAgentActivity)
+		Attribute("reported", ReportedAgentActivity)
 		Attribute("stopped", StoppedAgentActivity)
 	})
 	Required("handle", "state")
@@ -33,8 +33,8 @@ var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
 // CurrentAgentActivity describes a running agent's work or need for input.
 var CurrentAgentActivity = Type("CurrentAgentActivity", func() {
 	Description("A registered agent's current work, waiting state, or need for input.")
-	Attribute("status", String, "Observed status. Between steps keeps the checklist while the role waits between turns. Last report keeps the checklist of a running agent whose terminal never reports whether it is working, when Highbay has seen no work from it recently: it states neither working nor waiting.", func() {
-		Enum("starting", "waiting_to_open", "reading", "working", "between_steps", "last_report", "auth", "permission",
+	Attribute("status", String, "Observed status. Between steps keeps the checklist of the role's current build assignment while the role waits between turns.", func() {
+		Enum("starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission",
 			"question", "error", "input", "first_turn_without_tools")
 	})
 	Attribute("headline", String, "The latest reported or observed work description when one exists.")
@@ -47,10 +47,9 @@ var IdleAgentActivity = Type("IdleAgentActivity", func() {
 	Description("A registered agent with no work in progress. The entry remains only for the role's derived milestone rows, so it carries no status.")
 })
 
-// UnobservedAgentActivity describes a role whose last report Highbay cannot tie
-// to a program it observes.
-var UnobservedAgentActivity = Type("UnobservedAgentActivity", func() {
-	Description("A role that is not stopped and whose last accepted report Highbay cannot tie to the program running now: Highbay cannot see the role's terminals, or could not tell which program made the report when it accepted it. The report is dated history. It claims neither that the agent is still doing that work nor that it stopped.")
+// ReportedAgentActivity describes a running role known only by its last report.
+var ReportedAgentActivity = Type("ReportedAgentActivity", func() {
+	Description("A role that is not stopped and that Highbay does not see working, shown by the last report Highbay accepted from it. The report is dated history: it claims neither that the agent is still doing that work nor that it stopped. Highbay shows it until it starts a new program for the role, the role's build assignment changes, or the program that made the report completes that turn.")
 	Attribute("last_report", AgentReport)
 	Required("last_report")
 })
@@ -71,7 +70,7 @@ var StoppedAgentActivity = Type("StoppedAgentActivity", func() {
 
 // AgentReport retains what the agent reported and which work it described.
 var AgentReport = Type("AgentReport", func() {
-	Description("The last accepted report from a stopped role, or from a role whose program Highbay cannot observe. It describes what the role reported at that time.")
+	Description("The last accepted report from a role that Highbay does not see working. It describes what the role reported at that time.")
 	Attribute("headline", String, "Headline the agent reported.", func() { MinLength(1) })
 	Attribute("reported_at", String, "UTC time when Highbay accepted this report.", func() { Format(FormatDateTime) })
 	Attribute("steps", ArrayOf(ProgressStep), "Checklist the agent reported, in its original order.")

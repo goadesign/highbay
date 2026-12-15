@@ -4753,6 +4753,19 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const toAll = { ...userMsg1, text: "@all please pause", mentions: [] };
   assert.equal(conv.messageDeliveryStatus([toAll], [baseRole, builderRole], "#team"), undefined,
     "an unaddressed post is not the Architect's");
+  // The person picked the Builder and wrote "@Skeptic, can @Builder proceed?":
+  // both agents are woken and the stored message cannot say which was picked.
+  const skepticRole = { ...builderRole, role: "skeptic", handle: "skeptic-1", service_key: undefined, channel_read_seq: 9 };
+  const toTwo = { ...userMsg1, text: "@skeptic-1, can @builder-1 proceed?", mentions: [
+    { handle: "skeptic-1", role: "skeptic" }, { handle: "builder-1", role: "builder" },
+  ] };
+  assert.equal(conv.messageDeliveryStatus([toTwo], [baseRole, builderRole, skepticRole], "#team"), undefined,
+    "a message to two agents claims neither agent's receipt");
+  const repeated = { ...toTwo, text: "@builder-1 and @Builder-1 again", mentions: [
+    { handle: "builder-1", role: "builder" }, { handle: "Builder-1", role: "builder" },
+  ] };
+  assert.equal(conv.messageDeliveryStatus([repeated], [baseRole, builderRole], "#team")?.agent.handle, "builder-1",
+    "one agent mentioned twice is still that agent");
 
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
@@ -4914,52 +4927,72 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
 
-  // A terminal that never reports a status keeps its last checklist with the
-  // time of that report, and Activity calls it neither working nor waiting.
-  const unreportedRole = {
-    ...roster[2], handle: "test-repair-1", role: "test_repair", state: "unknown",
-    progress: { ...baseRole.progress, updated_at: "2026-12-15T18:50:50Z" },
+  // A running agent Highbay does not see working is shown by its last report:
+  // its checklist under the report's date, claiming neither work nor a wait.
+  const reportedRole = { ...roster[2], handle: "test-repair-1", role: "test_repair", state: "unknown", progress: undefined };
+  const lastReport = {
+    headline: "Updating the dependencies", reported_at: "2026-12-15T18:50:50Z", subject: { type: "project", value: {} },
+    steps: [{ title: "Read the assignment", status: "done" }, { title: "Reproduce the failure", status: "in_progress" }],
   };
-  const unreportedWork = [agentActivityFixture(unreportedRole.handle, "last_report",
-    [{ title: "Read the assignment", status: "done" }, { title: "Reproduce the failure", status: "in_progress" }],
-    "Updating the dependencies")];
-  const unreportedActivity = renderProjectActivity(unreportedWork, [unreportedRole], true);
-  assert.match(unreportedActivity, /data-checklist-status="true">Last report [^<]+</);
-  assert.match(unreportedActivity, /Reproduce the failure/);
-  assert.doesNotMatch(unreportedActivity, /Between steps|Working|data-activity-working/);
-  // A message the agent has not read is acknowledged beside its checklist.
-  const unreadToUnreported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: unreportedRole.handle, role: "test_repair" }] }],
-    [{ ...unreportedRole, channel_read_seq: 4 }], "#team");
-  const acknowledged = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work: unreportedWork }],
-    workspace: { designing: [], merged: [], waiting: [], team: { roles: [unreportedRole], recent_messages: [], channel: "#team" } },
-    address: { kind: "project" }, delivery: unreadToUnreported,
+  const reportedFixture = (report) => [{ actor: { type: "agent", value: {
+    handle: reportedRole.handle, state: { type: "reported", value: { last_report: report } },
+  } } }];
+  const renderReported = (work, delivery) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work }],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [reportedRole], recent_messages: [], channel: "#team" } },
+    address: { kind: "project" }, delivery,
     changes: [], serviceTitles: new Map(), agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
     disabled: false, disconnected: false,
   }));
+  const reportedWork = reportedFixture(lastReport);
+  const reportedActivity = renderProjectActivity(reportedWork, [reportedRole], true);
+  assert.match(reportedActivity, /data-checklist-status="true">Last report [^<·]+</);
+  assert.match(reportedActivity, /activity-panel-checklist[\s\S]*Reproduce the failure/);
+  assert.match(reportedActivity, /Last report [^<·]+ · Reproduce the failure \(2 of 2\)/, "the shelf row dates the report and names its step");
+  assert.equal((reportedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the checklist each say it once");
+  assert.doesNotMatch(reportedActivity, /Stopped|Between steps|Working|data-activity-working/);
+  assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
+  // A message the agent has not read is acknowledged beside the dated checklist.
+  const unreadToReported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }] }],
+    [{ ...reportedRole, channel_read_seq: 4 }], "#team");
+  const acknowledged = renderReported(reportedWork, unreadToReported);
   assert.match(acknowledged, /class="activity-panel-state"[^>]*>Sent · Waiting to be read</);
-  assert.match(acknowledged, /Reproduce the failure/);
-  assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: unreportedWork }])), []);
-  // A report whose program Highbay cannot observe is dated history: one line
-  // with its time and step, claiming neither work nor a stop.
-  const unobservedWork = [{ actor: { type: "agent", value: { handle: unreportedRole.handle, state: { type: "unobserved", value: {
-    last_report: { ...unreportedWork[0].actor.value.state.value, reported_at: "2026-12-15T18:50:50Z", subject: { type: "project", value: {} } },
-  } } } } }];
-  const unobservedActivity = renderProjectActivity(unobservedWork, [{ ...unreportedRole, progress: undefined }], true);
-  assert.match(unobservedActivity, /class="activity-panel-state"[^>]*>Last report [^<·]+ · Reproduce the failure \(2 of 2\)</);
-  assert.equal((unobservedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the panel each say it once");
-  assert.doesNotMatch(unobservedActivity, /Stopped|Between steps|Working|data-activity-working|activity-panel-checklist/);
-  assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: unobservedWork }])), []);
-  // A message waiting to be read keeps the history beside its delivery line.
-  const unobservedAcknowledged = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work: unobservedWork }],
-    workspace: { designing: [], merged: [], waiting: [], team: { roles: [{ ...unreportedRole, progress: undefined }], recent_messages: [], channel: "#team" } },
-    address: { kind: "project" }, delivery: unreadToUnreported,
-    changes: [], serviceTitles: new Map(), agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
-    disabled: false, disconnected: false,
-  }));
-  assert.match(unobservedAcknowledged,
-    /class="activity-panel-state"[^>]*>Sent · Waiting to be read<span>Last report [^<·]+ · Reproduce the failure \(2 of 2\)<\/span>/);
+  assert.match(acknowledged, /data-checklist-status="true">Last report [^<·]+</);
+  // A report without a checklist is one dated line, kept beside a delivery line.
+  const headlineWork = reportedFixture({ ...lastReport, steps: [] });
+  assert.match(renderProjectActivity(headlineWork, [reportedRole], true),
+    /class="activity-panel-state"[^>]*>Last report [^<·]+ · Updating the dependencies</);
+  assert.match(renderReported(headlineWork, unreadToReported),
+    /class="activity-panel-state"[^>]*>Sent · Waiting to be read<span>Last report [^<·]+ · Updating the dependencies<\/span>/);
+
+  // The request overview dates the Architect's last report as Activity does,
+  // on a laptop and in the phone summary.
+  const { selectStageActivity } = bundleModule("src/workspace-stage-activity.ts");
+  const { ArchitectWork, ArchitectWorkSummary } = bundleModule("src/features/brief/architect-work.tsx");
+  const guideRole = {
+    role: "guide", handle: "guide-1", state: "unknown", assignment: "no_work", attention: "none",
+    has_terminal: true, terminal_managed: true, availability: "running",
+  };
+  const guideState = { type: "reported", value: { last_report: {
+    headline: "Reviewing delivery options", reported_at: "2026-12-15T18:50:50Z", subject: { type: "request", value: "refunds" },
+    steps: [{ title: "Read the request", status: "done" }, { title: "Draft the design", status: "in_progress" }],
+  } } };
+  const workspace = {
+    team: { roles: [guideRole] },
+    activity: [{ subject: { type: "change", value: "refunds" }, work: [{ actor: { type: "agent", value: { handle: guideRole.handle, state: guideState } } }] }],
+  };
+  const { guideWork, backgroundWork, stageAgents } = selectStageActivity(
+    { kind: "change", id: "refunds" }, workspace, { brief: { change_id: "refunds" } }, null, false, false, null,
+  );
+  assert.equal(guideWork?.state, guideState);
+  assert.deepEqual(stageAgents.map(({ handle }) => handle), [guideRole.handle], "the panel says the Architect's work is on the page");
+  assert.equal(backgroundWork.length, 0);
+  for (const html of [
+    renderToStaticMarkup(React.createElement(ArchitectWork, { work: guideWork, showChecklist: true })),
+    renderToStaticMarkup(React.createElement(ArchitectWorkSummary, { work: guideWork })),
+  ]) {
+    assert.match(html, /Last report [^<·]+ · Draft the design \(2 of 2\)/);
+  }
 
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
@@ -7564,6 +7597,28 @@ test("Verify and Needs you offer the same current service startup action", () =>
   const reviewAddress = { kind: "build", focus: "service-startup" };
   const url = new URL(workspaceURL(reviewAddress), "http://example.com");
   assert.deepEqual(structuredClone(addressFromURL(url.search)), reviewAddress);
+});
+
+test("the Build page dates a worker's last report and keeps its checklist", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { createElement } = uiRequire("react");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const tester = {
+    role: "test_writer", handle: "tester-1", state: "unknown", attention: "none", assignment: "active",
+    has_terminal: true, terminal_managed: true, availability: "running",
+  };
+  const testerActivity = { handle: tester.handle, state: { type: "reported", value: { last_report: {
+    headline: "Checking what library members see", reported_at: "2026-12-15T18:50:50Z",
+    subject: { type: "build", value: { target_id: "target", current_assignment: true } },
+    steps: [{ title: "Read the acceptance examples", status: "done" }, { title: "Prepare a library record", status: "in_progress" }],
+  } } } };
+  const html = renderToStaticMarkup(createElement(BuildDetailPane, {
+    selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+  }));
+  assert.match(html, /class="build-detail-note">Last report [^<·]+ · Prepare a library record \(2 of 2\)</);
+  assert.match(html, /Tester checklist[\s\S]*Read the acceptance examples[\s\S]*Prepare a library record/);
 });
 
 test("startup comparison lists new, changed, removed, and unchanged entries with their before and after values", () => {

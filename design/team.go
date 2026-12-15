@@ -140,7 +140,7 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("channel_read_seq", Int, "Highest project-channel message sequence number Chorus reports this role has read, when known.", func() {
 		Minimum(0)
 	})
-	Attribute("progress", TeamRoleProgress, "Last checklist this role's handle reported for its current work. A Builder or Tester can wait between turns with a checklist. A role whose live terminal never reports a status keeps it while its state is unknown. The state field still describes the terminal's current activity.")
+	Attribute("progress", TeamRoleProgress, "Last checklist this role's program reported, present only while Highbay sees the role working, or waiting between turns of the build assignment the checklist belongs to. Activity shows any other report as the role's dated last report. The state field still describes the terminal's current activity.")
 	Attribute("milestones", ArrayOf(ProgressMilestone), "Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.")
 	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
 })

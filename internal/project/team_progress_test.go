@@ -355,6 +355,8 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	assert.Equal(t, "needs_you", gotBlocked.State)
 	assert.Equal(t, "question", gotBlocked.Attention)
 	assert.Nil(t, gotBlocked.Progress, "stale working checklist must never sit beside a needs_you blocker")
+	_, _, _, blockedWork := obs.observeRole(now, guideRole, "/bin/zsh")
+	assert.Nil(t, blockedWork.LastReport, "the program completed the turn its report described")
 
 	// Returning to working does not resurrect the cleared progress.
 	obs.applyTerminals(hc.Event{
@@ -534,36 +536,57 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	assert.Empty(t, pausedWork.AssignedTarget, "paused work has no active target")
 }
 
-// TestConnectedArchitectReportNeedsKnownTerminals follows an Architect that
-// runs outside Herdr. Its checklist is live only when Highbay saw, while
-// accepting the report, that no terminal stands for it: a report accepted
-// while Highbay reconnects to Herdr Core names no program.
-func TestConnectedArchitectReportNeedsKnownTerminals(t *testing.T) {
+// TestConnectedArchitectShowsItsLastReport follows an Architect that runs
+// outside Herdr. Its checklist is live only while a Highbay operation it
+// called is pending, and only when Highbay saw, while accepting the report,
+// that no terminal stands for it. Otherwise, including a quiet minute after
+// the report and while it waits for messages, the report is its dated last
+// report. A report accepted while Highbay reconnects to Herdr Core names no
+// program.
+func TestConnectedArchitectShowsItsLastReport(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
+	quiet := now.Add(time.Minute)
 	guide := teamRole{Role: "guide", Handle: "guide-abc"}
 	var obs teamObservation
 	obs.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
-		{Handle: guide.Handle, LastSeenUnix: now.Unix()},
+		{Handle: guide.Handle, LastSeenUnix: quiet.Unix()},
 	}}, true)
 	progress := &genhighbay.TeamRoleProgress{
 		Stage: "designing", Headline: "Reading the request", UpdatedAt: now.Format(time.RFC3339),
 	}
-
+	// dated asserts the Architect shows the report only as dated history.
+	dated := func(role teamRole, at time.Time, state, why string) {
+		t.Helper()
+		observed, _, _, work := obs.observeRole(at, role, "")
+		assert.Equal(t, genhighbay.RoleAvailability("connected"), observed.Availability, why)
+		assert.Equal(t, state, observed.State, why)
+		assert.Nil(t, observed.Progress, why)
+		if assert.NotNil(t, work.LastReport, why) {
+			assert.Equal(t, progress.Headline, work.LastReport.Headline, why)
+		}
+	}
+	finish := obs.recordRoleActivity(func() time.Time { return now }, guide.Role, guide.Handle, "", "Reviewing the request", nil)
 	unseen := reportedRole(t, &obs, guide, progress, nil)
 	obs.applyTerminals(hc.Snapshot{}, "p")
-	connected := obs.roleState(now, unseen, "")
-	assert.Equal(t, genhighbay.RoleAvailability("connected"), connected.Availability)
-	assert.Nil(t, connected.Progress, "Highbay could not tell which program reported")
+	dated(unseen, now, "working", "Highbay could not tell which program reported")
 
 	seen := reportedRole(t, &obs, guide, progress, nil)
-	assert.Equal(t, progress, obs.roleState(now, seen, "").Progress)
+	assert.Equal(t, progress, obs.roleState(now, seen, "").Progress, "the Architect is working on what it reported")
+	finish(true, "", "")
+	dated(seen, now, "unknown", "the operation returned")
+	dated(seen, quiet, "unknown", "a quiet minute later")
+	obs.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
+		{Handle: guide.Handle, WatchingOnThisServer: true},
+	}}, true)
+	dated(seen, quiet, "waiting", "waiting for messages")
 }
 
 // TestAttachedArchitectStartsWithoutEarlierChecklist starts a new Architect
 // program the way a coding session does, through attach_guide. In the user's
 // own shell the terminal and its PID stay the same, so only the attach tells
-// the earlier program's checklist apart. The checklist stays the last report.
+// the earlier program's report apart: the new program shows none of it, and
+// the registration keeps it as the stopped role's last report.
 func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	t.Parallel()
 	server, fakes := teamServer(t)
@@ -574,11 +597,23 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	require.NoError(t, server.RecordRoleProgress("guide", attached.Handle, &genhighbay.TeamRoleProgress{
 		Stage: "designing", Headline: "Reviewing delivery options",
 	}, nil))
-	require.NotNil(t, roleOf(t, server, "guide").Progress)
+	// history reads the report Activity shows as the Architect's last one.
+	history := func() *genhighbay.AgentReport {
+		record, roles := server.currentTeam()
+		_, _, _, work := server.team.observed.observeRole(server.now(), server.guide(record, roles), "")
+		return work.LastReport
+	}
+	require.NotNil(t, history())
 
-	_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	reattached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
 	require.NoError(t, err)
 	assert.Nil(t, roleOf(t, server, "guide").Progress, "the new program has not reported yet")
+	assert.Nil(t, history(), "the new program shows no earlier report")
+	finish := server.RecordRoleActivity("guide", reattached.Handle, "", "Reviewing the request", nil)
+	working := roleOf(t, server, "guide")
+	assert.Equal(t, "working", working.State)
+	assert.Nil(t, working.Progress, "the new program's work is not the earlier report")
+	finish(true, "", "")
 	record, roles := server.currentTeam()
 	require.NotNil(t, server.guide(record, roles).LastReport)
 	assert.Equal(t, "Reviewing delivery options", server.guide(record, roles).LastReport.Headline)
@@ -593,7 +628,7 @@ func reportedRole(
 	t.Helper()
 	reportedAt, err := time.Parse(time.RFC3339, report.UpdatedAt)
 	require.NoError(t, err)
-	role.LastReport = newAgentReport(report, work, reportedAt, observation.acceptReport(role))
+	role.LastReport = newAgentReport(report, work, reportedAt, observation.reportingProgram(role))
 	return role
 }
 

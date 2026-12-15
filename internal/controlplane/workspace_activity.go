@@ -236,30 +236,25 @@ func selectAgentActivity(
 		current.Status = "waiting_to_open"
 	case role.State == "waiting" && role.Progress != nil:
 		current.Status = "between_steps"
-	case role.State == "unknown" && role.Progress != nil:
-		// The team snapshot keeps a checklist for an unknown state only for a
-		// live terminal that never reports whether it is working.
-		current.Status = "last_report"
 	}
 	if current.Status != "error" && role.Progress != nil &&
-		(role.State == "working" || role.State == "waiting" || role.State == "unknown" || attention != "") {
+		(role.State == "working" || role.State == "waiting" || attention != "") {
 		current.Headline = &role.Progress.Headline
 		current.Steps = nonNilSlice(role.Progress.Steps)
 	}
 	if current.Status == "working" && current.Headline == nil {
-		// Derived milestone rows keep the entry visible after the role's own
-		// checklist and activity label retire; the rows are saved state. A
-		// role that is not working has nothing in progress, so its entry
-		// carries no status at all, unless Highbay holds a report whose
-		// program it cannot observe: that report is dated history. A working
-		// terminal keeps its current entry even when its assignment is
-		// complete: it is doing something, just not owed work.
+		// A role Highbay does not see working shows its last report as dated
+		// history when the project server holds one. Otherwise derived
+		// milestone rows keep the entry visible with no status; the rows are
+		// saved state. A working terminal keeps its current entry even when
+		// its assignment is complete: it is doing something, just not owed
+		// work.
 		if role.State != "working" {
 			if report := facts.LastReport; report != nil {
 				if request, ok := report.Subject.AsRequest(); ok && changeID == "" {
 					changeID = string(request)
 				}
-				result.State = genhighbay.NewAgentActivityStateUnobserved(&genhighbay.UnobservedAgentActivity{LastReport: report})
+				result.State = genhighbay.NewAgentActivityStateReported(&genhighbay.ReportedAgentActivity{LastReport: report})
 				return result, changeID
 			}
 			if len(role.Milestones) == 0 {

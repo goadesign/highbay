@@ -1,5 +1,5 @@
 // Agent reports keep the last accepted checklist with a project registration,
-// the program that made it, and whether that work has ended.
+// the program that made it, and whether Highbay has started another since.
 package project
 
 import (
@@ -12,10 +12,10 @@ import (
 type (
 	// savedAgentReport stores the last accepted report of a registration. The
 	// browser reads it as the live checklist while Program names the running
-	// program, as dated history while Highbay cannot observe that program,
-	// and as a stopped role's last report. The project and live observer
-	// share this value without modifying it: a change replaces the whole
-	// value.
+	// program and Highbay sees the role working, as the role's dated last
+	// report otherwise, and as a stopped role's last report. The project and
+	// live observer share this value without modifying it: a change replaces
+	// the whole value.
 	savedAgentReport struct {
 		// ChangeID names the request when the report describes one.
 		ChangeID string `json:"change_id,omitempty"`
@@ -36,10 +36,9 @@ type (
 		// Highbay could not tell, including every report an earlier build
 		// saved.
 		Program *reportingProgram `json:"program,omitempty"`
-		// Retired says the report no longer describes current work: Highbay
-		// started a new program for the role, or saw the program that made
-		// it wait in its own Chorus watch. It stays a stopped role's last
-		// report.
+		// Retired says Highbay started a new program for the role since the
+		// report, so it describes none of the new program's work. It stays a
+		// stopped role's last report.
 		Retired bool `json:"retired,omitempty"`
 	}
 
@@ -154,8 +153,9 @@ func (r *savedAgentReport) currentReport() *genhighbay.TeamRoleProgress {
 	return progress
 }
 
-// retired returns the report as a record of work that ended: still the
-// stopped role's last report, no longer live or history for a running role.
+// retired returns the report as a record of a replaced program's work: still
+// the stopped role's last report, no longer live or history for a running
+// role.
 func (r *savedAgentReport) retired() *savedAgentReport {
 	ended := *r
 	ended.Retired = true

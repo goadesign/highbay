@@ -115,31 +115,31 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	assert.Empty(t, current.Steps)
 }
 
-// TestWorkspaceActivityKeepsAnUnreportedChecklist keeps the last checklist of
-// a role whose terminal never reports a status, without calling it working
-// or between steps, and adds no entry for such a role without a checklist.
-func TestWorkspaceActivityKeepsAnUnreportedChecklist(t *testing.T) {
+// TestWorkspaceActivityShowsALastReportAsHistory shows the last report of a
+// running role that Highbay does not see working as dated history, never as
+// work, and adds no entry for such a role without one.
+func TestWorkspaceActivityShowsALastReportAsHistory(t *testing.T) {
 	t.Parallel()
 	repair := &genhighbay.TeamRoleState{
-		Role: "test_repair", Handle: "test-repair-1", Availability: "running", State: "unknown",
-		Assignment: "no_work", Progress: &genhighbay.TeamRoleProgress{
-			Headline: "Updating the dependencies", UpdatedAt: "2026-12-15T18:50:50Z",
-			Steps: []*genhighbay.ProgressStep{
-				{Title: "Read the assignment", Status: "done"},
-				{Title: "Reproduce the failure", Status: "in_progress"},
-			},
+		Role: "test_repair", Handle: "test-repair-1", Availability: "running", Assignment: "no_work",
+	}
+	report := &genhighbay.AgentReport{
+		Headline: "Updating the dependencies", ReportedAt: "2026-12-15T18:50:50Z",
+		Steps: []*genhighbay.ProgressStep{
+			{Title: "Read the assignment", Status: "done"},
+			{Title: "Reproduce the failure", Status: "in_progress"},
 		},
+		Subject: genhighbay.NewAgentReportSubjectProject(&genhighbay.ProjectActivitySubject{}),
+	}
+	for _, state := range []string{"unknown", "waiting"} {
+		repair.State = state
+		work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{LastReport: report}, nil, nil, "")
+		require.NotNil(t, work, state)
+		reported, ok := work.State.AsReported()
+		require.True(t, ok, state)
+		assert.Same(t, report, reported.LastReport, state)
 	}
 	work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{}, nil, nil, "")
-	require.NotNil(t, work)
-	current, ok := work.State.AsCurrent()
-	require.True(t, ok)
-	assert.Equal(t, "last_report", current.Status)
-	assert.Equal(t, new("Updating the dependencies"), current.Headline)
-	assert.Len(t, current.Steps, 2)
-
-	repair.Progress = nil
-	work, _ = selectAgentActivity(repair, ObservedWorkspaceWork{}, nil, nil, "")
 	assert.Nil(t, work)
 }
 
@@ -168,9 +168,8 @@ func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
 }
 
 // TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment checks
-// that a replacement assignment preserves the past report's scope, that
-// working agents never expose the past record, and that a running role that
-// is not working shows it as unobserved history.
+// that a replacement assignment preserves the past report's scope and that
+// working agents never expose the stopped record.
 func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testing.T) {
 	t.Parallel()
 	state, target := activityBuildFixture()
@@ -224,15 +223,6 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	require.True(t, ok)
 	assert.Nil(t, current.Headline)
 	assert.Empty(t, current.Steps)
-
-	role.State = "unknown"
-	activity = selectWorkspaceActivity(state, "alice", false)
-	require.Len(t, activity, 1)
-	agent, ok = activity[0].Work[0].Actor.AsAgent()
-	require.True(t, ok)
-	unobserved, ok := agent.State.AsUnobserved()
-	require.True(t, ok, "a running role's unobserved report is dated history")
-	assert.Same(t, facts.LastReport, unobserved.LastReport)
 }
 
 // TestWorkspaceActivityExcludesPreviousTargetProgress proves that a worker

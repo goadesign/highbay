@@ -159,9 +159,9 @@ type (
 	ObservedWorkspaceWork struct {
 		AssignedTarget genhighbay.BuildTargetID
 		LaunchTask     ArchitectTask
-		// LastReport is the saved report Activity shows as history: a
-		// stopped role's last report, or the last report of a running role
-		// whose program Highbay cannot observe. Nil otherwise.
+		// LastReport is the saved report Activity shows as dated history for
+		// a role Highbay does not see working. Nil when the role has none, or
+		// when a new program, assignment or completed turn ended it.
 		LastReport *genhighbay.AgentReport
 	}
 	// BuildFolders selects the roles a build adds to the project-owned team.

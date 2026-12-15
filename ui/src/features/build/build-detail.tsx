@@ -571,6 +571,8 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
   const lastReport = agentReportHistoryLine(state,
     targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID },
     [], serviceTitles);
+  // A dated report keeps its checklist under the line that dates it.
+  const steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : undefined;
   return <>
     {role === undefined || actions === undefined ? null : (
       <div className="workspace-actions">
@@ -582,8 +584,8 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
       </div>
     )}
     {lastReport === undefined ? null : <p className="build-detail-note">{lastReport}</p>}
-    {state.type === "current" ? <ProgressChecklist label={label} steps={state.value.steps} milestones={role?.milestones} animate={!offline && working} /> : null}
-    {state.type === "current" || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
+    {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={role?.milestones} animate={!offline && working} />}
+    {steps !== undefined || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
     {state.type === "stopped" || !role?.has_terminal || actions === undefined ? null : (
       <div className="workspace-actions">
         <Button variant="secondary" disabled={disabled} data-activity-recovery={needsTerminal ? "" : undefined}

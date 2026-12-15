@@ -1,12 +1,15 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { agentActivityRestartLabel, agentActivityTone, agentReportHistoryLine, agentReportStep, selectActivityRows } from "./domain/activity";
+import {
+  agentActivityRestartLabel, agentActivityTone, agentReportHistoryLine, agentReportLabel, agentReportLine, agentReportStep,
+  selectActivityRows,
+} from "./domain/activity";
 import {
   channelMessageContent, rewriteTeamMentions, teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
-  canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName, formatShortDateTime,
+  canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
@@ -393,14 +396,13 @@ function describeAgent(
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
     : state.type === "idle" ? "Finished"
-    : state.type === "unobserved" ? history ?? "Last report"
+    : state.type === "reported" ? agentReportLine(state.value.last_report, subject, props.changes, serviceTitles)
     : {
     starting: "Starting…",
     waiting_to_open: "Waiting to open your request",
     reading: "Reading your request",
     working: state.value.headline ?? "Working",
     between_steps: "Between steps",
-    last_report: role.progress === undefined ? "Last report" : `Last report ${formatShortDateTime(role.progress.updated_at)}`,
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
@@ -429,8 +431,12 @@ function describeAgent(
   const step = state.type === "current" ? agentReportStep(state.value) : undefined;
   const pendingStep = tone === "working" || step?.title === undefined ? undefined
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
-  const checklistStatus = state.type === "current" && state.value.steps.length > 0 &&
-    (state.value.status === "between_steps" || state.value.status === "last_report") ? detail : undefined;
+  const steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [];
+  // A checklist that is not live names why it is shown: between steps, or
+  // the dated report it came from.
+  const checklistStatus = steps.length === 0 ? undefined
+    : state.type === "reported" ? agentReportLabel(state.value.last_report, subject, props.changes, serviceTitles)
+    : state.type === "current" && state.value.status === "between_steps" ? detail : undefined;
   const message = latest === undefined ? undefined : {
     text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
     onOpen: () => agents.focusChannelMessage(latest.id),
@@ -443,9 +449,8 @@ function describeAgent(
   const roleView: ActivityPanelRole = {
     handle: role.handle, title: name, status: tone, summary: detail, delivery: sent,
     // History stays beside a delivery line, which takes the summary's place.
-    stateDetail: state.type === "stopped" || state.type === "unobserved" && sent !== undefined ? history : pendingStep,
-    checklistStatus,
-    steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, message,
+    stateDetail: state.type === "stopped" || state.type === "reported" && sent !== undefined ? history : pendingStep,
+    checklistStatus, steps, milestones: role.milestones, message,
     working: tone === "working",
     error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
     actions: [recovery, tone === "you" ? terminal : undefined, compose, tone !== "you" ? terminal : undefined]

@@ -168,18 +168,23 @@ export interface MessageDeliveryTracker {
 }
 
 // resolveAddressedRole finds the live role a user's message is for, as the
-// project server addressed it: the first agent the message mentions, else the
+// project server addressed it: the one agent the message mentions, else the
 // author of the message it replies to. A handle no live role holds any more
 // names a retired agent, so the message has no live recipient. Highbay adds
 // the Architect's handle to every unaddressed post it sends, so a message
 // with neither, such as one to @all or one posted outside Highbay, has no
 // single recipient; neither has a reply to a message outside the loaded page.
+// A message that mentions two agents wakes both, and its stored text does not
+// say which one the person picked, so it has no single recipient either.
 function resolveAddressedRole(
   message: TeamMessage,
   channelMessages: readonly TeamMessage[],
   roles: readonly TeamRoleState[],
 ): TeamRoleState | undefined {
-  const handle = message.mentions.find((mention) => mention.role !== "you" && mention.role !== "service")?.handle ??
+  const mentioned = new Set(message.mentions.flatMap((mention) =>
+    mention.role === "you" || mention.role === "service" ? [] : [mention.handle.toLowerCase()]));
+  if (mentioned.size > 1) return undefined;
+  const handle = mentioned.values().next().value ??
     (message.reply_to === undefined ? undefined : channelMessages.find((item) => item.seq === message.reply_to)?.sender);
   if (handle === undefined) return undefined;
   return roles.find((role) => sameHandle(role.handle, handle));

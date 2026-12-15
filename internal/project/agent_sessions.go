@@ -187,36 +187,6 @@ func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) err
 func (s *State) retireReport(handle string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.retireReportLocked(handle)
-}
-
-// retireParkedReportsLocked records that each parked program ended the turn
-// its report described: a program that reports no status shows its turn's
-// end only by waiting in its own Chorus watch. Only a report bound to that
-// exact program retires. A report bound to an assignment still describes
-// that assignment between turns, so it stays. The caller holds s.mu, which
-// report intake also holds, so a report accepted after the park was applied
-// is never retired by it.
-func (s *State) retireParkedReportsLocked(parked []parkedProgram) error {
-	for _, program := range parked {
-		report := s.sessions[program.handle].LastReport
-		if report == nil || report.Retired || report.Assignment != nil || report.Program == nil {
-			continue
-		}
-		made := report.Program.Terminal
-		if made == nil || made.Address != program.address || made.PID != program.pid {
-			continue
-		}
-		if err := s.retireReportLocked(program.handle); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// retireReportLocked marks handle's last report retired. The caller holds
-// s.mu.
-func (s *State) retireReportLocked(handle string) error {
 	session := s.sessions[handle]
 	if session.LastReport == nil || session.LastReport.Retired {
 		return nil

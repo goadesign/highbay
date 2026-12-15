@@ -439,41 +439,46 @@ report with that role's managed-session record, together with the program
 that made it: the address, process ID and turn of the role's one live Herdr
 Core terminal, or no terminal for an agent connected without one. A report
 that arrives while the server cannot see the terminals, or while two live
-terminals claim the role, names no program. The browser reads the report as
-the role's live checklist only while that program still runs in the role's
-terminal and, for a report without a build assignment, only during the turn
-it described. Herdr Core gives a restarted program a new process ID and ends
-a turn when a reporting program stops working, so a lost terminal event or a
-reopened project server compares the facts it reads now with the saved ones.
-A program that reports no status shows the end of its turn only by waiting
-in its own Chorus watch. The server applies each terminal update under the
-same lock that report intake holds, and when the update shows the program
-waiting, it saves that the reported turn ended. A report accepted while the
-server's record still shows that wait marks the record stale, so only a newer
-record of the wait ends the new report's turn. A start through
-`attach_guide` or a managed launch saves that a new program is taking over,
-which matters in the user's own shell, where the terminal and its process ID
-stay the same. A Builder's or Tester's report stays live between turns while
-its assignment is current.
+terminals claim the role, names no program.
 
-While the server cannot tie a report to a running program, because the
-report names no program or because the server cannot see the terminals now,
-Activity shows the report as dated history for a role that is not working:
-its time and step, claiming neither that the agent still does that work nor
-that it stopped. A report whose turn ended, or whose program a start
-replaced, is history only for a stopped role. A stopped role still shows the
-report with its original request or build assignment after the project
-server reopens. The project owns the report's file format and uses it to
-produce workspace responses. The next accepted report replaces the saved
-report, and removing the registration removes it.
+The browser shows the report as the role's checklist only while the server
+sees the role working, or waiting between turns of the build assignment the
+report belongs to, and only while the program that made it runs in the
+role's terminal. A report by itself proves no work: a program that reports
+no status counts as working only while a Highbay operation it called is
+still pending, and as waiting while its own Chorus watch holds its
+terminal. Otherwise Activity shows the report as the role's **Last report**:
+its time, step and checklist, claiming neither that the agent still does
+that work nor that it stopped. Herdr Core gives a restarted program a new
+process ID, so after the server misses terminal events or reopens, it
+compares the terminal it sees now with the saved one, and a new program
+never shows an earlier program's report as its checklist.
 
-Herdr Core reports no turns for a program that reports no status. When such
-a program parks in its Chorus watch and wakes again while the server is not
-watching its terminal, the server cannot tell, and shows that program's last
-report as **Last report** until it reports, parks, exits or is replaced.
-Herdr Core reads a terminal's foreground program twice a second, so a
-snapshot read just after a report can still show the wait before it; the
-server then ends that report's turn.
+Three events end a running role's report, so Activity shows nothing in its
+place:
+
+- A start through `attach_guide` or a managed launch saves that a new
+  program is taking over. This matters in the user's own shell, where the
+  terminal and its process ID stay the same.
+- The role's build assignment changes.
+- Herdr Core ends the turn the report described, for a program that reports
+  its status.
+
+A stopped role still shows the report with its original request or build
+assignment after the project server reopens. The project owns the report's
+file format and uses it to produce workspace responses. The next accepted
+report replaces the saved report, and removing the registration removes it.
+
+Herdr Core numbers the events it sends, but the numbers cannot place a
+report, which reaches the project server through a separate MCP call. The
+server therefore never orders a terminal update against a report. A wait or
+a wake, in either order and however late the server applies it, changes the
+role's state but never ends or revives a report. A report that arrives
+before the server applies a program's start or restart stays the role's
+last report, and the new program never gets it as its checklist. One limit
+remains: when a program that reports its status ends a turn and reports
+again before the server applies that turn's end, the server ends the newer
+report too, until the program reports again.
 
 The first browser message to the Architect starts the selected coding agent
 through Herdr Core when there is no active Architect. The server then posts the

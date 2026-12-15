@@ -481,7 +481,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -507,65 +507,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: unobserved
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -597,7 +539,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -623,7 +565,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -655,7 +597,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -681,7 +623,65 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
+                                                    value:
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: reported
+                                                    value:
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -1583,7 +1583,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -1609,7 +1609,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -1641,7 +1641,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -1667,7 +1667,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -8161,7 +8161,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -8187,65 +8187,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: unobserved
-                                                    value:
-                                                        last_report:
-                                                            headline: 3f
-                                                            reported_at: "2001-11-20T00:00:21Z"
-                                                            steps:
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                                - detail: "12"
-                                                                  status: pending
-                                                                  title: m8
-                                                            subject:
-                                                                type: request
-                                                                value: 2j2
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -8277,7 +8219,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -8303,7 +8245,65 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
+                                                    value:
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: reported
+                                                    value:
+                                                        last_report:
+                                                            headline: 3f
+                                                            reported_at: "2001-11-20T00:00:21Z"
+                                                            steps:
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                                - detail: "12"
+                                                                  status: pending
+                                                                  title: m8
+                                                            subject:
+                                                                type: request
+                                                                value: 2j2
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -29361,7 +29361,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -29387,7 +29387,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -29419,7 +29419,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -29445,7 +29445,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 state:
-                                                    type: unobserved
+                                                    type: reported
                                                     value:
                                                         last_report:
                                                             headline: 3f
@@ -31282,7 +31282,7 @@ components:
                           required:
                             - type
                             - value
-            description: The last accepted report from a stopped role, or from a role whose program Highbay cannot observe. It describes what the role reported at that time.
+            description: The last accepted report from a role that Highbay does not see working. It describes what the role reported at that time.
             example:
                 headline: 3f
                 reported_at: "2001-11-20T00:00:21Z"
@@ -39933,15 +39933,14 @@ components:
                     example: Deleniti repellendus.
                 status:
                     type: string
-                    description: 'Observed status. Between steps keeps the checklist while the role waits between turns. Last report keeps the checklist of a running agent whose terminal never reports whether it is working, when Highbay has seen no work from it recently: it states neither working nor waiting.'
-                    example: first_turn_without_tools
+                    description: Observed status. Between steps keeps the checklist of the role's current build assignment while the role waits between turns.
+                    example: permission
                     enum:
                         - starting
                         - waiting_to_open
                         - reading
                         - working
                         - between_steps
-                        - last_report
                         - auth
                         - permission
                         - question
@@ -39969,7 +39968,7 @@ components:
             description: A registered agent's current work, waiting state, or need for input.
             example:
                 headline: Deleniti repellendus.
-                status: first_turn_without_tools
+                status: permission
                 steps:
                     - detail: "12"
                       status: pending
@@ -48120,6 +48119,34 @@ components:
             required:
                 - request_revision
                 - coverage_statements
+        ReportedAgentActivity:
+            type: object
+            properties:
+                last_report:
+                    $ref: '#/components/schemas/AgentReport'
+            description: 'A role that is not stopped and that Highbay does not see working, shown by the last report Highbay accepted from it. The report is dated history: it claims neither that the agent is still doing that work nor that it stopped. Highbay shows it until it starts a new program for the role, the role''s build assignment changes, or the program that made the report completes that turn.'
+            example:
+                last_report:
+                    headline: 3f
+                    reported_at: "2001-11-20T00:00:21Z"
+                    steps:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                    subject:
+                        type: request
+                        value: 2j2
+            required:
+                - last_report
         ReportedSkepticFinding:
             type: object
             properties:
@@ -70696,34 +70723,6 @@ components:
                 idempotency_key: vai
             required:
                 - idempotency_key
-        UnobservedAgentActivity:
-            type: object
-            properties:
-                last_report:
-                    $ref: '#/components/schemas/AgentReport'
-            description: 'A role that is not stopped and whose last accepted report Highbay cannot tie to the program running now: Highbay cannot see the role''s terminals, or could not tell which program made the report when it accepted it. The report is dated history. It claims neither that the agent is still doing that work nor that it stopped.'
-            example:
-                last_report:
-                    headline: 3f
-                    reported_at: "2001-11-20T00:00:21Z"
-                    steps:
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                    subject:
-                        type: request
-                        value: 2j2
-            required:
-                - last_report
         UnreadableRun:
             type: object
             properties:
@@ -73771,7 +73770,7 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: unobserved
+                                    type: reported
                                     value:
                                         last_report:
                                             headline: 3f
@@ -73797,7 +73796,7 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: unobserved
+                                    type: reported
                                     value:
                                         last_report:
                                             headline: 3f
@@ -73832,7 +73831,7 @@ components:
                         value:
                             handle: v1
                             state:
-                                type: unobserved
+                                type: reported
                                 value:
                                     last_report:
                                         headline: 3f
@@ -73858,7 +73857,7 @@ components:
                         value:
                             handle: v1
                             state:
-                                type: unobserved
+                                type: reported
                                 value:
                                     last_report:
                                         headline: 3f
@@ -73893,7 +73892,7 @@ components:
                         value:
                             handle: v1
                             state:
-                                type: unobserved
+                                type: reported
                                 value:
                                     last_report:
                                         headline: 3f
@@ -73964,7 +73963,7 @@ components:
                     value:
                         handle: v1
                         state:
-                            type: unobserved
+                            type: reported
                             value:
                                 last_report:
                                     headline: 3f
@@ -74063,7 +74062,7 @@ components:
                     type: object
                     description: What the project server observed for this agent.
                     example:
-                        type: unobserved
+                        type: reported
                         value:
                             last_report:
                                 headline: 3f
@@ -74112,9 +74111,9 @@ components:
                             type:
                                 type: string
                                 enum:
-                                    - unobserved
+                                    - reported
                             value:
-                                $ref: '#/components/schemas/UnobservedAgentActivity'
+                                $ref: '#/components/schemas/ReportedAgentActivity'
                           required:
                             - type
                             - value
@@ -74129,11 +74128,11 @@ components:
                           required:
                             - type
                             - value
-            description: A registered agent's current activity, idle presence, unobserved last report, or stopped state for the selected subject.
+            description: A registered agent's current activity, idle presence, last report, or stopped state for the selected subject.
             example:
                 handle: v1
                 state:
-                    type: unobserved
+                    type: reported
                     value:
                         last_report:
                             headline: 3f
@@ -74632,7 +74631,7 @@ components:
                                 value:
                                     handle: v1
                                     state:
-                                        type: unobserved
+                                        type: reported
                                         value:
                                             last_report:
                                                 headline: 3f
@@ -74658,7 +74657,7 @@ components:
                                 value:
                                     handle: v1
                                     state:
-                                        type: unobserved
+                                        type: reported
                                         value:
                                             last_report:
                                                 headline: 3f
@@ -74690,7 +74689,7 @@ components:
                                 value:
                                     handle: v1
                                     state:
-                                        type: unobserved
+                                        type: reported
                                         value:
                                             last_report:
                                                 headline: 3f
@@ -74716,7 +74715,7 @@ components:
                                 value:
                                     handle: v1
                                     state:
-                                        type: unobserved
+                                        type: reported
                                         value:
                                             last_report:
                                                 headline: 3f
@@ -75001,7 +75000,7 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: unobserved
+                                    type: reported
                                     value:
                                         last_report:
                                             headline: 3f
@@ -75027,7 +75026,7 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: unobserved
+                                    type: reported
                                     value:
                                         last_report:
                                             headline: 3f
@@ -75059,7 +75058,7 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: unobserved
+                                    type: reported
                                     value:
                                         last_report:
                                             headline: 3f
@@ -75085,7 +75084,7 @@ components:
                             value:
                                 handle: v1
                                 state:
-                                    type: unobserved
+                                    type: reported
                                     value:
                                         last_report:
                                             headline: 3f

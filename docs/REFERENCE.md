@@ -1601,16 +1601,16 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   the same kind follow ID order. Each subject lists agents in team order,
   followed by saved Design updates in queue order and Highbay operations.
   An agent's `state` is `current`, `idle` (only its completed milestone rows
-  remain), `unobserved`, or `stopped`. An `unobserved` state carries the
-  `last_report` of a running role that is not working when Highbay cannot
-  tie that report to a program it observes: the report arrived while Highbay
-  could not see the terminals or tell which program made it, or Highbay
-  cannot see them now. A stopped state has a `last_report` with `reported`
-  or `none`. A report carries the saved headline, checklist, timestamp, and
-  its original subject. The page labels
-  a report from an earlier build assignment as past work. Passing
-  results that need your review appear in `waiting`. While Highbay evaluates
-  the workspace draft, `evaluating_design` appears on the active open proposal.
+  remain), `reported`, or `stopped`. A `reported` state carries the
+  `last_report` of a running role that Highbay does not see working. It
+  stays until Highbay starts a new program for the role, the role's build
+  assignment changes, or the program that made the report completes that
+  turn. A stopped state has a `last_report` with `reported` or `none`. A
+  report carries the saved headline, checklist, timestamp, and its original
+  subject. The page labels a report from an earlier build assignment as past
+  work. Passing results that need your review appear in `waiting`. While
+  Highbay evaluates the workspace draft, `evaluating_design` appears on the
+  active open proposal.
   A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
@@ -4040,14 +4040,13 @@ read.
 
 Once a live terminal finishes starting, a missing agent status appears as
 `unknown` (Status unavailable in the browser). Highbay still shows `working`
-when it recorded work from the role in the last minute, and `waiting` when the
+while a Highbay operation the role called is pending, and `waiting` when the
 agent's own Chorus watch holds its terminal or the open build needs nothing
 from a Skeptic, Builder or Tester. A Chorus watch running in the background
-can coexist with a turn, so it shows no wait. While such a role is `unknown`,
-it keeps the checklist it last reported, and Activity shows it as
-**Last report** with the report's time. A report Highbay cannot tie to the
-running program shows as **Last report** with its time and step, without
-its checklist.
+can coexist with a turn, so it shows no wait. A report or a finished
+operation says what the agent did, not what it does now, so neither shows
+`working`. Activity shows such a role's last report as **Last report** with
+its time, step and checklist.
 
 | Role field | Values |
 | --- | --- |
@@ -4067,7 +4066,7 @@ its checklist.
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, during the turn it described. A Builder or Tester keeps the checklist between turns for the same assignment. A role whose terminal never reports a status keeps it while its state is `unknown`, until its own Chorus watch holds the terminal or its program restarts or ends. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. |
+| `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, while the role is `working`, or `waiting` between turns of the build assignment the checklist belongs to. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. Activity shows any other report as the role's **Last report**. |
 
 ### `get_team_conversation`
 

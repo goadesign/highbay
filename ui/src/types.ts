@@ -349,7 +349,7 @@ export interface ConfirmedAnswer {
 
 export interface CurrentAgentActivity {
   headline?: string;
-  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "last_report" | "auth" | "permission" | "question" | "error" | "input" | "first_turn_without_tools";
+  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "error" | "input" | "first_turn_without_tools";
   steps: ProgressStep[];
 }
 
@@ -832,6 +832,10 @@ export interface RepairFileChange {
   category: "production" | "test" | "manifest";
   change: "added" | "modified" | "deleted";
   path: string;
+}
+
+export interface ReportedAgentActivity {
+  last_report: AgentReport;
 }
 
 export interface RepositoryDocumentCatalog {
@@ -1749,10 +1753,6 @@ export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
 }
 
-export interface UnobservedAgentActivity {
-  last_report: AgentReport;
-}
-
 export interface UnreadableRun {
   accepted_at?: string;
   run_id: string;
@@ -1924,7 +1924,7 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentActivity {
   handle: string;
-  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "unobserved"; "value": UnobservedAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
+  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "reported"; "value": ReportedAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
 }
 
 export interface WorkspaceAgentRequest {
@@ -5195,7 +5195,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "reading",
           "working",
           "between_steps",
-          "last_report",
           "auth",
           "permission",
           "question",
@@ -8266,6 +8265,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "path": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ReportedAgentActivity": {
+    "type": "object",
+    "required": [
+      "last_report"
+    ],
+    "properties": {
+      "last_report": {
+        "$ref": "#/$defs/AgentReport"
       }
     },
     "additionalProperties": false
@@ -13002,18 +13013,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "UnobservedAgentActivity": {
-    "type": "object",
-    "required": [
-      "last_report"
-    ],
-    "properties": {
-      "last_report": {
-        "$ref": "#/$defs/AgentReport"
-      }
-    },
-    "additionalProperties": false
-  },
   "UnreadableRun": {
     "type": "object",
     "required": [
@@ -14475,11 +14474,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "unobserved"
+                  "reported"
                 ]
               },
               "value": {
-                "$ref": "#/$defs/UnobservedAgentActivity"
+                "$ref": "#/$defs/ReportedAgentActivity"
               }
             },
             "additionalProperties": false

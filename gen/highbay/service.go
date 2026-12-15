@@ -948,8 +948,8 @@ type AgentPolicy struct {
 	CacheAfterTools bool
 }
 
-// The last accepted report from a stopped role, or from a role whose program
-// Highbay cannot observe. It describes what the role reported at that time.
+// The last accepted report from a role that Highbay does not see working. It
+// describes what the role reported at that time.
 type AgentReport struct {
 	// Headline the agent reported.
 	Headline string
@@ -2424,10 +2424,8 @@ type CreateTerminalTicketPayload struct {
 
 // A registered agent's current work, waiting state, or need for input.
 type CurrentAgentActivity struct {
-	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns. Last report keeps the checklist of a running agent whose
-	// terminal never reports whether it is working, when Highbay has seen no work
-	// from it recently: it states neither working nor waiting.
+	// Observed status. Between steps keeps the checklist of the role's current
+	// build assignment while the role waits between turns.
 	Status string
 	// The latest reported or observed work description when one exists.
 	Headline *string
@@ -4456,6 +4454,16 @@ type ReportTestsFinishedPayload struct {
 	// [] when none is stated. Highbay validates references but does not judge
 	// assertion meaning.
 	CoverageStatements []*TestCoverageStatement
+}
+
+// A role that is not stopped and that Highbay does not see working, shown by
+// the last report Highbay accepted from it. The report is dated history: it
+// claims neither that the agent is still doing that work nor that it stopped.
+// Highbay shows it until it starts a new program for the role, the role's
+// build assignment changes, or the program that made the report completes that
+// turn.
+type ReportedAgentActivity struct {
+	LastReport *AgentReport
 }
 
 // A concrete constraint preventing the edit from being applied as asked.
@@ -6656,10 +6664,10 @@ type TeamRoleState struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Last checklist this role's handle reported for its current work. A Builder
-	// or Tester can wait between turns with a checklist. A role whose live
-	// terminal never reports a status keeps it while its state is unknown. The
-	// state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present only while Highbay sees
+	// the role working, or waiting between turns of the build assignment the
+	// checklist belongs to. Activity shows any other report as the role's dated
+	// last report. The state field still describes the terminal's current activity.
 	Progress *TeamRoleProgress
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -7280,15 +7288,6 @@ type UndoDesignUpdatePayload struct {
 	IdempotencyKey string
 }
 
-// A role that is not stopped and whose last accepted report Highbay cannot tie
-// to the program running now: Highbay cannot see the role's terminals, or
-// could not tell which program made the report when it accepted it. The report
-// is dated history. It claims neither that the agent is still doing that work
-// nor that it stopped.
-type UnobservedAgentActivity struct {
-	LastReport *AgentReport
-}
-
 // One saved verification run whose record could not be read and is therefore
 // missing from the readable runs beside it. Its acceptance time is present
 // when the damaged record's identity still names it.
@@ -7773,8 +7772,8 @@ type WorkspaceAdoption struct {
 	NextAction WorkspaceNextAction
 }
 
-// A registered agent's current activity, idle presence, unobserved last
-// report, or stopped state for the selected subject.
+// A registered agent's current activity, idle presence, last report, or
+// stopped state for the selected subject.
 type WorkspaceAgentActivity struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle string
@@ -12745,10 +12744,8 @@ func validatejsonCopyOffBranchTransport(value *jsonCopyOffBranchTransport) (err 
 
 // jsonCurrentAgentActivityTransport stores JSON fields until they have been validated.
 type jsonCurrentAgentActivityTransport struct {
-	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns. Last report keeps the checklist of a running agent whose
-	// terminal never reports whether it is working, when Highbay has seen no work
-	// from it recently: it states neither working nor waiting.
+	// Observed status. Between steps keeps the checklist of the role's current
+	// build assignment while the role waits between turns.
 	Status *string `json:"status"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `json:"headline,omitempty"`
@@ -12769,8 +12766,8 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "last_report" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "error" || *value.Status == "input" || *value.Status == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "last_report", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "error" || *value.Status == "input" || *value.Status == "first_turn_without_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
 		}
 	}
 	for _, e := range value.Steps {
@@ -18595,6 +18592,27 @@ type jsonRepairWorkerActionTransport string
 func validatejsonRepairWorkerActionTransport(value jsonRepairWorkerActionTransport) (err error) {
 	if !(string(value) == "none" || string(value) == "resume" || string(value) == "retry") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"none", "resume", "retry"}))
+	}
+	return err
+}
+
+// jsonReportedAgentActivityTransport stores JSON fields until they have been validated.
+type jsonReportedAgentActivityTransport struct {
+	LastReport *jsonAgentReportTransport `json:"last_report"`
+}
+
+// validatejsonReportedAgentActivityTransport checks decoded JSON before it becomes a service value.
+func validatejsonReportedAgentActivityTransport(value *jsonReportedAgentActivityTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.LastReport == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", "body"))
+	}
+	if value.LastReport != nil {
+		if err2 := validatejsonAgentReportTransport(value.LastReport); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -24752,10 +24770,10 @@ type jsonTeamRoleStateTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *teamRoleStateIntTransport `json:"channel_read_seq,omitempty"`
-	// Last checklist this role's handle reported for its current work. A Builder
-	// or Tester can wait between turns with a checklist. A role whose live
-	// terminal never reports a status keeps it while its state is unknown. The
-	// state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present only while Highbay sees
+	// the role working, or waiting between turns of the build assignment the
+	// checklist belongs to. Activity shows any other report as the role's dated
+	// last report. The state field still describes the terminal's current activity.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -26839,27 +26857,6 @@ func validatejsonUnavailableBuildWorkerTransport(value *jsonUnavailableBuildWork
 	return err
 }
 
-// jsonUnobservedAgentActivityTransport stores JSON fields until they have been validated.
-type jsonUnobservedAgentActivityTransport struct {
-	LastReport *jsonAgentReportTransport `json:"last_report"`
-}
-
-// validatejsonUnobservedAgentActivityTransport checks decoded JSON before it becomes a service value.
-func validatejsonUnobservedAgentActivityTransport(value *jsonUnobservedAgentActivityTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.LastReport == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", "body"))
-	}
-	if value.LastReport != nil {
-		if err2 := validatejsonAgentReportTransport(value.LastReport); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
 // jsonUnreadableRunTransport stores JSON fields until they have been validated.
 type jsonUnreadableRunTransport struct {
 	// Run ID of the unreadable saved run.
@@ -28494,10 +28491,10 @@ func validatejsonWorkspaceAgentActivityTransport(value *jsonWorkspaceAgentActivi
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "unobserved":
-				actual, _ := value.State.AsUnobserved()
+			case "reported":
+				actual, _ := value.State.AsReported()
 				if actual != nil {
-					if err2 := validatejsonUnobservedAgentActivityTransport(actual); err2 != nil {
+					if err2 := validatejsonReportedAgentActivityTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -33546,8 +33543,8 @@ func validateCurrentAgentActivityOriginal(value *CurrentAgentActivity) (err erro
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "value"))
 	}
-	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "last_report" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "error" || value.Status == "input" || value.Status == "first_turn_without_tools") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "last_report", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "error" || value.Status == "input" || value.Status == "first_turn_without_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -34983,6 +34980,19 @@ func validateRepairDiffPageOriginal(value *RepairDiffPage) (err error) {
 func validateRepairWorkerActionOriginal(value RepairWorkerAction) (err error) {
 	if !(string(value) == "none" || string(value) == "resume" || string(value) == "retry") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"none", "resume", "retry"}))
+	}
+	return err
+}
+
+// validateReportedAgentActivityOriginal checks the original typed value before JSON conversion.
+func validateReportedAgentActivityOriginal(value *ReportedAgentActivity) (err error) {
+	if value.LastReport == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", "value"))
+	}
+	if value.LastReport != nil {
+		if err2 := validateAgentReportOriginal(value.LastReport); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -37674,19 +37684,6 @@ func validateTraceSpanOriginal(value *TraceSpan) (err error) {
 	return err
 }
 
-// validateUnobservedAgentActivityOriginal checks the original typed value before JSON conversion.
-func validateUnobservedAgentActivityOriginal(value *UnobservedAgentActivity) (err error) {
-	if value.LastReport == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", "value"))
-	}
-	if value.LastReport != nil {
-		if err2 := validateAgentReportOriginal(value.LastReport); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
 // validateUnrecordedPersonAnswerOriginal checks the original typed value before JSON conversion.
 func validateUnrecordedPersonAnswerOriginal(value *UnrecordedPersonAnswer) (err error) {
 	if value.PostedMessage == nil {
@@ -38015,10 +38012,10 @@ func validateWorkspaceAgentActivityOriginal(value *WorkspaceAgentActivity) (err 
 					err = goa.MergeErrors(err, err2)
 				}
 			}
-		case "unobserved":
-			actual, _ := value.State.AsUnobserved()
+		case "reported":
+			actual, _ := value.State.AsReported()
 			if actual != nil {
-				if err2 := validateUnobservedAgentActivityOriginal(actual); err2 != nil {
+				if err2 := validateReportedAgentActivityOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -38681,21 +38678,21 @@ func (u *jsonAdoptionServiceTransport) UnmarshalJSON(data []byte) error {
 
 // jsonAgentActivityStateTransport stores exactly one selected Goa OneOf branch.
 type jsonAgentActivityStateTransport struct {
-	kind       jsonAgentActivityStateTransportKind
-	Current    *jsonCurrentAgentActivityTransport
-	Idle       *jsonIdleAgentActivityTransport
-	Unobserved *jsonUnobservedAgentActivityTransport
-	Stopped    *jsonStoppedAgentActivityTransport
+	kind     jsonAgentActivityStateTransportKind
+	Current  *jsonCurrentAgentActivityTransport
+	Idle     *jsonIdleAgentActivityTransport
+	Reported *jsonReportedAgentActivityTransport
+	Stopped  *jsonStoppedAgentActivityTransport
 }
 
 // jsonAgentActivityStateTransportKind identifies the selected branch of jsonAgentActivityStateTransport.
 type jsonAgentActivityStateTransportKind string
 
 const (
-	jsonAgentActivityStateTransportKindCurrent    jsonAgentActivityStateTransportKind = "current"
-	jsonAgentActivityStateTransportKindIdle       jsonAgentActivityStateTransportKind = "idle"
-	jsonAgentActivityStateTransportKindUnobserved jsonAgentActivityStateTransportKind = "unobserved"
-	jsonAgentActivityStateTransportKindStopped    jsonAgentActivityStateTransportKind = "stopped"
+	jsonAgentActivityStateTransportKindCurrent  jsonAgentActivityStateTransportKind = "current"
+	jsonAgentActivityStateTransportKindIdle     jsonAgentActivityStateTransportKind = "idle"
+	jsonAgentActivityStateTransportKindReported jsonAgentActivityStateTransportKind = "reported"
+	jsonAgentActivityStateTransportKindStopped  jsonAgentActivityStateTransportKind = "stopped"
 )
 
 // Kind returns the selected branch.
@@ -38741,23 +38738,23 @@ func (u *jsonAgentActivityStateTransport) SetIdle(value *jsonIdleAgentActivityTr
 	u.Idle = value
 }
 
-// newjsonAgentActivityStateTransportUnobserved creates jsonAgentActivityStateTransport with its unobserved branch selected.
-func newjsonAgentActivityStateTransportUnobserved(value *jsonUnobservedAgentActivityTransport) jsonAgentActivityStateTransport {
-	return jsonAgentActivityStateTransport{kind: jsonAgentActivityStateTransportKindUnobserved, Unobserved: value}
+// newjsonAgentActivityStateTransportReported creates jsonAgentActivityStateTransport with its reported branch selected.
+func newjsonAgentActivityStateTransportReported(value *jsonReportedAgentActivityTransport) jsonAgentActivityStateTransport {
+	return jsonAgentActivityStateTransport{kind: jsonAgentActivityStateTransportKindReported, Reported: value}
 }
 
-// AsUnobserved returns the unobserved branch when it is selected.
-func (u jsonAgentActivityStateTransport) AsUnobserved() (_ *jsonUnobservedAgentActivityTransport, ok bool) {
-	if u.kind != jsonAgentActivityStateTransportKindUnobserved {
+// AsReported returns the reported branch when it is selected.
+func (u jsonAgentActivityStateTransport) AsReported() (_ *jsonReportedAgentActivityTransport, ok bool) {
+	if u.kind != jsonAgentActivityStateTransportKindReported {
 		return
 	}
-	return u.Unobserved, true
+	return u.Reported, true
 }
 
-// SetUnobserved selects the unobserved branch.
-func (u *jsonAgentActivityStateTransport) SetUnobserved(value *jsonUnobservedAgentActivityTransport) {
-	u.kind = jsonAgentActivityStateTransportKindUnobserved
-	u.Unobserved = value
+// SetReported selects the reported branch.
+func (u *jsonAgentActivityStateTransport) SetReported(value *jsonReportedAgentActivityTransport) {
+	u.kind = jsonAgentActivityStateTransportKindReported
+	u.Reported = value
 }
 
 // newjsonAgentActivityStateTransportStopped creates jsonAgentActivityStateTransport with its stopped branch selected.
@@ -38792,8 +38789,8 @@ func (u jsonAgentActivityStateTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonAgentActivityStateTransport")
 		}
 		return nil
-	case jsonAgentActivityStateTransportKindUnobserved:
-		if u.Unobserved == nil {
+	case jsonAgentActivityStateTransportKindReported:
+		if u.Reported == nil {
 			return goa.MissingFieldError("value", "jsonAgentActivityStateTransport")
 		}
 		return nil
@@ -38805,7 +38802,7 @@ func (u jsonAgentActivityStateTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonAgentActivityStateTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindIdle), string(jsonAgentActivityStateTransportKindUnobserved), string(jsonAgentActivityStateTransportKindStopped)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindIdle), string(jsonAgentActivityStateTransportKindReported), string(jsonAgentActivityStateTransportKindStopped)})
 	}
 }
 
@@ -38820,8 +38817,8 @@ func (u jsonAgentActivityStateTransport) MarshalJSON() ([]byte, error) {
 		value = u.Current
 	case jsonAgentActivityStateTransportKindIdle:
 		value = u.Idle
-	case jsonAgentActivityStateTransportKindUnobserved:
-		value = u.Unobserved
+	case jsonAgentActivityStateTransportKindReported:
+		value = u.Reported
 	case jsonAgentActivityStateTransportKindStopped:
 		value = u.Stopped
 	default:
@@ -38878,15 +38875,15 @@ func (u *jsonAgentActivityStateTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonAgentActivityStateTransportKindIdle
 		u.Idle = value
-	case string(jsonAgentActivityStateTransportKindUnobserved):
-		var value *jsonUnobservedAgentActivityTransport
+	case string(jsonAgentActivityStateTransportKindReported):
+		var value *jsonReportedAgentActivityTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&value); err != nil {
 			return err
 		}
-		u.kind = jsonAgentActivityStateTransportKindUnobserved
-		u.Unobserved = value
+		u.kind = jsonAgentActivityStateTransportKindReported
+		u.Reported = value
 	case string(jsonAgentActivityStateTransportKindStopped):
 		var value *jsonStoppedAgentActivityTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -38897,7 +38894,7 @@ func (u *jsonAgentActivityStateTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonAgentActivityStateTransportKindStopped
 		u.Stopped = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindIdle), string(jsonAgentActivityStateTransportKindUnobserved), string(jsonAgentActivityStateTransportKindStopped)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindIdle), string(jsonAgentActivityStateTransportKindReported), string(jsonAgentActivityStateTransportKindStopped)})
 	}
 	return u.Validate()
 }
@@ -74265,6 +74262,86 @@ func DecodeRepairWorkerAction(data []byte) (out RepairWorkerAction, err error) {
 	return out, nil
 }
 
+// EncodeReportedAgentActivity turns a service value into JSON using the field names in the Goa design.
+func EncodeReportedAgentActivity(in *ReportedAgentActivity) ([]byte, error) {
+	if err := checkReportedAgentActivityValue(in); err != nil {
+		return nil, fmt.Errorf("encode ReportedAgentActivity JSON: %w", err)
+	}
+	if err := validateReportedAgentActivityOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ReportedAgentActivity value: %w", err)
+	}
+	var body *jsonReportedAgentActivityTransport
+	{
+		body = &jsonReportedAgentActivityTransport{}
+		body.LastReport = encodeAgentReportToAgentReportTransport(in.LastReport)
+	}
+	if err := validatejsonReportedAgentActivityTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReportedAgentActivity JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReportedAgentActivity JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateReportedAgentActivityValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateReportedAgentActivityValue(in *ReportedAgentActivity) error {
+	if err := checkReportedAgentActivityValue(in); err != nil {
+		return fmt.Errorf("validate ReportedAgentActivity value: %w", err)
+	}
+	if err := validateReportedAgentActivityOriginal(in); err != nil {
+		return fmt.Errorf("validate ReportedAgentActivity value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ReportedAgentActivity")
+	}
+
+	var body *jsonReportedAgentActivityTransport
+	{
+		body = &jsonReportedAgentActivityTransport{}
+		body.LastReport = encodeAgentReportToAgentReportTransport(in.LastReport)
+	}
+	if err := validatejsonReportedAgentActivityTransport(body); err != nil {
+		return fmt.Errorf("validate ReportedAgentActivity value: %w", err)
+	}
+	return nil
+}
+
+// DecodeReportedAgentActivity checks JSON field names from the Goa design and returns a service value.
+func DecodeReportedAgentActivity(data []byte) (out *ReportedAgentActivity, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ReportedAgentActivity JSON: %w", err)
+	}
+	if err := validateReportedAgentActivityJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ReportedAgentActivity JSON: %w", err)
+	}
+	var body *jsonReportedAgentActivityTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReportedAgentActivity JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReportedAgentActivity JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReportedAgentActivity JSON after first value: %w", err)
+	}
+	if err := validatejsonReportedAgentActivityTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReportedAgentActivity JSON: %w", err)
+	}
+	{
+		out = &ReportedAgentActivity{}
+		out.LastReport = decodeAgentReportTransportToAgentReport(body.LastReport)
+	}
+	return out, nil
+}
+
 // EncodeReportedSkepticFinding turns a service value into JSON using the field names in the Goa design.
 func EncodeReportedSkepticFinding(in *ReportedSkepticFinding) ([]byte, error) {
 	if err := checkReportedSkepticFindingValue(in); err != nil {
@@ -81531,7 +81608,7 @@ func EncodeStoppedAgentActivity(in *StoppedAgentActivity) ([]byte, error) {
 			actual, _ := in.LastReport.AsReported()
 			var obj *jsonAgentReportTransport
 			if actual != nil {
-				obj = encodeAgentReportToAgentReportTransport(actual)
+				obj = encodeAgentReportToAgentReportTransport2(actual)
 			}
 			u := lastReportValue
 			u.SetReported((*jsonAgentReportTransport)(obj))
@@ -81584,7 +81661,7 @@ func ValidateStoppedAgentActivityValue(in *StoppedAgentActivity) error {
 			actual, _ := in.LastReport.AsReported()
 			var obj *jsonAgentReportTransport
 			if actual != nil {
-				obj = encodeAgentReportToAgentReportTransport(actual)
+				obj = encodeAgentReportToAgentReportTransport2(actual)
 			}
 			u := lastReportValue
 			u.SetReported((*jsonAgentReportTransport)(obj))
@@ -94779,86 +94856,6 @@ func DecodeUnavailableBuildWorker(data []byte) (out *UnavailableBuildWorker, err
 	return out, nil
 }
 
-// EncodeUnobservedAgentActivity turns a service value into JSON using the field names in the Goa design.
-func EncodeUnobservedAgentActivity(in *UnobservedAgentActivity) ([]byte, error) {
-	if err := checkUnobservedAgentActivityValue(in); err != nil {
-		return nil, fmt.Errorf("encode UnobservedAgentActivity JSON: %w", err)
-	}
-	if err := validateUnobservedAgentActivityOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate UnobservedAgentActivity value: %w", err)
-	}
-	var body *jsonUnobservedAgentActivityTransport
-	{
-		body = &jsonUnobservedAgentActivityTransport{}
-		body.LastReport = encodeAgentReportToAgentReportTransport2(in.LastReport)
-	}
-	if err := validatejsonUnobservedAgentActivityTransport(body); err != nil {
-		return nil, fmt.Errorf("validate UnobservedAgentActivity JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode UnobservedAgentActivity JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateUnobservedAgentActivityValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateUnobservedAgentActivityValue(in *UnobservedAgentActivity) error {
-	if err := checkUnobservedAgentActivityValue(in); err != nil {
-		return fmt.Errorf("validate UnobservedAgentActivity value: %w", err)
-	}
-	if err := validateUnobservedAgentActivityOriginal(in); err != nil {
-		return fmt.Errorf("validate UnobservedAgentActivity value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "UnobservedAgentActivity")
-	}
-
-	var body *jsonUnobservedAgentActivityTransport
-	{
-		body = &jsonUnobservedAgentActivityTransport{}
-		body.LastReport = encodeAgentReportToAgentReportTransport2(in.LastReport)
-	}
-	if err := validatejsonUnobservedAgentActivityTransport(body); err != nil {
-		return fmt.Errorf("validate UnobservedAgentActivity value: %w", err)
-	}
-	return nil
-}
-
-// DecodeUnobservedAgentActivity checks JSON field names from the Goa design and returns a service value.
-func DecodeUnobservedAgentActivity(data []byte) (out *UnobservedAgentActivity, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode UnobservedAgentActivity JSON: %w", err)
-	}
-	if err := validateUnobservedAgentActivityJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode UnobservedAgentActivity JSON: %w", err)
-	}
-	var body *jsonUnobservedAgentActivityTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode UnobservedAgentActivity JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode UnobservedAgentActivity JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode UnobservedAgentActivity JSON after first value: %w", err)
-	}
-	if err := validatejsonUnobservedAgentActivityTransport(body); err != nil {
-		return out, fmt.Errorf("validate UnobservedAgentActivity JSON: %w", err)
-	}
-	{
-		out = &UnobservedAgentActivity{}
-		out.LastReport = decodeAgentReportTransportToAgentReport(body.LastReport)
-	}
-	return out, nil
-}
-
 // EncodeUnreadableRun turns a service value into JSON using the field names in the Goa design.
 func EncodeUnreadableRun(in *UnreadableRun) ([]byte, error) {
 	if err := checkUnreadableRunValue(in); err != nil {
@@ -99071,14 +99068,14 @@ func EncodeWorkspaceAgentActivity(in *WorkspaceAgentActivity) ([]byte, error) {
 			u := stateValue
 			u.SetIdle((*jsonIdleAgentActivityTransport)(obj))
 			stateValue = u
-		case "unobserved":
-			actual, _ := in.State.AsUnobserved()
-			var obj *jsonUnobservedAgentActivityTransport
+		case "reported":
+			actual, _ := in.State.AsReported()
+			var obj *jsonReportedAgentActivityTransport
 			if actual != nil {
-				obj = encodeUnobservedAgentActivityToUnobservedAgentActivityTransport(actual)
+				obj = encodeReportedAgentActivityToReportedAgentActivityTransport(actual)
 			}
 			u := stateValue
-			u.SetUnobserved((*jsonUnobservedAgentActivityTransport)(obj))
+			u.SetReported((*jsonReportedAgentActivityTransport)(obj))
 			stateValue = u
 		case "stopped":
 			actual, _ := in.State.AsStopped()
@@ -99142,14 +99139,14 @@ func ValidateWorkspaceAgentActivityValue(in *WorkspaceAgentActivity) error {
 			u := stateValue
 			u.SetIdle((*jsonIdleAgentActivityTransport)(obj))
 			stateValue = u
-		case "unobserved":
-			actual, _ := in.State.AsUnobserved()
-			var obj *jsonUnobservedAgentActivityTransport
+		case "reported":
+			actual, _ := in.State.AsReported()
+			var obj *jsonReportedAgentActivityTransport
 			if actual != nil {
-				obj = encodeUnobservedAgentActivityToUnobservedAgentActivityTransport(actual)
+				obj = encodeReportedAgentActivityToReportedAgentActivityTransport(actual)
 			}
 			u := stateValue
-			u.SetUnobserved((*jsonUnobservedAgentActivityTransport)(obj))
+			u.SetReported((*jsonReportedAgentActivityTransport)(obj))
 			stateValue = u
 		case "stopped":
 			actual, _ := in.State.AsStopped()
@@ -99216,14 +99213,14 @@ func DecodeWorkspaceAgentActivity(data []byte) (out *WorkspaceAgentActivity, err
 			u := out.State
 			u.SetIdle((*IdleAgentActivity)(obj))
 			out.State = u
-		case "unobserved":
-			actual, _ := body.State.AsUnobserved()
-			var obj *UnobservedAgentActivity
+		case "reported":
+			actual, _ := body.State.AsReported()
+			var obj *ReportedAgentActivity
 			if actual != nil {
-				obj = decodeUnobservedAgentActivityTransportToUnobservedAgentActivity(actual)
+				obj = decodeReportedAgentActivityTransportToReportedAgentActivity(actual)
 			}
 			u := out.State
-			u.SetUnobserved((*UnobservedAgentActivity)(obj))
+			u.SetReported((*ReportedAgentActivity)(obj))
 			out.State = u
 		case "stopped":
 			actual, _ := body.State.AsStopped()
@@ -103983,6 +103980,13 @@ func decodeRepairFileChangeTransportToRepairFileChange(v *jsonRepairFileChangeTr
 	return res
 }
 
+func decodeReportedAgentActivityTransportToReportedAgentActivity(v *jsonReportedAgentActivityTransport) *ReportedAgentActivity {
+	res := &ReportedAgentActivity{}
+	res.LastReport = decodeAgentReportTransportToAgentReport(v.LastReport)
+
+	return res
+}
+
 func decodeReportedSkepticFindingTransportToReportedSkepticFinding(v *jsonReportedSkepticFindingTransport) *ReportedSkepticFinding {
 	res := &ReportedSkepticFinding{
 		TargetKey:   *v.TargetKey,
@@ -106568,13 +106572,6 @@ func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *jsonUnavai
 	return res
 }
 
-func decodeUnobservedAgentActivityTransportToUnobservedAgentActivity(v *jsonUnobservedAgentActivityTransport) *UnobservedAgentActivity {
-	res := &UnobservedAgentActivity{}
-	res.LastReport = decodeAgentReportTransportToAgentReport(v.LastReport)
-
-	return res
-}
-
 func decodeUnreadableRunTransportToUnreadableRun(v *jsonUnreadableRunTransport) *UnreadableRun {
 	res := &UnreadableRun{
 		RunID:      *v.RunID,
@@ -107143,14 +107140,14 @@ func decodeWorkspaceAgentActivityTransportToWorkspaceAgentActivity(v *jsonWorksp
 		u := res.State
 		u.SetIdle((*IdleAgentActivity)(obj))
 		res.State = u
-	case "unobserved":
-		actual, _ := v.State.AsUnobserved()
-		var obj *UnobservedAgentActivity
+	case "reported":
+		actual, _ := v.State.AsReported()
+		var obj *ReportedAgentActivity
 		if actual != nil {
-			obj = decodeUnobservedAgentActivityTransportToUnobservedAgentActivity(actual)
+			obj = decodeReportedAgentActivityTransportToReportedAgentActivity(actual)
 		}
 		u := res.State
-		u.SetUnobserved((*UnobservedAgentActivity)(obj))
+		u.SetReported((*ReportedAgentActivity)(obj))
 		res.State = u
 	case "stopped":
 		actual, _ := v.State.AsStopped()
@@ -111562,6 +111559,13 @@ func encodeRepairFileChangeToRepairFileChangeTransport(v *RepairFileChange) *jso
 	return res
 }
 
+func encodeReportedAgentActivityToReportedAgentActivityTransport(v *ReportedAgentActivity) *jsonReportedAgentActivityTransport {
+	res := &jsonReportedAgentActivityTransport{}
+	res.LastReport = encodeAgentReportToAgentReportTransport(v.LastReport)
+
+	return res
+}
+
 func encodeReportedSkepticFindingToReportedSkepticFindingTransport(v *ReportedSkepticFinding) *jsonReportedSkepticFindingTransport {
 	res := &jsonReportedSkepticFindingTransport{
 		TargetKey:   &v.TargetKey,
@@ -112725,7 +112729,7 @@ func encodeStoppedAgentActivityToStoppedAgentActivityTransport(v *StoppedAgentAc
 		actual, _ := v.LastReport.AsReported()
 		var obj *jsonAgentReportTransport
 		if actual != nil {
-			obj = encodeAgentReportToAgentReportTransport(actual)
+			obj = encodeAgentReportToAgentReportTransport2(actual)
 		}
 		u := lastReportValue
 		u.SetReported((*jsonAgentReportTransport)(obj))
@@ -115450,13 +115454,6 @@ func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *Unavailabl
 	return res
 }
 
-func encodeUnobservedAgentActivityToUnobservedAgentActivityTransport(v *UnobservedAgentActivity) *jsonUnobservedAgentActivityTransport {
-	res := &jsonUnobservedAgentActivityTransport{}
-	res.LastReport = encodeAgentReportToAgentReportTransport2(v.LastReport)
-
-	return res
-}
-
 func encodeUnreadableRunToUnreadableRunTransport(v *UnreadableRun) *jsonUnreadableRunTransport {
 	res := &jsonUnreadableRunTransport{
 		RunID:      &v.RunID,
@@ -116155,14 +116152,14 @@ func encodeWorkspaceAgentActivityToWorkspaceAgentActivityTransport(v *WorkspaceA
 		u := stateValue
 		u.SetIdle((*jsonIdleAgentActivityTransport)(obj))
 		stateValue = u
-	case "unobserved":
-		actual, _ := v.State.AsUnobserved()
-		var obj *jsonUnobservedAgentActivityTransport
+	case "reported":
+		actual, _ := v.State.AsReported()
+		var obj *jsonReportedAgentActivityTransport
 		if actual != nil {
-			obj = encodeUnobservedAgentActivityToUnobservedAgentActivityTransport(actual)
+			obj = encodeReportedAgentActivityToReportedAgentActivityTransport(actual)
 		}
 		u := stateValue
-		u.SetUnobserved((*jsonUnobservedAgentActivityTransport)(obj))
+		u.SetReported((*jsonReportedAgentActivityTransport)(obj))
 		stateValue = u
 	case "stopped":
 		actual, _ := v.State.AsStopped()
@@ -132529,7 +132526,7 @@ func validateCurrentAgentActivityJSONValue(path string, value any, description s
 		case "status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed status. Between steps keeps the checklist while the role waits between turns. Last report keeps the checklist of a running agent whose terminal never reports whether it is working, when Highbay has seen no work from it recently: it states neither working nor waiting.",
+				typed[key], "Observed status. Between steps keeps the checklist of the role's current build assignment while the role waits between turns.",
 			); err != nil {
 				return err
 			}
@@ -138844,6 +138841,42 @@ func validateRepairDiffPageJSONValue(path string, value any, description string)
 				"candidate_commit",
 				"next_cursor",
 				"text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportedAgentActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportedAgentActivityJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "last_report":
+			if err := validateAgentReportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"last_report",
 			})
 		}
 	}
@@ -147102,7 +147135,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		case "progress":
 			if err := validateTeamRoleProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Last checklist this role's handle reported for its current work. A Builder or Tester can wait between turns with a checklist. A role whose live terminal never reports a status keeps it while its state is unknown. The state field still describes the terminal's current activity.",
+				typed[key], "Last checklist this role's program reported, present only while Highbay sees the role working, or waiting between turns of the build assignment the checklist belongs to. Activity shows any other report as the role's dated last report. The state field still describes the terminal's current activity.",
 			); err != nil {
 				return err
 			}
@@ -149380,42 +149413,6 @@ func validateTraceListJSONValue4(path string, value any, description string) err
 	return nil
 }
 
-// validateUnobservedAgentActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateUnobservedAgentActivityJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "last_report":
-			if err := validateAgentReportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"last_report",
-			})
-		}
-	}
-	return nil
-}
-
 // validateUnrecordedPersonAnswerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateUnrecordedPersonAnswerJSONValue(path string, value any, description string) error {
 	field := path
@@ -150401,8 +150398,8 @@ func validateWorkspaceActivityJSONValue7(path string, value any, description str
 		return validateCurrentAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "idle":
 		return validateIdleAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
-	case "unobserved":
-		return validateUnobservedAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "reported":
+		return validateReportedAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "stopped":
 		return validateStoppedAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
@@ -163953,6 +163950,36 @@ func checkRepairWorkerActionValue(in RepairWorkerAction) error {
 	return nil
 }
 
+// checkReportedAgentActivityValue checks text and cycles before conversion.
+func checkReportedAgentActivityValue(in *ReportedAgentActivity) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkReportedAgentActivityReportedAgentActivityValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkReportedAgentActivityReportedAgentActivityValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkReportedAgentActivityReportedAgentActivityValue(in *ReportedAgentActivity, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkAgentReportAgentReportValue(in.LastReport, active); err != nil {
+			return generatedJSONChildPath("", "last_report", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
 // checkReportedSkepticFindingValue checks text and cycles before conversion.
 func checkReportedSkepticFindingValue(in *ReportedSkepticFinding) error {
 	if in == nil {
@@ -169917,36 +169944,6 @@ func checkUnavailableBuildWorkerValue(in *UnavailableBuildWorker) error {
 	return nil
 }
 
-// checkUnobservedAgentActivityValue checks text and cycles before conversion.
-func checkUnobservedAgentActivityValue(in *UnobservedAgentActivity) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkUnobservedAgentActivityUnobservedAgentActivityValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkUnobservedAgentActivityUnobservedAgentActivityValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkUnobservedAgentActivityUnobservedAgentActivityValue(in *UnobservedAgentActivity, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if suffix, err := checkAgentReportAgentReportValue(in.LastReport, active); err != nil {
-			return generatedJSONChildPath("", "last_report", false) + suffix, err
-		}
-	}
-	return "", nil
-}
-
 // checkUnreadableRunValue checks text and cycles before conversion.
 func checkUnreadableRunValue(in *UnreadableRun) error {
 	if in == nil {
@@ -170770,9 +170767,9 @@ func checkWorkspaceActivityWorkspaceAgentActivityValue(in *WorkspaceAgentActivit
 				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
 			}
 		}
-		if branch1, ok := in.State.AsUnobserved(); ok {
+		if branch1, ok := in.State.AsReported(); ok {
 			_ = branch1
-			if suffix, err := checkUnobservedAgentActivityUnobservedAgentActivityValue(branch1, active); err != nil {
+			if suffix, err := checkReportedAgentActivityReportedAgentActivityValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "state", false), "value", false) + suffix, err
 			}
 		}

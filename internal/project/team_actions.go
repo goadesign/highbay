@@ -193,7 +193,7 @@ func (s *Server) RecordRoleProgress(
 		return errors.New("the reporting agent's registration ended")
 	}
 	session := s.state.sessions[callerID]
-	program := s.team.observed.acceptReport(teamRole{Role: role, Handle: callerID})
+	program := s.team.observed.reportingProgram(teamRole{Role: role, Handle: callerID})
 	session.LastReport = newAgentReport(progress, work, s.now(), program)
 	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
 		return err
