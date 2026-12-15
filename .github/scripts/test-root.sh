@@ -102,9 +102,10 @@ select_group() {
 # Check Go's actual test catalog for packages split across explicit shards.
 # Other packages already have one owner in the plain or race package group.
 check_shards() {
-  local package group candidate listed test count i total=0
+  local package group candidate listed test count i total
   local groups matches excludes
-  for package in ./internal/controlplane ./internal/testwriter ./internal/designeval ./cmd/highbay; do
+  for package in "$@"; do
+    total=0
     groups=()
     matches=()
     excludes=()
@@ -120,7 +121,10 @@ check_shards() {
         fi
       done
     done
-    listed=$(bash .github/scripts/go-test.sh -vet=off -list . -- "$package")
+    if ! listed=$(bash .github/scripts/go-test.sh -vet=off -list . -- "$package"); then
+      printf 'Failed to list tests for %s\n%s\n' "$package" "$listed" >&2
+      return 1
+    fi
     while IFS= read -r test; do
       if [[ ! $test =~ ^(Test|Example|Fuzz)[[:alnum:]_]*$ ]]; then
         continue
@@ -138,20 +142,25 @@ check_shards() {
       fi
       total=$((total + 1))
     done <<< "$listed"
+    if [ "$total" -eq 0 ]; then
+      echo "No named tests found in $package" >&2
+      return 1
+    fi
+    printf '%s: verified one shard owner for each of %d tests, examples and fuzz targets\n' "$package" "$total"
   done
-  if [ "$total" -eq 0 ]; then
-    echo 'no named tests found in the sharded packages' >&2
-    return 1
-  fi
-  printf 'Verified one shard owner for each of %d tests, examples and fuzz targets\n' "$total"
 }
 
+if [ "$#" -eq 2 ] && [ "$1" = --check-shards ]; then
+  select_group "$2"
+  check_shards "${packages[@]}"
+  exit
+fi
 if [ "$#" -ne 1 ]; then
-  echo 'usage: test-root.sh group | --check-shards' >&2
+  echo 'usage: test-root.sh group | --check-shards [group]' >&2
   exit 1
 fi
 if [ "$1" = --check-shards ]; then
-  check_shards
+  check_shards ./internal/controlplane ./internal/testwriter ./internal/designeval ./cmd/highbay
   exit
 fi
 select_group "$1"

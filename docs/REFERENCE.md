@@ -4578,8 +4578,8 @@ operating system version.
 
 | Linux PR owner | Work |
 | --- | --- |
-| Root test groups | Control-plane page, lifecycle, build and review groups; selected compiler and generated service tests; the Story-table generator CLI test; and the complementary package groups. |
-| Root test coverage, Story and Incidents | Checks Go's test lists to ensure that each test, example and fuzz target in a sharded package has one owner. Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
+| Root test groups | Control-plane page, lifecycle, build and review groups, selected compiler and generated service tests, the Story-table generator CLI test and the complementary package groups. For each package split across groups, one runner also checks Go's test list to ensure every test, example and fuzz target has exactly one owner. |
+| Story and Incidents | Separate steps run all ordinary tests in `story`, `examples/incidents/eval` and `examples/incidents` with each module's own Go toolchain. |
 | Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests; `docker` alone adds none. |
 | Generated contracts | Formatting, concurrency-owner checks, TypeScript, root and target-prompt Goa regeneration, `highbay gen` of both Incidents modules and page consistency. |
 | Node tests in `root-cli-first` | Tests the page against the committed API and checks the Highbay npm launcher. |
@@ -4599,7 +4599,7 @@ New packages retain an owner in the complete suites, including packages
 without tests. Project page tests stay with the project package. Control-plane
 page tests belong to the page group. Packages recorded as concurrency owners
 keep race instrumentation in their own group.
-Every command uses `-count=1` and full vet. No job reruns the
+Every ordinary test run uses `-count=1` and full vet. No job reruns the
 same ordinary roots under an added tag.
 
 Selected test runs must emit at least one named Go test, example or fuzz-seed

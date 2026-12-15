@@ -38,6 +38,12 @@ if [ -n "${WRAPPER_TEST_BUILD_CACHE_LOG:-}" ]; then
   printf '%s\n' "${HIGHBAY_TEST_BUILD_CACHE:-}" >> "$WRAPPER_TEST_BUILD_CACHE_LOG"
 fi
 printf '\n' >> "$WRAPPER_TEST_CALLS"
+if [[ " $* " == *' -list . '* ]]; then
+  printf '%s\n' "${WRAPPER_TEST_CATALOG-TestOne}"
+  if [ "${WRAPPER_TEST_CATALOG_FAILURE:-}" = true ]; then
+    exit 23
+  fi
+fi
 SH
 chmod 700 "$scratch/bin/go"
 export WRAPPER_TEST_GO="$go_binary" WRAPPER_TEST_CALLS="$scratch/calls"
@@ -139,3 +145,38 @@ fi
 test ! -s "$WRAPPER_TEST_CALLS"
 grep -Fq 'fixture metadata failure' "$scratch/output"
 printf 'PASS: full-root cohorts, invalid groups and failed package enumeration\n'
+
+# Exercise the actual Linux matrix. Its catalog jobs must list the same
+# packages, with the same instrumentation, as the standalone check.
+for package in internal/controlplane cmd/highbay; do
+  mkdir -p "$package"
+  printf 'package %s\n' "${package##*/}" > "$package/source_test.go"
+  printf 'github.com/goadesign/highbay/%s\n' "$package" >> .github/race-packages.txt
+done
+catalog_groups=$(ruby -ryaml -e '
+  workflow = YAML.safe_load(File.read(ARGV.fetch(0)))
+  workflow.dig("jobs", "root", "strategy", "matrix", "include").each do |row|
+    puts row.fetch("group") if row["catalog"]
+  end
+' "$repository/.github/workflows/ci.yml")
+: > "$WRAPPER_TEST_CALLS"
+WRAPPER_TEST_CATALOG=ExampleOne bash .github/scripts/test-root.sh --check-shards
+tr '\0' ' ' < "$WRAPPER_TEST_CALLS" | sort > "$scratch/standalone"
+: > "$WRAPPER_TEST_CALLS"
+while IFS= read -r group; do
+  WRAPPER_TEST_CATALOG=FuzzOne bash .github/scripts/test-root.sh --check-shards "$group"
+done <<< "$catalog_groups"
+tr '\0' ' ' < "$WRAPPER_TEST_CALLS" | sort > "$scratch/matrix"
+diff -u "$scratch/standalone" "$scratch/matrix"
+
+if WRAPPER_TEST_CATALOG=BenchmarkOne bash .github/scripts/test-root.sh --check-shards pages > "$scratch/output" 2>&1; then
+  echo 'Accepted an empty catalog' >&2
+  exit 1
+fi
+grep -Fq 'No named tests found in ./internal/controlplane' "$scratch/output"
+if WRAPPER_TEST_CATALOG_FAILURE=true bash .github/scripts/test-root.sh --check-shards pages > "$scratch/output" 2>&1; then
+  echo 'Accepted an incomplete catalog' >&2
+  exit 1
+fi
+grep -Fxq TestOne "$scratch/output"
+printf 'PASS: Linux shard catalogs, empty selection and failed listings\n'

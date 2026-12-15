@@ -33,7 +33,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [pages, controlplane-first, controlplane-parallel, controlplane-build, controlplane-review, controlplane-remaining, compiler-first, testwriter-remaining, designeval-services, designeval, cli-first, cli-remaining, other-plain, other-concurrency]
+        # One group per split package lists its tests from the same Go build cache.
+        include:
+          - {group: pages, catalog: true}
+          - {group: controlplane-first}
+          - {group: controlplane-parallel}
+          - {group: controlplane-build}
+          - {group: controlplane-review}
+          - {group: controlplane-remaining}
+          - {group: compiler-first}
+          - {group: testwriter-remaining, catalog: true}
+          - {group: designeval-services, catalog: true}
+          - {group: designeval}
+          - {group: cli-first, catalog: true}
+          - {group: cli-remaining}
+          - {group: other-plain}
+          - {group: other-concurrency}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         id: checkout
@@ -80,6 +95,12 @@ jobs:
         run: |
           bash .github/scripts/test-root.sh "$ROOT_GROUP" </dev/null \
             | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+      - name: Verify that every test has one shard
+        if: ${{ !cancelled() && matrix.catalog && steps.go.outcome == 'success' }}
+        timeout-minutes: 15
+        env:
+          ROOT_GROUP: ${{ matrix.group }}
+        run: bash .github/scripts/test-root.sh --check-shards "$ROOT_GROUP" </dev/null
       # The short CLI group also tests consumers of the committed files.
       # The generated job independently verifies that regeneration matches.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -100,8 +121,8 @@ jobs:
         if: ${{ !cancelled() && steps.consumer-node.outcome == 'success' }}
         run: node --test npm/highbay/test_cli.mjs </dev/null
 
-  coverage-and-modules:
-    name: Linux / root test coverage, Story and Incidents
+  modules:
+    name: Linux / Story and Incidents
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -116,10 +137,6 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
-      - name: Verify that every test has one shard
-        timeout-minutes: 15
-        run: bash .github/scripts/test-root.sh --check-shards </dev/null
-
       # Share compiler inputs, but select each module's toolchain and report
       # its failures even when another check on this runner has failed.
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
