@@ -435,7 +435,7 @@ Close stdin (`</dev/null`) on all commands:
 ## 6. Documentation, Positioning, and Repository Safety
 
 - **Transparent updates:** Projects made with Highbay v0.4.0 or earlier start
-  fresh at v0.4.1. From v0.4.1 onward, every update preserves the project and
+  fresh at v0.5.0. From v0.5.0 onward, every update preserves the project and
   its work. Keep the previous build's saved records readable. If a format
   change requires a conversion, convert directly from the
   previous format for one release and delete the conversion in the next

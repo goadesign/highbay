@@ -72,10 +72,10 @@ func TestGenMatchesGoaGenByteForByte(t *testing.T) {
 // TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged runs the default
 // start a user follows from a terminal: highbay init without -example creates
 // the blank project, the commands it prints commit every file the project
-// has, and highbay gen on each module leaves the previous release's generation
+// has, and highbay gen on each module leaves the baseline build's generation
 // records and the rest of the project intact. It needs the network and costs
 // one real project and two generations; no cheaper layer runs the printed
-// commands and regenerates the released records through the CLI.
+// commands and regenerates the saved records through the CLI.
 func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	isolateLocalWork(t)
 	workspace := t.TempDir()
@@ -104,9 +104,9 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	assert.Contains(t, created["eval/gen/evals/continuity_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
 		"the blank project's suite has the one test that the program starts")
 
-	// The v0.4.1 baseline e6748c06 generated these records for this same blank project.
+	// Highbay at commit e6748c06 generated these records for this same blank project.
 	for _, record := range []string{genpublish.ManifestPath, importguard.InventoryPath} {
-		data, err := os.ReadFile(filepath.Join("testdata", "v0.4.1", filepath.Base(record)))
+		data, err := os.ReadFile(filepath.Join("testdata", "e6748c06", filepath.Base(record)))
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, record), data, 0o644))
 		created[record] = string(data)
@@ -117,7 +117,7 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 		assert.Contains(t, out.String(), "added: 0\nchanged: 0\nremoved: 0\n", module)
 		assert.Empty(t, warnings.String(), module)
 	}
-	assert.Equal(t, created, files(t, dir, "."), "regenerating with the released records changes no byte")
+	assert.Equal(t, created, files(t, dir, "."), "regenerating with the saved records changes no byte")
 }
 
 // TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart creates a
