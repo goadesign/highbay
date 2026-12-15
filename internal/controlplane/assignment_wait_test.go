@@ -544,3 +544,79 @@ func TestCancelledBuilderReadIsNotASpanFailure(t *testing.T) {
 		assert.NotEqual(t, "exception", event.Name)
 	}
 }
+
+// pendingDeadlineTeam fails the pending-answers lookup with an internal
+// deadline, as a slow team read would.
+type pendingDeadlineTeam struct{ Team }
+
+func (pendingDeadlineTeam) PendingPersonAnswers(context.Context, string) ([]*genhighbay.PersonQuestionAnswer, error) {
+	return nil, context.DeadlineExceeded
+}
+
+// TestInternalDeadlineInTestWriterDerivationIsASpanFailure proves the
+// classification distinguishes a gone caller from a failed read: the
+// caller's context is live, the derivation's own deadline is returned,
+// and the read span records the failure.
+func TestInternalDeadlineInTestWriterDerivationIsASpanFailure(t *testing.T) {
+	t.Parallel()
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	cp := newBuildControlPlane(t, Options{
+		TracerProvider: tracer,
+		Team:           &TeamBinding{Owner: agreedOwner, Service: pendingDeadlineTeam{&teamServiceFixture{}}},
+	})
+	confirmAgreedTerms(t, cp, "chg")
+
+	_, err := cp.GetTestWriterAssignment(agreedTestWriter)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	var readSpan sdktrace.ReadOnlySpan
+	for _, span := range spans.Ended() {
+		if span.Name() == "highbay.controlplane.get_test_writer_assignment_work" {
+			readSpan = span
+		}
+	}
+	require.NotNil(t, readSpan, "the Tester read span was recorded")
+	assert.Equal(t, codes.Error, readSpan.Status().Code)
+	exceptions := 0
+	for _, event := range readSpan.Events() {
+		if event.Name == "exception" {
+			exceptions++
+		}
+	}
+	assert.Equal(t, 1, exceptions, "the internal deadline was recorded as a failure")
+}
+
+// TestInternalDeadlineInSkepticDerivationIsASpanFailure is the Skeptic
+// getter's case of the same classification: its wait derivation reaches
+// the same pending-answers deadline while the caller stays live.
+func TestInternalDeadlineInSkepticDerivationIsASpanFailure(t *testing.T) {
+	t.Parallel()
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	cp := newBuildControlPlane(t, Options{
+		TracerProvider: tracer,
+		Team:           &TeamBinding{Owner: agreedOwner, Service: pendingDeadlineTeam{&teamServiceFixture{}}},
+	})
+
+	_, err := cp.GetSkepticAssignment(asCaller(agreedOwner, CallerSkeptic))
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	var readSpan sdktrace.ReadOnlySpan
+	for _, span := range spans.Ended() {
+		if span.Name() == getSkepticAssignmentSpan {
+			readSpan = span
+		}
+	}
+	require.NotNil(t, readSpan, "the Skeptic read span was recorded")
+	assert.Equal(t, codes.Error, readSpan.Status().Code)
+	exceptions := 0
+	for _, event := range readSpan.Events() {
+		if event.Name == "exception" {
+			exceptions++
+		}
+	}
+	assert.Equal(t, 1, exceptions, "the internal deadline was recorded as a failure")
+}
