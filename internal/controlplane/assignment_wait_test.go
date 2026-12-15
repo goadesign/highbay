@@ -5,12 +5,16 @@ package controlplane
 import (
 	"context"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -336,4 +340,245 @@ func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestAssignmentWaitRefusesCancelledCaller proves a caller whose context
+// has ended never receives ready work from the shared wait: cancelled
+// before the call, the derivation does not run at all; cancelled while
+// the ready outcome is being judged, the wait returns the context error
+// instead of the ready hit.
+func TestAssignmentWaitRefusesCancelledCaller(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+
+	// Wait for every goroutine started by the call. Checking the counter
+	// before a detached derivation gets scheduled could miss the mutation.
+	synctest.Test(t, func(t *testing.T) {
+		cancelled, cancel := context.WithCancel(t.Context())
+		cancel()
+		var reads atomic.Int32
+		_, readyHit, err := waitForOutcome(cancelled, cp,
+			func(context.Context) (string, error) { reads.Add(1); return "ready", nil },
+			func(string) bool { return true })
+		synctest.Wait()
+		require.ErrorIs(t, err, context.Canceled)
+		assert.False(t, readyHit)
+		assert.Zero(t, reads.Load(), "a pre-cancelled caller must not derive work")
+	})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	value, readyHit, err := waitForOutcome(ctx, cp,
+		func(context.Context) (string, error) { return "ready", nil },
+		func(string) bool { cancel(); return true })
+	require.ErrorIs(t, err, context.Canceled)
+	assert.False(t, readyHit)
+	assert.Equal(t, "ready", value)
+}
+
+// TestCancelledTestWriterReadNeverMarksWorkRead proves the marking side of
+// the same invariant: a cancelled Tester read returns the context error
+// and leaves the accepted verdict unread, so the next live read receives
+// the verdict at once and any pending person answer with it.
+func TestCancelledTestWriterReadNeverMarksWorkRead(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{
+		"state": "accepted", "read": false, "findings": []string{},
+		"commit": "cccccccccccccccccccccccccccccccccccccccc", "checked_at": "2026-11-13T09:30:00Z",
+	}))
+	answer := fixturePersonAnswer("q-1", "Which queue?", "Use the refunds queue.")
+	seedPersonAnswers(t, cp, "tests", answer)
+
+	cancelled, cancel := context.WithCancel(agreedTestWriter)
+	cancel()
+	_, err := cp.GetTestWriterAssignment(cancelled)
+	require.ErrorIs(t, err, context.Canceled)
+
+	principal, _ := PrincipalFromContext(agreedTestWriter)
+	snap, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.TestWriterWorkKindAccepted, snap.kind)
+	require.False(t, snap.cycle.read, "the cancelled read marked the verdict read")
+
+	_, err = cp.serveTestWriterWork(cancelled, principal, snap)
+	require.ErrorIs(t, err, context.Canceled)
+	after, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.False(t, after.cycle.read, "serving a cancelled caller marked the verdict read")
+
+	live, cancelLive := context.WithTimeout(agreedTestWriter, 2*time.Second)
+	defer cancelLive()
+	outcome, err := cp.GetTestWriterAssignment(live)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAccepted, outcome.Work.Kind())
+	assert.Equal(t, []*genhighbay.PersonQuestionAnswer{answer}, outcome.Answers)
+}
+
+// TestCancelledBuilderReadNeverMarksClosureRead proves the Builder's
+// closure marking obeys the same invariant: serving a dropped outcome to
+// a cancelled caller fails with the context error and records nothing.
+func TestCancelledBuilderReadNeverMarksClosureRead(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	makeBuildFixtureBuilderCopy(t, cp)
+	principal := Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}
+	builder := WithPrincipal(t.Context(), principal)
+	_, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	started := mustStartedBuild(t, cp, agreedUser, "chg").StartedAt
+	_, err = cp.DropBuild(agreedUser, &genhighbay.DropBuildPayload{ChangeID: "chg", StartedAt: started})
+	require.NoError(t, err)
+
+	work, err := cp.deriveBuilderWork(builder, principal)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.BuilderWorkKindDropped, work.kind)
+	require.False(t, work.closure.read)
+
+	cancelled, cancel := context.WithCancel(builder)
+	cancel()
+	err = cp.markBuilderClosureRead(cancelled, principal, work)
+	require.ErrorIs(t, err, context.Canceled)
+	after, err := cp.deriveBuilderWork(builder, principal)
+	require.NoError(t, err)
+	require.False(t, after.closure.read, "serving a cancelled caller marked the closure read")
+
+	outcome, err := cp.serveBuilderWork(builder, principal, after)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.BuilderWorkKindDropped, outcome.Work.Kind())
+}
+
+// TestCancelledTestWriterMaterialReadNeverMarksRead proves the material
+// read obeys the same invariant: joining the working copy and serving an
+// assigned outcome to a cancelled caller fails with the context error
+// and records no read. The preparation runs under a server-owned context,
+// so without the recheck at the marking write this call succeeds and
+// consumes the assignment for a caller that never stayed to receive it.
+func TestCancelledTestWriterMaterialReadNeverMarksRead(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	principal, _ := PrincipalFromContext(agreedTestWriter)
+	snap, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.True(t, snap.carriesAssignment())
+	require.False(t, snap.cycle.read)
+
+	cancelled, cancel := context.WithCancel(agreedTestWriter)
+	cancel()
+	_, err = cp.serveTestWriterWork(cancelled, principal, snap)
+	require.ErrorIs(t, err, context.Canceled)
+	after, err := cp.deriveTestWriterWork(principal)
+	require.NoError(t, err)
+	require.False(t, after.cycle.read, "a cancelled material read marked the assignment read")
+}
+
+// TestCancelledBuilderReadIsNotASpanFailure proves a gone Builder caller
+// is classified like the other roles' reads: the context error returns
+// without recording a span failure.
+func TestCancelledBuilderReadIsNotASpanFailure(t *testing.T) {
+	t.Parallel()
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	cp := newBuildControlPlane(t, Options{TracerProvider: tracer})
+	confirmAgreedTerms(t, cp, "chg")
+
+	cancelled, cancel := context.WithCancel(WithPrincipal(t.Context(), Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}))
+	cancel()
+	_, err := cp.GetBuilderAssignment(cancelled)
+	require.ErrorIs(t, err, context.Canceled)
+
+	var readSpan sdktrace.ReadOnlySpan
+	for _, span := range spans.Ended() {
+		if span.Name() == "highbay.controlplane.get_builder_work" {
+			readSpan = span
+		}
+	}
+	require.NotNil(t, readSpan, "the Builder read span was recorded")
+	assert.NotEqual(t, codes.Error, readSpan.Status().Code)
+	for _, event := range readSpan.Events() {
+		assert.NotEqual(t, "exception", event.Name)
+	}
+}
+
+// pendingDeadlineTeam fails the pending-answers lookup with an internal
+// deadline, as a slow team read would.
+type pendingDeadlineTeam struct{ Team }
+
+func (pendingDeadlineTeam) PendingPersonAnswers(context.Context, string) ([]*genhighbay.PersonQuestionAnswer, error) {
+	return nil, context.DeadlineExceeded
+}
+
+// TestInternalDeadlineInTestWriterDerivationIsASpanFailure proves the
+// classification distinguishes a gone caller from a failed read: the
+// caller's context is live, the derivation's own deadline is returned,
+// and the read span records the failure.
+func TestInternalDeadlineInTestWriterDerivationIsASpanFailure(t *testing.T) {
+	t.Parallel()
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	cp := newBuildControlPlane(t, Options{
+		TracerProvider: tracer,
+		Team:           &TeamBinding{Owner: agreedOwner, Service: pendingDeadlineTeam{&teamServiceFixture{}}},
+	})
+	confirmAgreedTerms(t, cp, "chg")
+
+	_, err := cp.GetTestWriterAssignment(agreedTestWriter)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	var readSpan sdktrace.ReadOnlySpan
+	for _, span := range spans.Ended() {
+		if span.Name() == "highbay.controlplane.get_test_writer_assignment_work" {
+			readSpan = span
+		}
+	}
+	require.NotNil(t, readSpan, "the Tester read span was recorded")
+	assert.Equal(t, codes.Error, readSpan.Status().Code)
+	exceptions := 0
+	for _, event := range readSpan.Events() {
+		if event.Name == "exception" {
+			exceptions++
+		}
+	}
+	assert.Equal(t, 1, exceptions, "the internal deadline was recorded as a failure")
+}
+
+// TestInternalDeadlineInSkepticDerivationIsASpanFailure is the Skeptic
+// getter's case of the same classification: its wait derivation reaches
+// the same pending-answers deadline while the caller stays live.
+func TestInternalDeadlineInSkepticDerivationIsASpanFailure(t *testing.T) {
+	t.Parallel()
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	t.Cleanup(func() { assert.NoError(t, tracer.Shutdown(context.Background())) })
+	cp := newBuildControlPlane(t, Options{
+		TracerProvider: tracer,
+		Team:           &TeamBinding{Owner: agreedOwner, Service: pendingDeadlineTeam{&teamServiceFixture{}}},
+	})
+
+	_, err := cp.GetSkepticAssignment(asCaller(agreedOwner, CallerSkeptic))
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	var readSpan sdktrace.ReadOnlySpan
+	for _, span := range spans.Ended() {
+		if span.Name() == getSkepticAssignmentSpan {
+			readSpan = span
+		}
+	}
+	require.NotNil(t, readSpan, "the Skeptic read span was recorded")
+	assert.Equal(t, codes.Error, readSpan.Status().Code)
+	exceptions := 0
+	for _, event := range readSpan.Events() {
+		if event.Name == "exception" {
+			exceptions++
+		}
+	}
+	assert.Equal(t, 1, exceptions, "the internal deadline was recorded as a failure")
 }

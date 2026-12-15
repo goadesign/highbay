@@ -215,9 +215,10 @@ func (c *ControlPlane) startNumberedBuild(
 	)
 }
 
-// saveBuildPreparation serves the current outcome after generation. A drop or
+// saveBuildPreparation saves the current outcome after generation. A drop or
 // a report made during generation takes precedence over a preparation failure.
-// The verdict and its read marker are saved before admitted work can finish.
+// The verdict is saved inside the server-owned operation. The calling read
+// records delivery separately once the reply is ready.
 func (c *ControlPlane) saveBuildPreparation(
 	ctx context.Context, saved buildFile, prepareErr error,
 ) (heldBuild, testWriterWorkSnapshot, error) {
@@ -263,19 +264,13 @@ func (c *ControlPlane) saveBuildPreparation(
 		}
 		changed = true
 	}
-	work := c.testWriterWork(state, provenance, hasProvenance)
-	if work.needsOutcomeRead() {
-		current.TestWriter.OutcomeRead = true
-		work.cycle.outcomeRead = true
-		changed = true
-	}
 	if changed {
 		if err := c.cards.saveProjectBuilds(state); err != nil {
 			return heldBuild{}, testWriterWorkSnapshot{}, err
 		}
 	}
 	held := heldBuild{file: *current, inForce: buildInForce(*current, record), storedEvaluator: c.storedEvaluator()}
-	return held, work, nil
+	return held, c.testWriterWork(state, provenance, hasProvenance), nil
 }
 
 // confirmedAnswers pairs each question of the confirmed card with the answer

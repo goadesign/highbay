@@ -138,7 +138,7 @@ func (c *ControlPlane) readBuilderAssignment(
 	}
 
 	c.mu.Lock()
-	held, err := c.workerOwnedBuild(principal, expected.ChangeID)
+	held, state, err := c.loadWorkerBuild(principal, expected.ChangeID)
 	if err != nil {
 		c.mu.Unlock()
 		return builderAssignmentRead{}, recordBuildError(span, err, "load build")
@@ -152,15 +152,18 @@ func (c *ControlPlane) readBuilderAssignment(
 		c.mu.Unlock()
 		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder agreements")
 	}
-	changed := held.file.consumeBuilderCopyResume(owned.file, 0) ||
-		!held.file.Builder.Read || held.file.Builder.LegacyHandle != principal.CallerID
-	held.file.Builder.Read = true
-	held.file.Builder.LegacyHandle = principal.CallerID
-	if changed {
-		if err := c.cards.saveOpenBuild(held.file); err != nil {
-			c.mu.Unlock()
-			return builderAssignmentRead{}, recordBuildError(span, err, "save build")
+	state.Current = &held.file
+	changed, err := c.commitAssignmentDelivery(ctx, state, legacyBuilderDelivery{
+		build: &held.file, before: owned.file, handle: principal.CallerID,
+	})
+	if err != nil {
+		c.mu.Unlock()
+		if ctx.Err() != nil {
+			return builderAssignmentRead{}, err
 		}
+		return builderAssignmentRead{}, recordBuildError(span, err, "save build")
+	}
+	if changed {
 		span.AddEvent("assignment read for the first time")
 	}
 	c.mu.Unlock()
@@ -170,9 +173,9 @@ func (c *ControlPlane) readBuilderAssignment(
 	return builderAssignmentRead{assignment: assignment}, nil
 }
 
-// readTestWriterAssignment joins the captured cycle's working copy, records
-// its read, and prepares required tests on first read. It derives the returned
-// outcome and any assignment material from the resulting saved cycle.
+// readTestWriterAssignment joins the captured cycle's working copy and
+// prepares required tests for its first read. It records delivery of the
+// ready outcome before releasing the server's admission and copy turn.
 func (c *ControlPlane) readTestWriterAssignment(
 	ctx context.Context, expected testerCycleSnapshot,
 ) (*testWriterAssignmentRead, error) {
@@ -243,6 +246,9 @@ func (c *ControlPlane) readTestWriterAssignment(
 	span.SetAttributes(attribute.String("highbay.request_revision", owned.file.RequestRevision))
 	outcome := cycleFromBuild(owned.file).work(owned.file.workerWaitReason())
 	if !outcome.carriesAssignment() {
+		if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
+			return nil, err
+		}
 		return &testWriterAssignmentRead{work: outcome}, nil
 	}
 
@@ -334,23 +340,19 @@ func (c *ControlPlane) readTestWriterAssignment(
 		), "read assignment")
 	}
 	outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
+	c.mu.Unlock()
 	if !outcome.carriesAssignment() {
-		c.mu.Unlock()
+		if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
+			return nil, err
+		}
 		return &testWriterAssignmentRead{work: outcome}, nil
 	}
-	marking := !held.file.TestWriter.Read
-	shouldPrepare := (marking || carried) && held.file.TestWriter.State == testsAssigned
-	held.file.TestWriter.Read = true
-	if marking {
-		if err := c.cards.saveOpenBuild(held.file); err != nil {
-			c.mu.Unlock()
-			return nil, recordBuildError(span, err, "save build")
-		}
-		span.AddEvent("assignment read for the first time")
-	}
-	c.mu.Unlock()
 
+	shouldPrepare := (!held.file.TestWriter.Read || carried) && held.file.TestWriter.State == testsAssigned
 	if shouldPrepare {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		_, layout, workspace, prepErr := c.projectTestLayout(work)
 		var copy buildCopy
 		if prepErr == nil {
@@ -377,11 +379,12 @@ func (c *ControlPlane) readTestWriterAssignment(
 			span.SetStatus(codes.Error, "record build preparation")
 			return nil, saveErr
 		}
-	} else {
-		outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
 	}
 
 	if !outcome.carriesAssignment() {
+		if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
+			return nil, err
+		}
 		return &testWriterAssignmentRead{work: outcome}, nil
 	}
 
@@ -408,6 +411,14 @@ func (c *ControlPlane) readTestWriterAssignment(
 		Examples:           held.file.Examples,
 		PreservedBehaviors: held.file.PreservedBehaviors,
 		CoverageStatements: cloneCoverageStatements(held.file.TestWriter.CoverageStatements),
+	}
+	firstRead := !outcome.cycle.read
+	if err := c.finishTestWriterRead(ctx, principal, &outcome); err != nil {
+		return nil, err
+	}
+	progress.Read = outcome.cycle.read
+	if firstRead {
+		span.AddEvent("assignment read for the first time")
 	}
 	return &testWriterAssignmentRead{work: outcome, assignment: assignment}, nil
 }
@@ -565,36 +576,47 @@ func (c *ControlPlane) ReportTestsFinished(
 // operations, failing with not_found when the change or its build does not
 // exist and no_build when the open build was dropped. Callers hold c.mu.
 func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (heldBuild, error) {
+	held, _, err := c.loadWorkerBuild(principal, changeID)
+	return held, err
+}
+
+// loadWorkerBuild reads the authorized build and the project record holding
+// it, so a delivery can save the validated record without reading it again.
+// Callers hold c.mu.
+func (c *ControlPlane) loadWorkerBuild(
+	principal Principal, changeID string,
+) (heldBuild, projectBuilds, error) {
 	record, err := c.ownedCard(principal, changeID)
 	if err != nil {
-		return heldBuild{}, err
+		return heldBuild{}, projectBuilds{}, err
 	}
-	saved, found, err := c.cards.loadOpenBuild()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return heldBuild{}, err
+		return heldBuild{}, projectBuilds{}, err
 	}
-	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
-		return heldBuild{}, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no usable build; start a new build on the views page", changeID))
+	if state.Current == nil || state.Current.ChangeID != changeID || !c.usableBuild(*state.Current) {
+		return heldBuild{}, projectBuilds{}, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no usable build; start a new build on the views page", changeID))
 	}
+	saved := *state.Current
 	switch saved.workerWaitReason() {
 	case workerWaitOwner:
-		return heldBuild{}, pausedBuildWork()
+		return heldBuild{}, projectBuilds{}, pausedBuildWork()
 	case workerWaitTargetSetup:
-		return heldBuild{}, preparingBuildWork()
+		return heldBuild{}, projectBuilds{}, preparingBuildWork()
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {
-		return heldBuild{}, err
+		return heldBuild{}, projectBuilds{}, err
 	}
 	if hasProvenance && buildDropped(provenance, saved) {
-		return heldBuild{}, genhighbay.MakeNoBuild(fmt.Errorf(
+		return heldBuild{}, projectBuilds{}, genhighbay.MakeNoBuild(fmt.Errorf(
 			"The user dropped change %s: stop work on it; make no more edits or commits for it. The user starts builds on the views page.",
 			saved.ChangeID,
 		))
 	}
 	return heldBuild{
 		file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator(),
-	}, nil
+	}, state, nil
 }
 
 // builderCopyReady checks that an open, undropped build exists, that the
