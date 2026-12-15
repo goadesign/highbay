@@ -1890,6 +1890,9 @@ async function checkLiveRosterMembership(tab, origin, viewports, theme, captureD
       await openProjectChannel(tab);
       if (spec.picker === "Switch terminal") await openActivityTerminal(tab);
     }
+    // The dock may still be sliding into place; measure the list after it stops.
+    await waitForFiniteAnimations(tab, '(document.getElementById("highbay-agents")?.getAnimations() ?? [])',
+      `${spec.mode} dock opening`);
     await openWorkspacePicker(tab, spec.picker);
     const focused = await until(tab, `(() => {
       const node = Array.from(document.querySelectorAll(${JSON.stringify(spec.selector)}))
@@ -2753,8 +2756,11 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
     if (liveTerminal) {
       await openActivityTerminal(tab);
       const rows = vp.name === "laptop" ? 10 : 1;
-      const terminal = await until(tab, `document.querySelector(".workspace-terminal .xterm-rows")?.childElementCount >= ${rows}`);
-      if (terminal.timed_out) throw new Error(`${vp.name}: the terminal has fewer than ${rows} visible rows`);
+      const terminal = await until(tab, `(() => {
+        const grid = document.querySelector(".workspace-terminal .xterm-rows");
+        return grid?.childElementCount >= ${rows} && grid.textContent.includes("Highbay scripted agent");
+      })()`);
+      if (terminal.timed_out) throw new Error(`${vp.name}: the terminal has fewer than ${rows} visible rows or no output`);
       const height = await evaluate(tab, `document.querySelector("#highbay-agents").offsetHeight`);
       const expected = vp.mobile ? vp.height : initial.height;
       if (Math.abs(height - expected) > 1) {
@@ -2805,6 +2811,29 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
       if (!switched?.connected || switched.display !== "none") {
         throw new Error(`${vp.name}: switching to Project channel must hide the mounted terminal before the first frame (${JSON.stringify(switched)})`);
       }
+      // Activity fits its height to a short list. A terminal opened from
+      // there still gets the normal height and shows the agent's output.
+      await closeAgentsDock(tab);
+      await openActivityWithPointer(tab);
+      await openActivityTerminal(tab);
+      const fitted = await until(tab, `(() => {
+        const dock = document.querySelector("#highbay-agents");
+        const host = dock?.querySelector(".workspace-terminal .highbay-terminal-host");
+        return dock?.offsetHeight === ${initial.height} && host?.clientHeight > 0 &&
+          dock.querySelector(".workspace-terminal .xterm-rows")?.textContent.includes("Highbay scripted agent");
+      })()`);
+      if (captureDir) {
+        await waitForFiniteAnimations(tab, 'document.getElementById("highbay-agents").getAnimations({ subtree: true })',
+          `${vp.name} terminal from Activity`);
+        await capturePNG(tab, path.join(captureDir, "reopen-architect-delivery", `dock-terminal-from-activity-${vp.name}-${theme}.png`));
+      }
+      if (fitted.timed_out) {
+        const actual = await evaluate(tab, `(() => {
+          const dock = document.querySelector("#highbay-agents");
+          return { dock: dock?.offsetHeight, host: dock?.querySelector(".highbay-terminal-host")?.clientHeight };
+        })()`);
+        throw new Error(`${vp.name}: a terminal opened from Activity's fitted height showed no output (${JSON.stringify(actual)})`);
+      }
     }
     await closeAgentsDock(tab);
   }
@@ -2843,14 +2872,17 @@ async function verifyDockPreference(tab, viewports, theme) {
   await closeAgentsDock(tab);
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("closing the dock lost the chosen height");
-  const loaded = tab.dt.waitForEvent(
-    (message) => message.sessionId === tab.sessionId && message.method === "Page.loadEventFired",
-    "reloading the workspace",
-  );
-  await tab.dt.send("Page.reload", {}, tab.sessionId);
-  await loaded;
-  const ready = await until(tab, `document.querySelector("#highbay-agents-toggle") !== null`);
-  if (ready.timed_out) throw new Error("the workspace did not reopen after reloading");
+  const reload = async () => {
+    const loaded = tab.dt.waitForEvent(
+      (message) => message.sessionId === tab.sessionId && message.method === "Page.loadEventFired",
+      "reloading the workspace",
+    );
+    await tab.dt.send("Page.reload", {}, tab.sessionId);
+    await loaded;
+    const ready = await until(tab, `document.querySelector("#highbay-agents-toggle") !== null`);
+    if (ready.timed_out) throw new Error("the workspace did not reopen after reloading");
+  };
+  await reload();
   await openProjectChannel(tab);
   if ((await evaluate(tab, pixels)) !== preferred) throw new Error("reloading lost the chosen dock height");
   await setViewportAndTheme(tab, phone, theme);
@@ -2869,6 +2901,41 @@ async function verifyDockPreference(tab, viewports, theme) {
   await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
   const reset = await until(tab, `${pixels} === ${initial}`);
   if (reset.timed_out) throw new Error("double-click did not reset the dock to its default");
+  // A drag from a short fitted Activity list can save a height with no room
+  // for terminal rows. A terminal opened there takes the terminal minimum,
+  // which the resize control also reports, shows at least the 5 rows it asks
+  // the agent's screen for, and leaves the saved height to Activity.
+  const small = 110;
+  await evaluate(tab, `localStorage.setItem("highbay.agents.dock-height", "${small}"), true`);
+  await reload();
+  await openProjectChannel(tab);
+  await openActivityTerminal(tab);
+  const roomy = `(() => {
+    const dock = document.querySelector("#highbay-agents");
+    const rows = dock.querySelector(".workspace-terminal .xterm-rows");
+    return {
+      height: dock.offsetHeight,
+      minimum: parseFloat(getComputedStyle(dock).getPropertyValue("--dock-terminal-minimum")),
+      reported: Number(document.querySelector(${grip}).getAttribute("aria-valuemin")),
+      rows: rows?.childElementCount ?? 0,
+      output: rows?.textContent.includes("Highbay scripted agent") ?? false,
+      saved: localStorage.getItem("highbay.agents.dock-height"),
+    };
+  })()`;
+  const fits = await until(tab, `(() => {
+    const r = ${roomy};
+    return r.height === r.minimum && r.reported === r.minimum && r.rows >= 5 && r.output && r.saved === "${small}";
+  })()`);
+  if (fits.timed_out) {
+    throw new Error(`a terminal opened at a saved ${small}px dock height lacks room for 5 rows: ${JSON.stringify(await evaluate(tab, roomy))}`);
+  }
+  await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
+  const kept = await until(tab, `${pixels} === ${small} &&
+    localStorage.getItem("highbay.agents.dock-height") === "${small}"`);
+  if (kept.timed_out) throw new Error("returning to Activity lost the saved dock height");
+  await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+  const cleared = await until(tab, `localStorage.getItem("highbay.agents.dock-height") === null`);
+  if (cleared.timed_out) throw new Error("double-click did not clear the saved dock height");
   await closeAgentsDock(tab);
   await setViewportAndTheme(tab, viewports[0], theme);
 }

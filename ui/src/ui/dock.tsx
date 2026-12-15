@@ -26,7 +26,8 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   }
   const style = window.getComputedStyle(dock);
   const normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
-  // Keep the opening height across tabs, card updates, and terminal visits.
+  // Keep the opening height across tabs and card updates. A terminal uses
+  // the chosen or default height instead (dock.css).
   if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
     if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
       const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
