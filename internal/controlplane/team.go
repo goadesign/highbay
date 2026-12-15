@@ -13,8 +13,7 @@ import (
 )
 
 type (
-	// Team is the project server's sole in-memory team owner. Authorization belongs
-	// to the control plane's generated endpoint policy, never these internal calls.
+	// Team owns the project's in-memory team. Generated endpoint policy owns authorization.
 	// BindAssignments installs the owner's read-only assignment reader before the
 	// server listens. Supervise returns nil when either of its owning lifetimes
 	// ends; a non-nil error means unexpected failure and permits a bounded retry.
