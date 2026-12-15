@@ -278,10 +278,11 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	require.Len(t, afterMerged.Unread, 1)
 	assert.Equal(t, "skeptic", afterMerged.Unread[0].Role)
 	project := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	files, _, _, goMod := studioTwoServiceDesign(t)
+	files := studioTwoServiceFiles()
+	goMod, goSum := studioManifests(t)
 	const flow = "design/stories/flows.go"
 	files[flow] = strings.Replace(files[flow], "Alpha recorded item", "Alpha recorded and confirmed item", 1)
-	eval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum}})
+	eval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{"go.mod": goMod, "go.sum": goSum}})
 	require.NoError(t, err)
 	y := confirmStudioChange(t, cp, "y", project, files, goMod, eval.DesignDeps, eval)
 	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{

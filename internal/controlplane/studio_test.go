@@ -66,8 +66,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 
-	authored, _, _, module := studioTwoServiceDesign(t)
-	authored["go.mod"], authored["go.sum"] = module, studioBuildSeed.goSum
+	authored := studioTwoServiceModule(t)
 	seedDraft := func(id, commitment string) string {
 		t.Helper()
 		evaluation := baseStudioSystemEval()
@@ -437,8 +436,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	}
 	evalPartial.Decisions[1].Options[0].NoStructuralChange = true
 	evalPartial.Decisions[1].Options[0].Deltas = []*genhighbay.StudioProposedDelta{}
-	partialSource, _, _, module := studioTwoServiceDesign(t)
-	partialSource["go.mod"], partialSource["go.sum"] = module, studioBuildSeed.goSum
+	partialSource := studioTwoServiceModule(t)
 	op2 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, "22222222222222222222222222222222", "design-v2-partial", evalPartial, partialSource)
 	card2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card1.ChangeID,

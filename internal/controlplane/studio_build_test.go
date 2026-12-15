@@ -42,30 +42,13 @@ import (
 )
 
 type (
-	// sharedStudioBuildSeed caches a tidied minimal multi-service 4-layer Studio
-	// starter module and its evaluated SystemEvaluation so Studio build tests run
-	// real Git + EvaluateSystem + Generate without repeating network/tidy cost.
-	sharedStudioBuildSeed struct {
-		// once guards one-time construction.
+	// studioDesignSeed shares one real evaluation. Each caller gets its own
+	// authored files and dependencies so edits cannot leak into another test.
+	studioDesignSeed struct {
+		// once guards evaluation of this design only.
 		once sync.Once
-		// owner names the first test that initialized the seed.
-		owner string
-		// ready reports whether once.Do completed without aborting early.
-		ready bool
-		// err records any setup failure.
-		err error
-		// entries holds the initial starter repository tree (go.mod, go.sum, eval/go.mod, eval/go.sum).
-		entries []cachedFixtureTreeEntry
-		// goMod and goSum hold the tidied root manifests.
-		goMod, goSum string
-		// twoSvcFiles and twoSvcEval hold a 2-service (alpha, beta) Studio design.
-		twoSvcFiles map[string]string
-		twoSvcEval  *designeval.SystemEvaluation
-		twoSvcDeps  map[string]string
-		// fiveSvcFiles and fiveSvcEval hold a 5-service (s1..s5) Studio design.
-		fiveSvcFiles map[string]string
-		fiveSvcEval  *designeval.SystemEvaluation
-		fiveSvcDeps  map[string]string
+		// result is read-only after evaluation.
+		result *designeval.SystemEvaluation
 	}
 
 	// studioTeamTracker wraps teamServiceFixture to record registered BuildFolders and populate handles.
@@ -79,8 +62,22 @@ type (
 )
 
 var (
-	// studioBuildSeed memoizes the shared multi-service Studio repository and evaluations.
-	studioBuildSeed sharedStudioBuildSeed
+	// studioBuildSeed shares the module manifests across both designs. Tests
+	// that only edit source files need neither a repository nor an evaluation.
+	studioBuildSeed struct {
+		// module guards the single run of go mod tidy.
+		module sync.Once
+		// goMod and goSum pin every import shared by the two designs.
+		goMod, goSum string
+		// starter holds the committed repository, including its eval module.
+		starter cachedFixtureTree
+		// two and five are evaluated independently by their build tests.
+		two, five studioDesignSeed
+		// cacheOnce creates a cache only when the runner supplies none.
+		cacheOnce sync.Once
+		// privateCache belongs to this test binary and is removed by TestMain.
+		privateCache string
+	}
 )
 
 // TestStudioBuildCombinesProjectAndDesignChecksums builds an agreement whose
@@ -982,26 +979,24 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	assert.Equal(t, testsCommit, nextPlan.Plan.SuiteCommit)
 }
 
-// initStudioBuildSeed prepares the shared minimal multi-service Studio module once.
-func initStudioBuildSeed(t *testing.T) {
+// studioTwoServiceFiles creates fresh editable sources without running Go or Git.
+func studioTwoServiceFiles() map[string]string {
+	return buildMinimalStudioDesign([]string{"alpha", "beta"})
+}
+
+// studioTwoServiceModule adds the manifests required to save a complete draft.
+func studioTwoServiceModule(t *testing.T) map[string]string {
 	t.Helper()
-	studioBuildSeed.once.Do(func() {
-		studioBuildSeed.owner = t.Name()
-		tmpDir, err := os.MkdirTemp("", "highbay-studio-build-seed-*")
-		if err != nil {
-			studioBuildSeed.err = err
-			return
-		}
-		defer func() {
-			if rmErr := os.RemoveAll(tmpDir); rmErr != nil && studioBuildSeed.err == nil {
-				studioBuildSeed.err = rmErr
-			}
-		}()
+	files := studioTwoServiceFiles()
+	files["go.mod"], files["go.sum"] = studioManifests(t)
+	return files
+}
 
-		twoFiles := buildMinimalStudioDesign([]string{"alpha", "beta"})
-		fiveFiles := buildMinimalStudioDesign([]string{"s1", "s2", "s3", "s4", "s5"})
-
-		modInput := maps.Clone(fiveFiles)
+// studioManifests tidies the common imports once for both service counts.
+func studioManifests(t *testing.T) (string, string) {
+	t.Helper()
+	studioBuildSeed.module.Do(func() {
+		modInput := studioTwoServiceFiles()
 		modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.24\n\nrequire (\n" +
 			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
 			"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
@@ -1012,7 +1007,18 @@ func initStudioBuildSeed(t *testing.T) {
 		tidied := testmodule.Tidy(t, modInput)
 		studioBuildSeed.goMod = tidied["go.mod"]
 		studioBuildSeed.goSum = tidied["go.sum"]
+	})
+	require.NotEmpty(t, studioBuildSeed.goMod, "Studio module setup failed")
+	return studioBuildSeed.goMod, studioBuildSeed.goSum
+}
 
+// studioStarterTree commits both modules once for tests that open a real workspace.
+func studioStarterTree(t *testing.T) []cachedFixtureTreeEntry {
+	t.Helper()
+	starter := &studioBuildSeed.starter
+	starter.once.Do(func() {
+		starter.owner = t.Name()
+		goMod, goSum := studioManifests(t)
 		evalGoMod := "module example.com/studiobuild/eval\n\ngo 1.24\n\nrequire (\n" +
 			"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
 			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
@@ -1024,57 +1030,23 @@ func initStudioBuildSeed(t *testing.T) {
 		})
 
 		starterFiles := map[string]string{
-			"go.mod":                studioBuildSeed.goMod,
-			"go.sum":                studioBuildSeed.goSum,
+			"go.mod":                goMod,
+			"go.sum":                goSum,
 			"eval/go.mod":           evalTidied["go.mod"],
 			"eval/go.sum":           evalTidied["go.sum"],
 			"eval/design/design.go": "package design\n",
 		}
-		for rel, content := range starterFiles {
-			full := filepath.Join(tmpDir, filepath.FromSlash(rel))
-			if mkErr := os.MkdirAll(filepath.Dir(full), 0o700); mkErr != nil {
-				studioBuildSeed.err = mkErr
-				return
-			}
-			if wErr := os.WriteFile(full, []byte(content), 0o600); wErr != nil {
-				studioBuildSeed.err = wErr
-				return
-			}
-		}
+		tmpDir := t.TempDir()
+		writeWorkspaceFiles(t, tmpDir, starterFiles)
 		productionBuildGit(t, tmpDir, "init", "-b", "main")
 		productionBuildGit(t, tmpDir, "add", ".")
 		productionBuildGit(t, tmpDir, "commit", "-m", "Initial starter layout")
-		studioBuildSeed.entries, studioBuildSeed.err = snapshotFixtureTree(tmpDir)
-		if studioBuildSeed.err != nil {
-			return
-		}
-
-		cacheDir := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
-		if cacheDir == "" {
-			cacheDir = filepath.Join(tmpDir, "cache")
-		}
-		ev, evErr := designeval.NewEvaluatorWithCache(tmpDir, cacheDir)
-		if evErr != nil {
-			studioBuildSeed.err = evErr
-			return
-		}
-		manifests := map[string]string{"go.mod": studioBuildSeed.goMod, "go.sum": studioBuildSeed.goSum}
-		studioBuildSeed.twoSvcFiles = twoFiles
-		studioBuildSeed.twoSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: manifests})
-		if studioBuildSeed.err != nil {
-			return
-		}
-		studioBuildSeed.twoSvcDeps = maps.Clone(studioBuildSeed.twoSvcEval.DesignDeps)
-		studioBuildSeed.fiveSvcFiles = fiveFiles
-		studioBuildSeed.fiveSvcEval, studioBuildSeed.err = ev.EvaluateSystem(context.Background(), designeval.SystemSnapshot{Authored: fiveFiles, Manifests: manifests})
-		if studioBuildSeed.err != nil {
-			return
-		}
-		studioBuildSeed.fiveSvcDeps = maps.Clone(studioBuildSeed.fiveSvcEval.DesignDeps)
-		studioBuildSeed.ready = true
+		starter.entries, starter.err = snapshotFixtureTree(tmpDir)
+		starter.ready = starter.err == nil
 	})
-	require.NoError(t, studioBuildSeed.err)
-	require.Truef(t, studioBuildSeed.ready, "studio build seed setup failed in %s", studioBuildSeed.owner)
+	require.NoError(t, starter.err)
+	require.Truef(t, starter.ready, "Studio starter setup failed in %s", starter.owner)
+	return starter.entries
 }
 
 // buildMinimalStudioDesign builds a complete, valid 4-layer Studio file map for services.
@@ -1186,18 +1158,24 @@ var _ = Story("Core Flow", func() {
 	return files
 }
 
-// studioTwoServiceDesign returns cloned 2-service Studio seed artifacts.
-func studioTwoServiceDesign(t *testing.T) (map[string]string, *designeval.SystemEvaluation, map[string]string, string) {
+// studioTwoServiceDesign prepares the sequential Builder's contracts.
+func studioTwoServiceDesign(t *testing.T) (
+	map[string]string, *designeval.SystemEvaluation, map[string]string, string,
+) {
 	t.Helper()
-	initStudioBuildSeed(t)
-	return maps.Clone(studioBuildSeed.twoSvcFiles), studioBuildSeed.twoSvcEval, maps.Clone(studioBuildSeed.twoSvcDeps), studioBuildSeed.goMod
+	files := studioTwoServiceFiles()
+	evaluation := studioBuildSeed.two.evaluate(t, files)
+	return files, evaluation, maps.Clone(evaluation.DesignDeps), studioBuildSeed.goMod
 }
 
-// studioFiveServiceDesign returns cloned 5-service Studio seed artifacts.
-func studioFiveServiceDesign(t *testing.T) (map[string]string, *designeval.SystemEvaluation, map[string]string, string) {
+// studioFiveServiceDesign prepares the parallel Builders' contracts.
+func studioFiveServiceDesign(t *testing.T) (
+	map[string]string, *designeval.SystemEvaluation, map[string]string, string,
+) {
 	t.Helper()
-	initStudioBuildSeed(t)
-	return maps.Clone(studioBuildSeed.fiveSvcFiles), studioBuildSeed.fiveSvcEval, maps.Clone(studioBuildSeed.fiveSvcDeps), studioBuildSeed.goMod
+	files := buildMinimalStudioDesign([]string{"s1", "s2", "s3", "s4", "s5"})
+	evaluation := studioBuildSeed.five.evaluate(t, files)
+	return files, evaluation, maps.Clone(evaluation.DesignDeps), studioBuildSeed.goMod
 }
 
 // newStudioBuildHarness creates a fresh Git workspace and ControlPlane for Studio build tests.
@@ -1205,10 +1183,9 @@ func newStudioBuildHarness(
 	t *testing.T, configure ...func(*Options),
 ) (string, *studioTeamTracker, *ControlPlane) {
 	t.Helper()
-	initStudioBuildSeed(t)
 	baseDir := realTempDir(t)
 	repo := filepath.Join(baseDir, "repo")
-	require.NoError(t, materializeFixtureTree(repo, studioBuildSeed.entries))
+	require.NoError(t, materializeFixtureTree(repo, studioStarterTree(t)))
 	// Configure neutral local Git author so testwriter.CheckIdentity succeeds.
 	productionBuildGit(t, repo, "config", "user.name", "Responder")
 	productionBuildGit(t, repo, "config", "user.email", studioOwner)
@@ -1438,4 +1415,35 @@ func (d *fakeDockerDaemon) lastTestArgs() []string {
 		}
 	}
 	return nil
+}
+
+// evaluate runs the real compiler once per design. Without a runner-provided
+// cache, TestMain owns the temporary compiler files across both evaluations.
+func (seed *studioDesignSeed) evaluate(
+	t *testing.T, files map[string]string,
+) *designeval.SystemEvaluation {
+	t.Helper()
+	seed.once.Do(func() {
+		goMod, goSum := studioManifests(t)
+		cacheDir := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+		if cacheDir == "" {
+			studioBuildSeed.cacheOnce.Do(func() {
+				dir, err := os.MkdirTemp("", "highbay-studio-build-cache-*")
+				require.NoError(t, err)
+				studioBuildSeed.privateCache = dir
+			})
+			cacheDir = studioBuildSeed.privateCache
+		}
+		ev, err := designeval.NewEvaluatorWithCache(t.TempDir(), cacheDir)
+		require.NoError(t, err)
+		defer func() { assert.NoError(t, ev.Close()) }()
+		result, err := ev.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
+			Authored:  files,
+			Manifests: map[string]string{"go.mod": goMod, "go.sum": goSum},
+		})
+		require.NoError(t, err)
+		seed.result = result
+	})
+	require.NotNil(t, seed.result, "Studio design evaluation failed")
+	return seed.result
 }

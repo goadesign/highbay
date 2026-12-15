@@ -99,7 +99,15 @@ func TestMain(m *testing.M) {
 	if len(os.Args) >= 2 && os.Args[1] == "--live" {
 		os.Exit(serveFakeTarget())
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	// Only the package owns this directory. A caller-supplied cache outlives the tests.
+	if dir := studioBuildSeed.privateCache; dir != "" {
+		if err := os.RemoveAll(dir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	os.Exit(code)
 }
 
 // ListPrompts reports the editable prompt registered by this fake target.

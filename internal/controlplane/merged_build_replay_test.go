@@ -85,7 +85,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			updated, err := cp.UpdateDraft(agreedGuide)
 			require.NoError(t, err)
 			require.Empty(t, updated.ToCorrect)
-			files, _, _, _ := studioTwoServiceDesign(t)
+			files := studioTwoServiceFiles()
 			const flow = "design/stories/flows.go"
 			const service = "services/alpha/design/design.go"
 			require.Contains(t, files[flow], "Alpha recorded item")
