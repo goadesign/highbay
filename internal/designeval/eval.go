@@ -816,8 +816,9 @@ func resolveToolchainEnv(ctx context.Context) (toolchainEnv, error) {
 }
 
 // evaluatorGoMod returns the go.mod Highbay was built from (highbay.GoMod), which
-// supplies the generator versions a target that does not require them is
-// evaluated with. It is compiled into the binary, so the result is the same
+// supplies the goa version a target that does not require goa is evaluated
+// with, and the version a dependency update moves a module below Highbay's
+// minimum to. It is compiled into the binary, so the result is the same
 // whatever directory highbay runs in.
 func evaluatorGoMod() (*modfile.File, error) {
 	mod, err := modfile.Parse("go.mod", []byte(highbay.GoMod()), nil)

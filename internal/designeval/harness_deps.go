@@ -3,8 +3,9 @@
 // This file is never compiled into Highbay. It imports the generator packages
 // the evaluator program (harnessMainHead) imports, so go mod tidy keeps their
 // modules in Highbay's go.mod: evaluatorGoMod reads those requirements, from
-// the go.mod compiled into Highbay (highbay.GoMod), as the versions a design that
-// does not require a generator module is evaluated with.
+// the go.mod compiled into Highbay (highbay.GoMod), as the goa version a design
+// that does not require goa is evaluated with and as the versions a dependency
+// update targets.
 package designeval
 
 import (

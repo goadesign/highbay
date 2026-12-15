@@ -14,9 +14,11 @@ func mustJSON(v any) string {
 	return string(raw)
 }
 
-func schemaJSON(api *goaexpr.APIExpr, att *goaexpr.AttributeExpr, id string) string {
+// describeSchema reports the declaration that failed and ends the evaluator
+// before it can publish a design with a missing contract.
+func describeSchema(api *goaexpr.APIExpr, att *goaexpr.AttributeExpr, id string) schemaDecl {
 	if att == nil || att.Type == nil || att.Type == goaexpr.Empty {
-		return "{\"type\":\"null\"}"
+		return schemaDecl{Schema: json.RawMessage("{\"type\":\"null\"}")}
 	}
 	if api == nil {
 		api = &goaexpr.APIExpr{Name: "api", RandomizerFactory: goaexpr.NewDeterministicRandomizerFactory()}
@@ -26,13 +28,10 @@ func schemaJSON(api *goaexpr.APIExpr, att *goaexpr.AttributeExpr, id string) str
 	identity := goaexpr.UserTypeExampleIdentity(&goaexpr.UserTypeExpr{TypeName: id, AttributeExpr: att})
 	raw, err := jsonschema.Build(api, att, identity)
 	if err != nil {
-		panic(err)
+		fmt.Fprintf(os.Stderr, "Cannot build the JSON schema for %q: %v\n", id, err)
+		os.Exit(1)
 	}
-	return string(raw)
-}
-
-func describeSchema(api *goaexpr.APIExpr, att *goaexpr.AttributeExpr, id string) schemaDecl {
-	return schemaDecl{Schema: json.RawMessage(schemaJSON(api, att, id))}
+	return schemaDecl{Schema: raw}
 }
 
 func buildAgentPolicy(agID string, rp *agentexpr.RunPolicyExpr) agentPolicy {

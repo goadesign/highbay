@@ -186,3 +186,10 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 	require.NoError(t, err)
 	assert.NotContains(t, string(editedGoMod), "fake-goa")
 }
+
+// TestTestModulesUseTheEvaluatorsMinimumGoaAI keeps the goa-ai release that
+// the cache primer and test fixtures use for a design without goa-ai equal to
+// the release the evaluator builds such a design with.
+func TestTestModulesUseTheEvaluatorsMinimumGoaAI(t *testing.T) {
+	assert.Equal(t, minimumGoaAIVersion, testmodule.MinimumGoaAIVersion)
+}

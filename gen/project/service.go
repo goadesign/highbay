@@ -4905,31 +4905,31 @@ func checkApplyUpdateResultValue(in *ApplyUpdateResult) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkApplyUpdateResultApplyUpdateResultValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkApplyUpdateResultApplyUpdateResultValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkApplyUpdateResultApplyUpdateResultValue checks one generated value on the active path.
-func checkApplyUpdateResultApplyUpdateResultValue(in *ApplyUpdateResult, field string, active map[any]bool) error {
+// checkApplyUpdateResultApplyUpdateResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkApplyUpdateResultApplyUpdateResultValue(in *ApplyUpdateResult, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Status)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+			return generatedJSONChildPath("", "status", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Version)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "version", false))
+			return generatedJSONChildPath("", "version", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkBrowserSessionValue checks text and cycles before conversion.
@@ -4938,37 +4938,37 @@ func checkBrowserSessionValue(in *BrowserSession) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkBrowserSessionBrowserSessionValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkBrowserSessionBrowserSessionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkBrowserSessionBrowserSessionValue checks one generated value on the active path.
-func checkBrowserSessionBrowserSessionValue(in *BrowserSession, field string, active map[any]bool) error {
+// checkBrowserSessionBrowserSessionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBrowserSessionBrowserSessionValue(in *BrowserSession, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Session)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "session", false))
+			return generatedJSONChildPath("", "session", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ProjectName)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "project_name", false))
+			return generatedJSONChildPath("", "project_name", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Version)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "version", false))
+			return generatedJSONChildPath("", "version", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.UIBuild)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "ui_build", false))
+			return generatedJSONChildPath("", "ui_build", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkManagedAgentLaunchValue checks text and cycles before conversion.
@@ -4977,38 +4977,38 @@ func checkManagedAgentLaunchValue(in *ManagedAgentLaunch) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkManagedAgentLaunchManagedAgentLaunchValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkManagedAgentLaunchManagedAgentLaunchValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkManagedAgentLaunchManagedAgentLaunchValue checks one generated value on the active path.
-func checkManagedAgentLaunchManagedAgentLaunchValue(in *ManagedAgentLaunch, field string, active map[any]bool) error {
+// checkManagedAgentLaunchManagedAgentLaunchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkManagedAgentLaunchManagedAgentLaunchValue(in *ManagedAgentLaunch, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Client)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "client", false))
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.Model != nil {
 			if !utf8.ValidString(string(*in.Model)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "model", false))
+				return generatedJSONChildPath("", "model", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.Thinking != nil {
 			if !utf8.ValidString(string(*in.Thinking)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "thinking", false))
+				return generatedJSONChildPath("", "thinking", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkProgressMilestoneValue checks text and cycles before conversion.
@@ -5017,39 +5017,39 @@ func checkProgressMilestoneValue(in *ProgressMilestone) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProgressMilestoneProgressMilestoneValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProgressMilestoneProgressMilestoneValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkProgressMilestoneProgressMilestoneValue checks one generated value on the active path.
-func checkProgressMilestoneProgressMilestoneValue(in *ProgressMilestone, field string, active map[any]bool) error {
+// checkProgressMilestoneProgressMilestoneValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProgressMilestoneProgressMilestoneValue(in *ProgressMilestone, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Kind)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
+			return generatedJSONChildPath("", "kind", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Title)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
+			return generatedJSONChildPath("", "title", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Status)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+			return generatedJSONChildPath("", "status", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.Detail != nil {
 			if !utf8.ValidString(string(*in.Detail)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "detail", false))
+				return generatedJSONChildPath("", "detail", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkProgressStepValue checks text and cycles before conversion.
@@ -5058,36 +5058,36 @@ func checkProgressStepValue(in *ProgressStep) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProgressStepProgressStepValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProgressStepProgressStepValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkProgressStepProgressStepValue checks one generated value on the active path.
-func checkProgressStepProgressStepValue(in *ProgressStep, field string, active map[any]bool) error {
+// checkProgressStepProgressStepValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProgressStepProgressStepValue(in *ProgressStep, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Title)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
+			return generatedJSONChildPath("", "title", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Status)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+			return generatedJSONChildPath("", "status", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.Detail != nil {
 			if !utf8.ValidString(string(*in.Detail)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "detail", false))
+				return generatedJSONChildPath("", "detail", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkProjectIdentityValue checks text and cycles before conversion.
@@ -5096,40 +5096,40 @@ func checkProjectIdentityValue(in *ProjectIdentity) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProjectIdentityProjectIdentityValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProjectIdentityProjectIdentityValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkProjectIdentityProjectIdentityValue checks one generated value on the active path.
-func checkProjectIdentityProjectIdentityValue(in *ProjectIdentity, field string, active map[any]bool) error {
+// checkProjectIdentityProjectIdentityValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectIdentityProjectIdentityValue(in *ProjectIdentity, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.ProjectID)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "project_id", false))
+			return generatedJSONChildPath("", "project_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Directory)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "directory", false))
+			return generatedJSONChildPath("", "directory", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Owner)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "owner", false))
+			return generatedJSONChildPath("", "owner", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Build)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "build", false))
+			return generatedJSONChildPath("", "build", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Version)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "version", false))
+			return generatedJSONChildPath("", "version", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkProjectStatusValue checks text and cycles before conversion.
@@ -5138,213 +5138,213 @@ func checkProjectStatusValue(in *ProjectStatus) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProjectStatusProjectStatusValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProjectStatusProjectStatusValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkProjectStatusProjectStatusValue checks one generated value on the active path.
-func checkProjectStatusProjectStatusValue(in *ProjectStatus, field string, active map[any]bool) error {
+// checkProjectStatusProjectStatusValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectStatusProjectStatusValue(in *ProjectStatus, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.ProjectName)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "project_name", false))
+			return generatedJSONChildPath("", "project_name", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Directory)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "directory", false))
+			return generatedJSONChildPath("", "directory", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Team)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "team", false))
+			return generatedJSONChildPath("", "team", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Stage)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "stage", false))
+			return generatedJSONChildPath("", "stage", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ChangeID)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ChangeTitle)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_title", false))
+			return generatedJSONChildPath("", "change_title", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Attention)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attention", false))
+			return generatedJSONChildPath("", "attention", false), fmt.Errorf("invalid UTF-8")
 		}
 		for index1, item1 := range in.Roles {
 			_ = index1
 			_ = item1
-			if err := checkProjectStatusRoleStatusValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "roles", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
+			if suffix, err := checkProjectStatusRoleStatusValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "roles", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
 	}
-	return nil
+	return "", nil
 }
 
-// checkProjectStatusRoleStatusValue checks one generated value on the active path.
-func checkProjectStatusRoleStatusValue(in *RoleStatus, field string, active map[any]bool) error {
+// checkProjectStatusRoleStatusValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectStatusRoleStatusValue(in *RoleStatus, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Role)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
+			return generatedJSONChildPath("", "role", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.ServiceKey != nil {
 			if !utf8.ValidString(string(*in.ServiceKey)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if !utf8.ValidString(string(in.Handle)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "handle", false))
+			return generatedJSONChildPath("", "handle", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.State)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
+			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.StateSince != nil {
 			if !utf8.ValidString(string(*in.StateSince)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state_since", false))
+				return generatedJSONChildPath("", "state_since", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if !utf8.ValidString(string(in.Attention)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attention", false))
+			return generatedJSONChildPath("", "attention", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Assignment)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "assignment", false))
+			return generatedJSONChildPath("", "assignment", false), fmt.Errorf("invalid UTF-8")
 		}
-		if err := checkProjectStatusRoleAgentChoiceValue(in.Choice, generatedJSONChildPath(field, "choice", false), active); err != nil {
-			return err
+		if suffix, err := checkProjectStatusRoleAgentChoiceValue(in.Choice, active); err != nil {
+			return generatedJSONChildPath("", "choice", false) + suffix, err
 		}
 		if in.AttachedClient != nil {
 			if !utf8.ValidString(string(*in.AttachedClient)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attached_client", false))
+				return generatedJSONChildPath("", "attached_client", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
-		if err := checkManagedAgentLaunchManagedAgentLaunchValue(in.Launched, generatedJSONChildPath(field, "launched", false), active); err != nil {
-			return err
+		if suffix, err := checkManagedAgentLaunchManagedAgentLaunchValue(in.Launched, active); err != nil {
+			return generatedJSONChildPath("", "launched", false) + suffix, err
 		}
 		if in.ActiveChangeID != nil {
 			if !utf8.ValidString(string(*in.ActiveChangeID)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "active_change_id", false))
+				return generatedJSONChildPath("", "active_change_id", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.Activity != nil {
 			if !utf8.ValidString(string(*in.Activity)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "activity", false))
+				return generatedJSONChildPath("", "activity", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.ActivitySince != nil {
 			if !utf8.ValidString(string(*in.ActivitySince)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "activity_since", false))
+				return generatedJSONChildPath("", "activity_since", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.ObservedActivity != nil {
 			if !utf8.ValidString(string(*in.ObservedActivity)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "observed_activity", false))
+				return generatedJSONChildPath("", "observed_activity", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
-		if err := checkProjectStatusTeamRoleProgressValue(in.Progress, generatedJSONChildPath(field, "progress", false), active); err != nil {
-			return err
+		if suffix, err := checkProjectStatusTeamRoleProgressValue(in.Progress, active); err != nil {
+			return generatedJSONChildPath("", "progress", false) + suffix, err
 		}
 		for index1, item1 := range in.Milestones {
 			_ = index1
 			_ = item1
-			if err := checkProgressMilestoneProgressMilestoneValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "milestones", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
+			if suffix, err := checkProgressMilestoneProgressMilestoneValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "milestones", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
 	}
-	return nil
+	return "", nil
 }
 
-// checkProjectStatusRoleAgentChoiceValue checks one generated value on the active path.
-func checkProjectStatusRoleAgentChoiceValue(in *RoleAgentChoice, field string, active map[any]bool) error {
+// checkProjectStatusRoleAgentChoiceValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectStatusRoleAgentChoiceValue(in *RoleAgentChoice, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Client)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "client", false))
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Program)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "program", false))
+			return generatedJSONChildPath("", "program", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.Model != nil {
 			if !utf8.ValidString(string(*in.Model)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "model", false))
+				return generatedJSONChildPath("", "model", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.Thinking != nil {
 			if !utf8.ValidString(string(*in.Thinking)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "thinking", false))
+				return generatedJSONChildPath("", "thinking", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}
-	return nil
+	return "", nil
 }
 
-// checkProjectStatusTeamRoleProgressValue checks one generated value on the active path.
-func checkProjectStatusTeamRoleProgressValue(in *TeamRoleProgress, field string, active map[any]bool) error {
+// checkProjectStatusTeamRoleProgressValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectStatusTeamRoleProgressValue(in *TeamRoleProgress, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if in.ChangeID != nil {
 			if !utf8.ValidString(string(*in.ChangeID)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+				return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if !utf8.ValidString(string(in.Stage)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "stage", false))
+			return generatedJSONChildPath("", "stage", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Headline)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "headline", false))
+			return generatedJSONChildPath("", "headline", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.NextStep != nil {
 			if !utf8.ValidString(string(*in.NextStep)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "next_step", false))
+				return generatedJSONChildPath("", "next_step", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		for index1, item1 := range in.Steps {
 			_ = index1
 			_ = item1
-			if err := checkProgressStepProgressStepValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "steps", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
+			if suffix, err := checkProgressStepProgressStepValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "steps", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
 		for index1, item1 := range in.Milestones {
 			_ = index1
 			_ = item1
-			if err := checkProgressMilestoneProgressMilestoneValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "milestones", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
+			if suffix, err := checkProgressMilestoneProgressMilestoneValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "milestones", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
 		if !utf8.ValidString(string(in.UpdatedAt)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "updated_at", false))
+			return generatedJSONChildPath("", "updated_at", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkProjectTeamValue checks text and cycles before conversion.
@@ -5353,64 +5353,64 @@ func checkProjectTeamValue(in *ProjectTeam) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProjectTeamProjectTeamValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProjectTeamProjectTeamValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkProjectTeamProjectTeamValue checks one generated value on the active path.
-func checkProjectTeamProjectTeamValue(in *ProjectTeam, field string, active map[any]bool) error {
+// checkProjectTeamProjectTeamValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectTeamProjectTeamValue(in *ProjectTeam, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Team)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "team", false))
+			return generatedJSONChildPath("", "team", false), fmt.Errorf("invalid UTF-8")
 		}
 		for index1, item1 := range in.Roles {
 			_ = index1
 			_ = item1
-			if err := checkProjectTeamProjectTeamRoleValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "roles", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
+			if suffix, err := checkProjectTeamProjectTeamRoleValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "roles", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
 		if !utf8.ValidString(string(in.Step)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step", false))
+			return generatedJSONChildPath("", "step", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
-// checkProjectTeamProjectTeamRoleValue checks one generated value on the active path.
-func checkProjectTeamProjectTeamRoleValue(in *ProjectTeamRole, field string, active map[any]bool) error {
+// checkProjectTeamProjectTeamRoleValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkProjectTeamProjectTeamRoleValue(in *ProjectTeamRole, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Role)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
+			return generatedJSONChildPath("", "role", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.ServiceKey != nil {
 			if !utf8.ValidString(string(*in.ServiceKey)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if !utf8.ValidString(string(in.Handle)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "handle", false))
+			return generatedJSONChildPath("", "handle", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkProjectTeamRoleValue checks text and cycles before conversion.
@@ -5419,8 +5419,8 @@ func checkProjectTeamRoleValue(in *ProjectTeamRole) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProjectTeamProjectTeamRoleValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProjectTeamProjectTeamRoleValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
@@ -5431,8 +5431,8 @@ func checkRoleAgentChoiceValue(in *RoleAgentChoice) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProjectStatusRoleAgentChoiceValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProjectStatusRoleAgentChoiceValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
@@ -5443,8 +5443,8 @@ func checkRoleStatusValue(in *RoleStatus) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProjectStatusRoleStatusValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProjectStatusRoleStatusValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
@@ -5455,8 +5455,8 @@ func checkTeamRoleProgressValue(in *TeamRoleProgress) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkProjectStatusTeamRoleProgressValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkProjectStatusTeamRoleProgressValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
@@ -5467,31 +5467,31 @@ func checkTeamUnavailableValue(in *TeamUnavailable) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkTeamUnavailableTeamUnavailableValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkTeamUnavailableTeamUnavailableValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkTeamUnavailableTeamUnavailableValue checks one generated value on the active path.
-func checkTeamUnavailableTeamUnavailableValue(in *TeamUnavailable, field string, active map[any]bool) error {
+// checkTeamUnavailableTeamUnavailableValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkTeamUnavailableTeamUnavailableValue(in *TeamUnavailable, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Name)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Cause)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "cause", false))
+			return generatedJSONChildPath("", "cause", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkUpdateStatusResultValue checks text and cycles before conversion.
@@ -5500,39 +5500,39 @@ func checkUpdateStatusResultValue(in *UpdateStatusResult) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkUpdateStatusResultUpdateStatusResultValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkUpdateStatusResultUpdateStatusResultValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkUpdateStatusResultUpdateStatusResultValue checks one generated value on the active path.
-func checkUpdateStatusResultUpdateStatusResultValue(in *UpdateStatusResult, field string, active map[any]bool) error {
+// checkUpdateStatusResultUpdateStatusResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkUpdateStatusResultUpdateStatusResultValue(in *UpdateStatusResult, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.CurrentVersion)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "current_version", false))
+			return generatedJSONChildPath("", "current_version", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.LatestVersion)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "latest_version", false))
+			return generatedJSONChildPath("", "latest_version", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ReleaseURL)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "release_url", false))
+			return generatedJSONChildPath("", "release_url", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.ManualCommand != nil {
 			if !utf8.ValidString(string(*in.ManualCommand)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "manual_command", false))
+				return generatedJSONChildPath("", "manual_command", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // checkUpgradeStopRefusalValue checks text and cycles before conversion.
@@ -5541,29 +5541,29 @@ func checkUpgradeStopRefusalValue(in *UpgradeStopRefusal) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkUpgradeStopRefusalUpgradeStopRefusalValue(in, "$", active); err != nil {
-		return err
+	if suffix, err := checkUpgradeStopRefusalUpgradeStopRefusalValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkUpgradeStopRefusalUpgradeStopRefusalValue checks one generated value on the active path.
-func checkUpgradeStopRefusalUpgradeStopRefusalValue(in *UpgradeStopRefusal, field string, active map[any]bool) error {
+// checkUpgradeStopRefusalUpgradeStopRefusalValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkUpgradeStopRefusalUpgradeStopRefusalValue(in *UpgradeStopRefusal, active map[any]bool) (string, error) {
 	if in == nil {
-		return nil
+		return "", nil
 	}
 	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
+		return "", fmt.Errorf("cyclic Go value")
 	}
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
 		if !utf8.ValidString(string(in.Name)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Cause)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "cause", false))
+			return generatedJSONChildPath("", "cause", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
-	return nil
+	return "", nil
 }
