@@ -9,13 +9,13 @@ var ProjectIdentity = Type("ProjectIdentity", func() {
 	Attribute("project_id", String, "Stable private project identifier.")
 	Attribute("directory", String, "Physical project folder.")
 	Attribute("owner", String, "Immutable operating-system account identity.")
-	Attribute("build", String, "SHA-256 of the highbay executable the server started from, read when it started; it tells any two builds apart, including two local builds of one commit. The CLI attaches only to its own build. Servers built before this field omit it, and highbay stop must still reach them, so it is not required.", func() {
+	Attribute("build", String, "SHA-256 of the highbay executable the server started from, read at startup. The CLI compares it to its own build before attaching.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
-	Attribute("version", String, "Version reported by the running highbay executable (for example v0.5.0 or (devel)). Servers built before this field omit it so highbay stop and highbay update can still reach them.", func() {
+	Attribute("version", String, "Version reported by the running highbay executable, for example v0.5.0 or (devel).", func() {
 		MinLength(1)
 	})
-	Required("project_id", "directory", "owner")
+	Required("project_id", "directory", "owner", "build", "version")
 })
 
 // ProjectTeamRole is the observed state of one server-owned role.
@@ -48,7 +48,7 @@ var ProjectStatus = Type("ProjectStatus", func() {
 	Attribute("change_id", String, "Current change identifier, empty when none exists.")
 	Attribute("change_title", String, "Current change title, empty when none exists.")
 	Attribute("attention", String, "Action currently needed, empty when none.")
-	Attribute("roles", ArrayOf(RoleStatus), "Observed role states readable from older project servers, without terminal addresses or credentials.")
+	Attribute("roles", ArrayOf(RoleStatus), "Observed role states without terminal addresses or credentials.")
 	Required("project_name", "directory", "team", "stage", "change_id", "change_title", "attention", "roles")
 })
 

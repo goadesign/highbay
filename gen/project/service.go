@@ -209,15 +209,12 @@ type ProjectIdentity struct {
 	Directory string
 	// Immutable operating-system account identity.
 	Owner string
-	// SHA-256 of the highbay executable the server started from, read when it
-	// started; it tells any two builds apart, including two local builds of one
-	// commit. The CLI attaches only to its own build. Servers built before this
-	// field omit it, and highbay stop must still reach them, so it is not required.
-	Build *string
-	// Version reported by the running highbay executable (for example v0.5.0 or
-	// (devel)). Servers built before this field omit it so highbay stop and
-	// highbay update can still reach them.
-	Version *string
+	// SHA-256 of the highbay executable the server started from, read at startup.
+	// The CLI compares it to its own build before attaching.
+	Build string
+	// Version reported by the running highbay executable, for example v0.5.0 or
+	// (devel).
+	Version string
 }
 
 // ProjectStatus is the result type of the project service status method.
@@ -236,8 +233,7 @@ type ProjectStatus struct {
 	ChangeTitle string
 	// Action currently needed, empty when none.
 	Attention string
-	// Observed role states readable from older project servers, without terminal
-	// addresses or credentials.
+	// Observed role states without terminal addresses or credentials.
 	Roles []*RoleStatus
 }
 
@@ -723,15 +719,12 @@ type jsonProjectIdentityTransport struct {
 	Directory *string `json:"directory"`
 	// Immutable operating-system account identity.
 	Owner *string `json:"owner"`
-	// SHA-256 of the highbay executable the server started from, read when it
-	// started; it tells any two builds apart, including two local builds of one
-	// commit. The CLI attaches only to its own build. Servers built before this
-	// field omit it, and highbay stop must still reach them, so it is not required.
-	Build *string `json:"build,omitempty"`
-	// Version reported by the running highbay executable (for example v0.5.0 or
-	// (devel)). Servers built before this field omit it so highbay stop and
-	// highbay update can still reach them.
-	Version *string `json:"version,omitempty"`
+	// SHA-256 of the highbay executable the server started from, read at startup.
+	// The CLI compares it to its own build before attaching.
+	Build *string `json:"build"`
+	// Version reported by the running highbay executable, for example v0.5.0 or
+	// (devel).
+	Version *string `json:"version"`
 }
 
 // validatejsonProjectIdentityTransport checks decoded JSON before it becomes a service value.
@@ -747,6 +740,12 @@ func validatejsonProjectIdentityTransport(value *jsonProjectIdentityTransport) (
 	}
 	if value.Owner == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("owner", "body"))
+	}
+	if value.Build == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
+	}
+	if value.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
 	if value.Build != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.build", *value.Build, "^[0-9a-f]{64}$"))
@@ -775,8 +774,7 @@ type jsonProjectStatusTransport struct {
 	ChangeTitle *string `json:"change_title"`
 	// Action currently needed, empty when none.
 	Attention *string `json:"attention"`
-	// Observed role states readable from older project servers, without terminal
-	// addresses or credentials.
+	// Observed role states without terminal addresses or credentials.
 	Roles []*jsonRoleStatusTransport `json:"roles"`
 }
 
@@ -1437,13 +1435,9 @@ func validateProgressStepOriginal(value *ProgressStep) (err error) {
 
 // validateProjectIdentityOriginal checks the original typed value before JSON conversion.
 func validateProjectIdentityOriginal(value *ProjectIdentity) (err error) {
-	if value.Build != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("value.build", *value.Build, "^[0-9a-f]{64}$"))
-	}
-	if value.Version != nil {
-		if utf8.RuneCountInString(*value.Version) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("value.version", *value.Version, utf8.RuneCountInString(*value.Version), 1, true))
-		}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.build", value.Build, "^[0-9a-f]{64}$"))
+	if utf8.RuneCountInString(value.Version) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.version", value.Version, utf8.RuneCountInString(value.Version), 1, true))
 	}
 	return err
 }
@@ -2123,8 +2117,8 @@ func EncodeProjectIdentity(in *ProjectIdentity) ([]byte, error) {
 			ProjectID: &in.ProjectID,
 			Directory: &in.Directory,
 			Owner:     &in.Owner,
-			Build:     in.Build,
-			Version:   in.Version,
+			Build:     &in.Build,
+			Version:   &in.Version,
 		}
 	}
 	if err := validatejsonProjectIdentityTransport(body); err != nil {
@@ -2158,8 +2152,8 @@ func ValidateProjectIdentityValue(in *ProjectIdentity) error {
 			ProjectID: &in.ProjectID,
 			Directory: &in.Directory,
 			Owner:     &in.Owner,
-			Build:     in.Build,
-			Version:   in.Version,
+			Build:     &in.Build,
+			Version:   &in.Version,
 		}
 	}
 	if err := validatejsonProjectIdentityTransport(body); err != nil {
@@ -2197,8 +2191,8 @@ func DecodeProjectIdentity(data []byte) (out *ProjectIdentity, err error) {
 			ProjectID: *body.ProjectID,
 			Directory: *body.Directory,
 			Owner:     *body.Owner,
-			Build:     body.Build,
-			Version:   body.Version,
+			Build:     *body.Build,
+			Version:   *body.Version,
 		}
 	}
 	return out, nil
@@ -3840,7 +3834,7 @@ func validateProjectIdentityJSONValue(path string, value any, description string
 		case "build":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "SHA-256 of the highbay executable the server started from, read when it started; it tells any two builds apart, including two local builds of one commit. The CLI attaches only to its own build. Servers built before this field omit it, and highbay stop must still reach them, so it is not required.",
+				typed[key], "SHA-256 of the highbay executable the server started from, read at startup. The CLI compares it to its own build before attaching.",
 			); err != nil {
 				return err
 			}
@@ -3868,7 +3862,7 @@ func validateProjectIdentityJSONValue(path string, value any, description string
 		case "version":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Version reported by the running highbay executable (for example v0.5.0 or (devel)). Servers built before this field omit it so highbay stop and highbay update can still reach them.",
+				typed[key], "Version reported by the running highbay executable, for example v0.5.0 or (devel).",
 			); err != nil {
 				return err
 			}
@@ -3943,7 +3937,7 @@ func validateProjectStatusJSONValue(path string, value any, description string) 
 		case "roles":
 			if err := validateProjectStatusJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed role states readable from older project servers, without terminal addresses or credentials.",
+				typed[key], "Observed role states without terminal addresses or credentials.",
 			); err != nil {
 				return err
 			}
@@ -5124,15 +5118,11 @@ func checkProjectIdentityProjectIdentityValue(in *ProjectIdentity, field string,
 		if !utf8.ValidString(string(in.Owner)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "owner", false))
 		}
-		if in.Build != nil {
-			if !utf8.ValidString(string(*in.Build)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "build", false))
-			}
+		if !utf8.ValidString(string(in.Build)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "build", false))
 		}
-		if in.Version != nil {
-			if !utf8.ValidString(string(*in.Version)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "version", false))
-			}
+		if !utf8.ValidString(string(in.Version)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "version", false))
 		}
 	}
 	return nil

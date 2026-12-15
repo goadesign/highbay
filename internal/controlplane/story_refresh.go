@@ -522,7 +522,7 @@ func (c *ControlPlane) requireRefreshForModule() error {
 }
 
 // cloneMadeFromSnapshot lets a revision own its history independently of the
-// retained operation and later list writes. Older cards may have no snapshot.
+// retained operation and later list writes. An unevaluated intent has no snapshot.
 func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
 	if saved == nil {
 		return nil

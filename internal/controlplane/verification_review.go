@@ -101,11 +101,10 @@ func runStoryContext(req verifyrun.Request) (genhighbay.RunStoryEvidence, error)
 		recorded.Mapping = genhighbay.NewRunStoryTestMappingNotRecordedForEvaluator(&genhighbay.RunEvaluatorMappingUnknown{})
 	} else {
 		var covAnswers []*genhighbay.ConfirmedAnswer
-		var covExamples []*genhighbay.AcceptanceExample
 		if context.TestCoverage != nil {
-			covAnswers, covExamples = context.TestCoverage.Answers, context.TestCoverage.Examples
+			covAnswers = context.TestCoverage.Answers
 		}
-		required, err := requiredStoryTests(context.Stories, covAnswers, covExamples, context.StudioBuild)
+		required, err := requiredStoryTests(context.Stories, covAnswers)
 		if err != nil {
 			return genhighbay.RunStoryEvidence{}, err
 		}

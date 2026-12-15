@@ -23053,16 +23053,6 @@ func unmarshalBuilderRepairResponseBodyToHighbayBuilderRepair(v *BuilderRepairRe
 	return res
 }
 
-// unmarshalBuilderVerifyNowResponseBodyToHighbayBuilderVerifyNow builds a
-// value of type *highbay.BuilderVerifyNow from a value of type
-// *BuilderVerifyNowResponseBody.
-func unmarshalBuilderVerifyNowResponseBodyToHighbayBuilderVerifyNow(v *BuilderVerifyNowResponseBody) *highbay.BuilderVerifyNow {
-	res := &highbay.BuilderVerifyNow{}
-	res.Assignment = unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v.Assignment)
-
-	return res
-}
-
 // unmarshalBuilderWaitingResponseBodyToHighbayBuilderWaiting builds a value of
 // type *highbay.BuilderWaiting from a value of type
 // *BuilderWaitingResponseBody.

@@ -46,15 +46,11 @@ func (c *ControlPlane) ReportProgress(
 		if found {
 			switch principal.Kind {
 			case CallerBuilder:
-				if open.StudioBuild {
-					for _, slot := range open.WorkerSlots {
-						if slot.Handle == principal.CallerID {
-							work = open.builderWork(slot.Slot)
-							break
-						}
+				for _, slot := range open.WorkerSlots {
+					if slot.Handle == principal.CallerID {
+						work = open.builderWork(slot.Slot)
+						break
 					}
-				} else {
-					work = open.builderWork(0)
 				}
 			case CallerTestWriter:
 				work = new(open.testWriterWork())
@@ -144,11 +140,8 @@ func (c *ControlPlane) ReportProgress(
 }
 
 // builderWork names the exact current service slice, including a repair of that
-// same service, or the single assignment of an older build without slices.
+// same service.
 func (build buildFile) builderWork(slot int) *BuildWork {
-	if !build.StudioBuild {
-		return new(build.workerWork())
-	}
 	index := activeSliceIndexForSlot(build, slot)
 	if index < 0 {
 		return nil

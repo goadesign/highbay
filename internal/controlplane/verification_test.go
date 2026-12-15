@@ -78,7 +78,7 @@ func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) 
 	})
 
 	t.Run("accepted run carries the operator's suite and the caller's commit and revision", func(t *testing.T) {
-		started, err := start(alice, card.RequestRevision)
+		started, err := start(asCaller("alice@example.com", CallerBuilder), card.RequestRevision)
 		require.NoError(t, err)
 		assert.Equal(t, "chg", started.ChangeID)
 		assert.Equal(t, card.RequestRevision, started.RequestRevision)
@@ -109,18 +109,10 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp, card, cfg := verificationSetup(t)
-	commit := strings.Repeat("a", 40)
+	build, story := checkedBaseStoryFixture(t, cp)
+	commit := build.AssembledCommit
 	spec := reportSpec{SuiteID: "orders_acceptance", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim",
 		Artifacts: map[string]string{"orders": "d1"}}
-	cp.mu.RLock()
-	build, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, err)
-	require.True(t, found)
-	cp.mu.RLock()
-	story, err := cp.acceptedVerificationStory(build, build.newestAcceptedTarget(), nil)
-	cp.mu.RUnlock()
-	require.NoError(t, err)
 
 	// writeRun saves the run's accepted request and any terminal result.
 	writeRun := func(t *testing.T, result string) string {
@@ -359,7 +351,8 @@ func TestListVerifications(t *testing.T) {
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bob := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	cp, card, cfg := verificationSetup(t)
-	commit := strings.Repeat("a", 40)
+	build, story := checkedBaseStoryFixture(t, cp)
+	commit := build.AssembledCommit
 	spec := reportSpec{
 		SuiteID: "orders_acceptance", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim",
 		Artifacts: map[string]string{"orders": "d1"},
@@ -400,11 +393,12 @@ func TestListVerifications(t *testing.T) {
 			plan := cfg.Plan
 			plan.CandidateCommit, plan.RequestRevision, plan.Tests = commit, card.RequestRevision, verify.TestsEvaluator
 			raw, err := json.Marshal(verifyrun.Request{
-				RunID:      runID,
-				Owner:      "alice@example.com",
-				ChangeID:   "chg",
-				AcceptedAt: acceptedAt,
-				Plan:       plan,
+				RunID:        runID,
+				Owner:        "alice@example.com",
+				ChangeID:     "chg",
+				AcceptedAt:   acceptedAt,
+				Plan:         plan,
+				StoryContext: story,
 			})
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
@@ -414,8 +408,11 @@ func TestListVerifications(t *testing.T) {
 
 		runEarly := "10000000000000000000000000000001"
 		runLate := "20000000000000000000000000000002"
-		writeCompletedRun(runEarly, time.Date(2026, 10, 31, 12, 0, 0, 100_000_000, time.UTC))
-		writeCompletedRun(runLate, time.Date(2026, 10, 31, 12, 0, 0, 900_000_000, time.UTC))
+		nextSecond := build.StartedAt.Truncate(time.Second).Add(time.Second)
+		earlyAt := nextSecond.Add(100 * time.Millisecond)
+		lateAt := nextSecond.Add(900 * time.Millisecond)
+		writeCompletedRun(runEarly, earlyAt)
+		writeCompletedRun(runLate, lateAt)
 
 		// Revise the card into needs_confirmation; prior R1 runs must remain discoverable.
 		priorID := "check_01"
@@ -449,12 +446,12 @@ func TestListVerifications(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, res.Runs, 2)
 		assert.Equal(t, runLate, res.Runs[0].RunID)
-		assert.Equal(t, "2026-10-31T12:00:00.9Z", res.Runs[0].AcceptedAt)
+		assert.Equal(t, verdictTime(lateAt), res.Runs[0].AcceptedAt)
 		assert.Equal(t, card.RequestRevision, res.Runs[0].RequestRevision)
 		assert.Equal(t, runEarly, res.Runs[1].RunID)
 		assert.True(t, res.Runs[0].InputsCurrent)
 		assert.True(t, res.Runs[1].InputsCurrent)
-		assert.Equal(t, "2026-10-31T12:00:00.1Z", res.Runs[1].AcceptedAt)
+		assert.Equal(t, verdictTime(earlyAt), res.Runs[1].AcceptedAt)
 
 		completed, ok := res.Runs[0].State.AsCompleted()
 		require.True(t, ok)

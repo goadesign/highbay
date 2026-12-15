@@ -31,10 +31,15 @@ func TestListChangesCurrentInputsFollowAcceptedWrittenTests(t *testing.T) {
 	})
 	user := asCaller("alice@example.com", CallerUser)
 	card := buildableChange(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, card)
+	savedBuild, story := checkedBaseStoryFixture(t, cp)
 	runID := strings.Repeat("1", 32)
-	writeListedRun(t, runsDir, "alice@example.com", card, runID,
-		time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC), true)
-	setListedRunSource(t, runsDir, runID, verify.TestsWritten)
+	writeListedRunAt(t, runsDir, "alice@example.com", card, runID,
+		savedBuild.StartedAt.Add(time.Second), true, savedBuild.AssembledCommit, story)
+	editVerificationRequest(t, runsDir, runID, func(req *verifyrun.Request) {
+		req.Plan.Tests = verify.TestsWritten
+		req.Plan.BaseCommit = savedBuild.testsBaseCommit()
+	})
 	listed := func(want bool) *genhighbay.ChangeList {
 		t.Helper()
 		list, err := cp.ListChanges(user)
@@ -46,25 +51,11 @@ func TestListChangesCurrentInputsFollowAcceptedWrittenTests(t *testing.T) {
 		assert.Equal(t, want, list.Changes[0].LatestVerification.InputsCurrent)
 		return list
 	}
-	listed(false) // No build has selected accepted written tests.
-	start := func() {
-		t.Helper()
-		saveAssignedBuildFixture(t, cp, card)
-	}
-	start()
 	listed(false)
 	commit := strings.Repeat("2", 40)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, commit)
 	accepted := listed(true)
 	assert.Equal(t, accepted.Version, listed(true).Version, "unchanged inputs keep the version")
-
-	// Starting again at the same revision clears the selected tests. Acceptance
-	// of the same recorded commit can restore the match: runs have no build ID.
-	start()
-	reset := listed(false)
-	assert.NotEqual(t, accepted.Version, reset.Version)
-	assert.Equal(t, accepted.Changes[0].SavedAt, reset.Changes[0].SavedAt)
-	assert.Equal(t, accepted.Changes[0].RequestRevision, reset.Changes[0].RequestRevision)
 	for _, state := range []string{testsReported, testsNeedChanges, testsCouldNotRun} {
 		t.Run(state, func(t *testing.T) {
 			saveListedTestState(t, cp, card.ChangeID, state, "")
@@ -104,26 +95,14 @@ func TestListChangesCurrentInputsFollowAcceptedWrittenTests(t *testing.T) {
 	cp.mu.Unlock()
 	listed(false)
 
-	// A usable build of an earlier agreed revision also cannot select tests
-	// for the new revision, even when both the run and its commit match it.
-	start()
+	// A replacement at the same revision cannot inherit a run from the
+	// previous Build, even if both selected the same tests.
+	saveAssignedBuildFixture(t, cp, card)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, commit)
-	listed(true)
-	updated, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{},
-		Examples: append(card.Examples, &genhighbay.AcceptanceExample{
-			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
-			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
-		}),
-	})
-	require.NoError(t, err)
-	list := listed(false)
-	assert.Equal(t, updated.RequestRevision, list.Changes[0].RequestRevision)
-	runID = strings.Repeat("4", 32)
-	writeListedRun(t, runsDir, "alice@example.com", updated, runID,
-		time.Date(2026, 10, 3, 9, 0, 0, 0, time.UTC), true)
-	setListedRunSource(t, runsDir, runID, verify.TestsWritten)
-	listed(false) // The run now names the new revision, but the build does not.
+	reset := listed(false)
+	assert.NotEqual(t, accepted.Version, reset.Version)
+	assert.Equal(t, accepted.Changes[0].SavedAt, reset.Changes[0].SavedAt)
+	assert.Equal(t, accepted.Changes[0].RequestRevision, reset.Changes[0].RequestRevision)
 }
 
 // TestListChangesKeepsEarlierRevisionRuns checks both the card-wide newest
@@ -136,9 +115,11 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 	user := asCaller("alice@example.com", CallerUser)
 	first := buildableChange(t, cp, "chg")
 	saveStoredBuildFixture(t, cp, first)
+	firstBuild, firstStory := checkedBaseStoryFixture(t, cp)
 	runID := strings.Repeat("1", 32)
-	writeListedRun(t, runsDir, "alice@example.com", first, runID,
-		time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC), true)
+	firstAccepted := firstBuild.StartedAt.Add(time.Second)
+	writeListedRunAt(t, runsDir, "alice@example.com", first, runID,
+		firstAccepted, true, firstBuild.AssembledCommit, firstStory)
 	initial, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	require.Len(t, initial.Changes, 1)
@@ -159,23 +140,28 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 	assert.Equal(t, second.RequestRevision, list.Changes[0].RequestRevision)
 	assert.Equal(t, runID, list.Changes[0].LatestVerification.RunID)
 	assert.Equal(t, "passed", list.Changes[0].LatestVerification.State)
-	assert.False(t, list.Changes[0].LatestVerification.InputsCurrent)
+	assert.True(t, list.Changes[0].LatestVerification.InputsCurrent, "the accepted build still owns its verification")
 
-	// An older acceptance for the current revision never replaces the newest
-	// card-wide run just because its inputs match.
-	olderID := strings.Repeat("2", 32)
-	writeListedRun(t, runsDir, "alice@example.com", second, olderID,
-		time.Date(2026, 9, 30, 9, 0, 0, 0, time.UTC), true)
+	saveStoredBuildFixture(t, cp, second)
+	secondBuild, secondStory := checkedBaseStoryFixture(t, cp)
+	nextRunID := strings.Repeat("2", 32)
+	secondAccepted := secondBuild.StartedAt
+	if !secondAccepted.After(firstAccepted) {
+		secondAccepted = firstAccepted.Add(time.Millisecond)
+	}
+	writeListedRunAt(t, runsDir, "alice@example.com", second, nextRunID,
+		secondAccepted, true, secondBuild.AssembledCommit, secondStory)
 	list, err = cp.ListChanges(user)
 	require.NoError(t, err)
-	assert.Equal(t, runID, list.Changes[0].LatestVerification.RunID)
-	assert.False(t, list.Changes[0].LatestVerification.InputsCurrent)
+	assert.Equal(t, nextRunID, list.Changes[0].LatestVerification.RunID)
+	assert.True(t, list.Changes[0].LatestVerification.InputsCurrent)
 	history, err := cp.ListVerifications(user, &genhighbay.ListVerificationsPayload{ChangeID: first.ChangeID})
 	require.NoError(t, err)
 	require.Len(t, history.Runs, 2)
-	assert.Equal(t, runID, history.Runs[0].RunID)
-	assert.Equal(t, first.RequestRevision, history.Runs[0].RequestRevision)
-	assert.Equal(t, olderID, history.Runs[1].RunID)
+	assert.Equal(t, nextRunID, history.Runs[0].RunID)
+	assert.Equal(t, runID, history.Runs[1].RunID)
+	assert.Equal(t, first.RequestRevision, history.Runs[1].RequestRevision)
+	assert.False(t, history.Runs[1].InputsCurrent)
 }
 
 // TestListChangesCurrentInputsFollowStoredSuite reopens the same records under

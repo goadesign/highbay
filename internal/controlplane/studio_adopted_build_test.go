@@ -715,14 +715,16 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 // source commit and creates a separate build base with the selected inventory.
 func writeAssignmentInventoryFixture(t *testing.T, cp *ControlPlane, base, inventory string) string {
 	t.Helper()
-	repo := cp.currentWorkspaceDir()
+	repo, prefix, err := resolveStarterRepo(t.Context(), cp.currentWorkspaceDir())
+	require.NoError(t, err)
 	scratch := t.TempDir()
 	tree := filepath.Join(scratch, "tree")
 	require.NoError(t, os.Mkdir(tree, 0o700))
 	require.NoError(t, exportCommitToDir(t.Context(), repo, base, tree))
-	require.NoError(t, os.MkdirAll(filepath.Join(tree, "gen"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(tree, importguard.InventoryPath), []byte(inventory), 0o600))
-	commit, err := commitStagedModuleTree(t.Context(), repo, "", base, tree,
+	module := filepath.Join(tree, filepath.FromSlash(prefix))
+	require.NoError(t, os.MkdirAll(filepath.Join(module, "gen"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(module, importguard.InventoryPath), []byte(inventory), 0o600))
+	commit, err := commitStagedModuleTree(t.Context(), repo, prefix, base, module,
 		filepath.Join(scratch, "base.index"), "Create Build inventory fixture")
 	require.NoError(t, err)
 	return commit

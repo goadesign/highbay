@@ -577,7 +577,7 @@ func TestReadRequestValidationPreservesCLIAndRejectsCorruptRecords(t *testing.T)
 		{
 			name: "no test source preserves decoded owner",
 			buildBody: func(runID string) string {
-				return `{"run_id":"` + runID + `","owner":"bob","change_id":"chg","accepted_at":"2026-10-31T12:00:00Z"}`
+				return `{"run_id":"` + runID + `","owner":"bob","change_id":"chg","accepted_at":"2026-10-31T12:00:00Z","story_context":{"state":"not_recorded"}}`
 			},
 			wantErr:      `unknown test source ""`,
 			wantOwner:    "bob",
@@ -586,7 +586,7 @@ func TestReadRequestValidationPreservesCLIAndRejectsCorruptRecords(t *testing.T)
 		{
 			name: "unknown test source preserves decoded owner",
 			buildBody: func(runID string) string {
-				return `{"run_id":"` + runID + `","owner":"bob","change_id":"chg","accepted_at":"2026-10-31T12:00:00Z","plan":{"Tests":"agents"}}`
+				return `{"run_id":"` + runID + `","owner":"bob","change_id":"chg","accepted_at":"2026-10-31T12:00:00Z","story_context":{"state":"not_recorded"},"plan":{"Tests":"agents"}}`
 			},
 			wantErr:      `unknown test source "agents"`,
 			wantOwner:    "bob",

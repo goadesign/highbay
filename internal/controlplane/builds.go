@@ -48,8 +48,6 @@ type (
 	builderAssignment struct {
 		// Read records that the builder read the assignment in full.
 		Read bool `json:"read"`
-		// LegacyHandle owns the working copy after a read of a build without slices.
-		LegacyHandle string `json:"legacy_handle,omitempty"`
 		// TerminalRead names the Builders who have received this build's closure.
 		TerminalRead []string `json:"terminal_read,omitempty"`
 		// LastCheckPassed and LastCheckAt record the builder's latest
@@ -253,14 +251,9 @@ func buildInForce(saved buildFile, record storedChangeCard) bool {
 // startedBuild converts a held build into its transport form, rejecting a
 // saved Story whose required tests cannot be named by the generator.
 func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighbay.StartedBuild, error) {
-	required, err := requiredStoryTests(held.file.Stories, held.file.Answers, held.file.Examples, held.file.StudioBuild)
+	required, err := requiredStoryTests(held.file.Stories, held.file.Answers)
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
-	}
-	var baseGen *int
-	if held.file.StudioBuild {
-		bg := held.file.BaseGeneration
-		baseGen = &bg
 	}
 	var earlyReview *genhighbay.EarlyAgreementReview
 	if held.inForce {
@@ -270,7 +263,7 @@ func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighb
 		RequestRevision:      held.file.RequestRevision,
 		StartedAt:            held.file.StartedAt.UTC().Format(time.RFC3339Nano),
 		InForce:              held.inForce,
-		BaseGeneration:       baseGen,
+		BaseGeneration:       new(held.file.BaseGeneration),
 		Slices:               studioSliceProgressItems(held.file),
 		Builder:              builderProgress(held.file.Builder, held.file.Number),
 		TestWriter:           testWriterProgress(held),
@@ -290,14 +283,12 @@ func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighb
 func requiredStoryTests(
 	stories []designeval.StorySummary,
 	answers []*genhighbay.ConfirmedAnswer,
-	examples []*genhighbay.AcceptanceExample,
-	studio bool,
 ) ([]*genhighbay.RequiredTest, error) {
 	scenarios, _, err := designeval.StoryScenarios(stories)
 	if err != nil {
 		return nil, err
 	}
-	candidates := testwriter.CandidatesFor(scenarios, answers, examples, studio)
+	candidates := testwriter.CandidatesFor(scenarios, answers)
 	required := make([]*genhighbay.RequiredTest, len(scenarios))
 	for i, scenario := range scenarios {
 		item := &genhighbay.RequiredTest{
@@ -320,26 +311,6 @@ func requiredStoryTests(
 		required[i] = item
 	}
 	return required, nil
-}
-
-// builderAssignmentResult converts a held build into the builder's
-// assignment.
-func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderAssignment {
-	return &genhighbay.BuilderAssignment{
-		ChangeID:              held.file.ChangeID,
-		RequestRevision:       held.file.RequestRevision,
-		InForce:               held.inForce,
-		Read:                  held.file.Builder.Read,
-		WrittenTests:          writtenTests(held),
-		WorkingFolder:         folder,
-		Branch:                testwriter.BuilderRole.Branch(held.file.Number),
-		BaseCommit:            held.file.Base,
-		Answers:               nonNilSlice(held.file.Answers),
-		Examples:              nonNilSlice(held.file.Examples),
-		PreservedBehaviors:    nonNilSlice(held.file.PreservedBehaviors),
-		HighbayGeneratedFiles: []string{},
-		ReadOnlyPackages:      []string{},
-	}
 }
 
 // builderProgress converts the builder's saved assignment of build number.
@@ -592,7 +563,7 @@ func (c *ControlPlane) readStartedBuildAt(
 		if err != nil {
 			return nil, nil, err
 		}
-		tips, err := buildBranchTips(work, repo, held.file.Number, held.file.StudioBuild)
+		tips, err := buildBranchTips(work, repo, held.file.Number)
 		if err != nil {
 			return nil, nil, err
 		}

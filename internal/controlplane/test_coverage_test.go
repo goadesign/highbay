@@ -129,12 +129,13 @@ func TestReportedCoverageCorrection(t *testing.T) {
 		return testwriter.Verdict{DeclaredScenarios: []string{"refund_over_limit"}}, nil
 	}}
 	cp, revision := newReportFixture(t, Options{}, copy)
-	readBothAssignments(t, cp)
 	basis := mustOpenBuildFile(t, cp)
 	basis.Stories = refundStory("Refund over the limit")
+	basis.Stories[0].Flows[0].ExampleIDs = []string{basis.Examples[0].ID}
 	cp.mu.Lock()
 	require.NoError(t, cp.cards.saveOpenBuild(basis))
 	cp.mu.Unlock()
+	readBothAssignments(t, cp)
 	basis = mustOpenBuildFile(t, cp)
 	rows := []*genhighbay.TestCoverageStatement{{Scenario: "refund_over_limit", QuestionIds: []genhighbay.TestCoverageReference{},
 		ExampleIds:  []genhighbay.TestCoverageReference{genhighbay.TestCoverageReference(basis.Examples[0].ID)},

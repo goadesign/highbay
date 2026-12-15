@@ -129,7 +129,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	cp.mu.RUnlock()
 	require.NoError(t, cardErr)
 	require.True(t, cardFound)
-	required, err := requiredStoryTests(reloadedCard.stories, []*genhighbay.ConfirmedAnswer{}, confirmed.Examples, true)
+	required, err := requiredStoryTests(reloadedCard.stories, []*genhighbay.ConfirmedAnswer{})
 	require.NoError(t, err)
 	require.Len(t, required, 2)
 	assert.Equal(t, "auto_triage", required[0].Scenario)
@@ -164,7 +164,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		{ID: "canary_mode"},
 		{ID: "triage_mode"},
 	}
-	requiredQuestions, err := requiredStoryTests(questionStories, questionAnswers, confirmed.Examples, true)
+	requiredQuestions, err := requiredStoryTests(questionStories, questionAnswers)
 	require.NoError(t, err)
 	require.Len(t, requiredQuestions, 2)
 	assert.Equal(t, []string{"triage_limit", "triage_mode"}, requiredQuestions[0].QuestionIds)
@@ -187,7 +187,6 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		Number:             1,
 		Base:               standInCommit,
 		MadeFrom:           codecOpenBuild().MadeFrom,
-		StudioBuild:        true,
 		AttemptID:          "attempt-d1b",
 		BaseGeneration:     0,
 		BaseCommits:        map[int]string{0: standInCommit},
@@ -267,7 +266,6 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		BuildNumber:    reloaded.Number,
 		BuildStartedAt: reloaded.StartedAt,
 		Stories:        reloaded.Stories,
-		StudioBuild:    true,
 		TestCoverage:   snap,
 	}
 	rawCtx, err := json.Marshal(storyCtx)
@@ -667,7 +665,6 @@ func TestValidateStudioOpenBuildSliceInvariants(t *testing.T) {
 	tree := strings.Repeat("b", 40)
 	baseBuild := func(sl sliceAssignment) buildFile {
 		b := codecOpenBuild()
-		b.StudioBuild = true
 		b.AttemptID = "attempt-1"
 		b.Answers = []*genhighbay.ConfirmedAnswer{}
 		b.Examples = []*genhighbay.AcceptanceExample{}

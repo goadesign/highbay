@@ -81,9 +81,6 @@ func (c *ControlPlane) beginOperationActivity(
 				accepted = assignment != nil && assignment.ChangeID == changeID
 				if accepted {
 					completedActivity = "Implementing the change"
-					if outcome.Work.Kind() == genhighbay.BuilderWorkKindVerifyNow {
-						completedActivity = "Preparing verification"
-					}
 				}
 			}
 		}

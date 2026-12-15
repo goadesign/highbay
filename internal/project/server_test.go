@@ -89,7 +89,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	build, err := BuildIdentity()
 	require.NoError(t, err)
 	require.NotNil(t, identity.Build, "the server reports the build it started from")
-	assert.Equal(t, build, *identity.Build)
+	assert.Equal(t, build, identity.Build)
 	guide, err := registerTestAgent(server, "guide", "guide", state.Record.Directory)
 	require.NoError(t, err)
 	guideRaw, err := os.ReadFile(guide.CredentialFile)

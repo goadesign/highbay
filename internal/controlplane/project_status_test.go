@@ -10,7 +10,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/verify"
-	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -20,9 +19,6 @@ import (
 // proves that taking the passed commit changes the status on the next read.
 func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	t.Parallel()
-	cards, err := openCardStore(t.TempDir())
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, cards.close()) })
 	workspace := realTempDir(t)
 	const owner = "alice@example.com"
 	guide := &genhighbay.TeamRoleState{
@@ -37,13 +33,12 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		Team: "test-project", Roles: []*genhighbay.TeamRoleState{guide, builder},
 	}}
 	runsDir := realTempDir(t)
-	cp := &ControlPlane{
-		cards: cards, initialWorkspaceRoot: workspace, activeWorkspaceDir: workspace,
-		team: TeamBinding{Owner: owner, Service: team}, runsDir: runsDir,
-		verifier: storedVerification{cfg: &VerificationConfig{
-			Plan: verify.Plan{SuiteCommit: strings.Repeat("2", 40)},
-		}},
-	}
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: workspace, Team: &TeamBinding{Owner: owner, Service: team},
+		Verification: &VerificationConfig{
+			RunsDir: runsDir, Plan: verify.Plan{SuiteCommit: strings.Repeat("2", 40)},
+		},
+	})
 
 	check := func(stage, attention string, card *genhighbay.ChangeCard) {
 		t.Helper()
@@ -89,38 +84,33 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	}}
 	check("describe", "The Architect needs your attention.", nil)
 	team.personQuestions = nil
-	confirmed := saveCard(t, cp, nil)
+	confirmed := buildableChange(t, cp, "chg")
 	check("build", "Start a build for the current agreement.", confirmed)
 	pending := saveStatusProposal(t, cp, owner, "chg-next")
 	saveStatusProposal(t, cp, "another@example.com", "chg-other")
 	check("agree", "Review and confirm the change.", pending)
 
-	startedAt := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	build := buildFile{
-		ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision, StartedAt: startedAt,
-		Number: 1, Base: strings.Repeat("3", 40), Roles: buildRolesBuilderOnly,
-		DesignCommit: strings.Repeat("d", 40),
-		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
-		TestWriter:   testWriterAssignment{State: testsAssigned},
-	}
-	require.NoError(t, cards.saveOpenBuild(build))
-	writeListedRun(t, runsDir, owner, confirmed, strings.Repeat("1", 32), startedAt.Add(-time.Second), true)
-	check("build", "", confirmed)
-
-	writeListedRun(t, runsDir, owner, confirmed, strings.Repeat("2", 32), startedAt.Add(2*time.Second), false)
-	check("check", "Review the latest check.", confirmed)
-
-	ensureBuildFixtureRepository(t, workspace)
-	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "candidate")
+	build := saveStoredBuildFixture(t, cp, confirmed)
+	startedAt := build.StartedAt
+	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "candidate", build.CurrentBaseCommit())
 	productionBuildGit(t, workspace, "commit", "--quiet", "--allow-empty", "-m", "Verified change")
 	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("3", 32), startedAt, true, candidate, verifyrun.StoryContext{})
+	saveAssembledCandidateFixture(t, cp, candidate)
+	cp.mu.RLock()
+	story, err := cp.acceptedVerificationStory(build, build.newestAcceptedTarget(), nil)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("1", 32), startedAt.Add(-time.Second), true, candidate, story)
+	check("build", "", confirmed)
+	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("2", 32), startedAt.Add(time.Second), false, candidate, story)
+	check("check", "Review the latest check.", confirmed)
+	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("3", 32), startedAt.Add(2*time.Second), true, candidate, story)
 	check("approve", "Review the passing check for approval.", confirmed)
 
 	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidate)
 	check("merged", "", confirmed)
-	require.NoError(t, cards.saveMadeFrom(madeFromRecord{
+	require.NoError(t, cp.cards.saveMadeFrom(madeFromRecord{
 		Write: 2,
 		Start: madeFromStart{Write: 2, Dropped: &droppedBuild{
 			ChangeID: confirmed.ChangeID, StartedAt: startedAt, Number: build.Number,

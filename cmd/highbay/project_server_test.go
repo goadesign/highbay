@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,10 +17,11 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	genproject "github.com/goadesign/highbay/gen/project"
-	goahttp "goa.design/goa/v3/http"
 	"testing"
 	"time"
+
+	genproject "github.com/goadesign/highbay/gen/project"
+	goahttp "goa.design/goa/v3/http"
 
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
@@ -122,47 +122,20 @@ func TestProjectStartRefusesTakenPortAndHeldUnansweringStore(t *testing.T) {
 	}
 }
 
-// TestTakenPortNamesHolderAndStep names what holds a stopped project's saved port and
-// the step that frees it: another Highbay project's running server, by its folder, or
-// another program. Projects saved before new ones avoided each other's ports can share one.
+// TestTakenPortNamesHolderAndStep reports the saved address when another program holds it.
 func TestTakenPortNamesHolderAndStep(t *testing.T) {
-	for _, holder := range []string{"another program", "another project", "another stopped project"} {
-		t.Run(holder, func(t *testing.T) {
-			root := t.TempDir()
-			state := initializedProject(t, root, t.TempDir())
-			ln, err := net.Listen("tcp", state.Address())
-			require.NoError(t, err)
-			defer func() { assert.NoError(t, ln.Close()) }()
-			otherFolder := ""
-			if holder != "another program" {
-				other := initializedProject(t, root, t.TempDir())
-				otherFolder = other.Record.Directory
-				other.Record.Port = state.Record.Port
-				raw, err := json.Marshal(other.Record)
-				require.NoError(t, err)
-				require.NoError(t, os.WriteFile(filepath.Join(other.Dir, "project.json"), raw, 0o600))
-				if holder == "another project" {
-					cp, err := openFixtureProjectCards(other)
-					require.NoError(t, err)
-					defer func() { assert.NoError(t, cp.Close()) }()
-				}
-			}
-			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-			defer cancel()
-			_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) {
-				t.Error("no server starts on a taken port")
-				return "", nil
-			}, nil)
-			require.Error(t, err)
-			if holder == "another project" {
-				assert.Contains(t, err.Error(), "the Highbay server of the project in "+otherFolder)
-				assert.Contains(t, err.Error(), "run highbay stop in that folder")
-				return
-			}
-			assert.Contains(t, err.Error(), fmt.Sprintf("another program is listening on 127.0.0.1:%d", state.Record.Port))
-			assert.Contains(t, err.Error(), "stop that program, then run highbay")
-		})
-	}
+	state := initializedProject(t, t.TempDir(), t.TempDir())
+	ln, err := net.Listen("tcp", state.Address())
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, ln.Close()) }()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) {
+		t.Error("no server starts on a taken port")
+		return "", nil
+	}, nil)
+	require.ErrorContains(t, err, fmt.Sprintf("another program is listening on 127.0.0.1:%d", state.Record.Port))
+	assert.Contains(t, err.Error(), "stop that program, then run highbay")
 }
 
 // initializedProject creates the project for directory under root as highbay does.
@@ -728,7 +701,7 @@ func TestReadinessStopsOnAnyReceivedHTTPResponse(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"wrong project", http.StatusOK, `{"project_id":"another-project","directory":"/another","owner":"another"}`},
+		{"wrong project", http.StatusOK, `{"project_id":"another-project","directory":"/another","owner":"another","build":"` + strings.Repeat("a", 64) + `","version":"(devel)"}`},
 		{"unauthorized", http.StatusUnauthorized, `{"message":"refused"}`},
 		{"not found", http.StatusNotFound, "not found"},
 		{"non JSON", http.StatusOK, "not JSON"},

@@ -251,7 +251,6 @@ func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
 	saved.Answers = []*genhighbay.ConfirmedAnswer{}
 	saved.Examples = []*genhighbay.AcceptanceExample{}
 	saved.PreservedBehaviors = []string{}
-	saved.StudioBuild = true
 	saved.AttemptID = "replay"
 	saved.BaseCommits = map[int]string{0: saved.Base}
 	saved.Slices = []sliceAssignment{{ServiceKey: "one", State: "active", WorkerSlot: 0}}
@@ -536,8 +535,8 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 			}, &standInCopy{check: accepting})
 			cp.mu.Lock()
 			saved, found, err := cp.cards.loadOpenBuild()
+			previousTestsBase := saved.testsBaseCommit()
 			if err == nil && found {
-				saved.StudioBuild = true
 				saved.TestWriterOnly = tc.testWriterOnly
 				saved.AttemptID = "attempt-" + tc.name
 				inventory := strings.ReplaceAll(shopInventoryFixture, "shop", "svc")
@@ -547,6 +546,7 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 				saved.Targets[0].BaseCommit = base
 				if tc.testWriterOnly {
 					saved.Roles = buildRolesTestWriterOnly
+					saved.Slices, saved.WorkerSlots = nil, nil
 				} else {
 					saved.Roles = buildRolesBuilderAndTestWriter
 					saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder-1"}}
@@ -568,7 +568,7 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, found)
 			advanced, err := tests.AdvanceCleanSliceToCommit(t.Context(), testwriter.TestsRole,
-				testwriter.TestsRole.Branch(saved.Number), saved.Base, saved.testsBaseCommit())
+				testwriter.TestsRole.Branch(saved.Number), previousTestsBase, saved.testsBaseCommit())
 			require.NoError(t, err)
 			require.True(t, advanced, "Tester should start from the same committed base as the target")
 

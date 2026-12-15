@@ -32,64 +32,45 @@ func (c *cancelAtPublication) Err() error {
 	return c.Context.Err()
 }
 
-// TestBuilderDeliveryCancelsBeforePublishing exercises both Builder material
-// paths after their target has been reloaded and their material is ready.
-// A canceled Studio delivery must also preserve the unread repair notice.
+// TestBuilderDeliveryCancelsBeforePublishing verifies that a canceled delivery
+// leaves both the slice and its repair notice unread.
 func TestBuilderDeliveryCancelsBeforePublishing(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"legacy", "studio"} {
-		t.Run(kind, func(t *testing.T) {
-			cp := newBuildControlPlane(t, Options{})
-			agreed := confirmAgreedTerms(t, cp, "chg")
-			const notice = "verification_failed"
-			if kind == "studio" {
-				saved := saveStudioWorkerBuildFixture(t, cp, agreed)
-				saved.Slices[0].RepairNoticeKind = notice
-				cp.mu.Lock()
-				err := cp.cards.saveOpenBuild(saved)
-				cp.mu.Unlock()
-				require.NoError(t, err)
-			} else {
-				saveAssignedBuildFixture(t, cp, agreed)
-				makeBuildFixtureBuilderCopy(t, cp)
-			}
-			principal := Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}
-			builder := WithPrincipal(t.Context(), principal)
-			live, cancel := context.WithCancel(builder)
-			defer cancel()
-			ctx := &cancelAtPublication{Context: live, cancel: cancel}
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	const notice = "verification_failed"
+	saved := saveStudioWorkerBuildFixture(t, cp, agreed)
+	saved.Slices[0].RepairNoticeKind = notice
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	principal := Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}
+	builder := WithPrincipal(t.Context(), principal)
+	live, cancel := context.WithCancel(builder)
+	defer cancel()
+	ctx := &cancelAtPublication{Context: live, cancel: cancel}
 
-			cp.mu.Lock()
-			held, state, err := cp.loadWorkerBuild(principal, "chg")
-			if err == nil {
-				var delivery assignmentDelivery = legacyBuilderDelivery{
-					build: state.Current, before: held.file, handle: principal.CallerID,
-				}
-				if kind == "studio" {
-					delivery = studioBuilderDelivery{build: state.Current, before: held.file}
-				}
-				_, err = cp.commitAssignmentDelivery(ctx, state, delivery)
-			}
-			cp.mu.Unlock()
-			require.ErrorIs(t, err, context.Canceled)
-			saved := mustOpenBuildFile(t, cp)
-			assert.False(t, saved.Builder.Read)
-			assert.Empty(t, saved.Builder.LegacyHandle)
-			if kind == "studio" {
-				assert.False(t, saved.Slices[0].Read)
-				assert.Equal(t, notice, saved.Slices[0].RepairNoticeKind)
-			}
-
-			_, err = getBuilderMaterial(cp, builder)
-			require.NoError(t, err)
-			saved = mustOpenBuildFile(t, cp)
-			assert.True(t, saved.Builder.Read)
-			if kind == "studio" {
-				assert.True(t, saved.Slices[0].Read)
-				assert.Empty(t, saved.Slices[0].RepairNoticeKind)
-			}
+	cp.mu.Lock()
+	held, state, err := cp.loadWorkerBuild(principal, "chg")
+	if err == nil {
+		_, err = cp.commitAssignmentDelivery(ctx, state, studioBuilderDelivery{
+			build: state.Current, before: held.file,
 		})
 	}
+	cp.mu.Unlock()
+	require.ErrorIs(t, err, context.Canceled)
+	saved = mustOpenBuildFile(t, cp)
+	assert.False(t, saved.Builder.Read)
+	assert.False(t, saved.Slices[0].Read)
+	assert.Equal(t, notice, saved.Slices[0].RepairNoticeKind)
+
+	_, err = getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	saved = mustOpenBuildFile(t, cp)
+	assert.True(t, saved.Builder.Read)
+	assert.True(t, saved.Slices[0].Read)
+	assert.Empty(t, saved.Slices[0].RepairNoticeKind)
 }
 
 // TestBuilderClosureReadRejectsASupersededOutcome proves a dropped build

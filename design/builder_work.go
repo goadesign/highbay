@@ -6,8 +6,7 @@ import . "goa.design/goa/v3/dsl"
 // BuilderNextAction names an operation that can advance the Builder's work.
 var BuilderNextAction = Type("BuilderNextAction", String, func() {
 	Description("An operation the Builder can use to advance its current work.")
-	Enum("get_builder_assignment", "generate_code", "check_project", "read_check_output",
-		"verify_change", "report_progress")
+	Enum("get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress")
 })
 
 // BuilderCommitment is an authorized Decision relevant to a service slice.
@@ -41,13 +40,6 @@ var BuilderAssigned = Type("BuilderAssigned", func() {
 var BuilderRepair = Type("BuilderRepair", func() {
 	Description("A verification sent this Builder's slice back for repair. Read its findings, fix the affected service, and check the slice again.")
 	Attribute("assignment", BuilderAssignment, "Material for the repair, including the Builder-safe verification findings.")
-	Required("assignment")
-})
-
-// BuilderVerifyNow names the legacy assignment ready for explicit verification.
-var BuilderVerifyNow = Type("BuilderVerifyNow", func() {
-	Description("A build without Studio slices has passed its check and its verification inputs are ready. The Builder can select the candidate commit from its assigned checkout and call verify_change.")
-	Attribute("assignment", BuilderAssignment, "Checked working folder and exact legacy build inputs.")
 	Required("assignment")
 })
 
@@ -94,13 +86,12 @@ var BuilderNoWork = Type("BuilderNoWork", func() {
 // BuilderAssignmentOutcome is the authenticated Builder's current work read.
 var BuilderAssignmentOutcome = Type("BuilderAssignmentOutcome", func() {
 	Description("The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action. Undelivered answers to this Builder's ask_person questions ride in answers.")
-	OneOf("work", "The Builder's current assignment, repair, verification readiness, or waiting outcome.", func() {
+	OneOf("work", "The Builder's current assignment, repair, or waiting outcome.", func() {
 		TypeName("BuilderWork")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("assigned", BuilderAssigned, "The current checkout and the work to implement.")
 		Attribute("repair", BuilderRepair, "The assigned checkout and findings to repair.")
-		Attribute("verify_now", BuilderVerifyNow, "The checked legacy assignment ready for Builder-started verification.")
 		Attribute("waiting", BuilderWaiting, "The open build has no action for this Builder yet.")
 		Attribute("dropped", BuilderDropped, "The user withdrew this Builder's earlier work.")
 		Attribute("replaced", BuilderReplaced, "A new build supersedes the earlier assignment.")

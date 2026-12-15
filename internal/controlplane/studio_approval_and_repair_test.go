@@ -109,7 +109,6 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		PreservedBehaviors: []string{},
 		Builder:            builderAssignment{Read: true},
 		TestWriter:         testWriterAssignment{State: testsAccepted, Commit: testsCommit, CheckedAt: t1, Read: true},
-		StudioBuild:        true,
 		AttemptID:          "attempt-mixed",
 		BaseGeneration:     1,
 		BaseCommits:        map[int]string{0: g0, 1: g0},
@@ -232,7 +231,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				StoryContext: verifyrun.StoryContext{
 					State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
 					TargetID: targetID, BaseGeneration: &gen1, Stories: stories,
-					StudioBuild: true, CheckedServices: []string{"intake", "triage", "audit"},
+					CheckedServices: []string{"intake", "triage", "audit"},
 					ServiceLocations: map[string]importguard.ServiceLocation{
 						"intake": importguard.HighbayServiceLocation("intake"),
 						"triage": {
@@ -580,7 +579,6 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 		if build.PreservedBehaviors == nil {
 			build.PreservedBehaviors = []string{}
 		}
-		build.StudioBuild = true
 		build.BaseGeneration = 1
 		build.BaseCommits = map[int]string{0: build.Base, 1: build.Base}
 		build.AssembledCommit = commit

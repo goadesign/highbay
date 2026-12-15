@@ -26,8 +26,7 @@ const (
 	// after a sweep first confirms it is missing.
 	MissingProjectTTL = 7 * 24 * time.Hour
 
-	// missingSinceFile records the first observed absence without changing
-	// project.json, which older binaries continue to read and write.
+	// missingSinceFile records the first observed absence for the state sweep.
 	missingSinceFile = "missing_since"
 	// retiredProjectPrefix names state moved out of project discovery after its
 	// expiration checks. A later sweep can finish a removal interrupted there.
