@@ -73,7 +73,7 @@ func TestViewsPageShowsServicePlacementInARealBrowser(t *testing.T) {
 	cp.storyRefreshMu.Lock()
 	refresh := cp.storyRefreshes[storyRefreshKey{owner: pageOwner, workspaceDir: ws, workspaceDev: dev, workspaceIno: ino}]
 	refresh.state = storyRefreshStateFailed
-	refresh.diagnostic = "Tell the person to run the command and commit it. After they commit, call update_draft and refresh_story."
+	refresh.diagnostic = storyRefreshDiagnostic(importguard.ErrServiceLocationsMissing, 0, false)
 	refresh.generationOutdated = true
 	cp.storyRefreshMu.Unlock()
 

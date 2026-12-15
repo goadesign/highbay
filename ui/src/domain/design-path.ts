@@ -51,16 +51,9 @@ export function designChecked(snapshot: StudioSnapshot): boolean {
     snapshot.refresh_state === "succeeded_with_diagnostics";
 }
 
-// dependencyUpdateNeeded reports whether the snapshot carries B88's typed
-// dependency-update block: the design could not be evaluated because a
-// dependency floor needs updating, and a typed card already explains that
-// cause. The workspace stage reads it to render the card, and InspectView
-// reads it to suppress its generic could-not-be-evaluated texts, so the
-// two can never disagree. B88 fills this in when its snapshot field lands;
-// until then no snapshot carries the block.
-export function dependencyUpdateNeeded(snapshot: StudioSnapshot): boolean {
-  void snapshot;
-  return false;
+// designUpdateNeeded lets the project update card explain the design check.
+export function designUpdateNeeded(snapshot: Pick<StudioSnapshot, "dependency_floor_block" | "generation_update">): boolean {
+  return snapshot.dependency_floor_block !== undefined || snapshot.generation_update !== undefined;
 }
 
 // generationUpgradeDiagnostic identifies the one-time project update that
@@ -132,7 +125,7 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapsh
     case "compile_error":
       return "The design's Goa source doesn't compile.";
     case "generation_outdated":
-      return "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.";
+      return "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.";
     default:
       return unknownCheckSentence;
   }

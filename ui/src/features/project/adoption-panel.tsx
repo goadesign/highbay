@@ -3,7 +3,8 @@
 import React, { useId } from "react";
 import { Badge, Button, ModalDialog, PillSwitch, Select } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
-import type { WorkspaceAdoption } from "../../types";
+import { designUpdateNeeded } from "../../domain/design-path";
+import type { DependencyFloorBlock, WorkspaceAdoption } from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, findingBadge, isGoRepositoryClass,
   repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
@@ -28,6 +29,39 @@ interface AdoptionPanelProps {
   onRefresh: () => void;
 }
 
+// ProjectDesignUpdate explains the committed facts that require a checked update.
+export function ProjectDesignUpdate({
+  block, disabled, starting, error, onPrepare,
+}: {
+  block: DependencyFloorBlock | undefined;
+  disabled: boolean;
+  starting: boolean;
+  error: string | null;
+  onPrepare?: () => void;
+}) {
+  return (
+    <section className="adoption-card" aria-label={block === undefined ? "Project update" : "Dependency update"}>
+      <h2>{block === undefined ? "This project was set up with an earlier Highbay" : "The design needs newer dependencies"}</h2>
+      {block === undefined ? null : <ul className="adoption-findings">
+        {block.modules.map((module) => (
+          <li key={module.module}>
+            <code>{module.module}</code> uses {module.resolved_version}. Highbay requires {module.floor} or later.
+          </li>
+        ))}
+      </ul>}
+      <p className="adoption-finding-detail">Highbay prepares and checks the update for you to review.</p>
+      {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
+      {onPrepare === undefined ? null : (
+        <div className="adoption-actions">
+          <Button variant="primary" disabled={disabled || starting} onClick={onPrepare}>
+            {starting ? "Preparing update…" : block === undefined ? "Prepare project update" : "Prepare dependency update"}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // AdoptionPanel presents observed repository facts, readiness findings, and the
 // baseline check state driven strictly by the server's WorkspaceAdoption state.
 export function AdoptionPanel({
@@ -48,6 +82,15 @@ export function AdoptionPanel({
   onRefresh,
 }: AdoptionPanelProps) {
   const { repository, baseline, next_action: next } = adoption;
+  if (designUpdateNeeded(repository)) {
+    const commit = repository.commit;
+    const prepare = canStartRepair && commit !== undefined && onStartRepair !== undefined
+      ? () => onStartRepair(commit) : undefined;
+    return (
+      <ProjectDesignUpdate block={repository.dependency_floor_block} disabled={disabled}
+        starting={startingRepair} error={repairError} onPrepare={prepare} />
+    );
+  }
   const headBadge = adoptionReadinessBadge(adoption);
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);

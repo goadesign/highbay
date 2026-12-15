@@ -44,7 +44,7 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			repair := testRepairRecord{
 				ID: genhighbay.TestRepairID(newOperationID()), Repo: repo, Target: target,
 				TargetRef: "refs/heads/main", State: tc.state,
-				Baseline: genhighbay.BaselineCheck{
+				Baseline: &genhighbay.BaselineCheck{
 					OpID: newOperationID(), Commit: target.Commit, ModulePath: target.Module, State: "tests_failed",
 				},
 			}

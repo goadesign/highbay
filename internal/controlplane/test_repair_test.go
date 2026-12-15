@@ -29,7 +29,7 @@ func TestTestRepairIgnoresRemovedFields(t *testing.T) {
 	repair := testRepairRecord{
 		ID:     genhighbay.TestRepairID(strings.Repeat("ab", 16)),
 		Target: adoptionTarget{Directory: "/repo/services/shop", Device: 1, Inode: 2, Commit: commit, Module: "example.com/shop"},
-		Baseline: genhighbay.BaselineCheck{
+		Baseline: &genhighbay.BaselineCheck{
 			OpID: strings.Repeat("cd", 16), Commit: commit, ModulePath: "example.com/shop", State: "tests_failed",
 		},
 		Repo: "/repo", TargetRef: "refs/heads/main", State: genhighbay.TestRepairState("working"),
@@ -178,10 +178,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.ErrorContains(t, err, "no active test repair")
 	assignment, err := cp.GetTestRepairAssignment(worker)
 	require.NoError(t, err)
-	require.Equal(t, "tests_failed", assignment.Baseline.State)
+	assignedBaseline, ok := assignment.Reason.AsFailedBaseline()
+	require.True(t, ok)
+	require.Equal(t, "tests_failed", assignedBaseline.State)
 	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(strings.Repeat("4", 32))})
 	require.ErrorContains(t, err, "no check with the requested operation ID")
-	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(assignment.Baseline.OpID)})
+	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(assignedBaseline.OpID)})
 	require.NoError(t, err)
 	_, err = cp.CheckTestRepair(worker)
 	require.ErrorContains(t, err, "one commit directly on the starting commit")
@@ -372,7 +374,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	saved, found, loadErr := cp.cards.loadTestRepair()
 	saved.State = "merging"
 	repairErr := cp.cards.saveTestRepair(saved)
-	baselineErr := cp.cards.saveAdoption(savedAdoption{BaselineTarget: saved.Target, Baseline: &saved.Baseline})
+	baselineErr := cp.cards.saveAdoption(savedAdoption{BaselineTarget: saved.Target, Baseline: saved.Baseline})
 	cp.mu.Unlock()
 	require.NoError(t, loadErr)
 	require.True(t, found)

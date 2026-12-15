@@ -18,6 +18,8 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sys/unix"
 )
 
@@ -187,7 +189,48 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 	if err != nil {
 		return nil, err
 	}
-	return workspaceAdoption(insp, target, saved, active), nil
+	return c.adoptionForDesign(ctx, insp, target, saved, active)
+}
+
+// adoptionForDesign requires a usable dependency graph before the Architect
+// can start. Baseline tests use workspaceAdoption directly.
+func (c *ControlPlane) adoptionForDesign(
+	ctx context.Context, insp repoclass.Inspection, target adoptionTarget, saved savedAdoption, active string,
+) (*genhighbay.WorkspaceAdoption, error) {
+	state := workspaceAdoption(insp, target, saved, active)
+	if !insp.Class.IsGoa() || state.NextAction == "resolve_findings" {
+		return state, nil
+	}
+	block, err := c.committedModuleFloors(ctx, insp.GitRoot, insp.ModulePrefix, string(target.Commit))
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "resolve committed design dependencies")
+		state.Repository.Findings = append(state.Repository.Findings, &genhighbay.RepositoryFinding{
+			Code: "dependency_resolution", Severity: "blocker", Title: "Could not check design dependencies",
+			Detail: "Highbay could not resolve the dependencies selected by the committed go.mod and go.sum. " +
+				"Open Current design to see the compiler's result for this commit.",
+		})
+		state.NextAction = "resolve_findings"
+		return state, nil
+	}
+	if block != nil {
+		state.Repository.DependencyFloorBlock = block
+		state.NextAction = "prepare_dependency_update"
+		return state, nil
+	}
+	generation, err := committedGenerationUpdate(ctx, insp.GitRoot, insp.ModulePrefix, string(target.Commit))
+	if err != nil {
+		return nil, err
+	}
+	if generation != nil {
+		state.Repository.GenerationUpdate = generation
+		state.NextAction = "prepare_generation_update"
+	}
+	return state, nil
 }
 
 // adoptionVersion covers first-use facts the browser has to refresh and

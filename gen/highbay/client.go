@@ -1363,9 +1363,9 @@ func (c *Client) CheckLegacyCleanup(ctx context.Context) (res *LegacyCleanupAssi
 // service.
 // StartTestRepair may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The repository changed or an attempt is already active.
-//   - "unprocessable" (type *goa.ServiceError): The current repository has no failed baseline that can be repaired.
+//   - "unprocessable" (type *goa.ServiceError): The selected commit has no failed baseline or supported design update to repair.
 //   - "unavailable" (type *goa.ServiceError): The server cannot start a repair while shutting down.
-//   - "not_implemented" (type *goa.ServiceError): The project server has no configured check runner.
+//   - "not_implemented" (type *goa.ServiceError): The server lacks a check runner or the exact module version needed for generation.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StartTestRepair(ctx context.Context, p *StartTestRepairPayload) (res *TestRepair, err error) {

@@ -7,12 +7,55 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"path"
 	"path/filepath"
 	"slices"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/gitread"
 )
+
+// committedModuleFloors checks the exact dependency graph from one committed
+// module, without staging or evaluating its authored design.
+func (c *ControlPlane) committedModuleFloors(
+	ctx context.Context, repo, prefix, commit string,
+) (_ *genhighbay.DependencyFloorBlock, err error) {
+	ctx, cancel := context.WithTimeout(ctx, workspaceGitTimeout)
+	defer cancel()
+	manifests := make(map[string]string, 2)
+	for _, name := range []string{"go.mod", "go.sum"} {
+		raw, found, err := readGitBlob(ctx, repo, commit, path.Join(prefix, name))
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			return nil, errors.New("the selected commit has no " + name)
+		}
+		manifests[name] = string(raw)
+	}
+	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
+	defer func() { err = errors.Join(err, source.Close()) }()
+	floors, err := c.evaluator.InspectModuleFloors(ctx, manifests, source)
+	if err != nil {
+		return nil, err
+	}
+	return dependencyFloorBlock(floors), nil
+}
+
+// dependencyFloorBlock gives Discover and Current design the same version rows.
+func dependencyFloorBlock(floors []designeval.ModuleFloorBlock) *genhighbay.DependencyFloorBlock {
+	if len(floors) == 0 {
+		return nil
+	}
+	modules := make([]*genhighbay.ModuleFloorBlock, 0, len(floors))
+	for _, floor := range floors {
+		modules = append(modules, &genhighbay.ModuleFloorBlock{
+			Module: floor.Module, ResolvedVersion: floor.ResolvedVersion, Floor: floor.Floor,
+		})
+	}
+	return &genhighbay.DependencyFloorBlock{Modules: modules}
+}
 
 // evaluateSystemAt evaluates authored files with the replacement source at
 // commit. A new project without a commit cannot supply committed replacements.

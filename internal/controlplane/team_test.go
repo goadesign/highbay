@@ -225,6 +225,14 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _
 	return f.wakeErr
 }
 
+// WakeAfterGenerationUpdate records the exact applied commit sent to the Architect.
+func (f *teamServiceFixture) WakeAfterGenerationUpdate(_ context.Context, commit genhighbay.RepositoryCommit, draft genhighbay.ChangeRevision) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "wake-generation:"+string(commit)+":"+draft.ChangeID+":"+draft.RequestRevision)
+	return f.wakeErr
+}
+
 // WakeRepositoryMigration records a migration-only notice.
 func (f *teamServiceFixture) WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error {
 	f.mu.Lock()
@@ -234,7 +242,7 @@ func (f *teamServiceFixture) WakeRepositoryMigration(context.Context, string, ge
 }
 
 // StartTestRepairWorker records the distinct handle and folder used by the repair.
-func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, folder string) error {
+func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, folder string, _ genhighbay.RepairReasonKind) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "start-repair:"+handle+":"+folder)

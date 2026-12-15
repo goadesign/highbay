@@ -629,6 +629,8 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("head_commit", String, "Repository HEAD commit when subject_kind is repository_head.")
 	Attribute("repository_documents", RepositoryDocumentCatalog, "Read-only repository Markdown paths at head_commit for the user in Current design.")
 	Attribute("head_verified", Boolean, "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.")
+	Attribute("dependency_floor_block", DependencyFloorBlock, "Selected module versions that prevent Current design from being evaluated at head_commit.")
+	Attribute("generation_update", GenerationUpdateCause, "Older generation record at head_commit that prevents Highbay from evaluating the design.")
 	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
 		Enum("none", "running", "succeeded", "succeeded_with_diagnostics", "failed")
 	})

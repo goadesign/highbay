@@ -127,8 +127,6 @@ type (
 )
 
 const (
-	// generationUpgradeForPerson is the next action for an older published record.
-	generationUpgradeForPerson = "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated."
 	// storyRefreshStateNone reports that no Story refresh has run yet for the
 	// owner and bound workspace in this server process.
 	storyRefreshStateNone = "none"
@@ -808,7 +806,9 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 		return fmt.Sprintf("Story refresh timed out after %s.", timeout)
 	}
 	if needsGenerationUpgrade(err) {
-		return generationUpgradeForPerson + " Tell the person to run the command and commit it. Do not run it yourself. After they commit, call update_draft and refresh_story."
+		return "The committed project uses an older Highbay generation record. " +
+			"Highbay prepares a checked update for the person to review in Current design. " +
+			"Highbay wakes you once the person applies the update and tells you which draft to resume. End your turn until then."
 	}
 	if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 		return "Story evaluation failed while " + rest

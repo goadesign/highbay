@@ -227,6 +227,11 @@ func (f *workflowTeamFixture) WakeArchitect(context.Context, string, *genhighbay
 	return errors.New("the test host runs no agents")
 }
 
+// WakeAfterGenerationUpdate refuses because this fixture has no Architect.
+func (f *workflowTeamFixture) WakeAfterGenerationUpdate(context.Context, genhighbay.RepositoryCommit, genhighbay.ChangeRevision) error {
+	return errors.New("the test host runs no agents")
+}
+
 // WakeRepositoryMigration refuses because this fixture has no agent to notify.
 func (f *workflowTeamFixture) WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error {
 	return errors.New("the test host runs no agents")
@@ -286,7 +291,9 @@ func (f *workflowTeamFixture) StartBuildWorkers(context.Context, genhighbay.Buil
 }
 
 // StartTestRepairWorker refuses because this fixture has no agents to start.
-func (f *workflowTeamFixture) StartTestRepairWorker(context.Context, string, string) error {
+func (f *workflowTeamFixture) StartTestRepairWorker(
+	context.Context, string, string, genhighbay.RepairReasonKind,
+) error {
 	return errors.New("the test host does not launch agents")
 }
 

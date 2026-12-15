@@ -105,7 +105,7 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 			fmt.Fprintf(stdout, "Saved the earlier generation record in %s.\n", result.ArchivedManifest)
 			fmt.Fprintln(stdout, "Your service commands are now your project's code. Builders maintain their main.go and dependencies_gen.go files.")
 			if publishErr == nil {
-				fmt.Fprintln(stdout, "Commit these files, then tell the Architect the project is updated.")
+				fmt.Fprintln(stdout, "Review and commit the generated changes.")
 			}
 		}
 		for _, group := range []struct {

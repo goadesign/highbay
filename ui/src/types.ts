@@ -397,6 +397,10 @@ export interface DeclineRevisionPayload {
   request_revision: string;
 }
 
+export interface DependencyFloorBlock {
+  modules: ModuleFloorBlock[];
+}
+
 export interface DesignAnswer {
   answer: string;
   decision_key: string;
@@ -656,6 +660,12 @@ export interface ModelConnection {
   connection: ({ "kind": "none" } | { "kind": "direct"; "model_name": string; "provider": "anthropic" | "openai" } | { "gateway_addr": string; "kind": "gateway" });
 }
 
+export interface ModuleFloorBlock {
+  floor: string;
+  module: string;
+  resolved_version: string;
+}
+
 export type NewService = Record<string, never>;
 
 export interface OpenDesignDocumentRequestBody {
@@ -787,6 +797,7 @@ export interface RepairCandidate {
   candidate_check: RepairCheck;
   changed_files: RepairFileChange[];
   commit: string;
+  design_check?: RepairDesignCheck;
   original_test_proof?: RepairCheck;
 }
 
@@ -798,10 +809,23 @@ export interface RepairCheck {
   state: "running" | "passed" | "failed" | "build_failed" | "setup_failed" | "interrupted";
 }
 
+export interface RepairDesignCheck {
+  example_locations: RepairExampleLocation[];
+  message: string;
+  state: "passed" | "failed";
+}
+
 export interface RepairDiffPage {
   candidate_commit: string;
   next_cursor?: string;
   text: string;
+}
+
+export interface RepairExampleLocation {
+  declaration: string;
+  error_count: number;
+  file: string;
+  line: number;
 }
 
 export interface RepairFileChange {
@@ -817,7 +841,7 @@ export interface RepositoryDocumentCatalog {
 }
 
 export interface RepositoryFinding {
-  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
+  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete" | "dependency_resolution";
   detail: string;
   severity: "blocker" | "warning" | "info";
   title: string;
@@ -826,8 +850,10 @@ export interface RepositoryFinding {
 export interface RepositoryInspection {
   class: "new" | "not_go" | "scan_incomplete" | "go" | "goa_off_path" | "goa_golden_path";
   commit?: string;
+  dependency_floor_block?: DependencyFloorBlock;
   dirty: boolean;
   findings: RepositoryFinding[];
+  generation_update?: "manifest" | "inventory";
   main_packages: string[];
   module_path?: string;
   source: "committed_tree" | "working_tree";
@@ -1441,10 +1467,12 @@ export interface StudioSnapshot {
   decision_removals: DecisionRemoval[];
   decisions: RevisionDecision[];
   defects_to_recheck: string[];
+  dependency_floor_block?: DependencyFloorBlock;
   design_docs: StudioDesignDocs;
   diagnostics: StudioDesignDiagnostic[];
   embedded_design_changes?: EmbeddedDesignChanges;
   flows: StudioFlow[];
+  generation_update?: "manifest" | "inventory";
   head_commit?: string;
   head_verified: boolean;
   layout_json: string;
@@ -1660,6 +1688,7 @@ export interface TestRepair {
   base_commit: string;
   candidate?: RepairCandidate;
   message?: string;
+  reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock } | { "type": "generation_outdated"; "value": "manifest" | "inventory" });
   repair_id: string;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
   target_branch: string;
@@ -1904,7 +1933,7 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "prepare_dependency_update" | "prepare_generation_update" | "send_request";
   repository: RepositoryInspection;
 }
 
@@ -5658,6 +5687,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DependencyFloorBlock": {
+    "type": "object",
+    "required": [
+      "modules"
+    ],
+    "properties": {
+      "modules": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ModuleFloorBlock"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
   "DesignAnswer": {
     "type": "object",
     "required": [
@@ -7455,6 +7499,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ModuleFloorBlock": {
+    "type": "object",
+    "required": [
+      "module",
+      "resolved_version",
+      "floor"
+    ],
+    "properties": {
+      "floor": {
+        "type": "string"
+      },
+      "module": {
+        "type": "string"
+      },
+      "resolved_version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "NewService": {
     "type": "object",
     "additionalProperties": false
@@ -8059,6 +8123,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "design_check": {
+        "$ref": "#/$defs/RepairDesignCheck"
+      },
       "original_test_proof": {
         "$ref": "#/$defs/RepairCheck"
       }
@@ -8106,6 +8173,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RepairDesignCheck": {
+    "type": "object",
+    "required": [
+      "state",
+      "message",
+      "example_locations"
+    ],
+    "properties": {
+      "example_locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RepairExampleLocation"
+        }
+      },
+      "message": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RepairDiffPage": {
     "type": "object",
     "required": [
@@ -8121,6 +8215,32 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "text": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepairExampleLocation": {
+    "type": "object",
+    "required": [
+      "declaration",
+      "file",
+      "line",
+      "error_count"
+    ],
+    "properties": {
+      "declaration": {
+        "type": "string"
+      },
+      "error_count": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "file": {
+        "type": "string"
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 1
       }
     },
     "additionalProperties": false
@@ -8210,7 +8330,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "unreadable_go_mod",
           "missing_go_mod",
           "unreadable_go_file",
-          "scan_incomplete"
+          "scan_incomplete",
+          "dependency_resolution"
         ]
       },
       "detail": {
@@ -8254,6 +8375,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "dependency_floor_block": {
+        "$ref": "#/$defs/DependencyFloorBlock"
+      },
       "dirty": {
         "type": "boolean"
       },
@@ -8262,6 +8386,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/RepositoryFinding"
         }
+      },
+      "generation_update": {
+        "type": "string",
+        "enum": [
+          "manifest",
+          "inventory"
+        ]
       },
       "main_packages": {
         "type": "array",
@@ -11229,6 +11360,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "type": "string"
         }
       },
+      "dependency_floor_block": {
+        "$ref": "#/$defs/DependencyFloorBlock"
+      },
       "design_docs": {
         "$ref": "#/$defs/StudioDesignDocs"
       },
@@ -11246,6 +11380,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioFlow"
         }
+      },
+      "generation_update": {
+        "type": "string",
+        "enum": [
+          "manifest",
+          "inventory"
+        ]
       },
       "head_commit": {
         "type": "string"
@@ -12414,7 +12555,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "target_branch",
       "state",
       "worker_action",
-      "approval"
+      "approval",
+      "reason"
     ],
     "properties": {
       "approval": {
@@ -12468,6 +12610,72 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "message": {
         "type": "string"
+      },
+      "reason": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "failed_baseline"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BaselineCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "dependency_floor"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DependencyFloorBlock"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "generation_outdated"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "manifest",
+                  "inventory"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "repair_id": {
         "type": "string"
@@ -14295,6 +14503,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "run_baseline",
           "wait_for_baseline",
           "fix_tests",
+          "prepare_dependency_update",
+          "prepare_generation_update",
           "send_request"
         ]
       },

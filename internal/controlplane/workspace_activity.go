@@ -139,9 +139,9 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 		operation(project, "project", "baseline")
 	}
 	if state.storyRefreshState == storyRefreshStateRunning {
-		if changeID, _ := activeWorkspaceProposal(state.records, owner); changeID != "" {
-			subject := genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID))
-			operation(subject, "change:"+changeID, "evaluating_design")
+		if draft, _ := activeWorkspaceProposal(state.records, owner); draft.ChangeID != "" {
+			subject := genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(draft.ChangeID))
+			operation(subject, "change:"+draft.ChangeID, "evaluating_design")
 		}
 	}
 	if open, target := state.list.OpenBuild, state.target; open != nil && target != nil && !target.Paused {

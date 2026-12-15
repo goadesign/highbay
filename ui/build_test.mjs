@@ -1567,6 +1567,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     worker_action: "none",
     candidate: editedTestsCandidate,
     approval: { type: "available", value: {} },
+    reason: { type: "failed_baseline", value: failedAdoption.baseline },
   };
 
   // Domain helper invariants.
@@ -7621,6 +7622,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     base_commit: "abc1234",
     target_branch: "main",
     worker_action: "none",
+    reason: {
+      type: "failed_baseline",
+      value: { op_id: "0123456789abcdef0123456789abcdef", state: "tests_failed", commit: "abc1234", module_path: "example.com/orders" },
+    },
     started_at: "2026-12-09T20:00:00Z",
   };
   const silentRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
@@ -13633,7 +13638,7 @@ test("design checks card shows above every tab, not only All flows", async () =>
   } finally { await cleanup(); }
 });
 
-test("host design notices render above every tab, beside the failed-check line", async () => {
+test("the typed dependency notice explains a failed check on source and contracts", async () => {
   const snapshot = {
     flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
     service_contracts: [{
@@ -13647,22 +13652,22 @@ test("host design notices render above every tab, beside the failed-check line",
     repository_documents: undefined, diagnostics: [],
     refresh_state: "failed", stale: false, embedded_design_changes: undefined,
   };
-  const props = (position) => ({
-    snapshot, request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
-    designNotices: "Typed dependency notice",
+  const dependencyBlock = { modules: [{ module: "goa.design/goa/v3", resolved_version: "v3.35.2", floor: "v3.37.1" }] };
+  const props = (position, block) => ({
+    snapshot: { ...snapshot, dependency_floor_block: block },
+    request: {}, onRefresh: () => {}, position, subject: undefined, onNavigate: () => {},
+    designNotices: block === undefined ? undefined : "Update design dependencies",
   });
   const { rootElement, cleanup, rerender } = await renderInspectComponent(
     "src/features/inspect/inspect-view.tsx", "InspectView", props({ kind: "source" }),
   );
   try {
-    // The slot renders on Goa source, above the tab content.
-    assert.match(rootElement.textContent, /Typed dependency notice/);
-    // No snapshot carries B88's dependency block yet, so the generic
-    // failed-check line still shows on the readable-source tab; the
-    // suppression arm is proven when B88 fills dependencyUpdateNeeded.
     assert.match(rootElement.textContent, /This design could not be evaluated\./);
-    await rerender(props({ kind: "contracts" }));
-    assert.match(rootElement.textContent, /Typed dependency notice/);
+    for (const kind of ["source", "contracts"]) {
+      await rerender(props({ kind }, dependencyBlock));
+      assert.match(rootElement.textContent, /Update design dependencies/);
+      assert.doesNotMatch(rootElement.textContent, /This design could not be evaluated\./);
+    }
   } finally { await cleanup(); }
 });
 
@@ -13767,7 +13772,7 @@ test("checks pane lines group by check, lead once, evaluation state alone", () =
   });
   assert.equal(outdated.lead, null);
   assert.deepEqual([...outdated.lines], [
-    "This project was set up with an earlier Highbay. Run highbay gen in the project folder once, commit the result, then tell the Architect the project is updated.",
+    "This project was set up with an earlier Highbay. Open Current design to prepare and review the project update.",
   ]);
   const notRun = designCheckLines([{ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }], snapshot);
   assert.equal(notRun.lead, null);

@@ -1,4 +1,4 @@
-// This file starts an isolated baseline repair and admits work from its own credential.
+// This file starts an isolated repository repair and admits work from its own credential.
 package controlplane
 
 import (
@@ -18,7 +18,7 @@ type repositoryWorkTask struct {
 	done   chan struct{}
 }
 
-// StartTestRepair binds the current failed baseline and branch before starting
+// StartTestRepair binds the current dependency block or failed baseline and branch before starting
 // an isolated worker. Repeating Start on the same commit can resume preparation.
 func (c *ControlPlane) StartTestRepair(
 	ctx context.Context, p *genhighbay.StartTestRepairPayload,
@@ -26,8 +26,8 @@ func (c *ControlPlane) StartTestRepair(
 	if err := c.requireAdoptionOwner(ctx); err != nil {
 		return nil, err
 	}
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
+	c.workspaceMu.Lock()
+	defer c.workspaceMu.Unlock()
 	if c.serverCtx.Err() != nil {
 		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
@@ -54,7 +54,8 @@ func (c *ControlPlane) GetTestRepairAssignment(ctx context.Context) (*genhighbay
 		if task == nil || (repair.State != "checking" && repair.State != "preparing") {
 			return &genhighbay.TestRepairAssignment{
 				Folder: filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix)),
-				Branch: repair.branch(), Baseline: &repair.Baseline, Progress: repair.progress(),
+				Branch: repair.branch(), Reason: repair.reason(), Progress: repair.progress(),
+				DesignOutput: repair.DesignOutput,
 			}, nil
 		}
 		select {
@@ -95,14 +96,7 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 			return repair.progress(), diff.Close()
 		}
 	}
-	repair.State, repair.Message = "checking", ""
-	repair.Candidate = &genhighbay.RepairCandidate{
-		Commit: commit, ChangedFiles: changes,
-		CandidateCheck: &genhighbay.RepairCheck{
-			OpID: newOperationID(), State: "running",
-			FailedPackages: []*genhighbay.TestPackageFailure{}, BuildFailedPackages: []string{},
-		},
-	}
+	repair = repair.withCandidateCheck(commit, changes)
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return nil, err
 	}
@@ -110,8 +104,8 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 	return repair.progress(), nil
 }
 
-// admitTestRepair accepts only the exact failed baseline currently displayed
-// by Discover. The caller holds the workspace lock through task admission.
+// admitTestRepair derives the repair reason on the exact selected commit.
+// The caller holds the exclusive workspace lock through task admission.
 func (c *ControlPlane) admitTestRepair(
 	ctx context.Context, commit genhighbay.RepositoryCommit,
 ) (testRepairRecord, error) {
@@ -132,6 +126,11 @@ func (c *ControlPlane) admitTestRepair(
 		if action == "none" {
 			return current, nil
 		}
+		if current.GenerationUpdate != nil {
+			if err := requireProjectGenerationVersion(c.highbayVersion, "prepare the project update again"); err != nil {
+				return testRepairRecord{}, err
+			}
+		}
 		// A repeat Start when the worker stopped resumes the same credential,
 		// branch and working copy, preserving any candidate already checked.
 		current.State, current.Message = "preparing", ""
@@ -144,22 +143,49 @@ func (c *ControlPlane) admitTestRepair(
 	if c.repositoryWork != nil {
 		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the active isolated repository operation"))
 	}
-	if err := c.requirePendingAdoption(); err != nil {
-		return testRepairRecord{}, err
-	}
+	// Resolve the committed graph without holding the card lock. The workspace
+	// lock prevents another admission or approval while these inputs are read.
+	c.mu.Unlock()
 	insp, target, err := c.inspectAdoption(ctx)
+	var floor *genhighbay.DependencyFloorBlock
+	var generation *genhighbay.GenerationUpdateCause
+	var floorErr error
+	if err == nil && insp.Class.IsGoa() && insp.ScanComplete && target.Commit == commit && commit != "" {
+		floor, floorErr = c.committedModuleFloors(ctx, insp.GitRoot, insp.ModulePrefix, string(commit))
+		if floorErr == nil {
+			generation, floorErr = committedGenerationUpdate(ctx, insp.GitRoot, insp.ModulePrefix, string(commit))
+		}
+	}
+	c.mu.Lock()
 	if err != nil {
 		return testRepairRecord{}, err
 	}
 	if err := validateAdoptionCommit(insp, target, commit); err != nil {
 		return testRepairRecord{}, err
 	}
-	saved, err := c.cards.loadAdoption()
-	if err != nil {
-		return testRepairRecord{}, err
+	if floor != nil && floorErr != nil {
+		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not read the committed generation records"))
 	}
-	if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || saved.BaselineTarget != target {
-		return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("run the current commit's baseline tests before starting a repair"))
+	var baseline *genhighbay.BaselineCheck
+	if generation != nil {
+		if err := requireProjectGenerationVersion(c.highbayVersion, "prepare the project update again"); err != nil {
+			return testRepairRecord{}, err
+		}
+	} else if floor == nil {
+		if err := c.requirePendingAdoption(); err != nil {
+			return testRepairRecord{}, err
+		}
+		saved, err := c.cards.loadAdoption()
+		if err != nil {
+			return testRepairRecord{}, err
+		}
+		if saved.Baseline == nil || saved.Baseline.State != "tests_failed" || saved.BaselineTarget != target {
+			if floorErr != nil {
+				return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("Highbay could not resolve the committed design dependencies"))
+			}
+			return testRepairRecord{}, genhighbay.MakeUnprocessable(errors.New("run the current commit's baseline tests before starting a test repair"))
+		}
+		baseline = saved.Baseline
 	}
 	if err := c.requireCurrentAdoption(ctx, target); err != nil {
 		return testRepairRecord{}, err
@@ -170,7 +196,8 @@ func (c *ControlPlane) admitTestRepair(
 	}
 	repair := testRepairRecord{
 		ID: genhighbay.TestRepairID(newOperationID()), Repo: insp.GitRoot, Prefix: insp.ModulePrefix,
-		Target: target, TargetRef: ref, Baseline: *saved.Baseline, State: "preparing",
+		Target: target, TargetRef: ref, Baseline: baseline, DependencyFloor: floor,
+		GenerationUpdate: generation, State: "preparing",
 	}
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return testRepairRecord{}, err
@@ -233,12 +260,22 @@ func (c *ControlPlane) repositoryWorkerAction(
 // prepareTestRepair sets up this job's exact copy and registers its dedicated
 // worker. A partially started or failed launch is recoverable on Repeat Start.
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
+	if repair.automatedGeneration() {
+		c.prepareGenerationRepair(ctx, repair)
+		return
+	}
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
-	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
+	var err error
+	if repair.GenerationUpdate != nil {
+		err = requireProjectGenerationVersion(c.highbayVersion, "prepare the project update again")
+	}
+	if err == nil {
+		err = repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
+	}
 	if err == nil {
 		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
-		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder)
+		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder, repair.reason().Kind())
 	}
 	if ctx.Err() != nil {
 		// Shutdown keeps the accepted preparation for the next server.
@@ -308,7 +345,7 @@ func (c *ControlPlane) authorizeRepairOutput(ctx context.Context, opID string) e
 	if err != nil {
 		return err
 	}
-	if opID == repair.Baseline.OpID ||
+	if repair.Baseline != nil && opID == repair.Baseline.OpID ||
 		repair.Candidate != nil && (opID == repair.Candidate.CandidateCheck.OpID ||
 			repair.Candidate.OriginalTestProof != nil && opID == repair.Candidate.OriginalTestProof.OpID) {
 		return nil
@@ -323,6 +360,7 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 		RepairID: repair.ID, BaseCommit: repair.Target.Commit,
 		TargetBranch: strings.TrimPrefix(repair.TargetRef, "refs/heads/"),
 		State:        repair.State, Candidate: repair.Candidate,
+		Reason: repair.reason(),
 	}
 	if repair.Message != "" {
 		result.Message = &repair.Message
@@ -363,6 +401,9 @@ func (c *ControlPlane) repairWorkerAction(
 	ctx context.Context, repair testRepairRecord,
 ) (genhighbay.RepairWorkerAction, error) {
 	action := c.repositoryWorkerAction(CallerTestRepair, repair.workerHandle(), string(repair.State))
+	if repair.automatedGeneration() && repair.State == "working" && c.repositoryWork == nil && c.serverCtx.Err() == nil {
+		action = "retry"
+	}
 	if action == "none" {
 		return "none", nil
 	}
