@@ -1152,6 +1152,17 @@ func configureStudioGateHighbayProxy(t *testing.T) string {
 	}
 	releaseVersion, err := testmodule.LockSyntheticVersion(origCache, ver)
 	require.NoError(t, err)
+	// Register cleanup now, before any later setup step can stop the test:
+	// a failed setup must not leave a locked synthetic version behind.
+	t.Cleanup(func() {
+		removeErr := testmodule.RemoveSyntheticVersion(origCache, ver)
+		if removeErr != nil {
+			t.Logf("remove synthetic module version: %v", removeErr)
+		}
+		if err := releaseVersion(removeErr == nil); err != nil {
+			t.Logf("release synthetic module version lock: %v", err)
+		}
+	})
 
 	repoRoot, err := filepath.Abs("../..")
 	require.NoError(t, err)
@@ -1187,14 +1198,6 @@ func configureStudioGateHighbayProxy(t *testing.T) string {
 	// extracted trees serve every real module read-only, so a run writes
 	// only the synthetic module's download and extraction. Cleanup removes
 	// exactly that residue (chmod first: extracted trees are read-only).
-	t.Cleanup(func() {
-		if err := testmodule.RemoveSyntheticVersion(origCache, ver); err != nil {
-			t.Logf("remove synthetic module version: %v", err)
-		}
-		if err := releaseVersion(); err != nil {
-			t.Logf("release synthetic module version lock: %v", err)
-		}
-	})
 	origProxyBytes, err := exec.CommandContext(t.Context(), "go", "env", "GOPROXY").Output()
 	require.NoError(t, err)
 	origProxy := strings.TrimSpace(string(origProxyBytes))

@@ -194,42 +194,39 @@ func syntheticLockPath(cacheDir, version string) string {
 	return filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v", version+".ownerlock")
 }
 
-// LockSyntheticVersion takes the lifetime owner lock for one synthetic
-// version and returns the release function. The caller holds it from
-// publication until its cleanup has removed the version; release unlocks
-// and deletes the lock file. trySyntheticLock is the sweep's non-blocking
-// form: it reports whether the lock was acquired (owner gone).
-func LockSyntheticVersion(cacheDir, version string) (func() error, error) {
-	release, acquired, err := trySyntheticLock(cacheDir, version)
-	if err != nil {
-		return nil, err
-	}
-	if !acquired {
-		return nil, fmt.Errorf("synthetic version %s is already owned by a live helper", version)
-	}
-	return release, nil
-}
-
-func trySyntheticLock(cacheDir, version string) (release func() error, acquired bool, err error) {
+// LockSyntheticVersion creates the version's owner file exclusively and
+// flocks it for the publisher's lifetime, returning the release function.
+// Exclusive creation makes the file itself proof of ownership: the sweep
+// never creates one, so a grammar-shaped version with no owner file is
+// unproven residue it must leave alone. Release unlocks and, when told
+// the version's files are gone, deletes the owner file; when removal
+// failed it retains the file so the residue stays visible and sweepable.
+func LockSyntheticVersion(cacheDir, version string) (func(bool) error, error) {
 	lockPath := syntheticLockPath(cacheDir, version)
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	file, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
+	file, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
-		return nil, false, err
+		return nil, fmt.Errorf("create synthetic version owner file for %s: %w", version, err)
 	}
 	if err := unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		if closeErr := file.Close(); closeErr != nil {
-			return nil, false, errors.Join(fmt.Errorf("lock synthetic version owner file: %w", err), closeErr)
+			return nil, errors.Join(fmt.Errorf("lock synthetic version %s: %w", version, err), closeErr)
 		}
-		if errors.Is(err, unix.EWOULDBLOCK) {
-			return nil, false, nil
+		if removeErr := os.Remove(lockPath); removeErr != nil {
+			return nil, errors.Join(fmt.Errorf("lock synthetic version %s: %w", version, err), removeErr)
 		}
-		return nil, false, fmt.Errorf("lock synthetic version owner file: %w", err)
+		return nil, fmt.Errorf("lock synthetic version %s: %w", version, err)
 	}
+	return syntheticLockRelease(lockPath, file), nil
+}
+
+// syntheticLockRelease unlocks and closes the owner file, deleting it
+// only when removeOwnerFile is set.
+func syntheticLockRelease(lockPath string, file *os.File) func(bool) error {
 	released := false
-	release = func() error {
+	return func(removeOwnerFile bool) error {
 		if released {
 			return nil
 		}
@@ -241,12 +238,50 @@ func trySyntheticLock(cacheDir, version string) (release func() error, acquired 
 		if err := file.Close(); err != nil {
 			errs = append(errs, err)
 		}
-		if err := os.Remove(lockPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
+		if removeOwnerFile {
+			if err := os.Remove(lockPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				errs = append(errs, err)
+			}
 		}
 		return errors.Join(errs...)
 	}
-	return release, true, nil
+}
+
+// trySweepLock is the sweep's side of the owner lock: it opens the
+// existing owner file without creating one (a version with no owner file
+// carries no proof its helper is gone, so the sweep skips it), takes the
+// flock non-blocking (held means the owner is live — skip however old the
+// files are), and rechecks that the locked file is still the live
+// pathname (a replaced or unlinked owner file means the race was lost —
+// skip without touching the path). acquired reports a proven-dead owner.
+func trySweepLock(cacheDir, version string) (release func(bool) error, acquired bool, err error) {
+	lockPath := syntheticLockPath(cacheDir, version)
+	file, err := os.OpenFile(lockPath, os.O_RDWR, 0o600)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	if err := unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		if closeErr := file.Close(); closeErr != nil {
+			return nil, false, errors.Join(fmt.Errorf("lock synthetic version owner file: %w", err), closeErr)
+		}
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("lock synthetic version owner file: %w", err)
+	}
+	pathInfo, statErr := os.Stat(lockPath)
+	fileInfo, infoErr := file.Stat()
+	if statErr != nil || infoErr != nil || !os.SameFile(pathInfo, fileInfo) {
+		release := syntheticLockRelease(lockPath, file)
+		if relErr := release(false); relErr != nil {
+			return nil, false, errors.Join(relErr, statErr, infoErr)
+		}
+		return nil, false, nil
+	}
+	return syntheticLockRelease(lockPath, file), true, nil
 }
 
 // RemoveSyntheticVersion removes exactly one synthetic version's download
@@ -289,13 +324,27 @@ func SweepStaleSyntheticVersions(cacheDir, prefix string, maxAge time.Duration) 
 	cutoff := time.Now().Add(-maxAge)
 	var errs []error
 	// Candidate versions and their newest data-file time, from both the
-	// download cache and the extracted trees. The owner-lock file's mtime
-	// never counts: it is the liveness proof below, not age evidence.
+	// download cache and the extracted trees. A lock-only candidate (its
+	// owner died before publishing any data file) has no data time, so its
+	// owner file's creation time is its age evidence; that is what stops
+	// the sweep racing a helper that just armed its lock.
 	newest := map[string]time.Time{}
+	ownerAt := map[string]time.Time{}
+	candidates := map[string]struct{}{}
 	note := func(version string, at time.Time) {
-		if syntheticVersionMatches(version, prefix) && at.After(newest[version]) {
-			newest[version] = at
+		if syntheticVersionMatches(version, prefix) {
+			candidates[version] = struct{}{}
+			if at.After(newest[version]) {
+				newest[version] = at
+			}
 		}
+	}
+	effectiveAt := func(version string) (time.Time, bool) {
+		if at, ok := newest[version]; ok && !at.IsZero() {
+			return at, true
+		}
+		at, ok := ownerAt[version]
+		return at, ok
 	}
 	modVerDir := filepath.Join(cacheDir, "cache", "download", "github.com", "goadesign", "highbay", "@v")
 	if entries, err := os.ReadDir(modVerDir); err == nil {
@@ -305,13 +354,13 @@ func SweepStaleSyntheticVersions(cacheDir, prefix string, maxAge time.Duration) 
 			}
 			name := entry.Name()
 			if strings.HasSuffix(name, ".ownerlock") {
-				// Register the version as a candidate (zero time) so a
-				// lock-only residue is still considered; age below uses
-				// its data files and tree.
 				version := strings.TrimSuffix(name, ".ownerlock")
 				if syntheticVersionMatches(version, prefix) {
-					if _, ok := newest[version]; !ok {
-						newest[version] = time.Time{}
+					candidates[version] = struct{}{}
+					if info, err := entry.Info(); err == nil {
+						ownerAt[version] = info.ModTime()
+					} else {
+						errs = append(errs, err)
 					}
 				}
 				continue
@@ -348,11 +397,12 @@ func SweepStaleSyntheticVersions(cacheDir, prefix string, maxAge time.Duration) 
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		errs = append(errs, err)
 	}
-	for version, at := range newest {
-		if !at.Before(cutoff) {
+	for version := range candidates {
+		at, ok := effectiveAt(version)
+		if !ok || !at.Before(cutoff) {
 			continue
 		}
-		release, acquired, err := trySyntheticLock(cacheDir, version)
+		release, acquired, err := trySweepLock(cacheDir, version)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -360,10 +410,22 @@ func SweepStaleSyntheticVersions(cacheDir, prefix string, maxAge time.Duration) 
 		if !acquired {
 			continue
 		}
-		if err := RemoveSyntheticVersion(cacheDir, version); err != nil {
-			errs = append(errs, err)
+		// Recheck age under the lock against the same live pathname
+		// trySweepLock proved: a helper that armed its lock after discovery
+		// has just-created files, and those stay.
+		if at, ok := effectiveAt(version); !ok || !at.Before(cutoff) {
+			if err := release(false); err != nil {
+				errs = append(errs, err)
+			}
+			continue
 		}
-		if err := release(); err != nil {
+		removeErr := RemoveSyntheticVersion(cacheDir, version)
+		if removeErr != nil {
+			errs = append(errs, removeErr)
+		}
+		// Retain the owner file when removal failed so the residue stays
+		// visible to the next sweep.
+		if err := release(removeErr == nil); err != nil {
 			errs = append(errs, err)
 		}
 	}

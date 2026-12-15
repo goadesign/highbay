@@ -67,11 +67,23 @@ func TestSweepStaleSyntheticVersions(t *testing.T) {
 		return tree
 	}
 
-	// Abandoned owned version: stale files and tree, no lock held.
+	// Abandoned owned version: stale files and tree plus the owner file
+	// its dead publisher left behind, unlocked.
 	abandoned := "v0.99.0-test-cp.111-0123456789abcdef"
 	writeAt(filepath.Join(modVerDir, abandoned+".info"), stale)
 	writeAt(filepath.Join(modVerDir, abandoned+".zip"), stale)
+	writeAt(filepath.Join(modVerDir, abandoned+".ownerlock"), stale)
 	abandonedTree := makeTree(abandoned, stale)
+
+	// Stale grammar-shaped version with no owner file: unproven, survives.
+	ownerless := "v0.99.0-test-cp.444-0123456789abcdef"
+	writeAt(filepath.Join(modVerDir, ownerless+".info"), stale)
+	ownerlessTree := makeTree(ownerless, stale)
+
+	// Fresh lock-only marker: a helper that just armed its lock before
+	// publishing anything; survives on owner-file age alone.
+	markerOnly := "v0.99.0-test-cp.555-0123456789abcdef"
+	writeAt(filepath.Join(modVerDir, markerOnly+".ownerlock"), time.Now())
 
 	// Neighboring prefixed version these helpers never created.
 	neighbor := "v0.99.0-test-cp-tools"
@@ -98,6 +110,8 @@ func TestSweepStaleSyntheticVersions(t *testing.T) {
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	_, err = os.Stat(abandonedTree)
 	assert.ErrorIs(t, err, os.ErrNotExist)
+	_, err = os.Stat(filepath.Join(modVerDir, abandoned+".ownerlock"))
+	assert.ErrorIs(t, err, os.ErrNotExist, "sweep removes the dead owner's file with its version")
 	assert.FileExists(t, filepath.Join(modVerDir, neighbor+".info"))
 	assert.DirExists(t, neighborTree)
 	assert.FileExists(t, filepath.Join(modVerDir, fresh+".info"))
@@ -105,10 +119,14 @@ func TestSweepStaleSyntheticVersions(t *testing.T) {
 	assert.FileExists(t, filepath.Join(modVerDir, live+".info"), "live owner's stale files survive the sweep")
 	assert.DirExists(t, liveTree)
 	assert.FileExists(t, filepath.Join(modVerDir, "v0.3.0.info"))
+	assert.FileExists(t, filepath.Join(modVerDir, ownerless+".info"), "version with no owner file is unproven and survives")
+	assert.DirExists(t, ownerlessTree)
+	assert.FileExists(t, filepath.Join(modVerDir, markerOnly+".ownerlock"), "fresh lock-only marker survives")
 
-	// Once the owner releases the lock, the same stale version is
-	// abandoned and the next sweep removes it as a unit.
-	require.NoError(t, release())
+	// Once the owner is gone (lock released, owner file left behind as a
+	// dead publisher leaves it), the same stale version is abandoned and
+	// the next sweep removes it as a unit.
+	require.NoError(t, release(false))
 	require.NoError(t, SweepStaleSyntheticVersions(cache, "v0.99.0-test-cp", time.Hour))
 	_, err = os.Stat(filepath.Join(modVerDir, live+".info"))
 	assert.ErrorIs(t, err, os.ErrNotExist)
