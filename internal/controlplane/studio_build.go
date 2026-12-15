@@ -700,9 +700,9 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			}
 			project.Selections = combined.ServiceSelections
 			resolved, _, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
-			for _, key := range slices.Sorted(maps.Keys(issues)) {
+			if err := importguard.JoinLocationIssues(issues); err != nil {
 				return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-					"Ask the Architect to refresh and revise the Agreement before building. %w", issues[key],
+					"Ask the Architect to refresh and revise the Agreement before building. %w", err,
 				))
 			}
 			if locations != nil && !maps.Equal(locations, resolved) {
