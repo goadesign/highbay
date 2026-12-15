@@ -496,11 +496,14 @@ export function LaunchChoicesBox({
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
   const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
   const canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck;
-  let permissionSummary = "Permission prompts enabled";
-  if (skipPermissions) {
-    if (savedPermissionNeedsCheck) permissionSummary = "Permission settings need a check";
-    else if (supportedCount === roles.length) permissionSummary = "Permission prompts skipped";
-    else permissionSummary = "Some permission prompts skipped";
+  // The summary states only what the launch will do. When prompts are not
+  // being skipped there is nothing to claim; when a saved skip choice cannot
+  // be checked it must not claim prompts are enabled either.
+  let permissionSummary: string | null = null;
+  if (savedPermissionNeedsCheck) {
+    permissionSummary = "Permission settings need a check";
+  } else if (skipPermissions) {
+    permissionSummary = supportedCount === roles.length ? "Permission prompts skipped" : "Some permission prompts skipped";
   }
 
   return (
@@ -556,7 +559,7 @@ export function LaunchChoicesBox({
           </div>
         </div>
       </Popover>
-      {canChoosePermissions ? <span>{permissionSummary}</span> : null}
+      {canChoosePermissions && permissionSummary !== null ? <span>{permissionSummary}</span> : null}
     </div>
   );
 }
