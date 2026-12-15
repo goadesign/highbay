@@ -391,6 +391,11 @@ func (o *teamObservation) observeRole(
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
 		unreported = terminal.Reason == "" && !terminal.Reported && terminal.Status == nil && terminal.CreatedMS != 0
 		if unreported && (state.State == "starting" || state.State == "unknown") {
+			// A report this program made shows it has started, though not
+			// whether it works now.
+			if progress != nil {
+				state.State = "unknown"
+			}
 			parked := watching && foregroundChorusWatch(terminal.Foreground, role.Handle)
 			applyUnreportedWork(state, step, parked)
 		}

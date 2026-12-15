@@ -107,6 +107,9 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
 		{Handle: builder.Handle, LastSeenUnix: now.Unix()},
 	}}, true)
+	// early is within the terminal's first quiet minute.
+	early := time.UnixMilli(int64(terminal.CreatedMS)).Add(time.Second)
+	assert.Equal(t, "starting", observation.roleState(early, builder, "").State)
 	unreported := observation.roleState(now, builder, "")
 	assert.True(t, unreported.HasTerminal)
 	assert.Equal(t, "nothing_owed", unreported.Assignment, "the Builder has read its active assignment")
@@ -139,6 +142,8 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	assert.Equal(t, "unknown", reported.State, "a report is no proof of work")
 	assert.Nil(t, reported.Progress)
 	assert.NotNil(t, observed.LastReport, "the assignment's report is the Builder's dated last report")
+	assert.Equal(t, "unknown", observation.roleState(early, builder, "").State,
+		"the program's own report shows it has started")
 	// Its own watch in the foreground shows the Builder waiting between steps
 	// of the assignment, and keeps that assignment's checklist.
 	parked := terminal
