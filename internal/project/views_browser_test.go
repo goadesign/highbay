@@ -58,8 +58,12 @@ type (
 		TestRepair       bool     `json:"test_repair,omitempty"`
 		DependencyUpdate bool     `json:"dependency_update,omitempty"`
 		GenerationUpdate string   `json:"generation_update,omitempty"`
-		Migration        bool     `json:"migration,omitempty"`
-		Obligations      bool     `json:"obligations,omitempty"`
+		// DriveTimeoutSeconds replaces the ordinary three-minute drive
+		// budget for this scenario only (the generation-update drive waits
+		// for automated generation and its candidate check to present).
+		DriveTimeoutSeconds int  `json:"drive_timeout_seconds,omitempty"`
+		Migration           bool `json:"migration,omitempty"`
+		Obligations         bool `json:"obligations,omitempty"`
 		// ObligationsTargets names the seeded proposals whose agreed-obligation
 		// step the scenario opens, in capture order.
 		ObligationsTargets []obligationsTargetInput `json:"obligations_targets,omitempty"`
@@ -1157,7 +1161,11 @@ func driveBrowser(t *testing.T, node, harness string, input browserInput) browse
 	require.NoError(t, err)
 	inputPath := filepath.Join(t.TempDir(), "input.json")
 	require.NoError(t, os.WriteFile(inputPath, raw, 0o600))
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	driveBudget := 3 * time.Minute
+	if input.DriveTimeoutSeconds > 0 {
+		driveBudget = time.Duration(input.DriveTimeoutSeconds) * time.Second
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), driveBudget)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, harness, inputPath)
 	cmd.Env = append(os.Environ(), "CI=true")

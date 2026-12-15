@@ -5210,11 +5210,84 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         throw new Error("answer-receipt: opening the review pane did not move focus to its heading");
       }
       await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review", viewports, themes);
+      // The same record stays open over the Architecture diagram: switch
+      // tabs without closing it and capture the overlay place. The
+      // Escape below then closes the overlay.
+      await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
+      if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"] h2')?.textContent.includes('Independent review')")).timed_out) {
+        throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
+          await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
+      }
+      // The overlay belongs to the stage: at desktop widths it starts at
+      // the app bar's bottom (the same top edge the side pane uses) and
+      // ends above the docks, whose heights they publish, so nothing
+      // readable is covered at either end. The resized-dock check grows
+      // the Agents dock and re-reads the same edges.
+      const overlayGeometry = `(() => {
+        const pane = document.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
+        const bar = document.querySelector('.workspace-bar')?.getBoundingClientRect();
+        const docks = [document.querySelector('.workspace-activity-panel:not([hidden])'), document.querySelector('.ui-dock:not([hidden])')]
+          .filter((el) => el !== null).map((el) => el.getBoundingClientRect()).filter((rect) => rect.height > 0);
+        return { paneTop: pane?.top, paneBottom: pane?.bottom, barBottom: bar?.bottom,
+          dockTop: docks.length ? Math.min(...docks.map((rect) => rect.top)) : undefined };
+      })()`;
+      const checkOverlayGeometry = async (label) => {
+        const geometry = await evaluate(tab, overlayGeometry);
+        if (geometry.paneTop === undefined || geometry.barBottom === undefined || geometry.paneTop < geometry.barBottom) {
+          throw new Error(`answer-receipt: the review overlay covers the app bar ${label}: ${JSON.stringify(geometry)}`);
+        }
+        if (geometry.dockTop !== undefined && geometry.paneBottom > geometry.dockTop) {
+          throw new Error(`answer-receipt: the review overlay covers a dock ${label}: ${JSON.stringify(geometry)}`);
+        }
+        return geometry;
+      };
+      for (const viewport of viewports.filter((entry) => entry.width === 1280 || entry.width === 1440)) {
+        await setViewportAndTheme(tab, viewport, themes[0]);
+        if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
+          throw new Error(`answer-receipt: the review overlay is missing at ${viewport.width}px`);
+        }
+        const before = await checkOverlayGeometry(`at ${viewport.width}px`);
+        if (viewport.width === 1440 && before.dockTop !== undefined) {
+          const gripReady = await until(tab, "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip') !== null");
+          if (!gripReady.timed_out) {
+            // Resize the dock either way it can move (it may already sit
+            // at its maximum height), prove the pane still ends above
+            // it, then put the height back.
+            const sendArrow = async (key, code, virtualKeyCode) => {
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
+              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
+            };
+            const dockHeight = "document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height ?? 0";
+            const dockHeightBefore = await evaluate(tab, dockHeight);
+            await evaluate(tab, `document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip')?.focus(), true`);
+            let restoreArrow = null;
+            for (let i = 0; i < 3; i++) await sendArrow("ArrowUp", "ArrowUp", 38);
+            if ((await until(tab, `${dockHeight} > ${dockHeightBefore} + 40`)).timed_out) {
+              for (let i = 0; i < 3; i++) await sendArrow("ArrowDown", "ArrowDown", 40);
+              if ((await until(tab, `${dockHeight} < ${dockHeightBefore} - 40`)).timed_out) {
+                throw new Error("answer-receipt: resizing the Agents dock by keyboard did not change its height");
+              }
+              restoreArrow = ["ArrowUp", "ArrowUp", 38];
+            } else {
+              restoreArrow = ["ArrowDown", "ArrowDown", 40];
+            }
+            await checkOverlayGeometry("with the Agents dock resized at 1440px");
+            for (let i = 0; i < 3; i++) await sendArrow(...restoreArrow);
+            await until(tab, `${dockHeight} >= ${dockHeightBefore} - 40 && ${dockHeight} <= ${dockHeightBefore} + 40`);
+          }
+        }
+      }
+      await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review-architecture", viewports, themes);
       const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
       await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
       await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
       if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
         throw new Error("answer-receipt: Escape did not close the review pane");
+      }
+      // Leave the tab where the rest of the scenario expects it: Overview.
+      await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")?.click(), true`);
+      if ((await until(tab, "document.querySelector('.ui-question-pick') !== null")).timed_out) {
+        throw new Error("answer-receipt: returning to Overview did not reopen the saved proposal");
       }
     }
     for (const { reader, viewport } of phones) {
@@ -5376,6 +5449,33 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
 // that reopens the choice the Decision step shows the question again; the
 // recorded-answers list is captured when its entry is present.
 async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
+  // One reading detail at a time: opening the review record clears the
+  // answers detail, so closing the review returns to the rail instead
+  // of resurrecting the answers pane under it.
+  await evaluate(tab, `Array.from(document.querySelectorAll("a")).find(link =>
+    link.textContent.trim() === "Overview" && new URL(link.href).searchParams.has("revision"))?.click()`);
+  const finalizedAnswersOpener = `Array.from(document.querySelectorAll("button")).find(button => /answers?$|decisions$/.test(button.textContent.trim()))`;
+  if ((await until(tab, `Boolean(${finalizedAnswersOpener})`)).timed_out) {
+    throw new Error("answer-receipt: the finalized proposal offers no answers link");
+  }
+  await evaluate(tab, `(${finalizedAnswersOpener}).click(), true`);
+  if ((await until(tab, "document.querySelector('.dp[data-place=\"rail\"]') !== null")).timed_out) {
+    throw new Error("answer-receipt: the answers pane did not open on the finalized proposal");
+  }
+  if ((await until(tab, `Array.from(document.querySelectorAll("main button")).some((el) => el.innerText.trim() === "Review record")`)).timed_out) {
+    throw new Error("answer-receipt: the finalized proposal offers no Review record link");
+  }
+  await evaluate(tab, `Array.from(document.querySelectorAll("main button")).find((el) => el.innerText.trim() === "Review record")?.click(), true`);
+  if ((await until(tab, "document.querySelector('.dp[data-place=\"rail\"] h2')?.textContent.includes('Independent review')")).timed_out) {
+    throw new Error("answer-receipt: the review record did not replace the answers pane");
+  }
+  await evaluate(tab, `document.querySelector('.dp [aria-label="Close Independent review"]')?.click(), true`);
+  if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
+    throw new Error("answer-receipt: closing the review reopened the answers pane instead of the rail");
+  }
+  if ((await evaluate(tab, `(${finalizedAnswersOpener})?.getAttribute('aria-pressed')`)) !== "false") {
+    throw new Error("answer-receipt: the answers link stayed pressed after the review opened over it");
+  }
   for (const viewport of viewports.filter(({ name }) =>
     ["wide", "desktop", "laptop", "phone"].includes(name))) {
     for (const theme of themes) {

@@ -114,13 +114,13 @@ function button(text, within = "") {
 await until(() => page.$('main[data-section="document"]') || page.$('main [role="alert"]'), "the evaluated design request did not settle");
 expect(page.$('main[data-section="document"]'), "the evaluated design did not open: " + page.text("main"));
 page.$('button.workspace-help').click();
-const help = await until(() => page.$("#workspace-reference[open]"), "project help did not open");
+const help = await until(() => page.$('.dp[data-place="side"] .workspace-reference'), "project help did not open");
 const examples = [...help.querySelectorAll(".reference-example")].map((entry) => entry.textContent);
 expect(examples.length === 4 && examples.some((entry) => entry.includes("An alert arrived.")) &&
   examples.some((entry) => entry.includes("The team saw the resolved incident.")) &&
   examples.some((entry) => entry.includes("An incident was reported. → The team sees the result.")) &&
   examples.some((entry) => entry.includes("Records incident reports.")), "help did not use the evaluated design");
-button("Support info", "#workspace-reference").click();
+button("Support info", '.dp[data-place="side"]').click();
 await until(() => page.text("#workspace-support").includes("Read the current build."), "support did not read the operations");
 expect(page.$$("#workspace-support dt").map((entry) => entry.textContent).join("|") ===
   "Project|Highbay version|Target branch|Requests|Active build|Roles", "support did not label its facts");
