@@ -4,13 +4,55 @@ package designeval
 
 import (
 	"errors"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/goadesign/highbay/internal/importguard"
 )
+
+// HasAuthoredPackageCode checks the Go-selected application sources of one
+// imported package. Generated dependencies and import-only files do not
+// establish that the worker's implementation belongs to the chosen directory.
+func HasAuthoredPackageCode(pkg ProjectPackage, open func(string) (io.ReadCloser, error)) (bool, error) {
+	for _, name := range pkg.SourceFiles {
+		file, err := open(name)
+		if err != nil {
+			return false, fmt.Errorf("read project source %q: %w", name, err)
+		}
+		data, err := io.ReadAll(file)
+		if err := errors.Join(err, file.Close()); err != nil {
+			return false, fmt.Errorf("read project source %q: %w", name, err)
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ParseComments|parser.SkipObjectResolution)
+		if err != nil {
+			return false, fmt.Errorf("parse project source %q: %w", name, err)
+		}
+		if !ast.IsGenerated(parsed) && hasApplicationDeclarations(parsed) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// workingWorkerCode checks the selected package inside the module Go listed.
+func workingWorkerCode(moduleDir string, pkg ProjectPackage) (_ bool, retErr error) {
+	root, err := os.OpenRoot(moduleDir)
+	if err != nil {
+		return false, err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	return HasAuthoredPackageCode(pkg, func(name string) (io.ReadCloser, error) {
+		return root.Open(name)
+	})
+}
 
 // workingServicePaths reads a validated placement's entries and the files
 // that can block it at an ancestor. It never walks sibling directories and
@@ -76,4 +118,13 @@ func workingServicePaths(
 		}
 	}
 	return entries, nil
+}
+
+// hasApplicationDeclarations distinguishes code from a file that declares
+// only a package and imports.
+func hasApplicationDeclarations(file *ast.File) bool {
+	return slices.ContainsFunc(file.Decls, func(declaration ast.Decl) bool {
+		general, ok := declaration.(*ast.GenDecl)
+		return !ok || general.Tok != token.IMPORT
+	})
 }

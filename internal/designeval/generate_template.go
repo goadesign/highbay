@@ -50,7 +50,7 @@ const (
 
 // c4GeneratorFiles are compiled using the target's own Goa and Model versions.
 //
-//go:embed c4_adopted_layout.go c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go c4_working_service_paths.go studio_nodes.go studio_clients.go studio_pulse_links.go
+//go:embed c4_adopted_layout.go c4_agent_packages.go c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go c4_working_service_paths.go studio_nodes.go studio_clients.go studio_pulse_links.go
 var c4GeneratorFiles embed.FS
 
 // c4HTTPContractSource is also compiled into the Studio evaluation program.
@@ -373,7 +373,15 @@ func adoptedPackageSource(studio studioGeneration) string {
 			for _, imported := range pkg.Imports {
 				fmt.Fprintf(&source, "%q,", imported)
 			}
-			source.WriteString("}},\n")
+			source.WriteString("}")
+			if len(pkg.SourceFiles) > 0 {
+				source.WriteString(", SourceFiles: []string{")
+				for _, name := range pkg.SourceFiles {
+					fmt.Fprintf(&source, "%q,", name)
+				}
+				source.WriteString("}")
+			}
+			source.WriteString("},\n")
 		}
 		source.WriteString("\t},\n\tManaged: map[string]bool{\n")
 		for _, key := range slices.Sorted(maps.Keys(project.Managed)) {
@@ -388,6 +396,8 @@ func adoptedPackageSource(studio studioGeneration) string {
 		fmt.Fprintf(&source, "\t},\n\tUnpublishedDesignOnly: %t,\n", project.UnpublishedDesignOnly)
 		fmt.Fprintf(&source, "\tOccupied: func(location ServiceLocation) (map[string]bool, error) {\n"+
 			"\t\treturn workingServicePaths(%q, priorOutputs, location)\n\t},\n", studio.workingDir)
+		fmt.Fprintf(&source, "\tWorkerCode: func(pkg ProjectPackage) (bool, error) {\n"+
+			"\t\treturn workingWorkerCode(%q, pkg)\n\t},\n", studio.workingDir)
 	}
 	source.WriteString("}\n")
 	if studio.project != nil {

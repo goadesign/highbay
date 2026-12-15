@@ -86,7 +86,19 @@ func (c *ControlPlane) readCommittedServicePackages(
 		occupied[name] = entry.regular()
 	}
 	project := designeval.ProjectServiceLayout{
-		Occupied: func(importguard.ServiceLocation) (map[string]bool, error) { return occupied, nil },
+		Occupied:            func(importguard.ServiceLocation) (map[string]bool, error) { return occupied, nil },
+		WorkerAgentPackages: eval.WorkerAgentPackages,
+	}
+	project.WorkerCode = func(pkg designeval.ProjectPackage) (bool, error) {
+		blobs := gitread.NewBlobReader(ctx, repo)
+		authored, err := designeval.HasAuthoredPackageCode(pkg, func(name string) (io.ReadCloser, error) {
+			entry := entries[name]
+			if !entry.regular() {
+				return nil, fmt.Errorf("committed Go source %q must be a regular file", name)
+			}
+			return blobs.Open(entry.oid)
+		})
+		return authored, errors.Join(err, blobs.Close())
 	}
 	blobs := gitread.NewBlobReader(ctx, repo)
 	designOnly, err := designeval.UnpublishedDesignOnly(occupied, func(name string) (io.ReadCloser, error) {
@@ -99,13 +111,20 @@ func (c *ControlPlane) readCommittedServicePackages(
 		project.UnpublishedDesignOnly = true
 		return project, nil
 	}
-	candidates, err := proposalPackageDirectories(ctx, repo, prefix, commit, eval.ServicePackages)
+	candidates, err := proposalPackageDirectories(ctx, repo, prefix, commit, eval)
 	if err != nil {
 		return designeval.ProjectServiceLayout{}, err
 	}
-	for _, selection := range eval.ServiceSelections {
+	var workerImplementations []string
+	for key, selection := range eval.ServiceSelections {
 		if selection.Implementation != "" {
 			candidates[selection.Implementation] = true
+		}
+		if len(eval.WorkerAgentPackages[key]) > 0 {
+			candidates[selection.Command] = true
+			if selection.Implementation != "" {
+				workerImplementations = append(workerImplementations, selection.Implementation)
+			}
 		}
 	}
 	var published map[string]importguard.ServiceLocation
@@ -151,7 +170,7 @@ func (c *ControlPlane) readCommittedServicePackages(
 			continue
 		}
 		if evidence[name] || path.Base(name) == "go.mod" || path.Base(name) == "go.sum" ||
-			candidates[path.Dir(name)] && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+			proposalPackageSource(name, candidates, workerImplementations) {
 			files = append(files, baselineFile{name: name, mode: entry.mode, oid: entry.oid})
 		}
 	}
@@ -189,14 +208,29 @@ func (c *ControlPlane) readCommittedServicePackages(
 	return project, nil
 }
 
+// proposalPackageSource includes selected worker implementation subpackages,
+// which can supply the worker's code without importing its generated contract.
+func proposalPackageSource(name string, candidates map[string]bool, workerImplementations []string) bool {
+	if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+		return false
+	}
+	dir := path.Dir(name)
+	return candidates[dir] || slices.ContainsFunc(workerImplementations, func(root string) bool {
+		return strings.HasPrefix(dir, root+"/")
+	})
+}
+
 // proposalPackageDirectories finds possible importers in the committed tree.
 // The Go tool decides which files and imports participate in those packages.
 func proposalPackageDirectories(
-	ctx context.Context, repo, prefix, commit string, contracts map[string]string,
+	ctx context.Context, repo, prefix, commit string, eval *designeval.SystemEvaluation,
 ) (map[string]bool, error) {
 	args := []string{"grep", "-a", "-E", "-l", "-z"}
-	for _, key := range slices.Sorted(maps.Keys(contracts)) {
-		args = append(args, "-e", regexp.QuoteMeta(contracts[key]))
+	for _, key := range slices.Sorted(maps.Keys(eval.ServicePackages)) {
+		args = append(args, "-e", regexp.QuoteMeta(eval.ServicePackages[key]))
+		for _, agent := range eval.WorkerAgentPackages[key] {
+			args = append(args, "-e", regexp.QuoteMeta(agent))
+		}
 	}
 	// A Go import string may spell a package path using numeric escapes.
 	args = append(args, "-e", `\\([xuU]|[0-7])`, commit, "--")
