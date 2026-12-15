@@ -563,6 +563,10 @@
   margin-block-start: var(--s2);
 }
 
+.document-save-prompt {
+  margin-block-end: var(--s3);
+}
+
 .document-pending {
   grid-column: 1 / -1;
   color: var(--muted);

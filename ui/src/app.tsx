@@ -3,7 +3,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { saveStoredValue, storedValue } from "./browser-storage";
+import { saveStoredValue } from "./browser-storage";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
@@ -32,17 +32,17 @@ import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
-  clearProposalRevisionDrafts, collectPendingConfirmations, completedProposalArrival,
+  collectPendingConfirmations, completedProposalArrival,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
   proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
   resetWorkspaceScroll, selectedDesignRevisionFor,
-  showsOpenBuild, stageScrollKey,
+  sessionKey, showsOpenBuild, stageScrollKey,
   unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
-  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
-import { createSessionController } from "./workspace-session-controller";
+import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
 import { createWorkspaceNavigation } from "./workspace-navigation";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import type { AnswerHandoff } from "./workspace-activity";
@@ -60,7 +60,40 @@ export function bootstrapViewsPage() {
   const view = viewElement;
   const status = statusElement;
   const viewRoot = createRoot(viewElement);
-  const notices = createRoot(noticesElement);
+  const sessionCtrl: SessionController = createSessionController(
+    () => {
+      root.dataset.session = "signed-out";
+      view.dataset.stage = "signed-out";
+      viewRoot.render(<SignedOutView {...sessionCtrl.state.signedOut} />);
+    },
+    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, createRoot(noticesElement)),
+  );
+
+  function readLink() {
+    const link = browserLink();
+    if (window.location.hash !== "") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    return link;
+  }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === sessionKey) void sessionCtrl.resumeFromStorage();
+  });
+  window.addEventListener("hashchange", () => {
+    const link = readLink();
+    if (link !== null) void sessionCtrl.signIn(link);
+  });
+  viewRoot.render(<p className="workspace-status">Opening Highbay…</p>);
+  void sessionCtrl.signIn(readLink());
+}
+
+// openWorkspace creates draft owners only after the project authenticated this
+// page. A fresh credential for that project keeps these same owners and editors.
+function openWorkspace(
+  sessionCtrl: SessionController, draftScope: string, root: HTMLElement, view: HTMLElement,
+  status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
+): SessionControllerHost {
   let address = addressFromURL(window.location.search);
   const review = createReviewOpenState(address, render);
   let lastScrollKey: string | null = null;
@@ -96,26 +129,6 @@ export function bootstrapViewsPage() {
   let followRequest: AbortController | null = null;
   let buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null = null;
 
-  const sessionCtrl = createSessionController({
-    render,
-    refresh,
-    follow: () => { void follow(); },
-    abortFollow: () => { followRequest?.abort(); },
-    hasExistingWorkspace: () => workspace !== null,
-    setReconnecting: (value) => { reconnecting = value; },
-    onSessionChanged: () => {
-      refreshRequest?.controller.abort();
-      refreshRequest = null;
-      buildStartFailure = undefined;
-      verdictRead = null;
-      mergeNotice = undefined;
-      proposalArrival = undefined;
-      adoption.resetSession();
-      companion.resetSession();
-      agents.resetSession();
-    },
-    onInitialRefreshSucceeded: async () => { await brief.recoverDraft(true); },
-  });
   const request = sessionCtrl.request;
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
   const adoption = createAdoptionController({
@@ -126,6 +139,7 @@ export function bootstrapViewsPage() {
     announceStatus: (text) => { status.textContent = text; },
   });
   const agents = createAgentsController({
+    draftScope,
     request,
     refresh,
     render,
@@ -133,6 +147,7 @@ export function bootstrapViewsPage() {
     isSessionActive: sessionCtrl.isActive,
   });
   const brief = createBriefController({
+    draftScope,
     request,
     refresh,
     render,
@@ -150,6 +165,7 @@ export function bootstrapViewsPage() {
     agents,
   });
   const companion = createCompanionController({
+    draftScope,
     request,
     refresh,
     render,
@@ -161,8 +177,9 @@ export function bootstrapViewsPage() {
     setMergedDesign: (next) => { mergedDesign = next; },
   });
   const documentDrafts = keepDocumentDrafts({
+    draftScope,
     submit: (input) => request("submit_design_update", input),
-    available: () => sessionCtrl.isActive() && !reconnecting && sessionCtrl.state.pendingLink === null,
+    available: () => sessionCtrl.isActive() && !reconnecting,
     changed: render,
     refresh: () => { void refresh(); },
   });
@@ -170,7 +187,7 @@ export function bootstrapViewsPage() {
 
   function unsaved(): boolean {
     return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
-      hasUnsentProposalDraft(address, answerDraft) || documentDrafts.unsent().length > 0;
+      hasUnsentProposalDraft(draftScope, address, answerDraft) || documentDrafts.unsent().length > 0;
   }
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
@@ -227,7 +244,7 @@ export function bootstrapViewsPage() {
   function editingProposal(current: WorkspaceAddress): boolean {
     if (current.kind !== "change" || current.proposal === undefined) return false;
     return proposalPending || (selected?.brief.change_id === current.id && selected.newerProposal !== undefined) ||
-      hasUnsentProposalDraft(current, answerDraft) ||
+      hasUnsentProposalDraft(draftScope, current, answerDraft) ||
       (companion.state.designNote?.changeID === current.id) ||
       Boolean(document.activeElement?.closest(".ui-question-card")) ||
       (current.proposal.design?.kind === "document" &&
@@ -283,6 +300,7 @@ export function bootstrapViewsPage() {
       if (!await companion.refreshLiveTrial(undefined, controller.signal)) return false;
       if (current.kind === "change" && !showsBuild) {
         const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
+          draftScope,
           editingProposal: () => editingProposal(current),
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
@@ -476,7 +494,7 @@ export function bootstrapViewsPage() {
   }
 
   async function updateProposal<K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
-    operation: K, payload: Operations[K]["request"], next: WorkspaceAddress, submittedDraft?: string,
+    operation: K, payload: Operations[K]["request"], next: WorkspaceAddress, submittedDraft?: SubmittedAnswerDraft,
   ) {
     if (proposalPending || !canAct()) return;
     const before = address;
@@ -484,20 +502,16 @@ export function bootstrapViewsPage() {
     const previousProposal = selected?.design;
     const source = operation === "defer_proposal" || operation === "decline_revision"
       ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined;
-    const draftBeforeSend = submittedDraft === undefined ? null : storedValue(submittedDraft);
+    const submittedAnswer = answerDraft;
     proposalPending = true;
     proposalError = null;
     render();
     const result = await request(operation, payload);
     proposalPending = false;
-    const answer = proposalAnswerKey(before);
-    if (result.ok && operation === "send_team_message" && answer !== null) {
-      saveStoredValue(answer, null);
-      if (answerDraft?.key === answer) answerDraft = null;
-    }
-    if (result.ok && submittedDraft !== undefined && storedValue(submittedDraft) === draftBeforeSend) {
-      saveStoredValue(submittedDraft, null);
-      if (answerDraft?.key === submittedDraft) answerDraft = null;
+    if (result.ok && submittedDraft !== undefined) {
+      const { key, words } = submittedDraft;
+      if (readProposalAnswer(key).words === words) saveStoredValue(key, null);
+      if (answerDraft === submittedAnswer && answerDraft?.key === key) answerDraft = null;
     }
     if (address !== before) {
       render();
@@ -583,9 +597,9 @@ export function bootstrapViewsPage() {
     const briefState = brief.state;
     root.dataset.session = sessionStatus;
     const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
-    const answerKey = proposalAnswerKey(address);
+    const answerKey = proposalAnswerKey(draftScope, address);
     const questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey);
-    const unsentAnswer = unsentProposalDraftText(address, answerDraft);
+    const unsentAnswer = unsentProposalDraftText(draftScope, address, answerDraft);
     const channelFiles = agents.state.channelFiles;
     notices.render(
       <WorkspaceNotices
@@ -593,28 +607,11 @@ export function bootstrapViewsPage() {
         unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
         fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
         showReconnecting={readError !== null && workspace !== null && sessionStatus === "active"}
-        hasPendingLink={sessionState.pendingLink !== null}
-        openingPendingLink={sessionState.openingPendingLink}
+        otherProject={sessionState.otherProject?.session.project_name}
+        openFailed={sessionState.openFailed}
         replacementLinkRejected={sessionState.replacementLinkRejected}
-        onOpenPendingLink={() => {
-          const link = sessionState.pendingLink;
-          if (link === null) return;
-          void sessionCtrl.signIn(link, () => {
-            brief.discardDraft();
-            agents.discardDrafts();
-            companion.discardDesignNote();
-            if (answerKey !== null) saveStoredValue(answerKey, null);
-            if (address.kind === "change" && address.proposal !== undefined) clearProposalRevisionDrafts(address.id, address.proposal.revision);
-            answerDraft = null;
-            documentDrafts.discard();
-          }).then(() => documentDrafts.resume());
-        }}
-        onStayOnPage={() => {
-          sessionState.pendingLink = null;
-          sessionState.replacementLinkRejected = false;
-          documentDrafts.resume();
-          render();
-        }}
+        onOpenOtherProject={sessionCtrl.openOtherProject}
+        onStayOnPage={sessionCtrl.dismissLink}
         updateStatus={sessionState.updateStatus}
         updateProgress={sessionState.updateProgress}
         uiBuildChanged={sessionState.buildChanged}
@@ -626,16 +623,6 @@ export function bootstrapViewsPage() {
       />,
     );
 
-    if (sessionStatus === "starting") {
-      view.dataset.stage = "starting";
-      viewRoot.render(<p className="workspace-status">Opening Highbay…</p>);
-      return;
-    }
-    if (sessionStatus === "signed-out") {
-      view.dataset.stage = "signed-out";
-      viewRoot.render(<SignedOutView {...sessionState.signedOut} />);
-      return;
-    }
     if (workspace === null || session === null) {
       view.dataset.stage = "loading";
       viewRoot.render(<p className="workspace-status">{readError ?? "Loading project…"}</p>);
@@ -832,6 +819,7 @@ export function bootstrapViewsPage() {
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
           <WorkspaceStageBody
+            draftScope={draftScope}
           reviewOpen={review.open} onToggleReview={review.toggle} proposalArrival={proposalArrival}
           mergeNotice={mergeNotice === undefined ? undefined : {
             ...mergeNotice,
@@ -971,24 +959,33 @@ export function bootstrapViewsPage() {
   window.addEventListener("beforeunload", (event) => {
     if (!sessionCtrl.state.confirmedReload && unsaved()) event.preventDefault();
   });
-  window.addEventListener("popstate", onPopState);
-  window.addEventListener("hashchange", () => {
-    const link = browserLink();
-    if (link === null) return;
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    if (unsaved()) {
-      sessionCtrl.state.pendingLink = link;
-      sessionCtrl.state.replacementLinkRejected = false;
-      render();
-    } else void sessionCtrl.signIn(link);
+  // Browsers fire popstate before hashchange for a replacement link. The
+  // stage address did not change, so leave its selected content mounted.
+  window.addEventListener("popstate", () => {
+    if (browserLink() === null) onPopState();
   });
 
-  const link = browserLink();
-  if (window.location.hash !== "") {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  }
-  render();
-  void sessionCtrl.signIn(link);
+  return {
+    render,
+    refresh,
+    follow: () => { void follow(); },
+    abortFollow: () => { followRequest?.abort(); },
+    pauseDocumentSaves: documentDrafts.pause,
+    onSessionChanged: () => {
+      reconnecting = workspace !== null;
+      followRequest?.abort();
+      refreshRequest?.controller.abort();
+      refreshRequest = null;
+      buildStartFailure = undefined;
+      verdictRead = null;
+      mergeNotice = undefined;
+      proposalArrival = undefined;
+      adoption.resetSession();
+      agents.resetSession();
+      render();
+    },
+    onInitialRefreshSucceeded: brief.recoverDraft,
+  };
 }
 
 bootstrapViewsPage();

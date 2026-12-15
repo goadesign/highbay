@@ -297,7 +297,11 @@ session, stop the server and ask for a browser link. User decisions require a
 separate browser session. The server issues a single-use link that expires
 after two minutes. The page exchanges it for a bearer credential and saves it
 in browser storage scoped to the project's origin, including its port.
-The project server keeps the session for its lifetime. Each agent
+The project server keeps the session for its lifetime. On exchange and
+session reads it returns an opaque draft scope derived from the saved
+project ID. The browser uses that scope to separate drafts when another
+project reuses the port. A tab with an expired session can reuse another
+tab's credential only after the server confirms the same scope. Each agent
 authenticates with its role's credential file.
 
 The control plane stores the person's brief and attachments before a Change

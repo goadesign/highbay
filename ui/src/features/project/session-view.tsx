@@ -69,12 +69,12 @@ export function SessionEndedNotice({ unsavedLines, fileNames, copyButtonRef }: {
     <div id="highbay-session-ended">
       <div className="recovery-banner recovery-stack" role="alert">
         <strong>This Highbay session has ended.</strong>
-        <p>The project server no longer accepts this session (for example, after Highbay restarted). Open a fresh session with <code>highbay</code>, <code>/highbay</code> (<code>$highbay</code> in Codex), or <code>highbay --print-link</code>.</p>
+        <p>Open a fresh link in a new tab in this browser, then return here to keep editing. Run <code>highbay --print-link</code> in the project folder or use <code>/highbay</code> (<code>$highbay</code> in Codex) in your coding agent.</p>
       </div>
       {words !== "" || fileNames.length > 0 ? (
         <section className="recovery-card recovery-stack recovery-draft" aria-labelledby="recovery-draft-title">
-          <h2 id="recovery-draft-title">Unsent text</h2>
-          <p className="highbay-muted">Copy your unsent text before opening a new link (attached files are listed by name and must be re-attached):</p>
+          <h2 id="recovery-draft-title">{words === "" ? "Unsent files" : "Unsent text"}</h2>
+          <p className="highbay-muted">Keep this tab open to preserve your draft{fileNames.length > 0 ? " and selected files" : ""}.</p>
           {words === "" ? null : <pre id="highbay-session-ended-edits" tabIndex={0} ref={selection}>{words}</pre>}
           {fileNames.length === 0 ? null : (
             <ul className="brief-files">

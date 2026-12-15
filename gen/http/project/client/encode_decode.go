@@ -18,6 +18,7 @@ import (
 
 	project "github.com/goadesign/highbay/gen/project"
 	goahttp "goa.design/goa/v3/http"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // BuildIdentityRequest instantiates a HTTP request object with method and path
@@ -840,7 +841,19 @@ func DecodeExchangeBrowserLinkResponse(decoder func(*http.Response) goahttp.Deco
 			if err != nil {
 				return nil, goahttp.ErrValidationError("project", "exchange_browser_link", err)
 			}
-			res := NewExchangeBrowserLinkBrowserSessionCreated(&body)
+			var (
+				draftScope string
+			)
+			draftScopeRaw := resp.Header.Get("Highbay-Draft-Scope")
+			if draftScopeRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("draft_scope", "header"))
+			}
+			draftScope = draftScopeRaw
+			err = goa.MergeErrors(err, goa.ValidatePattern("draft_scope", draftScope, "^[a-f0-9]{64}$"))
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "exchange_browser_link", err)
+			}
+			res := NewExchangeBrowserLinkBrowserSessionCreated(&body, draftScope)
 			return res, nil
 		case http.StatusForbidden:
 			var (
@@ -940,7 +953,19 @@ func DecodeGetBrowserSessionResponse(decoder func(*http.Response) goahttp.Decode
 			if err != nil {
 				return nil, goahttp.ErrValidationError("project", "get_browser_session", err)
 			}
-			res := NewGetBrowserSessionBrowserSessionOK(&body)
+			var (
+				draftScope string
+			)
+			draftScopeRaw := resp.Header.Get("Highbay-Draft-Scope")
+			if draftScopeRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("draft_scope", "header"))
+			}
+			draftScope = draftScopeRaw
+			err = goa.MergeErrors(err, goa.ValidatePattern("draft_scope", draftScope, "^[a-f0-9]{64}$"))
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "get_browser_session", err)
+			}
+			res := NewGetBrowserSessionBrowserSessionOK(&body, draftScope)
 			return res, nil
 		case http.StatusUnauthorized:
 			var (
