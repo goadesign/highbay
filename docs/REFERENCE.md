@@ -1341,15 +1341,17 @@ diagnostic. The assignment waits while a repair preparation or check runs. Retur
 is clean with one commit directly on `base_commit` touching only the selected
 module and captures the full diff. A directory with its own `go.mod` file at
 `base_commit`, such as a local `replace` target, is a separate module: the
-commit may import it but not change it. Because Go finds `Go.Mod` on a
-case-insensitive disk, the file name and the directories leading to it match in
-any letter case. For a dependency update, the server first evaluates the
-committed design and checks its generated contracts in the exported copy. The
-server runs candidate tests (`go test -count=1 -json ./...`), and when they
-pass runs the starting commit's unmodified `*_test.go` and `testdata/**` files
-against the candidate production code. Returns `TestRepairProgress` (`202
-Accepted`), or `not_found` (`404`), `conflict` (`409`), or `unprocessable`
-(`422`).
+commit may import it but not change it, and it may not add or edit a nested
+`go.mod` or any `go.work`. A case-insensitive disk such as APFS treats
+`Go.Mod`, or an `é` written as `e` plus a combining accent, as the same name,
+so these file names and the directories leading to them match in any letter
+case and either Unicode spelling. For a dependency update, the server first
+evaluates the committed design and checks its generated contracts in the
+exported copy. The server runs candidate tests (`go test -count=1 -json
+./...`), and when they pass runs the starting commit's unmodified `*_test.go`
+and `testdata/**` files against the candidate production code. Returns
+`TestRepairProgress` (`202 Accepted`), or `not_found` (`404`), `conflict`
+(`409`), or `unprocessable` (`422`).
 
 #### `start_repository_brief`
 
