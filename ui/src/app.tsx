@@ -552,6 +552,9 @@ export function bootstrapViewsPage() {
       while (!controller.signal.aborted && sessionCtrl.isActive() && !document.hidden) {
         if (workspace === null || reconnecting) {
           if (await refresh()) continue;
+          // A read that keeps failing can come from a server updated past
+          // this page, whose answers the page cannot accept: check the build.
+          void sessionCtrl.probe();
         } else {
           const version = workspace.version;
           const result = await request("wait_for_changes", { since: version }, controller.signal);

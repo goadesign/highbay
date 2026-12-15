@@ -128781,6 +128781,7 @@ try {
 for (; !controller.signal.aborted && sessionCtrl.isActive() && !document.hidden; ) {
 if (workspace === null || reconnecting) {
 if (await refresh()) continue;
+sessionCtrl.probe();
 } else {
 let version2 = workspace.version, result = await request("wait_for_changes", { since: version2 }, controller.signal);
 if (result.ok) {
