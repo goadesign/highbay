@@ -91,7 +91,8 @@ func exchangeStdioFrames(t *testing.T, session *stdioSession, lines ...string) [
 }
 
 // openStdioTestConnection connects the relay to a client that reads and
-// writes concurrently. The deadline bounds reads of missing replies.
+// writes concurrently. It uses the test's deadline so the client can wait
+// for the server's normal assignment timeout.
 func openStdioTestConnection(t *testing.T, session *stdioSession) (net.Conn, <-chan error) {
 	t.Helper()
 	server, client := net.Pipe()
@@ -99,7 +100,9 @@ func openStdioTestConnection(t *testing.T, session *stdioSession) (net.Conn, <-c
 		assert.NoError(t, client.Close())
 		assert.NoError(t, server.Close())
 	})
-	require.NoError(t, client.SetDeadline(time.Now().Add(20*time.Second)))
+	if deadline, ok := t.Deadline(); ok {
+		require.NoError(t, client.SetDeadline(deadline))
+	}
 	done := make(chan error, 1)
 	go func() {
 		err := serveStdioLoop(t.Context(), server, server, session.dispatch)
@@ -960,6 +963,7 @@ func TestStdioForwardsProgressAheadOfTheResponse(t *testing.T) {
 	}
 	// The client reads the relay's output line by line while the call runs.
 	connection, done := openStdioTestConnection(t, session)
+	require.NoError(t, connection.SetDeadline(time.Now().Add(20*time.Second)))
 	frame := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"init_project","arguments":{},"_meta":{"progressToken":"p"}}}`
 	_, err = io.WriteString(connection, frame+"\n")
 	require.NoError(t, err)
