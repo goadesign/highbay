@@ -162,7 +162,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         />
       )}
       {notice}
-      {designNotices}
+      {designNotices == null ? null : <div className="inspect-notices">{designNotices}</div>}
       {snapshot.stale ? <p className="inspect-status" role="status">The latest draft could not be evaluated. Showing the last evaluated design.</p> : null}
       {snapshot.refresh_state === "running" && !snapshot.stale ? <p className="inspect-status" role="status">Evaluating the design…</p> : null}
       {evalFailed && evaluatedTab ? (

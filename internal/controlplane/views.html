@@ -5126,8 +5126,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     opacity: 1;
     transform: scaleX(1);
   }
+  .inspect-notices,
   .inspect-status {
-    margin: var(--s4) clamp(16px, 3vw, 40px);
+    margin-inline: clamp(16px, 3vw, 40px);
+  }
+  .inspect-status {
+    margin-block: var(--s4);
     max-inline-size: min(75ch, calc(100% - (2 * clamp(16px, 3vw, 40px))));
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -127467,7 +127471,7 @@ actions: documentHistory
 }
 ),
 notice,
-designNotices,
+designNotices == null ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("div", { className: "inspect-notices", children: designNotices }),
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "inspect-status", role: "status", children: "The latest draft could not be evaluated. Showing the last evaluated design." }) : null,
 snapshot.refresh_state === "running" && !snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("p", { className: "inspect-status", role: "status", children: "Evaluating the design\u2026" }) : null,
 evalFailed && evaluatedTab ? /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("section", { className: "inspect-status surface-card", role: "status", "aria-label": "Design checks", children: [

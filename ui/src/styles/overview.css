@@ -354,8 +354,13 @@
   transform: scaleX(1);
 }
 
+.inspect-notices,
 .inspect-status {
-  margin: var(--s4) clamp(16px, 3vw, 40px);
+  margin-inline: clamp(16px, 3vw, 40px);
+}
+
+.inspect-status {
+  margin-block: var(--s4);
   max-inline-size: min(75ch, calc(100% - 2 * clamp(16px, 3vw, 40px)));
   min-inline-size: 0;
   overflow-wrap: anywhere;

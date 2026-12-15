@@ -1254,6 +1254,7 @@ async function runDesignUpdateScenario(dt, input) {
       await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 800)"));
   }
   if (await evaluate(tab, genericFailure)) throw new Error("Current design repeated the failure the dependency card explains");
+  await assertDesignNoticeInset(tab, `[aria-label="${label}"]`);
   await captureBriefScreens(tab, input.capture_directory, `${capture}-current`);
   await navigate(tab, input.origin + "/views?view=source&file=design%2Fdesign.go");
   const visibleSource = `Boolean(document.querySelector('.goa-source-code')?.textContent.includes('API')) && ${showsBlock}`;
@@ -1262,14 +1263,35 @@ async function runDesignUpdateScenario(dt, input) {
       await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 1000)"));
   }
   if (await evaluate(tab, genericFailure)) throw new Error("Goa source repeated the failure the dependency card explains");
+  await assertDesignNoticeInset(tab, `[aria-label="${label}"]`);
   await captureBriefScreens(tab, input.capture_directory, `${capture}-source`);
   await evaluate(tab, `${getButton}[0].click(), true`);
   const active = `document.querySelector('.repair-card h2')?.textContent === ${JSON.stringify(label)} && ${getButton}.length === 0`;
-  if ((await until(tab, active)).timed_out) throw new Error("Starting the update did not show its isolated repair");
+  if ((await until(tab, active)).timed_out) {
+    throw new Error("Starting the update did not show its isolated repair: " +
+      await evaluate(tab, "document.querySelector('main')?.innerText.slice(0, 800)"));
+  }
   await navigate(tab, input.origin + "/views?view=overview");
   if ((await until(tab, active)).timed_out) throw new Error("Reopening Current design did not show the active update");
   if (await evaluate(tab, genericFailure)) throw new Error("Reopening the active update repeated the design failure");
+  await assertDesignNoticeInset(tab, ".repair-card");
   await captureBriefScreens(tab, input.capture_directory, `${capture}-active`);
+}
+
+// assertDesignNoticeInset compares the card to the first design content below
+// it at every viewport size, even when screenshot capture is disabled.
+async function assertDesignNoticeInset(tab, selector) {
+  for (const [width, height] of BRIEF_VIEWPORTS) {
+    await setViewport(tab, width, height, width <= 390);
+    const edges = await evaluate(tab, `({
+      notice: document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect().left ?? null,
+      content: document.querySelector(".inspect-status.surface-card, .goa-source")?.getBoundingClientRect().left ?? null,
+    })`);
+    if (edges.notice === null || edges.content === null || Math.abs(edges.notice - edges.content) > 1) {
+      throw new Error(`The design notice at ${width}px starts at ${edges.notice}; design content starts at ${edges.content}`);
+    }
+  }
+  await setViewport(tab, 1440, 900);
 }
 
 // runServicePlacementScenario reads saved placements and opens Design checks
