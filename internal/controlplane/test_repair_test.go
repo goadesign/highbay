@@ -384,6 +384,11 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		{append(slices.Clone(checkedCandidate.ChangedFiles), nil),
 			fmt.Sprintf("cannot read 1 of the %d changed files", len(checkedCandidate.ChangedFiles)+1)},
 		{[]*genhighbay.RepairFileChange{}, "lists no changed files"},
+		// An earlier build accepted a new nested module in another letter case.
+		{append(slices.Clone(checkedCandidate.ChangedFiles),
+			&genhighbay.RepairFileChange{Path: "extra/Go.Mod", Change: "added", Category: "manifest"},
+			&genhighbay.RepairFileChange{Path: "extra/new.go", Change: "added", Category: "production"}),
+			`adds or edits the module boundary at "extra/Go.Mod"`},
 	} {
 		cp.mu.Lock()
 		saved := checkedCandidate

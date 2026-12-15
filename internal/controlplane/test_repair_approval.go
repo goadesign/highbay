@@ -169,9 +169,14 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	}
 	paths := make([]string, 0, len(repair.Candidate.ChangedFiles))
 	for _, change := range repair.Candidate.ChangedFiles {
-		if change != nil {
-			paths = append(paths, change.Path)
+		if change == nil {
+			continue
 		}
+		if changesModuleBoundary(change.Path, change.Change) {
+			return genhighbay.MakeUnprocessable(fmt.Errorf("this repair adds or edits the module boundary at %q, "+
+				"which a repair may not change; discard it and start again", change.Path))
+		}
+		paths = append(paths, change.Path)
 	}
 	if listed := len(repair.Candidate.ChangedFiles); len(paths) < listed {
 		return genhighbay.MakeUnprocessable(fmt.Errorf(

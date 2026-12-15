@@ -16,6 +16,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"golang.org/x/text/unicode/norm"
 )
 
 // checkedRepairCandidate freezes a clean, single-parent commit and reports
@@ -100,7 +101,7 @@ func isolatedCommitChanges(
 		default:
 			return nil, errors.New("Git returned an unknown file change")
 		}
-		if change != "deleted" && (path.Base(name) == "go.work" || (name != "go.mod" && strings.EqualFold(path.Base(name), "go.mod"))) {
+		if changesModuleBoundary(name, change) {
 			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("this commit cannot introduce or alter a module boundary at %q", name))
 		}
 		changes = append(changes, &genhighbay.RepairFileChange{
@@ -117,6 +118,18 @@ func isolatedCommitChanges(
 			"this commit changes %q in the separate Go module at %q; change only the selected module", file, module))
 	}
 	return changes, nil
+}
+
+// changesModuleBoundary reports whether adding or editing name would create or
+// alter a module boundary: any go.work, or a go.mod other than the selected
+// module's own. Go finds either file in any letter case on a case-insensitive
+// disk, so the names match ignoring case. A check and an approval of a saved
+// candidate apply the same rule. Deleting such a file is judged by
+// separateModulePath, which sees the module the file belonged to.
+func changesModuleBoundary(name, change string) bool {
+	base := path.Base(name)
+	return change != "deleted" &&
+		(strings.EqualFold(base, "go.work") || (name != "go.mod" && strings.EqualFold(base, "go.mod")))
 }
 
 // separateModulePath returns the first module-relative path that lies in a
@@ -226,8 +239,10 @@ func readNestedManifests(entries *bufio.Reader, module string) (map[string]strin
 	}
 }
 
-// foldPath maps every spelling of a path that differs only in letter case to
-// one key, using the simple case folding of strings.EqualFold.
+// foldPath maps every spelling of a path that a case-insensitive,
+// normalization-insensitive disk such as APFS treats as one path to a single
+// key: canonical decomposition, so a precomposed é and e followed by a
+// combining accent agree, then the simple case folding of strings.EqualFold.
 func foldPath(name string) string {
 	return strings.Map(func(r rune) rune {
 		least := r
@@ -235,7 +250,7 @@ func foldPath(name string) string {
 			least = min(least, f)
 		}
 		return least
-	}, name)
+	}, norm.NFD.String(name))
 }
 
 // repairFileCategory is shared by the reviewed change list and selection of

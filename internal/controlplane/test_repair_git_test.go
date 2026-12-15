@@ -34,6 +34,7 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 		"backend/eval/suite.go":      "package eval\n",
 		"backend/assets/go.mod/note": "a directory, not a module manifest\n",
 		"backend/legacy/Go.Mod":      "module example.com/legacy\n",
+		"backend/caf\u00e9/go.mod":   "module example.com/cafe\n",
 		"backend/legacy/old.go":      "package legacy\n",
 	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
@@ -47,11 +48,13 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 	}
 	git := func(args ...string) func() { return func() { adoptionTestGit(t, repo, args...) } }
 	// stage adds a path through the index alone, so a spelling that differs
-	// only in letter case reaches the commit even on a case-insensitive disk.
+	// only in letter case or Unicode composition reaches the commit as written,
+	// even where the disk or Git on macOS would merge the two spellings.
 	stage := func(name string) func() {
 		return func() {
 			blob := adoptionTestGit(t, repo, "hash-object", "-w", "backend/service.go")
-			adoptionTestGit(t, repo, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+name)
+			adoptionTestGit(t, repo, "-c", "core.precomposeunicode=false",
+				"update-index", "--add", "--cacheinfo", "100644,"+blob+","+name)
 		}
 	}
 
@@ -88,8 +91,11 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 		{"manifest spelled in another letter case", "backend", edit("backend/legacy/old.go"),
 			`"legacy/old.go" in the separate Go module at "legacy"`, false},
 		{"manifest added in another letter case", "backend", edit("backend/extra/Go.Mod"), "module boundary", false},
+		{"workspace file in another letter case", "backend", edit("backend/GO.WORK"), "module boundary", false},
 		{"separate module reached in another letter case", "backend", stage("backend/TOOLS/new.go"),
 			`"TOOLS/new.go" in the separate Go module at "tools"`, true},
+		{"separate module reached with a combining accent", "backend", stage("backend/cafe\u0301/new.go"),
+			"in the separate Go module at \"caf\u00e9\"", true},
 		{"repository root module", "", edit("README.md"), "", false},
 		{"module below the repository root module", "", edit("backend/service.go"),
 			`"backend/service.go" in the separate Go module at "backend"`, false},
@@ -135,4 +141,8 @@ func TestIsolatedCommitChangesStayInSelectedModule(t *testing.T) {
 	file, module, err = separateModulePath(t.Context(), repo, "backend", base, append(deep, "tools/deep/deep.go"))
 	require.NoError(t, err)
 	assert.Equal(t, []string{"tools/deep/deep.go", "tools"}, []string{file, module})
+	// A saved path finds the module under the same key as a staged one.
+	file, module, err = separateModulePath(t.Context(), repo, "backend", base, []string{"CAFE\u0301/new.go"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"CAFE\u0301/new.go", "caf\u00e9"}, []string{file, module})
 }
