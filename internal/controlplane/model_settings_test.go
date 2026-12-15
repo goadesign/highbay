@@ -506,7 +506,7 @@ func TestStoredEvaluatorRunsReceiveEveryHeldProviderSnapshot(t *testing.T) {
 	cfg := verificationConfig(t)
 	cfg.Command = []string{"/bin/sh", "-c", presenceScript, filepath.Join(report, "run")}
 	t.Setenv("HIGHBAY_TEST_FIRST_KEY", sentinelKey)
-	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg}))
+	cp := newControlPlane(t, buildFixtureOptions(t, Options{Verification: cfg}))
 	alice := asCaller("alice@example.com", CallerUser)
 	card := saveProposedCardFixture(t, cp, "alice@example.com", "chg", "Refunds up to $50 are instant.", &genhighbay.CP1Analysis{
 		Summary: "Refunds up to $50 are instant.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, PreservedBehaviors: []string{},
@@ -548,7 +548,7 @@ func TestWrittenTestRunsReceiveNoProviderSettings(t *testing.T) {
 	runsDir := filepath.Join(root, "runs")
 	report := t.TempDir()
 	t.Setenv("HIGHBAY_TEST_FIRST_KEY", sentinelKey)
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(),
+	cp := newBuildControlPlane(t, Options{
 		WorkspaceDir:   repo.workspace,
 		RunsDir:        runsDir,
 		HighbayVersion: testHighbayVersion,

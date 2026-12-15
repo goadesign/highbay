@@ -409,9 +409,10 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	require.NoError(t, os.Remove(requestFile))
 	require.NoError(t, os.Mkdir(requestFile, 0o700))
 
-	// The unreadable record names no target, so it holds nothing: the
-	// Builder assignment read waits for verification instead of
-	// deriving work, and no error names the private runs directory.
+	// The unreadable record names no target, so the Builder waits for
+	// verification without receiving a private path. A pending answer lets
+	// the public assignment read return that same outcome immediately.
+	seedPersonAnswers(t, cp, "builder-1", fixturePersonAnswer("q-1", "Which package?", "Use the orders package."))
 	outcome, err := cp.GetBuilderAssignment(builder)
 	require.NoError(t, err)
 	waiting, ok := outcome.Work.AsWaiting()
