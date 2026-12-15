@@ -1,6 +1,6 @@
 // These tests exercise the failure consumer from both the unmodified generated
-import { execFileSync } from "node:child_process";
 // server contract and authored schemas for additional composition cases.
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import fs from "node:fs";
@@ -13273,7 +13273,6 @@ test("contracts empty line follows whether the design was checked", async () => 
   }
 });
 
-test("card and pane build the same fact rows from one diagnostic list", () => {
 // The generated views.html must stay mergeable: two branches that change
 // disjoint parts of ui/src have to merge their bundles without conflicts.
 // Line breaks alone were not enough while esbuild minified identifiers:
@@ -13397,6 +13396,8 @@ test("views.html merges disjoint UI edits without conflicts or identifier cascad
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("card and pane build the same fact rows from one diagnostic list", () => {
   const { designCheckFactRows, designCheckLines } = bundleForTest("src/domain/design-path.ts");
   assert.equal(typeof designCheckFactRows, "function", "design-path exports the shared row builder");
   const snapshot = {
